@@ -861,8 +861,8 @@ mod tests {
         assert_eq!(b_handler.actions, vec![axum::http::Method::POST]);
     }
 
-    #[cfg(feature = "with-db")]
-    #[cfg(feature = "testing-core")]
+    #[cfg(loco_db)]
+    #[cfg(feature = "testing")]
     #[tokio::test]
     async fn test_verb_explicit_same_path_multi_verb_merges_in_router() {
         use crate::controller::app_routes::AppRoutes;

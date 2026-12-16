@@ -1,5 +1,5 @@
 // strict_loading_test.rb:776 `StrictZine.first.interests.to_a` raises `StrictLoadingViolationError` (fixture-loaded rows are exempt in Rails).
-// A record read without `.with(..)` has no `audit_logs()` reader: the lazy read the Rails test provokes does not compile; the fixture exemption has nothing to exempt.
+// A record read without `.includes(..)` has no `audit_logs()` reader: the lazy read the Rails test provokes does not compile; the fixture exemption has nothing to exempt.
 
 use loco_orm::prelude::*;
 
@@ -33,7 +33,7 @@ pub struct Mentor {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().with(Developer::ship).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::ship).first(db).await?.unwrap();
     let _ = dev.audit_logs();
     Ok(())
 }

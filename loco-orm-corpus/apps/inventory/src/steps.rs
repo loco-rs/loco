@@ -99,14 +99,14 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
 /// W01 on-hand and reserved totals per warehouse, by warehouse id.
 async fn w01(db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockLevel::query()
-        .join(StockLevel::warehouse)
-        .group_by(Warehouse::id)
+        .joins(StockLevel::warehouse)
+        .group(Warehouse::id)
         .select((
             Warehouse::id,
             sum(StockLevel::on_hand),
             sum(StockLevel::reserved),
         ))
-        .order_by(Warehouse::id)
+        .order(Warehouse::id)
         .all(db)
         .await
         .unwrap();
@@ -119,11 +119,11 @@ async fn w01(db: &Db) -> Value {
 /// W02 stock value per warehouse: sum(on_hand * unit_cost), 2 places.
 async fn w02(db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<Decimal>)> = StockLevel::query()
-        .join(StockLevel::warehouse)
-        .join(StockLevel::product)
-        .group_by(Warehouse::id)
+        .joins(StockLevel::warehouse)
+        .joins(StockLevel::product)
+        .group(Warehouse::id)
         .select((Warehouse::id, sum(Product::unit_cost * StockLevel::on_hand)))
-        .order_by(Warehouse::id)
+        .order(Warehouse::id)
         .all(db)
         .await
         .unwrap();
@@ -144,8 +144,8 @@ async fn w03(db: &Db) -> Value {
         .await
         .map_err(|e: Error| e.label().to_string());
     let rows = StockLevel::filter(level(2, 2) | level(1, 2))
-        .order_by(StockLevel::warehouse_id)
-        .order_by(StockLevel::product_id)
+        .order(StockLevel::warehouse_id)
+        .order(StockLevel::product_id)
         .all(db)
         .await
         .unwrap();
@@ -225,7 +225,7 @@ async fn w06(db: &Db) -> Value {
             let due = Reservation::filter(
                 Reservation::status.eq("active") & Reservation::expires_at.lt(now()),
             )
-            .order_by(Reservation::id)
+            .order(Reservation::id)
             .all(tx)
             .await?;
             let mut refs = vec![];
@@ -260,7 +260,7 @@ async fn w07(db: &Db) -> Value {
             // ship transfer 3
             let t = Transfer::find(Id::new(3), tx).await?;
             let lines = TransferLine::filter(TransferLine::transfer_id.eq(t.id))
-                .order_by(TransferLine::id)
+                .order(TransferLine::id)
                 .all(tx)
                 .await?;
             for l in &lines {
@@ -284,7 +284,7 @@ async fn w07(db: &Db) -> Value {
             // receive transfer 2
             let t = Transfer::find(Id::new(2), tx).await?;
             let lines = TransferLine::filter(TransferLine::transfer_id.eq(t.id))
-                .order_by(TransferLine::id)
+                .order(TransferLine::id)
                 .all(tx)
                 .await?;
             for l in &lines {
@@ -299,11 +299,7 @@ async fn w07(db: &Db) -> Value {
         })
         .await
         .map_err(|e: Error| e.label().to_string());
-    let ts = Transfer::query()
-        .order_by(Transfer::id)
-        .all(db)
-        .await
-        .unwrap();
+    let ts = Transfer::query().order(Transfer::id).all(db).await.unwrap();
     let on_hand = StockLevel::query()
         .sum(StockLevel::on_hand, db)
         .await
@@ -342,14 +338,14 @@ async fn w08(db: &Db) -> Value {
 async fn w10(db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>);
     let rows: Vec<Row> = StockMove::query()
-        .group_by(StockMove::kind)
+        .group(StockMove::kind)
         .select((
             StockMove::kind,
             count(),
             sum(StockMove::qty),
             sum(abs(StockMove::qty)),
         ))
-        .order_by(StockMove::kind)
+        .order(StockMove::kind)
         .all(db)
         .await
         .unwrap();
@@ -370,16 +366,16 @@ async fn w11(db: &Db) -> Value {
             sum(StockMove::qty).over(
                 Window::new()
                     .partition_by(StockMove::product_id)
-                    .order_by(StockMove::id),
+                    .order(StockMove::id),
             ),
             rank().over(
                 Window::new()
                     .partition_by(StockMove::product_id)
-                    .order_by(StockMove::qty.desc()),
+                    .order(StockMove::qty.desc()),
             ),
         ))
-        .order_by(StockMove::product_id)
-        .order_by(StockMove::id)
+        .order(StockMove::product_id)
+        .order(StockMove::id)
         .all(db)
         .await
         .unwrap();
@@ -392,15 +388,15 @@ async fn w11(db: &Db) -> Value {
 /// W12 products whose total on hand is below their reorder point, by sku.
 async fn w12(db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i32)> = StockLevel::query()
-        .join(StockLevel::product)
-        .group_by(Product::id)
+        .joins(StockLevel::product)
+        .group(Product::id)
         .having(sum(StockLevel::on_hand).lt(Product::reorder_point))
         .select((
             Product::sku,
             sum(StockLevel::on_hand),
             Product::reorder_point,
         ))
-        .order_by(Product::sku)
+        .order(Product::sku)
         .all(db)
         .await
         .unwrap();
@@ -433,8 +429,8 @@ async fn w09(db: &Db) -> Value {
         )
         .scalar(sum(StockMove::qty));
     let rows = StockLevel::filter(StockLevel::on_hand.ne(ledger))
-        .order_by(StockLevel::warehouse_id)
-        .order_by(StockLevel::product_id)
+        .order(StockLevel::warehouse_id)
+        .order(StockLevel::product_id)
         .all(db)
         .await
         .unwrap();
@@ -456,15 +452,15 @@ async fn w13(db: &Db) -> Value {
         .await
         .unwrap();
     let counts: Vec<(Id<Transfer>, i64)> = Transfer::query()
-        .left_join(Transfer::lines)
-        .group_by(Transfer::id)
+        .left_joins(Transfer::lines)
+        .group(Transfer::id)
         .select((Transfer::id, count_of(TransferLine::id)))
-        .order_by(Transfer::id)
+        .order(Transfer::id)
         .all(db)
         .await
         .unwrap();
     let empty = Transfer::filter(Transfer::lines.missing())
-        .order_by(Transfer::id)
+        .order(Transfer::id)
         .all(db)
         .await
         .unwrap();
@@ -476,8 +472,8 @@ async fn w13(db: &Db) -> Value {
 async fn w15(db: &Db) -> Value {
     let cursor = (now(), Id::<StockMove>::new(20));
     let rows = StockMove::filter((StockMove::moved_at, StockMove::id).gt(cursor))
-        .order_by(StockMove::moved_at)
-        .order_by(StockMove::id)
+        .order(StockMove::moved_at)
+        .order(StockMove::id)
         .limit(3)
         .all(db)
         .await
@@ -601,7 +597,7 @@ async fn w20(db: &Db) -> Value {
                 .transfer_id(None::<Id<Transfer>>)
         })
         .collect();
-    let n = StockMove::insert_many(rows).run(db).await.unwrap();
+    let n = StockMove::insert_all(rows).run(db).await.unwrap();
     let net = StockMove::filter(StockMove::kind.eq("adjust"))
         .sum(StockMove::qty, db)
         .await
@@ -613,7 +609,7 @@ async fn w20(db: &Db) -> Value {
 async fn w21(db: &Db) -> Value {
     let under =
         Reservation::filter(Reservation::order_ref.like(LikePattern::new("SO\\_%").escape('\\')))
-            .order_by(Reservation::order_ref)
+            .order(Reservation::order_ref)
             .all(db)
             .await
             .unwrap();
@@ -633,9 +629,9 @@ async fn w21(db: &Db) -> Value {
 /// W22 reservations by day of expiry (extract day), count per day.
 async fn w22(db: &Db) -> Value {
     let rows: Vec<(loco_orm::types::Date, i64)> = Reservation::query()
-        .group_by(date(Reservation::expires_at))
+        .group(date(Reservation::expires_at))
         .select((date(Reservation::expires_at), count()))
-        .order_by(date(Reservation::expires_at))
+        .order(date(Reservation::expires_at))
         .all(db)
         .await
         .unwrap();
@@ -648,7 +644,7 @@ async fn w22(db: &Db) -> Value {
 /// W23 inbound vs outbound quantity per warehouse with CASE sums.
 async fn w23(db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, Option<i64>, Option<i64>)> = StockMove::query()
-        .group_by(StockMove::warehouse_id)
+        .group(StockMove::warehouse_id)
         .select((
             StockMove::warehouse_id,
             sum(case()
@@ -658,7 +654,7 @@ async fn w23(db: &Db) -> Value {
                 .when(StockMove::qty.lt(0), StockMove::qty)
                 .otherwise(0)),
         ))
-        .order_by(StockMove::warehouse_id)
+        .order(StockMove::warehouse_id)
         .all(db)
         .await
         .unwrap();
@@ -671,8 +667,8 @@ async fn w23(db: &Db) -> Value {
 /// W24 eager load: warehouses with their stocked product ids (sorted).
 async fn w24(db: &Db) -> Value {
     let whs = Warehouse::query()
-        .order_by(Warehouse::id)
-        .with(Warehouse::stock_levels)
+        .order(Warehouse::id)
+        .includes(Warehouse::stock_levels)
         .all(db)
         .await
         .unwrap();
@@ -693,12 +689,12 @@ async fn w24(db: &Db) -> Value {
 /// W25 distinct products ever moved per warehouse, and whether anything was ever issued from #3.
 async fn w25(db: &Db) -> Value {
     let rows: Vec<(Id<Warehouse>, i64)> = StockMove::query()
-        .group_by(StockMove::warehouse_id)
+        .group(StockMove::warehouse_id)
         .select((
             StockMove::warehouse_id,
             count_distinct(StockMove::product_id),
         ))
-        .order_by(StockMove::warehouse_id)
+        .order(StockMove::warehouse_id)
         .all(db)
         .await
         .unwrap();

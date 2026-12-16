@@ -3,7 +3,7 @@
 //! `update_all` over joins, a limit or an offset is `WHERE key IN (SELECT key ..)`, one statement
 //! (SPEC §6.3); Rails' own text for the join-only forms is `UPDATE .. FROM`, so these rows check
 //! the counts and stored values and not the statement. `pets.includes(:toys).where(toys: ..)` is
-//! `left_join` (D68.11).
+//! `left_joins` (D68.11).
 
 use loco_orm_conformance::ar::assoc::t1::hmt::{Pet, Toy};
 use loco_orm_conformance::ar::assoc::{Comment, Post};
@@ -17,7 +17,7 @@ async fn relation__update_all__test_update_all_with_left_joins() {
     let tx = cx.tx().await;
     let pets = || {
         Pet::query()
-            .left_join(Pet::toys)
+            .left_joins(Pet::toys)
             .filter(Toy::name.eq("Bone"))
     };
     check("L186", &pets().exists(&tx).await);
@@ -31,7 +31,7 @@ async fn relation__update_all__test_update_all_with_includes() {
     let tx = cx.tx().await;
     let pets = || {
         Pet::query()
-            .left_join(Pet::toys)
+            .left_joins(Pet::toys)
             .filter(Toy::name.eq("Bone"))
     };
     check("L246", &pets().exists(&tx).await);
@@ -45,7 +45,7 @@ async fn relation__update_all__test_update_all_with_joins_and_limit() {
     let tx = cx.tx().await;
     let pets = || {
         Pet::query()
-            .join(Pet::toys)
+            .joins(Pet::toys)
             .filter(Toy::name.eq("Bone"))
             .limit(2)
     };
@@ -66,9 +66,9 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
     let tx = cx.tx().await;
     let comments = || {
         Comment::query()
-            .join(Comment::post)
+            .joins(Comment::post)
             .filter(Post::id.eq(Id::new(1)))
-            .order_by(Comment::id.asc())
+            .order(Comment::id.asc())
             .limit(1)
     };
     check("L252", &comments().count(&tx).await);
@@ -86,9 +86,9 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
     let tx = cx.tx().await;
     let comments = || {
         Comment::query()
-            .join(Comment::post)
+            .joins(Comment::post)
             .filter(Post::id.eq(Id::new(1)))
-            .order_by(Comment::id.asc())
+            .order(Comment::id.asc())
             .offset(1)
     };
     check("L260", &comments().count(&tx).await);
@@ -107,7 +107,7 @@ async fn relation__update_all__test_update_counters_with_joins() {
     let parrot = Pet::find(Id::new(1), &tx).await.unwrap();
     check("L267", &parrot.integer_);
     Pet::query()
-        .join(Pet::toys)
+        .joins(Pet::toys)
         .filter(Toy::name.eq("Bone"))
         .change()
         .integer_(coalesce(Pet::integer_, 0) + 1)
@@ -126,7 +126,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
     let tx = cx.tx().await;
     let pets = || {
         Pet::query()
-            .join_sql("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id")
+            .joins_sql("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id")
             .filter(loco_orm::raw::condition(
                 "(toys.name = 'Bone' OR toys.name IS NULL)",
             ))
@@ -149,7 +149,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
         .unwrap();
     check("L205", &toyless.name);
     let first = Pet::query()
-        .join(Pet::toys)
+        .joins(Pet::toys)
         .first(&tx)
         .await
         .unwrap()

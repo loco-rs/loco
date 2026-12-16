@@ -8,11 +8,11 @@ use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_c
 pub enum QueueConfig {
     /// Redis queue
     Redis(RedisQueueConfig),
-    /// Postgres queue (requires `db-postgres` feature)
-    #[cfg(feature = "db-postgres")]
+    /// Postgres queue (requires `postgres` feature)
+    #[cfg(feature = "postgres")]
     Postgres(PostgresQueueConfig),
-    /// Sqlite queue (requires `db-sqlite` feature)
-    #[cfg(feature = "db-sqlite")]
+    /// Sqlite queue (requires `sqlite` feature)
+    #[cfg(feature = "sqlite")]
     Sqlite(SqliteQueueConfig),
 }
 
@@ -23,9 +23,9 @@ impl QueueConfig {
     pub const fn dangerously_flush(&self) -> bool {
         match self {
             Self::Redis(config) => config.dangerously_flush,
-            #[cfg(feature = "db-postgres")]
+            #[cfg(feature = "postgres")]
             Self::Postgres(config) => config.dangerously_flush,
-            #[cfg(feature = "db-sqlite")]
+            #[cfg(feature = "sqlite")]
             Self::Sqlite(config) => config.dangerously_flush,
         }
     }
@@ -87,7 +87,7 @@ pub struct PostgresQueueConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 pub struct SqliteQueueConfig {
     pub uri: String,
 
@@ -223,7 +223,7 @@ fn pgq_poll_interval() -> u32 {
     1
 }
 
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 fn sqlt_poll_interval() -> u32 {
     1
 }

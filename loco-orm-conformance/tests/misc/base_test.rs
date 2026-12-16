@@ -199,7 +199,7 @@ async fn base__test_select_symbol() {
     // `Topic.select(:id).map(&:id).sort` is `Topic.pluck(:id).sort`.
     let ids = Topic::query()
         .select(Topic::id)
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .all(&tx)
         .await
         .map(|ids| ids.into_iter().map(|id| *id.get()).collect::<Vec<_>>());
@@ -219,7 +219,7 @@ async fn base__test_previously_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .first(&tx)
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
@@ -334,7 +334,7 @@ async fn base__test_create_after_initialize_with_array_param() {
     let tx = cx.tx().await;
     // `CustomBulb.create([{ name: "Dude" }, { name: "Bob" }])`.
     let cbs = BmCustomBulb::query()
-        .create_many(
+        .create_all(
             [
                 BmCustomBulb::new().name("Dude"),
                 BmCustomBulb::new().name("Bob"),
@@ -352,7 +352,7 @@ async fn base__test_create_after_initialize_with_array_param() {
 async fn base__test_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = Topic::query().order_by(Topic::id.asc()).all(&tx).await;
+    let all = Topic::query().order(Topic::id.asc()).all(&tx).await;
     check("L393", &pick(&all, Vec::len));
     check(
         "L394",
@@ -365,7 +365,7 @@ async fn base__test_load_with_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = Topic::filter(Topic::author_name.eq("Mary"))
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .all(&tx)
         .await;
     check("L400", &pick(&mary, Vec::len));
@@ -616,11 +616,11 @@ async fn car_with_bulb(tx: &Transaction<'_>) -> (BmCar, Result<Vec<BmBulb>>, Res
         .unwrap_or_else(|e| panic!("build: {e}"));
     let proxy = car
         .related(BmCar::bulbs)
-        .order_by(BmBulb::id.asc())
+        .order(BmBulb::id.asc())
         .all(tx)
         .await;
     let bulbs_of_car = BmBulb::filter(BmBulb::car_id.eq(car.id))
-        .order_by(BmBulb::id.asc())
+        .order(BmBulb::id.asc())
         .all(tx)
         .await;
     (car, proxy, bulbs_of_car)
@@ -643,7 +643,7 @@ async fn base__test_equality_of_relation_and_array() {
     // `car.bulbs.to_a` is the car's bulbs as an array.
     let array = car
         .related(BmCar::bulbs)
-        .order_by(BmBulb::id.asc())
+        .order(BmBulb::id.asc())
         .all(&tx)
         .await;
     let _ = bulbs_of_car;
@@ -658,8 +658,8 @@ async fn base__test_equality_of_relation_and_association_relation() {
     // `car.bulbs.includes(:car)`: the same bulbs, with their car loaded.
     let included = car
         .related(BmCar::bulbs)
-        .with(BmBulb::car)
-        .order_by(BmBulb::id.asc())
+        .includes(BmBulb::car)
+        .order(BmBulb::id.asc())
         .all(&tx)
         .await
         .map(|rows| rows.into_iter().map(|r| (*r).clone()).collect::<Vec<_>>());
@@ -829,7 +829,7 @@ async fn base__test_group_weirds_by_from() {
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `Weird.group(Weird.arel_table[:from]).count`: a hash from `from` to its row count.
     let counts = BmWeird::query()
-        .group_by(BmWeird::from)
+        .group(BmWeird::from)
         .select((BmWeird::from, count()))
         .all(&tx)
         .await;
@@ -973,7 +973,7 @@ async fn base__test_no_limit_offset() {
     // them in storage order, which is the key order for this fixture set; the port names that
     // order so a different row layout (the reversed fixture load) skips the same two rows.
     let rows = BmDeveloper::query()
-        .order_by(BmDeveloper::id.asc())
+        .order(BmDeveloper::id.asc())
         .offset(2)
         .all(&tx)
         .await;
@@ -993,7 +993,7 @@ async fn base__test_all_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = BmDeveloper::query()
-        .order_by(BmDeveloper::id.desc())
+        .order(BmDeveloper::id.desc())
         .all(&tx)
         .await;
     check("L1410", &rows);
@@ -1004,7 +1004,7 @@ async fn base__test_find_ordered_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
-        .order_by(BmDeveloper::salary.asc())
+        .order(BmDeveloper::salary.asc())
         .last(&tx)
         .await;
     check("L1415", &last);
@@ -1015,7 +1015,7 @@ async fn base__test_find_reverse_ordered_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
-        .order_by(BmDeveloper::salary.desc())
+        .order(BmDeveloper::salary.desc())
         .last(&tx)
         .await;
     check("L1420", &last);
@@ -1026,8 +1026,8 @@ async fn base__test_find_multiple_ordered_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
-        .order_by(BmDeveloper::name.asc())
-        .order_by(BmDeveloper::salary.desc())
+        .order(BmDeveloper::name.asc())
+        .order(BmDeveloper::salary.desc())
         .last(&tx)
         .await;
     check("L1425", &last);
@@ -1038,8 +1038,8 @@ async fn base__test_find_keeps_multiple_order_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let combined = BmDeveloper::query()
-        .order_by(BmDeveloper::name.asc())
-        .order_by(BmDeveloper::salary.asc())
+        .order(BmDeveloper::name.asc())
+        .order(BmDeveloper::salary.asc())
         .all(&tx)
         .await;
     check("L1430", &combined);
@@ -1051,7 +1051,7 @@ async fn base__test_find_keeps_multiple_group_values() {
     let tx = cx.tx().await;
     // `merge(group: "developers.name, developers.salary, developers.id, ..")`.
     let combined = BmDeveloper::query()
-        .group_by((
+        .group((
             BmDeveloper::name,
             BmDeveloper::salary,
             BmDeveloper::id,
@@ -1061,9 +1061,9 @@ async fn base__test_find_keeps_multiple_group_values() {
             BmDeveloper::legacy_updated_on,
         ))
         .records()
-        .order_by(BmDeveloper::name.asc())
-        .order_by(BmDeveloper::salary.asc())
-        .order_by(BmDeveloper::id.asc())
+        .order(BmDeveloper::name.asc())
+        .order(BmDeveloper::salary.asc())
+        .order(BmDeveloper::id.asc())
         .all(&tx)
         .await;
     // Rails sends no `ORDER BY`: the order of a grouped read is the database's.
@@ -1075,7 +1075,7 @@ async fn base__test_find_symbol_ordered_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
-        .order_by(BmDeveloper::salary.asc())
+        .order(BmDeveloper::salary.asc())
         .all(&tx)
         .await
         .map(|rows| rows.into_iter().last());
@@ -1114,7 +1114,7 @@ async fn base__test_typecasting_aliases() {
     // `Topic.select("10 as tenderlove").first.tenderlove`.
     let value = Topic::query()
         .select(val(10_i32))
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .first(&tx)
         .await;
     check("L1704", &value);
@@ -1178,8 +1178,8 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     // `Developer.from("developers").joins(:shared_computers).take`.
     let taken = BmDeveloper::query()
         .from_query(BmDeveloper::query())
-        .join(BmDeveloper::shared_computers)
-        .order_by(BmDeveloper::id.asc())
+        .joins(BmDeveloper::shared_computers)
+        .order(BmDeveloper::id.asc())
         .limit(1)
         .all(&tx)
         .await
@@ -1528,7 +1528,7 @@ async fn base__test_dup_does_not_copy_associations() {
         .unwrap_or_else(|e| panic!("find: {e}"));
     let posts = Post::query()
         .filter(Post::author_id.eq(1))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .all(&tx)
         .await
         .unwrap_or_default();

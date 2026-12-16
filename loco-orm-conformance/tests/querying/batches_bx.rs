@@ -64,7 +64,7 @@ async fn batches__test_warn_if_order_scope_is_set() {
     let warnings = Arc::new(AtomicU64::new(0));
     let guard = tracing::subscriber::set_default(Warnings(warnings.clone()));
     Post::query()
-        .order_by(Post::title)
+        .order(Post::title)
         .find_each(1000, &tx, async |_| Ok(()))
         .await
         .unwrap();
@@ -243,21 +243,19 @@ impl Ser for AsBook<'_> {
 
 /// `Cpk::Order.order(*Cpk::Order.primary_key)`.
 fn orders_by_key() -> Query<CkOrder> {
-    CkOrder::query()
-        .order_by(CkOrder::shop_id)
-        .order_by(CkOrder::id)
+    CkOrder::query().order(CkOrder::shop_id).order(CkOrder::id)
 }
 
 /// `Cpk::Book.order(author_id: :asc, id: :desc)`.
 fn books_by_key() -> Query<CpkBook> {
     CpkBook::query()
-        .order_by(CpkBook::author_id)
-        .order_by(CpkBook::id.desc())
+        .order(CpkBook::author_id)
+        .order(CpkBook::id.desc())
 }
 
 /// The three books of `Cpk::Book.insert_all!([{ author_id: 1, id: 1 }, ..])`.
 async fn insert_books(tx: &Transaction<'_>, rows: [(i32, i32); 3]) {
-    CpkBook::insert_many(rows.map(|(author_id, id)| CpkBook::new().author_id(author_id).id(id)))
+    CpkBook::insert_all(rows.map(|(author_id, id)| CpkBook::new().author_id(author_id).id(id)))
         .run(tx)
         .await
         .unwrap();

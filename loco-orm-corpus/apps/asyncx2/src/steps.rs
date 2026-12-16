@@ -47,8 +47,8 @@ async fn counted<T>(db: &Db, run: impl Future<Output = T>) -> (T, usize) {
 async fn b01(db: &Db) -> Value {
     let (rows, statements) = counted(db, async {
         Post::query()
-            .with(Post::author)
-            .order_by(Post::id)
+            .includes(Post::author)
+            .order(Post::id)
             .load_async(db)
             .wait()
             .await
@@ -62,8 +62,8 @@ async fn b01(db: &Db) -> Value {
     })
     .await;
     let nested = Author::query()
-        .with(Author::posts)
-        .order_by(Author::id)
+        .includes(Author::posts)
+        .order(Author::id)
         .load_async(db)
         .wait()
         .await
@@ -84,12 +84,12 @@ async fn b02(db: &Db) -> Value {
     let count = Post::query().count_async(db).unwrap();
     let sum = Post::query().sum_async(Post::views, db).unwrap();
     let pluck = Post::filter(Post::published.eq(true))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .load_async(db)
         .unwrap();
     let rows = Post::filter(Post::author_id.eq(Id::new(1)))
-        .order_by(Post::id)
+        .order(Post::id)
         .load_async(db);
     let rows: Vec<String> = rows
         .wait()
@@ -108,7 +108,7 @@ async fn b03(db: &Db) -> Value {
     let doubled = count.then(|n| n * 2).then(|n| n + 1);
     let plain = Post::query().count_async(db).unwrap().wait().await.unwrap();
     let pluck = Post::filter(Post::author_id.eq(Id::new(2)))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .load_async(db)
         .unwrap()
@@ -134,7 +134,7 @@ async fn b04(db: &Db) -> Value {
 async fn b05(db: &Db) -> Value {
     let none = || Post::filter(Post::id.eq(Id::from(0)));
     let pairs: Vec<(i64, String)> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select((Post::id, Post::title))
         .limit(3)
         .load_async(db)
@@ -146,7 +146,7 @@ async fn b05(db: &Db) -> Value {
         .map(|(id, t)| (id.into_inner(), t))
         .collect();
     let pick: Option<(String, i32)> = Post::query()
-        .order_by(Post::views.desc())
+        .order(Post::views.desc())
         .select((Post::title, Post::views))
         .first_async(db)
         .unwrap()
@@ -170,7 +170,7 @@ async fn b05(db: &Db) -> Value {
 /// B06 a joined relation, a distinct count, ids.
 async fn b06(db: &Db) -> Value {
     let joined = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::name.eq("bob"))
         .count_async(db)
         .unwrap()

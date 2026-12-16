@@ -148,7 +148,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Bulk inserts check every row before the first statement.
     let rows = [Post::new().title("good"), Post::new().title("x")];
     let result = db
-        .transaction(async |tx| Post::insert_many(rows).run(tx).await)
+        .transaction(async |tx| Post::insert_all(rows).run(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
     Ok(())

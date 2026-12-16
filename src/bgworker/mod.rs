@@ -13,21 +13,18 @@ use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use serde_variant::to_variant_name;
-#[cfg(all(feature = "worker", feature = "db-postgres"))]
+#[cfg(feature = "postgres")]
 pub mod pg;
-#[cfg(feature = "worker_redis")]
+#[cfg(feature = "redis")]
 pub mod redis;
-#[cfg(all(
-    feature = "worker",
-    any(feature = "db-postgres", feature = "db-sqlite")
-))]
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
 pub(crate) mod sql;
-#[cfg(all(feature = "worker", feature = "db-sqlite"))]
+#[cfg(feature = "sqlite")]
 pub mod sqlt;
 
-#[cfg(feature = "db-postgres")]
+#[cfg(feature = "postgres")]
 use crate::config::PostgresQueueConfig;
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 use crate::config::SqliteQueueConfig;
 use crate::{
     app::AppContext,
@@ -384,13 +381,7 @@ pub trait QueueProvider: Send + Sync {
 ///
 /// # Errors
 /// This function will return an error if a worker task fails to join
-#[cfg(any(
-    all(
-        feature = "worker",
-        any(feature = "db-postgres", feature = "db-sqlite")
-    ),
-    feature = "worker_redis"
-))]
+#[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
 pub(crate) async fn process_worker_handles(
     handles: Vec<tokio::task::JoinHandle<()>>,
 ) -> Result<()> {
@@ -1312,7 +1303,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
 pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
     queue.setup().await?;
     match config {
-        #[cfg(feature = "db-postgres")]
+        #[cfg(feature = "postgres")]
         QueueConfig::Postgres(PostgresQueueConfig {
             dangerously_flush,
             uri: _,
@@ -1343,7 +1334,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
                 queue.clear().await?;
             }
         }
-        #[cfg(feature = "db-sqlite")]
+        #[cfg(feature = "sqlite")]
         QueueConfig::Sqlite(SqliteQueueConfig {
             dangerously_flush,
             uri: _,
@@ -1384,17 +1375,17 @@ pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>
     if config.workers.mode == config::WorkerMode::BackgroundQueue {
         if let Some(queue) = &config.queue {
             match queue {
-                #[cfg(feature = "worker_redis")]
+                #[cfg(feature = "redis")]
                 config::QueueConfig::Redis(qcfg) => {
                     tracing::debug!("Creating Redis queue provider");
                     Ok(Some(Arc::new(redis::create_provider(qcfg).await?)))
                 }
-                #[cfg(all(feature = "worker", feature = "db-postgres"))]
+                #[cfg(feature = "postgres")]
                 config::QueueConfig::Postgres(qcfg) => {
                     tracing::debug!("Creating Postgres queue provider");
                     Ok(Some(Arc::new(pg::create_provider(qcfg).await?)))
                 }
-                #[cfg(all(feature = "worker", feature = "db-sqlite"))]
+                #[cfg(feature = "sqlite")]
                 config::QueueConfig::Sqlite(qcfg) => {
                     tracing::debug!("Creating SQLite queue provider");
                     Ok(Some(Arc::new(sqlt::create_provider(qcfg).await?)))
@@ -1419,7 +1410,7 @@ pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>
 }
 
 #[cfg(test)]
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 mod tests {
 
     use std::path::Path;

@@ -68,7 +68,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     assert_eq!(guide_close_visits(db).await?, 3);
     let rows: Vec<(i64, Option<String>, Option<i64>)> = Vis::query()
-        .order_by(Vis::id)
+        .order(Vis::id)
         .select((Vis::id, Vis::ended_at, Vis::duration_s))
         .all(db)
         .await?

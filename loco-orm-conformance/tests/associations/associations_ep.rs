@@ -21,7 +21,7 @@ async fn associations__eager__test_duplicate_middle_objects() {
     // `includes: [post: :author]` with `where: "post_id = 1"`: the comments share one post.
     let comments = EpComment::query()
         .filter(EpComment::post_id.eq(Id::<EpPost>::new(1)))
-        .with(EpComment::post.with(EpPost::author))
+        .includes(EpComment::post.includes(EpPost::author))
         .all(&tx)
         .await
         .unwrap();
@@ -91,7 +91,7 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
     let categories = HbCategory::query()
         .eager_load(HbCategory::posts.eager_load(HbPost::comments))
         .filter(HbPost::id.eq(car_post.id))
-        .order_by(HbCategory::id)
+        .order(HbCategory::id)
         .all(&tx)
         .await
         .unwrap();
@@ -111,7 +111,7 @@ async fn associations__eager__test_order_on_join_table_with_include_and_limit() 
     // `includes: "projects", order: "developers_projects.joined_on DESC", limit: 5`
     let developers = Developer::query()
         .eager_load(Developer::developers_projects.eager_load(DevelopersProject::project))
-        .order_by(DevelopersProject::joined_on.desc())
+        .order(DevelopersProject::joined_on.desc())
         .limit(5)
         .all(&tx)
         .await
@@ -125,8 +125,8 @@ async fn associations__eager__test_preloading_of_instance_dependent_associations
     let tx = cx.tx().await;
     // `Author.preload(:posts_with_signature)`: the scope reads each owner, one statement each.
     let authors = EpAuthor::query()
-        .with(EpAuthor::posts_with_signature)
-        .order_by(EpAuthor::id)
+        .includes(EpAuthor::posts_with_signature)
+        .order(EpAuthor::id)
         .all(&tx)
         .await
         .unwrap();
@@ -157,8 +157,8 @@ async fn associations__eager__test_preloading_of_optional_instance_dependent_ass
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = EpAuthor::query()
-        .with(EpAuthor::posts_mentioning_author)
-        .order_by(EpAuthor::id)
+        .includes(EpAuthor::posts_mentioning_author)
+        .order(EpAuthor::id)
         .all(&tx)
         .await
         .unwrap();
@@ -208,8 +208,8 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
     // `Club.joins(:memberships).preload(:membership)`: the join repeats the club once per
     // membership, and every repeat carries the membership.
     let preloaded = EpClub::query()
-        .join(EpClub::memberships)
-        .with(EpClub::membership)
+        .joins(EpClub::memberships)
+        .includes(EpClub::membership)
         .filter(EpClub::id.eq(club.id))
         .all(&tx)
         .await
@@ -240,8 +240,8 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
     // statement is one for both.
     let (_, sql) = capture(async {
         Preloader::on(vec![david])
-            .with(K1Author::hello_post_comments)
-            .with(K1Author::comments)
+            .includes(K1Author::hello_post_comments)
+            .includes(K1Author::comments)
             .run(&tx)
             .await
             .unwrap()
@@ -257,7 +257,7 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     let tx = cx.tx().await;
     let post = EpPost::find(1, &tx).await.unwrap();
     let last = EpAuthor::query()
-        .order_by(EpAuthor::id.desc())
+        .order(EpAuthor::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -270,8 +270,8 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
     let (_, sql) = capture(async {
         Preloader::on(vec![post])
-            .with(EpPost::author)
-            .also(Preloader::on(vec![postesque]).with(EpPostesque::author))
+            .includes(EpPost::author)
+            .also(Preloader::on(vec![postesque]).includes(EpPostesque::author))
             .run(&tx)
             .await
     })
@@ -286,14 +286,14 @@ async fn associations__test_preload_with_available_records_with_through_associat
     let tx = cx.tx().await;
     let david = NaAuthor::find(1, &tx).await.unwrap();
     let categories = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .all(&tx)
         .await
         .unwrap();
     // One statement reads the middle records (essays); the categories come from the pool.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david])
-            .with(NaAuthor::essay_category.available(categories.clone()))
+            .includes(NaAuthor::essay_category.available(categories.clone()))
             .run(&tx)
             .await
             .unwrap()
@@ -332,7 +332,7 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     // The pool holds only mary's category: one statement for the essays, one for dave's category.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![mary, dave])
-            .with(NaAuthor::essay_category.available([technology.clone()]))
+            .includes(NaAuthor::essay_category.available([technology.clone()]))
             .run(&tx)
             .await
             .unwrap()

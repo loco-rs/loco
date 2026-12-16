@@ -44,7 +44,7 @@ async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str,
     check(l_size, &(shapes.len() as i64));
     // `speedometer.save`
     let saved = scoped
-        .create_many(
+        .create_all(
             [
                 HMinivan::new().name("first"),
                 HMinivan::new().name("second"),
@@ -208,13 +208,13 @@ async fn associations__has_many_associations__test_adding_array_and_collection()
     // `Firm.first.clients + Firm.all.last.clients`: two collections read, then added as arrays.
     let first = XdFirmClients::query()
         .filter(XdFirmClients::type_.in_list(["Firm", "Agency"]))
-        .order_by(XdFirmClients::id)
+        .order(XdFirmClients::id)
         .first(&tx)
         .await
         .unwrap();
     let last = XdFirmClients::query()
         .filter(XdFirmClients::type_.in_list(["Firm", "Agency"]))
-        .order_by(XdFirmClients::id.desc())
+        .order(XdFirmClients::id.desc())
         .first(&tx)
         .await
         .unwrap();

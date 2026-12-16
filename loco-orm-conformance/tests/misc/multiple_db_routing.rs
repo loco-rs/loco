@@ -239,7 +239,7 @@ async fn associations__test_multi_database_polymorphic_preload_with_same_table_n
         });
     }
     let comments = MdComment::query()
-        .with(MdComment::origin)
+        .includes(MdComment::origin)
         .all(&routed)
         .await
         .unwrap();

@@ -179,7 +179,7 @@ crate::ser_model!(MiBook);
 /// `accepts_nested_attributes_for :pets` (which implies `autosave`; the port reaches the pet
 /// through `Graph::update`), `updated_at` managed (`touch_later_test`).
 #[model(table = "owners")]
-#[has_many(pets: MiPet, foreign_key = owner_id, scope = |q| q.order_by(MiPet::name.desc()), autosave)]
+#[has_many(pets: MiPet, foreign_key = owner_id, scope = |q| q.order(MiPet::name.desc()), autosave)]
 pub struct MiOwner {
     #[key]
     pub owner_id: Id<MiOwner>,

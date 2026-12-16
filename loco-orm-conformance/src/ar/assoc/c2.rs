@@ -153,7 +153,7 @@ crate::ser_model!(CHPost);
     clients: C2Client,
     foreign_key = firm_id,
     dependent = delete,
-    scope = |q| q.filter(C2Client::type_.eq("Client")).order_by(C2Client::id)
+    scope = |q| q.filter(C2Client::type_.eq("Client")).order(C2Client::id)
 )]
 pub struct C2Firm {
     pub id: Id<C2Firm>,

@@ -13,7 +13,7 @@ const FIXTURES: &[&str] = &["posts", "comments"];
 
 async fn ordered_by(tx: &Transaction<'_>, text: &str) -> loco_orm::Result<Vec<Id<Post>>> {
     Post::query()
-        .order_by(raw_expr::<String>(text))
+        .order(raw_expr::<String>(text))
         .select(Post::id)
         .all(tx)
         .await
@@ -24,7 +24,7 @@ async fn plucked<T: SqlType + 'static>(
     text: &str,
 ) -> loco_orm::Result<Vec<Option<T>>> {
     Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select(raw_expr::<T>(text))
         .all(tx)
         .await
@@ -100,7 +100,7 @@ async fn unsafe_raw_sql__test_order_allows_arel_sql_with_binds() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ids = Post::query()
-        .order_by(
+        .order(
             raw::condition("REPLACE(title, ?, ?), id")
                 .bind("misc".to_owned())
                 .bind("zzzz".to_owned())
@@ -184,7 +184,7 @@ pluck_row!(
 async fn sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal() {
     let _cx = Cx::new(FIXTURES).await;
     let built = Post::query()
-        .order_by(raw_expr::<String>("field(id, ?)"))
+        .order(raw_expr::<String>("field(id, ?)"))
         .to_sql(loco_orm::Dialect::Sqlite);
     // The `?` has no value, which is the statement's arity, not the guard: only a guard error would be a refusal.
     check_holds(

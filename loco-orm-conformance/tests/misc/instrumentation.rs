@@ -325,7 +325,7 @@ async fn instrumentation__test_payload_name_on_grouped_count() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     Book::query()
-        .group_by(Book::status)
+        .group(Book::status)
         .select((Book::status, loco_orm::expr::count()))
         .all(&tx)
         .await
@@ -472,7 +472,7 @@ async fn instrumentation__test_payload_affected_rows() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().name(n));
-    Book::insert_many(rows)
+    Book::insert_all(rows)
         .run(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));

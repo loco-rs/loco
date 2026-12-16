@@ -77,7 +77,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // The query mark: every row is strict, preloads still read, `related` fails unsent.
     let authors = Author::query()
         .strict_loading()
-        .with(Author::books)
+        .includes(Author::books)
         .all(db)
         .await?;
     let author = &authors[0];
@@ -108,7 +108,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(strict.related(Author::books).all(db).await.is_err());
     assert_eq!(strict.name, "Ann", "it is still the record");
     let loaded = Author::query()
-        .with(Author::books)
+        .includes(Author::books)
         .first(db)
         .await?
         .expect("ann");
@@ -125,7 +125,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The children of an include are strict when the include says so.
     let authors = Author::query()
-        .with(Author::books.strict_loading())
+        .includes(Author::books.strict_loading())
         .all(db)
         .await?;
     let book = &authors[0].books()[0];

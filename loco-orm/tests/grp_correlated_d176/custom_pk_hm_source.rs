@@ -66,7 +66,7 @@ async fn has_many_through_with_custom_primary_key_on_has_many_source() {
 
         let names: Vec<String> = post
             .related(Post::authors_using_custom_pk)
-            .order_by(Author::id)
+            .order(Author::id)
             .all(&db)
             .await
             .unwrap()

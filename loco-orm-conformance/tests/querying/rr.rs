@@ -76,7 +76,7 @@ async fn calculations__test_pluck_on_aliased_attribute() {
     let tx = cx.tx().await;
     // `Topic.order(:id).pluck(:heading).first`
     let first = AliasedTopic::query()
-        .order_by(AliasedTopic::id)
+        .order(AliasedTopic::id)
         .select(AliasedTopic::heading)
         .first(&tx)
         .await;
@@ -99,7 +99,7 @@ async fn calculations__test_pluck_loaded_relation_aliased_attribute() {
     let cx = Cx::new(ACCOUNTS).await;
     let tx = cx.tx().await;
     let companies = MsCompany::query()
-        .order_by(MsCompany::id.asc())
+        .order(MsCompany::id.asc())
         .limit(3)
         .load(&tx)
         .await
@@ -115,7 +115,7 @@ async fn calculations__test_pick_loaded_relation_aliased_attribute() {
     let cx = Cx::new(ACCOUNTS).await;
     let tx = cx.tx().await;
     let companies = MsCompany::query()
-        .order_by(MsCompany::id.asc())
+        .order(MsCompany::id.asc())
         .limit(3)
         .load(&tx)
         .await
@@ -142,7 +142,7 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
         .await
         .unwrap();
     let first = UpdateAllTestModel::query()
-        .order_by(UpdateAllTestModel::id)
+        .order(UpdateAllTestModel::id)
         .first(&tx)
         .await
         .unwrap()
@@ -157,7 +157,7 @@ async fn relations__test_find_with_readonly_option() {
     let tx = cx.tx().await;
     // `Developer.all.readonly.each { |d| assert_predicate d, :readonly? }`
     let frozen = Developer::query()
-        .order_by(Developer::id)
+        .order(Developer::id)
         .readonly()
         .all(&tx)
         .await

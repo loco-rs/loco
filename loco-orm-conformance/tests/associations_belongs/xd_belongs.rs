@@ -64,7 +64,7 @@ async fn associations__belongs_to_associations__test_reloading_the_belonging_obj
     let tx = cx.tx().await;
     let id = Id::new(loco_orm_conformance::fixtures::accounts::ODEGY_ACCOUNT);
     let account = Account::query()
-        .with(Account::firm)
+        .includes(Account::firm)
         .filter(Account::id.eq(id))
         .first(&tx)
         .await
@@ -92,7 +92,7 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     let tx = cx.tx().await;
     let id = Id::new(loco_orm_conformance::fixtures::accounts::ODEGY_ACCOUNT);
     let account = Account::query()
-        .with(Account::firm)
+        .includes(Account::firm)
         .filter(Account::id.eq(id))
         .first(&tx)
         .await
@@ -268,7 +268,7 @@ async fn associations__belongs_to_associations__test_with_select() {
         .unwrap();
     check("L598", &attribute_count(&author));
     let loaded = XdPostWithSelect::query()
-        .with(XdPostWithSelect::author_with_select)
+        .includes(XdPostWithSelect::author_with_select)
         .filter(XdPostWithSelect::id.eq(Id::new(2)))
         .first(&tx)
         .await
@@ -294,7 +294,7 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
         .unwrap();
     check("L603", &attribute_count(&firm));
     let loaded = XdClientWithSelect::query()
-        .with(XdClientWithSelect::firm_with_select)
+        .includes(XdClientWithSelect::firm_with_select)
         .filter(XdClientWithSelect::id.eq(Id::new(2)))
         .first(&tx)
         .await
@@ -316,7 +316,7 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     let sponsor = AgSponsor::new().create(&tx).await.unwrap();
     let load = |id| {
         AgSponsor::query()
-            .with(AgSponsor::sponsorable)
+            .includes(AgSponsor::sponsorable)
             .filter(AgSponsor::id.eq(id))
             .first(&tx)
     };

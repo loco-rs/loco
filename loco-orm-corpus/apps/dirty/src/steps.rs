@@ -292,7 +292,7 @@ async fn dy14(db: &Db) -> Value {
 
 /// DY15: the table.
 async fn dy15(db: &Db) -> Value {
-    let all = Gadget::query().order_by(Gadget::id).all(db).await.unwrap();
+    let all = Gadget::query().order(Gadget::id).all(db).await.unwrap();
     json!(all
         .iter()
         .map(

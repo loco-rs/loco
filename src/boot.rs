@@ -11,7 +11,7 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use crate::db;
 use crate::{
     app::{AppContext, Hooks, Initializer},
@@ -311,11 +311,11 @@ pub enum RunDbCommand {
 }
 
 /// The file `cargo loco db schema` writes.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
 
 /// Handles database commands.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 ///
 /// # Errors
 ///
@@ -390,7 +390,7 @@ pub async fn create_context<H: Hooks>(
     // Built before the database (and the cache) so every one of them reads the
     // app's clock.
     let clock = crate::clock::Clock::system();
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     let db = db::connect(&config.database, &clock).await?;
 
     #[cfg(feature = "mailer")]
@@ -412,14 +412,14 @@ pub async fn create_context<H: Hooks>(
     }
 
     let queue_provider = bgworker::create_queue_provider(&config).await?;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_db))]
     let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
     let ctx = AppContext {
         environment: environment.clone(),
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         db,
         queue_provider,
         storage: storage.into(),
@@ -435,9 +435,9 @@ pub async fn create_context<H: Hooks>(
     // Refuse a session configuration that cannot work. The server-side store
     // itself opens on first use, so commands that never touch a session
     // (migrations, tasks) need neither its table nor Redis.
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     crate::auth::session_store::validate(&ctx.config)?;
-    #[cfg(feature = "auth_oauth")]
+    #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
     let ctx = H::after_context(ctx).await?;
@@ -450,7 +450,7 @@ pub async fn create_context<H: Hooks>(
 }
 
 /// Creates an application based on the specified mode and environment: builds
-/// the context, converges the database (with `with-db`) and the queue, then runs
+/// the context, converges the database (with a database driver) and the queue, then runs
 /// the app. The default [`Hooks::boot`].
 ///
 /// # Errors
@@ -461,15 +461,21 @@ pub async fn create_app<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<BootResult> {
-    let app_context = create_context::<H>(environment, config).await?;
-    #[cfg(feature = "with-db")]
-    db::converge::<H>(&app_context, &app_context.config.database).await?;
+    // Each step is boxed: inline, their futures add up to more than clippy's
+    // `large_futures` limit, and every app awaits this one in `app.rs`.
+    let app_context = Box::pin(create_context::<H>(environment, config)).await?;
+    #[cfg(loco_db)]
+    Box::pin(db::converge::<H>(
+        &app_context,
+        &app_context.config.database,
+    ))
+    .await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
-        bgworker::converge(queue, config).await?;
+        Box::pin(bgworker::converge(queue, config)).await?;
     }
 
-    run_app::<H>(&mode, app_context).await
+    Box::pin(run_app::<H>(&mode, app_context)).await
 }
 
 /// Run the application with the  given mode
@@ -698,7 +704,7 @@ mod tests {
             "shutdown_flag_hooks_test"
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
@@ -719,12 +725,12 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }
@@ -770,17 +776,17 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }
@@ -867,5 +873,21 @@ mod tests {
             shutdown_hook_fired.load(Ordering::SeqCst),
             "on_shutdown should fire after shutdown resolves"
         );
+    }
+}
+
+#[cfg(all(test, loco_db))]
+mod create_app_future {
+    /// Every app awaits `create_app` in `app.rs`: its future stays under
+    /// clippy's `large_futures` limit (16 KiB).
+    #[test]
+    fn stays_small() {
+        let env = crate::environment::Environment::Test;
+        let future = super::create_app::<crate::tests_cfg::db::AppHook>(
+            super::StartMode::ServerOnly,
+            &env,
+            crate::tests_cfg::config::test_config(),
+        );
+        assert!(std::mem::size_of_val(&future) < 16 * 1024);
     }
 }

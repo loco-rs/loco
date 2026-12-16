@@ -57,7 +57,7 @@ fn pid(n: i64) -> Id<Post> {
 }
 
 async fn posts(db: &Db) -> Vec<Post> {
-    Post::query().order_by(Post::id).all(db).await.unwrap()
+    Post::query().order(Post::id).all(db).await.unwrap()
 }
 
 /// F01 loading: the rows of every table.
@@ -111,11 +111,7 @@ async fn f04(db: &Db) -> Value {
 
 /// F05 a polymorphic label.
 async fn f05(db: &Db) -> Value {
-    let comments = Comment::query()
-        .order_by(Comment::id)
-        .all(db)
-        .await
-        .unwrap();
+    let comments = Comment::query().order(Comment::id).all(db).await.unwrap();
     json!(comments
         .iter()
         .map(|c| {
@@ -145,7 +141,7 @@ async fn f06(db: &Db) -> Value {
 
 /// F07 DEFAULTS and the ignored template.
 async fn f07(db: &Db) -> Value {
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     json!({
         "active": authors.iter().map(|a| json!([a.name, a.active])).collect::<Vec<_>>(),
         "template": Author::filter(Author::name.eq("Template")).exists(db).await.unwrap(),
@@ -154,7 +150,7 @@ async fn f07(db: &Db) -> Value {
 
 /// F08 timestamps filled with the load time.
 async fn f08(db: &Db) -> Value {
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     let mut pairs: Vec<Value> = authors
         .iter()
         .map(|a| json!([ts(&a.created_at), ts(&a.updated_at)]))
@@ -272,7 +268,7 @@ async fn f15(db: &Db) -> Value {
     let p = Post::find(pid(identify("welcome")), db).await.unwrap();
     let mary = Author::find(Id::from(identify("mary")), db).await.unwrap();
     let on_welcome = Comment::query()
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap()

@@ -108,7 +108,7 @@ async fn int_bounds(d: &str, db: &Db) -> Result<()> {
     let all = rows.map(|r| r.2);
     assert_eq!(Ib::filter(Ib::b.in_list(all)).count(db).await?, 8, "{d}");
     // ordering across the whole signed range
-    let ordered = Ib::query().order_by(Ib::b.asc()).all(db).await?;
+    let ordered = Ib::query().order(Ib::b.asc()).all(db).await?;
     let got: Vec<i64> = ordered.iter().map(|r| r.b).collect();
     let mut want = all.to_vec();
     want.sort_unstable();
@@ -267,10 +267,7 @@ async fn float_special(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Fl::find(made.id, db).await?.y, 0.1_f32, "{d}");
     assert_eq!(Fl::filter(Fl::y.eq(0.1_f32)).count(db).await?, 1, "{d}");
     // order puts -inf first and +inf last
-    let ordered = Fl::filter(Fl::y.eq(0.0))
-        .order_by(Fl::x.asc())
-        .all(db)
-        .await?;
+    let ordered = Fl::filter(Fl::y.eq(0.0)).order(Fl::x.asc()).all(db).await?;
     assert_eq!(ordered.first().unwrap().x, f64::NEG_INFINITY, "{d}");
     assert_eq!(ordered.last().unwrap().x, f64::INFINITY, "{d}");
     // negative zero is equal to zero in a comparison; both zeros are found by either
@@ -287,7 +284,7 @@ async fn float_special(d: &str, db: &Db) -> Result<()> {
         assert!(Fl::find(made.id, db).await?.x.is_nan(), "{d}");
         assert_eq!(Fl::filter(Fl::x.eq(f64::NAN)).count(db).await?, 1, "{d}");
         let last = Fl::filter(Fl::y.eq(0.0))
-            .order_by(Fl::x.asc())
+            .order(Fl::x.asc())
             .last(db)
             .await?
             .unwrap();
@@ -488,7 +485,7 @@ async fn bool_repr(d: &str, db: &Db) -> Result<()> {
     );
     // ordering: false before true, NULLs at the dialect's end
     let ordered = Bl::filter(Bl::flag.is_not_null())
-        .order_by(Bl::flag.asc())
+        .order(Bl::flag.asc())
         .all(db)
         .await?;
     assert_eq!(
@@ -565,7 +562,7 @@ async fn str_empty_ws(d: &str, db: &Db) -> Result<()> {
     }
     assert_eq!(Tn::filter(Tn::v.is_null()).count(db).await?, 1, "{d}");
     assert_eq!(
-        Tn::filter(Tn::v.is_null()).one(db).await?.id,
+        Tn::filter(Tn::v.is_null()).sole(db).await?.id,
         null.id,
         "{d}"
     );
@@ -622,14 +619,14 @@ async fn str_case(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Tu::filter(Tu::v.ilike("SS")).count(db).await?, 1, "{d}");
     // the order of mixed case is total and stable; SQLite's BINARY puts capitals first
     let first: Vec<String> = Tu::query()
-        .order_by(Tu::v.asc())
+        .order(Tu::v.asc())
         .all(db)
         .await?
         .into_iter()
         .map(|r| r.v)
         .collect();
     let again: Vec<String> = Tu::query()
-        .order_by(Tu::v.asc())
+        .order(Tu::v.asc())
         .all(db)
         .await?
         .into_iter()
@@ -912,7 +909,7 @@ async fn uni_astral(d: &str, db: &Db) -> Result<()> {
     // the flag is a pair; the first half alone is a different string
     assert_eq!(Tx::filter(Tx::v.eq("\u{1f1fa}")).count(db).await?, 0, "{d}");
     // ordering by code point on SQLite (UTF-8 byte order); total on both
-    let ordered = Tx::query().order_by(Tx::v.asc()).all(db).await?;
+    let ordered = Tx::query().order(Tx::v.asc()).all(db).await?;
     assert_eq!(ordered.len(), values.len(), "{d}");
     // the model-side length counts characters (code points), not UTF-16 units or bytes
     assert!(
@@ -1028,9 +1025,9 @@ async fn uni_normalization(d: &str, db: &Db) -> Result<()> {
         Tu2::new().v(b).create(db).await?;
         assert_eq!(Tu2::filter(Tu2::v.eq(a)).count(db).await?, 1, "{d}: {a:?}");
         assert_eq!(Tu2::filter(Tu2::v.eq(b)).count(db).await?, 1, "{d}: {b:?}");
-        let found = Tu2::filter(Tu2::v.eq(a)).one(db).await?;
+        let found = Tu2::filter(Tu2::v.eq(a)).sole(db).await?;
         assert_eq!(found.v.as_bytes(), a.as_bytes(), "{d}: bytes preserved");
-        let found = Tu2::filter(Tu2::v.eq(b)).one(db).await?;
+        let found = Tu2::filter(Tu2::v.eq(b)).sole(db).await?;
         assert_eq!(found.v.as_bytes(), b.as_bytes(), "{d}: bytes preserved");
     }
     assert_eq!(Tu2::count(db).await?, 8, "{d}");
@@ -1184,13 +1181,13 @@ async fn json_null(d: &str, db: &Db) -> Result<()> {
         "empty_obj",
         "empty_arr",
     ] {
-        let row = Jn::filter(Jn::tag.eq(tag)).one(db).await?;
+        let row = Jn::filter(Jn::tag.eq(tag)).sole(db).await?;
         assert!(row.doc.is_some(), "{d}: {tag} read back as NULL");
     }
     if d == "postgres" {
         // PostgreSQL keeps the two nulls apart
-        let sql = Jn::filter(Jn::tag.eq("sql_null")).one(db).await?;
-        let js = Jn::filter(Jn::tag.eq("json_null")).one(db).await?;
+        let sql = Jn::filter(Jn::tag.eq("sql_null")).sole(db).await?;
+        let js = Jn::filter(Jn::tag.eq("json_null")).sole(db).await?;
         assert_eq!(sql.doc, None, "{d}");
         assert_eq!(js.doc, Some(Value::Null), "{d}");
     }
@@ -1364,7 +1361,7 @@ async fn time_precision(d: &str, db: &Db) -> Result<()> {
     }
     // ordering by instant is chronological across the fractional part
     let ordered = Tm::filter(Tm::at.between(when(1_700_000_000, 0), when(1_700_000_001, 0)))
-        .order_by(Tm::at.asc())
+        .order(Tm::at.asc())
         .all(db)
         .await?;
     let micros: Vec<u32> = ordered
@@ -1408,7 +1405,7 @@ async fn time_range(d: &str, db: &Db) -> Result<()> {
         assert_eq!(Tm::find(made.id, db).await?.at, at, "{d}: {at}");
         assert_eq!(Tm::filter(Tm::at.eq(at)).count(db).await?, 1, "{d}: {at}");
     }
-    let ordered: Vec<_> = Tm::query().order_by(Tm::at.asc()).all(db).await?;
+    let ordered: Vec<_> = Tm::query().order(Tm::at.asc()).all(db).await?;
     let got: Vec<Timestamp> = ordered.iter().map(|r| r.at).collect();
     let mut want = instants.to_vec();
     want.sort();
@@ -1518,7 +1515,7 @@ async fn time_offset(d: &str, db: &Db) -> Result<()> {
     put(db, a).await?;
     put(db, b).await?;
     let span = Tm::filter(Tm::at.between(a, b))
-        .order_by(Tm::at.asc())
+        .order(Tm::at.asc())
         .all(db)
         .await?;
     assert_eq!(span.iter().map(|r| r.at).collect::<Vec<_>>(), [a, b], "{d}");
@@ -1590,7 +1587,7 @@ async fn time_dst(d: &str, db: &Db) -> Result<()> {
     assert_eq!(bucket, 1, "{d}");
     // consecutive seconds across the gap are adjacent instants
     let around = Tm::filter(Tm::at.between(before_gap, after_gap))
-        .order_by(Tm::at.asc())
+        .order(Tm::at.asc())
         .all(db)
         .await?;
     assert_eq!(around.len(), 2, "{d}");
@@ -1770,7 +1767,7 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
     );
     // every odd name is usable in a filter, an order, an update and an aggregate
     assert_eq!(
-        Od::filter(Od::spaced.eq("s2")).one(db).await?.id,
+        Od::filter(Od::spaced.eq("s2")).sole(db).await?.id,
         two.id,
         "{d}"
     );
@@ -1781,7 +1778,7 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Od::filter(Od::quote.eq("q1")).count(db).await?, 1, "{d}");
     assert_eq!(Od::filter(Od::upper.eq("u1")).count(db).await?, 1, "{d}");
     assert_eq!(Od::filter(Od::long.eq("l2")).count(db).await?, 1, "{d}");
-    let ordered = Od::query().order_by(Od::digit.desc()).all(db).await?;
+    let ordered = Od::query().order(Od::digit.desc()).all(db).await?;
     assert_eq!(
         ordered.iter().map(|r| r.digit).collect::<Vec<_>>(),
         [2, 1],
@@ -1920,7 +1917,7 @@ async fn ident_reserved(d: &str, db: &Db) -> Result<()> {
         3,
         "{d}"
     );
-    let by_desc = Ord1::query().order_by(Ord1::offset_.desc()).all(db).await?;
+    let by_desc = Ord1::query().order(Ord1::offset_.desc()).all(db).await?;
     assert_eq!(
         by_desc.iter().map(|r| r.index_).collect::<Vec<_>>(),
         [3, 2, 1],
@@ -1928,16 +1925,16 @@ async fn ident_reserved(d: &str, db: &Db) -> Result<()> {
     );
     assert_eq!(Ord1::query().sum(Ord1::limit_, db).await?, Some(60), "{d}");
     let grouped: Vec<(Id<Grp>, i64)> = Ord1::query()
-        .group_by(Ord1::group_id)
-        .order_by(Ord1::group_id.asc())
+        .group(Ord1::group_id)
+        .order(Ord1::group_id.asc())
         .select((Ord1::group_id, loco_orm::expr::count()))
         .all(db)
         .await?;
     assert_eq!(grouped, [(g1.id, 2), (g2.id, 1)], "{d}");
     // a join between two reserved-word tables on reserved-word columns
     let joined: Vec<(String, String)> = Ord1::query()
-        .join(Ord1::group)
-        .order_by(Ord1::index_.asc())
+        .joins(Ord1::group)
+        .order(Ord1::index_.asc())
         .select((Ord1::from_, Grp::table_))
         .all(db)
         .await?;
@@ -1956,7 +1953,7 @@ async fn ident_reserved(d: &str, db: &Db) -> Result<()> {
     assert_eq!(n, 1, "{d}");
     assert_eq!(
         Ord1::filter(Ord1::from_.eq("changed"))
-            .one(db)
+            .sole(db)
             .await?
             .limit_,
         21,
@@ -2062,7 +2059,7 @@ async fn null_all(d: &str, db: &Db) -> Result<()> {
         "{d}"
     );
     assert_eq!(Nl::filter(Nl::a.is_not_null()).count(db).await?, 0, "{d}");
-    let row = Nl::query().order_by(Nl::id.asc()).first(db).await?.unwrap();
+    let row = Nl::query().order(Nl::id.asc()).first(db).await?.unwrap();
     assert_eq!(
         (row.a, row.b, row.c, row.p),
         (None, None, None, None),
@@ -2070,7 +2067,7 @@ async fn null_all(d: &str, db: &Db) -> Result<()> {
     );
     // NULLs form one group, and one distinct value, and order by the id tiebreak
     let groups: Vec<(Option<String>, i64)> = Nl::query()
-        .group_by(Nl::b)
+        .group(Nl::b)
         .select((Nl::b, loco_orm::expr::count()))
         .all(db)
         .await?;
@@ -2078,7 +2075,7 @@ async fn null_all(d: &str, db: &Db) -> Result<()> {
     let distinct: Vec<Option<String>> = Nl::query().distinct().select(Nl::b).all(db).await?;
     assert_eq!(distinct, [None], "{d}");
     let ordered = Nl::query()
-        .order_by((Nl::a.asc(), Nl::id.asc()))
+        .order((Nl::a.asc(), Nl::id.asc()))
         .all(db)
         .await?;
     let ids: Vec<_> = ordered.iter().map(|r| r.id).collect();
@@ -2151,7 +2148,7 @@ async fn null_heavy(d: &str, db: &Db) -> Result<()> {
     );
     // grouping splits NULL from the values, once each
     let groups: Vec<(Option<i64>, i64)> = Nl::query()
-        .group_by(Nl::p)
+        .group(Nl::p)
         .having(loco_orm::expr::count().gt(1))
         .select((Nl::p, loco_orm::expr::count()))
         .all(db)
@@ -2344,13 +2341,13 @@ async fn sort_nulls(d: &str, db: &Db) -> Result<()> {
     // default placement: SQLite sorts NULL smallest, PostgreSQL largest
     let asc = keys(
         Sn::query()
-            .order_by((Sn::k.asc(), Sn::id.asc()))
+            .order((Sn::k.asc(), Sn::id.asc()))
             .all(db)
             .await?,
     );
     let desc = keys(
         Sn::query()
-            .order_by((Sn::k.desc(), Sn::id.desc()))
+            .order((Sn::k.desc(), Sn::id.desc()))
             .all(db)
             .await?,
     );
@@ -2370,13 +2367,13 @@ async fn sort_nulls(d: &str, db: &Db) -> Result<()> {
     // explicit placement is the same on both
     let first = keys(
         Sn::query()
-            .order_by((Sn::k.asc().nulls_first(), Sn::id.asc()))
+            .order((Sn::k.asc().nulls_first(), Sn::id.asc()))
             .all(db)
             .await?,
     );
     let last = keys(
         Sn::query()
-            .order_by((Sn::k.asc().nulls_last(), Sn::id.asc()))
+            .order((Sn::k.asc().nulls_last(), Sn::id.asc()))
             .all(db)
             .await?,
     );
@@ -2390,7 +2387,7 @@ async fn sort_nulls(d: &str, db: &Db) -> Result<()> {
     );
     let desc_last = keys(
         Sn::query()
-            .order_by((Sn::k.desc().nulls_last(), Sn::id.asc()))
+            .order((Sn::k.desc().nulls_last(), Sn::id.asc()))
             .all(db)
             .await?,
     );
@@ -2398,13 +2395,13 @@ async fn sort_nulls(d: &str, db: &Db) -> Result<()> {
     assert_eq!(desc_last[0], Some(4), "{d}");
     // first / last on a nullable order column
     let top = Sn::query()
-        .order_by((Sn::k.asc().nulls_last(), Sn::id.asc()))
+        .order((Sn::k.asc().nulls_last(), Sn::id.asc()))
         .first(db)
         .await?
         .unwrap();
     assert_eq!(top.k, Some(0), "{d}");
     let bottom = Sn::query()
-        .order_by((Sn::k.asc().nulls_last(), Sn::id.asc()))
+        .order((Sn::k.asc().nulls_last(), Sn::id.asc()))
         .last(db)
         .await?
         .unwrap();
@@ -2460,7 +2457,7 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     }
     let ids = |rows: Vec<St>| rows.into_iter().map(|r| r.id).collect::<Vec<_>>();
     let whole = ids(St::query()
-        .order_by((St::k.asc(), St::id.asc()))
+        .order((St::k.asc(), St::id.asc()))
         .all(db)
         .await?);
     assert_eq!(whole.len(), 1100, "{d}");
@@ -2468,7 +2465,7 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     let mut paged = Vec::new();
     for page in 1..=18 {
         let p = St::query()
-            .order_by((St::k.asc(), St::id.asc()))
+            .order((St::k.asc(), St::id.asc()))
             .paginate(page, 64, db)
             .await?;
         paged.extend(p.items.into_iter().map(|r| r.id));
@@ -2476,7 +2473,7 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     assert_eq!(paged, whole, "{d}: paginate over ties");
     // limit / offset with the tiebreak is the same window
     let window = ids(St::query()
-        .order_by((St::k.asc(), St::id.asc()))
+        .order((St::k.asc(), St::id.asc()))
         .limit(7)
         .offset(98)
         .all(db)
@@ -2517,7 +2514,7 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     let mut same = Vec::new();
     for page in 1..=15 {
         let p = St::filter(St::k.eq(99))
-            .order_by((St::k.asc(), St::id.asc()))
+            .order((St::k.asc(), St::id.asc()))
             .paginate(page, 7, db)
             .await?;
         same.extend(p.items.into_iter().map(|r| r.id));
@@ -2571,24 +2568,24 @@ async fn dup_values(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Dk::filter(Dk::label.eq("X")).count(db).await?, 1, "{d}");
     let distinct: Vec<String> = Dk::query()
         .distinct()
-        .order_by(Dk::label.asc())
+        .order(Dk::label.asc())
         .select(Dk::label)
         .all(db)
         .await?;
     assert_eq!(distinct.len(), 3, "{d}: {distinct:?}");
     let groups: Vec<(String, i64)> = Dk::query()
-        .group_by(Dk::label)
-        .order_by(Dk::label.asc())
+        .group(Dk::label)
+        .order(Dk::label.asc())
         .select((Dk::label, loco_orm::expr::count()))
         .all(db)
         .await?;
     assert_eq!(groups.iter().map(|g| g.1).sum::<i64>(), 7, "{d}");
     assert_eq!(groups.iter().find(|g| g.0 == "x").unwrap().1, 5, "{d}");
     // a join multiplies the parent by its children; distinct collapses it
-    let joined: Vec<String> = Dp::query().join(Dp::kids).select(Dp::name).all(db).await?;
+    let joined: Vec<String> = Dp::query().joins(Dp::kids).select(Dp::name).all(db).await?;
     assert_eq!(joined.len(), 7, "{d}");
     let collapsed: Vec<String> = Dp::query()
-        .join(Dp::kids)
+        .joins(Dp::kids)
         .distinct()
         .select(Dp::name)
         .all(db)
@@ -2596,7 +2593,7 @@ async fn dup_values(d: &str, db: &Db) -> Result<()> {
     assert_eq!(collapsed, ["same"], "{d}");
     // two parents with one name: grouped by name they are one group of two
     let by_name: Vec<(String, i64)> = Dp::query()
-        .group_by(Dp::name)
+        .group(Dp::name)
         .select((Dp::name, loco_orm::expr::count()))
         .all(db)
         .await?;

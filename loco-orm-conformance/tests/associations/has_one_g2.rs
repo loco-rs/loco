@@ -46,7 +46,7 @@ async fn associations__has_one_associations__test_with_select() {
         .unwrap();
     check("L70", &attributes(&account));
     let loaded = SelFirm::query()
-        .with(SelFirm::account_with_select)
+        .includes(SelFirm::account_with_select)
         .find(1, &tx)
         .await
         .unwrap();
@@ -297,7 +297,7 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
             .map(crate::common::model_of),
     );
     let image = hc::Image::query()
-        .with(hc::Image::imageable)
+        .includes(hc::Image::imageable)
         .filter(hc::Image::id.eq(image.id))
         .first(&tx)
         .await
@@ -345,7 +345,7 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     // `assert_not_equal 0, SpecialAuthor.joins(:book).where(books: { status: "published" }).count`:
     // the recorded count (2) is incidental to the fixtures, the assertion is that it is not 0.
     let published = SpecialAuthor::query()
-        .join(SpecialAuthor::book)
+        .joins(SpecialAuthor::book)
         .filter(SpecialBook::status.eq(BookStatus::Published))
         .count(&tx)
         .await
@@ -360,8 +360,8 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     // `joins(book: :subscription).where.not(books: { subscriptions: { subscriber_id: nil } })`
     // builds a relation and runs nothing: the SQL it renders is the value Rails recorded.
     let relation = SpecialAuthor::query()
-        .join(SpecialAuthor::book)
-        .join(SpecialBook::subscription)
+        .joins(SpecialAuthor::book)
+        .joins(SpecialBook::subscription)
         .filter(SpecialSubscription::subscriber_id.is_not_null());
     check_relation_sql("L914", &Sql::of(&relation, cx.db().dialect()));
 }

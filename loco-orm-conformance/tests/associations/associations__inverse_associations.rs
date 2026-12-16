@@ -249,7 +249,7 @@ async fn associations__inverse_associations__test_this_inverse_stuff() {
         .await
         .unwrap();
     let new_project = SxProject::query()
-        .order_by(SxProject::id.desc())
+        .order(SxProject::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -272,7 +272,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let tx = cx.tx().await;
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::face)
+        .includes(Human::face)
         .all(&tx)
         .await
         .unwrap();
@@ -291,7 +291,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let tx = cx.tx().await;
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::face)
+        .includes(Human::face)
         .all(&tx)
         .await
         .unwrap();
@@ -301,8 +301,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     );
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::face)
-        .order_by(Human::id)
+        .includes(Human::face)
+        .order(Human::id)
         .all(&tx)
         .await
         .unwrap();
@@ -321,7 +321,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let tx = cx.tx().await;
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::interests)
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -337,15 +337,15 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let tx = cx.tx().await;
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::interests)
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
     check("L466", &humans[0].interests()[0].human().unwrap().name);
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .with(Human::interests)
-        .order_by(Human::id)
+        .includes(Human::interests)
+        .order(Human::id)
         .all(&tx)
         .await
         .unwrap();
@@ -394,7 +394,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     let tx = cx.tx().await;
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
-        .with(Face::human)
+        .includes(Face::human)
         .all(&tx)
         .await
         .unwrap();
@@ -419,7 +419,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     let tx = cx.tx().await;
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
-        .with(Face::human)
+        .includes(Face::human)
         .all(&tx)
         .await
         .unwrap();
@@ -435,8 +435,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     );
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
-        .with(Face::human)
-        .order_by(Face::id)
+        .includes(Face::human)
+        .order(Face::id)
         .all(&tx)
         .await
         .unwrap();
@@ -461,7 +461,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     let tx = cx.tx().await;
     let faces = Face::query()
         .filter(Face::description.eq("confused"))
-        .with(Face::polymorphic_human)
+        .includes(Face::polymorphic_human)
         .all(&tx)
         .await
         .unwrap();
@@ -473,7 +473,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     };
     let human = Human::query()
         .filter(Human::id.eq(owner.id))
-        .with(Human::polymorphic_face)
+        .includes(Human::polymorphic_face)
         .first(&tx)
         .await
         .unwrap()
@@ -491,7 +491,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     let tx = cx.tx().await;
     let faces = Face::query()
         .filter(Face::description.eq("confused"))
-        .with(Face::polymorphic_human)
+        .includes(Face::polymorphic_human)
         .all(&tx)
         .await
         .unwrap();
@@ -503,7 +503,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     };
     let human = Human::query()
         .filter(Human::id.eq(owner.id))
-        .with(Human::polymorphic_face)
+        .includes(Human::polymorphic_face)
         .first(&tx)
         .await
         .unwrap()
@@ -534,7 +534,7 @@ async fn associations__inverse_associations__test_that_we_can_create_association
     // `interest.build_zine(..); interest.build_human(..); interest.save!`: the human is saved
     // first (declaration order), then the zine, then one `UPDATE` of both foreign keys.
     let interest = HsInterest::query()
-        .order_by(HsInterest::id)
+        .order(HsInterest::id)
         .first(&tx)
         .await
         .unwrap()
@@ -719,7 +719,7 @@ async fn interest_is_not_shared(line_base: u32, label: i64, topic_one: &str) {
     let human_id = interest.human_id.unwrap();
     let humans = Human::query()
         .filter(Human::id.eq(human_id))
-        .with(Human::interests)
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -784,7 +784,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let human = Human::new().create(&tx).await.unwrap();
     let humans = Human::query()
         .filter(Human::id.eq(human.id))
-        .with(Human::interests)
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -860,7 +860,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let tx = cx.tx().await;
     let before = ADD_CALLED.load(Ordering::SeqCst);
     let interest = CbInterest::query()
-        .with(CbInterest::human_with_callbacks)
+        .includes(CbInterest::human_with_callbacks)
         .find(
             Id::new(loco_orm_conformance::fixtures::interests::TRAINSPOTTING),
             &tx,
@@ -891,7 +891,7 @@ async fn associations__inverse_associations__test_should_not_try_to_set_inverse_
     .unwrap();
     let humans = PHuman::query()
         .filter(PHuman::name.eq("Gordon"))
-        .with(PHuman::polymorphic_interests)
+        .includes(PHuman::polymorphic_interests)
         .all(&tx)
         .await
         .unwrap();
@@ -917,7 +917,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let tx = cx.tx().await;
     let before = ADD_CALLED.load(Ordering::SeqCst);
     let interest = CbPInterest::query()
-        .with(CbPInterest::polymorphic_human)
+        .includes(CbPInterest::polymorphic_human)
         .find(
             Id::new(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING),
             &tx,

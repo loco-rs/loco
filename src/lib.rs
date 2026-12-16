@@ -10,7 +10,6 @@
 pub use self::errors::Error;
 /// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
 /// `#[http(status = 409, code = "...")]` attributes.
-#[cfg(feature = "macros")]
 pub use loco_macros::HttpError;
 
 mod banner;
@@ -23,14 +22,15 @@ pub mod prelude;
 pub mod data;
 pub mod doctor;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod db;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod model;
 /// loco-orm, Loco's ORM, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm as orm;
-#[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
+// Read only by the SQLite queue worker.
+#[cfg(feature = "sqlite")]
 pub(crate) mod sqlite_pragmas;
 mod tera;
 
@@ -55,12 +55,12 @@ pub mod net;
 pub mod notifications;
 pub mod scheduler;
 pub mod task;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub mod testing;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub use axum_test::TestServer;
 pub mod storage;
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub mod tests_cfg;
 pub mod validation;
 pub use validator;

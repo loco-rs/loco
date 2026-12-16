@@ -36,11 +36,7 @@ macro_rules! part {
 }
 
 async fn rows(db: &Db) -> Value {
-    let all = Part::query()
-        .order_by(Part::id.asc())
-        .all(db)
-        .await
-        .unwrap();
+    let all = Part::query().order(Part::id.asc()).all(db).await.unwrap();
     json!(all
         .iter()
         .map(|p| json!([p.id.into_inner(), p.sku, p.code, p.name, p.qty, p.price]))
@@ -49,7 +45,7 @@ async fn rows(db: &Db) -> Value {
 
 /// X01 `insert_all`: a duplicate sku is skipped.
 async fn x01(db: &Db) -> Value {
-    let n = Part::insert_many([
+    let n = Part::insert_all([
         part!("p1", "c9", "dupe", 1, 1),
         part!("p4", "c4", "new4", 4, 40),
     ])
@@ -62,7 +58,7 @@ async fn x01(db: &Db) -> Value {
 
 /// X02 `upsert_all` updates every non-key column of a conflicting row.
 async fn x02(db: &Db) -> Value {
-    Part::upsert_many([
+    Part::upsert_all([
         part!("p2", "c2", "gadget2", 21, 210),
         part!("p5", "c5", "new5", 5, 50),
     ])
@@ -76,7 +72,7 @@ async fn x02(db: &Db) -> Value {
 
 /// X03 `update_only: [:qty]`.
 async fn x03(db: &Db) -> Value {
-    Part::upsert_many([
+    Part::upsert_all([
         part!("p1", "c1", "changed", 99, 999),
         part!("p6", "c6", "new6", 6, 60),
     ])
@@ -90,7 +86,7 @@ async fn x03(db: &Db) -> Value {
 
 /// X04 a conflict on the other unique index.
 async fn x04(db: &Db) -> Value {
-    Part::upsert_many([part!("zz", "c3", "viacode", 33, 330)])
+    Part::upsert_all([part!("zz", "c3", "viacode", 33, 330)])
         .on_conflict(Part::code)
         .update_all_columns()
         .run(db)
@@ -101,7 +97,7 @@ async fn x04(db: &Db) -> Value {
 
 /// X05 `returning`: the written rows' ids and skus; and no returning.
 async fn x05(db: &Db) -> Value {
-    let back = Part::upsert_many([
+    let back = Part::upsert_all([
         part!("p2", "c2", "gadget2", 22, 210),
         part!("p7", "c7", "new7", 7, 70),
     ])
@@ -115,7 +111,7 @@ async fn x05(db: &Db) -> Value {
         .map(|p| json!([p.id.into_inner(), p.sku]))
         .collect();
     ids.sort_by_key(ToString::to_string);
-    let none = Part::upsert_many([part!("p8", "c8", "new8", 8, 80)])
+    let none = Part::upsert_all([part!("p8", "c8", "new8", 8, 80)])
         .on_conflict(Part::sku)
         .update_all_columns()
         .run(db)
@@ -126,7 +122,7 @@ async fn x05(db: &Db) -> Value {
 
 /// X06 an expression of the stored and the proposed row.
 async fn x06(db: &Db) -> Value {
-    Part::upsert_many([part!("p1", "c1", "x", 5, 0), part!("p3", "zz", "x", 7, 0)])
+    Part::upsert_all([part!("p1", "c1", "x", 5, 0), part!("p3", "zz", "x", 7, 0)])
         .on_conflict(Part::sku)
         .set(Part::qty, Part::qty + excluded(Part::qty))
         .run(db)

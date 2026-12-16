@@ -84,7 +84,7 @@ async fn interval_round_trip_and_order() -> Result<()> {
         .await?;
     let found = Span::query()
         .filter(Span::len.gt(PgInterval::days(1)))
-        .order_by(Span::label.asc())
+        .order(Span::label.asc())
         .all(&db)
         .await?;
     let labels: Vec<_> = found.iter().map(|s| s.label.as_str()).collect();

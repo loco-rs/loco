@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 fn order() -> Query<Post> {
-    Post::query().order_by("REPLACE(title, 'misc', 'zzzz')")
+    Post::query().order("REPLACE(title, 'misc', 'zzzz')")
 }
 
 fn main() {}

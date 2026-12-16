@@ -157,11 +157,11 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     // rel.has_many, rel.has_many_through, rel.has_one, rel.has_one_through preloads
     let authors = Author::query()
         .filter(Author::owner.eq(owner))
-        .with(Author::posts.order_by(Post::id))
-        .with(Author::tags)
-        .with(Author::profile)
-        .with(Author::badge)
-        .order_by(Author::id)
+        .includes(Author::posts.order(Post::id))
+        .includes(Author::tags)
+        .includes(Author::profile)
+        .includes(Author::badge)
+        .order(Author::id)
         .all(ex)
         .await?;
     assert_eq!(authors.len(), 2);
@@ -182,9 +182,9 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     // rel.belongs_to, rel.many_to_many preloads
     let posts = Post::query()
         .filter(Post::author_id.in_list([ann.id, bob.id]))
-        .with(Post::author)
-        .with(Post::tags.order_by(Tag::name))
-        .order_by(Post::id)
+        .includes(Post::author)
+        .includes(Post::tags.order(Tag::name))
+        .order(Post::id)
         .all(ex)
         .await?;
     assert_eq!(posts[0].author().name, "ann");
@@ -200,7 +200,7 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
 
     // rel.where_has: authors that have a post tagged red
     let mut red_authors = mine()
-        .join(Author::tags)
+        .joins(Author::tags)
         .filter(Tag::name.eq("red"))
         .ids(ex)
         .await?;

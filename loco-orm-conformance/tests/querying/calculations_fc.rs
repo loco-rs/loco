@@ -112,7 +112,7 @@ async fn calculations__test_group_by_count_for_a_composite_primary_key_model() {
     let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await.unwrap();
     let by_author = || CpkBook::filter(CpkBook::author_id.eq(book.author_id));
     let grouped_count = by_author()
-        .group_by(CpkBook::author_id)
+        .group(CpkBook::author_id)
         .select((CpkBook::author_id, count()))
         .all(&tx)
         .await;
@@ -174,9 +174,9 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
         .unwrap();
     // `Minivan.group(:speedometer).count(:all)`: the counts by foreign key, then each key's record.
     let counts = Minivan::query()
-        .group_by(Minivan::speedometer_id)
+        .group(Minivan::speedometer_id)
         .select((Minivan::speedometer_id, count()))
-        .order_by(Minivan::speedometer_id.asc())
+        .order(Minivan::speedometer_id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -288,7 +288,7 @@ async fn calculations__test_calculation_with_polymorphic_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
-    let joined = || ShipPart::query().join(ShipPart::trinkets);
+    let joined = || ShipPart::query().joins(ShipPart::trinkets);
     let (sum, sql) = capture(joined().sum(ShipPart::id.raw(), &tx)).await;
     check("L1363", &sum);
     check_sql("L1363", &sql);
@@ -304,7 +304,7 @@ async fn calculations__test_pluck_joined_with_polymorphic_relation() {
     part_with_trinket(&tx).await;
     let joined = || {
         ShipPart::query()
-            .join(ShipPart::trinkets)
+            .joins(ShipPart::trinkets)
             .select(ShipPart::id)
     };
     let (ids, sql) = capture(joined().all(&tx)).await;
@@ -320,8 +320,8 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
     let rows = ShipPart::query()
-        .join(ShipPart::trinkets)
-        .group_by(ShipPart::name)
+        .joins(ShipPart::trinkets)
+        .group(ShipPart::name)
         .select((ShipPart::name, sum(ShipPart::id.raw())))
         .all(&tx)
         .await;
@@ -332,13 +332,7 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
 
 /// `Company.order(:id).limit(3).load`: the three rows and the statement that read them.
 async fn three_companies(tx: &Transaction<'_>) -> (Loaded<Company>, Sql) {
-    let (loaded, sql) = capture(
-        Company::query()
-            .order_by(Company::id.asc())
-            .limit(3)
-            .load(tx),
-    )
-    .await;
+    let (loaded, sql) = capture(Company::query().order(Company::id.asc()).limit(3).load(tx)).await;
     (loaded.unwrap(), sql)
 }
 
@@ -405,8 +399,8 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
     // `order("companies.id")` is a string fragment, so the statement is not compared.
     let read = async {
         let rows = FcCompany::query()
-            .left_join(FcCompany::contracts)
-            .order_by(FcCompany::id.asc())
+            .left_joins(FcCompany::contracts)
+            .order(FcCompany::id.asc())
             .select((FcCompany::name, FcContract::developer_id))
             .all(&tx)
             .await?;
@@ -480,7 +474,7 @@ async fn calculations__test_calculation_grouped_by_association_doesnt_error_when
         .unwrap();
     // `Client.group(:firm).count`: every row has no firm, so the one group is `nil`.
     let counts = clients()
-        .group_by(EnCompany::client_of)
+        .group(EnCompany::client_of)
         .select((EnCompany::client_of, count()))
         .all(&tx)
         .await;
@@ -516,7 +510,7 @@ async fn calculations__test_group_by_attribute_with_custom_type() {
     let tx = cx.tx().await;
     // `status` is an integer enum; Rails names each group by its label.
     let counts = Book::query()
-        .group_by(Book::status)
+        .group(Book::status)
         .select((Book::status, count()))
         .all(&tx)
         .await;
@@ -547,7 +541,7 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
     check("L1546", &Book::query().sum(Book::difficulty, &tx).await);
     check("L1547", &Book::query().minimum(Book::difficulty, &tx).await);
     check("L1548", &Book::query().maximum(Book::difficulty, &tx).await);
-    let by_status = || Book::query().group_by(Book::status);
+    let by_status = || Book::query().group(Book::status);
     let sums = by_status()
         .select((Book::status, sum(Book::status)))
         .all(&tx)
@@ -591,9 +585,9 @@ async fn calculations__test_group_by_with_order_by_virtual_count_attribute() {
     let tx = cx.tx().await;
     // `order(:count)` on PostgreSQL is the row count of each group.
     let rows = Post::query()
-        .group_by(Post::type_)
+        .group(Post::type_)
         .select((Post::type_, max(Post::legacy_comments_count)))
-        .order_by(count().asc())
+        .order(count().asc())
         .limit(2)
         .all(&tx)
         .await;
@@ -606,7 +600,7 @@ async fn calculations__test_group_alias_is_properly_quoted() {
     let tx = cx.tx().await;
     // `NeedQuoting.group(:name).count` over a table whose name starts with a digit.
     let counts = T1NeedQuoting::query()
-        .group_by(T1NeedQuoting::name)
+        .group(T1NeedQuoting::name)
         .select((T1NeedQuoting::name, count()))
         .all(&tx)
         .await;
@@ -649,7 +643,7 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_a
     let _rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
     // `select(:firm_id, "AVG(credit_limit) AS avg_credit_limit").where(firm: rails_core).group(:firm_id).take!`
     let row = Account::filter(Account::firm_id.eq(fixtures::companies::RAILS_CORE))
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, avg(Account::credit_limit)))
         .one(&tx)
         .await
@@ -698,7 +692,7 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
     // .joins(:account).group(:id).take!`: the firm's key and name, and the aggregate.
     let row = DependentFirm::filter(DependentFirm::id.eq(rails_core))
         .join_on::<Account, _, _>(Account::firm_id.eq(DependentFirm::id.raw()))
-        .group_by(DependentFirm::id)
+        .group(DependentFirm::id)
         .select((
             DependentFirm::id,
             DependentFirm::name,

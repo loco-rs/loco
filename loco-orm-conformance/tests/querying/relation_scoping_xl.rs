@@ -109,13 +109,13 @@ async fn scoping__relation_scoping__test_scoping_applies_to_delete_with_all_quer
     let tx = cx.tx().await;
     organization(&tx).await;
     let dev1 = in_organization()
-        .order_by(XAuthor::id.asc())
+        .order(XAuthor::id.asc())
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let dev2 = in_organization()
-        .order_by(XAuthor::id.desc())
+        .order(XAuthor::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -248,7 +248,7 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
     let scope = Developer::query()
-        .join_sql("JOIN developers_projects ON id = developer_id")
+        .joins_sql("JOIN developers_projects ON id = developer_id")
         .scoping();
     let found = scope
         .all()
@@ -267,14 +267,14 @@ async fn scoping__relation_scoping__test_reverse_order() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let ordered = Developer::query()
-        .order_by(raw_expr::<i64>("id DESC"))
+        .order(raw_expr::<i64>("id DESC"))
         .all(&tx)
         .await
         .unwrap();
     let mut expected = ordered.clone();
     expected.reverse();
     let reversed = Developer::query()
-        .order_by(raw_expr::<i64>("id DESC"))
+        .order(raw_expr::<i64>("id DESC"))
         .reverse_order()
         .all(&tx)
         .await
@@ -287,15 +287,15 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let mut expected = Developer::query()
-        .order_by(raw_expr::<i64>("id DESC"))
-        .order_by(raw_expr::<String>("name DESC"))
+        .order(raw_expr::<i64>("id DESC"))
+        .order(raw_expr::<String>("name DESC"))
         .all(&tx)
         .await
         .unwrap();
     expected.reverse();
     let reversed = Developer::query()
-        .order_by(raw_expr::<i64>("id DESC"))
-        .order_by(Developer::name.desc())
+        .order(raw_expr::<i64>("id DESC"))
+        .order(Developer::name.desc())
         .reverse_order()
         .all(&tx)
         .await
@@ -307,7 +307,7 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
 async fn scoping__relation_scoping__test_double_reverse_order_produces_original_order() {
     let cx = Cx::new(&["developers"]).await;
     let q = DevPlain::query()
-        .order_by(raw_expr::<String>("name DESC"))
+        .order(raw_expr::<String>("name DESC"))
         .reverse_order()
         .reverse_order();
     loco_orm_conformance::oracle::check_relation_sql(

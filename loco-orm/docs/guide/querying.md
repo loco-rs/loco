@@ -90,24 +90,24 @@ Contract: `../../SPEC.md` §3–§5. Examples use the bookstore models of
 ## 1. What the query interface is
 
 A query is a value of type `Query<Book>`. It is built by chaining methods, costs
-nothing until a terminal method (`all`, `first`, `one`, `count`, …) is awaited with
+nothing until a terminal method (`all`, `first`, `sole`, `count`, …) is awaited with
 an executor, and can be cloned, stored, passed to functions, or used as a subquery.
 
 | Rails | Loco |
 |---|---|
 | `where` | `filter` |
 | `where.not`, `or`, `and` | `!`, `\|`, `&` on conditions |
-| `order`, `reorder` | `order_by`, `reorder` |
+| `order`, `reorder` | `order`, `reorder` |
 | `reverse_order` | `reverse_order` |
 | `limit`, `offset` | `limit`, `offset` |
 | `select`, `pluck`, `pick` | `select(..)` + `all` / `first` |
-| `group`, `having` | `group_by`, `having` |
-| `joins`, `left_outer_joins` | `join`, `left_join`, `join_on`, `left_join_on` |
-| `includes`, `preload`, `eager_load` | `with` |
+| `group`, `having` | `group`, `having` |
+| `joins`, `left_outer_joins` | `joins`, `left_joins`, `join_on`, `left_join_on` |
+| `includes`, `preload`, `eager_load` | `includes` |
 | `distinct` | `distinct` |
-| `lock` | `for_update`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` (§12.2) |
+| `lock` | `lock`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` (§12.2) |
 | `where(id: Model.select(..))`, `where.exists` | `in_query`, `not_in_query`, `exists`, `not_exists` (§3.6) |
-| `Arel` `union`, `intersect`, `except`; `with` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
+| `Arel` `union`, `intersect`, `except`; `includes` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
@@ -131,12 +131,12 @@ let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 
 // first / last: Option. Ordered by primary key unless the query has an order.
 let first: Option<Customer> = Customer::first(db).await?;
-let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
+let newest: Option<Customer> = Customer::query().order(Customer::created_at).last(db).await?;
 
 // find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
 
-// sole: exactly one row, or Err(NotFound) / Err(MultipleRows). `one` is its old, deprecated name.
+// sole: exactly one row, or Err(NotFound) / Err(MultipleRows).
 let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).sole(db).await?;
 // find_sole_by: the same, with the condition as an argument.
 let by_name: Customer = Customer::query().find_sole_by(Customer::first_name.eq("Lifo"), db).await?;
@@ -155,7 +155,7 @@ loaded rows, so `find_by!` is `find_by(..).await.required()?` and `first!` is
 `first(db).await.required()?`.
 
 Every terminal exists both on a query and on the model, with the same name and
-result: `all`, `first`, `last`, `one`, `find_by`, `count`, `exists`, `paginate` on
+result: `all`, `first`, `last`, `sole`, `find_by`, `count`, `exists`, `paginate` on
 both, and for a model with a primary key `find`, `find_many` and `ids`.
 `Customer::first(db)` is `Customer::query().first(db)`, and
 `Customer::filter(..).find_by(cond, db)` is `find_by` narrowed by a query.
@@ -209,7 +209,7 @@ shape and is not compiled; `find_each` bounds memory today:
 # let book: Book = any();
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = Book::query().order_by(Book::id).stream(db).await?;
+let mut rows = Book::query().order(Book::id).stream(db).await?;
 while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
@@ -417,7 +417,7 @@ let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
 # async fn run(db: &Db) -> Result<()> {
 // IN (SELECT …)
 let prolific = Book::query()
-    .group_by(Book::author_id)
+    .group(Book::author_id)
     .having(count().gt(10))
     .select(Book::author_id);
 let authors = Author::filter(Author::id.in_query(prolific)).all(db).await?;
@@ -467,11 +467,11 @@ parameter; the call does not change.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let q = Book::query().order_by(Book::created_at);                              // ascending
-let q = Book::query().order_by(Book::created_at.desc());
-let q = Book::query().order_by((Book::title.asc(), Book::created_at.desc()));
-let q = Author::query().order_by(Author::title.asc().nulls_last());            // or .nulls_first()
-let q = q.order_by(Author::last_name);                                         // appended
+let q = Book::query().order(Book::created_at);                              // ascending
+let q = Book::query().order(Book::created_at.desc());
+let q = Book::query().order((Book::title.asc(), Book::created_at.desc()));
+let q = Author::query().order(Author::title.asc().nulls_last());            // or .nulls_first()
+let q = q.order(Author::last_name);                                         // appended
 let q = q.reorder(Author::id);                                                 // replaces
 # let _ = q.all(db).await?;
 # Ok(()) }
@@ -482,7 +482,7 @@ let q = q.reorder(Author::id);                                                 /
 # async fn run(db: &Db) -> Result<()> {
 // ORDER BY id DESC. With no order at all it reverses the primary key; a `Select`
 // with neither an order nor a key returns `Error::Unsupported` when run.
-let q = Author::query().order_by(Author::id).reverse_order();
+let q = Author::query().order(Author::id).reverse_order();
 # let _ = q.all(db).await?;
 # Ok(()) }
 ```
@@ -537,14 +537,14 @@ pub struct BookLine {
 }
 
 pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
-    Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await
+    Book::query().order(Book::title).select_as::<BookLine>().all(db).await
 }
 ```
 
 `#[projection(Book)]` checks at compile time that `Book` has columns `id`, `title`
 and `price` of exactly those types.
 
-A select-list entry can be given a name with `as_`, and `order_by` can then sort by
+A select-list entry can be given a name with `as_`, and `order` can then sort by
 that name with `aliased`. The name is a column of a model, never a string; usually
 that model is a shape written for the rows of the query (nothing needs to be stored
 in its table), and the expression must have that column's type.
@@ -564,13 +564,13 @@ pub struct ShopTotal {
 # async fn guide_alias(db: &Db) -> Result<()> {
 // `ShopTotal` is a shape model: nothing is stored in it, its columns are names.
 let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
-    .group_by(Item::shop_id)
+    .group(Item::shop_id)
     .select((
         Item::shop_id,
         count().as_(ShopTotal::items),
         sum(Item::price).as_(ShopTotal::worth),
     ))
-    .order_by(aliased(ShopTotal::worth).desc())
+    .order(aliased(ShopTotal::worth).desc())
     .all(db)
     .await?;
 # assert_eq!(by_worth.len(), 2);
@@ -579,7 +579,7 @@ let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
 
 This renders `COUNT(*) AS "items", … ORDER BY "worth" DESC`. `as_` comes from the
 `Alias` trait, which every expression has. Outside a select list an aliased
-expression is just the expression; `aliased` is for `order_by` only, since neither
+expression is just the expression; `aliased` is for `order` only, since neither
 database lets `WHERE` or `HAVING` see a select-list name.
 
 ## 6. Limit and offset
@@ -587,10 +587,10 @@ database lets `WHERE` or `HAVING` see a select-list name.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let five = Customer::query().order_by(Customer::id).limit(5).offset(30).all(db).await?;
+let five = Customer::query().order(Customer::id).limit(5).offset(30).all(db).await?;
 
 // Page numbers, with a total.
-let page: Page<Book> = Book::query().order_by(Book::title).paginate(2, 25, db).await?;
+let page: Page<Book> = Book::query().order(Book::title).paginate(2, 25, db).await?;
 println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
 
 // A page of DTOs: `map` keeps the page numbers and the total.
@@ -626,7 +626,7 @@ let second = Book::query()
 # Ok(()) }
 ```
 
-`Query::keyset(&keyset)` orders the query by the keyset (any other `order_by` is replaced; the
+`Query::keyset(&keyset)` orders the query by the keyset (any other `order` is replaced; the
 filter stays). `after(cursor)` adds "strictly after this row in this order"; the cursor is the
 tuple of the terms' values, typed, so `(Timestamp, Id<Book>)` here, and `.after(first.next)`
 takes the `Option` as it is. `page(db, cursor_of)` returns a `KeysetPage { items, next }`: it
@@ -660,15 +660,15 @@ ties and NULLs against the same list sorted in memory, on SQLite and Postgres.
 
 Aggregates need `use loco_orm::sql::*;` (not in the prelude).
 
-`order_by` and `limit` work on a grouped query, before or after `select`:
+`order` and `limit` work on a grouped query, before or after `select`:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let busiest: Vec<(OrderStatus, i64)> = Order::query()
-    .group_by(Order::status)
-    .order_by(count().desc())
+    .group(Order::status)
+    .order(count().desc())
     .limit(5)
     .select((Order::status, count()))
     .all(db).await?;
@@ -681,7 +681,7 @@ let busiest: Vec<(OrderStatus, i64)> = Order::query()
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_status: Vec<(OrderStatus, i64)> = Order::query()
-    .group_by(Order::status)
+    .group(Order::status)
     .select((Order::status, count()))
     .all(db).await?;
 # let _ = per_status;
@@ -693,9 +693,9 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
-    .group_by(date(Order::created_at))
+    .group(date(Order::created_at))
     .select((date(Order::created_at), count(), sum(Order::total)))
-    .order_by(date(Order::created_at))
+    .order(date(Order::created_at))
     .all(db).await?;
 # let _ = per_day;
 # Ok(()) }
@@ -712,7 +712,7 @@ Rails returns a hash from `group(:status).count`; Loco returns the rows, and
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
-    .group_by(Order::customer_id)
+    .group(Order::customer_id)
     .having(sum(Order::total).gt(Decimal::new(200, 0)))   // `having` comes before `select`
     .select((Order::customer_id, sum(Order::total)))
     .all(db).await?;
@@ -727,7 +727,7 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
-    .group_by(date(Order::created_at))
+    .group(date(Order::created_at))
     .having(sum(Order::total).gt(Decimal::new(200, 0)))
     .select((date(Order::created_at), sum(Order::total)))
     .all(db).await?;
@@ -752,14 +752,14 @@ function that builds it.
 fn catalogue(include_out_of_print: bool) -> Query<Book> {
     Book::query()
         .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
-        .order_by(Book::title)
+        .order(Book::title)
 }
 ```
 
 ```rust
 # use loco_orm::{prelude::*, Clause, guide::bookstore::*};
 # fn run() {
-let q = Book::filter(Book::out_of_print.eq(true)).order_by(Book::title);
+let q = Book::filter(Book::out_of_print.eq(true)).order(Book::title);
 let all = q.clone().unscope(Clause::Where);                       // no conditions
 let ordered = q.clone().only([Clause::Order]);                    // keeps the order
 let swapped = q.rewhere(Book::out_of_print.eq(false));            // replaces that condition
@@ -792,7 +792,7 @@ executor on which `create`, `update` and `delete` do not compile.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let rows = Book::query().order_by(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
+let rows = Book::query().order(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
 let title = rows.first().map(|b| b.attribute(Book::title));
 # let _ = title;
 # Ok(()) }
@@ -828,7 +828,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
-    let book = Book::filter(Book::id.eq(id)).for_update().one(tx).await?;
+    let book = Book::filter(Book::id.eq(id)).lock().one(tx).await?;
     book.change().views(Book::views + 1).update(tx).await?;
     Ok(())
 }).await?;
@@ -836,9 +836,9 @@ db.transaction(async |tx| {
 // Queue-style claim: take one row nobody else holds.
 let claimed = db.transaction(async |tx| {
     Order::filter(Order::status.eq(OrderStatus::BeingPackaged))
-        .order_by(Order::id)
+        .order(Order::id)
         .limit(1)
-        .for_update()
+        .lock()
         .skip_locked()
         .first(tx)
         .await
@@ -847,7 +847,7 @@ let claimed = db.transaction(async |tx| {
 # Ok(()) }
 ```
 
-`for_update`, `for_no_key_update`, `for_share` and `for_key_share` turn the query
+`lock`, `for_no_key_update`, `for_share` and `for_key_share` turn the query
 into a `Locked` query, which has `skip_locked`, `nowait`, `to_sql` and the
 row-returning terminals `all`, `first`, `one` and `find` (no `count`, no writes).
 With a join the clause is `FOR UPDATE OF books`, locking only the queried table.
@@ -878,15 +878,15 @@ db.transaction_with(TxOptions::new().immediate(), async |tx| {
 # async fn run(db: &Db) -> Result<()> {
 // Books that have at least one published review, each book once.
 let books: Vec<Book> = Book::query()
-    .join(Book::reviews)
+    .joins(Book::reviews)
     .filter(Review::state.eq(ReviewState::Published))
     .distinct()
     .all(db).await?;
 
 // Chained: the second relation starts from a model already in the query.
 let books: Vec<Book> = Book::query()
-    .join(Book::reviews)
-    .join(Review::customer)
+    .joins(Book::reviews)
+    .joins(Review::customer)
     .filter(Customer::last_name.eq("Smith"))
     .distinct()
     .all(db).await?;
@@ -894,8 +894,8 @@ let books: Vec<Book> = Book::query()
 # Ok(()) }
 ```
 
-After `join(Book::reviews)` the columns of `Review` may be used in `filter`,
-`order_by`, `group_by` and `select`. Using a column of a table that was not joined
+After `joins(Book::reviews)` the columns of `Review` may be used in `filter`,
+`order`, `group` and `select`. Using a column of a table that was not joined
 is a compile error: *`Customer` is not part of this query (scope `Book`)*.
 
 ### 13.2 Left joins
@@ -906,14 +906,14 @@ is a compile error: *`Customer` is not part of this query (scope `Book`)*.
 # async fn run(db: &Db) -> Result<()> {
 // Every customer with their review count, zero included.
 let counts: Vec<(Id<Customer>, String, i64)> = Customer::query()
-    .left_join(Customer::reviews)
-    .group_by((Customer::id, Customer::email))
+    .left_joins(Customer::reviews)
+    .group((Customer::id, Customer::email))
     .select((Customer::id, Customer::email, count_of(Review::id)))
     .all(db).await?;
 
 // A column of a left-joined table is an Option in the result.
 let latest: Vec<(String, Option<i32>)> = Book::query()
-    .left_join(Book::reviews)
+    .left_joins(Book::reviews)
     .select((Book::title, Review::rating))
     .all(db).await?;
 # let _ = (counts, latest);
@@ -961,7 +961,7 @@ over a chain write `!Conference::talks.exists()`. (Corpus app `conference`, step
 `missing()` and `exists()` are `NOT EXISTS` / `EXISTS`. Rails' `where.missing` is a `LEFT JOIN .. IS NULL`, which
 agrees with it on a direct relation but not on a nested `has_many … through`: the join multiplies rows, so
 `Conference.where.missing(:talks)` also reports a conference that has one talk-less track next to tracks with talks.
-For that answer write the join: `Conference::query().left_join(Conference::talks).filter(Talk::id.is_null()).distinct()`.
+For that answer write the join: `Conference::query().left_joins(Conference::talks).filter(Talk::id.is_null()).distinct()`.
 (Corpus app `conference`, step C07.)
 
 ## 15. Scopes
@@ -992,7 +992,7 @@ impl Book {
         Book::price.gt(amount)
     }
     pub fn recent(q: Query<Book>) -> Query<Book> {
-        q.order_by(Book::created_at.desc()).limit(20)
+        q.order(Book::created_at.desc()).limit(20)
     }
 }
 
@@ -1021,7 +1021,7 @@ impl Article {
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
-# fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
+# fn recent(q: Query<Book>) -> Query<Book> { q.order(Book::created_at.desc()).limit(20) }
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::filter(in_print()).scope(recent).all(db).await?;
 # let _ = books;
@@ -1048,11 +1048,11 @@ awaited. Chains can therefore be split across functions and reused:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, since: Timestamp) -> Result<()> {
 let base = Customer::query()
-    .join(Customer::orders)
+    .joins(Customer::orders)
     .filter(Order::created_at.gt(since));
 
 let how_many = base.clone().distinct().count(db).await?;
-let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Customer::email).all(db).await?;
+let emails: Vec<String> = base.select(Customer::email).distinct().order(Customer::email).all(db).await?;
 # let _ = (how_many, emails);
 # Ok(()) }
 ```
@@ -1210,7 +1210,7 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
 ```
 
 When one number is all you want, the query has Rails' own names. Each answers `None`
-over no rows, and an `order_by` on the query is ignored:
+over no rows, and an `order` on the query is ignored:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1253,14 +1253,14 @@ let ranked: Vec<(Id<Shop>, String, i64)> = Item::query()
         rank().over(
             Window::new()
                 .partition_by(Item::shop_id)
-                .order_by(Item::price.desc()),
+                .order(Item::price.desc()),
         ),
     ))
     .all(db)
     .await?;
 
 // A running total, and the price of the item before.
-let by_id = Window::new().order_by(Item::id);
+let by_id = Window::new().order(Item::id);
 let running: Vec<(String, Option<i64>, Option<i32>)> = Item::query()
     .select((
         Item::name,
@@ -1275,7 +1275,7 @@ let moving: Vec<Option<i64>> = Item::query()
     .select(
         sum(Item::price).over(
             Window::new()
-                .order_by(Item::id)
+                .order(Item::id)
                 .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
         ),
     )
@@ -1285,12 +1285,12 @@ let moving: Vec<Option<i64>> = Item::query()
 # Ok(()) }
 ```
 
-A `Window` belongs to the query it is used in: `partition_by` and `order_by` take
-what `group_by` and `order_by` take, and a column of a table the query does not read
+A `Window` belongs to the query it is used in: `partition_by` and `order` take
+what `group` and `order` take, and a column of a table the query does not read
 is a compile error. `Window::new()` alone is `OVER ()`, the whole result. A frame is
 `Frame::rows`, `Frame::range` or `Frame::groups` between two `Bound`s —
 `UnboundedPreceding`, `Preceding(n)`, `CurrentRow`, `Following(n)`,
-`UnboundedFollowing`; with an `order_by` and no frame the databases run from the
+`UnboundedFollowing`; with an `order` and no frame the databases run from the
 start of the partition through the current row. `.filter(..)` comes before
 `.over(..)` when both are used. Both dialects render the same SQL. A window function
 can be selected and sorted by, but not filtered on: SQL evaluates `WHERE` first, so
@@ -1302,7 +1302,7 @@ filter on it from a CTE or derived table.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
-    .join(Customer::orders)
+    .joins(Customer::orders)
     .explain(db).await?;
 println!("{plan}");
 # Ok(()) }
@@ -1325,13 +1325,13 @@ selects of two row types, is a compile error (mismatched types).
 # async fn run(db: &Db) -> Result<()> {
 let classics = Book::filter(Book::year_published.lt(1950));
 let popular = Book::filter(Book::views.gt(10_000));
-let either = classics.clone().union(popular.clone()).order_by(Book::title).all(db).await?;
+let either = classics.clone().union(popular.clone()).order(Book::title).all(db).await?;
 let both = classics.clone().intersect(popular.clone()).count(db).await?;
 let only_old = classics.except(popular).all(db).await?;
 // On selects: the ids of two kinds of author, duplicates kept.
 let ids: Vec<Id<Author>> = Book::query()
     .select(Book::author_id)
-    .union_all(Review::query().join(Review::book).select(Book::author_id))
+    .union_all(Review::query().joins(Review::book).select(Book::author_id))
     .all(db)
     .await?;
 # let _ = (either, both, only_old, ids);
@@ -1341,7 +1341,7 @@ let ids: Vec<Id<Author>> = Book::query()
 A combination used as it stands is the compound statement itself
 (`SELECT … UNION SELECT …`); once the result is filtered, ordered or limited it
 becomes a derived table (`SELECT … FROM (… UNION …) AS "books" ORDER BY …`).
-A side that has its own `order_by` or `limit` is kept intact (`SELECT * FROM (…)`),
+A side that has its own `order` or `limit` is kept intact (`SELECT * FROM (…)`),
 and `a.union(b).intersect(c)` reads left to right on both databases. A set
 operation cannot take a row lock or a bulk `delete_all`/`update_all`; those return
 `Error::Unsupported`.
@@ -1365,7 +1365,7 @@ pub struct AuthorTotal {
 
 # async fn run(db: &Db) -> Result<()> {
 let totals = Query::<AuthorTotal>::cte(
-    Book::query().group_by(Book::author_id).select((Book::author_id, count())),
+    Book::query().group(Book::author_id).select((Book::author_id, count())),
 );
 let busy = totals.clone().filter(AuthorTotal::books.ge(3)).all(db).await?;
 let authors = Author::query()
@@ -1538,7 +1538,7 @@ operator and gets `(a | b) - (a & b)`, which is the same number.
 
 ## 29. Updating and deleting a limited set
 
-`update_all` and `delete_all` work on a query with `order_by`, `limit` and `offset`:
+`update_all` and `delete_all` work on a query with `order`, `limit` and `offset`:
 "the three items with the least stock", "the oldest matching row".
 
 ```rust
@@ -1547,7 +1547,7 @@ operator and gets `(a | b) - (a & b)`, which is the same number.
 # async fn guide_limited_write(db: &Db) -> Result<()> {
 // Restock the three items with the least stock.
 let restocked = Item::query()
-    .order_by((Item::stock, Item::id))
+    .order((Item::stock, Item::id))
     .limit(3)
     .change()
     .stock(Item::stock + 10)
@@ -1555,7 +1555,7 @@ let restocked = Item::query()
     .await?;
 // Delete the oldest sold-out item, if there is one.
 let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
-    .order_by(Item::id)
+    .order(Item::id)
     .limit(1)
     .delete_all(db)
     .await?;
@@ -1602,7 +1602,7 @@ alias!(pub Above = Item as "above");
 // Every item with the name of the item above it, if there is one.
 let rows: Vec<(String, Option<String>)> = Item::query()
     .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
-    .order_by(Item::name)
+    .order(Item::name)
     .select((Item::name, Above::col(Item::name)))
     .all(db)
     .await?;
@@ -1711,7 +1711,7 @@ let once: Option<i64> = Line::query()
 ```
 
 Rails' `limit(4).count(:firm_id)` counts the non-NULL values of the first four rows. Select the
-column and call `count_values`: the window (`order_by`, `limit`, `offset`) is applied first and
+column and call `count_values`: the window (`order`, `limit`, `offset`) is applied first and
 `COUNT(column)` runs over the result. `count` counts the rows of the window, NULLs included.
 
 ```rust
@@ -1723,7 +1723,7 @@ column and call `count_values`: the window (`order_by`, `limit`, `offset`) is ap
 # async fn guide_count_values(db: &Db) -> Result<()> {
 // How many of the first four lines carry a note?
 let noted = Line::query()
-    .order_by(Line::id)
+    .order(Line::id)
     .limit(4)
     .select(Line::note)
     .count_values(db)
@@ -1788,7 +1788,7 @@ so a join that repeats a record does not make a second one appear.
 # #[belongs_to(shop: Shop)]
 # pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop> }
 # async fn guide_exists_page(db: &Db) -> Result<()> {
-let shops = || Shop::query().left_join(Shop::items).distinct();
+let shops = || Shop::query().left_joins(Shop::items).distinct();
 let has_second: bool = shops().offset(1).exists(db).await?;
 # let _ = has_second;
 # Ok(()) }
@@ -1835,7 +1835,7 @@ of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preload
 pub struct Note { /* .. */ }
 
 fn live(q: Query<Note>) -> Query<Note> { q.filter(Note::archived.eq(false)) }
-fn by_title(q: Query<Note>) -> Query<Note> { q.order_by(Note::title.asc()) }
+fn by_title(q: Query<Note>) -> Query<Note> { q.order(Note::title.asc()) }
 
 let shown = Note::query().all(db).await?;                          // live, by title
 let every = Note::unscoped().count(db).await?;                     // all rows
@@ -1856,7 +1856,7 @@ other query win, and joins, groups, `distinct`, row locks and loaded relations a
 ```rust,ignore
 // later equality wins; the order of the left query stays
 let merged = Note::filter(Note::score.in_list([1, 2]))
-    .order_by(Note::id.asc())
+    .order(Note::id.asc())
     .merge(Note::filter(Note::score.eq(2)));
 
 // the same replacement, written on one query
@@ -1864,7 +1864,7 @@ let again = Note::filter(Note::score.eq(1)).rewhere(Note::score.eq(9));
 
 // a scope of a joined model
 let bobs = Note::query()
-    .join(Note::writer)
+    .joins(Note::writer)
     .merge_joined(Writer::filter(Writer::name.eq("Bob")))
     .all(db)
     .await?;
@@ -1949,7 +1949,7 @@ let (rows, count) = tokio::join!(posts.get(), count.get());
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;
 `load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
-option: an association can only be read through `with(..)`, and reading one that was not asked
+option: an association can only be read through `includes(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
 
@@ -1958,14 +1958,14 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 `Note.find([3, 1, 2])` is `find_many` with typed keys. The rows come back in the order of the
 keys; a key with no row is `NotFound`, a repeated key counts once and no keys is no rows (and no
 statement). `offset` and `limit` slice the keys first, as Rails does; once the query has an
-`order_by`, the database's order wins and the window goes to the statement.
+`order`, the database's order wins and the window goes to the statement.
 
 ```rust,ignore
 let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
 // "c", "a", "b": the order asked for, not the table's
 
 let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[1..3]
-let sorted = Note::query().order_by(Note::id.asc()).find_many(keys, db).await?;
+let sorted = Note::query().order(Note::id.asc()).find_many(keys, db).await?;
 ```
 
 `include?`/`member?` is `Query::contains(key, db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
@@ -2008,7 +2008,7 @@ let last = Topic::query().last(&tx).await.required()?;           // `Topic.last!
 let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
 ```
 
-An aggregate over an included table is a left join: `Account::query().left_join(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
+An aggregate over an included table is a left join: `Account::query().left_joins(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
 
 ## 77. Composing relations: `or`, `merge`, `unscope`, `abs` (R3, D173)
 
@@ -2030,14 +2030,14 @@ use loco_orm::sql::{abs, count};
 
 let magnitude = Item::filter(abs(Item::delta).eq(5)).all(db).await?;      // ABS("items"."delta") = ?
 let everything = Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where));
-let groups = || Item::query().group_by(Item::name);
+let groups = || Item::query().group(Item::name);
 let names = groups()
     .having(count().gt(1))
     .or(groups().having(Item::name.starts_with("b")))
     .select((Item::name, count()))
     .all(db)
     .await?;
-let locked = Item::query().for_update().merge(Item::query().limit(2));
+let locked = Item::query().lock().merge(Item::query().limit(2));
 assert!(locked.is_locked());
 # Ok(()) }
 ```
@@ -2096,7 +2096,7 @@ let (n,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > ?")
     .await?;
 
 // `Customer.offset(1).order(:name).include?(mary)`: a page's keys are read, then searched.
-let there = Customer::query().offset(1).order_by(Customer::last_name.asc()).contains(mary_id, db).await?;
+let there = Customer::query().offset(1).order(Customer::last_name.asc()).contains(mary_id, db).await?;
 # Ok(()) }
 ```
 
@@ -2129,9 +2129,9 @@ come from another query of the same model as a derived table aliased as the mode
 ```rust,ignore
 let rows = Comment::query()
     .from_query(Comment::query().distinct())
-    .join(Comment::post)
+    .joins(Comment::post)
     .select(Comment::id)
-    .order_by(Comment::id.asc())
+    .order(Comment::id.asc())
     .all(db)
     .await?;
 ```
@@ -2145,8 +2145,8 @@ Rails reads a table a `through` chain visits twice under an alias (`members` and
 `member_details_members_join`): `Member.has_many :organization_member_details, through: :member_detail`
 walks `members -> member_details -> members -> ...`. A relation here does the same: the target keeps
 its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an earlier visit of a table
-(the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `with`, `join`,
-`left_join` and `exists` all read the chain this way.
+(the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `includes`, `joins`,
+`left_joins` and `exists` all read the chain this way.
 
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
@@ -2165,7 +2165,7 @@ its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an 
 # async fn run(db: &Db) -> Result<()> {
 # let boss: Person = any();
 // people -> people (reports) -> posts: `pk_people` is the source and a link of the chain
-Person::query().join(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
+Person::query().joins(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
 // SELECT "pk_people".* FROM "pk_people" INNER JOIN "pk_people" AS "pk_people_1" ON ... INNER JOIN "pk_posts" ON ...
 boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
 # Ok(()) }
@@ -2193,7 +2193,7 @@ let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).awai
 // `Item.having("name = 'x'").unscope(:having)`
 let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
 // `Item.group(:name).unscope(:group)`
-let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
+let rows = Item::query().group(Item::name).unscope_group().all(db).await?;
 ```
 
 `tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
@@ -2219,14 +2219,14 @@ drops a join it already made. Here the alias is a type when you name it, and a r
 # async fn run(db: &Db) -> Result<()> {
 alias!(pub Drafts = Post as "drafts");
 // Author.joins(:welcome_posts, :draft_posts): each relation's condition is in its own ON, over its own name
-Author::query().join(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all(db).await?;
+Author::query().joins(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all(db).await?;
 // ... INNER JOIN "posts" AS "drafts" ON "drafts"."author_id" = "authors"."id" AND "drafts"."title" = 'Draft'
 
 // joins(:posts).left_outer_joins(:posts): the same relation twice is the first join
-Author::query().join(Author::posts).left_join(Author::posts).all(db).await?;
+Author::query().joins(Author::posts).left_joins(Author::posts).all(db).await?;
 
 // joins(:posts, :welcome_posts): a target an earlier join reads is read again as `posts_1`
-Author::query().join(Author::posts).join(Author::welcome_posts).all(db).await?;
+Author::query().joins(Author::posts).joins(Author::welcome_posts).all(db).await?;
 # Ok(()) }
 ```
 
@@ -2235,7 +2235,7 @@ unaliased join of the same relation (an inner join stays inner, as in Rails) and
 subquery) is `Unsupported`.
 
 A relation that reaches one row per owner (`has_one`, `belongs_to`, `has_one … through`) keeps the first row read for each
-owner, so a nested load reads that row's relations only: `Author::query().with(Author::recent_post.with(Post::comments))`
+owner, so a nested load reads that row's relations only: `Author::query().includes(Author::recent_post.includes(Post::comments))`
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
@@ -2269,9 +2269,9 @@ Postgres (`guide_with_values`).
 
 ## 106. A scope that reorders (EG, D203)
 
-A relation scope's `order_by` adds a term after the order the link already has (the target's
+A relation scope's `order` adds a term after the order the link already has (the target's
 default scope). `reorder` in a scope replaces it, as Rails' `has_one :last_post, -> {
-reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`with`)
+reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`includes`)
 and the other readers of the link all read the replaced order.
 
 ```rust,no_run
@@ -2279,7 +2279,7 @@ and the other readers of the link all read the replaced order.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn by_title(q: Query<Post>) -> Query<Post> { q.order_by(Post::title) }
+# fn by_title(q: Query<Post>) -> Query<Post> { q.order(Post::title) }
 #[model(table = "posts", default_scope = by_title)]   // default_scope { order(:title) }
 pub struct Post { /* .. */
 #   pub id: Id<Post>,
@@ -2292,7 +2292,7 @@ pub struct Post { /* .. */
 #[has_one(last_post: Post, foreign_key = author_id,
     scope = |q| q.reorder(Post::title.desc()))]                        // ORDER BY title DESC
 #[has_one(newest_post: Post, foreign_key = author_id,
-    scope = |q| q.order_by(Post::id.desc()))]                          // ORDER BY title ASC, id DESC
+    scope = |q| q.order(Post::id.desc()))]                          // ORDER BY title ASC, id DESC
 pub struct Author { pub id: Id<Author>, pub name: String }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
@@ -2363,7 +2363,7 @@ them; `scope_for_create()` reads them back. `scoping()` (§43) keeps a relation 
 pass, so `VerySpecialComment.where(post_id: 1).scoping { create }` is
 `Comment::filter(..).scoping().all().create(..)`.
 
-**`regroup`.** `Grouped::regroup(keys)` replaces the grouping: `.group_by(a).regroup(b)` groups
+**`regroup`.** `Grouped::regroup(keys)` replaces the grouping: `.group(a).regroup(b)` groups
 by `b`.
 
 **`extending`.** A Rails extension is a module mixed into one relation. Here it is a trait
@@ -2413,7 +2413,7 @@ side's. A module made at run time has no typed form.
 it cannot add a preload (the load list is in the query's type, `known_gap`:
 `default-scope-includes`), a join (the table list is in the type, `default-scope-joins`) or a
 `select` (it would no longer be a query of rows, `scope-select`). Name the preload where the row
-is read: `Developer::query().with(Developer::projects)`.
+is read: `Developer::query().includes(Developer::projects)`.
 
 `tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
 
@@ -2492,7 +2492,7 @@ relations every `Model::query()` loads, and the output type has the accessors.
 # async fn run(db: &Db) -> Result<()> {
 # let db: Db = any();
 
-let posts = Post::query().order_by(Post::id.asc()).all(&db).await?;
+let posts = Post::query().order(Post::id.asc()).all(&db).await?;
 posts[0].comments();                       // already read: no statement
 let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
 # Ok(()) }
@@ -2501,7 +2501,7 @@ let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
 `Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
 `paginate` and `ids` start from the plain query and return plain rows: they skip the list. `Post::unscoped()` and
 `query().unscope_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
-type has no accessor then. `with(..)` adds a relation to the default ones; naming one twice does
+type has no accessor then. `includes(..)` adds a relation to the default ones; naming one twice does
 not compile. `unscope(Clause::..)` never removes the list (it is in the type); `unscope_loads()` does. The relation is a preload (a second statement), as `includes` is without a
 reference; the names are identifiers of relations of the same model, never strings.
 
@@ -2521,7 +2521,7 @@ reference; the names are identifiers of relations of the same model, never strin
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<LivePost>, pub body: String }
 # async fn run(db: &Db) -> Result<()> {
 fn approved(q: Query<LivePost>) -> Query<LivePost> {
-    requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
+    requery(q.joins(LivePost::comments).filter(Comment::body.eq("ok")))
 }
 # Ok(()) }
 ```
@@ -2529,7 +2529,7 @@ fn approved(q: Query<LivePost>) -> Query<LivePost> {
 The join and its condition are part of every read, `count`, `update_all` and `delete_all` of
 `LivePost`; `unscoped()` reads past them. A default scope that orders by a referenced table
 (`includes(:developer).order("developers.name").references(:developer)`) is
-`requery(q.left_join(..).order_by(Developer::name.asc()))`. Joining an association whose target
+`requery(q.left_joins(..).order(Developer::name.asc()))`. Joining an association whose target
 has a default scope puts the scope in the join's `ON`.
 
 **Still not a default scope:** a joined load (`eager_load` widens the scope type) and a `select`
@@ -2567,7 +2567,7 @@ integer.
 ## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
 
 PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
-columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+columns and go to `group`; `together` makes one parenthesised dimension out of several columns. SQLite has none
 of these and answers `Error::Unsupported`.
 
 ```rust
@@ -2581,12 +2581,12 @@ use loco_orm::sql::*;
 
 // GROUP BY ROLLUP ("users"."name", "users"."active")
 let totals = User::query()
-    .group_by(rollup((User::name, User::active)))
+    .group(rollup((User::name, User::active)))
     .select(count_of(User::id));
 
 // GROUP BY CUBE (("users"."name"), ("users"."active", "users"."created_at"))
 let cells = User::query()
-    .group_by(cube((together((User::name,)), together((User::active, User::created_at)))))
+    .group(cube((together((User::name,)), together((User::active, User::created_at)))))
     .select(count_of(User::id));
 # Ok(()) }
 ```
@@ -2610,11 +2610,11 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 
 `select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
 (`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
-`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`Shop::query().joins(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
 `(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
-joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+joins the relation (rows stay the projected value), while `.includes(Post::comments)` is a no-op there, as in Rails.
 
 ## 170. Lateral joins, `join_lateral` (CW, D562)
 
@@ -2650,7 +2650,7 @@ Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs
 ```rust,ignore
 let rows = Order::query()
     .select((Order::id, count_of(Order::id).over(Window::named("w"))))
-    .window("w", Window::new().partition_by(Order::customer_id).order_by(Order::id))
+    .window("w", Window::new().partition_by(Order::customer_id).order(Order::id))
     .all(&tx)
     .await?;
 // SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
@@ -2700,16 +2700,16 @@ use loco_orm::sql::{count, date};
 
 // Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
 let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
-    .group_by(date(Issue::closed_at))
+    .group(date(Issue::closed_at))
     .select((date(Issue::closed_at), count()))
-    .order_by(date(Issue::closed_at))
+    .order(date(Issue::closed_at))
     .all(db)
     .await?;
 # Ok(()) }
 ```
 
 `date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
-`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group_by` and `order_by`.
+`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group` and `order`.
 
 ## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
@@ -2736,13 +2736,13 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
 use loco_orm::sql::{coalesce, coalesce_joined, sum};
 
 let stock = Level::query()
-    .join(Level::warehouse)
+    .joins(Level::warehouse)
     .filter(Warehouse::active.eq(true))
-    .group_by(Level::variant_id)
+    .group(Level::variant_id)
     .select((Level::variant_id.as_(Stock::variant), coalesce(sum(Level::on_hand - Level::reserved), 0).as_(Stock::available)));
 let rows: Vec<(String, i64)> = Variant::query()
     .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
-    .order_by(Variant::id.asc())
+    .order(Variant::id.asc())
     .select((Variant::sku, coalesce_joined(Stock::available, 0)))
     .all(db)
     .await?;
@@ -2773,7 +2773,7 @@ use rust_decimal::Decimal;
 let handles: Vec<String> = Product::filter(
     cast::<Decimal, _>(Product::compare_at_price_cents).gt(Product::price * Decimal::from(100)),
 )
-.order_by(Product::handle)
+.order(Product::handle)
 .select(Product::handle)
 .all(db)
 .await?;
@@ -2820,7 +2820,7 @@ databases), so timestamps that straddle midnight count as one day apart however 
 # pub struct Item { pub id: Id<Item>, pub group_code: String }
 # async fn run(db: &Db) -> Result<()> {
 let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
-    .order_by(Group::code)
+    .order(Group::code)
     .all(db)
     .await?;
 let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all(db).await?;
@@ -2852,7 +2852,7 @@ pub struct Part {
 }
 Part::new().code("AB").create(db).await?;        // stored "AB    "
 let part = Part::find("AB", db).await?;           // part.code == "AB"
-let same = Part::query().filter(Part::code.eq("AB")).one(db).await?;
+let same = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
 ```
 
 A legacy `CHAR(n)` key holds its text right-padded with spaces, and SQLite and PostgreSQL (`varchar`/`text` holding
@@ -2891,8 +2891,8 @@ let days = Query::<Day>::recursive_cte(select(val(first)), |days| {
 });
 let rows: Vec<(Date, i64, i64)> = days
     .left_join_on::<Hit, _, _>(date(Hit::at).eq(Day::day))
-    .order_by(Day::day)
-    .group_by(Day::day)
+    .order(Day::day)
+    .group(Day::day)
     .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
     .all(db)
     .await?;
@@ -2901,13 +2901,13 @@ let rows: Vec<(Date, i64, i64)> = days
 
 `select(expr)` is a table-less `SELECT` used as the base case. `add_days(date, n)` moves a date by a whole number of days
 (negative moves back): `date(x, '+1 day')` on SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. Use
-`count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
-before `group_by`.
+`count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order` comes
+before `group`.
 
 ## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
-`order_by` a plain query has (Rails `group(..).order(Arel.sql("COUNT(*) DESC"))`). It comes
+`order` a plain query has (Rails `group(..).order(Arel.sql("COUNT(*) DESC"))`). It comes
 before or after `having`, and its terms add to the ones already there:
 
 ```rust
@@ -2915,8 +2915,8 @@ before or after `having`, and its terms add to the ones already there:
 # use loco_orm::sql::*;
 # async fn guide_order_groups(db: &Db) -> Result<()> {
 let busiest: Vec<(Id<Customer>, i64)> = Order::query()
-    .group_by(Order::customer_id)
-    .order_by((count().desc(), Order::customer_id.asc()))
+    .group(Order::customer_id)
+    .order((count().desc(), Order::customer_id.asc()))
     .select((Order::customer_id, count()))
     .limit(5)
     .all(db)
@@ -2925,7 +2925,7 @@ let busiest: Vec<(Id<Customer>, i64)> = Order::query()
 # Ok(()) }
 ```
 
-`join`, `left_join`, `group_by` and the one-number calculations (`sum`, `minimum`, `maximum`,
+`joins`, `left_joins`, `group` and the one-number calculations (`sum`, `minimum`, `maximum`,
 `average`) are methods of a query, and a model type has the same names as shortcuts for
 `Model::query().<name>(..)` (Rails `Order.joins(..)`, `Order.group(..)`, `Order.sum(..)`).
 A query narrowed by `filter(..)` is still a query, so everything chains after it:
@@ -2939,7 +2939,7 @@ let shipped: Option<Decimal> = Order::filter(Order::status.eq(OrderStatus::Shipp
     .sum(Order::total, db)
     .await?;
 let per_customer = Order::filter(Order::status.eq(OrderStatus::Shipped))
-    .group_by(Order::customer_id)
+    .group(Order::customer_id)
     .select((Order::customer_id, sum(Order::total)))
     .all(db)
     .await?;
@@ -2994,7 +2994,7 @@ zero), so round in Rust first when the stored number must match what was shown.
 ## 235. Joining back to the table you started from
 
 `Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
-the second read for you; so does `join`: it is read under the alias Rails gives it (`<association>_<table>`,
+the second read for you; so does `joins`: it is read under the alias Rails gives it (`<association>_<table>`,
 `managers_employees`), so the statement is valid and the join still narrows the rows.
 
 ```rust
@@ -3002,9 +3002,9 @@ the second read for you; so does `join`: it is read under the alias Rails gives 
 # use loco_orm::prelude::*;
 # use loco_orm::Dialect;
 # fn main() -> Result<()> {
-let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
+let sql = Employee::joins(Employee::manager).to_sql(Dialect::Sqlite)?;
 # assert!(sql.contains(r#"INNER JOIN "employees" AS "managers_employees""#), "{sql}");
-let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
+let back = Author::joins(Author::books).joins(Book::author).to_sql(Dialect::Sqlite)?;
 # assert!(back.contains(r#"AS "authors_books""#), "{back}");
 # Ok(())
 # }
@@ -3029,7 +3029,7 @@ employee, not the manager. To filter on the aliased read, join it under an alias
 # #[model(table = "stream_notes")]
 # pub struct Note { pub id: Id<Note>, pub owner: String, pub qty: i32 }
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = Note::filter(Note::owner.eq("ann")).order_by(Note::qty).stream(db).await?;
+let mut rows = Note::filter(Note::owner.eq("ann")).order(Note::qty).stream(db).await?;
 while let Some(note) = rows.next().await? {
     // another statement on `db` is fine while the stream is open
     let again = Note::find(note.id, db).await?;
@@ -3057,7 +3057,7 @@ scope may join: `Model::query()` applies the join and its condition to every rea
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
 
-#[model(table = "sj_posts", default_scope = |q| q.join(Post::author).filter(Author::active.eq(true)))]
+#[model(table = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
@@ -3068,7 +3068,7 @@ pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: Strin
 
 // A named function works the same; its return type is `Query<Self, impl Sized>`.
 fn with_live_author(q: Query<Note>) -> Query<Note, impl Sized> {
-    q.join(Note::author).filter(Author::active.eq(true))
+    q.joins(Note::author).filter(Author::active.eq(true))
 }
 #[model(table = "sj_posts", default_scope = with_live_author)]
 #[belongs_to(author: Author)]
@@ -3102,7 +3102,7 @@ With `default_scope_all_queries` the scope also applies to a record's own `reloa
 and `delete`: the record's key is matched `AND id IN (SELECT ..)`, so a record the scope hides
 is `NotFound` to write (Rails answers `true` and writes nothing: `update` returns the stored record here, so there must be one; `reload` raises `RecordNotFound` in both). `reload_unscoped` and `unscoped()` skip it.
 
-**Joining to a scoped model.** `join`, `left_join`, `eager_load`, `with`, `related` and the
+**Joining to a scoped model.** `joins`, `left_joins`, `eager_load`, `includes`, `related` and the
 preloads read the target's scope: its condition goes in the ON of the join, and the scope's own
 join comes with it.
 
@@ -3112,7 +3112,7 @@ join comes with it.
 # #[model(table = "sj2_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # pub struct Author { pub id: Id<Author>, pub active: bool }
-# #[model(table = "sj2_posts", default_scope = |q| q.join(Post::author).filter(Author::active.eq(true)))]
+# #[model(table = "sj2_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 # #[belongs_to(author: Author)]
 # pub struct Post { pub id: Id<Post>, pub author_id: Id<Author> }
 # #[model(table = "sj2_comments")]
@@ -3121,8 +3121,8 @@ join comes with it.
 # async fn guide_scope_join_to(db: &Db) -> Result<()> {
 // INNER JOIN sj2_posts ON sj2_posts.id = sj2_comments.post_id
 //   INNER JOIN sj2_authors ON sj2_authors.id = sj2_posts.author_id AND sj2_authors.active = ?
-let a = Comment::query().join(Comment::post).count(db).await?;
-let b = Comment::query().left_join(Comment::post).count(db).await?;     // LEFT JOIN sj2_posts, same ON
+let a = Comment::query().joins(Comment::post).count(db).await?;
+let b = Comment::query().left_joins(Comment::post).count(db).await?;     // LEFT JOIN sj2_posts, same ON
 let c = Comment::query().join_unscoped(Comment::post).count(db).await?;       // only sj2_posts
 let d = Comment::query().left_join_unscoped(Comment::post).count(db).await?;  // LEFT, only sj2_posts
 # let _ = (a, b, c, d);
@@ -3130,19 +3130,19 @@ let d = Comment::query().left_join_unscoped(Comment::post).count(db).await?;  //
 ```
 
 `join_unscoped` and the new `left_join_unscoped` (D1338) drop the target's scope **including
-its joins**; the STI `type IN` and the soft-delete term stay. `with(Comment::post.unscoped())`
+its joins**; the STI `type IN` and the soft-delete term stay. `includes(Comment::post.unscoped())`
 and `related_unscoped` do the same for a preload and a lazy read.
 
 What this does not do, and why:
 
-- **`left_join` keeps the scope's own join `INNER`.** `LEFT JOIN sj_posts .. INNER JOIN
+- **`left_joins` keeps the scope's own join `INNER`.** `LEFT JOIN sj_posts .. INNER JOIN
   sj_authors ..` narrows the comments to those whose post is visible, as Rails' `includes` with
   a joining scope does. A comment with no post is lost with the hidden ones. Use
   `left_join_unscoped` to keep every comment.
 - **A preload of a required `belongs_to` whose target is hidden** is `Error::NotFound`
-  (`with(Comment::post)`), not a missing association; make the association optional or use
-  `with(Comment::post.unscoped())`.
-- **A scope that joins the table the statement already reads** (`Author::query().join(Author::posts)`
+  (`includes(Comment::post)`), not a missing association; make the association optional or use
+  `includes(Comment::post.unscoped())`.
+- **A scope that joins the table the statement already reads** (`Author::query().joins(Author::posts)`
   with `Post`'s scope joining `sj_authors`) aliases the scope's join (`authors_sj_posts`, D214),
   and its condition still names `sj_authors`, the outer table, as Rails leaves it.
 - **A same-statement eager default** (Rails `default_scope { includes(:author).references(:author) }`)
@@ -3165,12 +3165,12 @@ read four ways, all typed; the `auditlog` corpus app runs each against ActiveRec
 use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
 
 // every window helper takes a Window; build one per use with a macro (Window is generic)
-macro_rules! per_stream { () => { Window::new().partition_by(Event::stream_id).order_by(Event::seq.asc()) } }
+macro_rules! per_stream { () => { Window::new().partition_by(Event::stream_id).order(Event::seq.asc()) } }
 
 let n   = row_number().over(per_stream!());          // 1, 2, 3 .. per stream
 let prv = lag_by(Event::kind, 2).over(per_stream!()); // Nullable: NULL for the first two rows
 let nxt = lead_or(Event::seq, 1, -1).over(per_stream!()); // NotNull: -1 past the last row
-let q   = ntile(4).over(Window::new().order_by(Event::id.asc())); // quartile 1..4
+let q   = ntile(4).over(Window::new().order(Event::id.asc())); // quartile 1..4
 let _ = Event::query().select((n, prv, nxt, q));
 # Ok(()) }
 ```
@@ -3182,11 +3182,11 @@ frame ends at the current row and `last_value` would just echo it:
 
 **Projection rebuild.** "Newest event per stream" is a derived table over `row_number` (a window
 cannot sit in `WHERE`): `Query::<Ranked>::derived(select)` with `.as_(Ranked::rn)`, then filter
-`rn = 1`. Fold the sums with `group_by`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
+`rn = 1`. Fold the sums with `group`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
 
 **Causation chains.** `Query::<Chain>::recursive_cte(base, |q| q.join_on::<Event, _, _>(..).select(..))`
 walks `caused_by` upward (ancestors of one event) or downward (descendants per root, then
-`group_by(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
+`group(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
 
 **Time buckets.** `date_trunc(TruncUnit::Day, Event::occurred_at)` (unit first) with `FILTER`
 sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on SQLite.
@@ -3208,8 +3208,8 @@ truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate to
 # let cursor_id: Id<Book> = any();
 // Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
 let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
-    .order_by(Book::created_at)
-    .order_by(Book::id)
+    .order(Book::created_at)
+    .order(Book::id)
     .limit(25)
     .all(db)
     .await?;
@@ -3244,15 +3244,15 @@ either side makes the comparison NULL, so the rows it reaches are left out, as w
 # async fn run(db: &Db) -> Result<()> {
 // Product.joins(:stock_levels).sum("products.unit_cost * stock_levels.on_hand")
 let worth = Product::query()
-    .join(Product::stock_levels)
+    .joins(Product::stock_levels)
     .select(sum(Product::unit_cost * StockLevel::on_hand))   // Decimal × i32, no cast
     .first(db)
     .await?;
 
 // StockLevel.group(:product_id).having("SUM(on_hand) < MIN(reorder_point)")
 let low = StockLevel::query()
-    .join(StockLevel::product)
-    .group_by(StockLevel::product_id)
+    .joins(StockLevel::product)
+    .group(StockLevel::product_id)
     .having(sum(StockLevel::on_hand).lt(min(Product::reorder_point)))   // i64 sum < i32 column
     .select(StockLevel::product_id)
     .all(db)
@@ -3350,7 +3350,7 @@ pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
 let top: Vec<Ranked> = Ranked::from(Post::query().select((
         Post::id,
         Post::author,
-        row_number().over(Window::new().partition_by(Post::author).order_by(Post::views.desc())),
+        row_number().over(Window::new().partition_by(Post::author).order(Post::views.desc())),
     )))
     .filter(Ranked::rank.eq(1))
     .all(&db)
@@ -3396,7 +3396,7 @@ columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
 // "posts.created_at AS alias_0, posts.id"
 ```
 
-A plain `Query::distinct().order_by(..)` on a column that is not selected is sent as written, as in Rails: SQLite
+A plain `Query::distinct().order(..)` on a column that is not selected is sent as written, as in Rails: SQLite
 answers, PostgreSQL reports `ORDER BY expressions must appear in select list` (D2513). Only the limited-ids select of
 an eager load under a limit adds the `alias_N` columns.
 
@@ -3409,7 +3409,7 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 
 ```rust,ignore
 // the highest-scoring post of each author
-Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+Post::query().distinct_on(Post::author).order(Post::score.desc()).all(&db).await?;
 
 ```
 
@@ -3422,7 +3422,7 @@ list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the 
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let titles: Vec<String> = Book::query().distinct().select(Book::title)
-    .order_by(Book::price.desc()).all(db).await?;
+    .order(Book::price.desc()).all(db).await?;
 # let _ = titles;
 # Ok(()) }
 ```
@@ -3458,17 +3458,17 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 
 ## 555. Promises chained with `then` (XB, D2110)
 
-`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`with`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
+`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`includes`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 563. Grouped `offset` and calculations over joins and eager loads (XB, D2117)
 
-`Query::group_by(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.
+`Query::group(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 580. Names of bulk-write statements (XK, D3021)
 
 A statement hook sees the model and the verb of a bulk write, as Rails' `payload[:name]` does in its log (`Book Bulk Insert (0.1ms) INSERT ...`):
-`Book::insert_many(rows)` is `Book Bulk Insert`, `Book::insert_many([row]).single()` (Rails `insert`) is `Book Insert`, `Book::upsert(row)` is
-`Book Upsert` and `Book::upsert_many(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/xk_statement_names.rs` runs it on SQLite
+`Book::insert_all(rows)` is `Book Bulk Insert`, `Book::insert_all([row]).single()` (Rails `insert`) is `Book Insert`, `Book::upsert(row)` is
+`Book Upsert` and `Book::upsert_all(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/xk_statement_names.rs` runs it on SQLite
 and PostgreSQL.
 
 ## 581. Time zones: `Time.zone`, `TimeWithZone` and zone-aware columns (XK, D3024)
@@ -3485,8 +3485,8 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 
 ```rust,ignore
 #[model(table = "taggings")]
-#[belongs_to(tag: Tag, scope = |q| q.with(Tag::tagging))]          // Rails: `-> { includes(:tagging) }`
-#[belongs_to(tag: Tag, scope = |q| q.with(Tag::tagging), inverse_of = tagging)] // the inverse already holds it
+#[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging))]          // Rails: `-> { includes(:tagging) }`
+#[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging), inverse_of = tagging)] // the inverse already holds it
 pub struct Tagging { /* .. */ }
 ```
 
@@ -3515,5 +3515,5 @@ Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
     .with_text_cte("expr1", Bar::query().select(raw_expr::<i64>("*")));
 ```
 
-`RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::join_text("")` refuses blank text as `EmptyJoinError`.
+`RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::joins_text("")` refuses blank text as `EmptyJoinError`.
 `min_distinct` / `max_distinct` join `sum_distinct` and `avg_distinct`.

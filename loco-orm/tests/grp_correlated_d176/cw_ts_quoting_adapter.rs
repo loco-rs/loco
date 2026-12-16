@@ -141,7 +141,10 @@ async fn bc_round_trip(url: &str, name: &str, y: i32, m: u32, d: u32) -> Result<
         .tz(Infinitable::Finite(utc(y, m, d)))
         .create(&db)
         .await?;
-    let found = Stamp::query().filter(Stamp::name.eq(name)).one(&db).await?;
+    let found = Stamp::query()
+        .filter(Stamp::name.eq(name))
+        .sole(&db)
+        .await?;
     assert_eq!(found.id, s.id);
     assert_eq!(found.at, Some(Infinitable::Finite(naive(y, m, d))), "naive");
     assert_eq!(

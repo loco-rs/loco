@@ -84,7 +84,7 @@ async fn count_values_checks(db: &Db) -> Result<()> {
     // Rows 1..=4 have no note, row 5 has one.
     let window = |limit| {
         Line::query()
-            .order_by(Line::id)
+            .order(Line::id)
             .limit(limit)
             .select(Line::note)
     };

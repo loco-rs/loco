@@ -986,28 +986,36 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::query().filter(condition)
     }
 
-    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
-    fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
+    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().joins(..)`.
+    fn joins<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
     where
         J: crate::query::JoinArg<Self::QueryScope, I>,
     {
-        Self::query().join(relation)
+        Self::query().joins(relation)
     }
 
-    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
-    fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_joins(..)`.
+    fn left_joins<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
     where
         J: crate::query::JoinArg<Self::QueryScope, I>,
     {
-        Self::query().left_join(relation)
+        Self::query().left_joins(relation)
     }
 
-    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
-    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self::QueryScope, Self>
+    /// [`left_joins`](Model::left_joins) under Rails' other name for it (`left_outer_joins`).
+    fn left_outer_joins<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self::QueryScope, I>,
+    {
+        Self::query().left_joins(relation)
+    }
+
+    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group(..)`.
+    fn group<G, I>(keys: G) -> crate::query::Grouped<Self::QueryScope, Self>
     where
         G: crate::query::Projection<Self::QueryScope, I>,
     {
-        Self::query().group_by(keys)
+        Self::query().group(keys)
     }
 
     /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
@@ -1066,7 +1074,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { crate::query::fetch_models::<Self, E>(Query::<Self>::new().into_ast(), db).await }
     }
 
-    /// The first row matching a condition, in primary-key order.
+    /// The first row matching a condition (no ORDER BY, like Rails `where(..).take`).
     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
     where
         C: IntoCond<Self, I>,
@@ -1074,7 +1082,6 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     {
         let mut ast = Query::<Self>::new().filter(condition).into_ast();
         async move {
-            crate::query::default_order::<Self>(&mut ast);
             ast.limit = Some(1);
             Ok(crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
@@ -1099,9 +1106,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { Query::<Self>::new().last(db).await }
     }
 
-    /// The only row: `Error::NotFound` for none, `Error::MultipleRows` for more.
-    fn one<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send {
-        async move { Query::<Self>::new().one(db).await }
+    /// The only row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows` for more.
+    fn sole<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send {
+        async move { Query::<Self>::new().sole(db).await }
     }
 
     /// Whether the table has a row.
@@ -2171,7 +2178,7 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Null: crate::types::Nullability;
     /// Column name in the database.
     const NAME: &'static str;
-    /// What reading the column through a projection (`select(col)`, a `group_by` tuple) does to the stored value: a
+    /// What reading the column through a projection (`select(col)`, a `group` tuple) does to the stored value: a
     /// `#[column(decimal(p, s))]` column casts to its scale, as Rails' column type does for a plucked value.
     #[doc(hidden)]
     fn post(value: Self::Type) -> Self::Type {
@@ -2597,7 +2604,7 @@ pub trait Record: Keyed {
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
     /// table is in the query's scope, so a query of it merges in
-    /// (`mary.related_through(Author::comments).merge_joined(Post::query().join(Post::comments))`, D547).
+    /// (`mary.related_through(Author::comments).merge_joined(Post::query().joins(Post::comments))`, D547).
     fn related_through<R>(
         &self,
         relation: R,
@@ -2619,7 +2626,7 @@ pub trait Record: Keyed {
 
     /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
     /// loaded form of the model carrying the mark, whose `related(..)`, `related_unscoped(..)` and
-    /// `related_through(..)` fail with [`Error::StrictLoading`]. What was loaded with `with(..)`
+    /// `related_through(..)` fail with [`Error::StrictLoading`]. What was loaded with `includes(..)`
     /// is read through its accessors as before.
     fn strict_loading(self) -> Self::Loaded<(crate::load::StrictMark, ())> {
         Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
@@ -3053,10 +3060,7 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new()
-                .for_update()
-                .find(record.key(), sp)
-                .await?;
+            let locked = Query::<M>::new().lock().find(record.key(), sp).await?;
             f(sp, locked).await
         },
         depth,

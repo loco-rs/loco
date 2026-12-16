@@ -151,7 +151,7 @@ async fn x06(db: &Db) -> Value {
 async fn x07(db: &Db) -> Value {
     take_log();
     db.transaction::<_, _, Error>(async |tx| {
-        let a = Account::filter(Account::name.eq("a")).one(tx).await?;
+        let a = Account::filter(Account::name.eq("a")).sole(tx).await?;
         a.touch(tx).await?;
         Ok(())
     })
@@ -197,7 +197,7 @@ async fn x09(db: &Db) -> Value {
 async fn x10(db: &Db) -> Value {
     take_log();
     db.transaction::<_, _, Error>(async |tx| {
-        let c = Account::filter(Account::name.eq("c")).one(tx).await?;
+        let c = Account::filter(Account::name.eq("c")).sole(tx).await?;
         c.delete(tx).await?;
         tx.set_rollback_only();
         Ok(())

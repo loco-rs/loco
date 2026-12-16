@@ -33,7 +33,7 @@ pub const ALL: &[(&str, Step)] = &[
 macro_rules! titles {
     ($q:expr, $db:expr $(,)?) => {
         // Rails plucks `(:id, :title)`: the ordering column is selected too (a `distinct` query needs it on PostgreSQL).
-        $q.order_by(Book::id)
+        $q.order(Book::id)
             .select((Book::id, Book::title))
             .all($db)
             .await
@@ -46,7 +46,7 @@ macro_rules! titles {
 
 macro_rules! names {
     ($q:expr, $db:expr $(,)?) => {
-        $q.order_by(Author::id)
+        $q.order(Author::id)
             .select((Author::id, Author::name))
             .all($db)
             .await
@@ -101,7 +101,7 @@ async fn w02(db: &Db) -> Value {
         db
     );
     let ordered: Vec<i32> = Book::filter(Book::publisher.missing())
-        .order_by(Book::year.desc())
+        .order(Book::year.desc())
         .select(Book::year)
         .all(db)
         .await
@@ -118,7 +118,7 @@ async fn w03(db: &Db) -> Value {
     let profile_associated = names!(Author::filter(Author::profile.exists()), db);
     let profile_missing = names!(Author::filter(Author::profile.missing()), db);
     let publishers_without: Vec<String> = Publisher::filter(Publisher::books.missing())
-        .order_by(Publisher::id)
+        .order(Publisher::id)
         .select(Publisher::name)
         .all(db)
         .await
@@ -138,39 +138,39 @@ async fn w04(db: &Db) -> Value {
     let nested_missing = names!(
         Author::query()
             .distinct()
-            .left_join(Author::books)
-            .left_join(Book::reviews)
+            .left_joins(Author::books)
+            .left_joins(Book::reviews)
             .filter(Review::id.is_null()),
         db,
     );
     let nested_present = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
-            .join(Book::reviews),
+            .joins(Author::books)
+            .joins(Book::reviews),
         db
     );
     let nested_cond = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
-            .join(Book::reviews)
+            .joins(Author::books)
+            .joins(Book::reviews)
             .filter(Review::stars.eq(5)),
         db,
     );
     let three = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
-            .join(Book::reviews)
-            .join(Book::publisher)
+            .joins(Author::books)
+            .joins(Book::reviews)
+            .joins(Book::publisher)
             .filter(Publisher::name.eq("North") & Review::stars.between(4, 5)),
         db,
     );
     let left_counts: Vec<Value> = Author::query()
-        .left_join(Author::books)
-        .order_by(Author::name)
-        .group_by(Author::name)
+        .left_joins(Author::books)
+        .order(Author::name)
+        .group(Author::name)
         .select((Author::name, count_of(Book::id)))
         .all(db)
         .await
@@ -186,45 +186,45 @@ async fn w04(db: &Db) -> Value {
 async fn w05(db: &Db) -> Value {
     let us = titles!(
         Book::query()
-            .join(Book::author)
+            .joins(Book::author)
             .filter(Author::country.eq("US")),
         db
     );
     let north = titles!(
         Book::query()
-            .join(Book::publisher)
+            .joins(Book::publisher)
             .filter(Publisher::name.eq("North")),
         db
     );
     let both = titles!(
         Book::query()
-            .join(Book::author)
-            .join(Book::publisher)
+            .joins(Book::author)
+            .joins(Book::publisher)
             .filter(Author::country.eq("SE") & Publisher::name.in_list(["North", "East"])),
         db,
     );
     let years = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
+            .joins(Author::books)
             .filter(Book::year.ge(2000)),
         db
     );
     let not_us = titles!(
         Book::query()
-            .join(Book::author)
+            .joins(Book::author)
             .filter(!Author::country.eq("US")),
         db
     );
     let status = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
+            .joins(Author::books)
             .filter(Book::status.in_list(["draft", "out_of_print"])),
         db,
     );
     let sum = Author::query()
-        .join(Author::books)
+        .joins(Author::books)
         .filter(Author::country.eq("US"))
         .sum(Book::year, db)
         .await
@@ -236,21 +236,21 @@ async fn w05(db: &Db) -> Value {
 async fn w06(db: &Db) -> Value {
     let author = titles!(
         Book::query()
-            .join(Book::author)
+            .joins(Book::author)
             .merge_joined(Author::filter(Author::country.eq("US"))),
         db
     );
     let books = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
+            .joins(Author::books)
             .merge_joined(Book::filter(Book::year.lt(1991))),
         db,
     );
     let ordered: Vec<String> = titles!(
         Book::query()
-            .join(Book::author)
-            .merge_joined(Author::query().order_by(Author::name)),
+            .joins(Book::author)
+            .merge_joined(Author::query().order(Author::name)),
         db,
     )
     .into_iter()
@@ -258,7 +258,7 @@ async fn w06(db: &Db) -> Value {
     .collect();
     let chained = titles!(
         Book::query()
-            .join(Book::publisher)
+            .joins(Book::publisher)
             .merge_joined(Publisher::filter(
                 Publisher::name.in_list(["North", "South"])
             ))
@@ -268,14 +268,14 @@ async fn w06(db: &Db) -> Value {
     let reviews = titles!(
         Book::query()
             .distinct()
-            .join(Book::reviews)
+            .joins(Book::reviews)
             .merge_joined(Review::filter(Review::stars.eq(5))),
         db,
     );
     let two = names!(
         Author::query()
             .distinct()
-            .join(Author::books)
+            .joins(Author::books)
             .merge_joined(Book::filter(Book::status.eq("in_print")))
             .merge_joined(Book::filter(Book::year.ge(1990))),
         db,
@@ -317,7 +317,7 @@ async fn w07(db: &Db) -> Value {
 
 async fn bodies(cond: Cond<Comment>, db: &Db) -> Vec<String> {
     Comment::filter(cond)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::body)
         .all(db)
         .await
@@ -436,13 +436,13 @@ async fn w09(db: &Db) -> Value {
             .unwrap()
     ]);
     let joined = Author::query()
-        .join(Author::books)
+        .joins(Author::books)
         .filter(Book::year.eq(1999))
         .exists(db)
         .await
         .unwrap();
     let joined_no = Author::query()
-        .join(Author::books)
+        .joins(Author::books)
         .filter(Book::year.eq(1900))
         .exists(db)
         .await
@@ -478,26 +478,26 @@ async fn w09(db: &Db) -> Value {
 async fn w10(db: &Db) -> Value {
     let with_profile = names!(
         Author::query()
-            .join(Author::profile)
+            .joins(Author::profile)
             .filter(Profile::bio.in_list(["writes", "edits"])),
         db,
     );
     let left = names!(
         Author::query()
-            .left_join(Author::profile)
+            .left_joins(Author::profile)
             .filter(Profile::id.is_null()),
         db
     );
     let profile_for: Vec<String> = Profile::filter(
         Profile::author_id.in_query(Author::filter(Author::country.eq("US")).select(Author::id)),
     )
-    .order_by(Profile::id)
+    .order(Profile::id)
     .select(Profile::bio)
     .all(db)
     .await
     .unwrap();
     let profile_author: Vec<String> = Profile::query()
-        .join(Profile::author)
+        .joins(Profile::author)
         .filter(Author::country.eq("DE"))
         .select(Profile::bio)
         .all(db)
@@ -526,8 +526,8 @@ async fn w10(db: &Db) -> Value {
 /// whereassoc.11 grouping over associated tables.
 async fn w11(db: &Db) -> Value {
     let grouped: Vec<Value> = Book::filter(Book::reviews.exists())
-        .order_by(Book::status)
-        .group_by(Book::status)
+        .order(Book::status)
+        .group(Book::status)
         .select((Book::status, count_distinct(Book::id)))
         .all(db)
         .await
@@ -536,9 +536,9 @@ async fn w11(db: &Db) -> Value {
         .map(|(s, n): (String, i64)| json!([s, n]))
         .collect();
     let avg: Vec<Value> = Book::query()
-        .join(Book::reviews)
-        .order_by(Book::title)
-        .group_by(Book::title)
+        .joins(Book::reviews)
+        .order(Book::title)
+        .group(Book::title)
         .select((Book::title, avg(Review::stars)))
         .all(db)
         .await
@@ -547,10 +547,10 @@ async fn w11(db: &Db) -> Value {
         .map(|(t, v): (String, Option<f64>)| json!([t, (v.unwrap_or(0.0) * 100.0).round() / 100.0]))
         .collect();
     let top: Vec<Value> = Author::query()
-        .join(Author::books)
-        .join(Book::reviews)
-        .order_by(Author::name)
-        .group_by(Author::name)
+        .joins(Author::books)
+        .joins(Book::reviews)
+        .order(Author::name)
+        .group(Author::name)
         .having(count_of(Review::id).gt(2))
         .select((Author::name, count_of(Review::id)))
         .all(db)
@@ -560,8 +560,8 @@ async fn w11(db: &Db) -> Value {
         .map(|(n, c): (String, i64)| json!([n, c]))
         .collect();
     let missing_by_country: Vec<Value> = Author::filter(Author::books.missing())
-        .order_by(Author::country)
-        .group_by(Author::country)
+        .order(Author::country)
+        .group(Author::country)
         .select((Author::country, count()))
         .all(db)
         .await
@@ -570,9 +570,9 @@ async fn w11(db: &Db) -> Value {
         .map(|(c, n): (String, i64)| json!([c, n]))
         .collect();
     let pluck_assoc: Vec<Value> = Book::query()
-        .join(Book::author)
-        .join(Book::publisher)
-        .order_by(Book::id)
+        .joins(Book::author)
+        .joins(Book::publisher)
+        .order(Book::id)
         .select((Author::name, Publisher::name))
         .all(db)
         .await
@@ -697,8 +697,8 @@ async fn w14(db: &Db) -> Value {
 async fn w15(db: &Db) -> Value {
     let authors = Author::filter(Author::books.exists())
         .distinct()
-        .order_by(Author::id)
-        .with(Author::books)
+        .order(Author::id)
+        .includes(Author::books)
         .all(db)
         .await
         .unwrap();
@@ -711,8 +711,8 @@ async fn w15(db: &Db) -> Value {
         })
         .collect();
     let preload: Vec<Value> = Author::filter(Author::profile.missing())
-        .order_by(Author::id)
-        .with(Author::books)
+        .order(Author::id)
+        .includes(Author::books)
         .all(db)
         .await
         .unwrap()
@@ -721,10 +721,10 @@ async fn w15(db: &Db) -> Value {
         .collect();
     let eager: Vec<Value> = Author::query()
         .distinct()
-        .join(Author::books)
+        .joins(Author::books)
         .filter(Book::status.eq("in_print"))
-        .order_by(Author::id)
-        .with(Author::books.filter(Book::status.eq("in_print")))
+        .order(Author::id)
+        .includes(Author::books.filter(Book::status.eq("in_print")))
         .all(db)
         .await
         .unwrap()
@@ -736,8 +736,8 @@ async fn w15(db: &Db) -> Value {
         })
         .collect();
     let book_authors: Vec<Value> = Book::filter(Book::publisher.exists())
-        .order_by(Book::id)
-        .with(Book::author)
+        .order(Book::id)
+        .includes(Book::author)
         .all(db)
         .await
         .unwrap()
@@ -746,9 +746,9 @@ async fn w15(db: &Db) -> Value {
         .map(|b| json!([b.title, b.author().name]))
         .collect();
     let counts: Vec<i64> = Author::query()
-        .join(Author::books)
-        .order_by(Author::id)
-        .group_by(Author::id)
+        .joins(Author::books)
+        .order(Author::id)
+        .group(Author::id)
         .select(count())
         .all(db)
         .await

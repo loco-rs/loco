@@ -4,9 +4,6 @@
         {%- set_global feature_list = feature_list | concat(with=['"' ~ name ~ '"']) -%}
     {%- endfor -%}
 {%- endif -%}
-{%- if settings.features.names is not containing("macros") -%}
-    {%- set_global feature_list = feature_list | concat(with=['"macros"']) -%}
-{%- endif -%}
 [workspace]
 
 [package]
@@ -68,15 +65,30 @@ required-features = []
 {%- endif %}
 
 [dev-dependencies]
-# `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
-# switch to `testing` to get them, at the cost of a slower first `cargo test`.
-loco-rs = { workspace = true, features = ["testing-core"] }
+# `testing` leaves out the HTML selector assertions (`assert_css_*`); use
+# `features = ["testing-html"]` to get them, at the cost of a slower first
+# `cargo test`.
+loco-rs = { workspace = true, features = ["testing"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 
 
-# Dependencies build without debug info. Your own crates keep it, so
-# breakpoints and backtraces in app code work as before; this roughly halves
-# the size of target/.
+# Dev builds keep file and line tables (backtraces, panics, `RUST_BACKTRACE`)
+# but skip full variable debug info. This roughly halves the rebuild time after
+# an edit and the size of `target/`. For a debugger, use the `debugging`
+# profile: `cargo build --profile debugging`.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies build without debug info. Your own crates keep line tables, so
+# backtraces in app code work as before.
 [profile.dev.package."*"]
 debug = false
+# Optimised dependencies make `cargo test` and request handling several times
+# faster in dev, at the cost of a slower first build. Remove to opt out:
+opt-level = 1
+
+# Full debug info for stepping through code in a debugger.
+[profile.debugging]
+inherits = "dev"
+debug = true

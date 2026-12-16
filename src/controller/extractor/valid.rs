@@ -56,7 +56,7 @@
 
 use std::future::Future;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use axum::extract::FromRef;
 use axum::{
     body::{Body, Bytes},
@@ -70,11 +70,11 @@ use axum::{
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use crate::app::AppContext;
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 use crate::auth::session::Session;
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 use crate::validation::BASE_FIELD;
 use crate::{
     validation::{ModelValidationErrors, ValidatorTrait},
@@ -294,7 +294,7 @@ impl Invalid {
     /// When the flash would not fit in a cookie, and when a rule could not
     /// be checked ([`Invalid::Failed`]): that error is returned, so `?` turns
     /// it into the `500` it is.
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     pub fn flash(self, session: Session) -> crate::Result<Session> {
         match self {
             Self::Fields { errors, input } => {
@@ -422,7 +422,7 @@ where
 /// Return `Err` only when a rule could not be checked. A rule that was
 /// checked and failed is recorded on [`Rules`], and the method returns
 /// `Ok(())`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no database-backed rules: it does not implement `ValidateWith`",
     label = "`ValidWith` needs `impl ValidateWith for {Self}`",
@@ -449,14 +449,14 @@ pub trait ValidateWith: Send + Sync {
 /// rules.unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(id)).await?;
 /// rules.finish()?;
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[derive(Debug)]
 pub struct Rules<'a> {
     db: &'a loco_orm::Db,
     errors: ModelValidationErrors,
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl<'a> Rules<'a> {
     /// An empty set of failures, checking against `db`.
     #[must_use]
@@ -579,7 +579,7 @@ impl<'a> Rules<'a> {
     }
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 fn taken() -> crate::validation::ValidationError {
     crate::validation::ValidationError {
         code: "unique".to_string(),
@@ -599,11 +599,11 @@ fn taken() -> crate::validation::ValidationError {
 ///     ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
 /// ) -> Result<Response> { /* .. */ }
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ValidWith<E>(pub E);
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl<S, E> FromRequest<S> for ValidWith<E>
 where
     S: Send + Sync,

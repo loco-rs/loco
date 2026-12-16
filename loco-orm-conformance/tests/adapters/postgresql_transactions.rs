@@ -168,10 +168,7 @@ async fn cross(
     then: i32,
     barrier: &Barrier,
 ) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock))
-        .for_update()
-        .one(tx)
-        .await?;
+    Sample::filter(Sample::id.eq(lock)).lock().one(tx).await?;
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
@@ -369,7 +366,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
         let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
         let holder = tokio::task::spawn_local(async move {
             dbh.transaction(async |tx| {
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
                 h1.wait().await;
                 h2.wait().await;
                 Ok::<_, Error>(())
@@ -395,7 +392,7 @@ async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Resu
                 if let Some(sql) = setup_sql {
                     run(tx, sql).await;
                 }
-                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Sample::filter(Sample::id.eq(1)).lock().one(tx).await?;
                 Ok(())
             })
             .await;

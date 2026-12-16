@@ -29,11 +29,7 @@ fn key<T>(k: Option<Id<T>>) -> Value {
 }
 
 async fn profiles(db: &Db) -> Value {
-    let rows = Profile::query()
-        .order_by(Profile::id)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Profile::query().order(Profile::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|p| json!([p.id.get(), key(p.account_id), p.bio]))
@@ -59,7 +55,7 @@ async fn h02(db: &Db) -> Value {
         .create(Badge::new().label("y"), db)
         .await
         .unwrap();
-    let rows = Badge::query().order_by(Badge::id).all(db).await.unwrap();
+    let rows = Badge::query().order(Badge::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|b| json!([b.id.get(), key(b.account_id), b.label]))
@@ -73,7 +69,7 @@ async fn h03(db: &Db) -> Value {
         .create(Note::new().text("y"), db)
         .await
         .unwrap();
-    let rows = Note::query().order_by(Note::id).all(db).await.unwrap();
+    let rows = Note::query().order(Note::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|n| json!([n.id.get(), key(n.account_id), n.text]))
@@ -89,7 +85,7 @@ async fn h04(db: &Db) -> Value {
         .await
         .map(|g| g.text)
         .map_err(|e| format!("{e}"));
-    let rows = Guard::query().order_by(Guard::id).all(db).await.unwrap();
+    let rows = Guard::query().order(Guard::id).all(db).await.unwrap();
     json!({"created": created.ok(), "guards": rows.iter().map(|g| json!([g.id.get(), key(g.account_id), g.text])).collect::<Vec<_>>()})
 }
 
@@ -130,8 +126,8 @@ async fn h07(db: &Db) -> Value {
         .unwrap()
         .map(|x| x.url);
     let preloaded = Account::query()
-        .with(Account::avatar)
-        .order_by(Account::id)
+        .includes(Account::avatar)
+        .order(Account::id)
         .all(db)
         .await
         .unwrap();

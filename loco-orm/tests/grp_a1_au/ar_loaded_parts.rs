@@ -1,5 +1,5 @@
 //! `With::into_parts` (D1315): a loaded record comes apart into the row and what was loaded with
-//! it, owned, in the order of the `with(..)` calls. SQLite always, Postgres when `ORM_PG_URL` is
+//! it, owned, in the order of the `includes(..)` calls. SQLite always, Postgres when `ORM_PG_URL` is
 //! set. Guide `associations.md` §8.3.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -37,7 +37,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(db)
         .await?;
 
-    let loaded = Author::query().with(Author::books).all(db).await?;
+    let loaded = Author::query().includes(Author::books).all(db).await?;
     let first = loaded.into_iter().next().expect("one author");
     let (author, (books, ())) = first.into_parts();
     assert_eq!(author.name, "Ann");
@@ -46,8 +46,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(titles, ["One", "Two"]);
 
     let loaded = Book::query()
-        .with(Book::author)
-        .order_by(Book::id)
+        .includes(Book::author)
+        .order(Book::id)
         .all(db)
         .await?;
     let (book, (owner, ())) = loaded.into_iter().next().expect("a book").into_parts();

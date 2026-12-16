@@ -59,16 +59,16 @@ async fn i01(db: &Db) -> Value {
 
 /// I02 a subclass reads its own stored name and its descendants'; not the legacy one.
 async fn i02(db: &Db) -> Value {
-    json!(nums(Car::query().order_by(Car::id).ids(db).await.unwrap()))
+    json!(nums(Car::query().order(Car::id).ids(db).await.unwrap()))
 }
 
 /// I03 the other subclasses, and the base rows.
 async fn i03(db: &Db) -> Value {
     json!({
-        "sports": nums(SportsCar::query().order_by(SportsCar::id).ids(db).await.unwrap()),
-        "truck": nums(Truck::query().order_by(Truck::id).ids(db).await.unwrap()),
-        "boat": nums(Boat::query().order_by(Boat::id).ids(db).await.unwrap()),
-        "base_rows": nums(Vehicle::filter(Vehicle::kind.is_null()).order_by(Vehicle::id).ids(db).await.unwrap()),
+        "sports": nums(SportsCar::query().order(SportsCar::id).ids(db).await.unwrap()),
+        "truck": nums(Truck::query().order(Truck::id).ids(db).await.unwrap()),
+        "boat": nums(Boat::query().order(Boat::id).ids(db).await.unwrap()),
+        "base_rows": nums(Vehicle::filter(Vehicle::kind.is_null()).order(Vehicle::id).ids(db).await.unwrap()),
     })
 }
 
@@ -145,8 +145,8 @@ async fn i06(db: &Db) -> Value {
 /// I07 an association to a subtype: the join carries the type condition.
 async fn i07(db: &Db) -> Value {
     let rows: Vec<(String, String)> = Owner::query()
-        .join(Owner::cars)
-        .order_by((Owner::id, Car::id))
+        .joins(Owner::cars)
+        .order((Owner::id, Car::id))
         .select((Owner::name, Car::name))
         .all(db)
         .await
@@ -154,7 +154,7 @@ async fn i07(db: &Db) -> Value {
     let owner = Owner::find(Id::from(1), db).await.unwrap();
     let cars: Vec<Car> = owner
         .related(Owner::cars)
-        .order_by(Car::id)
+        .order(Car::id)
         .all(db)
         .await
         .unwrap();
@@ -176,7 +176,7 @@ async fn i08(db: &Db) -> Value {
         .unwrap();
     let still_four: Vec<i64> = nums(
         Vehicle::filter(Vehicle::wheels.eq(4))
-            .order_by(Vehicle::id)
+            .order(Vehicle::id)
             .ids(db)
             .await
             .unwrap(),
@@ -195,13 +195,7 @@ async fn i09(db: &Db) -> Value {
 /// I10 deleting through a subclass.
 async fn i10(db: &Db) -> Value {
     let boats = Boat::query().delete_all(db).await.unwrap();
-    let all: Vec<i64> = nums(
-        Vehicle::query()
-            .order_by(Vehicle::id)
-            .ids(db)
-            .await
-            .unwrap(),
-    );
+    let all: Vec<i64> = nums(Vehicle::query().order(Vehicle::id).ids(db).await.unwrap());
     json!({"boats": boats, "left": all.len()})
 }
 
@@ -209,7 +203,7 @@ async fn i10(db: &Db) -> Value {
 async fn i11(db: &Db) -> Value {
     let car = Car::find(Id::from(2), db).await.unwrap();
     car.delete(db).await.unwrap();
-    json!(nums(Car::query().order_by(Car::id).ids(db).await.unwrap()))
+    json!(nums(Car::query().order(Car::id).ids(db).await.unwrap()))
 }
 
 /// I12 a stored name changed under a loaded class: the row leaves the class.
@@ -219,8 +213,8 @@ async fn i12(db: &Db) -> Value {
         .await
         .unwrap();
     json!({
-        "cars": nums(Car::query().order_by(Car::id).ids(db).await.unwrap()),
-        "trucks": nums(Truck::query().order_by(Truck::id).ids(db).await.unwrap()),
+        "cars": nums(Car::query().order(Car::id).ids(db).await.unwrap()),
+        "trucks": nums(Truck::query().order(Truck::id).ids(db).await.unwrap()),
     })
 }
 
@@ -230,11 +224,7 @@ async fn i13(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    let from_base = Vehicle::query()
-        .order_by(Vehicle::id)
-        .all(db)
-        .await
-        .is_err();
+    let from_base = Vehicle::query().order(Vehicle::id).all(db).await.is_err();
     let cars_ok = Car::query().all(db).await.is_ok();
     raw::execute("DELETE FROM vehicles WHERE kind = 'Mystery'")
         .run(db)

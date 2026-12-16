@@ -135,8 +135,8 @@ scope, so JWT expiry, sessions, sealed cookies, webhook timestamps and the
 in-memory and database caches all follow it. A model method called directly
 from a test (not through a request) reads the travelled time through
 `ctx.clock.now()`; if it uses `loco_rs::clock::now()`, wrap the call in
-`ctx.clock.scope(..)`. The mutators exist only under the `testing-core`
-feature (which `testing` includes). The scope also covers routes and layers
+`ctx.clock.scope(..)`. The mutators exist only under the `testing`
+feature. The scope also covers routes and layers
 added in `Hooks::after_routes` and `Initializer::after_routes`.
 
 Not travelled — these read the wall clock:

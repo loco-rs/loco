@@ -1,8 +1,8 @@
-error[E0277]: relation `author::author_favorites` is not loaded; add `.with(Author::author_favorites)` to the query
+error[E0277]: relation `author::author_favorites` is not loaded; add `.includes(Author::author_favorites)` to the query
   --> tests/ui/associations__eager__test_eager_with_has_many_through_a_belongs_to_association.rs:28:15
    |
 28 |     let _ = a.author_favorites();
-   |               ^^^^^^^^^^^^^^^^ `author_favorites` was not asked for with `.with(..)`
+   |               ^^^^^^^^^^^^^^^^ `author_favorites` was not asked for with `.includes(..)`
    |
    = help: the trait `__has_author_favorites<loco_orm::load::There<_>>` is not implemented for `(Include<author::posts>, ())`
 help: the following other types implement trait `__has_author_favorites<I>`

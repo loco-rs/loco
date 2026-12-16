@@ -11,7 +11,7 @@
 //! block (`current_scope_does_not_pollute_sibling_subclasses`, `scoping_is_correctly_restored`,
 //! `scoping_respects_current_class`, `scoping_with_klass_method..`, `scoping_with_query_method..`)
 //! are the ambient state itself (R17); `merge_options` asserts the text of a string condition (R03).
-//! The string spellings (`order("id DESC")`, `joins("JOIN ..")`) are `raw_expr` / `join_sql` (unit XC, D2223).
+//! The string spellings (`order("id DESC")`, `joins("JOIN ..")`) are `raw_expr` / `joins_sql` (unit XC, D2223).
 use loco_orm::sql::{abs, raw_expr};
 use loco_orm::{Clause, Scoped};
 use loco_orm_conformance::ar::assoc::t3::{Comment, Post};
@@ -71,12 +71,7 @@ async fn reversed(key: &str, ordered: Query<Developer>, tx: &Transaction<'_>) {
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L46",
-        Developer::query().order_by(Developer::id.desc()),
-        &tx,
-    )
-    .await;
+    reversed("L46", Developer::query().order(Developer::id.desc()), &tx).await;
 }
 
 /// `order(Developer.arel_table[:id] => :desc)`: the hash spelling is the same `desc()`.
@@ -84,12 +79,7 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L50",
-        Developer::query().order_by(Developer::id.desc()),
-        &tx,
-    )
-    .await;
+    reversed("L50", Developer::query().order(Developer::id.desc()), &tx).await;
 }
 
 /// `node = Developer.arel_table[:id] + 0` is an expression node over the key (a key column has no
@@ -100,7 +90,7 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() 
     let tx = cx.tx().await;
     reversed(
         "L55",
-        Developer::query().order_by(abs(Developer::id).desc()),
+        Developer::query().order(abs(Developer::id).desc()),
         &tx,
     )
     .await;
@@ -113,8 +103,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_multiple_arel_attrib
     reversed(
         "L59",
         Developer::query()
-            .order_by(Developer::id.desc())
-            .order_by(Developer::name.desc()),
+            .order(Developer::id.desc())
+            .order(Developer::name.desc()),
         &tx,
     )
     .await;
@@ -134,12 +124,7 @@ async fn scoping__relation_scoping__test_scoped_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
-    let first = scope
-        .all()
-        .order_by(Developer::name)
-        .first(&tx)
-        .await
-        .unwrap();
+    let first = scope.all().order(Developer::name).first(&tx).await.unwrap();
     check("L79", &first.as_ref().map(Dev));
 }
 
@@ -147,7 +132,7 @@ async fn scoping__relation_scoping__test_scoped_find_first() {
 async fn scoping__relation_scoping__test_scoped_find_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let scope = Developer::query().order_by(Developer::salary).scoping();
+    let scope = Developer::query().order(Developer::salary).scoping();
     let last = scope.all().last(&tx).await.unwrap();
     check("L87", &last.as_ref().map(Dev));
 }
@@ -156,7 +141,7 @@ async fn scoping__relation_scoping__test_scoped_find_last() {
 async fn scoping__relation_scoping__test_scoped_find_last_preserves_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let scope = Developer::query().order_by(Developer::salary).scoping();
+    let scope = Developer::query().order(Developer::salary).scoping();
     check(
         "L96",
         &scope.all().last(&tx).await.unwrap().as_ref().map(Dev),
@@ -469,18 +454,18 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
 async fn circular(key: &str, left: bool, tx: &Transaction<'_>) {
     let rows = if left {
         Post::query()
-            .left_join(Post::comments)
+            .left_joins(Post::comments)
             .left_join_alias::<PostsComments, _, _>(Comment::post)
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(10)
             .all(tx)
             .await
             .unwrap()
     } else {
         Post::query()
-            .join(Post::comments)
+            .joins(Post::comments)
             .join_alias::<PostsComments, _, _>(Comment::post)
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(10)
             .all(tx)
             .await
@@ -751,7 +736,7 @@ mod ds {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let michael = DsPerson::filter(DsPerson::id.eq(Id::new(1)))
-            .with(DsPerson::bad_references)
+            .includes(DsPerson::bad_references)
             .first(&tx)
             .await
             .unwrap()
@@ -822,7 +807,7 @@ async fn scoping__relation_scoping__test_reverse_order() {
     let tx = cx.tx().await;
     reversed(
         "L42",
-        Developer::query().order_by(raw_expr::<i64>("id DESC")),
+        Developer::query().order(raw_expr::<i64>("id DESC")),
         &tx,
     )
     .await;
@@ -835,8 +820,8 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_
     reversed(
         "L63",
         Developer::query()
-            .order_by(raw_expr::<i64>("id DESC"))
-            .order_by(Developer::name.desc()),
+            .order(raw_expr::<i64>("id DESC"))
+            .order(Developer::name.desc()),
         &tx,
     )
     .await;
@@ -850,7 +835,7 @@ async fn scoping__relation_scoping__test_double_reverse_order_produces_original_
     let tx = cx.tx().await;
     let (rows, sql) = capture(
         OrderedDeveloper::query()
-            .order_by(raw_expr::<String>("name DESC"))
+            .order(raw_expr::<String>("name DESC"))
             .reverse_order()
             .reverse_order()
             .all(&tx),
@@ -866,7 +851,7 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope: Scoped<Developer> = Developer::query()
-        .join_sql("JOIN developers_projects ON id = developer_id")
+        .joins_sql("JOIN developers_projects ON id = developer_id")
         .scoping();
     let found = scope
         .all()
@@ -906,7 +891,7 @@ async fn scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_
     // `SpecialPostWithDefaultScope.Special::unscoped_all()`: a named scope that leaves the default scope.
     // Rails records the rows in key order; the order is stated, not left to the database.
     let rows = Special::unscoped_all()
-        .order_by(Special::id)
+        .order(Special::id)
         .all(&tx)
         .await
         .unwrap();
@@ -920,7 +905,7 @@ async fn scoping__relation_scoping__test_scoping_with_query_method_works_in_the_
     // `SpecialPostWithDefaultScope.Special::authorless()`: a named scope that leaves the default scope.
     // Rails records the rows in key order; the order is stated, not left to the database.
     let rows = Special::authorless()
-        .order_by(Special::id)
+        .order(Special::id)
         .all(&tx)
         .await
         .unwrap();

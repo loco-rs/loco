@@ -392,7 +392,7 @@ pub fn recorded_comments() -> Vec<Value> {
 
 /// `Author` with `has_one :recent_post, -> { order(id: :desc) }`.
 #[model(table = "authors", callbacks)]
-#[has_one(recent_post: HookedPost, foreign_key = author_id, scope = |q| q.order_by(HookedPost::id.desc()))]
+#[has_one(recent_post: HookedPost, foreign_key = author_id, scope = |q| q.order(HookedPost::id.desc()))]
 #[has_one(recent_response: HookedComment, through = recent_post, source = comments)]
 pub struct HookedAuthor {
     pub id: Id<HookedAuthor>,

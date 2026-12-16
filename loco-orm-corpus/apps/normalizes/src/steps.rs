@@ -90,12 +90,12 @@ async fn n03(db: &Db) -> Value {
         .await
         .unwrap();
     let in_list = User::filter(User::email.in_list(["  ADA@example.org", "LINUS@example.org "]))
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();
     let ne = User::filter(User::email.ne(" ADA@example.org"))
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();
@@ -146,7 +146,7 @@ async fn n06(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let ins = User::insert_many([User::new()
+    let ins = User::insert_all([User::new()
         .email(" BULK@Example.org ")
         .name(" b  k ")
         .first_name("bulk")
@@ -194,12 +194,12 @@ async fn n09(db: &Db) -> Value {
         .await
         .unwrap();
     let dashed = User::filter(User::tax_id.eq(Encrypted::<Det>::new("12-34-56")))
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();
     let plain = User::filter(User::tax_id.eq(Encrypted::<Det>::new("123456")))
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();
@@ -237,7 +237,7 @@ async fn n08(db: &Db) -> Value {
         .await
         .unwrap();
     let null_rows = User::filter(User::nickname.is_null())
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();

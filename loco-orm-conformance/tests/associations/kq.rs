@@ -35,7 +35,7 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
     let (comments, sql) = capture(async {
         blog_post
             .related(KqBlogPostWithRevision::comments)
-            .order_by(KqComment::id)
+            .order(KqComment::id)
             .all(&tx)
             .await
             .unwrap()
@@ -262,8 +262,8 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
     // `Sharded::BlogPost.where(blog_id: blog_ids).includes(:tags)`
     let blog_posts = ShBlogPost::query()
         .filter(ShBlogPost::blog_id.in_list([GREAT_POST_BLOG, 308_674_288]))
-        .order_by(ShBlogPost::id)
-        .with(ShBlogPost::tags)
+        .order(ShBlogPost::id)
+        .includes(ShBlogPost::tags)
         .all(&tx)
         .await
         .unwrap();

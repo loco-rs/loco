@@ -39,7 +39,7 @@ fn pg(db: &Db) -> bool {
 /// S01 a view read like a table.
 async fn s01(db: &Db) -> Value {
     let rows = PublishedPost::query()
-        .order_by(PublishedPost::id)
+        .order(PublishedPost::id)
         .all(db)
         .await
         .unwrap();
@@ -52,7 +52,7 @@ async fn s01(db: &Db) -> Value {
 /// S02 conditions, order, limit and counts on a view.
 async fn s02(db: &Db) -> Value {
     let top: Vec<(String, i32)> = PublishedPost::filter(PublishedPost::views.gt(50))
-        .order_by(PublishedPost::views.desc())
+        .order(PublishedPost::views.desc())
         .limit(3)
         .select((PublishedPost::title, PublishedPost::views))
         .all(db)
@@ -79,7 +79,7 @@ async fn s03(db: &Db) -> Value {
 /// S04 a view that aggregates, with no key.
 async fn s04(db: &Db) -> Value {
     let rows = AuthorStat::query()
-        .order_by(AuthorStat::author_id)
+        .order(AuthorStat::author_id)
         .all(db)
         .await
         .unwrap();
@@ -123,7 +123,7 @@ async fn s06(db: &Db) -> Value {
         .unwrap();
     let fresh = PopularPost::query().count(db).await.unwrap();
     let titles: Vec<String> = PopularPost::query()
-        .order_by(PopularPost::id)
+        .order(PopularPost::id)
         .select(PopularPost::title)
         .all(db)
         .await
@@ -137,7 +137,7 @@ async fn s07(db: &Db) -> Value {
         return Value::Null;
     }
     let rows = AuthorTotal::query()
-        .order_by(AuthorTotal::name)
+        .order(AuthorTotal::name)
         .all(db)
         .await
         .unwrap();
@@ -153,7 +153,7 @@ async fn s08(db: &Db) -> Value {
     let ids: Vec<Id<Post>> = Post::query()
         .from_query(inner)
         .filter(Post::views.gt(50))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
@@ -167,7 +167,7 @@ async fn s09(db: &Db) -> Value {
     let ids: Vec<Id<Post>> = Post::query()
         .with_cte(&hot)
         .join_on::<Hot, _, _>(Hot::id.eq(Post::id))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
@@ -187,7 +187,7 @@ async fn s10(db: &Db) -> Value {
     let anchor = Category::filter(Category::id.eq(Id::<Category>::from(2)))
         .select((Category::id, val(0i32)));
     let rows: Vec<(Id<Category>, i32)> = walk(anchor)
-        .order_by((Tree::depth, Tree::id))
+        .order((Tree::depth, Tree::id))
         .select((Tree::id, Tree::depth))
         .all(db)
         .await
@@ -202,8 +202,8 @@ async fn s10(db: &Db) -> Value {
 async fn s11(db: &Db) -> Value {
     let rows: Vec<(String, String)> = Post::query()
         .join_on::<PublishedPost, _, _>(PublishedPost::id.eq(Post::id))
-        .join(Post::author)
-        .order_by(Post::id)
+        .joins(Post::author)
+        .order(Post::id)
         .select((Author::name, Post::title))
         .all(db)
         .await

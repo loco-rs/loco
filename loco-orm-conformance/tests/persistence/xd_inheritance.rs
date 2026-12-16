@@ -91,7 +91,7 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
         .unwrap();
     check("L668", &types.into_iter().map(|(t,)| t).collect::<Vec<_>>());
     let loaded = XdOmgSponsor::query()
-        .with(XdOmgSponsor::sponsorable)
+        .includes(XdOmgSponsor::sponsorable)
         .filter(XdOmgSponsor::id.eq(sponsor.id))
         .first(&tx)
         .await

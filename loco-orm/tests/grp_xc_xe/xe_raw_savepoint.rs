@@ -57,7 +57,7 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     .await?;
     let log = take();
     let names: Vec<String> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::name)
         .all(db)
         .await?;

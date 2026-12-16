@@ -81,7 +81,7 @@ async fn schema_qualified_rows() -> Result<()> {
         let db =
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
         assert_eq!(Plain::query().count(&db).await?, 1, "{s}");
-        assert_eq!(Plain::query().one(&db).await?.name, format!("inside {s}"));
+        assert_eq!(Plain::query().sole(&db).await?.name, format!("inside {s}"));
     }
 
     // test_raise_wrapped_exception_on_bad_prepare: invalid SQL is an error value.

@@ -13,7 +13,7 @@ use loco_orm::Dialect;
 #[has_many(
     big_birds: Bird,
     foreign_key = nest_id,
-    scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records()
+    scope = |q| q.group(Bird::id).having(Bird::weight.gt(1)).records()
 )]
 pub struct Nest {
     pub id: Id<Nest>,
@@ -60,7 +60,7 @@ fn a_grouped_relation_scope_reads_through_related() {
 fn a_join_refuses_a_grouped_relation_scope() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let err = Nest::query()
-            .join(Nest::big_birds)
+            .joins(Nest::big_birds)
             .to_sql(d)
             .expect_err("grouped scope in a join");
         assert!(err.to_string().contains("groups"), "{err}");
@@ -93,7 +93,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let heavy = nest
         .related(Nest::big_birds)
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap();

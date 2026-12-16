@@ -94,7 +94,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_ignore
     let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
     let comments = david
         .related(ScAuthor::comments_on_posts_with_default_include)
-        .order_by(DefaultIncludeComment::id.asc())
+        .order(DefaultIncludeComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -271,7 +271,7 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
         .await
         .unwrap();
     let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
-        .join(ScAuthor::special_categorizations)
+        .joins(ScAuthor::special_categorizations)
         .all(&tx)
         .await
         .unwrap();
@@ -326,7 +326,7 @@ async fn associations__inner_join_association__test_the_correct_records_are_load
         .eager_load_as::<SpecialCategorizationsCategories, _, _>(
             ScCategory::special_categorizations,
         )
-        .order_by(ScCategory::name.asc())
+        .order(ScCategory::name.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -352,7 +352,7 @@ async fn associations__left_outer_join_association__test_the_default_scope_of_th
         .await
         .unwrap();
     let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
-        .left_join(ScAuthor::special_categorizations)
+        .left_joins(ScAuthor::special_categorizations)
         .all(&tx)
         .await
         .unwrap();
@@ -421,7 +421,7 @@ async fn associations__eager__test_preload_has_many_with_association_condition_a
         .unwrap();
     check("L1215", &both.len());
     let loaded = DsLazyPost::filter(DsLazyPost::id.eq(post.id))
-        .with(DsLazyPost::lazy_readers_skimmers_or_not)
+        .includes(DsLazyPost::lazy_readers_skimmers_or_not)
         .first(&tx)
         .await
         .unwrap()
@@ -458,7 +458,7 @@ async fn associations__eager__test_circular_preload_does_not_modify_unscoped() {
     // The oracle records no assertion for the preload itself (only the `unscoped` read after it),
     // so the rows it loads have no key to be checked under.
     FirstPost::query()
-        .with(FirstPost::comments.with(FirstComment::first_post))
+        .includes(FirstPost::comments.includes(FirstComment::first_post))
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("preload failed: {e}"));
@@ -477,7 +477,7 @@ async fn associations__eager__test_scoping_with_a_circular_preload() {
     // `Comment.preload(post: :comments).scoping { Comment.find(1) }`: the scope is a value; the
     // read through it is the comment itself.
     let scope = Comment::query()
-        .with(Comment::post.with(Post::comments))
+        .includes(Comment::post.includes(Post::comments))
         .scoping();
     let found = scope
         .all()
@@ -508,7 +508,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
         .await
         .unwrap();
     let loaded = DsProject::filter(DsProject::id.eq(project.id))
-        .with(DsProject::developers)
+        .includes(DsProject::developers)
         .first(&tx)
         .await
         .unwrap()

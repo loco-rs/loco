@@ -70,27 +70,19 @@ impl Settings {
     #[must_use]
     pub fn from_wizard(package_name: &str, prompt_selection: &wizard::Selections, os: OS) -> Self {
         let mut features = match prompt_selection.db {
-            DBOption::Sqlite => Features::defaults_without("db-postgres"),
+            DBOption::Sqlite => Features::defaults_without("postgres"),
             DBOption::Postgres => {
-                let mut features = Features::defaults_without("db-sqlite");
-                if POSTGRES_NEEDS_SQLITE_DRIVER {
-                    features.add("db-sqlite");
-                }
+                let mut features = Features::defaults_without("sqlite");
+                features.add("postgres");
                 features
             }
             DBOption::None => Features::disable_features(),
         };
 
         match prompt_selection.background {
-            BackgroundOption::QueueRedis => features.add("worker_redis"),
-            BackgroundOption::QueuePostgres => {
-                features.add("worker");
-                features.add("db-postgres");
-            }
-            BackgroundOption::QueueSqlite => {
-                features.add("worker");
-                features.add("db-sqlite");
-            }
+            BackgroundOption::QueueRedis => features.add("redis"),
+            BackgroundOption::QueuePostgres => features.add("postgres"),
+            BackgroundOption::QueueSqlite => features.add("sqlite"),
             BackgroundOption::Async | BackgroundOption::Blocking => {}
         }
 
@@ -134,7 +126,7 @@ impl Settings {
         }
         let mut s = Self::from_wizard(name, sel, os);
         if embedded {
-            s.features.names.push("embedded_assets".to_string());
+            s.features.names.push("embedded-assets".to_string());
         }
         Ok(s)
     }
@@ -214,20 +206,13 @@ impl Default for Features {
 }
 
 impl Features {
-    /// Disables default features, keeping the ones every generated app uses:
-    /// the `cargo loco` CLI, `cargo loco generate`, and the `compression`
-    /// middleware with the same codecs the default feature set ships, and the
-    /// zero-dependency in-memory cache that `config/*.yaml` selects.
+    /// Disables default features, keeping the one every generated app uses:
+    /// the `cargo loco` CLI.
     #[must_use]
     pub fn disable_features() -> Self {
         Self {
             default_features: false,
-            names: vec![
-                "cli".to_string(),
-                "generators".to_string(),
-                "compression".to_string(),
-                "cache_inmem".to_string(),
-            ],
+            names: vec!["cli".to_string()],
         }
     }
 
@@ -254,25 +239,6 @@ impl Features {
     }
 }
 
-/// The `loco-rs` feature that turns the database layer on in a generated app
-/// (loco-orm). This is the one place a rename in `loco-rs` has to be followed.
-pub const ORM_FEATURE: &str = "with-db";
-
-/// Whether Postgres apps also keep `db-sqlite` on. loco-orm builds Postgres-only
-/// now, so this is `false`; `postgres_app_does_not_compile_sqlite` follows it.
-pub const POSTGRES_NEEDS_SQLITE_DRIVER: bool = false;
-
 /// Must match `[features] default` in the `loco-rs` `Cargo.toml`. A test
 /// reads that file and fails when the two drift.
-pub const LOCO_DEFAULT_FEATURES: &[&str] = &[
-    "auth",
-    "cli",
-    "with-db",
-    "cache_inmem",
-    "worker",
-    "db-sqlite",
-    "db-postgres",
-    "compression",
-    "generators",
-    "mailer",
-];
+pub const LOCO_DEFAULT_FEATURES: &[&str] = &["sqlite", "auth", "mailer", "cli"];

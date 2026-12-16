@@ -96,7 +96,7 @@ async fn defaults_merge_only_through_the_anchor_and_a_file_may_come_first() {
             "a row does not take DEFAULTS without `<<: *DEFAULTS`"
         );
         assert!(merged.active);
-        let thing = Thing::query().one(&db).await.unwrap();
+        let thing = Thing::query().sole(&db).await.unwrap();
         assert_eq!(thing.owner_id.into_inner(), identify("merged"));
     }
 }

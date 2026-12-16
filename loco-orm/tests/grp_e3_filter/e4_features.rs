@@ -82,7 +82,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     take(log);
     let shops = Shop::query()
         .eager_load(Shop::items)
-        .order_by(Shop::id)
+        .order(Shop::id)
         .all(db)
         .await?;
     let names: Vec<_> = shops.iter().map(|s| s.name.as_str()).collect();
@@ -103,7 +103,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
 
     let items = Item::query()
         .eager_load(Item::shop)
-        .order_by(Item::id)
+        .order(Item::id)
         .all(db)
         .await?;
     let owners: Vec<_> = items.iter().map(|i| i.shop().name.as_str()).collect();
@@ -120,7 +120,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(first.items().len(), 2);
     let second = Shop::query()
         .eager_load(Shop::items)
-        .order_by(Shop::id)
+        .order(Shop::id)
         .limit(1)
         .offset(1)
         .all(db)

@@ -107,7 +107,7 @@ async fn serialization__test_find_records_by_serialized_attributes_through_join(
         .unwrap_or_else(|e| panic!("create: {e}"));
     // SQL is not compared: Rails binds the YAML text of the title (`serialize :title`, a Ruby coder).
     let found = BmcAuthor::query()
-        .join(BmcAuthor::serialized_posts)
+        .joins(BmcAuthor::serialized_posts)
         .filter(BmcAuthor::name.eq("David"))
         .filter(BmcSerializedPost::title.eq("Hello"))
         .all(&tx)
@@ -145,7 +145,7 @@ async fn json_serialization__test_includes_uses_association_name() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = BmcAuthor::query()
-        .with(BmcAuthor::posts)
+        .includes(BmcAuthor::posts)
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
@@ -166,7 +166,7 @@ async fn json_serialization__test_includes_doesnt_merge_opts_from_base() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = SrAuthor::query()
-        .with(SrAuthor::posts)
+        .includes(SrAuthor::posts)
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
@@ -470,7 +470,7 @@ async fn json_serialization__test_includes_uses_association_name_and_applies_att
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = SrAuthor::query()
-        .with(SrAuthor::posts)
+        .includes(SrAuthor::posts)
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
@@ -491,7 +491,7 @@ async fn json_serialization__test_includes_fetches_second_level_associations() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = SrAuthor::query()
-        .with(SrAuthor::posts.with(SrPost::comments))
+        .includes(SrAuthor::posts.includes(SrPost::comments))
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
@@ -519,7 +519,7 @@ async fn json_serialization__test_includes_fetches_nth_level_associations() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = SrAuthor::query()
-        .with(SrAuthor::posts.with(SrPost::taggings.with(SrTagging::tag)))
+        .includes(SrAuthor::posts.includes(SrPost::taggings.includes(SrTagging::tag)))
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
@@ -587,9 +587,9 @@ async fn json_serialization__test_should_allow_includes_for_list_of_authors() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = SrAuthor::query()
-        .with(SrAuthor::posts)
+        .includes(SrAuthor::posts)
         .filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
-        .order_by(SrAuthor::id)
+        .order(SrAuthor::id)
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
@@ -636,7 +636,7 @@ async fn json_serialization__test_should_be_able_to_encode_relation() {
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = SrAuthor::filter(SrAuthor::id.in_list(vec![Id::new(1), Id::new(2)]))
-        .order_by(SrAuthor::id)
+        .order(SrAuthor::id)
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
@@ -708,7 +708,7 @@ async fn insert_text(m: &Mig, text: &str) {
 /// `klass.first`.
 async fn first(m: &Mig) -> BmcJsonDataType {
     BmcJsonDataType::query()
-        .order_by(BmcJsonDataType::id.asc())
+        .order(BmcJsonDataType::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
@@ -837,7 +837,7 @@ async fn nil_payload_record(m: &Mig) -> Option<serde_json::Value> {
     if Dialect::current() == Dialect::Sqlite {
         BmcJsonDataType::query()
             .filter(BmcJsonDataType::payload.is_null())
-            .order_by(BmcJsonDataType::id.asc())
+            .order(BmcJsonDataType::id.asc())
             .first(m.db())
             .await
             .unwrap_or_else(|e| panic!("first: {e}"))
@@ -845,7 +845,7 @@ async fn nil_payload_record(m: &Mig) -> Option<serde_json::Value> {
     } else {
         BmcJsonDataTypePg::query()
             .filter(BmcJsonDataTypePg::payload.is_null())
-            .order_by(BmcJsonDataTypePg::id.asc())
+            .order(BmcJsonDataTypePg::id.asc())
             .first(m.db())
             .await
             .unwrap_or_else(|e| panic!("first: {e}"))
@@ -1018,7 +1018,7 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let record = BmcTypedJsonData::query()
-        .order_by(BmcTypedJsonData::id.asc())
+        .order(BmcTypedJsonData::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
@@ -1400,7 +1400,7 @@ async fn json_serialization__test_should_not_call_methods_on_associations_that_d
     let cx = Cx::new(JSON_FIXTURES).await;
     let tx = cx.tx().await;
     let david = SrAuthor::query()
-        .with(SrAuthor::posts)
+        .includes(SrAuthor::posts)
         .find(Id::new(1), &tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));

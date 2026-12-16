@@ -189,7 +189,7 @@ async fn f11(db: &Db) -> Value {
 
 /// F12 the same on a narrowed and ordered relation.
 async fn f12(db: &Db) -> Value {
-    let q = || Item::filter(Item::grp.ge(2)).order_by(Item::qty.desc());
+    let q = || Item::filter(Item::grp.ge(2)).order(Item::qty.desc());
     json!({
         "first": q().first(db).await.unwrap().map(|i| i.id.into_inner()),
         "second": q().nth(1, db).await.unwrap().map(|i| i.id.into_inner()),

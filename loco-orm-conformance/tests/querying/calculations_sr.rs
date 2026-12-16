@@ -20,7 +20,7 @@ async fn calculations__test_should_group_by_summed_field_with_conditions_and_hav
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Account::filter(Account::firm_id.gt(1))
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .having(sum(Account::credit_limit).gt(60))
         .select((Account::firm_id, sum(Account::credit_limit)))
         .all(&tx)
@@ -36,7 +36,7 @@ async fn calculations__test_should_group_by_fields_with_table_alias() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
         .all(&tx)
         .await
@@ -56,7 +56,7 @@ async fn calculations__test_should_group_by_summed_field_having_condition_from_s
     // `select("MIN(credit_limit) AS min_credit_limit")` + `having("min_credit_limit > 50")`:
     // the aggregate is named in the condition.
     let c = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .having(min(Account::credit_limit).gt(50))
         .select((Account::firm_id, sum(Account::credit_limit)))
         .all(&tx)
@@ -111,7 +111,7 @@ async fn calculations__test_should_count_manual_select_with_group_with_count_all
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let actual = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, count()))
         .all(&tx)
         .await
@@ -124,7 +124,7 @@ async fn calculations__test_pluck_with_qualified_column_name() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let ids = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .select(Topic::id)
         .all(&tx)
         .await;
@@ -136,9 +136,9 @@ async fn calculations__test_should_order_by_grouped_field() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .order_by(Account::firm_id.asc())
+        .order(Account::firm_id.asc())
         .all(&tx)
         .await
         .map(|r| r.into_iter().filter_map(|(k, _)| k).collect::<Vec<_>>());
@@ -151,10 +151,10 @@ async fn calculations__test_should_order_by_calculation() {
     let tx = cx.tx().await;
     let rows = || {
         Account::query()
-            .group_by(Account::firm_id)
+            .group(Account::firm_id)
             .select((Account::firm_id, sum(Account::credit_limit)))
-            .order_by(sum(Account::credit_limit).desc())
-            .order_by(Account::firm_id.asc())
+            .order(sum(Account::credit_limit).desc())
+            .order(Account::firm_id.asc())
             .all(&tx)
     };
     let values = rows()
@@ -194,7 +194,7 @@ async fn calculations__test_pluck_with_hash_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .limit(3)
         .select((Topic::id, Topic::title))
         .all(&tx)
@@ -209,7 +209,7 @@ async fn calculations__test_pluck_with_multiple_columns_and_selection_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select((Account::id, Account::credit_limit))
         .all(&tx)
         .await;
@@ -221,7 +221,7 @@ async fn calculations__test_pluck_with_line_endings() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select((Account::id, Account::credit_limit))
         .all(&tx)
         .await;
@@ -233,7 +233,7 @@ async fn calculations__test_pluck_functions_with_alias() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .select((
             coalesce(Topic::id, Id::<Topic>::new(0)),
             coalesce(Topic::title, "untitled"),
@@ -248,7 +248,7 @@ async fn calculations__test_pluck_functions_without_alias() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .select((
             coalesce(Topic::id, Id::<Topic>::new(0)),
             coalesce(Topic::title, "untitled"),
@@ -263,7 +263,7 @@ async fn calculations__test_should_group_by_multiple_fields_having_functions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Topic::query()
-        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .group((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
         .select((
             Topic::author_name,
             coalesce_of(Topic::type_, Topic::title),
@@ -285,7 +285,7 @@ async fn grouped_by_upper_type(lines: [&str; 4]) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let c = Company::query()
-        .group_by(upper(Company::type_))
+        .group(upper(Company::type_))
         .select((upper(Company::type_), count()))
         .all(&tx)
         .await
@@ -312,10 +312,10 @@ async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
     let tx = cx.tx().await;
     // `order("1 DESC")` is the first selected column, the count.
     let c = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, count()))
         .distinct()
-        .order_by(count().desc())
+        .order(count().desc())
         .limit(1)
         .all(&tx)
         .await
@@ -329,7 +329,7 @@ async fn calculations__test_should_group_by_summed_field_through_association_and
     let tx = cx.tx().await;
     // `companies(:rails_core).companies` is the companies whose `client_of` is the firm (id 6).
     let c = Company::filter(Company::client_of.eq(6))
-        .group_by(Company::name)
+        .group(Company::name)
         .having(sum(Company::id.raw()).gt(7))
         .select((Company::name, sum(Company::id.raw())))
         .all(&tx)
@@ -356,9 +356,9 @@ async fn calculations__test_group_by_with_quoted_count_and_order_by_alias() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let c = Post::query()
-        .group_by(Post::type_)
+        .group(Post::type_)
         .select((Post::type_, count_of(Post::id)))
-        .order_by(count_of(Post::id).asc())
+        .order(count_of(Post::id).asc())
         .all(&tx)
         .await
         .map(grouped::map);

@@ -1,6 +1,6 @@
 //! `associations/cascaded_eager_loading_test.rb`.
 //!
-//! `includes(posts: :comments)` is `.with(Author::posts.with(Post::comments))`: one statement per
+//! `includes(posts: :comments)` is `.includes(Author::posts.includes(Post::comments))`: one statement per
 //! level (D61), and the loaded accessors (`posts()`, `comments()`) read memory only. The rows of
 //! unit IJ (D195) use the models of `ar::ij`; the rows that still gap name their slug.
 use loco_orm_conformance::ar::assoc::f1::{
@@ -37,8 +37,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .with(Author::posts.with(Post::comments))
-        .order_by(Author::id)
+        .includes(Author::posts.includes(Post::comments))
+        .order(Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -61,8 +61,12 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .with(Author::posts.with(Post::comments).with(Post::author))
-        .order_by(Author::id)
+        .includes(
+            Author::posts
+                .includes(Post::comments)
+                .includes(Post::author),
+        )
+        .order(Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -84,9 +88,9 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .with(Author::posts.with(Post::comments))
+        .includes(Author::posts.includes(Post::comments))
         .filter(Author::id.eq(Id::<Author>::new(1)))
-        .order_by(Author::id)
+        .order(Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -100,9 +104,9 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
-        .with(F1Author::posts.with(F1Post::comments))
-        .with(F1Author::categorizations)
-        .order_by(F1Author::id)
+        .includes(F1Author::posts.includes(F1Post::comments))
+        .includes(F1Author::categorizations)
+        .order(F1Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -128,10 +132,10 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = ij::Author::query()
-        .join(ij::Author::posts)
+        .joins(ij::Author::posts)
         .eager_load(ij::Author::comments)
         .filter(ij::Post::tags_count.eq(1))
-        .order_by(ij::Author::id)
+        .order(ij::Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -146,9 +150,13 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     // is a habtm (GAPS-PP `relation-habtm`), so only the join and the `authors` preload run.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let categories = || Category::query().join(Category::categorizations);
+    let categories = || Category::query().joins(Category::categorizations);
     check("L51", &categories().count(&tx).await.unwrap());
-    let loaded = categories().with(Category::authors).all(&tx).await.unwrap();
+    let loaded = categories()
+        .includes(Category::authors)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L52", &loaded.len());
     check("L53", &categories().distinct().count(&tx).await.unwrap());
     let mut ids: Vec<i64> = loaded.iter().map(|c| c.id.into_inner()).collect();
@@ -166,9 +174,9 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let tx = cx.tx().await;
     let authors = || {
         T3Author::query()
-            .join(T3Author::special_posts)
-            .with(T3Author::posts)
-            .with(T3Author::categorizations)
+            .joins(T3Author::special_posts)
+            .includes(T3Author::posts)
+            .includes(T3Author::categorizations)
     };
     check("L76", &authors().count(&tx).await.unwrap());
     let (rows, sql) = capture(authors().all(&tx)).await;
@@ -182,12 +190,12 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
-        .with(
+        .includes(
             F1Author::posts
-                .with(F1Post::comments)
-                .with(F1Post::categorizations),
+                .includes(F1Post::comments)
+                .includes(F1Post::categorizations),
         )
-        .order_by(F1Author::id)
+        .order(F1Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -211,8 +219,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firms = ij::Firm::query()
-        .with(ij::Firm::account.with(ij::Account::firm.with(ij::Firm::account)))
-        .order_by(ij::Firm::id)
+        .includes(ij::Firm::account.includes(ij::Account::firm.includes(ij::Firm::account)))
+        .order(ij::Firm::id)
         .all(&tx)
         .await
         .unwrap();
@@ -233,8 +241,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wh
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = ij::Author::query()
-        .with(ij::Author::post_about_thinking.with(ij::Post::comments))
-        .order_by(ij::Author::id.desc())
+        .includes(ij::Author::post_about_thinking.includes(ij::Post::comments))
+        .order(ij::Author::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -248,7 +256,7 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
     let tx = cx.tx().await;
     let post = F1Post::query()
         .filter(F1Post::author_id.not_in_query(F1Author::query().select(F1Author::id)))
-        .with(F1Post::author.with(F1Author::comments.with(F1Comment::post)))
+        .includes(F1Post::author.includes(F1Author::comments.includes(F1Comment::post)))
         .first(&tx)
         .await
         .unwrap()
@@ -266,7 +274,7 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let tx = cx.tx().await;
     let posts = F1Post::query()
         .filter(F1Post::id.eq(Id::<F1Post>::new(3)))
-        .with(F1Post::author.with(F1Author::comments.with(F1Comment::post)))
+        .includes(F1Post::author.includes(F1Author::comments.includes(F1Comment::post)))
         .all(&tx)
         .await
         .unwrap();
@@ -279,8 +287,10 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(&["vertices", "edges"]).await;
     let tx = cx.tx().await;
     let source = Vertex::query()
-        .with(Vertex::sinks.with(Vertex::sinks.with(Vertex::sinks.with(Vertex::sinks))))
-        .order_by(Vertex::id)
+        .includes(
+            Vertex::sinks.includes(Vertex::sinks.includes(Vertex::sinks.includes(Vertex::sinks))),
+        )
+        .order(Vertex::id)
         .first(&tx)
         .await
         .unwrap()
@@ -298,11 +308,10 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let sink = ij::Vertex::query()
-        .with(
-            ij::Vertex::sources
-                .with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources))),
-        )
-        .order_by(ij::Vertex::id.desc())
+        .includes(ij::Vertex::sources.includes(
+            ij::Vertex::sources.includes(ij::Vertex::sources.includes(ij::Vertex::sources)),
+        ))
+        .order(ij::Vertex::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -322,9 +331,9 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
-        .with(F1Author::comments)
-        .with(F1Author::posts.with(F1Post::categorizations))
-        .order_by(F1Author::id)
+        .includes(F1Author::comments)
+        .includes(F1Author::posts.includes(F1Post::categorizations))
+        .order(F1Author::id)
         .all(&tx)
         .await
         .unwrap();
@@ -349,15 +358,15 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = ij::Author::query()
-        .order_by(ij::Author::id)
+        .order(ij::Author::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let posts = author
         .related(ij::Author::posts)
-        .with(ij::Post::author.with(ij::Author::first_posts))
-        .order_by(ij::Post::id)
+        .includes(ij::Post::author.includes(ij::Author::first_posts))
+        .order(ij::Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -408,7 +417,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     ij::reset_recorded();
     ij::HookedAuthor::query()
         .filter(ij::HookedAuthor::id.eq(david.id))
-        .with(ij::HookedAuthor::recent_post.with(ij::HookedPost::comments))
+        .includes(ij::HookedAuthor::recent_post.includes(ij::HookedPost::comments))
         .all(&tx)
         .await
         .unwrap();
@@ -457,7 +466,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
     ij::reset_recorded();
     ij::HookedAuthor::query()
         .filter(ij::HookedAuthor::id.eq(david.id))
-        .with(ij::HookedAuthor::recent_response.with(ij::HookedComment::author))
+        .includes(ij::HookedAuthor::recent_response.includes(ij::HookedComment::author))
         .all(&tx)
         .await
         .unwrap();
@@ -496,8 +505,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let topics = Topic::query()
-            .with(Topic::replies)
-            .order_by(Topic::id)
+            .includes(Topic::replies)
+            .order(Topic::id)
             .all(&tx)
             .await
             .unwrap();
@@ -544,8 +553,8 @@ mod sti {
             .await;
         check("L132", &saved.is_ok());
         let topics = Topic::query()
-            .with(Topic::replies)
-            .order_by(Topic::id)
+            .includes(Topic::replies)
+            .order(Topic::id)
             .all(&tx)
             .await
             .unwrap();
@@ -563,8 +572,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let replies = Reply::query()
-            .with(Reply::topic)
-            .order_by(Reply::parent_id)
+            .includes(Reply::topic)
+            .order(Reply::parent_id)
             .all(&tx)
             .await
             .unwrap();
@@ -581,10 +590,10 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .with(
+            .includes(
                 Author::posts
-                    .with(Post::special_comments)
-                    .with(Post::very_special_comment),
+                    .includes(Post::special_comments)
+                    .includes(Post::very_special_comment),
             )
             .filter(Author::id.eq(Id::<Author>::new(1)))
             .first(&tx)
@@ -613,12 +622,12 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .with(
-                Author::posts.with(
-                    Post::special_comments.with(
+            .includes(
+                Author::posts.includes(
+                    Post::special_comments.includes(
                         SpecialComment::post
-                            .with(Post::special_comments)
-                            .with(Post::very_special_comment),
+                            .includes(Post::special_comments)
+                            .includes(Post::very_special_comment),
                     ),
                 ),
             )

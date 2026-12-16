@@ -284,7 +284,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries() {
 async fn batches__test_in_batches_when_loaded_runs_no_queries_with_order_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
     let (batches, sql) =
         capture(async { loco_orm::loaded_batches(posts, 1, None, None, BatchOrder::Desc) }).await;
     check("L488", &sent(&sql));
@@ -295,7 +295,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_with_order_argumen
 async fn batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
     let start = posts[1].id;
     let finish = posts[posts.len() - 2].id;
     let (batches, sql) = capture(async {
@@ -311,7 +311,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
+    let posts = Post::query().order(Post::id).all(&tx).await.unwrap();
     let start = posts[posts.len() - 2].id;
     let finish = posts[1].id;
     let (batches, sql) = capture(async {
@@ -789,11 +789,7 @@ async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_othe
 async fn batches__test_in_batches_when_loaded_iterates_using_custom_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ordered = Post::query()
-        .order_by(Post::id.desc())
-        .all(&tx)
-        .await
-        .unwrap();
+    let ordered = Post::query().order(Post::id.desc()).all(&tx).await.unwrap();
     // `cursor: :id` is the key; the unique index on `title` Rails adds only proves the
     // cursor is unique, which the primary key always is.
     let (batches, sql) = capture(async {
@@ -810,7 +806,7 @@ async fn batches__test_in_batches_should_end_at_the_finish_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::filter(Post::id.le(Id::new(5)))
-        .order_by(Post::id.desc())
+        .order(Post::id.desc())
         .first(&tx)
         .await
         .unwrap();

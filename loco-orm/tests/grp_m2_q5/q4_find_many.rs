@@ -55,7 +55,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(titles(window).await?, ["c", "b"]);
     // An order is the database's: the window applies to the statement.
     let ordered = Note::query()
-        .order_by(Note::id.asc())
+        .order(Note::id.asc())
         .limit(2)
         .find_many(keys(&[4, 3, 2, 1]), db)
         .await;
@@ -63,7 +63,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A repeated key counts once, with or without an order (an ordered find would otherwise
     // expect three rows for the key list [2, 2, 3]).
     let ordered_dupes = Note::query()
-        .order_by(Note::id.asc())
+        .order(Note::id.asc())
         .find_many(keys(&[3, 2, 2]), db)
         .await;
     assert_eq!(titles(ordered_dupes).await?, ["b", "c"]);

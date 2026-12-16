@@ -149,8 +149,8 @@ fn strings_at(content: &toml::Value, path: &[&str]) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// A Postgres app must not compile SQLite, through the
-/// loco-orm driver nor `loco-rs`'s default `db-sqlite` feature.
+/// A Postgres app must not compile SQLite: no `sqlite` feature, and default
+/// features off.
 #[test]
 fn postgres_app_does_not_compile_sqlite() {
     let generator =
@@ -163,21 +163,16 @@ fn postgres_app_does_not_compile_sqlite() {
         false,
     );
     let loco = strings_at(&content, &["dependencies", "loco-rs", "features"]);
-    assert_eq!(
-        loco.iter().any(|f| f == "db-sqlite"),
-        settings::POSTGRES_NEEDS_SQLITE_DRIVER,
-        "{loco:?}"
-    );
-    assert!(loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
-    assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
+    assert!(!loco.iter().any(|f| f == "sqlite"), "{loco:?}");
+    assert!(loco.iter().any(|f| f == "postgres"), "{loco:?}");
     assert!(!content["dependencies"]
         .as_table()
         .unwrap()
         .contains_key("sea-orm"));
 }
 
-/// A SQLite app must not compile Postgres, through the
-/// loco-orm driver nor `loco-rs`'s default `db-postgres` feature.
+/// A SQLite app must not compile Postgres: no `postgres` feature, and default
+/// features off.
 #[test]
 fn sqlite_app_does_not_compile_postgres() {
     let generator = TestGenerator::generate(from_wizard(DBOption::Sqlite, BackgroundOption::Async));
@@ -189,10 +184,8 @@ fn sqlite_app_does_not_compile_postgres() {
         false,
     );
     let loco = strings_at(&content, &["dependencies", "loco-rs", "features"]);
-    assert!(!loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
-    assert!(loco.iter().any(|f| f == "db-sqlite"), "{loco:?}");
-
-    assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
+    assert!(!loco.iter().any(|f| f == "postgres"), "{loco:?}");
+    assert!(loco.iter().any(|f| f == "sqlite"), "{loco:?}");
     assert!(!content["dependencies"]
         .as_table()
         .unwrap()
@@ -204,7 +197,7 @@ fn sqlite_app_does_not_compile_postgres() {
 fn sqlite_app_with_postgres_queue_enables_the_postgres_driver() {
     let settings = from_wizard(DBOption::Sqlite, BackgroundOption::QueuePostgres);
     let names = &settings.features.names;
-    assert!(names.iter().any(|n| n == "db-postgres"), "{names:?}");
+    assert!(names.iter().any(|n| n == "postgres"), "{names:?}");
 }
 
 /// `Features::defaults_without` lists the framework's default features by
@@ -225,13 +218,13 @@ fn feature_list_matches_loco_defaults() {
 }
 
 #[test]
-fn postgres_queue_does_not_list_worker_twice() {
+fn postgres_queue_does_not_list_postgres_twice() {
     let settings = from_wizard(DBOption::Postgres, BackgroundOption::QueuePostgres);
     let n = settings
         .features
         .names
         .iter()
-        .filter(|n| *n == "worker")
+        .filter(|n| *n == "postgres")
         .count();
     assert_eq!(n, 1, "{:?}", settings.features.names);
 }

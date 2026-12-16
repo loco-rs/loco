@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 /// as: :taggable, class_name: "Tagging"`.
 #[model(table = "ratings")]
 #[has_many(taggings_without_tag: EgTagging, as = taggable,
-    scope = |q| q.left_join(EgTagging::tag).filter(Cond::any_of([Tag::id.is_null(), Tag::id.eq(Id::new(0))])))]
+    scope = |q| q.left_joins(EgTagging::tag).filter(Cond::any_of([Tag::id.is_null(), Tag::id.eq(Id::new(0))])))]
 pub struct EgRating {
     pub id: Id<EgRating>,
     pub comment_id: Option<i32>,
@@ -124,7 +124,7 @@ pub struct EgDefaultPost {
 }
 
 fn by_title(q: Query<EgDefaultPost>) -> Query<EgDefaultPost> {
-    q.order_by(EgDefaultPost::title)
+    q.order(EgDefaultPost::title)
 }
 
 impl Ser for EgDefaultPost {

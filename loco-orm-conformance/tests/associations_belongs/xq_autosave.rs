@@ -411,7 +411,7 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
                 *pirate.id.get()
             )),
         )
-        .order_by(loco_orm_conformance::ar::assoc::a2::Bird::id)
+        .order(loco_orm_conformance::ar::assoc::a2::Bird::id)
         .all(&tx)
         .await
         .unwrap();

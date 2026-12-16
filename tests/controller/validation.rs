@@ -347,7 +347,7 @@ async fn async_rules_skipped_when_sync_fail() {
     assert_eq!(COUNTED_RUNS.load(Ordering::SeqCst), 1);
 }
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 mod html {
     use loco_rs::{
         auth::session::Session,

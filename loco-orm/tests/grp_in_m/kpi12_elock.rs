@@ -423,7 +423,7 @@ async fn e_lock_timeout() {
             item!(db, "free", 0);
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
-                    .for_update()
+                    .lock()
                     .one(holder)
                     .await?;
                 let timed = |what: &str, out: Result<()>, floor: u64| {
@@ -441,7 +441,7 @@ async fn e_lock_timeout() {
                 timed(
                     "read for update",
                     Item::filter(Item::id.eq(held.id))
-                        .for_update()
+                        .lock()
                         .first(db)
                         .await
                         .map(|_| ()),
@@ -452,7 +452,7 @@ async fn e_lock_timeout() {
                 timed(
                     "nowait",
                     Item::filter(Item::id.eq(held.id))
-                        .for_update()
+                        .lock()
                         .nowait()
                         .first(db)
                         .await
@@ -529,7 +529,7 @@ async fn e_stmt_timeout() {
             let started = Instant::now();
             db.transaction(async |holder| -> Result<()> {
                 Item::filter(Item::id.eq(held.id))
-                    .for_update()
+                    .lock()
                     .one(holder)
                     .await?;
                 let timed = |what: &str, out: Result<()>| {
@@ -552,7 +552,7 @@ async fn e_stmt_timeout() {
                 timed(
                     "read",
                     Item::filter(Item::id.eq(held.id))
-                        .for_update()
+                        .lock()
                         .first(db)
                         .await
                         .map(|_| ()),
@@ -742,7 +742,7 @@ async fn e_sqlite_busy_snapshot() {
             t.elapsed()
         );
         let codes: Vec<String> = Item::query()
-            .order_by(Item::code)
+            .order(Item::code)
             .select(Item::code)
             .all(db)
             .await
@@ -807,7 +807,7 @@ async fn e_violation_unique() {
             names(v, d, "ke_items_code_key", "ke_items.code");
             assert!(!err.is_retryable());
             // bulk_write: one statement, so the good row of the batch is not there either
-            let err = Item::insert_many([
+            let err = Item::insert_all([
                 Item::new().code("fresh").n(0).state("new").owner(""),
                 Item::new().code("dup").n(0).state("new").owner(""),
             ])
@@ -941,7 +941,7 @@ async fn e_violation_fk() {
                 .await
                 .unwrap_err();
             assert!(matches!(err, Error::ForeignKeyViolation(_)), "{d}: {err:?}");
-            let err = Child::insert_many([
+            let err = Child::insert_all([
                 Child::new().parent_id(parent.id).name("fine"),
                 Child::new().parent_id(ghost).name("orphan"),
             ])
@@ -1052,7 +1052,7 @@ async fn e_violation_not_null() {
             );
             // bulk insert and a transaction
             let err =
-                Slot::insert_many([Slot::new().label("good"), Slot::new().label(None::<String>)])
+                Slot::insert_all([Slot::new().label("good"), Slot::new().label(None::<String>)])
                     .run(db)
                     .await
                     .unwrap_err();
@@ -1114,7 +1114,7 @@ async fn e_violation_check() {
             assert!(matches!(err, Error::CheckViolation(_)), "{d}: {err:?}");
             assert_eq!(n_of(db, ok.id).await, 5);
             // bulk insert: all or none
-            let err = Item::insert_many([
+            let err = Item::insert_all([
                 Item::new().code("b1").n(1).state("new").owner(""),
                 Item::new().code("b2").n(-1).state("new").owner(""),
             ])
@@ -1167,7 +1167,7 @@ async fn e_violation_exclusion() {
             // [5, 9) touches [1, 5) without overlapping it
             let touching = Booking::new().lo(5).hi(9).create(db).await.unwrap();
             let err =
-                Booking::insert_many([Booking::new().lo(20).hi(25), Booking::new().lo(24).hi(30)])
+                Booking::insert_all([Booking::new().lo(20).hi(25), Booking::new().lo(24).hi(30)])
                     .run(db)
                     .await
                     .unwrap_err();
@@ -1408,7 +1408,7 @@ async fn e_race_lost_update() {
                                 if locked {
                                     db.transaction(async |tx| -> Result<()> {
                                         let row = Item::filter(Item::id.eq(counter))
-                                            .for_update()
+                                            .lock()
                                             .one(tx)
                                             .await?;
                                         let n = row.n;
@@ -1449,7 +1449,7 @@ async fn e_race_double_claim() {
         .await
         {
             let (d, db) = (env.d, &env.db);
-            let seeded = Job::insert_many((0..1000).map(|_| Job::new().state("new").owner("")))
+            let seeded = Job::insert_all((0..1000).map(|_| Job::new().state("new").owner("")))
                 .run(db)
                 .await
                 .unwrap();
@@ -1464,8 +1464,8 @@ async fn e_race_double_claim() {
                             let got = db
                                 .transaction(async |tx| -> Result<Option<Id<Job>>> {
                                     let Some(job) = Job::filter(Job::state.eq("new"))
-                                        .order_by(Job::id)
-                                        .for_update()
+                                        .order(Job::id)
+                                        .lock()
                                         .skip_locked()
                                         .first(tx)
                                         .await?
@@ -1753,7 +1753,7 @@ async fn e_read_only_write() {
         denied("delete", row.clone().delete(&ro).await.map(|_| ()));
         denied(
             "bulk",
-            Item::insert_many([Item::new().code("b").n(0).state("new").owner("")])
+            Item::insert_all([Item::new().code("b").n(0).state("new").owner("")])
                 .run(&ro)
                 .await
                 .map(|_| ()),
@@ -1905,7 +1905,7 @@ async fn e_schema_changed_under_cache() {
             .run(db)
             .await
             .unwrap();
-        let rows = G1::query().order_by(G1::id).all(db).await.unwrap();
+        let rows = G1::query().order(G1::id).all(db).await.unwrap();
         assert_eq!(rows.len(), 1, "{d}: read after add column");
         let two = G1::new().name("two").create(db).await.unwrap();
         assert_eq!(G1::find(two.id, db).await.unwrap().name, "two");

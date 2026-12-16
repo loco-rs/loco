@@ -32,7 +32,7 @@ steps! {
 
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
     let rows = Bird::filter(Bird::captain_id.eq(captain))
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap();
@@ -86,7 +86,7 @@ async fn n02(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let all = Bird::filter(Bird::captain_id.eq(c.id))
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap();
@@ -207,7 +207,7 @@ async fn n08(db: &Db) -> Value {
         .await
         .unwrap();
     let ships = Ship::filter(Ship::captain_id.eq(c.id))
-        .order_by(Ship::id)
+        .order(Ship::id)
         .all(db)
         .await
         .unwrap();
@@ -254,7 +254,7 @@ async fn n10(db: &Db) -> Value {
         .await
         .unwrap();
     let toys = Toy::filter(Toy::captain_id.eq(c.id))
-        .order_by(Toy::id)
+        .order(Toy::id)
         .all(db)
         .await
         .unwrap();
@@ -357,7 +357,7 @@ async fn n18(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let all = Bird::filter(Bird::captain_id.eq(c.id))
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap();
@@ -377,14 +377,14 @@ async fn n18(db: &Db) -> Value {
 
 async fn parts(db: &Db, captain: Id<Captain>) -> Value {
     let owned = Bird::filter(Bird::captain_id.eq(captain))
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap();
     let mut out = Vec::new();
     for b in owned {
         let ps = Part::filter(Part::bird_id.eq(b.id))
-            .order_by(Part::id)
+            .order(Part::id)
             .all(db)
             .await
             .unwrap();
@@ -429,7 +429,7 @@ async fn n20(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let ps = Part::filter(Part::bird_id.eq(rio.id))
-        .order_by(Part::id)
+        .order(Part::id)
         .all(db)
         .await
         .unwrap();
@@ -505,7 +505,7 @@ async fn n23(db: &Db) -> Value {
         .await
         .unwrap();
     let names = Charm::filter(Charm::captain_id.eq(roomy.id))
-        .order_by(Charm::id)
+        .order(Charm::id)
         .all(db)
         .await
         .unwrap();

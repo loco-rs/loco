@@ -16,7 +16,7 @@
 //! # #[model(table = "posts")]
 //! # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
 //! # async fn run<E: Executor>(db: &E) -> Result<()> {
-//! let author = Author::query().with(Author::posts).find(Id::new(1), db).await?;
+//! let author = Author::query().includes(Author::posts).find(Id::new(1), db).await?;
 //! let body = Serializable::<_, Author>::of(&author)
 //!     .only(Author::name)
 //!     .include(Author::posts, Spec::new().only(Post::title))
@@ -252,7 +252,7 @@ impl<'a, M: Model + Serialize> Serializable<'a, M, M> {
 }
 
 impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
-    /// Wrap a value loaded with its relations (`Author::find(1).with(Author::posts)`), or a model,
+    /// Wrap a value loaded with its relations (`Author::find(1).includes(Author::posts)`), or a model,
     /// of the model `M`. Name `M` with `Serializable::<_, M>::of(..)`.
     #[must_use]
     pub const fn of(value: &'a T) -> Self {

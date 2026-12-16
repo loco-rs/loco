@@ -24,7 +24,7 @@ use loco_orm::Dialect;
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(welcome_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Welcome")))]
 #[has_many(draft_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Draft")))]
-#[has_one(recent_post: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id.desc()))]
+#[has_one(recent_post: Post, foreign_key = author_id, scope = |q| q.order(Post::id.desc()))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -101,7 +101,7 @@ fn a_scoped_relation_under_an_alias_names_the_alias() {
     // and the relation's own condition is in its `ON`, over the alias.
     let text = sql(|d| {
         Author::query()
-            .join(Author::welcome_posts)
+            .joins(Author::welcome_posts)
             .join_alias::<Drafts, _, _>(Author::draft_posts)
             .select(Author::id)
             .to_sql_inline(d)
@@ -118,8 +118,8 @@ fn a_relation_joined_twice_is_one_join() {
     // inner join it was first.
     let text = sql(|d| {
         Author::query()
-            .join(Author::posts)
-            .left_join(Author::posts)
+            .joins(Author::posts)
+            .left_joins(Author::posts)
             .select(Author::id)
             .to_sql_inline(d)
     });
@@ -134,8 +134,8 @@ fn a_target_the_query_already_joined_is_read_under_an_alias() {
     // `Author.joins(:posts, :welcome_posts)`: the second read of `ij_posts` is `welcome_posts_ij_authors`.
     let text = sql(|d| {
         Author::query()
-            .join(Author::posts)
-            .join(Author::welcome_posts)
+            .joins(Author::posts)
+            .joins(Author::welcome_posts)
             .select(Author::id)
             .to_sql_inline(d)
     });
@@ -151,8 +151,8 @@ fn an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner() {
     // whichever came first.
     let text = sql(|d| {
         Author::query()
-            .left_join(Author::posts)
-            .join(Author::posts)
+            .left_joins(Author::posts)
+            .joins(Author::posts)
             .select(Author::id)
             .to_sql_inline(d)
     });
@@ -162,8 +162,8 @@ fn an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner() {
     );
     let text = sql(|d| {
         Author::query()
-            .join(Author::posts)
-            .left_join(Author::posts)
+            .joins(Author::posts)
+            .left_joins(Author::posts)
             .select(Author::id)
             .to_sql_inline(d)
     });
@@ -178,9 +178,9 @@ fn a_relation_joined_under_an_alias_is_found_again_by_its_condition() {
     // `joins(:posts, :welcome_posts, :welcome_posts)`: the third call finds `welcome_posts_ij_authors`.
     let text = sql(|d| {
         Author::query()
-            .join(Author::posts)
-            .join(Author::welcome_posts)
-            .join(Author::welcome_posts)
+            .joins(Author::posts)
+            .joins(Author::welcome_posts)
+            .joins(Author::welcome_posts)
             .select(Author::id)
             .to_sql_inline(d)
     });
@@ -228,7 +228,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn guide_join_page(db: &Db) -> Result<()> {
     // Both filtered relations are read: Ann has both posts, Bob neither.
     let authors = Author::query()
-        .join(Author::welcome_posts)
+        .joins(Author::welcome_posts)
         .join_alias::<Drafts, _, _>(Author::draft_posts)
         .all(db)
         .await?;
@@ -237,8 +237,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
 
     // A relation joined twice is one join: the row count is one join's.
     let joined = Author::query()
-        .join(Author::posts)
-        .left_join(Author::posts)
+        .joins(Author::posts)
+        .left_joins(Author::posts)
         .count(db)
         .await?;
     assert_eq!(joined, 2);
@@ -246,8 +246,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     // A target already joined is read again under an alias: Ann's two posts, each matched
     // with her welcome post.
     let pairs = Author::query()
-        .join(Author::posts)
-        .join(Author::welcome_posts)
+        .joins(Author::posts)
+        .joins(Author::welcome_posts)
         .count(db)
         .await?;
     assert_eq!(pairs, 2);
@@ -255,9 +255,9 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     // `eager_load` of a relation the query already joined reuses that join (Rails keeps the
     // inner join): Bob, with no post, is not in the result.
     let eager = Author::query()
-        .join(Author::posts)
+        .joins(Author::posts)
         .eager_load(Author::posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(eager.len(), 1);
@@ -267,8 +267,8 @@ async fn guide_join_page(db: &Db) -> Result<()> {
     // newest post is "Draft" and only its two comments are decoded, not "Welcome"'s.
     DECODED.store(0, Ordering::SeqCst);
     let loaded = Author::query()
-        .with(Author::recent_post.with(Post::comments))
-        .order_by(Author::id)
+        .includes(Author::recent_post.includes(Post::comments))
+        .order(Author::id)
         .all(db)
         .await?;
     let recent_of_ann = loaded[0].recent_post();

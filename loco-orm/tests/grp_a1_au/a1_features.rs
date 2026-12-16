@@ -174,25 +174,25 @@ mod guide40 {
     pub async fn guide_through(db: &Db) -> Result<()> {
         // Every sale of a shop, without naming the items.
         let sales_of_north = Shop::query()
-            .join(Shop::sales)
+            .joins(Shop::sales)
             .filter(Shop::name.eq("North"))
-            .order_by(Sale::id)
+            .order(Sale::id)
             .select(Sale::amount)
             .all(db)
             .await?;
         // The same chain written link by link, and grouped by a joined column.
         let per_item: Vec<(String, i64)> = Shop::query()
-            .join(Shop::items)
-            .join(Item::sales)
-            .group_by(Item::name)
+            .joins(Shop::items)
+            .joins(Item::sales)
+            .group(Item::name)
             .select((Item::name, count()))
-            .order_by(Item::name)
+            .order(Item::name)
             .all(db)
             .await?;
         // Is any item sold more than twice?
         let busy = Item::query()
-            .join(Item::sales)
-            .group_by(Item::name)
+            .joins(Item::sales)
+            .group(Item::name)
             .having(count().gt(2))
             .select((Item::name, count()))
             .exists(db)
@@ -254,7 +254,7 @@ fn snapshots() {
             "through join",
             Box::new(|d| {
                 Author::query()
-                    .join(Author::comments)
+                    .joins(Author::comments)
                     .select(Author::name)
                     .to_sql(d)
             }),
@@ -265,8 +265,8 @@ fn snapshots() {
             "nested join",
             Box::new(|d| {
                 Author::query()
-                    .join(Author::posts)
-                    .join(Post::comments)
+                    .joins(Author::posts)
+                    .joins(Post::comments)
                     .select(Author::name)
                     .to_sql(d)
             }),
@@ -277,7 +277,7 @@ fn snapshots() {
             "has_one through left join",
             Box::new(|d| {
                 Author::query()
-                    .left_join(Author::badge)
+                    .left_joins(Author::badge)
                     .select(Author::name)
                     .to_sql(d)
             }),
@@ -288,7 +288,7 @@ fn snapshots() {
             "source_type join",
             Box::new(|d| {
                 Author::query()
-                    .join(Author::commented_photos)
+                    .joins(Author::commented_photos)
                     .select(Photo::url)
                     .to_sql(d)
             }),
@@ -299,7 +299,7 @@ fn snapshots() {
             "as join",
             Box::new(|d| {
                 Photo::query()
-                    .join(Photo::comments)
+                    .joins(Photo::comments)
                     .select(Photo::url)
                     .to_sql(d)
             }),
@@ -346,8 +346,8 @@ fn snapshots() {
             "group by a joined column",
             Box::new(|d| {
                 Post::query()
-                    .join(Post::author)
-                    .group_by(Author::name)
+                    .joins(Post::author)
+                    .group(Author::name)
                     .select((Author::name, count()))
                     .to_sql(d)
             }),
@@ -497,7 +497,7 @@ async fn through_reads(db: &Db, s: &Seed) -> Result<()> {
 
 async fn through_scopes(db: &Db) -> Result<()> {
     // The relation scope: `any`, `exists`, `missing`.
-    let by = |cond| Author::query().filter(cond).order_by(Author::id);
+    let by = |cond| Author::query().filter(cond).order(Author::id);
     let who = |authors: Vec<Author>| authors.into_iter().map(|a| a.name).collect::<Vec<_>>();
     assert_eq!(
         who(by(Author::comments.any(Comment::body.eq("c3")))
@@ -518,7 +518,7 @@ async fn through_scopes(db: &Db) -> Result<()> {
         .limit_per(Comment::author_id, Comment::id.desc(), 1)
         .all(db)
         .await?;
-    let all = Comment::query().order_by(Comment::id).all(db).await?;
+    let all = Comment::query().order(Comment::id).all(db).await?;
     let mut expected: Vec<(i64, i64)> = Vec::new();
     for c in &all {
         let a = c.author_id.get().to_owned();
@@ -537,7 +537,7 @@ async fn through_scopes(db: &Db) -> Result<()> {
     assert_eq!(
         who(Author::query()
             .filter(Author::posts_count.ne(Author::posts.related_count()))
-            .order_by(Author::id)
+            .order(Author::id)
             .all(db)
             .await?),
         Vec::<String>::new()
@@ -545,7 +545,7 @@ async fn through_scopes(db: &Db) -> Result<()> {
     assert_eq!(
         who(Author::query()
             .filter(Author::posts.related_count().gt(0))
-            .order_by(Author::id)
+            .order(Author::id)
             .all(db)
             .await?),
         ["ann"]
@@ -588,16 +588,16 @@ async fn through_scopes(db: &Db) -> Result<()> {
 async fn through_joins(db: &Db, s: &Seed) -> Result<()> {
     // A through join walks every link.
     let who: Vec<String> = Author::query()
-        .join(Author::comments)
+        .joins(Author::comments)
         .filter(Comment::body.eq("c3"))
         .select(Author::name)
         .all(db)
         .await?;
     assert_eq!(who, ["ann"]);
-    // Nested: `.join(A::b).join(B::c)`.
+    // Nested: `.joins(A::b).joins(B::c)`.
     let who: Vec<String> = Author::query()
-        .join(Author::posts)
-        .join(Post::comments)
+        .joins(Author::posts)
+        .joins(Post::comments)
         .filter(Comment::body.eq("c1"))
         .select(Author::name)
         .all(db)
@@ -605,33 +605,33 @@ async fn through_joins(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(who, ["ann"]);
     // Backwards, three tables.
     let titles: Vec<String> = Comment::query()
-        .join(Comment::author)
-        .join(Author::posts)
+        .joins(Comment::author)
+        .joins(Author::posts)
         .filter(Comment::body.eq("c4"))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await?;
     assert_eq!(titles, ["P1", "P2", "P3"]);
     // Five tables deep, each join reading from the one before.
     let tags: Vec<String> = Comment::query()
-        .join(Comment::author)
-        .join(Author::posts)
-        .join(Post::taggings)
-        .join(Tagging::tag)
+        .joins(Comment::author)
+        .joins(Author::posts)
+        .joins(Post::taggings)
+        .joins(Tagging::tag)
         .filter(Comment::body.eq("c4"))
         .distinct()
-        .order_by(Tag::name)
+        .order(Tag::name)
         .select(Tag::name)
         .all(db)
         .await?;
     assert_eq!(tags, ["orm", "rust"]);
     // A left join keeps authors without a match.
     let rows: Vec<(String, i64)> = Author::query()
-        .left_join(Author::comments)
-        .group_by(Author::name)
+        .left_joins(Author::comments)
+        .group(Author::name)
         .select((Author::name, count_of(Comment::id)))
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await?;
     assert_eq!(rows, [("ann".to_owned(), 3), ("bob".to_owned(), 0)]);
@@ -641,10 +641,10 @@ async fn through_joins(db: &Db, s: &Seed) -> Result<()> {
 
 async fn through_preload(db: &Db, s: &Seed) -> Result<()> {
     let authors = Author::query()
-        .with(Author::comments.order_by(Comment::id))
-        .with(Author::tags)
-        .with(Author::badge)
-        .order_by(Author::id)
+        .includes(Author::comments.order(Comment::id))
+        .includes(Author::tags)
+        .includes(Author::badge)
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -658,9 +658,9 @@ async fn through_preload(db: &Db, s: &Seed) -> Result<()> {
 
     // Nested: a through relation inside a preload, and a preload inside a through.
     let posts = Post::query()
-        .with(Post::tags.order_by(Tag::name))
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::tags.order(Tag::name))
+        .includes(Post::comments)
+        .order(Post::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -675,32 +675,32 @@ async fn through_preload(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(posts[2].comments().len(), 0);
 
     let authors = Author::query()
-        .with(Author::commented_posts.with(Post::tags))
-        .order_by(Author::id)
+        .includes(Author::commented_posts.includes(Post::tags))
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(authors[1].commented_posts().len(), 2);
     assert_eq!(authors[1].commented_posts()[0].tags().len(), 2);
 
-    let photos = Photo::query().with(Photo::comments).all(db).await?;
+    let photos = Photo::query().includes(Photo::comments).all(db).await?;
     assert_eq!(photos[0].comments().len(), 1);
     let _ = s;
     Ok(())
 }
 
 async fn grouping(db: &Db) -> Result<()> {
-    // `group_by` over a joined scope column.
+    // `group` over a joined scope column.
     let rows: Vec<(String, i64)> = Post::query()
-        .join(Post::author)
-        .group_by(Author::name)
+        .joins(Post::author)
+        .group(Author::name)
         .select((Author::name, count()))
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await?;
     assert_eq!(rows, [("ann".to_owned(), 3)]);
     let rows: Vec<(String, i64)> = Author::query()
-        .left_join(Author::posts)
-        .group_by(Author::name)
+        .left_joins(Author::posts)
+        .group(Author::name)
         .having(count_of(Post::id).gt(0))
         .select((Author::name, count_of(Post::id)))
         .all(db)
@@ -709,15 +709,15 @@ async fn grouping(db: &Db) -> Result<()> {
     // `Select::exists`: a grouped select asks whether any group is left.
     let busy = || {
         Post::query()
-            .join(Post::author)
-            .group_by(Author::name)
+            .joins(Post::author)
+            .group(Author::name)
             .having(count().gt(2))
             .select((Author::name, count()))
     };
     assert!(busy().exists(db).await?);
     let busier = Post::query()
-        .join(Post::author)
-        .group_by(Author::name)
+        .joins(Post::author)
+        .group(Author::name)
         .having(count().gt(3))
         .select((Author::name, count()));
     assert!(!busier.exists(db).await?);
@@ -798,7 +798,7 @@ async fn aliases(db: &Db) -> Result<()> {
     let rows: Vec<(String, String)> = Employee::query()
         .join_alias::<Manager, _, _>(Employee::manager)
         .select((Employee::name, Manager::col(Employee::name)))
-        .order_by(Employee::id)
+        .order(Employee::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -821,7 +821,7 @@ async fn aliases(db: &Db) -> Result<()> {
         .left_join_alias::<Manager, _, _>(Employee::manager)
         .left_join_alias_from::<Manager, Boss, _, _>(Employee::manager)
         .select((Employee::name, Boss::col(Employee::name)))
-        .order_by(Employee::id)
+        .order(Employee::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -835,9 +835,9 @@ async fn aliases(db: &Db) -> Result<()> {
     // Reports via the has_many side, counted per manager through the alias.
     let rows: Vec<(String, i64)> = Employee::query()
         .join_alias::<Manager, _, _>(Employee::manager)
-        .group_by(Manager::col(Employee::name))
+        .group(Manager::col(Employee::name))
         .select((Manager::col(Employee::name), count()))
-        .order_by(Manager::col(Employee::name))
+        .order(Manager::col(Employee::name))
         .all(db)
         .await?;
     assert_eq!(rows, [("ceo".to_owned(), 1), ("lead".to_owned(), 1)]);

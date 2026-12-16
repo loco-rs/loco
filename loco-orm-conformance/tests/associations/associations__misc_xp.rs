@@ -50,7 +50,7 @@ async fn associations__join_model__test_belongs_to_shared_parent() {
     // `Comment.all.merge!(includes: :post, where: "post_id = 1").to_a`: the posts are preloaded,
     // so comparing two comments' posts reads nothing (a loaded handle cannot send a statement).
     let comments = RComment::filter(condition("post_id = 1"))
-        .with(RComment::post)
+        .includes(RComment::post)
         .all(&tx)
         .await
         .unwrap();
@@ -69,7 +69,7 @@ async fn associations__left_outer_join_association__test_does_not_override_selec
     let tx = cx.tx().await;
     // `Author.select("authors.name, (..) as addr_id").left_outer_joins(:posts)`
     let authors = || {
-        RAuthor::query().left_join(RAuthor::posts).select((
+        RAuthor::query().left_joins(RAuthor::posts).select((
             raw_expr::<String>("authors.name"),
             raw_expr::<String>(
                 "(authors.author_address_id || ' ' || authors.author_address_extra_id) as addr_id",

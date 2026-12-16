@@ -103,7 +103,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     let log = record(db);
 
     // A key order that is not the struct's field order: `first` and `find` use `(shop_id, id)`.
-    Cart::insert_many([
+    Cart::insert_all([
         Cart::new().id(1).shop_id(2).title("b"),
         Cart::new().id(2).shop_id(1).title("a"),
         Cart::new().id(1).shop_id(1).title("c"),

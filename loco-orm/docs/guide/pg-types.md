@@ -725,8 +725,8 @@ Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)));    
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
 (`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
-`order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
-`lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
+`order(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
+`lag(price_cents).over(Window::new().partition_by(listing_id).order(changed_at))`.
 
 A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
 `number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
@@ -984,8 +984,8 @@ let query = websearch_to_tsquery("english", "rust -java");
 let hits: Vec<(Id<Article>, f64)> = Article::query()
     .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))   // doc @@ query
     .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
-    .order_by(doc.rank(query).desc())
-    .order_by(Article::id)
+    .order(doc.rank(query).desc())
+    .order(Article::id)
     .all(&db).await?;
 ```
 
@@ -1217,7 +1217,7 @@ only: `to_sql(Dialect::Postgres)` shows the SQL without a connection, and runnin
 | `MoneyOps` | `plus`, `minus`, `times`, `divided_by`, `ratio`, `cash_words` | `money` |
 
 Each method returns a typed expression (`Expr`) or a condition (`Cond`), so the result goes into `filter`,
-`select` or `order_by` like any column. `translated_by` takes a `Point`; `ratio` is `money / money` as a
+`select` or `order` like any column. `translated_by` takes a `Point`; `ratio` is `money / money` as a
 double, `divided_by` is `money / f64` as `money`.
 
 `RangePointOps`, on every `PgRange<T>` column, is the half of the range operators that names the
@@ -1235,7 +1235,7 @@ let q = Span::query().filter(Span::r.contains_value(5));
 let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
 assert!(sql.contains("@>"), "{sql}");
 
-let q = Span::query().order_by(Span::r.lower_bound().asc());
+let q = Span::query().order(Span::r.lower_bound().asc());
 let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
 assert!(sql.contains("lower("), "{sql}");
 # Ok(())
@@ -1350,7 +1350,7 @@ what that app needed, in the order a Rails developer asks for it.
 | `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
 | `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
 | `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
-| `.page(2).per(20)` (kaminari) | `.order_by(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
+| `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
 | `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all(db)`; the default also stamps `updated_at` | basics §5.3 |
 | `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update(db)` | associations §2.7 |
 | `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |

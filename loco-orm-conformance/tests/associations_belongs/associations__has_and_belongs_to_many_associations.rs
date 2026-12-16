@@ -394,7 +394,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_after
     let tx = cx.tx().await;
     let dev = Developer::query()
         .filter(Developer::name.eq("Jamis"))
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
@@ -426,7 +426,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_befor
     let active_record = Project::find(1, &tx).await.unwrap();
     let jamis = Developer::query()
         .filter(Developer::name.eq("Jamis"))
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
@@ -462,7 +462,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_optio
     let project = Project::find(1, &tx).await.unwrap();
     let jamis = Developer::query()
         .filter(Developer::name.eq("Jamis"))
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
@@ -517,7 +517,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_when_
     let project = Project::find(1, &tx).await.unwrap();
     let jamis = Developer::query()
         .filter(Developer::name.eq("Jamis"))
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
@@ -531,7 +531,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_when_
             .unwrap();
     }
     let loaded = Project::query()
-        .with(Project::developers)
+        .includes(Project::developers)
         .find(project.id, &tx)
         .await
         .unwrap();
@@ -983,7 +983,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     // `developers(:david).projects.select(:id).first.attributes.keys`
     let first = david
         .related(MsDeveloper::projects)
-        .order_by(MsProject::id.asc())
+        .order(MsProject::id.asc())
         .select_partial(MsProject::id)
         .first(&tx)
         .await
@@ -1002,7 +1002,7 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids() {
         "L737",
         &david
             .related(Developer::projects)
-            .order_by(Project::id)
+            .order(Project::id)
             .ids(&tx)
             .await
             .unwrap(),
@@ -1011,7 +1011,7 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids() {
         "L738",
         &jamis
             .related(Developer::projects)
-            .order_by(Project::id)
+            .order(Project::id)
             .ids(&tx)
             .await
             .unwrap(),
@@ -1070,7 +1070,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destruction_do
         &george.related(Parrot::pirates).count(&tx).await.unwrap(),
     );
     let found = Pirate::query()
-        .with(Pirate::parrots)
+        .includes(Pirate::parrots)
         .find(redbeard.id, &tx)
         .await
         .unwrap();
@@ -1230,7 +1230,7 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = Project::query()
-        .order_by(Project::id)
+        .order(Project::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1241,8 +1241,8 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
         .await
         .unwrap();
     let preloaded = Project::query()
-        .with(Project::salaried_developers)
-        .order_by(Project::id)
+        .includes(Project::salaried_developers)
+        .order(Project::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1250,14 +1250,14 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
     check("L955", &size);
     check("L958", &(preloaded.salaried_developers().len() as i64));
     let david = Developer::query()
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let nested = Developer::query()
-        .with(Developer::projects.with(Project::salaried_developers))
-        .order_by(Developer::id)
+        .includes(Developer::projects.includes(Project::salaried_developers))
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1365,7 +1365,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::query()
-        .order_by(Project::id)
+        .order(Project::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1397,7 +1397,7 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = JsDeveloper::query()
-        .order_by(JsDeveloper::id)
+        .order(JsDeveloper::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1410,7 +1410,7 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
         .unwrap();
     let other = developer
         .related(JsDeveloper::projects)
-        .order_by(JsProject::id)
+        .order(JsProject::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1475,7 +1475,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
         .unwrap();
     let projects = david
         .related(Developer::projects)
-        .order_by(Project::id)
+        .order(Project::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1502,7 +1502,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids() {
     check("L762", &n);
     let ids = developer
         .related(Developer::projects)
-        .order_by(Project::id)
+        .order(Project::id)
         .ids(&tx)
         .await
         .unwrap();
@@ -1529,7 +1529,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
     check("L771", &n);
     let ids = developer
         .related(Developer::projects)
-        .order_by(Project::id)
+        .order(Project::id)
         .ids(&tx)
         .await
         .unwrap();
@@ -1577,7 +1577,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     let titles = |category: MsCategory| {
         category
             .related(MsCategory::posts)
-            .group_by(MsPost::title)
+            .group(MsPost::title)
             .select(MsPost::title)
     };
     let general = MsCategory::find(1, &tx).await.unwrap();
@@ -1596,7 +1596,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     let active_record = MsProject::find(1, &tx).await.unwrap();
     let groups = active_record
         .related(MsProject::developers)
-        .group_by(MsDeveloper::salary)
+        .group(MsDeveloper::salary)
         .having(sum(MsDeveloper::salary).gt(10000_i64))
         .select(sum(MsDeveloper::salary))
         .all(&tx)
@@ -1658,7 +1658,7 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = NqDeveloper::query()
-        .order_by(NqDeveloper::id)
+        .order(NqDeveloper::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1810,23 +1810,23 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_grouped() {
     // `where: "category_id = 1", joins: :categories` filters the join table's column; the typed filter reads the
-    // joined category's id, the same rows. `group: "author_id"` is `group_by(Post::author_id)`.
+    // joined category's id, the same rows. `group: "author_id"` is `group(Post::author_id)`.
     use loco_orm_conformance::ar::assoc::hb::HabtmPost;
     use loco_orm_conformance::ar::assoc::n1::Category as N1Category;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = HabtmPost::query()
-        .join(HabtmPost::categories)
+        .joins(HabtmPost::categories)
         .filter(N1Category::id.eq(Id::new(1)))
-        .order_by(HabtmPost::id)
+        .order(HabtmPost::id)
         .all(&tx)
         .await
         .unwrap();
     check("L722", &all.len());
     let grouped = HabtmPost::query()
-        .join(HabtmPost::categories)
+        .joins(HabtmPost::categories)
         .filter(N1Category::id.eq(Id::new(1)))
-        .group_by(HabtmPost::author_id)
+        .group(HabtmPost::author_id)
         .select(HabtmPost::author_id)
         .all(&tx)
         .await

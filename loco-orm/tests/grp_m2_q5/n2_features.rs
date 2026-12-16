@@ -144,11 +144,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "n2f_birds" ("name", "color", "captain_id") VALUES (?, ?, ?)"#,
         ]
     );
-    let birds = hook
-        .related(Captain::birds)
-        .order_by(Bird::id)
-        .all(db)
-        .await?;
+    let birds = hook.related(Captain::birds).order(Bird::id).all(db).await?;
     assert_eq!(
         birds
             .iter()

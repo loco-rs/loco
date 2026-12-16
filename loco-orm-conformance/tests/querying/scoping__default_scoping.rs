@@ -521,9 +521,9 @@ async fn scoping__default_scoping__test_order_after_reorder_combines_orders() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Developer::query()
-        .order_by(Developer::name.asc())
+        .order(Developer::name.asc())
         .reorder(Developer::name.desc())
-        .order_by(Developer::id.desc())
+        .order(Developer::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -536,7 +536,7 @@ async fn scoping__default_scoping__test_unscope_overrides_default_scope() {
     let tx = cx.tx().await;
     let rows = CalledJamis::query()
         .unscope(Clause::Where)
-        .order_by(CalledJamis::id.asc())
+        .order(CalledJamis::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -550,15 +550,15 @@ async fn scoping__default_scoping__test_unscope_after_reordering_and_combining()
     let rows = BySalary::query()
         .reorder(BySalary::name.desc())
         .unscope(Clause::Order)
-        .order_by(BySalary::id.desc())
-        .order_by(BySalary::name.desc())
+        .order(BySalary::id.desc())
+        .order(BySalary::name.desc())
         .all(&tx)
         .await
         .unwrap();
     check("L278", &pairs!(rows));
     let mut rows = Developer::query()
-        .order_by(Developer::id.desc())
-        .order_by(Developer::name.desc())
+        .order(Developer::id.desc())
+        .order(Developer::name.desc())
         .unscope(Clause::Order)
         .all(&tx)
         .await
@@ -668,7 +668,7 @@ async fn scoping__default_scoping__test_unscope_string_where_clauses_involved() 
 /// is the same typed call, so one helper serves both keys.
 async fn ungrouped_names(key: &str, tx: &Transaction<'_>) {
     let rows = BySalary::query()
-        .group_by(BySalary::name)
+        .group(BySalary::name)
         .unscope_group()
         .all(tx)
         .await
@@ -703,7 +703,7 @@ async fn scoping__default_scoping__test_unscope_reverse_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Developer::query()
-        .order_by(Developer::salary.desc())
+        .order(Developer::salary.desc())
         .unscope(Clause::Order)
         .all(&tx)
         .await
@@ -751,7 +751,7 @@ async fn scoping__default_scoping__test_unscope_and_scope() {
     let rows = Developer::filter(Developer::name.eq("David"))
         .unscope(Developer::name)
         .filter(Developer::name.eq("Jamis"))
-        .order_by(Developer::id.asc())
+        .order(Developer::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -764,7 +764,7 @@ async fn scoping__default_scoping__test_order_in_default_scope_should_not_prevai
     let tx = cx.tx().await;
     // `merge!(order: "salary")` appends to the scope's `salary DESC`.
     let rows = BySalary::query()
-        .order_by(BySalary::salary.asc())
+        .order(BySalary::salary.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -909,7 +909,7 @@ async fn scoping__default_scoping__test_default_scope_with_joins() {
         .await
         .unwrap();
     let joined = ScComment::query()
-        .join(ScComment::special_post_with_default_scope)
+        .joins(ScComment::special_post_with_default_scope)
         .count(&tx)
         .await
         .unwrap();
@@ -921,7 +921,7 @@ async fn scoping__default_scoping__test_default_scope_with_joins() {
         .await
         .unwrap();
     let joined = StiComment::query()
-        .join(StiComment::post)
+        .joins(StiComment::post)
         .count(&tx)
         .await
         .unwrap();
@@ -935,8 +935,8 @@ async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_d
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let without_scope_on_post = StiComment::query()
-        .join(StiComment::post)
-        .order_by(StiComment::id.asc())
+        .joins(StiComment::post)
+        .order(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -945,8 +945,8 @@ async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_d
     let scope =
         StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
     let with_scope_on_post = StiComment::query()
-        .join(StiComment::post)
-        .order_by(StiComment::id.asc())
+        .joins(StiComment::post)
+        .order(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -968,13 +968,13 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
     // reads the join without the target's default scope, which is the join over the plain model
     // (D131: `unscoped` is a value). The scoped join reads fewer comments.
     let scoped = ScComment::query()
-        .join(ScComment::special_post_with_default_scope)
+        .joins(ScComment::special_post_with_default_scope)
         .count(&tx)
         .await
         .unwrap();
     let rows = StiComment::query()
-        .join(StiComment::post)
-        .order_by(StiComment::id.asc())
+        .joins(StiComment::post)
+        .order(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -997,7 +997,7 @@ async fn scoping__default_scoping__test_default_scope_include_with_count() {
         .await
         .unwrap();
     let count = DeveloperWithIncludes::query()
-        .join(DeveloperWithIncludes::audit_logs)
+        .joins(DeveloperWithIncludes::audit_logs)
         .filter(ScAuditLog::message.eq("foo"))
         .count(&tx)
         .await
@@ -1325,7 +1325,7 @@ mod sti {
         check_err(
             "L613",
             &Post::query()
-                .join(Post::special_comments)
+                .joins(Post::special_comments)
                 .find(post.id, &tx)
                 .await,
         );
@@ -1364,7 +1364,7 @@ mod sti {
             &Relation("SpecialComment", eager.special_comments().to_vec()),
         );
         let included = Post::query()
-            .with(Post::special_comments.unscoped())
+            .includes(Post::special_comments.unscoped())
             .find(post.id, &tx)
             .await
             .unwrap();
@@ -1373,7 +1373,7 @@ mod sti {
             &Relation("SpecialComment", included.special_comments().to_vec()),
         );
         let preloaded = Post::query()
-            .with(Post::special_comments.unscoped())
+            .includes(Post::special_comments.unscoped())
             .find(post.id, &tx)
             .await
             .unwrap();
@@ -1415,8 +1415,8 @@ mod r3 {
     async fn scoping__default_scoping__test_order_to_unscope_reordering() {
         let cx = Cx::new(FIXTURES).await;
         let scope = BySalary::query()
-            .order_by(BySalary::salary.desc())
-            .order_by(BySalary::name.asc())
+            .order(BySalary::salary.desc())
+            .order(BySalary::name.asc())
             .reverse_order()
             .unscope(Clause::Order);
         check_relation_sql("L365", &Sql::of(&scope, cx.db().dialect()));
@@ -1429,8 +1429,8 @@ mod r3 {
         // `select(:name)` is a different result type here, so there is no select to take off:
         // the query is what `unscope(:select)` leaves.
         let names: Vec<Option<String>> = Developer::query()
-            .order_by(Developer::salary.asc())
-            .order_by(Developer::id.asc())
+            .order(Developer::salary.asc())
+            .order(Developer::id.asc())
             .all(&tx)
             .await
             .unwrap()
@@ -1448,7 +1448,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mut rows = JDeveloper::query()
-            .join(JDeveloper::developers_projects)
+            .joins(JDeveloper::developers_projects)
             .unscope_joins()
             .all(&tx)
             .await
@@ -1463,7 +1463,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mut rows = JDeveloper::query()
-            .left_join(JDeveloper::developers_projects)
+            .left_joins(JDeveloper::developers_projects)
             .unscope_joins()
             .all(&tx)
             .await
@@ -1478,7 +1478,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mut rows = JDeveloper::query()
-            .left_join(JDeveloper::developers_projects)
+            .left_joins(JDeveloper::developers_projects)
             .unscope_joins()
             .all(&tx)
             .await
@@ -1488,13 +1488,13 @@ mod r3 {
         check("L405", &names);
     }
 
-    /// `includes`, `eager_load` and `preload` are one typed `with`; `unscope_loads` drops it, and
+    /// `includes`, `eager_load` and `preload` are one typed `includes`; `unscope_loads` drops it, and
     /// the rows then have no `projects` accessor to be loaded or not.
     async fn unscoped_loads(key: &str) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let mut rows = JDeveloper::query()
-            .with(JDeveloper::developers_projects)
+            .includes(JDeveloper::developers_projects)
             .unscope_loads()
             .all(&tx)
             .await
@@ -1543,7 +1543,7 @@ mod r3 {
         // `DeveloperWithSelect.group(:salary).count`: the scope's select list does not change
         // the groups.
         let counts = DeveloperWithSelect::query()
-            .group_by(DeveloperWithSelect::salary)
+            .group(DeveloperWithSelect::salary)
             .select((DeveloperWithSelect::salary, count()))
             .all(&tx)
             .await

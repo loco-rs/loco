@@ -79,7 +79,7 @@ async fn m01(db: &Db) -> Value {
                     .collect::<Vec<_>>(),
             ),
         )
-        .order_by(Person::id),
+        .order(Person::id),
         db,
     )
     .await
@@ -106,7 +106,7 @@ async fn m01(db: &Db) -> Value {
     let base = Person::find(*mia.id.get(), db).await.unwrap();
     let doc = Person::find(*dune.id.get(), db).await.unwrap();
     let docs = Physician::query()
-        .order_by(Physician::id)
+        .order(Physician::id)
         .all(db)
         .await
         .unwrap();
@@ -127,7 +127,7 @@ async fn ssn_of(db: &Db, id: i64) -> Value {
 
 async fn by_ssn(db: &Db, ssn: &str) -> Vec<i64> {
     Patient::filter(Patient::ssn.eq(Encrypted::<Ssn>::new(ssn)))
-        .order_by(Patient::id)
+        .order(Patient::id)
         .all(db)
         .await
         .unwrap()
@@ -249,7 +249,7 @@ async fn m04(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Patient::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap()
@@ -264,7 +264,7 @@ async fn m04(db: &Db) -> Value {
         .await
         .unwrap();
     let listed: Vec<Value> = Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .limit(3)
         .all(db)
         .await
@@ -303,8 +303,8 @@ async fn m05(db: &Db) -> Value {
         per_patient.push(json!({"patient": id, "all": codes(&all), "active": codes(&active), "chronic": codes(&chronic)}));
     }
     let loaded = Patient::filter(Patient::id.in_list([pid(1), pid(2)]))
-        .order_by(Patient::id)
-        .with(Patient::active_conditions)
+        .order(Patient::id)
+        .includes(Patient::active_conditions)
         .all(db)
         .await
         .unwrap();
@@ -326,7 +326,7 @@ async fn m05(db: &Db) -> Value {
         .await
         .unwrap();
     let with_active = Patient::query()
-        .join(Patient::active_conditions)
+        .joins(Patient::active_conditions)
         .distinct()
         .count(db)
         .await
@@ -477,12 +477,7 @@ async fn m09(db: &Db) -> Value {
 /// M10 integrity: every cached counter equals the rows it counts.
 async fn m10(db: &Db) -> Value {
     let mut bad = Vec::new();
-    for p in Patient::query()
-        .order_by(Patient::id)
-        .all(db)
-        .await
-        .unwrap()
-    {
+    for p in Patient::query().order(Patient::id).all(db).await.unwrap() {
         let visits = Visit::filter(Visit::patient_id.eq(p.id.clone()))
             .count(db)
             .await
@@ -502,7 +497,7 @@ async fn m10(db: &Db) -> Value {
             ]));
         }
     }
-    for v in Visit::query().order_by(Visit::id).all(db).await.unwrap() {
+    for v in Visit::query().order(Visit::id).all(db).await.unwrap() {
         let notes = Note::filter(Note::noteable.eq(NoteNoteable::Visit(v.id.clone())))
             .count(db)
             .await

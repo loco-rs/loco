@@ -1,5 +1,5 @@
 //! `calculations_test.rb` rows left at na(R03) whose string only spells a typed query (unit XP,
-//! D3504): `group("accounts.id")` is `group_by(Account::id)`; the `"a" * max_identifier_length`
+//! D3504): `group("accounts.id")` is `group(Account::id)`; the `"a" * max_identifier_length`
 //! column is a schema column (64 `a`s on SQLite, 63 on PostgreSQL), so it has a model per
 //! dialect; `pluck(Arel.sql("DISTINCT name"))` is a select of `sql::raw_expr`.
 
@@ -26,7 +26,7 @@ async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded(
     let tx = cx.tx().await;
     let counts = || {
         Account::query()
-            .group_by(Account::id)
+            .group(Account::id)
             .select((Account::id, count()))
             .all(&tx)
     };
@@ -75,7 +75,7 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
                 .await
                 .unwrap();
             LongSqlite::query()
-                .group_by(LongSqlite::firm_id)
+                .group(LongSqlite::firm_id)
                 .select((LongSqlite::firm_id, sum(LongSqlite::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))
                 .all(&tx)
                 .await
@@ -92,7 +92,7 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
                 .await
                 .unwrap();
             LongPostgres::query()
-                .group_by(LongPostgres::firm_id)
+                .group(LongPostgres::firm_id)
                 .select((LongPostgres::firm_id, sum(LongPostgres::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))
                 .all(&tx)
                 .await
@@ -113,7 +113,7 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
 macro_rules! distinct_names {
     () => {
         Company::query()
-            .order_by(Company::name.asc())
+            .order(Company::name.asc())
             .limit(3)
             .select(raw_expr::<String>("DISTINCT name"))
     };
@@ -124,7 +124,7 @@ async fn calculations__test_pluck_loaded_relation_sql_fragment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _companies = Company::query()
-        .order_by(Company::name.asc())
+        .order(Company::name.asc())
         .limit(3)
         .load(&tx)
         .await
@@ -142,7 +142,7 @@ async fn calculations__test_pick_loaded_relation_sql_fragment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _companies = Company::query()
-        .order_by(Company::name.asc())
+        .order(Company::name.asc())
         .limit(3)
         .load(&tx)
         .await

@@ -36,16 +36,16 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .update_all(db)
         .await?;
     let plucked: Vec<Option<Decimal>> = Line::query()
-        .order_by(Line::id)
+        .order(Line::id)
         .select(Line::price)
         .all(db)
         .await?;
     let expected = if sqlite { d("19.99") } else { d("20.00") };
     assert_eq!(plucked, [Some(expected), Some(d("1.5"))]);
     let grouped: Vec<(Option<Decimal>, i64)> = Line::query()
-        .group_by(Line::price)
+        .group(Line::price)
         .select((Line::price, count()))
-        .order_by(Line::price)
+        .order(Line::price)
         .all(db)
         .await?;
     assert_eq!(grouped, [(Some(d("1.5")), 1), (Some(expected), 1)]);

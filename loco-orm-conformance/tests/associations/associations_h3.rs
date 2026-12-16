@@ -135,8 +135,8 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
     check("L1757", &comment_free(&plain));
     let (_, loaded) = capture(
         SpacePirate::query()
-            .with(SpacePirate::treasure_estimates_with_annotation)
-            .with(SpacePirate::treasures)
+            .includes(SpacePirate::treasure_estimates_with_annotation)
+            .includes(SpacePirate::treasures)
             .first(&tx),
     )
     .await;

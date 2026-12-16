@@ -9,7 +9,7 @@ pub struct Author {
 }
 
 async fn load(db: &Db) -> Result<Vec<Author>> {
-    Author::query().with(Author::nothings).all(db).await
+    Author::query().includes(Author::nothings).all(db).await
 }
 
 fn main() {}

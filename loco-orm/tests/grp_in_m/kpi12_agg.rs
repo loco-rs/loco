@@ -1,4 +1,4 @@
-//! KPI 12 aggregate cells (D926): `agg.count_distinct`, `sum`, `avg`, `min`, `max`, `group_by`
+//! KPI 12 aggregate cells (D926): `agg.count_distinct`, `sum`, `avg`, `min`, `max`, `group`
 //! and `having`, run over the pool, a transaction, savepoints, a pool of one connection and a
 //! current-thread runtime. Rows are scoped by `owner`, so the batteries do not interfere.
 
@@ -50,11 +50,11 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
     assert_eq!(mine().minimum(Sale::qty, ex).await?, Some(2));
     assert_eq!(mine().maximum(Sale::qty, ex).await?, Some(10));
     assert_eq!(mine().average(Sale::qty, ex).await?, Some(5.0));
-    // agg.group_by with agg.count
+    // agg.group with agg.count
     let per: Vec<(String, i64)> = mine()
-        .group_by(Sale::region)
+        .group(Sale::region)
         .select((Sale::region, count()))
-        .order_by(Sale::region)
+        .order(Sale::region)
         .all(ex)
         .await?;
     assert_eq!(
@@ -67,10 +67,10 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
     );
     // agg.having
     let busy: Vec<(String, i64)> = mine()
-        .group_by(Sale::region)
+        .group(Sale::region)
         .having(count().gt(1))
         .select((Sale::region, count()))
-        .order_by(Sale::region)
+        .order(Sale::region)
         .all(ex)
         .await?;
     assert_eq!(busy.len(), 2);

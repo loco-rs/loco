@@ -1,6 +1,6 @@
 //! Bulk-write features of unit I3 (D186): `record_timestamps` on bulk writes and on the model,
-//! `greatest` / `least`, `has_many` proxy `insert_many` / `upsert_many`, and
-//! `Query::create_with(..).insert_many`. SQL snapshots and behaviour on SQLite always and
+//! `greatest` / `least`, `has_many` proxy `insert_all` / `upsert_all`, and
+//! `Query::create_with(..).insert_all`. SQL snapshots and behaviour on SQLite always and
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §88 is `guide_88`.
 
 // Tests fail by panicking.
@@ -108,13 +108,13 @@ fn insert_sql(log: &Log) -> String {
 
 /// `Part.insert_all!` with and without `record_timestamps:`, and a model that does not record.
 async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
-    Part::insert_many([Part::new().code("a")]).run(db).await?;
+    Part::insert_all([Part::new().code("a")]).run(db).await?;
     let sql = insert_sql(log);
     assert!(
         sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#),
         "{sql}"
     );
-    Part::insert_many([Part::new().code("b")])
+    Part::insert_all([Part::new().code("b")])
         .record_timestamps(false)
         .run(db)
         .await?;
@@ -123,12 +123,12 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
         !sql.contains("created_at") && !sql.contains("updated_at"),
         "{sql}"
     );
-    QuietPart::insert_many([QuietPart::new().code("c")])
+    QuietPart::insert_all([QuietPart::new().code("c")])
         .run(db)
         .await?;
     let sql = insert_sql(log);
     assert!(!sql.contains("created_at"), "{sql}");
-    QuietPart::insert_many([QuietPart::new().code("d")])
+    QuietPart::insert_all([QuietPart::new().code("d")])
         .record_timestamps(true)
         .run(db)
         .await?;
@@ -138,7 +138,7 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
         "{sql}"
     );
     // The rows read back as the SQL says.
-    let stamped = |code: &str| Part::query().filter(Part::code.eq(code)).one(db);
+    let stamped = |code: &str| Part::query().filter(Part::code.eq(code)).sole(db);
     assert!(stamped("a").await?.created_at.is_some());
     assert!(stamped("b").await?.created_at.is_none());
     assert!(stamped("c").await?.updated_at.is_none());
@@ -146,7 +146,7 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
     // A model that does not record leaves `updated_at` alone on an update too.
     let quiet = QuietPart::query()
         .filter(QuietPart::code.eq("c"))
-        .one(db)
+        .sole(db)
         .await?;
     quiet.change().code("c2").update(db).await?;
     let sql = std::mem::take(&mut *log.lock().unwrap());
@@ -173,7 +173,7 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
 
 /// `on_duplicate: Arel.sql("rank = MAX(rank, 1)")` is `greatest`; `least` likewise.
 async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
-    Part::insert_many([Part::new().code("g").rank(5)])
+    Part::insert_all([Part::new().code("g").rank(5)])
         .run(db)
         .await?;
     log.lock().unwrap().clear();
@@ -190,7 +190,11 @@ async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
     };
     assert!(sql.contains(function), "{sql}");
     assert_eq!(
-        Part::query().filter(Part::code.eq("g")).one(db).await?.rank,
+        Part::query()
+            .filter(Part::code.eq("g"))
+            .sole(db)
+            .await?
+            .rank,
         Some(5)
     );
     on_g(1, "g")
@@ -205,7 +209,11 @@ async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
     };
     assert!(sql.contains(function), "{sql}");
     assert_eq!(
-        Part::query().filter(Part::code.eq("g")).one(db).await?.rank,
+        Part::query()
+            .filter(Part::code.eq("g"))
+            .sole(db)
+            .await?
+            .rank,
         Some(3)
     );
     Ok(())
@@ -219,7 +227,7 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     // The owner's key wins over the one the row names.
     owner
         .assoc(Owner::parts)
-        .insert_many([
+        .insert_all([
             Part::new().code("o1").owner_id(other.id),
             Part::new().code("o2"),
         ])
@@ -231,7 +239,7 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(other.related(Owner::parts).count(db).await?, 0);
     owner
         .assoc(Owner::parts)
-        .upsert_many([Part::new().code("o3")])
+        .upsert_all([Part::new().code("o3")])
         .on_conflict(Part::code)
         .update_all_columns()
         .run(db)
@@ -240,19 +248,19 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     log.lock().unwrap().clear();
     Part::query()
         .create_with(Part::new().kind("X"))
-        .insert_many([Part::new().code("x1"), Part::new().code("x2").kind("Y")])
+        .insert_all([Part::new().code("x1"), Part::new().code("x2").kind("Y")])
         .run(db)
         .await?;
     let kinds = Part::query()
         .filter(Part::code.in_list(["x1", "x2"]))
-        .order_by(Part::code.asc())
+        .order(Part::code.asc())
         .select(Part::kind)
         .all(db)
         .await?;
     assert_eq!(kinds, vec![Some("X".to_owned()), Some("Y".to_owned())]);
     Part::query()
         .create_with(Part::new().kind("Z"))
-        .upsert_many([Part::new().code("x3")])
+        .upsert_all([Part::new().code("x3")])
         .on_conflict(Part::code)
         .update_all_columns()
         .run(db)
@@ -260,7 +268,7 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(
         Part::query()
             .filter(Part::code.eq("x3"))
-            .one(db)
+            .sole(db)
             .await?
             .kind,
         Some("Z".to_owned())
@@ -292,7 +300,7 @@ async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
     );
     let owner = Owner::query()
         .filter(Owner::name.eq("Subject"))
-        .one(db)
+        .sole(db)
         .await?;
     assert!(matches!(note.subject, NoteSubject::Owner(id) if id == owner.id));
     Ok(())

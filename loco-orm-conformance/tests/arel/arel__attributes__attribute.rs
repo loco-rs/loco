@@ -42,7 +42,7 @@ async fn arel__attributes__attribute__test_minimum_should_generate_proper_sql() 
 #[tokio::test]
 async fn arel__attributes__attribute__test_asc_should_generate_asc_in_sql() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by(User::id.asc()).select(User::id);
+    let q = User::query().order(User::id.asc()).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L1063", &sql);
@@ -61,7 +61,7 @@ async fn arel__attributes__attribute__test_gt_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_desc_should_generate_desc_in_sql() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by(User::id.desc()).select(User::id);
+    let q = User::query().order(User::id.desc()).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L1079", &sql);
@@ -1250,14 +1250,14 @@ async fn arel__attributes__attribute__test_eq_all_should_create_a_grouping_node_
 #[tokio::test]
 async fn arel__attributes__attribute__test_asc_should_create_an_ascending_node() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by(User::id.asc()).select(User::id);
+    let q = User::query().order(User::id.asc()).select(User::id);
     check_node_sql("L1056", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_desc_should_create_a_descending_node() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by(User::id.desc()).select(User::id);
+    let q = User::query().order(User::id.desc()).select(User::id);
     check_node_sql("L1072", &Sql::of(&q, cx.db().dialect()));
 }
 

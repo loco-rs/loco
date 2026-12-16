@@ -16,9 +16,9 @@ pub struct Book {
 fn grouped_arithmetic_is_inlined_and_ungrouped_is_bound() {
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         let grouped = Book::query()
-            .group_by(Book::year / 10)
+            .group(Book::year / 10)
             .select((Book::year / 10, count()))
-            .order_by(Book::year / 10)
+            .order(Book::year / 10)
             .to_sql(dialect)
             .unwrap();
         assert!(
@@ -54,9 +54,9 @@ async fn postgres_groups_by_an_expression() {
     .await
     .unwrap();
     let rows: Vec<(Option<i32>, i64)> = Book::query()
-        .group_by(Book::year / 10)
+        .group(Book::year / 10)
         .select((Book::year / 10, count()))
-        .order_by(Book::year / 10)
+        .order(Book::year / 10)
         .all(&db)
         .await
         .unwrap();

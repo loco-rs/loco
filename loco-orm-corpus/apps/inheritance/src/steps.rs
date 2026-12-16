@@ -72,7 +72,7 @@ fn id_of(a: &AnyAsset) -> i64 {
 
 /// I01 every asset read as its own class. Order: total by id.
 async fn i01(db: &Db) -> Value {
-    let all = AnyAsset::all(Asset::query().order_by(Asset::id), db)
+    let all = AnyAsset::all(Asset::query().order(Asset::id), db)
         .await
         .unwrap();
     Value::Array(all.iter().map(|a| json!([id_of(a), class_of(a)])).collect())
@@ -154,7 +154,7 @@ async fn i06(db: &Db) -> Value {
         .await
         .unwrap();
     let sizes: Vec<(Id<Asset>, i32)> = Asset::query()
-        .order_by(Asset::id)
+        .order(Asset::id)
         .select((Asset::id, Asset::size))
         .all(db)
         .await
@@ -194,9 +194,9 @@ async fn i08(db: &Db) -> Value {
 /// I09 an association to a subtype reads the subtype's kinds only.
 async fn i09(db: &Db) -> Value {
     let folders = Folder::query()
-        .with(Folder::videos)
-        .with(Folder::assets)
-        .order_by(Folder::id)
+        .includes(Folder::videos)
+        .includes(Folder::assets)
+        .order(Folder::id)
         .all(db)
         .await
         .unwrap();
@@ -232,7 +232,7 @@ impl Content for Essay {
 
 /// I10 STI under an abstract class: the base_class is Article, Content has no table.
 async fn i10(db: &Db) -> Value {
-    let all = AnyArticle::all(Article::query().order_by(Article::id), db)
+    let all = AnyArticle::all(Article::query().order(Article::id), db)
         .await
         .unwrap();
     Value::Array(
@@ -248,14 +248,14 @@ async fn i10(db: &Db) -> Value {
 
 /// I11 delegated_type reads. Order: total by entry id.
 async fn i11(db: &Db) -> Value {
-    let entries = Entry::query().order_by(Entry::id).all(db).await.unwrap();
+    let entries = Entry::query().order(Entry::id).all(db).await.unwrap();
     let mut out = vec![];
     for e in &entries {
         let msg = e.message(db).await.unwrap();
         out.push(json!({"id": e.id.get(), "class": e.entryable_class().name(), "message?": e.is_message(), "remark?": e.is_remark(),
                         "message_id": e.message_id().map(|i| *i.get()), "subject": msg.map(|m| m.subject)}));
     }
-    let messages = Entry::messages().order_by(Entry::id).ids(db).await.unwrap();
+    let messages = Entry::messages().order(Entry::id).ids(db).await.unwrap();
     json!({"entries": out, "messages_scope": ids(&messages), "types": Entry::entryable_types().len()})
 }
 
@@ -273,8 +273,8 @@ async fn i12(db: &Db) -> Value {
 /// I13 polymorphic over STI: what is stored, and what loads. Order: total by note id.
 async fn i13(db: &Db) -> Value {
     let notes = Note::query()
-        .with(Note::subject)
-        .order_by(Note::id)
+        .includes(Note::subject)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap();
@@ -315,7 +315,7 @@ async fn i15(db: &Db) -> Value {
     let rows = Image::query()
         .widen::<Asset>()
         .or(Document::query().widen::<Asset>())
-        .order_by(Asset::id)
+        .order(Asset::id)
         .all(db)
         .await
         .unwrap();
@@ -328,7 +328,7 @@ async fn i15(db: &Db) -> Value {
 /// I16 rows per kind (NULL included). Order: total by kind, NULL first.
 async fn i16(db: &Db) -> Value {
     let g: Vec<(Option<Kind>, i64)> = Asset::query()
-        .group_by(Asset::kind)
+        .group(Asset::kind)
         .select((Asset::kind, count()))
         .all(db)
         .await
@@ -360,14 +360,14 @@ async fn i18(db: &Db) -> Value {
         .unwrap();
     doc.delete(db).await.unwrap();
     let strict = Note::query()
-        .with(Note::subject)
+        .includes(Note::subject)
         .all(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let notes = Note::query()
-        .with(Note::subject.optional())
-        .order_by(Note::id)
+        .includes(Note::subject.optional())
+        .order(Note::id)
         .all(db)
         .await
         .unwrap();

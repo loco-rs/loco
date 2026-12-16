@@ -33,7 +33,7 @@ async fn works_of(db: &Db, w: i64) -> Vec<String> {
     writer(db, w)
         .await
         .related(Writer::works)
-        .order_by(Work::id)
+        .order(Work::id)
         .select(Work::title)
         .all(db)
         .await
@@ -57,7 +57,7 @@ async fn x01(db: &Db) -> Value {
     let a = writer(db, 1).await;
     let published = a
         .related(Writer::published_works)
-        .order_by(Work::id)
+        .order(Work::id)
         .select(Work::title)
         .all(db)
         .await
@@ -65,7 +65,7 @@ async fn x01(db: &Db) -> Value {
     let writers_of_3 = work(db, 3)
         .await
         .related(Work::writers)
-        .order_by(Writer::id)
+        .order(Writer::id)
         .select(Writer::name)
         .all(db)
         .await
@@ -123,7 +123,7 @@ async fn x06(db: &Db) -> Value {
         .unwrap();
     let scoped = d
         .related(Writer::published_works)
-        .order_by(Work::id)
+        .order(Work::id)
         .select(Work::title)
         .all(db)
         .await
@@ -163,13 +163,17 @@ async fn x08(db: &Db) -> Value {
 /// X09: joins and grouping over the named table.
 async fn x09(db: &Db) -> Value {
     let with_published = Writer::query()
-        .join(Writer::published_works)
+        .joins(Writer::published_works)
         .count(db)
         .await
         .unwrap();
-    let with_any = Writer::query().join(Writer::works).count(db).await.unwrap();
+    let with_any = Writer::query()
+        .joins(Writer::works)
+        .count(db)
+        .await
+        .unwrap();
     let writers_with_works = Writer::query()
-        .join(Writer::works)
+        .joins(Writer::works)
         .distinct()
         .count(db)
         .await

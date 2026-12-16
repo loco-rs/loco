@@ -105,7 +105,7 @@ impl User {
     pub async fn stats(self, db: &Db) -> orm::Result<Stats> {
         let per_status: Vec<(PostStatus, i64)> = self
             .related(User::posts)
-            .group_by(Post::status)
+            .group(Post::status)
             .select((Post::status, count()))
             .all(db)
             .await?;

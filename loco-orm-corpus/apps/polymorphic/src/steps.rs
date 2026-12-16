@@ -74,8 +74,8 @@ fn subject_label(record: &SubjectRecord) -> String {
 async fn p02(db: &Db) -> Value {
     watch(db);
     let comments = Comment::query()
-        .with(Comment::subject)
-        .order_by(Comment::id)
+        .includes(Comment::subject)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap();
@@ -88,7 +88,7 @@ async fn p02(db: &Db) -> Value {
 
 async fn ids(cond: Cond<Comment>, db: &Db) -> Vec<i64> {
     Comment::filter(cond)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::id)
         .all(db)
         .await
@@ -115,7 +115,7 @@ async fn p04(db: &Db) -> Value {
     let a1 = Article::find(1, db).await.unwrap();
     let bodies: Vec<String> = a1
         .related(Article::comments)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::body)
         .all(db)
         .await
@@ -123,7 +123,7 @@ async fn p04(db: &Db) -> Value {
     let v1 = Video::find(1, db).await.unwrap();
     let vb: Vec<String> = v1
         .related(Video::comments)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::body)
         .all(db)
         .await
@@ -148,7 +148,7 @@ async fn p05(db: &Db) -> Value {
         Badge::query().count(db).await.unwrap(),
     );
     let left: Vec<String> = Badge::query()
-        .order_by(Badge::id)
+        .order(Badge::id)
         .select(Badge::label)
         .all(db)
         .await
@@ -165,7 +165,7 @@ async fn p06(_db: &Db) -> Value {
 
 /// P07 `delegated_type` queries.
 async fn p07(db: &Db) -> Value {
-    let entries = Entry::query().order_by(Entry::id).all(db).await.unwrap();
+    let entries = Entry::query().order(Entry::id).all(db).await.unwrap();
     let rows: Vec<Value> = entries
         .iter()
         .map(|e| {
@@ -178,7 +178,7 @@ async fn p07(db: &Db) -> Value {
         })
         .collect();
     let messages = Entry::messages()
-        .order_by(Entry::id)
+        .order(Entry::id)
         .select(Entry::id)
         .all(db)
         .await
@@ -203,7 +203,7 @@ async fn p09(db: &Db) -> Value {
     let comments = a2
         .related(Article::comments)
         .with_seeded(Comment::subject.seeded(SubjectRecord::Article(a2.clone())))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap();

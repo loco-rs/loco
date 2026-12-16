@@ -246,7 +246,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(40);
     let many = db
         .transaction(async |tx| {
-            Book::upsert_many([
+            Book::upsert_all([
                 book("111", "A", 1),
                 book("333", "B", 2),
                 book("111", "C", 3),
@@ -269,7 +269,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let _ = seen(&log, "INSERT");
     let none = db
         .transaction(async |tx| {
-            Book::upsert_many(Vec::<NewBook<(Set, Set, Set)>>::new())
+            Book::upsert_all(Vec::<NewBook<(Set, Set, Set)>>::new())
                 .on_conflict(Book::isbn)
                 .update_all_columns()
                 .run(tx)

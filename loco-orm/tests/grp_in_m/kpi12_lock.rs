@@ -1,4 +1,4 @@
-//! KPI 12 lock cells (D928): `lock.for_update`, `for_share`, `skip_locked`, `nowait` (PostgreSQL;
+//! KPI 12 lock cells (D928): `lock.lock`, `for_share`, `skip_locked`, `nowait` (PostgreSQL;
 //! SQLite answers `Unsupported`) and `lock.optimistic` (`#[lock_version]`, both dialects), over the
 //! pool, a transaction, savepoints, a pool of one connection and a current-thread runtime. A
 //! second session then holds a row, and the four forms answer as the lock rules say.
@@ -37,18 +37,18 @@ where
     for _ in 0..4 {
         Job::new().owner(owner).state("new").create(ex).await?;
     }
-    let mine = || Job::filter(Job::owner.eq(owner)).order_by(Job::id);
-    // lock.for_update / for_share, plain and with skip_locked / nowait (nothing contends). SQLite
+    let mine = || Job::filter(Job::owner.eq(owner)).order(Job::id);
+    // lock.lock / for_share, plain and with skip_locked / nowait (nothing contends). SQLite
     // has no row locks and renders none (SPEC 4.9), so the same reads answer the same rows there.
-    assert_eq!(mine().for_update().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().all(ex).await?.len(), 4);
     assert_eq!(mine().for_share().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_update().skip_locked().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_update().nowait().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().skip_locked().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().nowait().all(ex).await?.len(), 4);
     assert_eq!(mine().for_share().skip_locked().all(ex).await?.len(), 4);
     assert_eq!(mine().for_share().nowait().all(ex).await?.len(), 4);
-    let first = mine().limit(1).for_update().skip_locked().one(ex).await?;
+    let first = mine().limit(1).lock().skip_locked().one(ex).await?;
     assert_eq!(first.state, "new");
-    assert!(mine().for_update().first(ex).await?.is_some());
+    assert!(mine().lock().first(ex).await?.is_some());
     // lock.optimistic: the loser of a race on the same row is Stale, update and delete alike
     let one = mine().first(ex).await?.expect("a row");
     let other = Job::find(one.id, ex).await?;
@@ -158,24 +158,24 @@ async fn lock_contention_pg() {
         for _ in 0..4 {
             Job::new().owner(d).state("new").create(&db).await.unwrap();
         }
-        let mine = || Job::filter(Job::owner.eq(d)).order_by(Job::id);
+        let mine = || Job::filter(Job::owner.eq(d)).order(Job::id);
         let held = mine().first(&db).await.unwrap().unwrap();
         db.transaction(async |holder| -> Result<()> {
             Job::find(held.id, holder).await?;
-            mine().limit(1).for_update().one(holder).await?;
+            mine().limit(1).lock().one(holder).await?;
             // another session, on the pool
-            let nw = mine().for_update().nowait().all(&db).await;
+            let nw = mine().lock().nowait().all(&db).await;
             assert!(matches!(nw, Err(Error::LockTimeout)), "{nw:?}");
             let nw = mine().for_share().nowait().all(&db).await;
             assert!(matches!(nw, Err(Error::LockTimeout)), "{nw:?}");
-            let free = mine().for_update().skip_locked().all(&db).await?;
+            let free = mine().lock().skip_locked().all(&db).await?;
             assert_eq!(free.len(), 3);
             assert!(free.iter().all(|j| j.id != held.id));
             // two claimers: each takes one row, never the same
             db.transaction(async |a| -> Result<()> {
-                let x = mine().limit(1).for_update().skip_locked().one(a).await?;
+                let x = mine().limit(1).lock().skip_locked().one(a).await?;
                 db.transaction(async |b| -> Result<()> {
-                    let y = mine().limit(1).for_update().skip_locked().one(b).await?;
+                    let y = mine().limit(1).lock().skip_locked().one(b).await?;
                     assert_ne!(x.id, y.id);
                     assert_ne!(y.id, held.id);
                     Ok(())
@@ -188,9 +188,6 @@ async fn lock_contention_pg() {
         .await
         .unwrap();
         // released: everything is lockable again
-        assert_eq!(
-            mine().for_update().nowait().all(&db).await.unwrap().len(),
-            4
-        );
+        assert_eq!(mine().lock().nowait().all(&db).await.unwrap().len(), 4);
     }
 }

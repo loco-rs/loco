@@ -318,7 +318,7 @@ async fn nested_attributes__test_should_update_existing_records_with_non_standar
         .unwrap();
     let names: Vec<_> = owner
         .related(PetOwner::pets)
-        .order_by(OwnedPet::pet_id)
+        .order(OwnedPet::pet_id)
         .all(&tx)
         .await
         .unwrap()

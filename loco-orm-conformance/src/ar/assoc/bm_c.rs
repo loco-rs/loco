@@ -1,7 +1,7 @@
 //! Unit BM (D255) models, batch c: `serialization_test.rb`, `json_serialization_test.rb`.
 //!
 //! A model does not derive `Serialize` itself (SPEC §2); the app adds it, and a loaded wrapper
-//! (`.with(..)`) then serializes as the model's fields plus one key per loaded relation.
+//! (`.includes(..)`) then serializes as the model's fields plus one key per loaded relation.
 #![allow(unused_imports, missing_docs)]
 use loco_orm::prelude::*;
 

@@ -107,7 +107,7 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 69 | [Forcing, clearing and locking a changed column](writes.md#69-forcing-clearing-and-locking-a-changed-column) | writes |
 | 70 | [Autosave graphs: collections, stored children, unsaved parents (A5, D164)](associations-loading.md#70-autosave-graphs-collections-stored-children-unsaved-parents-a5-d164) | associations-loading |
 | 71 | [Counter updates: `update_counters`, `increment_counter`, `reset_counters`](writes.md#71-counter-updates-updatecounters-incrementcounter-resetcounters) | writes |
-| 72 | [`annotate` and `create_many`](writes.md#72-annotate-and-createmany) | writes |
+| 72 | [`annotate` and `create_all`](writes.md#72-annotate-and-createmany) | writes |
 | 73 | [Finding several rows by key: `find_many` (Q4, D169)](querying.md#73-finding-several-rows-by-key-findmany-q4-d169) | querying |
 | 74 | [`belongs_to` with `dependent`, and preloads over many keys (E3, D170)](associations-loading.md#74-belongsto-with-dependent-and-preloads-over-many-keys-e3-d170) | associations-loading |
 | 75 | [Relation state: `size`, `many`, `load` (R2, D171)](querying.md#75-relation-state-size-many-load-r2-d171) | querying |
@@ -427,7 +427,7 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 584 | [`frozen_encryption` as a context property (XB, D2139)](encryption.md#584-frozen_encryption-as-a-context-property-xb-d2139) | encryption |
 | 585 | [`strict_loading = false`, the mode predicates and the violation message (XI, D2807)](associations-loading.md#585-strict_loading--false-the-mode-predicates-and-the-violation-message-xi-d2807) | associations-loading |
 | 586 | [Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)](models-and-types.md#586-asking-a-model-about-its-family-sti_name-base_class_name-xb-d2141) | models-and-types |
-| 587 | [`references` and `eager_loading?`: a `with(..)` that the query names becomes a join (XC, D2222)](associations-loading.md#587-references-and-eager_loading-a-with-that-the-query-names-becomes-a-join-xc-d2222) | associations-loading |
+| 587 | [`references` and `eager_loading?`: a `includes(..)` that the query names becomes a join (XC, D2222)](associations-loading.md#587-references-and-eager_loading-a-with-that-the-query-names-becomes-a-join-xc-d2222) | associations-loading |
 | 588 | [Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)](associations-loading.md#588-raw-sql-text-in-order-joins-and-from-xc-d2216-d2218-d2220-d2221) | associations-loading |
 | 589 | [`unprepared_statement`: one scope without prepared statements (XB, D2146)](connections-and-schema.md#589-unprepared_statement-one-scope-without-prepared-statements-xb-d2146) | connections-and-schema |
 | 590 | [A held connection verifies itself before a statement it cannot retry (XB, D2151)](connections-and-schema.md#590-a-held-connection-verifies-itself-before-a-statement-it-cannot-retry-xb-d2151) | connections-and-schema |

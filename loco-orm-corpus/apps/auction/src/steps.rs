@@ -41,8 +41,8 @@ fn ids(v: &[Auction]) -> Vec<i64> {
 async fn a01(db: &Db) -> Value {
     let v = Auction::filter(Auction::status.eq("open".to_string()))
         .filter(Auction::ends_at.gt(now()))
-        .order_by(Auction::ends_at)
-        .order_by(Auction::id)
+        .order(Auction::ends_at)
+        .order(Auction::id)
         .all(db)
         .await
         .unwrap();
@@ -53,7 +53,7 @@ async fn a01(db: &Db) -> Value {
 async fn a02(db: &Db) -> Value {
     let v = Auction::filter(Auction::status.eq("open".to_string()))
         .filter(Auction::ends_at.le(now()))
-        .order_by(Auction::id)
+        .order(Auction::id)
         .all(db)
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn a03(db: &Db) -> Value {
         .transaction(async |tx| -> loco_orm::Result<Vec<Value>> {
             let due = Auction::filter(Auction::status.eq("open".to_string()))
                 .filter(Auction::ends_at.le(now()))
-                .order_by(Auction::id)
+                .order(Auction::id)
                 .all(tx)
                 .await?;
             let mut out = Vec::new();
@@ -142,7 +142,7 @@ async fn place_optimistic(
 async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_orm::Result<Placed> {
     db.transaction(async |tx| -> loco_orm::Result<Placed> {
         let a = Auction::filter(Auction::id.eq(Id::new(auction)))
-            .for_update()
+            .lock()
             .one(tx)
             .await?;
         if a.status != "open" || a.ends_at <= now() {
@@ -217,8 +217,8 @@ async fn a05(db: &Db) -> Value {
 /// A06 watchers: through listing, add and remove a watcher, the counter cache follows.
 async fn a06(db: &Db) -> Value {
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
-        .with(Auction::watchers.order_by(User::id))
-        .one(db)
+        .includes(Auction::watchers.order(User::id))
+        .sole(db)
         .await
         .unwrap();
     let before = (
@@ -239,8 +239,8 @@ async fn a06(db: &Db) -> Value {
         .await
         .unwrap();
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
-        .with(Auction::watchers.order_by(User::id))
-        .one(db)
+        .includes(Auction::watchers.order(User::id))
+        .sole(db)
         .await
         .unwrap();
     json!({"before": before, "after_add": mid, "after_remove": (a.watchers().iter().map(|u| *u.id.get()).collect::<Vec<_>>(), a.watchers_count)})
@@ -272,7 +272,7 @@ async fn a08(db: &Db) -> Value {
     let mut out = Vec::new();
     for id in 1..=4 {
         let top = Bid::filter(Bid::auction_id.eq(Id::new(id)))
-            .order_by(Bid::amount_cents.desc())
+            .order(Bid::amount_cents.desc())
             .first(db)
             .await
             .unwrap();
@@ -300,7 +300,7 @@ async fn a09(db: &Db) -> Value {
 /// A10 destroy bid: counter cache decrements with the delete.
 async fn a10(db: &Db) -> Value {
     let b = Bid::filter(Bid::auction_id.eq(Id::new(11)))
-        .order_by(Bid::id)
+        .order(Bid::id)
         .first(db)
         .await
         .unwrap()
@@ -357,7 +357,7 @@ async fn settle(db: &Db, auction: i64, results: &[&'static str], top: i64) -> Va
         .await
         .unwrap();
     let max = Bid::filter(Bid::auction_id.eq(Id::new(auction)))
-        .order_by(Bid::amount_cents.desc())
+        .order(Bid::amount_cents.desc())
         .first(db)
         .await
         .unwrap()

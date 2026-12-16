@@ -238,7 +238,7 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
     let tx = cx.tx().await;
     EAccount::query().all_rows().delete_all(&tx).await.unwrap();
     let firm = WDependentFirm::query()
-        .order_by(WDependentFirm::id)
+        .order(WDependentFirm::id)
         .first(&tx)
         .await
         .unwrap()
@@ -795,7 +795,7 @@ async fn associations__has_one_associations__test_finding_with_interpolated_cond
     let superior = firm
         .related(Company::clients)
         .filter(loco_orm_conformance::ar::assoc::Client::rating.gt(firm.rating.unwrap_or(0)))
-        .order_by(loco_orm_conformance::ar::assoc::Client::id)
+        .order(loco_orm_conformance::ar::assoc::Client::id)
         .first(&tx)
         .await
         .unwrap();
@@ -846,7 +846,7 @@ async fn associations__has_one_associations__test_reload_association() {
     let tx = cx.tx().await;
     let odegy = Company::query()
         .filter(Company::id.eq(Id::new(ODEGY)))
-        .with(Company::account)
+        .includes(Company::account)
         .first(&tx)
         .await
         .unwrap()
@@ -876,7 +876,7 @@ async fn associations__has_one_associations__test_reset_association() {
     let tx = cx.tx().await;
     let odegy = Company::query()
         .filter(Company::id.eq(Id::new(ODEGY)))
-        .with(Company::account)
+        .includes(Company::account)
         .first(&tx)
         .await
         .unwrap()
@@ -1007,7 +1007,7 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
     check("L62", &sql.statements.len());
     let loaded = Company::query()
         .filter(Company::id.eq(Id::new(ANOTHER_FIRM)))
-        .with(Company::account)
+        .includes(Company::account)
         .first(&tx)
         .await
         .unwrap()
@@ -1020,7 +1020,7 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
     );
     let firms = Company::query()
         .filter(Company::type_.eq("Firm"))
-        .with(Company::account)
+        .includes(Company::account)
         .all(&tx)
         .await
         .unwrap();

@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::i1::*;
 
 async fn shared(db: &Db) -> Result<()> {
-    let parent = Human::query().with(Human::polymorphic_face).first(db).await?.unwrap();
+    let parent = Human::query().includes(Human::polymorphic_face).first(db).await?.unwrap();
     parent.polymorphic_face().unwrap().description = None;
     Ok(())
 }

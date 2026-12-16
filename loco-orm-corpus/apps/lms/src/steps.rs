@@ -44,7 +44,7 @@ fn mid(n: i64) -> Id<Module> {
 
 async fn slugs(db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
     Course::filter(Course::id.in_list(ids))
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::slug)
         .all(db)
         .await
@@ -53,11 +53,11 @@ async fn slugs(db: &Db, ids: Vec<Id<Course>>) -> Vec<String> {
 
 /// L01 catalogue: every course with its prerequisite slug, module count and total points.
 async fn l01(db: &Db) -> Value {
-    let courses = Course::query().order_by(Course::id).all(db).await.unwrap();
+    let courses = Course::query().order(Course::id).all(db).await.unwrap();
     let agg: Vec<(Id<Course>, i64, Option<i64>)> = Module::query()
-        .group_by(Module::course_id)
+        .group(Module::course_id)
         .select((Module::course_id, count(), sum(Module::max_points)))
-        .order_by(Module::course_id)
+        .order(Module::course_id)
         .all(db)
         .await
         .unwrap();
@@ -106,7 +106,7 @@ async fn l02(db: &Db) -> Value {
 async fn progress_of(db: &Db, enrollment: i64) -> Value {
     let rows: Vec<(Id<Module>, i32, i32)> =
         Progress::filter(Progress::enrollment_id.eq(eid(enrollment)))
-            .order_by(Progress::module_id)
+            .order(Progress::module_id)
             .select((Progress::module_id, Progress::points, Progress::attempts))
             .all(db)
             .await
@@ -197,21 +197,17 @@ async fn l06(db: &Db) -> Value {
             .await
             .unwrap();
     }
-    let all = Attempt::query()
-        .order_by(Attempt::id)
-        .all(db)
-        .await
-        .unwrap();
+    let all = Attempt::query().order(Attempt::id).all(db).await.unwrap();
     type Row = (Id<Enrollment>, Id<Module>, i64, Option<i32>);
     let best: Vec<Row> = Attempt::query()
-        .group_by((Attempt::enrollment_id, Attempt::module_id))
+        .group((Attempt::enrollment_id, Attempt::module_id))
         .select((
             Attempt::enrollment_id,
             Attempt::module_id,
             count(),
             max(Attempt::score),
         ))
-        .order_by((Attempt::enrollment_id, Attempt::module_id))
+        .order((Attempt::enrollment_id, Attempt::module_id))
         .all(db)
         .await
         .unwrap();
@@ -225,17 +221,17 @@ async fn l06(db: &Db) -> Value {
 async fn l07(db: &Db) -> Value {
     let in_course = Progress::enrollment_id
         .in_query(Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id));
-    let by_total = || Window::new().order_by(sum(Progress::points).desc());
+    let by_total = || Window::new().order(sum(Progress::points).desc());
     type Row = (Id<Enrollment>, Option<i64>, i64, i64);
     let rows: Vec<Row> = Progress::filter(in_course)
-        .group_by(Progress::enrollment_id)
+        .group(Progress::enrollment_id)
         .select((
             Progress::enrollment_id,
             sum(Progress::points),
             rank().over(by_total()),
             dense_rank().over(by_total()),
         ))
-        .order_by((sum(Progress::points).desc(), Progress::enrollment_id))
+        .order((sum(Progress::points).desc(), Progress::enrollment_id))
         .all(db)
         .await
         .unwrap();
@@ -253,10 +249,10 @@ async fn l08(db: &Db) -> Value {
             row_number().over(
                 Window::new()
                     .partition_by(Progress::module_id)
-                    .order_by((Progress::points.desc(), Progress::enrollment_id)),
+                    .order((Progress::points.desc(), Progress::enrollment_id)),
             ),
         ))
-        .order_by((
+        .order((
             Progress::module_id,
             Progress::points.desc(),
             Progress::enrollment_id,
@@ -275,13 +271,13 @@ async fn l08(db: &Db) -> Value {
 async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
     db.transaction(async |tx| {
         let e = Enrollment::filter(Enrollment::id.eq(eid(enrollment)))
-            .one(tx)
+            .sole(tx)
             .await?;
         if e.status == "completed" {
             return Ok(json!({"result": "already"}));
         }
         let modules = Module::filter(Module::course_id.eq(e.course_id))
-            .order_by(Module::id)
+            .order(Module::id)
             .all(tx)
             .await?;
         let done: Vec<(Id<Module>, i32)> = Progress::filter(Progress::enrollment_id.eq(e.id))
@@ -325,7 +321,7 @@ async fn l09(db: &Db) -> Value {
         out.push(complete(db, e).await.unwrap());
     }
     let certs: Vec<(Id<Enrollment>, String)> = Certificate::query()
-        .order_by(Certificate::id)
+        .order(Certificate::id)
         .select((Certificate::enrollment_id, Certificate::code))
         .all(db)
         .await
@@ -338,7 +334,7 @@ async fn l10(db: &Db) -> Value {
     let attempt: Result<()> = db
         .transaction(async |tx| {
             let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
-                .one(tx)
+                .sole(tx)
                 .await?;
             e.change()
                 .status("completed")
@@ -355,7 +351,7 @@ async fn l10(db: &Db) -> Value {
         })
         .await;
     let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let n = Certificate::query().count(db).await.unwrap();
@@ -388,7 +384,7 @@ async fn chain(db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Cour
     Course::query()
         .with_cte(&line)
         .filter(Course::id.in_query(Lineage::query().select(Lineage::id)))
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::id)
         .all(db)
         .await
@@ -425,7 +421,10 @@ async fn l12(db: &Db) -> Value {
 
 /// L13 prerequisite_cycle: a cycle in the data ends the distinct walk; a plain walk would not.
 async fn l13(db: &Db) -> Value {
-    let c1 = Course::filter(Course::id.eq(cid(1))).one(db).await.unwrap();
+    let c1 = Course::filter(Course::id.eq(cid(1)))
+        .sole(db)
+        .await
+        .unwrap();
     c1.change()
         .prerequisite_id(Some(cid(3)))
         .update(db)
@@ -439,14 +438,14 @@ async fn l13(db: &Db) -> Value {
 async fn l14(db: &Db) -> Value {
     type Row = (Id<Course>, i64, i64, i64);
     let rows: Vec<Row> = Enrollment::query()
-        .group_by(Enrollment::course_id)
+        .group(Enrollment::course_id)
         .select((
             Enrollment::course_id,
             count(),
             count().filter(Enrollment::status.eq("completed")),
             count().filter(Enrollment::status.eq("active")),
         ))
-        .order_by(Enrollment::course_id)
+        .order(Enrollment::course_id)
         .all(db)
         .await
         .unwrap();

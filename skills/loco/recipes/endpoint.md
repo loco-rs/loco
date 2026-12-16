@@ -268,7 +268,7 @@ async fn list(
     Query(p): Query<PaginationQuery>,
 ) -> Result<Response> {
     let page = Post::query()
-        .order_by(Post::id.desc())
+        .order(Post::id.desc())
         .paginate(p.page, p.page_size, &ctx.db)
         .await?;
     format::json(Pager::from(page.map(|post| PostResponse::from(&post))))
@@ -517,7 +517,7 @@ the `Display` text for a 4xx and is left out for a 5xx, so a database message
 never reaches the client (it is logged). Override `description()` to change
 that.
 
-With the `macros` feature on `loco-rs` (generated apps turn it on), derive it
+The derive macros are always available in `loco-rs`; derive it
 instead:
 
 ```rust

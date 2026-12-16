@@ -95,14 +95,14 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     let ids = |v: Vec<Car>| v.into_iter().map(|c| c.id).collect::<Vec<_>>();
     assert_eq!(
         ids(Car::filter(Car::tags.contains(tags(&["ev", "city"])))
-            .order_by(Car::id)
+            .order(Car::id)
             .all(&db)
             .await?),
         vec![a.id]
     );
     assert_eq!(
         ids(Car::filter(Car::tags.overlaps(tags(&["tow", "x"])))
-            .order_by(Car::id)
+            .order(Car::id)
             .all(&db)
             .await?),
         vec![b.id]
@@ -110,7 +110,7 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     assert_eq!(
         ids(
             Car::filter(Car::band.contains_value(CustomRange::<Km>(45.0)))
-                .order_by(Car::id)
+                .order(Car::id)
                 .all(&db)
                 .await?
         ),
@@ -119,7 +119,7 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     assert_eq!(
         ids(
             Car::filter(Car::band.contains_value(CustomRange::<Km>(50.0)))
-                .order_by(Car::id)
+                .order(Car::id)
                 .all(&db)
                 .await?
         ),
@@ -127,7 +127,7 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     );
     let lowers: Vec<Option<CustomRange<Km>>> = Car::query()
         .select(Car::band.lower_bound())
-        .order_by(Car::id)
+        .order(Car::id)
         .all(&db)
         .await?;
     assert_eq!(

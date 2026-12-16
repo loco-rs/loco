@@ -183,11 +183,7 @@ async fn c06(db: &Db) -> Value {
         }
     }
     tokio::join!(task(db), task(db));
-    let rows = Setting::query()
-        .order_by(Setting::name)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Setting::query().order(Setting::name).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|s| json!([s.name, s.hits]))

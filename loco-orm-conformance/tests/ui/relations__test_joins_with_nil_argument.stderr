@@ -1,8 +1,8 @@
 error[E0277]: `Option<_>` is not a relation
   --> tests/ui/relations__test_joins_with_nil_argument.rs:24:27
    |
-24 |     let _ = Post::query().join(None);
-   |                           ^^^^ not a relation constant
+24 |     let _ = Post::query().joins(None);
+   |                           ^^^^^ not a relation constant
    |
    = help: the trait `Relation` is not implemented for `Option<_>`
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)

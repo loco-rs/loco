@@ -255,7 +255,7 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
 }
 
 /// [`insert`] for an `INSERT` the caller is done with: the row values move into the statement
-/// instead of being cloned (a 1000-row `insert_many` clones no text), and the buffers are sized
+/// instead of being cloned (a 1000-row `insert_all` clones no text), and the buffers are sized
 /// for the rows up front. An insert with `ON CONFLICT`, expression `RETURNING` or no columns
 /// takes the general path.
 pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {

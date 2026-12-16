@@ -90,7 +90,7 @@ fn pieces(m: &PgMultirange<Timestamp>) -> Value {
 async fn f01(db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
     let rows: Vec<Row> = Vehicle::filter(Vehicle::status.eq("active"))
-        .group_by(Vehicle::category)
+        .group(Vehicle::category)
         .select((
             Vehicle::category,
             count(),
@@ -98,7 +98,7 @@ async fn f01(db: &Db) -> Value {
             min(Vehicle::daily_cents),
             max(Vehicle::daily_cents),
         ))
-        .order_by(Vehicle::category)
+        .order(Vehicle::category)
         .all(db)
         .await
         .unwrap();
@@ -112,7 +112,7 @@ async fn f01(db: &Db) -> Value {
 async fn f02(db: &Db) -> Value {
     async fn pick(db: &Db, c: Cond<Vehicle>) -> Result<Vec<i64>, loco_orm::Error> {
         let v: Vec<Id<Vehicle>> = Vehicle::filter(c)
-            .order_by(Vehicle::id)
+            .order(Vehicle::id)
             .select(Vehicle::id)
             .all(db)
             .await?;
@@ -197,13 +197,13 @@ async fn f03(db: &Db) -> Value {
 async fn f04(db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> =
         Reservation::filter(Reservation::status.ne("cancelled"))
-            .group_by(Reservation::customer_id)
+            .group(Reservation::customer_id)
             .select((
                 Reservation::customer_id,
                 count(),
                 sum(Reservation::total_cents),
             ))
-            .order_by(Reservation::customer_id)
+            .order(Reservation::customer_id)
             .all(db)
             .await
             .unwrap();
@@ -241,7 +241,7 @@ async fn f05(db: &Db) -> Value {
             .unwrap();
     }
     let rows: Vec<VehicleWindows> = VehicleWindows::query()
-        .order_by(VehicleWindows::vehicle_id)
+        .order(VehicleWindows::vehicle_id)
         .all(db)
         .await
         .unwrap();
@@ -259,7 +259,7 @@ async fn f06(db: &Db) -> Value {
     }
     async fn pick(db: &Db, c: Cond<VehicleWindows>) -> Vec<i64> {
         let v: Vec<Id<Vehicle>> = VehicleWindows::filter(c)
-            .order_by(VehicleWindows::vehicle_id)
+            .order(VehicleWindows::vehicle_id)
             .select(VehicleWindows::vehicle_id)
             .all(db)
             .await
@@ -302,7 +302,7 @@ async fn f07(db: &Db) -> Value {
             VehicleWindows::open.lower_bound(),
             VehicleWindows::open.upper_bound(),
         ))
-        .order_by(VehicleWindows::vehicle_id)
+        .order(VehicleWindows::vehicle_id)
         .all(db)
         .await
         .unwrap();
@@ -360,7 +360,7 @@ async fn f08(db: &Db) -> Value {
             Booking::period.lower_bound(),
             Booking::period.upper_bound(),
         ))
-        .order_by((Booking::vehicle_id, Booking::period.lower_bound()))
+        .order((Booking::vehicle_id, Booking::period.lower_bound()))
         .all(db)
         .await
         .unwrap();
@@ -378,7 +378,7 @@ async fn f09(db: &Db) -> Value {
     }
     async fn pick(db: &Db, c: Cond<Booking>) -> Vec<(i64, i64)> {
         let v: Vec<(Id<Vehicle>, Id<Customer>)> = Booking::filter(c)
-            .order_by((Booking::vehicle_id, Booking::customer_id))
+            .order((Booking::vehicle_id, Booking::customer_id))
             .select((Booking::vehicle_id, Booking::customer_id))
             .all(db)
             .await
@@ -389,7 +389,7 @@ async fn f09(db: &Db) -> Value {
     }
     let stay = || span("2026-05-04T00:00:00Z", "2026-05-13T00:00:00Z");
     let busy: Vec<Id<Vehicle>> = Booking::filter(Booking::period.overlaps(stay()))
-        .order_by(Booking::vehicle_id)
+        .order(Booking::vehicle_id)
         .select(Booking::vehicle_id)
         .distinct()
         .all(db)
@@ -397,7 +397,7 @@ async fn f09(db: &Db) -> Value {
         .unwrap();
     let open: Vec<Id<Vehicle>> =
         VehicleWindows::filter(VehicleWindows::open.contains_range(stay()))
-            .order_by(VehicleWindows::vehicle_id)
+            .order(VehicleWindows::vehicle_id)
             .select(VehicleWindows::vehicle_id)
             .all(db)
             .await
@@ -488,7 +488,7 @@ async fn f10(db: &Db) -> Value {
             .unwrap();
     }
     let rows: Vec<VehicleProfile> = VehicleProfile::query()
-        .order_by(VehicleProfile::vehicle_id)
+        .order(VehicleProfile::vehicle_id)
         .all(db)
         .await
         .unwrap();
@@ -514,7 +514,7 @@ async fn f11(db: &Db) -> Value {
     }
     async fn pick(db: &Db, c: Cond<VehicleProfile>) -> Vec<i64> {
         let v: Vec<Id<Vehicle>> = VehicleProfile::filter(c)
-            .order_by(VehicleProfile::vehicle_id)
+            .order(VehicleProfile::vehicle_id)
             .select(VehicleProfile::vehicle_id)
             .all(db)
             .await
@@ -537,9 +537,9 @@ async fn f11(db: &Db) -> Value {
 /// F12 final tallies.
 async fn f12(db: &Db) -> Value {
     let by_status: Vec<(String, i64)> = Reservation::query()
-        .group_by(Reservation::status)
+        .group(Reservation::status)
         .select((Reservation::status, count()))
-        .order_by(Reservation::status)
+        .order(Reservation::status)
         .all(db)
         .await
         .unwrap();

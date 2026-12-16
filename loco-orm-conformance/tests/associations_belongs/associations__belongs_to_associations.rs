@@ -254,7 +254,7 @@ async fn associations__belongs_to_associations__test_association_assignment_stic
     let tx = cx.tx().await;
     let post = Post::query().first(&tx).await.unwrap().unwrap();
     let authors = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(2)
         .all(&tx)
         .await
@@ -340,7 +340,7 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(2)
         .all(&tx)
         .await
@@ -492,7 +492,7 @@ async fn associations__belongs_to_associations__test_eager_loading_with_primary_
         .unwrap();
     let citibank = PkClient::query()
         .filter(PkClient::name.eq("Citibank"))
-        .with(PkClient::firm_with_primary_key)
+        .includes(PkClient::firm_with_primary_key)
         .first(&tx)
         .await
         .unwrap()
@@ -518,7 +518,7 @@ async fn associations__belongs_to_associations__test_eager_loading_with_primary_
         .unwrap();
     let citibank = PkClient::query()
         .filter(PkClient::name.eq("Citibank"))
-        .with(PkClient::firm_with_primary_key_symbols)
+        .includes(PkClient::firm_with_primary_key_symbols)
         .first(&tx)
         .await
         .unwrap()
@@ -573,8 +573,8 @@ async fn associations__belongs_to_associations__test_with_polymorphic_and_condit
         .unwrap();
     let load = || {
         AgSponsor::query()
-            .with(AgSponsor::sponsorable)
-            .with(AgSponsor::sponsorable_with_conditions)
+            .includes(AgSponsor::sponsorable)
+            .includes(AgSponsor::sponsorable_with_conditions)
             .filter(AgSponsor::id.eq(sponsor.id))
             .first(&tx)
     };
@@ -1216,7 +1216,7 @@ mod tracking {
         let tx = cx.tx().await;
         let node = Node::query()
             .filter(Node::id.eq(Id::new(CHILD_ONE_OF_A)))
-            .one(&tx)
+            .sole(&tx)
             .await
             .unwrap();
         let change = node.clone().change();
@@ -1251,7 +1251,7 @@ mod tracking {
         let tx = cx.tx().await;
         let node = Node::query()
             .filter(Node::id.eq(Id::new(CHILD_ONE_OF_A)))
-            .one(&tx)
+            .sole(&tx)
             .await
             .unwrap();
         check(
@@ -1281,7 +1281,7 @@ mod tracking {
         let tx = cx.tx().await;
         let node = Node::query()
             .filter(Node::id.eq(Id::new(GRANDPARENT)))
-            .one(&tx)
+            .sole(&tx)
             .await
             .unwrap();
         check("L1738", &node.parent_id);
@@ -1403,7 +1403,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
         .unwrap()
         .unwrap();
     let comment = AhStrComment::query()
-        .order_by(AhStrComment::id)
+        .order(AhStrComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1421,8 +1421,8 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
     check("L1100", &david.id.get());
     check("L1101", &raw.author_id);
     let loaded = AhStrComment::query()
-        .with(AhStrComment::author)
-        .order_by(AhStrComment::id)
+        .includes(AhStrComment::author)
+        .order(AhStrComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1431,8 +1431,8 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
     check("L1104", &groucho.id.get());
     check("L1105", &raw.resource_id);
     let loaded = AhStrComment::query()
-        .with(AhStrComment::resource)
-        .order_by(AhStrComment::id)
+        .includes(AhStrComment::resource)
+        .order(AhStrComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1699,7 +1699,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sid = Id::<AgSponsorMf>::new(258_575_788);
     let load = || {
         AgSponsorMf::query()
-            .with(AgSponsorMf::sponsorable)
+            .includes(AgSponsorMf::sponsorable)
             .filter(AgSponsorMf::id.eq(sid))
             .first(&tx)
     };
@@ -1731,7 +1731,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     let sid = Id::<AgSponsorMf>::new(258_575_788);
     let load = || {
         AgSponsorMf::query()
-            .with(AgSponsorMf::sponsorable)
+            .includes(AgSponsorMf::sponsorable)
             .filter(AgSponsorMf::id.eq(sid))
             .first(&tx)
     };
@@ -1851,7 +1851,7 @@ async fn associations__belongs_to_associations__test_default_scope_on_relations_
     reset_scope_counter();
     check("L256", &scope_counter());
     let comment = XiCntComment::query()
-        .order_by(XiCntComment::id)
+        .order(XiCntComment::id)
         .first(&tx)
         .await
         .unwrap()

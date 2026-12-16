@@ -612,7 +612,7 @@ async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstr
         .unwrap();
     let topics = TextAbstractSubTopic::query()
         .filter(TextAbstractSubTopic::content.eq(AsText(Json(foo))))
-        .order_by(TextAbstractSubTopic::id.asc())
+        .order(TextAbstractSubTopic::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -646,7 +646,7 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null() {
         .unwrap();
     let topics = BinaryArrayHashTopic::query()
         .filter(BinaryArrayHashTopic::content.is_null())
-        .order_by(BinaryArrayHashTopic::id.asc())
+        .order(BinaryArrayHashTopic::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -696,7 +696,7 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
         .unwrap();
     let topics = HashTopic::query()
         .filter(HashTopic::content.is_null())
-        .order_by(HashTopic::id.asc())
+        .order(HashTopic::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -924,7 +924,7 @@ async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() 
                 .unwrap();
             let topics = $topic::query()
                 .filter($topic::content.is_null())
-                .order_by($topic::id.asc())
+                .order($topic::id.asc())
                 .all(&tx)
                 .await
                 .unwrap();

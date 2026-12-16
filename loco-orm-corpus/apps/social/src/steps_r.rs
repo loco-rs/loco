@@ -85,13 +85,13 @@ async fn home_page(db: &Db, v: i64, limit: u64, cursor: Cursor) -> (Vec<Value>, 
     let mut rows = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(v)))
         .filter(TimelineEntry::post_id.in_query(visible))
         .filter(after)
-        .with(
+        .includes(
             TimelineEntry::post
-                .with(Post::author)
-                .with(Post::repost_of.with(Post::author))
-                .with(Post::quote_of.with(Post::author)),
+                .includes(Post::author)
+                .includes(Post::repost_of.includes(Post::author))
+                .includes(Post::quote_of.includes(Post::author)),
         )
-        .order_by((
+        .order((
             TimelineEntry::created_at.desc(),
             TimelineEntry::post_id.desc(),
         ))
@@ -243,7 +243,7 @@ pub async fn s04(db: &Db) -> Value {
     loop {
         let rows = TimelineEntry::filter(TimelineEntry::user_id.eq(uid(VIEWER)))
             .filter(TimelineEntry::post_id.in_query(visible.clone()))
-            .order_by((
+            .order((
                 TimelineEntry::created_at.desc(),
                 TimelineEntry::post_id.desc(),
             ))
@@ -273,8 +273,8 @@ pub async fn s05(db: &Db) -> Value {
             & not_muted(v, now)
             & vis_full(v),
     )
-    .with(Post::author)
-    .order_by((Post::created_at.desc(), Post::id.desc()))
+    .includes(Post::author)
+    .order((Post::created_at.desc(), Post::id.desc()))
     .limit(20)
     .all(db)
     .await
@@ -285,8 +285,8 @@ pub async fn s05(db: &Db) -> Value {
 /// 06 followers_page.
 pub async fn s06(db: &Db) -> Value {
     let page = Follow::filter(Follow::followee_id.eq(uid(1)) & Follow::status.eq(accepted()))
-        .with(Follow::follower)
-        .order_by((Follow::accepted_at.desc(), Follow::id.desc()))
+        .includes(Follow::follower)
+        .order((Follow::accepted_at.desc(), Follow::id.desc()))
         .paginate(1, 20, db)
         .await
         .unwrap();
@@ -321,8 +321,8 @@ pub async fn s07(db: &Db) -> Value {
                     & Back::col(Follow::followee_id).eq(Follow::follower_id),
             )
             .filter(Back::col(Follow::status).eq(accepted()))
-            .join(Follow::followee)
-            .order_by(User::id)
+            .joins(Follow::followee)
+            .order(User::id)
             .select(User::username)
             .all(db)
             .await
@@ -346,9 +346,9 @@ pub async fn s08(db: &Db) -> Value {
                     & User::id.not_in_query(blocked)
                     & User::id.not_in_query(blocking),
             )
-            .group_by(User::id)
+            .group(User::id)
             .select((User::username, count()))
-            .order_by((count().desc(), User::id.asc()))
+            .order((count().desc(), User::id.asc()))
             .limit(10)
             .all(db)
             .await
@@ -393,8 +393,8 @@ fn thread_build(rows: &[ThreadRow], id: i64, depth: i64, count: &mut i64, maxd: 
 async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
     let in_thread = Post::id.eq(pid(root)) | Post::root_id.eq(pid(root));
     let posts = Post::filter(in_thread)
-        .with(Post::author)
-        .order_by((Post::created_at.asc(), Post::id.asc()))
+        .includes(Post::author)
+        .order((Post::created_at.asc(), Post::id.asc()))
         .all(db)
         .await
         .unwrap();
@@ -453,7 +453,7 @@ pub async fn s09(db: &Db) -> Value {
 
 pub async fn s10(db: &Db) -> Value {
     let rows = Like::filter(Like::post_id.in_list([pid(1), pid(2), pid(6)]))
-        .with(Like::user)
+        .includes(Like::user)
         .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
         .all(db)
         .await
@@ -478,8 +478,8 @@ pub async fn s10(db: &Db) -> Value {
 pub async fn s11(db: &Db) -> Value {
     let name = "#RUST".trim_start_matches('#').to_ascii_lowercase();
     let posts = Post::filter(Post::hashtags.any(Hashtag::name.eq(name)) & vis_full(7))
-        .with(Post::author)
-        .order_by((Post::created_at.desc(), Post::id.desc()))
+        .includes(Post::author)
+        .order((Post::created_at.desc(), Post::id.desc()))
         .limit(20)
         .all(db)
         .await
@@ -499,12 +499,12 @@ pub async fn s12(db: &Db) -> Value {
     let now = db.now();
     let from = now - chrono::Duration::days(1);
     let rows: Vec<(String, i64)> = PostHashtag::query()
-        .join(PostHashtag::post)
-        .join(PostHashtag::hashtag)
+        .joins(PostHashtag::post)
+        .joins(PostHashtag::hashtag)
         .filter(Post::deleted_at.is_null() & Post::created_at.ge(from) & Post::created_at.lt(now))
-        .group_by(Hashtag::id)
+        .group(Hashtag::id)
         .select((Hashtag::name, count()))
-        .order_by((count().desc(), Hashtag::name.asc()))
+        .order((count().desc(), Hashtag::name.asc()))
         .limit(10)
         .all(db)
         .await
@@ -524,7 +524,7 @@ pub async fn s13(db: &Db) -> Value {
         Notification::read_at.is_null()
             & Notification::recipient_id.in_list([uid(1), uid(2), uid(3)]),
     )
-    .group_by(Notification::recipient_id)
+    .group(Notification::recipient_id)
     .select((Notification::recipient_id, count()))
     .all(db)
     .await
@@ -549,8 +549,8 @@ pub async fn s14(db: &Db) -> Value {
     let rows = Notification::filter(
         Notification::recipient_id.eq(uid(1)) & Notification::actor_id.not_in_query(muted),
     )
-    .with(Notification::actor)
-    .order_by((Notification::created_at.desc(), Notification::id.desc()))
+    .includes(Notification::actor)
+    .order((Notification::created_at.desc(), Notification::id.desc()))
     .limit(20)
     .all(db)
     .await
@@ -589,7 +589,7 @@ pub async fn s16(db: &Db) -> Value {
         let rows: Vec<String> = User::filter(
             lower(User::username).starts_with(prefix.to_lowercase()) & User::suspended_at.is_null(),
         )
-        .order_by((lower(User::username).asc(), User::id.asc()))
+        .order((lower(User::username).asc(), User::id.asc()))
         .select(User::username)
         .all(db)
         .await
@@ -653,17 +653,17 @@ pub async fn s18(db: &Db) -> Value {
                 & Post::created_at.ge(from)
                 & Post::created_at.lt(now),
         )
-        .join(Post::author)
+        .joins(Post::author)
         .filter(User::private.eq(false) & User::suspended_at.is_null())
         .select((
             Post::id,
             Post::likes_count,
-            dense_rank().over(Window::new().order_by(Post::likes_count.desc())),
+            dense_rank().over(Window::new().order(Post::likes_count.desc())),
         )),
     );
     let rows = ranked
         .filter(LikeRank::rnk.le(3))
-        .order_by((LikeRank::rnk.asc(), LikeRank::id.asc()))
+        .order((LikeRank::rnk.asc(), LikeRank::id.asc()))
         .all(db)
         .await
         .unwrap();
@@ -699,10 +699,10 @@ pub async fn s19(db: &Db) -> Value {
 pub async fn s20(db: &Db) -> Value {
     let rows: Vec<(String, i64)> =
         Post::filter((Post::id.eq(pid(1)) | Post::root_id.eq(pid(1))) & Post::deleted_at.is_null())
-            .join(Post::author)
-            .group_by(User::id)
+            .joins(Post::author)
+            .group(User::id)
             .select((User::username, count()))
-            .order_by((count().desc(), User::id.asc()))
+            .order((count().desc(), User::id.asc()))
             .all(db)
             .await
             .unwrap();

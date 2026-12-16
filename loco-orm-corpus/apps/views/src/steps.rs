@@ -36,7 +36,7 @@ fn label(e: &Error) -> String {
 /// V01 the published view, in its second definition (price > 0). Order: total by id.
 async fn v01(db: &Db) -> Value {
     let rows = PublishedBook::query()
-        .order_by(PublishedBook::id)
+        .order(PublishedBook::id)
         .all(db)
         .await
         .unwrap();
@@ -49,7 +49,7 @@ async fn v01(db: &Db) -> Value {
 /// V02 a grouped view with a join inside. Order: total by author id.
 async fn v02(db: &Db) -> Value {
     let rows = AuthorStat::query()
-        .order_by(AuthorStat::author_id)
+        .order(AuthorStat::author_id)
         .all(db)
         .await
         .unwrap();
@@ -76,14 +76,14 @@ async fn v03(db: &Db) -> Value {
 /// V04 filter, order, limit and pages over a view. Order: total.
 async fn v04(db: &Db) -> Value {
     let top = BookSale::filter(BookSale::copies.gt(0))
-        .order_by(BookSale::copies.desc())
-        .order_by(BookSale::book_id)
+        .order(BookSale::copies.desc())
+        .order(BookSale::book_id)
         .limit(3)
         .all(db)
         .await
         .unwrap();
     let page = BookSale::query()
-        .order_by(BookSale::book_id)
+        .order(BookSale::book_id)
         .paginate(2, 2, db)
         .await
         .unwrap();
@@ -131,8 +131,8 @@ async fn v06(db: &Db) -> Value {
         .await
         .unwrap();
     let per_copies: Vec<(i64, i64)> = BookSale::query()
-        .group_by(BookSale::copies)
-        .order_by(BookSale::copies)
+        .group(BookSale::copies)
+        .order(BookSale::copies)
         .select((BookSale::copies, count()))
         .all(db)
         .await
@@ -148,21 +148,21 @@ async fn v06(db: &Db) -> Value {
 /// V07 an association from a table to a view (has_many) and from a view to a table (belongs_to).
 async fn v07(db: &Db) -> Value {
     let authors = Author::query()
-        .with(Author::published_books)
-        .order_by(Author::id)
+        .includes(Author::published_books)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
     let sales = BookSale::query()
-        .with(BookSale::book)
-        .order_by(BookSale::book_id)
+        .includes(BookSale::book)
+        .order(BookSale::book_id)
         .limit(3)
         .all(db)
         .await
         .unwrap();
     let published = PublishedBook::query()
-        .with(PublishedBook::author)
-        .order_by(PublishedBook::id)
+        .includes(PublishedBook::author)
+        .order(PublishedBook::id)
         .all(db)
         .await
         .unwrap();
@@ -175,19 +175,19 @@ async fn v07(db: &Db) -> Value {
 async fn v08(db: &Db) -> Value {
     let with_published: Vec<Id<Author>> =
         Author::filter(Author::published_books.any(PublishedBook::price_cents.ge(2000)))
-            .order_by(Author::id)
+            .order(Author::id)
             .ids(db)
             .await
             .unwrap();
     let without: Vec<Id<Author>> = Author::filter(Author::published_books.missing())
-        .order_by(Author::id)
+        .order(Author::id)
         .ids(db)
         .await
         .unwrap();
     let joined: Vec<(String, i64)> = Author::query()
-        .join(Author::published_books)
-        .group_by(Author::name)
-        .order_by(Author::name)
+        .joins(Author::published_books)
+        .group(Author::name)
+        .order(Author::name)
         .select((Author::name, count()))
         .all(db)
         .await
@@ -252,8 +252,8 @@ async fn v11(db: &Db) -> Value {
         .unwrap();
     let fresh = total(db).await;
     let top = BookRevenue::query()
-        .order_by(BookRevenue::revenue.desc())
-        .order_by(BookRevenue::book_id)
+        .order(BookRevenue::revenue.desc())
+        .order(BookRevenue::book_id)
         .first(db)
         .await
         .unwrap()

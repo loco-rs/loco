@@ -36,8 +36,8 @@ fn seed_stamp() -> Timestamp {
 /// per topic, `[photo id, comments]` per photo.
 async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
     let value = step.await;
-    let topics = Topic::query().order_by(Topic::id).all(db).await.unwrap();
-    let photos = Photo::query().order_by(Photo::id).all(db).await.unwrap();
+    let topics = Topic::query().order(Topic::id).all(db).await.unwrap();
+    let photos = Photo::query().order(Photo::id).all(db).await.unwrap();
     json!({"result": value,
            "topics": topics.iter().map(|t| json!([*t.id.get(), t.replies_count, t.notes_total, t.comments_count,
                                                   t.updated_at != seed_stamp()])).collect::<Vec<_>>(),

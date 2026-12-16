@@ -1,4 +1,4 @@
-// eager_test.rb:663 `assert_no_queries { author_comments.first.post.title }` after `includes(:comments_with_include)`. The nested `post` accessor exists only when the include carries `.with(Comment::post)`; without it the read does not compile.
+// eager_test.rb:663 `assert_no_queries { author_comments.first.post.title }` after `includes(:comments_with_include)`. The nested `post` accessor exists only when the include carries `.includes(Comment::post)`; without it the read does not compile.
 
 use loco_orm::prelude::*;
 
@@ -24,7 +24,7 @@ pub struct Author {
 }
 
 async fn probe(db: &Db) -> Result<()> {
-    let a = Author::query().with(Author::posts).first(db).await?.unwrap();
+    let a = Author::query().includes(Author::posts).first(db).await?.unwrap();
     let c = a.posts().first().unwrap();
     let _ = c.comments().first().unwrap().post();
     Ok(())

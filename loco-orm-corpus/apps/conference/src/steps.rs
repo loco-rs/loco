@@ -45,7 +45,7 @@ async fn c01(db: &Db) -> Value {
     let ruby = Conference::find(2, db).await.unwrap();
     let talks: Vec<i64> = rust
         .related(Conference::talks)
-        .order_by(Talk::id)
+        .order(Talk::id)
         .select(Talk::id)
         .all(db)
         .await
@@ -60,7 +60,7 @@ async fn c01(db: &Db) -> Value {
         .unwrap();
     let speakers: Vec<String> = rust
         .related(Conference::speakers)
-        .order_by(Speaker::id)
+        .order(Speaker::id)
         .select(Speaker::name)
         .all(db)
         .await
@@ -68,7 +68,7 @@ async fn c01(db: &Db) -> Value {
     let distinct_speakers: Vec<String> = rust
         .related(Conference::speakers)
         .distinct()
-        .order_by(Speaker::name)
+        .order(Speaker::name)
         .select(Speaker::name)
         .all(db)
         .await
@@ -82,7 +82,7 @@ async fn c01(db: &Db) -> Value {
     let web = Track::find(2, db).await.unwrap();
     let web_speakers: Vec<String> = web
         .related(Track::speakers)
-        .order_by(Speaker::id)
+        .order(Speaker::id)
         .select(Speaker::name)
         .all(db)
         .await
@@ -90,7 +90,7 @@ async fn c01(db: &Db) -> Value {
     let bo = Speaker::find(2, db).await.unwrap();
     let bo_talks: Vec<String> = bo
         .related(Speaker::talks)
-        .order_by(Talk::id)
+        .order(Talk::id)
         .select(Talk::title)
         .all(db)
         .await
@@ -98,7 +98,7 @@ async fn c01(db: &Db) -> Value {
     let ruby_speakers: Vec<String> = ruby
         .related(Conference::speakers)
         .distinct()
-        .order_by(Speaker::name)
+        .order(Speaker::name)
         .select(Speaker::name)
         .all(db)
         .await
@@ -112,8 +112,8 @@ async fn c02(db: &Db) -> Value {
     // Rails `Conference.preload(:tracks).where(id: Track.where(level: 1).select(:conference_id))`: whole collections.
     let whole = Conference::query()
         .filter(Conference::tracks.any(Track::level.eq(1)))
-        .order_by(Conference::id)
-        .with(Conference::tracks)
+        .order(Conference::id)
+        .includes(Conference::tracks)
         .all(db)
         .await
         .unwrap();
@@ -127,10 +127,10 @@ async fn c02(db: &Db) -> Value {
         .collect();
     // Rails `Conference.eager_load(:tracks).where(tracks: { level: 1 })`: the collection holds only the matches.
     let cut = Conference::query()
-        .join(Conference::tracks)
+        .joins(Conference::tracks)
         .filter(Track::level.eq(1))
-        .order_by(Conference::id)
-        .with(Conference::tracks.filter(Track::level.eq(1)))
+        .order(Conference::id)
+        .includes(Conference::tracks.filter(Track::level.eq(1)))
         .all(db)
         .await
         .unwrap();
@@ -143,8 +143,8 @@ async fn c02(db: &Db) -> Value {
         .collect();
     // Rails `Conference.preload(tracks: { talks: :speakers })`.
     let nested = Conference::query()
-        .order_by(Conference::id)
-        .with(Conference::tracks.with(Track::talks.with(Talk::speakers)))
+        .order(Conference::id)
+        .includes(Conference::tracks.includes(Track::talks.includes(Talk::speakers)))
         .all(db)
         .await
         .unwrap();
@@ -164,8 +164,8 @@ async fn c02(db: &Db) -> Value {
     }
     // Rails `Talk.preload(:speakers)`: the has_many through loaded for every talk at once.
     let talks = Talk::query()
-        .order_by(Talk::id)
-        .with(Talk::speakers)
+        .order(Talk::id)
+        .includes(Talk::speakers)
         .all(db)
         .await
         .unwrap();
@@ -187,45 +187,45 @@ async fn c03(db: &Db) -> Value {
     let and = ids(
         Talk::filter(Talk::kind_is("talk"))
             .merge(Talk::filter(Talk::at_least(50)))
-            .order_by(Talk::id),
+            .order(Talk::id),
         db,
     )
     .await;
     let replaced = ids(
         Talk::filter(Talk::kind_is("talk"))
             .merge(Talk::filter(Talk::kind_is("workshop")))
-            .order_by(Talk::id),
+            .order(Talk::id),
         db,
     )
     .await;
     let rewhere = ids(
         Talk::filter(Talk::kind_is("talk"))
             .rewhere(Talk::kind_is("keynote"))
-            .order_by(Talk::id),
+            .order(Talk::id),
         db,
     )
     .await;
     let ordered = ids(
         Talk::query()
-            .order_by(Talk::minutes)
-            .merge(Talk::query().order_by(Talk::id.desc()))
+            .order(Talk::minutes)
+            .merge(Talk::query().order(Talk::id.desc()))
             .limit(5),
         db,
     )
     .await;
     let limited = ids(
         Talk::query()
-            .order_by(Talk::id)
+            .order(Talk::id)
             .limit(7)
             .merge(Talk::query().limit(2)),
         db,
     )
     .await;
     let joined: Vec<i64> = Talk::query()
-        .join(Talk::track)
+        .joins(Talk::track)
         .merge_joined(Track::filter(Track::level.eq(1)))
         .filter(Talk::at_least(45))
-        .order_by(Talk::id)
+        .order(Talk::id)
         .select(Talk::id)
         .all(db)
         .await
@@ -237,7 +237,7 @@ async fn c03(db: &Db) -> Value {
         Talk::filter(Talk::in_track(1))
             .merge(Talk::filter(Talk::under(100)))
             .merge(Talk::filter(Talk::in_track(3)))
-            .order_by(Talk::id),
+            .order(Talk::id),
         db,
     )
     .await;
@@ -248,7 +248,7 @@ async fn c03(db: &Db) -> Value {
 /// conference.04 or / and / not.
 async fn c04(db: &Db) -> Value {
     async fn ids(q: Query<Talk>, db: &Db) -> Vec<i64> {
-        q.order_by(Talk::id)
+        q.order(Talk::id)
             .select(Talk::id)
             .all(db)
             .await
@@ -297,7 +297,7 @@ async fn c04(db: &Db) -> Value {
     let speakers: Vec<String> = Speaker::filter(
         (Speaker::country.eq("US") | Speaker::country.eq("SE")) & !Speaker::name.eq("Bo"),
     )
-    .order_by(Speaker::id)
+    .order(Speaker::id)
     .select(Speaker::name)
     .all(db)
     .await
@@ -310,56 +310,56 @@ async fn c04(db: &Db) -> Value {
 /// conference.05 calculations over joins and through relations.
 async fn c05(db: &Db) -> Value {
     let minutes: Vec<(String, Option<i64>)> = Conference::query()
-        .join(Conference::talks)
-        .order_by(Conference::name)
-        .group_by(Conference::name)
+        .joins(Conference::talks)
+        .order(Conference::name)
+        .group(Conference::name)
         .select((Conference::name, sum(Talk::minutes)))
         .all(db)
         .await
         .unwrap();
     let per_track: Vec<(String, i64)> = Track::query()
-        .left_join(Track::talks)
-        .order_by(Track::id)
-        .group_by((Track::id, Track::name))
+        .left_joins(Track::talks)
+        .order(Track::id)
+        .group((Track::id, Track::name))
         .select((Track::name, count_of(Talk::id)))
         .all(db)
         .await
         .unwrap();
     let busy: Vec<(String, Option<i64>)> = Track::query()
-        .join(Track::talks)
-        .order_by(Track::id)
-        .group_by((Track::id, Track::name))
+        .joins(Track::talks)
+        .order(Track::id)
+        .group((Track::id, Track::name))
         .having(sum(Talk::minutes).gt(100))
         .select((Track::name, sum(Talk::minutes)))
         .all(db)
         .await
         .unwrap();
     let distinct_speakers: Vec<(String, i64)> = Conference::query()
-        .join(Conference::speakers)
-        .order_by(Conference::name)
-        .group_by(Conference::name)
+        .joins(Conference::speakers)
+        .order(Conference::name)
+        .group(Conference::name)
         .select((Conference::name, count_distinct(Speaker::id)))
         .all(db)
         .await
         .unwrap();
     let lead_appearances: Vec<(String, i64)> = Speaker::query()
-        .join(Speaker::talks)
-        .join(Talk::appearances)
+        .joins(Speaker::talks)
+        .joins(Talk::appearances)
         .filter(Appearance::role.eq("lead"))
-        .order_by(Speaker::name)
-        .group_by(Speaker::name)
+        .order(Speaker::name)
+        .group(Speaker::name)
         .select((Speaker::name, count()))
         .all(db)
         .await
         .unwrap();
     let longest: Option<i32> = Speaker::filter(Speaker::name.eq("Bo"))
-        .join(Speaker::talks)
+        .joins(Speaker::talks)
         .maximum(Talk::minutes, db)
         .await
         .unwrap();
     let scores: Vec<(Id<Talk>, i64, Option<i64>)> = Rating::query()
-        .order_by(Rating::talk_id)
-        .group_by(Rating::talk_id)
+        .order(Rating::talk_id)
+        .group(Rating::talk_id)
         .select((Rating::talk_id, count(), sum(Rating::score)))
         .all(db)
         .await
@@ -369,7 +369,7 @@ async fn c05(db: &Db) -> Value {
         .map(|(t, n, s)| (t.into_inner(), n, s))
         .collect();
     let paid: Option<i64> = Conference::filter(Conference::name.eq("RustConf"))
-        .join(Conference::registrations)
+        .joins(Conference::registrations)
         .sum(Registration::paid, db)
         .await
         .unwrap();
@@ -392,7 +392,7 @@ async fn c06(db: &Db) -> Value {
     let names = |q: Vec<String>| q;
     let after_push = names(
         talk.related(Talk::speakers)
-            .order_by(Speaker::id)
+            .order(Speaker::id)
             .select(Speaker::name)
             .all(db)
             .await
@@ -402,21 +402,21 @@ async fn c06(db: &Db) -> Value {
     talk.assoc(Talk::speakers).delete(&cy, db).await.unwrap();
     let after_delete = talk
         .related(Talk::speakers)
-        .order_by(Speaker::id)
+        .order(Speaker::id)
         .select(Speaker::name)
         .all(db)
         .await
         .unwrap();
     let keep: Vec<Speaker> =
         Speaker::filter(Speaker::id.in_list([Id::<Speaker>::new(1), Id::new(7)]))
-            .order_by(Speaker::id)
+            .order(Speaker::id)
             .all(db)
             .await
             .unwrap();
     talk.assoc(Talk::speakers).replace(&keep, db).await.unwrap();
     let after_replace = talk
         .related(Talk::speakers)
-        .order_by(Speaker::id)
+        .order(Speaker::id)
         .select(Speaker::name)
         .all(db)
         .await
@@ -432,7 +432,7 @@ async fn c07(db: &Db) -> Value {
     let names = |v: Vec<String>| v;
     let no_talks = names(
         Speaker::filter(Speaker::talks.missing())
-            .order_by(Speaker::id)
+            .order(Speaker::id)
             .select(Speaker::name)
             .all(db)
             .await
@@ -444,13 +444,13 @@ async fn c07(db: &Db) -> Value {
         .await
         .unwrap();
     let empty_tracks: Vec<String> = Track::filter(Track::talks.missing())
-        .order_by(Track::id)
+        .order(Track::id)
         .select(Track::name)
         .all(db)
         .await
         .unwrap();
     let unrated: Vec<i64> = Talk::filter(Talk::ratings.missing())
-        .order_by(Talk::id)
+        .order(Talk::id)
         .select(Talk::id)
         .all(db)
         .await
@@ -459,16 +459,16 @@ async fn c07(db: &Db) -> Value {
         .map(Id::into_inner)
         .collect();
     let leads: Vec<String> = Speaker::filter(Speaker::appearances.any(Appearance::role.eq("lead")))
-        .order_by(Speaker::id)
+        .order(Speaker::id)
         .select(Speaker::name)
         .all(db)
         .await
         .unwrap();
     let left: Vec<(String, Option<String>)> = Track::query()
-        .left_join(Track::talks)
+        .left_joins(Track::talks)
         .filter(Track::level.eq(2))
-        .order_by(Track::id)
-        .order_by(Talk::id)
+        .order(Track::id)
+        .order(Talk::id)
         .select((Track::name, Talk::title))
         .all(db)
         .await
@@ -476,19 +476,19 @@ async fn c07(db: &Db) -> Value {
     // `missing()` over a `through` chain is Rails' `where.missing`: a LEFT JOIN along the whole chain, so a
     // conference with ANY talk-less track is reported (D1046). 2-hop here, 3-hop and 4-hop below.
     let conf_no_talks: Vec<String> = Conference::filter(Conference::talks.missing())
-        .order_by(Conference::name)
+        .order(Conference::name)
         .select(Conference::name)
         .all(db)
         .await
         .unwrap();
     let track_no_speakers: Vec<String> = Track::filter(Track::speakers.missing())
-        .order_by(Track::name)
+        .order(Track::name)
         .select(Track::name)
         .all(db)
         .await
         .unwrap();
     let conf_no_speakers: Vec<String> = Conference::filter(Conference::speakers.missing())
-        .order_by(Conference::name)
+        .order(Conference::name)
         .select(Conference::name)
         .all(db)
         .await
@@ -509,7 +509,7 @@ async fn c08(db: &Db) -> Value {
         Talk::id
             .in_query(Appearance::filter(Appearance::role.eq("lead")).select(Appearance::talk_id)),
     )
-    .order_by(Talk::id)
+    .order(Talk::id)
     .select(Talk::id)
     .all(db)
     .await
@@ -532,7 +532,7 @@ async fn c08(db: &Db) -> Value {
     let big_spenders: Vec<String> = Attendee::filter(Attendee::id.in_query(
         Registration::filter(Registration::paid.ge(300)).select(Registration::attendee_id),
     ))
-    .order_by(Attendee::id)
+    .order(Attendee::id)
     .select(Attendee::name)
     .all(db)
     .await
@@ -552,7 +552,7 @@ async fn c08(db: &Db) -> Value {
                 .select(Registration::attendee_id),
         ),
     )
-    .order_by(Attendee::id)
+    .order(Attendee::id)
     .select(Attendee::name)
     .all(db)
     .await
@@ -564,8 +564,8 @@ async fn c08(db: &Db) -> Value {
 /// conference.09 through attendees, ordering and limits on a joined table, distinct pluck.
 async fn c09(db: &Db) -> Value {
     let by_ticket: Vec<(String, i64)> = Registration::query()
-        .order_by(Registration::ticket)
-        .group_by(Registration::ticket)
+        .order(Registration::ticket)
+        .group(Registration::ticket)
         .select((Registration::ticket, count()))
         .all(db)
         .await
@@ -573,25 +573,25 @@ async fn c09(db: &Db) -> Value {
     let rust = Conference::find(1, db).await.unwrap();
     let attendees: Vec<String> = rust
         .related(Conference::attendees)
-        .order_by(Attendee::name)
+        .order(Attendee::name)
         .select(Attendee::name)
         .all(db)
         .await
         .unwrap();
     let top: Vec<String> = Talk::query()
-        .join(Talk::track)
-        .order_by(Track::level.desc())
-        .order_by(Talk::id)
+        .joins(Talk::track)
+        .order(Track::level.desc())
+        .order(Talk::id)
         .limit(3)
         .select(Talk::title)
         .all(db)
         .await
         .unwrap();
     let page: Vec<String> = Talk::query()
-        .join(Talk::track)
-        .order_by(Track::level)
-        .order_by(Talk::minutes.desc())
-        .order_by(Talk::id)
+        .joins(Talk::track)
+        .order(Track::level)
+        .order(Talk::minutes.desc())
+        .order(Talk::id)
         .limit(3)
         .offset(2)
         .select(Talk::title)
@@ -599,25 +599,25 @@ async fn c09(db: &Db) -> Value {
         .await
         .unwrap();
     let countries: Vec<String> = Conference::query()
-        .join(Conference::speakers)
+        .joins(Conference::speakers)
         .select(Speaker::country)
         .distinct()
-        .order_by(Speaker::country)
+        .order(Speaker::country)
         .all(db)
         .await
         .unwrap();
     let us_in_both: Vec<(String, i64)> = Attendee::query()
-        .join(Attendee::registrations)
+        .joins(Attendee::registrations)
         .filter(Attendee::country.eq("US"))
-        .order_by(Attendee::name)
-        .group_by(Attendee::name)
+        .order(Attendee::name)
+        .group(Attendee::name)
         .having(count().gt(1))
         .select((Attendee::name, count()))
         .all(db)
         .await
         .unwrap();
     let conf_names: Vec<String> = Conference::query()
-        .join(Conference::attendees)
+        .joins(Conference::attendees)
         .filter(Attendee::country.eq("EG"))
         .select(Conference::name)
         .all(db)

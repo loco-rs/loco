@@ -69,7 +69,7 @@ fn messages(e: &Error) -> Vec<String> {
 
 async fn orphans(db: &Db) -> Vec<String> {
     Note::filter(Note::estate_id.is_null())
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
@@ -144,7 +144,7 @@ async fn e07(db: &Db) -> Value {
         "result": r,
         "log": take_history(),
         "leases": Lease::query().count(db).await.unwrap(),
-        "parcels": Parcel::filter(Parcel::estate_id.eq(Id::<Estate>::new(2))).order_by(Parcel::id).select(Parcel::label).all(db).await.unwrap(),
+        "parcels": Parcel::filter(Parcel::estate_id.eq(Id::<Estate>::new(2))).order(Parcel::id).select(Parcel::label).all(db).await.unwrap(),
     })
 }
 
@@ -160,7 +160,7 @@ async fn e08(db: &Db) -> Value {
     let e = e.unwrap();
     let parcels: Vec<(String, i32)> = e
         .related(Estate::parcels)
-        .order_by(Parcel::label)
+        .order(Parcel::label)
         .select((Parcel::label, Parcel::acres))
         .all(db)
         .await
@@ -177,14 +177,14 @@ async fn e09(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     let p1 = e
         .related(Estate::parcels)
-        .order_by(Parcel::id)
+        .order(Parcel::id)
         .first(db)
         .await
         .unwrap()
         .unwrap();
     let l = e
         .related(Estate::liens)
-        .order_by(Lien::id)
+        .order(Lien::id)
         .first(db)
         .await
         .unwrap()
@@ -207,7 +207,7 @@ async fn e10(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     let p1 = e
         .related(Estate::parcels)
-        .order_by(Parcel::id.desc())
+        .order(Parcel::id.desc())
         .first(db)
         .await
         .unwrap()
@@ -219,7 +219,7 @@ async fn e10(db: &Db) -> Value {
         .is_ok();
     json!({
         "saved": saved,
-        "left": Parcel::filter(Parcel::estate_id.eq(Id::<Estate>::new(2))).order_by(Parcel::id).select(Parcel::label).all(db).await.unwrap(),
+        "left": Parcel::filter(Parcel::estate_id.eq(Id::<Estate>::new(2))).order(Parcel::id).select(Parcel::label).all(db).await.unwrap(),
         "log": take_history(),
     })
 }
@@ -352,7 +352,7 @@ async fn e17(db: &Db) -> Value {
 async fn e18(db: &Db) -> Value {
     json!({
         "counts": counts(db).await,
-        "estates": Estate::query().order_by(Estate::id).select(Estate::name).all(db).await.unwrap(),
-        "deeds": Deed::query().order_by(Deed::id).select(Deed::title).all(db).await.unwrap(),
+        "estates": Estate::query().order(Estate::id).select(Estate::name).all(db).await.unwrap(),
+        "deeds": Deed::query().order(Deed::id).select(Deed::title).all(db).await.unwrap(),
     })
 }

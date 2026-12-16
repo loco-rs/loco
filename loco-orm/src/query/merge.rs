@@ -253,7 +253,7 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
         ast.optimizer_hint(hint);
     }
     for cte in other.ctes {
-        // Rails `merge` keeps both `with` values and leaves a repeated name to the database; the
+        // Rails `merge` keeps both `includes` values and leaves a repeated name to the database; the
         // same definition twice is one (D247).
         if !ast.ctes.contains(&cte) {
             ast.ctes.push(cte);
@@ -388,7 +388,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Merge a query over another model whose table this query already has in scope (a
-    /// join): `Comment::query().join(Comment::post).merge_joined(Post::filter(..))`. The
+    /// join): `Comment::query().joins(Comment::post).merge_joined(Post::filter(..))`. The
     /// other query's conditions, order and joins are added; its loaded relations are not.
     pub fn merge_joined<N, S2, L2, I>(mut self, other: Query<N, S2, L2>) -> Self
     where
@@ -399,8 +399,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// [`merge_joined`](Self::merge_joined) that keeps the other query's loads, nested under
-    /// the relation that joins it: `Comment::query().join(Comment::post)
-    /// .merge_joined_loading(Comment::post, Post::query().with(Post::readers))` loads
+    /// the relation that joins it: `Comment::query().joins(Comment::post)
+    /// .merge_joined_loading(Comment::post, Post::query().includes(Post::readers))` loads
     /// `comment.post.readers` (Rails: `Comment.joins(:post).merge(Post.preload(:readers))`).
     pub fn merge_joined_loading<R, S2, L2, I>(
         mut self,

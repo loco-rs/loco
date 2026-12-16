@@ -9,10 +9,10 @@
 use loco_orm::prelude::*;
 
 #[model(table = "companies")]
-#[has_many(clients: CClient, foreign_key = firm_id, scope = |q| q.filter(CClient::type_.eq("Client")).order_by(CClient::id))]
-#[has_many(clients_of_firm: CClient, foreign_key = client_of, scope = |q| q.filter(CClient::type_.eq("Client")).order_by(CClient::id))]
-#[has_many(dependent_clients_of_firm: CClient, foreign_key = client_of, dependent = delete, scope = |q| q.filter(CClient::type_.eq("Client")).order_by(CClient::id))]
-#[has_many(nullifying_clients_of_firm: CClient, foreign_key = client_of, dependent = nullify, scope = |q| q.filter(CClient::type_.eq("Client")).order_by(CClient::id))]
+#[has_many(clients: CClient, foreign_key = firm_id, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
+#[has_many(clients_of_firm: CClient, foreign_key = client_of, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
+#[has_many(dependent_clients_of_firm: CClient, foreign_key = client_of, dependent = delete, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
+#[has_many(nullifying_clients_of_firm: CClient, foreign_key = client_of, dependent = nullify, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
 pub struct CFirm {
     pub id: Id<CFirm>,
     #[column(name = "type")]
