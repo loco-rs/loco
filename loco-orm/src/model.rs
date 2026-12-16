@@ -1106,6 +1106,93 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { Query::<Self>::new().last(db).await }
     }
 
+    /// The second row in primary-key order (Rails `Post.second`).
+    fn second<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().second(db).await }
+    }
+
+    /// The third row in primary-key order (Rails `Post.third`).
+    fn third<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().third(db).await }
+    }
+
+    /// The fourth row in primary-key order (Rails `Post.fourth`).
+    fn fourth<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().fourth(db).await }
+    }
+
+    /// The fifth row in primary-key order (Rails `Post.fifth`).
+    fn fifth<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().fifth(db).await }
+    }
+
+    /// The row before the last in primary-key order (Rails `Post.second_to_last`).
+    fn second_to_last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().second_to_last(db).await }
+    }
+
+    /// The row two before the last in primary-key order (Rails `Post.third_to_last`).
+    fn third_to_last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
+        async move { Query::<Self>::new().third_to_last(db).await }
+    }
+
+    /// Any `n` rows, no order added (Rails `Post.take(n)`).
+    fn take_n<E: Executor>(n: u64, db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        async move { Query::<Self>::new().take_n(n, db).await }
+    }
+
+    /// Load every row and delete each through its own `delete`, hooks and `dependent:`
+    /// relations included (Rails `Post.destroy_all`); answers the deleted records. One
+    /// `DELETE` with no hooks is `Post::query().all_rows().delete_all(db)`.
+    fn destroy_all<E>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
+    where
+        Self: Record + Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { Query::<Self>::new().destroy_all(db).await }
+    }
+
+    /// [`destroy_all`](Self::destroy_all) of the rows matching a condition (Rails
+    /// `Post.destroy_by(..)`).
+    fn destroy_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
+    where
+        Self: Record + Writable,
+        C: IntoCond<Self, I>,
+        E: Executor + Suits<Self::Write>,
+    {
+        let query = Query::<Self>::new().filter(condition);
+        async move { query.destroy_all(db).await }
+    }
+
+    /// One `DELETE` of the rows matching a condition, no hooks (Rails `Post.delete_by(..)`).
+    fn delete_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<u64>> + Send
+    where
+        Self: Writable,
+        C: IntoCond<Self, I>,
+        E: Executor + Suits<Self::Write>,
+    {
+        let query = Query::<Self>::new().filter(condition);
+        async move { query.delete_all(db).await }
+    }
+
     /// The only row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows` for more.
     fn sole<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send {
         async move { Query::<Self>::new().sole(db).await }
@@ -2364,6 +2451,144 @@ pub trait Record: Keyed {
         Self: Writable,
     {
         Changes::for_record(self).into()
+    }
+
+    /// Rails `increment(:views, by)`: a changeset that sets the column to the record's value
+    /// plus `by` (NULL counts as 0), written by `update`, with its validation and hooks:
+    /// `post.increment(Post::views, 1)?.update(db)` is `post.increment(:views).save`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the sum does not fit the column.
+    fn increment<C>(&self, column: C, by: i64) -> Result<Self::Changes<OneRow>>
+    where
+        Self: Writable,
+        C: Column<Model = Self>,
+        C::Type: crate::expr::Integer,
+    {
+        let _ = column;
+        let bind = crate::write::counters::added::<Self>(self, C::NAME, by)?;
+        Ok(Changes::for_record(self.clone())
+            .set_named(C::NAME, bind)
+            .into())
+    }
+
+    /// Rails `decrement(:views, by)`: [`increment`](Self::increment) by `-by`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when the difference does not fit the column.
+    fn decrement<C>(&self, column: C, by: i64) -> Result<Self::Changes<OneRow>>
+    where
+        Self: Writable,
+        C: Column<Model = Self>,
+        C::Type: crate::expr::Integer,
+    {
+        let by = by.checked_neg().ok_or_else(|| {
+            Error::Configuration(format!("decrement by {by} does not fit the column"))
+        })?;
+        self.increment(column, by)
+    }
+
+    /// Rails `toggle(:published)`: a changeset that sets a boolean column to the opposite of
+    /// the record's value (NULL becomes `true`), written by `update`.
+    fn toggle<C>(&self, column: C) -> Self::Changes<OneRow>
+    where
+        Self: Writable,
+        C: Column<Model = Self, Type = bool>,
+    {
+        let _ = column;
+        let now = crate::write::tracked::read_attribute(self, C::NAME);
+        let flipped = !matches!(now, Some(crate::types::Bind::Bool(true)));
+        Changes::for_record(self.clone())
+            .set_named(C::NAME, crate::types::Bind::Bool(flipped))
+            .into()
+    }
+
+    /// Rails `increment!(:views, by)`: one `UPDATE .. SET views = COALESCE(views, 0) + by` of
+    /// this row, as `update_counters` writes it: no validation, no hooks, no `updated_at`, no
+    /// lock-version check. Answers the row as stored after the write. `Error::NotFound` when
+    /// the row is gone.
+    fn increment_or_fail<C, E>(
+        &self,
+        column: C,
+        by: i64,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: Column<Model = Self>,
+        C::Type: crate::expr::Integer,
+        E: Executor + Suits<Self::Write>,
+    {
+        let _ = column;
+        crate::write::counters::increment_row::<Self, E>(self, C::NAME, by, db)
+    }
+
+    /// Rails `decrement!(:views, by)`: [`increment_or_fail`](Self::increment_or_fail) by `-by`.
+    fn decrement_or_fail<C, E>(
+        &self,
+        column: C,
+        by: i64,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: Column<Model = Self>,
+        C::Type: crate::expr::Integer,
+        E: Executor + Suits<Self::Write>,
+    {
+        let _ = column;
+        async move {
+            let by = by.checked_neg().ok_or_else(|| {
+                Error::Configuration(format!("decrement by {by} does not fit the column"))
+            })?;
+            crate::write::counters::increment_row::<Self, E>(self, C::NAME, by, db).await
+        }
+    }
+
+    /// Rails `toggle!(:published)`: [`toggle`](Self::toggle) written at once the way
+    /// `update_attribute` writes it, hooks and `updated_at` included and validation skipped.
+    /// Answers the stored record.
+    fn toggle_or_fail<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: Column<Model = Self, Type = bool>,
+        E: Executor + Suits<Self::Write>,
+    {
+        let _ = column;
+        let now = crate::write::tracked::read_attribute(self, C::NAME);
+        let flipped = !matches!(now, Some(crate::types::Bind::Bool(true)));
+        let changes = Changes::<Self, OneRow>::for_record(self.clone())
+            .set_named(C::NAME, crate::types::Bind::Bool(flipped))
+            .skip_validation();
+        async move { changes.update(db).await }
+    }
+
+    /// Rails `lock!`: read this row again `FOR UPDATE` (`SELECT .. FOR UPDATE` on PostgreSQL;
+    /// SQLite locks the database for the write transaction instead) and answer it. Run it
+    /// inside a transaction, where the lock holds until the commit; `with_lock` on the
+    /// transaction opens one for you.
+    fn lock<E: Executor + crate::query::Lockable>(
+        &self,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
+        async move { Query::<Self>::new().lock().find(key, db).await }
+    }
+
+    /// Rails `record.with_lock { .. }`: begin a transaction, re-read this row `FOR UPDATE`
+    /// ([`lock`](Self::lock)), and run `f` with the transaction and the row it got back.
+    /// `Ok` commits, `Err` rolls back. [`Db::with_lock`](crate::exec::Db::with_lock) takes
+    /// transaction options.
+    fn with_lock<F, T, Er>(
+        &self,
+        db: &crate::exec::Db,
+        f: F,
+    ) -> impl Future<Output = std::result::Result<T, Er>>
+    where
+        F: AsyncFnOnce(&crate::exec::Transaction<'_>, Self) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        db.with_lock(self, crate::exec::TxOptions::default(), f)
     }
 
     /// Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing

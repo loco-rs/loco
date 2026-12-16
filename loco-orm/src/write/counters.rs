@@ -224,6 +224,21 @@ async fn write_unchecked<M: Writable, E>(
 where
     E: Executor,
 {
+    let Some(ast) = statement::<M>(deltas, resets, touch, now, filter)? else {
+        return Ok(0);
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?)
+        .await
+}
+
+/// The `UPDATE` of counter deltas and resets; `None` when it has nothing to write.
+fn statement<M: Writable>(
+    deltas: &[(&'static str, i64)],
+    resets: &[(&'static str, i64)],
+    touch: Option<&[&'static str]>,
+    now: Timestamp,
+    filter: Option<Node>,
+) -> Result<Option<UpdateAst>> {
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (column, by) in deltas {
         let wide = wide::<M>(column);
@@ -242,7 +257,7 @@ where
     }
     // A touch alone (`update_counters(touch: ..)`) still writes the stamps and the lock.
     if sets.is_empty() && touch.is_none() {
-        return Ok(0);
+        return Ok(None);
     }
     if let Some(lock) = M::LOCK_VERSION {
         sets.push((lock, bumped::<M>(lock, &Bind::Null(LogicalType::Integer))));
@@ -254,14 +269,68 @@ where
             }
         }
     }
-    let ast = UpdateAst {
+    Ok(Some(UpdateAst {
         table: M::TABLE,
         sets,
         filter,
         returning: Vec::new(),
+    }))
+}
+
+/// Rails `increment!(column, by)` on one record: the `update_counters` statement of its row
+/// (`col = COALESCE(col, 0) + by`, the lock version moved, no `updated_at`), returning the
+/// row as stored. `Error::NotFound` when the row is gone.
+pub(crate) async fn increment_row<M, E>(
+    record: &M,
+    column: &'static str,
+    by: i64,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    if db.__suppressed(M::TABLE) {
+        return Err(Error::Suppressed { model: M::NAME });
+    }
+    let filter = Some(super::filter_of(record, None, false));
+    let Some(mut ast) = statement::<M>(&[(column, by)], &[], None, db.now(), filter)? else {
+        return Err(Error::not_found(M::NAME));
     };
-    db.__execute(crate::render::update(&ast, db.dialect())?)
-        .await
+    ast.returning = if M::SELECT_STAR {
+        vec!["*"]
+    } else {
+        super::column_names::<M>()
+    };
+    let statement = crate::render::update(&ast, db.dialect())?
+        .labelled(M::NAME, crate::ast::StatementKind::Update);
+    let rows = db.__fetch(statement).await?;
+    if rows.is_empty() {
+        return Err(Error::not_found(M::NAME));
+    }
+    super::decode_returned::<M>(&rows)
+}
+
+/// Rails `increment(column, by)` in memory: the record's value of `column` plus `by`, NULL
+/// read as 0, as the bind of the column's width. An overflow is `Error::Configuration`.
+pub(crate) fn added<M: Model>(record: &M, column: &'static str, by: i64) -> Result<Bind> {
+    let too_big = || Error::Configuration(format!("{column} + {by} does not fit the column"));
+    let now = match super::tracked::read_attribute(record, column) {
+        Some(Bind::I16(n)) => i64::from(n),
+        Some(Bind::I32(n)) => i64::from(n),
+        Some(Bind::I64(n)) => n,
+        _ => 0,
+    };
+    let sum = now.checked_add(by).ok_or_else(too_big)?;
+    match M::COLUMNS
+        .iter()
+        .find(|c| c.name == column)
+        .map(|c| c.logical)
+    {
+        Some(LogicalType::SmallInt) => i16::try_from(sum).map(Bind::I16).map_err(|_| too_big()),
+        Some(LogicalType::BigInt) => Ok(Bind::I64(sum)),
+        _ => i32::try_from(sum).map(Bind::I32).map_err(|_| too_big()),
+    }
 }
 
 fn wide<M: Model>(column: &str) -> bool {
