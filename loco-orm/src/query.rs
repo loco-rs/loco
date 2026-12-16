@@ -187,16 +187,25 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     } else {
         crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?
     };
+    let out = fetch_statement::<M, E>(statement, db).await?;
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
+}
+
+/// Send a rendered select and decode its rows as `M`.
+pub(crate) async fn fetch_statement<M: Model, E: Executor>(
+    statement: crate::ast::Statement,
+    db: &E,
+) -> Result<Vec<M>> {
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
     db.__instantiated(M::NAME, rows.len());
-    Ok(match in_memory {
-        Some(shape) => shape.arrange(out),
-        None => out,
-    })
+    Ok(out)
 }
 
 /// The rows of [`Query::stream`], one at a time.
