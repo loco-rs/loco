@@ -1,6 +1,10 @@
 //! KPI 12 app axis (A): each corpus app's whole step set, run through `corpus_diff.py` (the
 //! Loco binary against the recorded ActiveRecord side), on SQLite and, when `ORM_PG_URL` is
 //! set, on PostgreSQL. The test passes only when the diff reports no differences.
+//!
+//! The axis builds every corpus binary into the shared target directory, so it runs only when
+//! `LOCO_ORM_KPI_APPS=1` (the KPI step at the end of a full verify); otherwise each test returns at
+//! once. One `cargo build -p loco-orm-corpus --bins` builds all the apps before the first diff.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -12,17 +16,38 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-fn build(app: &str) {
-    // Builds share one target directory: one cargo build at a time.
-    let _one = BUILD
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let built = Command::new("cargo")
-        .args(["build", "-q", "-p", "loco-orm-corpus", "--bin", app])
-        .current_dir(root())
-        .status()
-        .unwrap();
-    assert!(built.success(), "{app}: build failed");
+/// Whether the app axis runs in this process (`LOCO_ORM_KPI_APPS=1`).
+fn enabled() -> bool {
+    std::env::var("LOCO_ORM_KPI_APPS").is_ok_and(|v| v == "1")
+}
+
+/// Builds all the corpus apps with one cargo command, once per process.
+fn build() {
+    static BUILT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let ok = *BUILT.get_or_init(|| {
+        Command::new("cargo")
+            .args(["build", "-q", "-p", "loco-orm-corpus", "--bins"])
+            .current_dir(root())
+            .status()
+            .is_ok_and(|s| s.success())
+    });
+    assert!(ok, "cargo build -p loco-orm-corpus --bins failed");
+}
+
+/// Every DIFF line has `ar:   None`: the ActiveRecord side ran nothing, which is a Ruby environment
+/// problem (gems missing), not an ORM difference.
+fn ar_side_missing(text: &str) -> bool {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut diffs = 0;
+    for (i, l) in lines.iter().enumerate() {
+        if l.starts_with("DIFF ") && !l.starts_with("DIFF table ") {
+            diffs += 1;
+            if lines.get(i + 2).is_none_or(|a| a.trim() != "ar:   None") {
+                return false;
+            }
+        }
+    }
+    diffs > 0
 }
 
 fn diff(app: &str, pg: Option<&str>) {
@@ -34,17 +59,21 @@ fn diff(app: &str, pg: Option<&str>) {
     let out = cmd.current_dir(root()).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
+        !ar_side_missing(&text),
+        "{app} {pg:?}: the ActiveRecord side produced no output for any step (ar: None). This is the \
+         Ruby environment, not the ORM: install the gems with scripts/orm/bootstrap.sh.\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
         out.status.success() && text.contains(" 0 differences"),
         "{app} {pg:?}: {text}{}",
         String::from_utf8_lossy(&out.stderr)
     );
 }
 
-/// The apps share one build directory: builds run one at a time (`BUILD`). The diffs themselves are
-/// independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases per run), so up
+/// The diffs are independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases per run), so up
 /// to `KPI12_APPS_JOBS` (default 2) run at once. This test was 1277 s serial in verify 123, the
 /// longest process of V3. `KPI12_APPS_JOBS=1` restores the serial order.
-static BUILD: std::sync::Mutex<()> = std::sync::Mutex::new(());
 static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
 static FREED: std::sync::Condvar = std::sync::Condvar::new();
 
@@ -79,7 +108,10 @@ impl Drop for Slot {
 }
 
 fn app(name: &str, pg: bool) {
-    build(name);
+    if !enabled() {
+        return;
+    }
+    build();
     let _slot = Slot::take();
     diff(name, None);
     if pg && let Ok(url) = std::env::var("ORM_PG_URL") {
