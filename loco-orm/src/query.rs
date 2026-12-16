@@ -2775,7 +2775,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
 }
 
 /// Record-by-record deletes: each row is loaded and goes through its own `delete`.
-impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
+impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// Load the matching rows and delete each through its own [`delete`](Record::delete), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
     /// deleted; a row a `before_delete` hook aborts stays and is left out (Rails returns it too,
