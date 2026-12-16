@@ -354,14 +354,10 @@ async fn like_checks() {
         }
         let hits =
             |term: &str| Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')));
-        let percent = hits("50% off").order_by(Parent::id).all(&db).await.unwrap();
+        let percent = hits("50% off").order(Parent::id).all(&db).await.unwrap();
         assert_eq!(percent.len(), 1);
         assert_eq!(percent[0].name, "50% off");
-        let under = hits("snake_case")
-            .order_by(Parent::id)
-            .all(&db)
-            .await
-            .unwrap();
+        let under = hits("snake_case").order(Parent::id).all(&db).await.unwrap();
         assert_eq!(under.len(), 1);
         assert_eq!(under[0].name, "snake_case");
     }

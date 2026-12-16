@@ -80,7 +80,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let david = Author::find(1, &tx).await.unwrap();
     let subscriber = Subscriber::query()
         .filter(Subscriber::nick.eq("alterself"))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let subscribers = david.assoc(Author::subscribers);

@@ -112,8 +112,8 @@ impl<T: crate::ser::Ser> crate::ser::Ser for StarSelect<T> {
 
 fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilteredOnJoins> {
     requery(
-        q.join(DeveloperFilteredOnJoins::developers_projects)
-            .join(DevelopersProject::project)
+        q.joins(DeveloperFilteredOnJoins::developers_projects)
+            .joins(DevelopersProject::project)
             .filter(Project::name.eq("Active Controller")),
     )
 }
@@ -212,7 +212,7 @@ macro_rules! eager_developer {
             join_table = "developers_projects",
             foreign_key = "developer_id",
             association_foreign_key = "project_id",
-            scope = |q| q.order_by(EagerProject::id.asc())
+            scope = |q| q.order(EagerProject::id.asc())
         )]
         pub struct $name {
             pub id: Id<$name>,
@@ -331,8 +331,8 @@ fn references_developer(
     // `includes(:developer).order("developers.name").references(:developer)`: the reference makes
     // the include a join, so the order reads the joined table.
     requery(
-        q.left_join(CommentWithDefaultScopeReferencesAssociation::developer)
-            .order_by(ReferencedDeveloper::name.asc()),
+        q.left_joins(CommentWithDefaultScopeReferencesAssociation::developer)
+            .order(ReferencedDeveloper::name.asc()),
     )
 }
 
@@ -397,7 +397,7 @@ fn special_categorization_scope(
     // `where(type: "PostWithSpecialCategorization").joins(:categorizations).where(categorizations: { special: true })`
     requery(
         q.filter(PostWithSpecialCategorization::type_.eq("PostWithSpecialCategorization"))
-            .join(PostWithSpecialCategorization::categorizations)
+            .joins(PostWithSpecialCategorization::categorizations)
             .filter(PostCategorization::special.eq(true)),
     )
 }

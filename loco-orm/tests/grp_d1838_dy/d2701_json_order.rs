@@ -70,8 +70,8 @@ async fn keys_follow_only_then_columns_then_includes() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let owner = Owner::query()
-        .with(Owner::pets)
-        .with(Owner::toys)
+        .includes(Owner::pets)
+        .includes(Owner::toys)
         .find(Id::new(1), &db)
         .await
         .unwrap();

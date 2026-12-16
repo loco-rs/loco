@@ -38,9 +38,9 @@ pub async fn migrate(db: &Db) {
 #[model]
 #[has_many(articles: Article, foreign_key = writer_uid, primary_key = uid, inverse_of = writer)]
 #[has_one(latest: Article, foreign_key = writer_uid, primary_key = uid,
-    scope = |q: Query<Article>| q.order_by(Article::position.desc()))]
+    scope = |q: Query<Article>| q.order(Article::position.desc()))]
 #[has_one(top_published: Article, foreign_key = writer_uid, primary_key = uid,
-    scope = |q: Query<Article>| q.filter(Article::published.eq(true)).order_by(Article::position.asc()))]
+    scope = |q: Query<Article>| q.filter(Article::published.eq(true)).order(Article::position.asc()))]
 pub struct Writer {
     pub id: Id<Writer>,
     pub uid: String,

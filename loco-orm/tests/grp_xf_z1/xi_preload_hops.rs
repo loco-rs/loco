@@ -75,8 +75,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     });
 
     let posts = Post::query()
-        .order_by(Post::id)
-        .with(Post::tags)
+        .order(Post::id)
+        .includes(Post::tags)
         .all(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
@@ -89,7 +89,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names, [2, 0, 1]);
 
     let authors = Author::query()
-        .with(Author::posts.order_by(Post::id).with(Post::tags))
+        .includes(Author::posts.order(Post::id).includes(Post::tags))
         .all(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());

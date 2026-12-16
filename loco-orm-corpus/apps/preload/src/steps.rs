@@ -81,8 +81,8 @@ fn author_posts(a: &author::With<(author::posts,)>) -> Value {
 /// P01 includes with no condition on the association: a preload, one statement per association.
 async fn p01(db: &Db) -> Value {
     let rows = Author::query()
-        .order_by(Author::id)
-        .with(Author::posts)
+        .order(Author::id)
+        .includes(Author::posts)
         .all(db)
         .await
         .unwrap();
@@ -94,7 +94,7 @@ async fn p02(db: &Db) -> Value {
     let rows = Author::query()
         .eager_load(Author::posts)
         .filter(Post::published.eq(true))
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -111,7 +111,7 @@ async fn p02(db: &Db) -> Value {
 async fn p03(db: &Db) -> Value {
     let rows = Author::query()
         .eager_load(Author::posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -128,8 +128,8 @@ async fn p03(db: &Db) -> Value {
 async fn p04(db: &Db) -> Value {
     let rows = Author::query()
         .filter(Author::active.eq(true))
-        .order_by(Author::id)
-        .with(Author::posts)
+        .order(Author::id)
+        .includes(Author::posts)
         .all(db)
         .await
         .unwrap();
@@ -144,11 +144,11 @@ async fn p05(db: &Db) -> Value {
 /// P06 nested hashes: posts, their comments, the commenter.
 async fn p06(db: &Db) -> Value {
     let rows = Author::query()
-        .order_by(Author::id)
-        .with(
+        .order(Author::id)
+        .includes(
             Author::posts
-                .order_by(Post::id)
-                .with(Post::comments.order_by(Comment::id).with(Comment::author)),
+                .order(Post::id)
+                .includes(Post::comments.order(Comment::id).includes(Comment::author)),
         )
         .all(db)
         .await
@@ -174,10 +174,10 @@ async fn p06(db: &Db) -> Value {
 /// P07 several associations of one model, one of them polymorphic from the owner's side.
 async fn p07(db: &Db) -> Value {
     let rows = Author::query()
-        .order_by(Author::id)
-        .with(Author::posts)
-        .with(Author::pictures)
-        .with(Author::comments)
+        .order(Author::id)
+        .includes(Author::posts)
+        .includes(Author::pictures)
+        .includes(Author::comments)
         .all(db)
         .await
         .unwrap();
@@ -195,8 +195,8 @@ async fn p07(db: &Db) -> Value {
 /// P08 a polymorphic belongs_to: one statement per target type.
 async fn p08(db: &Db) -> Value {
     let rows = Picture::query()
-        .order_by(Picture::id)
-        .with(Picture::imageable)
+        .order(Picture::id)
+        .includes(Picture::imageable)
         .all(db)
         .await
         .unwrap();
@@ -212,8 +212,8 @@ async fn p08(db: &Db) -> Value {
 /// P09 has_many through: the join rows are read, then the targets.
 async fn p09(db: &Db) -> Value {
     let rows = Post::query()
-        .order_by(Post::id)
-        .with(Post::tags)
+        .order(Post::id)
+        .includes(Post::tags)
         .all(db)
         .await
         .unwrap();
@@ -229,8 +229,8 @@ async fn p09(db: &Db) -> Value {
 /// P10 nested through under a hash.
 async fn p10(db: &Db) -> Value {
     let rows = Author::query()
-        .order_by(Author::id)
-        .with(Author::posts.order_by(Post::id).with(Post::tags))
+        .order(Author::id)
+        .includes(Author::posts.order(Post::id).includes(Post::tags))
         .all(db)
         .await
         .unwrap();
@@ -249,14 +249,14 @@ async fn p10(db: &Db) -> Value {
 /// P11 a scoped association, and a through read from the other side.
 async fn p11(db: &Db) -> Value {
     let posts = Post::query()
-        .order_by(Post::id)
-        .with(Post::good_comments)
+        .order(Post::id)
+        .includes(Post::good_comments)
         .all(db)
         .await
         .unwrap();
     let tags = Tag::query()
-        .order_by(Tag::id)
-        .with(Tag::posts)
+        .order(Tag::id)
+        .includes(Tag::posts)
         .all(db)
         .await
         .unwrap();
@@ -269,10 +269,10 @@ async fn p11(db: &Db) -> Value {
 /// P12 includes of a polymorphic through a hash, with the owner's own associations.
 async fn p12(db: &Db) -> Value {
     let rows = Post::query()
-        .order_by(Post::id)
-        .with(Post::pictures)
-        .with(Post::category)
-        .with(Post::author)
+        .order(Post::id)
+        .includes(Post::pictures)
+        .includes(Post::category)
+        .includes(Post::author)
         .all(db)
         .await
         .unwrap();
@@ -293,10 +293,10 @@ async fn p12(db: &Db) -> Value {
 
 /// P13 Preloader over rows in hand.
 async fn p13(db: &Db) -> Value {
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     let rows = Author::query()
-        .with(Author::posts)
-        .preload(authors, db)
+        .includes(Author::posts)
+        .preload_onto(authors, db)
         .await
         .unwrap();
     json!(rows.iter().map(author_posts).collect::<Vec<_>>())
@@ -306,8 +306,8 @@ async fn p13(db: &Db) -> Value {
 async fn p14(db: &Db) -> Value {
     let authors = Author::query()
         .strict_loading()
-        .with(Author::posts.with(Post::comments))
-        .order_by(Author::id)
+        .includes(Author::posts.includes(Post::comments))
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -315,7 +315,7 @@ async fn p14(db: &Db) -> Value {
     json!({
         "posts": authors[0].posts().len(),
         "comments": p1.comments().len(),
-        "lazy_category": refusal(p1.related(Post::category).one(db).await),
+        "lazy_category": refusal(p1.related(Post::category).sole(db).await),
         "lazy_author_comments": refusal(authors[0].related(Author::comments).all(db).await),
         "marked": p1.is_strict_loading(),
     })
@@ -324,20 +324,20 @@ async fn p14(db: &Db) -> Value {
 /// P15 strict_loading by default on a model.
 async fn p15(db: &Db) -> Value {
     let sp = StrictPost::query()
-        .order_by(StrictPost::id)
+        .order(StrictPost::id)
         .first(db)
         .await
         .unwrap()
         .unwrap();
     let loaded = StrictPost::query()
-        .with(StrictPost::author)
-        .order_by(StrictPost::id)
+        .includes(StrictPost::author)
+        .order(StrictPost::id)
         .first(db)
         .await
         .unwrap()
         .unwrap();
     json!({
-        "lazy": refusal(sp.related(StrictPost::author).one(db).await),
+        "lazy": refusal(sp.related(StrictPost::author).sole(db).await),
         "preloaded": loaded.author().name,
         "lazy_has_many": refusal(sp.related(StrictPost::comments).all(db).await),
         "flag": sp.is_strict_loading(),
@@ -347,14 +347,14 @@ async fn p15(db: &Db) -> Value {
 /// P16 strict_loading on one association: the lazy read of it is refused, a preload is not.
 async fn p16(db: &Db) -> Value {
     let a = StrictAuthor::query()
-        .order_by(StrictAuthor::id)
+        .order(StrictAuthor::id)
         .first(db)
         .await
         .unwrap()
         .unwrap();
     let pre = StrictAuthor::query()
-        .with(StrictAuthor::posts)
-        .order_by(StrictAuthor::id)
+        .includes(StrictAuthor::posts)
+        .order(StrictAuthor::id)
         .first(db)
         .await
         .unwrap()

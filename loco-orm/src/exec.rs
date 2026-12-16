@@ -699,7 +699,7 @@ impl ConnectOptions {
         self
     }
 
-    /// PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
+    /// PostgreSQL: send a plain multi-row `INSERT` (`insert_all(..).run`, no `RETURNING`,
     /// no `ON CONFLICT`) of at least this many rows through `COPY FROM STDIN` (default
     /// 5000; `None` never). The stored rows, the row count and the constraint errors are
     /// the same; the statement event still reports the `INSERT`. `COPY` is refused by

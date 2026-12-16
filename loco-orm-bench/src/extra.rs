@@ -105,7 +105,7 @@ fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
                 }
                 1 => {
                     let posts = Post::query()
-                        .order_by(Post::id)
+                        .order(Post::id)
                         .limit(100)
                         .all(&db)
                         .await
@@ -281,7 +281,7 @@ impl Floor {
     }
 }
 
-/// `Post::insert_many` of [`BULK_ROWS`] rows.
+/// `Post::insert_all` of [`BULK_ROWS`] rows.
 async fn loco_bulk(db: &loco_orm::Db, batch: usize) -> Result<(), String> {
     use loco_orm::prelude::*;
     let sink = USERS as i64 + 1;
@@ -290,7 +290,7 @@ async fn loco_bulk(db: &loco_orm::Db, batch: usize) -> Result<(), String> {
             .user_id(Id::<User>::new(sink))
             .title(format!("bulk {batch}-{row}"))
     });
-    let inserted = Post::insert_many(rows)
+    let inserted = Post::insert_all(rows)
         .run(db)
         .await
         .map_err(|e| e.to_string())?;

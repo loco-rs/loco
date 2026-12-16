@@ -46,14 +46,14 @@ fn titles(rows: &[Story]) -> Vec<&str> {
 /// collation, then a forced binary order. Both end in the unique id.
 async fn d01(db: &Db) -> Value {
     let default = Story::query()
-        .order_by(Story::title)
-        .order_by(Story::id)
+        .order(Story::title)
+        .order(Story::id)
         .all(db)
         .await
         .unwrap();
     let binary = Story::query()
-        .order_by(sql::collate(Story::title, Collation::Binary).asc())
-        .order_by(Story::id)
+        .order(sql::collate(Story::title, Collation::Binary).asc())
+        .order(Story::id)
         .all(db)
         .await
         .unwrap();
@@ -65,8 +65,8 @@ async fn d01(db: &Db) -> Value {
 async fn d02(db: &Db) -> Value {
     let (rows, matched) = if pg() {
         let rows = Story::query()
-            .order_by(loco_orm::expr::lower(Story::title))
-            .order_by(Story::id)
+            .order(loco_orm::expr::lower(Story::title))
+            .order(Story::id)
             .all(db)
             .await
             .unwrap();
@@ -77,8 +77,8 @@ async fn d02(db: &Db) -> Value {
         (rows, n)
     } else {
         let rows = Story::query()
-            .order_by(sql::collate(Story::title, Collation::NoCase).asc())
-            .order_by(Story::id)
+            .order(sql::collate(Story::title, Collation::NoCase).asc())
+            .order(Story::id)
             .all(db)
             .await
             .unwrap();
@@ -128,8 +128,8 @@ async fn search(db: &Db, q: &str) -> Value {
         let rows: Vec<(i64, f64)> = Story::query()
             .filter(doc.clone().matches(query.clone()))
             .select((Story::id, doc.clone().rank(query.clone())))
-            .order_by(doc.rank(query).desc())
-            .order_by(Story::id)
+            .order(doc.rank(query).desc())
+            .order(Story::id)
             .all(db)
             .await
             .unwrap();
@@ -145,11 +145,7 @@ async fn search(db: &Db, q: &str) -> Value {
                 & (Story::title.ilike(LikePattern::new(pat.clone()).escape('\\'))
                     | Story::body.ilike(LikePattern::new(pat).escape('\\')));
         }
-        let rows = Story::filter(cond)
-            .order_by(Story::id)
-            .all(db)
-            .await
-            .unwrap();
+        let rows = Story::filter(cond).order(Story::id).all(db).await.unwrap();
         json!(rows.iter().map(|s| json!([s.id])).collect::<Vec<_>>())
     }
 }
@@ -218,15 +214,9 @@ async fn d06(db: &Db) -> Value {
         let gate = &gate;
         async move {
             db.transaction(async |tx| {
-                Desk::filter(Desk::id.eq(first))
-                    .for_update()
-                    .one(tx)
-                    .await?;
+                Desk::filter(Desk::id.eq(first)).lock().one(tx).await?;
                 gate.wait().await;
-                Desk::filter(Desk::id.eq(second))
-                    .for_update()
-                    .one(tx)
-                    .await?;
+                Desk::filter(Desk::id.eq(second)).lock().one(tx).await?;
                 Ok::<_, Error>(())
             })
             .await
@@ -287,7 +277,7 @@ async fn d08(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let rows = Byline::query().order_by(Byline::id).all(db).await.unwrap();
+    let rows = Byline::query().order(Byline::id).all(db).await.unwrap();
     let names: Vec<_> = rows.iter().map(|b| json!([b.story_id, b.name])).collect();
     let for_one = Byline::filter(Byline::story_id.eq(1))
         .count(db)
@@ -325,11 +315,7 @@ async fn d09(db: &Db) -> Value {
     let first = mv(9).await;
     // 9 is gone from public: moving again is not_found, and the archive row stays single.
     let again = mv(9).await;
-    let archived = Archived::query()
-        .order_by(Archived::id)
-        .all(db)
-        .await
-        .unwrap();
+    let archived = Archived::query().order(Archived::id).all(db).await.unwrap();
     let left = Story::query().count(db).await.unwrap();
     json!({"first": first, "again": again,
            "archive": archived.iter().map(|a| json!([a.id, a.slug, a.title, a.archived_at.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()])).collect::<Vec<_>>(),
@@ -346,8 +332,8 @@ async fn d10(db: &Db) -> Value {
         .await
         .unwrap();
     let rows: Vec<(i64, i64, Option<i64>)> = Story::query()
-        .group_by(Story::desk_id)
-        .order_by(Story::desk_id)
+        .group(Story::desk_id)
+        .order(Story::desk_id)
         .select((
             Story::desk_id,
             loco_orm::expr::count(),

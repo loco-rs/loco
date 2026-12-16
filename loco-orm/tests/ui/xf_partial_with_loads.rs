@@ -20,7 +20,7 @@ pub struct Book {
 // compile: select a typed tuple, or preload from whole records (D1947).
 #[allow(dead_code)]
 fn case() {
-    let _ = Book::query().with(Book::author).select_partial((Book::title, Book::author_id));
+    let _ = Book::query().includes(Book::author).select_partial((Book::title, Book::author_id));
 }
 
 fn main() {}

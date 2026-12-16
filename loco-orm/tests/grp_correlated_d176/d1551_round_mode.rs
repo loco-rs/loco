@@ -39,7 +39,7 @@ async fn check(db: &Db) -> Result<()> {
         for (mode, strat) in modes {
             let rows: Vec<(Decimal, Decimal)> = Amt::query()
                 .select((Amt::v, round_mode(Amt::v, digits, mode)))
-                .order_by(Amt::id)
+                .order(Amt::id)
                 .all(db)
                 .await?;
             assert_eq!(rows.len(), VALUES.len());

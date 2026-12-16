@@ -30,14 +30,14 @@ trait PostsExtension {
 
 impl PostsExtension for HasManyOf<'_, author::posts> {
     fn recent(&self, n: u64) -> Query<Post> {
-        self.query().order_by(Post::id.desc()).limit(n)
+        self.query().order(Post::id.desc()).limit(n)
     }
     fn by_status(&self, status: &str) -> Query<Post> {
         self.query().filter(Post::status.eq(status))
     }
     async fn titles<E: Executor>(&self, db: &E) -> Vec<String> {
         self.query()
-            .order_by(Post::id)
+            .order(Post::id)
             .select(Post::title)
             .all(db)
             .await
@@ -56,8 +56,8 @@ trait Counted {
 impl<L> Counted for Query<Post, Post, L> {
     async fn count_by_status<E: Executor>(self, db: &E) -> Value {
         let rows: Vec<(String, i64)> = self
-            .group_by(Post::status)
-            .order_by(Post::status)
+            .group(Post::status)
+            .order(Post::status)
             .select((Post::status, loco_orm::sql::count()))
             .all(db)
             .await
@@ -69,22 +69,18 @@ impl<L> Counted for Query<Post, Post, L> {
 }
 
 async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
-    q.order_by(Post::id)
-        .select(Post::title)
-        .all(db)
-        .await
-        .unwrap()
+    q.order(Post::id).select(Post::title).all(db).await.unwrap()
 }
 
 /// A01 extension methods per author.
 async fn a01(db: &Db) -> Value {
     let mut out = serde_json::Map::new();
-    for author in Author::query().order_by(Author::id).all(db).await.unwrap() {
+    for author in Author::query().order(Author::id).all(db).await.unwrap() {
         let posts = author.assoc(Author::posts);
         let recent = titles(posts.recent(2), db).await;
         let mut recent_ordered: Vec<String> = posts
             .recent(2)
-            .order_by(Post::id.desc())
+            .order(Post::id.desc())
             .select(Post::title)
             .all(db)
             .await
@@ -103,7 +99,7 @@ async fn a01(db: &Db) -> Value {
 /// A02 `proxy_association.owner`.
 async fn a02(db: &Db) -> Value {
     let mut names = Vec::new();
-    for author in Author::query().order_by(Author::id).all(db).await.unwrap() {
+    for author in Author::query().order(Author::id).all(db).await.unwrap() {
         names.push(author.assoc(Author::posts).owner_name());
     }
     json!({"owner_names": names})
@@ -112,7 +108,7 @@ async fn a02(db: &Db) -> Value {
 /// A03 `->(author) { where("views > ?", author.threshold) }`.
 async fn a03(db: &Db) -> Value {
     let mut counts = serde_json::Map::new();
-    for author in Author::query().order_by(Author::id).all(db).await.unwrap() {
+    for author in Author::query().order(Author::id).all(db).await.unwrap() {
         let n = author.related(Author::big_posts).count(db).await.unwrap();
         counts.insert(author.name.clone(), json!(n));
     }
@@ -131,7 +127,7 @@ async fn a04(db: &Db) -> Value {
     let published = ann.assoc(Author::published_posts);
     let first = published
         .query()
-        .order_by(Post::id)
+        .order(Post::id)
         .first(db)
         .await
         .unwrap()
@@ -156,7 +152,7 @@ async fn a05(db: &Db) -> Value {
     let created = published.create(Post::new().title("c1"), db).await.unwrap();
     let stored: Vec<(String, String)> = Post::query()
         .filter(Post::author_id.eq(Id::<Author>::new(3)))
-        .order_by(Post::id)
+        .order(Post::id)
         .select((Post::title, Post::status))
         .all(db)
         .await

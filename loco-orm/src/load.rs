@@ -1,6 +1,6 @@
 //! Relations and typed loaded state (SPEC §5).
 //!
-//! `Query::with(relation)` records the relation in the query's type. Each relation
+//! `Query::includes(relation)` records the relation in the query's type. Each relation
 //! is loaded with one extra statement (`WHERE key IN (..)`), whatever the number of
 //! parent rows, and the result type has an accessor for exactly the relations that
 //! were asked for.
@@ -600,7 +600,7 @@ pub struct Hop {
     pub key: Option<KeyFn>,
 }
 
-/// The typed scope of a relation (`scope = |q| q.filter(..).order_by(..)`): a condition on
+/// The typed scope of a relation (`scope = |q| q.filter(..).order(..)`): a condition on
 /// the rows the link reaches, the order they come in and `distinct`. It applies on preload,
 /// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
 #[doc(hidden)]
@@ -719,9 +719,9 @@ impl ScopeLoads {
     }
 }
 
-/// Why a join, `exists` or `with` refuses a relation scope that groups.
+/// Why a join, `exists` or `includes` refuses a relation scope that groups.
 pub(crate) const GROUPED_SCOPE: &str =
-    "a relation scope that groups (`group_by` / `having`) is read through `related` and preload only";
+    "a relation scope that groups (`group` / `having`) is read through `related` and preload only";
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
 #[doc(hidden)]
@@ -1425,12 +1425,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // `through` tables (`member_details_members_join`).
     let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
     let mut target_taken = names.last().is_some_and(|last| used.contains(last));
-    // A join (not the source table) already reads the target's table: `join` and `left_join`
+    // A join (not the source table) already reads the target's table: `joins` and `left_joins`
     // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
     // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
     // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
-    // A plain `join` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
+    // A plain `joins` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
     // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
     // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
@@ -2016,7 +2016,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
     const DEPRECATED: bool = false;
     /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`, D1907): a lazy
     /// `related(..)` of this relation is `Error::StrictLoading`, whatever the owner's mark; a
-    /// `with(..)` preload reads as usual and its rows are not marked.
+    /// `includes(..)` preload reads as usual and its rows are not marked.
     #[doc(hidden)]
     const STRICT_LAZY: bool = false;
     /// Declared `strict_loading = false` (Rails `belongs_to :x, strict_loading: false`): the relation reads lazily
@@ -2940,7 +2940,7 @@ where
 }
 
 /// What a head of a load list does to an include added after it (D1346): a strict mark marks
-/// it, so a mark called before `with(..)` reaches the include too; any other head leaves it.
+/// it, so a mark called before `includes(..)` reaches the include too; any other head leaves it.
 #[doc(hidden)]
 pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
     /// The added head after this one has been through it.
@@ -3445,7 +3445,7 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     fn relation_name(&self) -> Option<&'static str> {
         None
     }
-    /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
+    /// Whether `Query::includes` may read this load through a plan shared with its siblings (D422).
     /// False keeps it on its own path: a hop-by-hop through chain.
     #[doc(hidden)]
     fn groups(&self) -> bool {
@@ -3715,7 +3715,7 @@ where
         self.1.promote(ast);
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
-        // Oldest include first: the set nests the newest `with` at the head, and Rails reads in
+        // Oldest include first: the set nests the newest `includes` at the head, and Rails reads in
         // the order the includes were written (D542).
         self.1.plan_grouped(parents, plan);
         if self.0.groups() {
@@ -3931,7 +3931,7 @@ impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
 }
 
 /// A relation prepared for loading: optionally filtered, ordered and with relations
-/// of its own (`Post::comments.with(Comment::author)`).
+/// of its own (`Post::comments.includes(Comment::author)`).
 pub struct Include<R: Relation, N = ()> {
     nested: N,
     /// Read soft-deleted target rows too (`with_deleted`, §6.7).
@@ -4084,7 +4084,7 @@ impl<R: Relation, N> Include<R, N> {
 
     /// Also load a relation of the target rows.
     #[allow(clippy::type_complexity)]
-    pub fn with<P: Preload<R::Target>>(
+    pub fn includes<P: Preload<R::Target>>(
         self,
         preload: P,
     ) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)>
@@ -4135,7 +4135,7 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
-    /// At most `n` target rows for each parent, the first `n` in the include's `order_by`
+    /// At most `n` target rows for each parent, the first `n` in the include's `order`
     /// (Rails `limit_per_parent`): one statement numbers the rows
     /// `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY ..)` and keeps the numbers `<= n`.
     #[must_use]
@@ -4145,7 +4145,7 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
-    /// `with(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
+    /// `includes(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
     /// in one more statement. `Comment::replies.filter(..)` counts a subset.
     pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
     where
@@ -4175,7 +4175,7 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Order the loaded rows of each parent.
-    pub fn order_by<O, I>(mut self, order: O) -> Self
+    pub fn order<O, I>(mut self, order: O) -> Self
     where
         O: IntoOrder<R::Target, I>,
     {
@@ -4406,7 +4406,7 @@ where
             // scope that reads the owner cannot be joined.
             if self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty() {
                 ast.invalid = Some(
-                    "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    "`eager_load` reads the join: a `filter`, `order` or `available` on the relation needs `includes`"
                         .to_owned(),
                 );
             }
@@ -5812,10 +5812,10 @@ fn joined_present<R: Relation>(row: &crate::driver::Row, offset: usize) -> Resul
 }
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the
-/// `with` calls. It names the row type those calls give (see [`With`]).
+/// `includes` calls. It names the row type those calls give (see [`With`]).
 #[doc(hidden)]
 pub trait LoadList<M: Model> {
-    /// The load set the `with` calls build.
+    /// The load set the `includes` calls build.
     type Set: LoadSet<M>;
 }
 
@@ -5854,7 +5854,7 @@ pub type With<M, R> = <<R as LoadList<M>>::Set as LoadSet<M>>::Output;
 /// `post::With<(post::author, Nested<post::comments, (comment::author,)>)>`.
 pub type Nested<R, L> = Include<R, <L as LoadList<<R as Relation>::Target>>::Set>;
 
-/// Something accepted by `with`: a relation constant or a prepared [`Include`].
+/// Something accepted by `includes`: a relation constant or a prepared [`Include`].
 #[doc(hidden)]
 pub trait Preload<M: Model> {
     /// The loader it turns into.
@@ -5884,8 +5884,8 @@ where
 /// Methods on a relation constant.
 pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
-    fn with<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
-        Include::<Self, ()>::new().with(preload)
+    fn includes<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
+        Include::<Self, ()>::new().includes(preload)
     }
 
     /// Also join a relation of the target into the same `eager_load` statement
@@ -5907,7 +5907,7 @@ pub trait RelationOps: Relation {
     }
 
     /// At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n`
-    /// in the include's `order_by`, in one statement.
+    /// in the include's `order`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
     }
@@ -5957,11 +5957,11 @@ pub trait RelationOps: Relation {
     }
 
     /// Order the loaded rows of each parent.
-    fn order_by<O, I>(self, order: O) -> Include<Self, ()>
+    fn order<O, I>(self, order: O) -> Include<Self, ()>
     where
         O: IntoOrder<Self::Target, I>,
     {
-        Include::<Self, ()>::new().order_by(order)
+        Include::<Self, ()>::new().order(order)
     }
 
     /// Load the soft-deleted target rows too (§6.7).
@@ -6858,8 +6858,8 @@ impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
 // ---------------------------------------------------------------------------
 // A preloader over rows already in hand (Rails `Preloader`, D207).
 //
-// `Preloader::on(rows).with(Post::author).run(&db)` loads the relations for rows the caller
-// holds with the statements `Query::with(..).preload(rows, db)` sends (D185); a relation can be
+// `Preloader::on(rows).includes(Post::author).run(&db)` loads the relations for rows the caller
+// holds with the statements `Query::includes(..).preload_onto(rows, db)` sends (D185); a relation can be
 // given target rows that are reused instead of read ([`Include::available`]). Rows of several
 // models load together with `also`: includes of different preloaders that read the same target,
 // key and scope share one statement (Rails' grouped preloader). Only the first level of each
@@ -6876,7 +6876,7 @@ impl<M: Model> Preloader<M, ()> {
     /// of which some already carry what is loaded (`Row::Loaded`).
     #[must_use]
     pub fn spec<P: Preload<M>>(preload: P) -> Preloader<M, (P::Spec, ())> {
-        Self::on(Vec::new()).with(preload)
+        Self::on(Vec::new()).includes(preload)
     }
 
     /// Preload for `rows`. The loaded rows come back in the order given.
@@ -6890,7 +6890,7 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     /// Load a relation: a relation constant or an [`Include`]
     /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
     #[must_use]
-    pub fn with<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
+    pub fn includes<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
         Preloader {
             rows: self.rows,
             loads: (preload.into_load(), self.loads),
@@ -6983,7 +6983,7 @@ impl<M: Model, B: LoadSet<M>, H: Load<M>, T: JoinSet<M, B>> JoinSet<M, B> for (H
 
 impl<M: Model> Preloader<M, ()> {
     /// Preload more relations on rows that already carry some (Rails' `Preloader` skips an
-    /// association a record has loaded, D431): `Preloader::loaded(rows).with(Invoice::shipping_lines)`.
+    /// association a record has loaded, D431): `Preloader::loaded(rows).includes(Invoice::shipping_lines)`.
     /// The relations in the rows' type are not read again; the ones named here are planned
     /// together, so those that read the same target, key and scope share one statement. The
     /// result type carries both, so a level is skipped by not naming it again.
@@ -7008,9 +7008,9 @@ pub struct Extending<M: Model, Old: LoadSet<M>, L: LoadSet<M>> {
 }
 
 impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
-    /// Load one more relation (see [`Preloader::with`]).
+    /// Load one more relation (see [`Preloader::includes`]).
     #[must_use]
-    pub fn with<P: Preload<M>>(self, preload: P) -> Extending<M, Old, (P::Spec, L)> {
+    pub fn includes<P: Preload<M>>(self, preload: P) -> Extending<M, Old, (P::Spec, L)> {
         Extending {
             models: self.models,
             olds: self.olds,

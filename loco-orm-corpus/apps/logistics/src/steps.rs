@@ -64,7 +64,7 @@ fn walk(start: i64, max: i32) -> Query<Route> {
 async fn l01(db: &Db) -> Value {
     let routes: Vec<Route> = walk(1, 3)
         .filter(Route::location_id.eq(loc(6)))
-        .order_by((Route::hours, Route::hops))
+        .order((Route::hours, Route::hops))
         .all(db)
         .await
         .unwrap();
@@ -82,8 +82,8 @@ async fn l02(db: &Db) -> Value {
     let rows: Vec<Row> = Location::query()
         .with_cte(&walk(1, 4))
         .join_on::<Route, _, _>(Route::location_id.eq(Location::id))
-        .order_by(Location::id)
-        .group_by(Location::id)
+        .order(Location::id)
+        .group(Location::id)
         .select((Location::id, count(), min(Route::hours), min(Route::hops)))
         .all(db)
         .await
@@ -107,7 +107,7 @@ async fn l03(db: &Db) -> Value {
     let codes: Vec<String> = Location::query()
         .with_cte(&reach)
         .filter(Location::id.in_query(Reach::query().select(Reach::location_id)))
-        .order_by(Location::code)
+        .order(Location::code)
         .select(Location::code)
         .all(db)
         .await
@@ -151,7 +151,7 @@ async fn l04(db: &Db) -> Value {
 async fn l05(db: &Db) -> Value {
     let light: Vec<String> =
         Shipment::filter(Shipment::weight_kg.between(Decimal::new(300, 2), Decimal::new(1000, 2)))
-            .order_by(Shipment::tracking)
+            .order(Shipment::tracking)
             .select(Shipment::tracking)
             .all(db)
             .await
@@ -160,7 +160,7 @@ async fn l05(db: &Db) -> Value {
         Location::lat.between(Decimal::new(480000, 4), Decimal::new(520000, 4))
             & Location::lng.between(Decimal::new(40000, 4), Decimal::new(170000, 4)),
     )
-    .order_by(Location::code)
+    .order(Location::code)
     .select(Location::code)
     .all(db)
     .await
@@ -176,7 +176,7 @@ async fn l05(db: &Db) -> Value {
 /// logistics.06 bulk_status_returning: move all `created` to `picked_up`, then read back what moved.
 async fn l06(db: &Db) -> Value {
     let ids: Vec<Id<Shipment>> = Shipment::filter(Shipment::status.eq("created"))
-        .order_by(Shipment::id)
+        .order(Shipment::id)
         .select(Shipment::id)
         .all(db)
         .await
@@ -189,7 +189,7 @@ async fn l06(db: &Db) -> Value {
                 .update_all(tx)
                 .await?;
             let rows: Vec<Shipment> = Shipment::filter(Shipment::id.in_list(ids.clone()))
-                .order_by(Shipment::id)
+                .order(Shipment::id)
                 .all(tx)
                 .await?;
             Ok::<_, Error>((n, rows))
@@ -208,14 +208,14 @@ async fn l07(db: &Db) -> Value {
     let all = Shipment::query().with_deleted().count(db).await.unwrap();
     let gone: Vec<String> = Shipment::query()
         .only_deleted()
-        .order_by(Shipment::tracking)
+        .order(Shipment::tracking)
         .select(Shipment::tracking)
         .all(db)
         .await
         .unwrap();
     let back = Shipment::query()
         .only_deleted()
-        .one(db)
+        .sole(db)
         .await
         .unwrap()
         .restore(db)
@@ -266,7 +266,7 @@ async fn l08(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    let evs: Vec<Event> = Event::query().order_by(Event::id).all(db).await.unwrap();
+    let evs: Vec<Event> = Event::query().order(Event::id).all(db).await.unwrap();
     let of_5 = Event::filter(Event::subject.eq(Subject::Shipment(ship.id)))
         .count(db)
         .await
@@ -308,7 +308,7 @@ async fn l10(db: &Db) -> Value {
         })
         .collect();
     let stored = db
-        .transaction(async |tx| Shipment::insert_many(rows).returning(tx).await)
+        .transaction(async |tx| Shipment::insert_all(rows).returning(tx).await)
         .await
         .unwrap();
     Value::Array(

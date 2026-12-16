@@ -94,7 +94,7 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
     // `client = Client.first; apple = Firm.new("name" => "Apple"); client.firm = apple`.
     let client = Client::query()
         .filter(Client::type_.eq("Client"))
-        .order_by(Client::id.asc())
+        .order(Client::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -255,7 +255,7 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let read = || {
         pirate
             .related(XfCycPirate::parrots)
-            .order_by(XfParrot::id)
+            .order(XfParrot::id)
             .all(&tx)
     };
     let parrots = read().await.unwrap();

@@ -204,7 +204,7 @@ PostgreSQL), and every value is a bind:
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
     .bind(status).bind(id).run(db).await?;            // -> rows affected
 let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
-    .all(db).await?;                                  // also .first(db)
+    .all(db).await?;                                  // also .first(db), .sole(db)
 ```
 
 An app that runs on both dialects writes `?` and adds `.portable()`, which

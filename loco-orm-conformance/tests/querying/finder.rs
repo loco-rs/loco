@@ -57,8 +57,8 @@ async fn finder__test_sole() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `find_sole_by(cond)` is `filter(cond).one`.
-    check("L811", &titled("The First Topic").one(&tx).await);
-    let by = ST::filter(ST::title.eq("The First Topic")).one(&tx).await;
+    check("L811", &titled("The First Topic").sole(&tx).await);
+    let by = ST::filter(ST::title.eq("The First Topic")).sole(&tx).await;
     check("L812", &by);
 }
 
@@ -66,9 +66,9 @@ async fn finder__test_sole() {
 async fn finder__test_sole_failing_none() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check_err("L816", &titled("This title does not exist").one(&tx).await);
+    check_err("L816", &titled("This title does not exist").sole(&tx).await);
     let by = Topic::filter(Topic::title.eq("This title does not exist"))
-        .one(&tx)
+        .sole(&tx)
         .await;
     check_err("L819", &by);
 }
@@ -78,8 +78,8 @@ async fn finder__test_sole_failing_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let carl = || Topic::filter(Topic::author_name.eq("Carl"));
-    check_err("L825", &carl().one(&tx).await);
-    check_err("L828", &carl().one(&tx).await);
+    check_err("L825", &carl().sole(&tx).await);
+    check_err("L828", &carl().sole(&tx).await);
 }
 
 #[tokio::test]
@@ -226,7 +226,7 @@ async fn finder__test_last_bang_missing() {
 async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last_two = ST::query().order_by(ST::title.asc()).last_n(2, &tx).await;
+    let last_two = ST::query().order(ST::title.asc()).last_n(2, &tx).await;
     check("L1081", &last_two);
 }
 
@@ -269,7 +269,7 @@ const POST_FIXTURES: &[&str] = &["posts", "comments", "authors", "author_address
 fn posts_with_comments() -> Query<assoc::Post, (assoc::Post, loco_orm::scope::Opt<assoc::Comment>)>
 {
     assoc::Post::query()
-        .left_join(assoc::Post::comments)
+        .left_joins(assoc::Post::comments)
         .distinct()
 }
 
@@ -337,7 +337,7 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
     // a join of the table with itself, which needs an alias; `posts` / `comments` is the same shape.
     let eager = || {
         assoc::q2::Post::query()
-            .left_join(assoc::q2::Post::comments)
+            .left_joins(assoc::q2::Post::comments)
             .limit(1)
     };
     let (_, sql) = capture(async {

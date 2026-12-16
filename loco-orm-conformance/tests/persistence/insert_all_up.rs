@@ -57,7 +57,7 @@ async fn insert_all__test_insert_all_with_unpersisted_records_triggers_deprecati
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
-        .insert_many([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().name("New Book")])
         .on_conflict_ignore();
     let written = books.write(write, &tx).await.unwrap();
     check_held(
@@ -74,7 +74,7 @@ async fn insert_all__test_insert_with_unpersisted_records_triggers_deprecation()
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
-        .insert_many([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().name("New Book")])
         .on_conflict_ignore();
     let written = books.write(write, &tx).await.unwrap();
     check_held(
@@ -90,7 +90,7 @@ async fn insert_all__test_insert_all_bang_with_unpersisted_record_triggers_depre
     let cx = Cx::new(fixtures()).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
-    let write = books.insert_many([BookI3::new().name("New Book")]);
+    let write = books.insert_all([BookI3::new().name("New Book")]);
     let written = books.write(write, &tx).await.unwrap();
     check_held(
         "L1004",
@@ -106,7 +106,7 @@ async fn insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecatio
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
-        .upsert_many([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().name("New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns();
     let written = books.write(write, &tx).await.unwrap();
@@ -124,7 +124,7 @@ async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() 
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
     let write = books
-        .upsert_many([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().name("New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns();
     let written = books.write(write, &tx).await.unwrap();
@@ -146,7 +146,7 @@ async fn insert_all__test_insert_all_resets_relation() {
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
     logs.load(&tx).await.unwrap();
     let from = logs.is_loaded();
-    let write = logs.insert_many([BkAuditLog::new().message("event")]);
+    let write = logs.insert_all([BkAuditLog::new().message("event")]);
     logs.write(write, &tx).await.unwrap();
     check(
         "L807",
@@ -163,7 +163,7 @@ async fn insert_all__test_upsert_all_resets_relation() {
     logs.load(&tx).await.unwrap();
     let from = logs.is_loaded();
     let write = logs
-        .upsert_many([BkAuditLog::new().message("event")])
+        .upsert_all([BkAuditLog::new().message("event")])
         .on_conflict(BkAuditLog::id)
         .update_all_columns();
     logs.write(write, &tx).await.unwrap();

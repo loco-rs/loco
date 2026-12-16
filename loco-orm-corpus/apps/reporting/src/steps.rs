@@ -51,14 +51,14 @@ fn oids(v: &[Order]) -> Vec<i64> {
 }
 
 async fn orders(db: &Db, q: Query<Order, Order>) -> Vec<i64> {
-    oids(&q.order_by(Order::id).all(db).await.unwrap())
+    oids(&q.order(Order::id).all(db).await.unwrap())
 }
 
 /// RP01: IN subquery.
 async fn rp01(db: &Db) -> Value {
     let big = Order::filter(Order::total.gt(200)).select(Order::customer_id);
     let rows = Customer::filter(Customer::id.in_query(big))
-        .order_by(Customer::id)
+        .order(Customer::id)
         .all(db)
         .await
         .unwrap();
@@ -69,7 +69,7 @@ async fn rp01(db: &Db) -> Value {
 async fn rp02(db: &Db) -> Value {
     let rows =
         Customer::filter(Customer::id.not_in_query(Order::query().select(Order::customer_id)))
-            .order_by(Customer::id)
+            .order(Customer::id)
             .all(db)
             .await
             .unwrap();
@@ -84,12 +84,12 @@ async fn rp03(db: &Db) -> Value {
             .filter(Order::customer_id.eq(Customer::id) & Order::status.eq(Status::Shipped))
     };
     let with = Customer::filter(exists(shipped()))
-        .order_by(Customer::id)
+        .order(Customer::id)
         .all(db)
         .await
         .unwrap();
     let without = Customer::filter(not_exists(shipped()))
-        .order_by(Customer::id)
+        .order(Customer::id)
         .all(db)
         .await
         .unwrap();
@@ -102,7 +102,7 @@ async fn rp04(db: &Db) -> Value {
         Order::filter(Order::status.eq(Status::Paid))
             .from_query(Order::filter(Order::total.gt(100)))
     };
-    let ids = oids(&q().order_by(Order::id).all(db).await.unwrap());
+    let ids = oids(&q().order(Order::id).all(db).await.unwrap());
     let n = q().count(db).await.unwrap();
     let total: Option<i64> = q().sum(Order::total, db).await.unwrap();
     json!({"ids": ids, "count": n, "sum": total})
@@ -161,14 +161,14 @@ async fn rp08(db: &Db) -> Value {
     let custs: Vec<Id<Customer>> = Order::filter(Order::status.eq(Status::Paid))
         .distinct()
         .select(Order::customer_id)
-        .order_by(Order::customer_id)
+        .order(Order::customer_id)
         .all(db)
         .await
         .unwrap();
     let per: Vec<(Status, i64, i64)> = Order::query()
-        .group_by(Order::status)
+        .group(Order::status)
         .select((Order::status, count(), count_distinct(Order::customer_id)))
-        .order_by(Order::status)
+        .order(Order::status)
         .all(db)
         .await
         .unwrap();
@@ -179,10 +179,10 @@ async fn rp08(db: &Db) -> Value {
 /// RP09: group by customer having.
 async fn rp09(db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> = Order::query()
-        .group_by(Order::customer_id)
+        .group(Order::customer_id)
         .having(sum(Order::total).gt(400) & count().ge(3))
         .select((Order::customer_id, count(), sum(Order::total)))
-        .order_by((sum(Order::total).desc(), Order::customer_id.asc()))
+        .order((sum(Order::total).desc(), Order::customer_id.asc()))
         .all(db)
         .await
         .unwrap();
@@ -195,22 +195,22 @@ async fn rp09(db: &Db) -> Value {
 /// RP10: aggregates per status; item revenue through a join.
 async fn rp10(db: &Db) -> Value {
     let per: Vec<(Status, Option<i32>, Option<i32>, Option<i64>)> = Order::query()
-        .group_by(Order::status)
+        .group(Order::status)
         .select((
             Order::status,
             loco_orm::expr::min(Order::total),
             loco_orm::expr::max(Order::total),
             sum(Order::total),
         ))
-        .order_by(Order::status)
+        .order(Order::status)
         .all(db)
         .await
         .unwrap();
     let revenue: Vec<(Status, Option<i64>)> = Order::query()
-        .join(Order::items)
-        .group_by(Order::status)
+        .joins(Order::items)
+        .group(Order::status)
         .select((Order::status, sum(Item::qty * Item::price)))
-        .order_by(Order::status)
+        .order(Order::status)
         .all(db)
         .await
         .unwrap();
@@ -270,8 +270,8 @@ async fn rp12(db: &Db) -> Value {
 /// RP13: pluck through a join.
 async fn rp13(db: &Db) -> Value {
     let rows: Vec<(String, Id<Order>, i32)> = Order::filter(Order::total.ge(120))
-        .join(Order::customer)
-        .order_by((Customer::name.asc(), Order::id.asc()))
+        .joins(Order::customer)
+        .order((Customer::name.asc(), Order::id.asc()))
         .select((Customer::name, Order::id, Order::total))
         .all(db)
         .await
@@ -285,16 +285,16 @@ async fn rp13(db: &Db) -> Value {
 /// RP14: revenue per region (two joins, group, having).
 async fn rp14(db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i64)> = Customer::query()
-        .join(Customer::orders)
-        .join(Order::items)
-        .group_by(Customer::region)
+        .joins(Customer::orders)
+        .joins(Order::items)
+        .group(Customer::region)
         .having(sum(Item::qty * Item::price).gt(500))
         .select((
             Customer::region,
             sum(Item::qty * Item::price),
             count_distinct(Order::id),
         ))
-        .order_by(Customer::region)
+        .order(Customer::region)
         .all(db)
         .await
         .unwrap();
@@ -307,12 +307,12 @@ async fn rp14(db: &Db) -> Value {
 /// RP15: IN over a grouped subquery, combined with or.
 async fn rp15(db: &Db) -> Value {
     let busy = Order::query()
-        .group_by(Order::customer_id)
+        .group(Order::customer_id)
         .having(count().ge(3))
         .select(Order::customer_id);
     let a = Customer::filter(Customer::id.in_query(busy));
     let b = Customer::filter(Customer::tier.eq(2));
-    let rows = a.or(b).order_by(Customer::id).all(db).await.unwrap();
+    let rows = a.or(b).order(Customer::id).all(db).await.unwrap();
     json!(cids(&rows))
 }
 
@@ -320,7 +320,7 @@ async fn rp15(db: &Db) -> Value {
 async fn rp16(db: &Db) -> Value {
     let page = oids(
         &Order::query()
-            .order_by((Order::total.desc(), Order::id.asc()))
+            .order((Order::total.desc(), Order::id.asc()))
             .limit(4)
             .offset(4)
             .all(db)
@@ -329,7 +329,7 @@ async fn rp16(db: &Db) -> Value {
     );
     let rev = oids(
         &Order::query()
-            .order_by(Order::id)
+            .order(Order::id)
             .reverse_order()
             .limit(3)
             .all(db)
@@ -337,13 +337,13 @@ async fn rp16(db: &Db) -> Value {
             .unwrap(),
     );
     let first = Order::query()
-        .order_by((Order::total.asc(), Order::id.asc()))
+        .order((Order::total.asc(), Order::id.asc()))
         .first(db)
         .await
         .unwrap()
         .map(|o| o.id.into_inner());
     let last = Order::query()
-        .order_by((Order::total.asc(), Order::id.asc()))
+        .order((Order::total.asc(), Order::id.asc()))
         .last(db)
         .await
         .unwrap()

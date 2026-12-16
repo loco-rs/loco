@@ -122,7 +122,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `select_as`: the struct's columns in field order, rows read into it.
     let lines: Vec<BookLine> = Book::query()
-        .order_by(Book::title)
+        .order(Book::title)
         .select_as::<BookLine>()
         .all(db)
         .await?;
@@ -138,7 +138,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // It chains like `select`: filters, order, limit and the terminals.
     let first = Book::filter(Book::genre.eq("scifi"))
-        .order_by(Book::pages.desc())
+        .order(Book::pages.desc())
         .select_as::<BookLine>()
         .first(db)
         .await?
@@ -147,8 +147,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Expressions and aggregates through a grouped query.
     let stats: Vec<GenreStat> = Book::query()
-        .group_by(Book::genre)
-        .order_by(Book::genre)
+        .group(Book::genre)
+        .order(Book::genre)
         .select_as::<GenreStat>()
         .all(db)
         .await?;

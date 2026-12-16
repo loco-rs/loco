@@ -23,7 +23,7 @@ async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
     // The ordering column is selected too: PostgreSQL rejects `SELECT DISTINCT` with an `ORDER BY` outside the select
     // list, as Rails sends it (D2513).
     let rows: Vec<(String, Id<Person>)> = q
-        .order_by(Person::id)
+        .order(Person::id)
         .select((Person::name, Person::id))
         .all(db)
         .await

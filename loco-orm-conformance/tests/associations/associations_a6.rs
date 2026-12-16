@@ -1,6 +1,6 @@
 //! `associations_test.rb` remainder (unit A6, D185): the `AssociationProxyTest` create-with-block
 //! rows, the first `AssociationsTest` finder rows and the `PreloaderTest` rows that preload rows
-//! already in hand (`Query::preload`, guide §87).
+//! already in hand (`Query::preload_onto`, guide §87).
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::a2::{Ship, ShipPart};
 use loco_orm_conformance::ar::assoc::a6::{
@@ -52,7 +52,7 @@ async fn associations__test_subselect() {
                     .select(Author::id),
             ),
         )
-        .order_by(AuthorFavorite::id.asc())
+        .order(AuthorFavorite::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -130,8 +130,8 @@ async fn associations__test_preload_with_scope() {
     let post = PPost::find(1, &tx).await.unwrap();
     // `Preloader.new(records: [post], associations: :comments, scope: Comment.where(body: ..))`
     let loaded = PPost::query()
-        .with(PPost::comments.filter(PComment::body.eq("Thank you for the welcome")))
-        .preload(vec![post], &tx)
+        .includes(PPost::comments.filter(PComment::body.eq("Thank you for the welcome")))
+        .preload_onto(vec![post], &tx)
         .await
         .unwrap();
     let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[0].comments().to_vec());
@@ -145,8 +145,8 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_array() {
     let post = PPost::find(1, &tx).await.unwrap();
     let (_, sql) = capture(async {
         PPost::query()
-            .with(PPost::comments)
-            .preload(vec![post], &tx)
+            .includes(PPost::comments)
+            .preload_onto(vec![post], &tx)
             .await
             .unwrap()
     })
@@ -163,7 +163,7 @@ async fn associations__test_preload_makes_correct_number_of_queries_on_relation(
     let (_, sql) = capture(async {
         PPost::query()
             .filter(PPost::id.eq(post.id))
-            .with(PPost::comments)
+            .includes(PPost::comments)
             .all(&tx)
             .await
             .unwrap()
@@ -184,8 +184,8 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
     // The same post twice in the rows (`post.reload` and `post` are one record in Rails): each
     // copy gets the comments once, not twice.
     let loaded = PPost::query()
-        .with(PPost::comments.order_by(PComment::id.asc()))
-        .preload(vec![post.clone(), post.clone()], &tx)
+        .includes(PPost::comments.order(PComment::id.asc()))
+        .preload_onto(vec![post.clone(), post.clone()], &tx)
         .await
         .unwrap();
     check("L868", &(loaded[1].comments().len() as i64));
@@ -200,7 +200,7 @@ async fn associations__test_first_works_on_loaded_associations() {
     let david = FirstAuthor::find(1, &tx).await.unwrap();
     let first = david
         .related(FirstAuthor::first_posts)
-        .order_by(FirstPost::id.asc())
+        .order(FirstPost::id.asc())
         .first(&tx)
         .await
         .unwrap();
@@ -267,7 +267,7 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
         .unwrap();
     let parts = ship
         .related(Ship::plain_parts)
-        .order_by(ShipPart::id.asc())
+        .order(ShipPart::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -311,8 +311,8 @@ async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
     // the declared inverse fills each interest's `human` without another.
     let (loaded, sql) = capture(async {
         AHuman::query()
-            .with(AHuman::interests.order_by(AInterest::id.asc()))
-            .preload(vec![human], &tx)
+            .includes(AHuman::interests.order(AInterest::id.asc()))
+            .preload_onto(vec![human], &tx)
             .await
             .unwrap()
     })
@@ -327,15 +327,15 @@ async fn associations__test_preload_grouped_queries_of_middle_records() {
     let tx = cx.tx().await;
     let comments = MComment::query()
         .filter(MComment::id.in_list([Id::new(6), Id::new(7)]))
-        .order_by(MComment::id.asc())
+        .order(MComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
     let (_, sql) = capture(async {
         MComment::query()
-            .with(MComment::author)
-            .with(MComment::ordinary_post)
-            .preload(comments, &tx)
+            .includes(MComment::author)
+            .includes(MComment::ordinary_post)
+            .preload_onto(comments, &tx)
             .await
             .unwrap()
     })
@@ -374,12 +374,12 @@ async fn associations__test_preload_for_hmt_with_conditions() {
         .await
         .unwrap();
     let loaded = PPost::query()
-        .with(
+        .includes(
             PPost::hmt_special_categories
                 .filter(SpecialCategory::type_.eq("SpecialCategory"))
                 .filter(SpecialCategory::name.is_not_null()),
         )
-        .preload(vec![post], &tx)
+        .preload_onto(vec![post], &tx)
         .await
         .unwrap();
     check("L880", &(loaded[0].hmt_special_categories().len() as i64));

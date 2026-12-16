@@ -133,7 +133,7 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let authors = InAuthor::query()
-        .with(InAuthor::posts_with_extension_and_instance)
+        .includes(InAuthor::posts_with_extension_and_instance)
         .all(&tx)
         .await
         .unwrap();
@@ -333,7 +333,7 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     }
     let all = post
         .related(Post::tags)
-        .order_by(Tag::id)
+        .order(Tag::id)
         .all(&tx)
         .await
         .unwrap();
@@ -364,7 +364,7 @@ async fn associations__join_model__test_adding_to_has_many_through_should_return
     // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
     let all = post
         .related(Post::tags)
-        .order_by(Tag::id)
+        .order(Tag::id)
         .all(&tx)
         .await
         .unwrap();

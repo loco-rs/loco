@@ -72,7 +72,7 @@ async fn base__test_previously_changed_dup() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .first(&tx)
         .await
         .unwrap()

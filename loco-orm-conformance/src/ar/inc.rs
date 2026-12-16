@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 #[model(table = "authors")]
 #[has_many(posts_with_categories: InPostWithCategories, foreign_key = author_id)]
 #[has_many(posts_with_comments_and_categories: InPostWithCommentsAndCategories, foreign_key = author_id)]
-#[has_many(posts_with_extension_and_instance: InPostByTitle, foreign_key = author_id, scope_with = |q, _author| q.order_by(InPostByTitle::title))]
+#[has_many(posts_with_extension_and_instance: InPostByTitle, foreign_key = author_id, scope_with = |q, _author| q.order(InPostByTitle::title))]
 pub struct InAuthor {
     pub id: Id<InAuthor>,
     pub name: String,

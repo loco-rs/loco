@@ -171,12 +171,12 @@ async fn battery(
 
     // filter.column_cmp: a column against another column of the same row.
     let over = Note::filter(Note::qty.gt(Note::min_qty))
-        .order_by(Note::id)
+        .order(Note::id)
         .all(ex)
         .await?;
     assert_eq!(bodies(over), ["a"]);
     let at_least = Note::filter(Note::qty.ge(Note::min_qty))
-        .order_by(Note::id)
+        .order(Note::id)
         .all(ex)
         .await?;
     assert_eq!(bodies(at_least), ["a", "c"]);
@@ -188,7 +188,7 @@ async fn battery(
             .filter(Note::owner_id.eq(Owner::id))
     };
     let with = Owner::filter(exists(has_notes()))
-        .order_by(Owner::id)
+        .order(Owner::id)
         .all(ex)
         .await?;
     assert_eq!(owner_names(with), ["ann", "bob"]);
@@ -205,7 +205,7 @@ async fn battery(
     let none_big = Owner::filter(
         Owner::id.not_in_query(Note::query().filter(Note::qty.gt(6)).select(Note::owner_id)),
     )
-    .order_by(Owner::id)
+    .order(Owner::id)
     .all(ex)
     .await?;
     assert_eq!(owner_names(none_big), ["ann", "cara"]);
@@ -216,21 +216,21 @@ async fn battery(
         (bob.id, "c".to_owned()),
         (ann.id, "c".to_owned()),
     ]))
-    .order_by(Note::id)
+    .order(Note::id)
     .all(ex)
     .await?;
     assert_eq!(bodies(pairs), ["a", "c"]);
 
     // filter.raw: a raw fragment with a bind inside a typed query.
     let odd = Note::filter(raw::condition("qty % 2 = ?").bind(1_i64))
-        .order_by(Note::id)
+        .order(Note::id)
         .all(ex)
         .await?;
     assert_eq!(bodies(odd), ["a", "c"]);
 
     // filter.json_path
     let by_key = Note::filter(Note::meta.text_at(&["k"]).eq("x"))
-        .order_by(Note::id)
+        .order(Note::id)
         .all(ex)
         .await?;
     assert_eq!(bodies(by_key), ["a", "c"]);
@@ -265,8 +265,8 @@ async fn battery(
 
     // rel.poly_belongs_to: the reference reads as the enum, loads, and filters by target.
     let loaded = Comment::query()
-        .with(Comment::commentable)
-        .order_by(Comment::id)
+        .includes(Comment::commentable)
+        .order(Comment::id)
         .all(ex)
         .await?;
     assert_eq!(loaded.len(), 3);
@@ -316,7 +316,7 @@ async fn battery(
         .await?;
     let pairs: Vec<(String, String)> = Staff::query()
         .join_alias::<Boss, _, _>(Staff::manager)
-        .order_by(Staff::id)
+        .order(Staff::id)
         .select((Staff::name, Boss::col(Staff::name)))
         .all(ex)
         .await?;
@@ -418,7 +418,7 @@ async fn db_only(db: &Db) -> Result<()> {
         .await;
     kept?;
     let names = Owner::query()
-        .order_by(Owner::id)
+        .order(Owner::id)
         .select(Owner::name)
         .all(db)
         .await?;

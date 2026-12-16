@@ -48,7 +48,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single
 ) {
     let cx = Cx::arel().await;
     // `table.order(table[:name])` with no projection: `SELECT FROM "users" ORDER BY "users"."name"`.
-    let q = User::query().order_by(User::name).bare_select();
+    let q = User::query().order(User::name).bare_select();
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L18", &sql);
 }

@@ -35,7 +35,7 @@ async fn relations__test_finding_with_group() {
     let tx = cx.tx().await;
     // `Developer.group("salary").select("salary")`.
     let salaries = Developer::query()
-        .group_by(Developer::salary)
+        .group(Developer::salary)
         .select(Developer::salary)
         .all(&tx)
         .await
@@ -53,9 +53,9 @@ async fn relations__test_joins_with_select() {
     let tx = cx.tx().await;
     // `Post.joins(:author).select("id", "authors.author_address_id").order("posts.id").limit(3)`.
     let rows = RPost::query()
-        .join(RPost::author)
+        .joins(RPost::author)
         .select((RPost::id, RAuthor::author_address_id))
-        .order_by(RPost::id.asc())
+        .order(RPost::id.asc())
         .limit(3)
         .all(&tx)
         .await
@@ -75,7 +75,7 @@ async fn relations__test_count_complex_chained_relations() {
     let counts = Post::query()
         .filter(Post::id.is_not_null())
         .filter(Post::legacy_comments_count.gt(0))
-        .group_by(Post::author_id)
+        .group(Post::author_id)
         .select((Post::author_id, count_of(Post::id)))
         .all(&tx)
         .await
@@ -96,7 +96,7 @@ async fn relations__test_size_with_eager_loading_and_custom_order() {
     let posts = || {
         RPost::query()
             .eager_load(RPost::comments)
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
     };
     let (size, sql) = capture(posts().size(&tx)).await;
     check("L1085", &sql.statements.len());
@@ -113,7 +113,7 @@ async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct()
     let posts = || {
         RPost::query()
             .eager_load(RPost::comments)
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
             .distinct()
     };
     let (size, sql) = capture(posts().size(&tx)).await;
@@ -131,8 +131,8 @@ async fn relations__test_find_with_preloaded_associations() {
     // `Post.preload(:comments).order("posts.id")`: one query for posts, one per association.
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::comments)
-            .order_by(RPost::id.asc())
+            .includes(RPost::comments)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -141,8 +141,8 @@ async fn relations__test_find_with_preloaded_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::author)
-            .order_by(RPost::id.asc())
+            .includes(RPost::author)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -151,9 +151,9 @@ async fn relations__test_find_with_preloaded_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::author)
-            .with(RPost::comments)
-            .order_by(RPost::id.asc())
+            .includes(RPost::author)
+            .includes(RPost::comments)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -171,8 +171,8 @@ async fn relations__test_find_with_included_associations() {
     // `includes` with an order on the owner table only is a preload: two queries.
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::comments)
-            .order_by(RPost::id.asc())
+            .includes(RPost::comments)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -181,8 +181,8 @@ async fn relations__test_find_with_included_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::comments)
-            .order_by(RPost::id.asc())
+            .includes(RPost::comments)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -191,8 +191,8 @@ async fn relations__test_find_with_included_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::author)
-            .order_by(RPost::id.asc())
+            .includes(RPost::author)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -201,9 +201,9 @@ async fn relations__test_find_with_included_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .with(RPost::author)
-            .with(RPost::comments)
-            .order_by(RPost::id.asc())
+            .includes(RPost::author)
+            .includes(RPost::comments)
+            .order(RPost::id.asc())
             .all(&tx),
     )
     .await;

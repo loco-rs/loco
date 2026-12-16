@@ -247,8 +247,8 @@ async fn associations__eager__test_eager_with_has_and_belongs_to_many_and_limit(
     let cx = Cx::new(EAGER_FIXTURES).await;
     let tx = cx.tx().await;
     let posts = s1::Post::query()
-        .with(s1::Post::categories)
-        .order_by(s1::Post::id)
+        .includes(s1::Post::categories)
+        .order(s1::Post::id)
         .limit(3)
         .all(&tx)
         .await
@@ -266,8 +266,8 @@ async fn associations__eager__test_eager_association_loading_with_habtm() {
     let cx = Cx::new(EAGER_FIXTURES).await;
     let tx = cx.tx().await;
     let posts = s1::Post::query()
-        .with(s1::Post::categories)
-        .order_by(s1::Post::id)
+        .includes(s1::Post::categories)
+        .order(s1::Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -342,7 +342,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let bob = HabtmAuthor::find(authors::BOB, &tx).await.unwrap();
     let rows = bob
         .related(HabtmAuthor::post_categories)
-        .order_by(n1::Category::id)
+        .order(n1::Category::id)
         .all(&tx)
         .await
         .unwrap();
@@ -355,8 +355,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = HabtmAuthor::query()
-        .with(HabtmAuthor::post_categories)
-        .order_by(HabtmAuthor::id)
+        .includes(HabtmAuthor::post_categories)
+        .order(HabtmAuthor::id)
         .all(&tx)
         .await
         .unwrap();
@@ -373,16 +373,16 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     joins_equal!(
         &tx,
         HabtmAuthor::query()
-            .join(HabtmAuthor::post_categories)
+            .joins(HabtmAuthor::post_categories)
             .filter(n1::Category::id.eq(Id::<n1::Category>::new(cat::COOKING)))
-            .order_by(HabtmAuthor::id)
+            .order(HabtmAuthor::id)
     );
     includes_equal!(
         &tx,
         HabtmAuthor::query()
             .eager_load(HabtmAuthor::post_categories)
             .filter(n1::Category::id.eq(Id::<n1::Category>::new(cat::COOKING)))
-            .order_by(HabtmAuthor::id)
+            .order(HabtmAuthor::id)
     );
 }
 
@@ -394,7 +394,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
     let technology = n1::Category::find(cat::TECHNOLOGY, &tx).await.unwrap();
     let rows = technology
         .related(n1::Category::post_comments)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -407,8 +407,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
     let categories = n1::Category::query()
-        .with(n1::Category::post_comments)
-        .order_by(n1::Category::id)
+        .includes(n1::Category::post_comments)
+        .order(n1::Category::id)
         .all(&tx)
         .await
         .unwrap();
@@ -425,9 +425,9 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
     joins_equal!(
         &tx,
         n1::Category::query()
-            .join(n1::Category::post_comments)
+            .joins(n1::Category::post_comments)
             .filter(Comment::id.eq(Id::<Comment>::new(comments::MORE_GREETINGS)))
-            .order_by(n1::Category::id)
+            .order(n1::Category::id)
     );
 }
 
@@ -439,7 +439,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let bob = HabtmAuthor::find(authors::BOB, &tx).await.unwrap();
     let rows = bob
         .related(HabtmAuthor::category_post_comments)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -452,8 +452,8 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = HabtmAuthor::query()
-        .with(HabtmAuthor::category_post_comments)
-        .order_by(HabtmAuthor::id)
+        .includes(HabtmAuthor::category_post_comments)
+        .order(HabtmAuthor::id)
         .all(&tx)
         .await
         .unwrap();
@@ -470,16 +470,16 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     joins_equal!(
         &tx,
         HabtmAuthor::query()
-            .join(HabtmAuthor::category_post_comments)
+            .joins(HabtmAuthor::category_post_comments)
             .filter(Comment::id.eq(Id::<Comment>::new(comments::DOES_IT_HURT)))
-            .order_by(HabtmAuthor::id)
+            .order(HabtmAuthor::id)
     );
     includes_equal!(
         &tx,
         HabtmAuthor::query()
             .eager_load(HabtmAuthor::category_post_comments)
             .filter(Comment::id.eq(Id::<Comment>::new(comments::DOES_IT_HURT)))
-            .order_by(HabtmAuthor::id)
+            .order(HabtmAuthor::id)
     );
 }
 
@@ -586,7 +586,7 @@ const THINKING: i64 = 2;
 
 async fn tags_of(post: &HtPost, tx: &Transaction<'_>) -> Vec<HtTag> {
     post.related(HtPost::tags)
-        .order_by(HtTag::id)
+        .order(HtTag::id)
         .all(tx)
         .await
         .unwrap()
@@ -707,8 +707,8 @@ async fn associations__eager__test_deep_including_through_habtm() {
     let cx = Cx::new(EAGER_FIXTURES).await;
     let tx = cx.tx().await;
     let posts = DeepPost::query()
-        .with(DeepPost::categories.with(DeepCategory::categorizations))
-        .order_by(DeepPost::id)
+        .includes(DeepPost::categories.includes(DeepCategory::categorizations))
+        .order(DeepPost::id)
         .all(&tx)
         .await
         .unwrap();
@@ -726,8 +726,8 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
     let cx = Cx::new(NESTED_FIXTURES).await;
     let tx = cx.tx().await;
     let authors = HabtmAuthor::query()
-        .with(HabtmAuthor::posts)
-        .order_by(HabtmAuthor::id)
+        .includes(HabtmAuthor::posts)
+        .order(HabtmAuthor::id)
         .all(&tx)
         .await
         .unwrap();

@@ -37,7 +37,7 @@ pub struct Opt<T>(PhantomData<fn() -> T>);
 /// The scope of `Model::query()` for a model with `default_eager_load` (D1348): the model and the
 /// tables its eager relations joined (`E` is the tuple of their targets). A condition on one of
 /// them type-checks, as Rails' `default_scope { includes(..).references(..) }` lets
-/// `where(authors: { .. })` follow. A later `join` grows it like the model's own scope (the
+/// `where(authors: { .. })` follow. A later `joins` grows it like the model's own scope (the
 /// eager tables drop out; the join is the same `JOIN`). `unscoped()` is a plain `Query<M>`,
 /// which has no eager join, so a condition on the table does not type-check there.
 pub struct Eagered<M, E>(PhantomData<fn() -> (M, E)>);

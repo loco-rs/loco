@@ -36,7 +36,7 @@ pub async fn migrate(db: &Db) {
 
 /// `default_scope { order(:position) }`.
 fn by_position(q: Query<Post>) -> Query<Post> {
-    q.order_by(Post::position)
+    q.order(Post::position)
 }
 
 #[model]

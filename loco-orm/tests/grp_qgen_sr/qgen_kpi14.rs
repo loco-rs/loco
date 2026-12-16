@@ -142,7 +142,7 @@ fn cond(p: &P) -> Cond<Item> {
 async fn ids(c: Cond<Item>, db: &Db) -> Vec<i64> {
     let mut v: Vec<i64> = Item::query()
         .filter(c)
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await
         .unwrap()
@@ -229,8 +229,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
         // order stability and pages: order by a, then id (a total order)
         let q = || Item::query().filter(cond(&p));
         let asc: Vec<i64> = q()
-            .order_by(Item::a.asc())
-            .order_by(Item::id.asc())
+            .order(Item::a.asc())
+            .order(Item::id.asc())
             .all(db)
             .await
             .unwrap()
@@ -238,8 +238,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
             .map(|r| *r.id.get())
             .collect();
         let mut desc: Vec<i64> = q()
-            .order_by(Item::a.desc())
-            .order_by(Item::id.desc())
+            .order(Item::a.desc())
+            .order(Item::id.desc())
             .all(db)
             .await
             .unwrap()
@@ -253,8 +253,8 @@ async fn round(db: &Db, trees: usize, base: u64) -> Vec<(String, Vec<i64>, Vec<i
         let mut offset = 0;
         loop {
             let page: Vec<i64> = q()
-                .order_by(Item::a.asc())
-                .order_by(Item::id.asc())
+                .order(Item::a.asc())
+                .order(Item::id.asc())
                 .limit(size)
                 .offset(offset)
                 .all(db)
@@ -343,9 +343,9 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
         let rows = Item::query().filter(cond(&p)).all(db).await.unwrap();
         let grouped: Vec<Group> = Item::query()
             .filter(cond(&p))
-            .group_by(Item::a)
+            .group(Item::a)
             .select((Item::a, count(), sum(Item::b), min(Item::b), max(Item::b)))
-            .order_by(Item::a.asc())
+            .order(Item::a.asc())
             .all(db)
             .await
             .unwrap()
@@ -386,7 +386,7 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
         let distinct: Vec<i64> = Item::query()
             .filter(cond(&p))
             .distinct()
-            .order_by(Item::a.asc())
+            .order(Item::a.asc())
             .select(Item::a)
             .all(db)
             .await
@@ -398,8 +398,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
         );
         let by_b: Vec<i64> = Item::query()
             .filter(cond(&p))
-            .order_by(Item::b.asc().nulls_last())
-            .order_by(Item::id.asc())
+            .order(Item::b.asc().nulls_last())
+            .order(Item::id.asc())
             .all(db)
             .await
             .unwrap()
@@ -408,8 +408,8 @@ async fn round2(db: &Db, trees: usize, base: u64) -> Vec<Round2> {
             .collect();
         let by_s: Vec<i64> = Item::query()
             .filter(cond(&p))
-            .order_by(Item::s.desc().nulls_first())
-            .order_by(Item::id.asc())
+            .order(Item::s.desc().nulls_first())
+            .order(Item::id.asc())
             .all(db)
             .await
             .unwrap()
@@ -499,8 +499,8 @@ impl P {
 async fn answers(db: &Db, p: &P) -> String {
     let ord: Vec<i64> = Item::query()
         .filter(cond(p))
-        .order_by(Item::a.asc())
-        .order_by(Item::id.asc())
+        .order(Item::a.asc())
+        .order(Item::id.asc())
         .all(db)
         .await
         .unwrap()
@@ -511,9 +511,9 @@ async fn answers(db: &Db, p: &P) -> String {
     let total = Item::query().filter(cond(p)).count(db).await.unwrap();
     let grouped: Vec<String> = Item::query()
         .filter(cond(p))
-        .group_by(Item::a)
+        .group(Item::a)
         .select((Item::a, count(), sum(Item::b), min(Item::b), max(Item::b)))
-        .order_by(Item::a.asc())
+        .order(Item::a.asc())
         .all(db)
         .await
         .unwrap()
@@ -527,8 +527,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .collect();
     let by_b: Vec<i64> = Item::query()
         .filter(cond(p))
-        .order_by(Item::b.asc().nulls_last())
-        .order_by(Item::id.asc())
+        .order(Item::b.asc().nulls_last())
+        .order(Item::id.asc())
         .all(db)
         .await
         .unwrap()
@@ -537,8 +537,8 @@ async fn answers(db: &Db, p: &P) -> String {
         .collect();
     let by_s: Vec<i64> = Item::query()
         .filter(cond(p))
-        .order_by(Item::s.desc().nulls_first())
-        .order_by(Item::id.asc())
+        .order(Item::s.desc().nulls_first())
+        .order(Item::id.asc())
         .all(db)
         .await
         .unwrap()
@@ -573,7 +573,7 @@ async fn dump_trees_for_activerecord() {
         Err(_) => None,
     };
     let rows: Vec<String> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(&sqlite)
         .await
         .unwrap()

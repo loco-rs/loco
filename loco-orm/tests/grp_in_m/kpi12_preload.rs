@@ -79,11 +79,7 @@ fn names<'a>(it: impl IntoIterator<Item = &'a Item>) -> Vec<&'a str> {
 
 /// Nested, filtered and counted preloads over fanout, soft-deleted, null and zero-row inputs.
 async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
-    let mine = || {
-        Shop::query()
-            .filter(Shop::owner.eq(owner))
-            .order_by(Shop::id)
-    };
+    let mine = || Shop::query().filter(Shop::owner.eq(owner)).order(Shop::id);
 
     let s1 = Shop::new().owner(owner).name("s1").create(ex).await?;
     let s2 = Shop::new().owner(owner).name("s2").create(ex).await?; // no items, no card
@@ -114,8 +110,8 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
 
     // preload.with (list, null, rows): s1 two live items, s2 none, s3 one; the card is null on s2
     let shops = mine()
-        .with(Shop::items.order_by(Item::name))
-        .with(Shop::card)
+        .includes(Shop::items.order(Item::name))
+        .includes(Shop::card)
         .all(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b"]);
@@ -126,20 +122,20 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
 
     // preload.with soft: with_deleted and only_deleted
     let shops = mine()
-        .with(Shop::items.with_deleted().order_by(Item::name))
+        .includes(Shop::items.with_deleted().order(Item::name))
         .all(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b", "c"]);
-    let shops = mine().with(Shop::items.only_deleted()).all(ex).await?;
+    let shops = mine().includes(Shop::items.only_deleted()).all(ex).await?;
     assert_eq!(names(shops[0].items()), ["c"]);
     assert!(shops[2].items().is_empty());
 
     // preload.nested (fanout, rows): notes under items under shops
     let shops = mine()
-        .with(
+        .includes(
             Shop::items
-                .order_by(Item::name)
-                .with(Item::notes.order_by(Note::id)),
+                .order(Item::name)
+                .includes(Item::notes.order(Note::id)),
         )
         .all(ex)
         .await?;
@@ -156,17 +152,17 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
 
     // preload.filtered (tree, sort): a condition and an order on the relation
     let shops = mine()
-        .with(
+        .includes(
             Shop::items
                 .filter(Item::price.gt(15))
-                .order_by(Item::price.desc()),
+                .order(Item::price.desc()),
         )
         .all(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b"]);
     assert!(shops[2].items().is_empty());
     let shops = mine()
-        .with(Shop::items.filter(Item::price.lt(25)).order_by(Item::price))
+        .includes(Shop::items.filter(Item::price.lt(25)).order(Item::price))
         .all(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["b"]);
@@ -175,7 +171,7 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     // preload.filtered (page): the preload follows the page of parents
     let page = mine()
         .limit(2)
-        .with(Shop::items.order_by(Item::name))
+        .includes(Shop::items.order(Item::name))
         .all(ex)
         .await?;
     assert_eq!(page.len(), 2);

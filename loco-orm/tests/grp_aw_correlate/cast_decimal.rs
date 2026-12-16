@@ -34,7 +34,7 @@ async fn guide_cast_decimal(db: &Db) -> Result<Vec<String>> {
     Product::filter(
         cast::<Decimal, _>(Product::compare_at_price_cents).gt(Product::price * Decimal::from(100)),
     )
-    .order_by(Product::handle)
+    .order(Product::handle)
     .select(Product::handle)
     .all(db)
     .await
@@ -61,7 +61,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The cast value also projects as a Decimal.
     let cents: Vec<Decimal> = Product::query()
         .select(cast::<Decimal, _>(Product::compare_at_price_cents))
-        .order_by(Product::handle)
+        .order(Product::handle)
         .all(db)
         .await?;
     assert_eq!(cents[0], Decimal::from(2500));

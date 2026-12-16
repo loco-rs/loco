@@ -46,7 +46,7 @@ fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, nanos: u32) -> Timestamp
 
 async fn names(db: &Db, cond: Cond<Event>) -> Value {
     json!(Event::filter(cond)
-        .order_by(Event::id)
+        .order(Event::id)
         .select(Event::name)
         .all(db)
         .await
@@ -293,14 +293,14 @@ async fn y07(db: &Db) -> Value {
     let d = NaiveDate::from_ymd_opt(2026, 3, 8).unwrap();
     let add = Event::query()
         .filter(Event::name.like("dst_%"))
-        .order_by(Event::id)
+        .order(Event::id)
         .select(add_days(Event::day, 7))
         .all(db)
         .await
         .unwrap();
     let diff = Event::query()
         .filter(Event::name.like("dst_%"))
-        .order_by(Event::id)
+        .order(Event::id)
         .select(days_between(date(Event::at), Event::day))
         .all(db)
         .await
@@ -314,7 +314,7 @@ async fn y07(db: &Db) -> Value {
         .unwrap();
     let groups = Event::query()
         .filter(Event::day.is_not_null())
-        .group_by(Event::day)
+        .group(Event::day)
         .select((Event::day, count()))
         .all(db)
         .await

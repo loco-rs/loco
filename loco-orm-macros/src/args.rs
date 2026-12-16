@@ -438,7 +438,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 if !matches!(&pair.value, Expr::Path(_) | Expr::Closure(_)) {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)",
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.joins(..)` (a scope that joins, D1337)",
                     ));
                 }
                 out.scopes

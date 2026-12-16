@@ -48,8 +48,8 @@ fn topic_id(id: i64) -> Id<Topic> {
 /// `Cpk::Order.first(n)`: the first `n` orders by the composite key `(shop_id, id)`.
 async fn first_orders(n: u64, tx: &Transaction<'_>) -> Vec<CkOrder> {
     CkOrder::query()
-        .order_by(CkOrder::shop_id.asc())
-        .order_by(CkOrder::id.asc())
+        .order(CkOrder::shop_id.asc())
+        .order(CkOrder::id.asc())
         .first_n(n, tx)
         .await
         .unwrap()
@@ -198,8 +198,8 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let order = CrOrder::query()
-        .order_by(CrOrder::shop_id)
-        .order_by(CrOrder::id)
+        .order(CrOrder::shop_id)
+        .order(CrOrder::id)
         .first(&tx)
         .await
         .unwrap()
@@ -228,8 +228,8 @@ async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let order = CrOrder::query()
-        .order_by(CrOrder::shop_id)
-        .order_by(CrOrder::id)
+        .order(CrOrder::shop_id)
+        .order(CrOrder::id)
         .first(&tx)
         .await
         .unwrap()
@@ -735,7 +735,7 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     let before = wheels(&tx).await;
     aircraft
         .related(CdAircraft::wheels)
-        .order_by(CdWheel::id.asc())
+        .order(CdWheel::id.asc())
         .first(&tx)
         .await
         .unwrap()

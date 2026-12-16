@@ -158,7 +158,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 4. filter
     let filtered = Post::filter(Post::votes.gt(10) & Post::published_at.is_not_null())
-        .order_by(Post::published_at.desc())
+        .order(Post::published_at.desc())
         .limit(10)
         .all(db)
         .await?;
@@ -170,8 +170,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 6. eager loading, both directions
     let users = User::query()
-        .with(User::posts.order_by(Post::id))
-        .order_by(User::id)
+        .includes(User::posts.order(Post::id))
+        .order(User::id)
         .all(db)
         .await?;
     let users_with_posts: Vec<Doc> = users
@@ -182,8 +182,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
         })
         .collect();
     let posts = Post::query()
-        .with(Post::user)
-        .order_by(Post::id)
+        .includes(Post::user)
+        .order(Post::id)
         .all(db)
         .await?;
     let posts_with_user: Vec<Doc> = posts
@@ -194,10 +194,10 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 7. count per user
     let counts: Vec<(String, i64)> = User::query()
-        .left_join(User::posts)
-        .group_by((User::id, User::email))
+        .left_joins(User::posts)
+        .group((User::id, User::email))
         .select((User::email, count_of(Post::id)))
-        .order_by(User::id)
+        .order(User::id)
         .all(db)
         .await?;
     let mut count = serde_json::Map::new();
@@ -206,7 +206,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     }
 
     // 8. paginate
-    let page = Post::query().order_by(Post::id).paginate(2, 2, db).await?;
+    let page = Post::query().order(Post::id).paginate(2, 2, db).await?;
     let page_titles: Vec<&str> = page.items.iter().map(|p| p.title.as_str()).collect();
     let paginate = json!({ "titles": page_titles, "total": page.total_items });
 

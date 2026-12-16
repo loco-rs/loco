@@ -20,7 +20,7 @@ async fn dup__test_dup_timestamps_are_cleared() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = StampedTopic::query()
-        .order_by(StampedTopic::id)
+        .order(StampedTopic::id)
         .first(&tx)
         .await
         .unwrap()

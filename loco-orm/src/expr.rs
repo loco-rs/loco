@@ -1020,11 +1020,11 @@ impl<S, K> Clone for Sort<S, K> {
     }
 }
 
-/// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
+/// Something accepted by `order`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot order a `{S}` query",
-    note = "`order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
+    note = "`order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
     note = "guide: querying §4 (ordering)"
 )]
 #[doc(hidden)]
@@ -1656,7 +1656,7 @@ fn regexp_node(expr: Node, pattern: String, negated: bool, case_insensitive: boo
 pub trait Alias: IntoExpr {
     /// `self AS name` in a select list. The name is a column of a model — usually a
     /// shape model written for the query's rows — of the expression's type, so it is
-    /// never a string; read it back in `order_by` with [`aliased`].
+    /// never a string; read it back in `order` with [`aliased`].
     fn as_<C>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>
     where
         C: Column<Type = Self::Type>,
@@ -1668,7 +1668,7 @@ pub trait Alias: IntoExpr {
 
 impl<X: IntoExpr> Alias for X {}
 
-/// The select-list entry that was named `name` with [`Alias::as_`], for `order_by`:
+/// The select-list entry that was named `name` with [`Alias::as_`], for `order`:
 /// `ORDER BY name`. It reads no table; a statement whose select list has no entry
 /// of that name is rejected by the database.
 pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null> {
@@ -2510,9 +2510,9 @@ impl<S> Window<S> {
         self
     }
 
-    /// `ORDER BY` inside the window; takes what a query's `order_by` takes.
+    /// `ORDER BY` inside the window; takes what a query's `order` takes.
     #[must_use]
-    pub fn order_by<O, I>(mut self, order: O) -> Self
+    pub fn order<O, I>(mut self, order: O) -> Self
     where
         O: IntoOrder<S, I>,
     {
@@ -2943,7 +2943,7 @@ where
 }
 
 /// A value read from a table the query joins, written as a value of the table being updated
-/// (`SET name = pets.name` in `Toy::query().join(Toy::pet).change().name(joined::<Toy, _>(Pet::name))`,
+/// (`SET name = pets.name` in `Toy::query().joins(Toy::pet).change().name(joined::<Toy, _>(Pet::name))`,
 /// Rails `update_all("name = pets.name")`). The join is the caller's: a table the query does not
 /// join is reported by the database.
 pub fn joined<M, X: IntoExpr>(expr: X) -> Expr<M, X::Type, X::Null> {
@@ -3493,7 +3493,7 @@ expr_arithmetic! {
 
 /// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
 /// `CUBE`, `ROLLUP` and `GROUPING SETS`; D565). Built by [`cube`], [`rollup`] and
-/// [`grouping_sets`], read by `group_by`. SQLite has none of them: the statement fails
+/// [`grouping_sets`], read by `group`. SQLite has none of them: the statement fails
 /// with `Error::Unsupported`.
 #[derive(Clone, Debug)]
 pub struct GroupingElement<S> {
@@ -3580,7 +3580,7 @@ pub fn grouping_sets<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> 
     grouping(GroupingKind::Sets, dimensions)
 }
 
-/// Witness: a [`GroupingElement`] given to `group_by`.
+/// Witness: a [`GroupingElement`] given to `group`.
 #[doc(hidden)]
 pub struct ByGrouping<I>(PhantomData<fn() -> I>);
 

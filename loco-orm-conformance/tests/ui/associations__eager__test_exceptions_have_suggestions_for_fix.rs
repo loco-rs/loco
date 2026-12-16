@@ -17,7 +17,7 @@ pub struct Tagging {
 }
 
 async fn load(db: &Db) -> Result<Post> {
-    Post::query().with(Post::taggingz).find(Id::new(6), db).await
+    Post::query().includes(Post::taggingz).find(Id::new(6), db).await
 }
 
 fn main() {}

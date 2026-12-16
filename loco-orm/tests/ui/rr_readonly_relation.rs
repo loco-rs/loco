@@ -16,7 +16,7 @@ pub struct Pet {
 }
 
 async fn write(db: &Db) -> Result<()> {
-    let pet = Pet::query().with(Pet::frozen_toys).first(db).await?.unwrap();
+    let pet = Pet::query().includes(Pet::frozen_toys).first(db).await?.unwrap();
     pet.frozen_toys()[0].change().name("x").update(db).await?;
     Ok(())
 }

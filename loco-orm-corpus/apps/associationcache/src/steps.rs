@@ -133,7 +133,7 @@ async fn c04(db: &Db) -> Value {
     watch(db);
     take();
     let a = Author::query()
-        .with(Author::posts)
+        .includes(Author::posts)
         .filter(Author::id.eq(Id::new(1)))
         .first(db)
         .await

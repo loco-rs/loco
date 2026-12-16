@@ -1,5 +1,5 @@
 // strict_loading_test.rb:667 `developer.strict_loading!` then `developer.audit_logs.to_a` raises `StrictLoadingViolationError` (the default
-// `action_on_strict_loading_violation` is `:raise`). A relation not asked for with `.with(..)` has no accessor, so the lazy read does not compile.
+// `action_on_strict_loading_violation` is `:raise`). A relation not asked for with `.includes(..)` has no accessor, so the lazy read does not compile.
 
 use loco_orm::prelude::*;
 

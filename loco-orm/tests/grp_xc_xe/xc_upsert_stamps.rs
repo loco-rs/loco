@@ -43,7 +43,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             .updated_at
     };
     // The same values: nothing changes, `updated_at` stays.
-    Member::upsert_many([Member::new().email("a@x.io").score(10).updated_at(seed)])
+    Member::upsert_all([Member::new().email("a@x.io").score(10).updated_at(seed)])
         .on_conflict(Member::email)
         .update((Member::score,))
         .run(db)
@@ -51,7 +51,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .unwrap();
     assert_eq!(stamp().await, seed);
     // A custom update is written as given and touches nothing.
-    Member::upsert_many([Member::new().email("a@x.io").score(5).updated_at(seed)])
+    Member::upsert_all([Member::new().email("a@x.io").score(5).updated_at(seed)])
         .on_conflict(Member::email)
         .set(Member::score, Member::score + excluded(Member::score))
         .run(db)
@@ -64,7 +64,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .unwrap();
     assert_eq!((row.score, row.updated_at), (15, seed));
     // A changed value moves it.
-    Member::upsert_many([Member::new().email("a@x.io").score(99).updated_at(seed)])
+    Member::upsert_all([Member::new().email("a@x.io").score(99).updated_at(seed)])
         .on_conflict(Member::email)
         .update((Member::score,))
         .run(db)

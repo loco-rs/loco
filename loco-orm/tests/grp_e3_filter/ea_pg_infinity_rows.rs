@@ -93,17 +93,17 @@ async fn infinity_rows() -> Result<()> {
         .await?;
     let at = Inf::query()
         .filter(Inf::at.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .one(&db)
+        .sole(&db)
         .await?;
     assert_eq!(at.id, rec.id);
     let tz = Inf::query()
         .filter(Inf::tz.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .one(&db)
+        .sole(&db)
         .await?;
     assert_eq!(tz.id, rec.id);
     let day = Inf::query()
         .filter(Inf::day.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .one(&db)
+        .sole(&db)
         .await?;
     assert_eq!(day.id, rec.id);
     Ok(())

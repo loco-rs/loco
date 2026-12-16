@@ -118,7 +118,7 @@ async fn adapters__postgresql__timestamp__test_group_by_date() {
     .unwrap();
     // `Topic.group("date_trunc('month', created_at)").count.keys`
     let keys: Vec<Timestamp> = TsTopic::query()
-        .group_by(date_trunc(TruncUnit::Month, TsTopic::created_at))
+        .group(date_trunc(TruncUnit::Month, TsTopic::created_at))
         .select((date_trunc(TruncUnit::Month, TsTopic::created_at), count()))
         .all(cx.db())
         .await

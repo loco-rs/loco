@@ -552,7 +552,7 @@ where
         let (deleted, unsupported) = self.__spec();
         if unsupported {
             ast.invalid = Some(
-                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                "`eager_load` reads the join: a `filter`, `order` or `available` on the relation needs `includes`"
                     .to_owned(),
             );
         }
@@ -634,7 +634,7 @@ impl<R: Relation> References for R {
     }
 }
 
-/// What [`Query::join`] and [`Query::left_join`] take: a relation, or `()` (an empty list,
+/// What [`Query::joins`] and [`Query::left_joins`] take: a relation, or `()` (an empty list,
 /// Rails `joins([])`) that joins nothing.
 #[doc(hidden)]
 pub trait JoinArg<S, I> {
@@ -672,7 +672,7 @@ impl<S> JoinArg<S, ()> for () {
     fn apply(self, _ast: &mut SelectAst, _left: bool) {}
 }
 
-/// What [`Query::with`] takes: a preload, or `()` (an empty list) that loads nothing.
+/// What [`Query::includes`] takes: a preload, or `()` (an empty list) that loads nothing.
 #[doc(hidden)]
 pub trait PreloadArg<M: Model, L, I> {
     /// The loads after adding this one.
@@ -843,7 +843,7 @@ impl<M: Model> Query<M, M, ()> {
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
-    pub fn raw() -> Self {
+    pub(crate) fn raw() -> Self {
         let query = Self {
             ast: {
                 let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
@@ -1062,7 +1062,7 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 /// Apply a default scope `scope` (a `fn` or a closure written in `#[model(default_scope = ..)]`)
-/// to a blank query of `M`. The scope may join (`|q| q.join(Post::comments)`): the joined table
+/// to a blank query of `M`. The scope may join (`|q| q.joins(Post::comments)`): the joined table
 /// is read by the scope only, so the result is a query of `M` again (D1337).
 #[doc(hidden)]
 #[must_use]
@@ -1178,7 +1178,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Name a table the query refers to (Rails `references`): a `with(..)` include of that table is then read through a
+    /// Name a table the query refers to (Rails `references`): an `includes(..)` include of that table is then read through a
     /// join, as Rails turns `includes` into an eager load (`is_eager_loading`). `()` is the empty list, as in Rails
     /// `references([])`.
     #[must_use]
@@ -1247,7 +1247,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         references::values(&self.ast)
     }
 
-    /// Rails `eager_loading?`: an `eager_load`, or `with(..)` includes while the query refers to a table it does not
+    /// Rails `eager_loading?`: an `eager_load`, or `includes(..)` includes while the query refers to a table it does not
     /// read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
     /// query runs.
     #[must_use]
@@ -1259,7 +1259,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             || (self.loads.size() > 0 && references::names_unjoined_table(&self.ast))
     }
 
-    /// The query with its `with(..)` includes turned into joins when it refers to a table it does not read.
+    /// The query with its `includes(..)` includes turned into joins when it refers to a table it does not read.
     fn resolved(mut self) -> Self
     where
         L: LoadSet<M>,
@@ -1305,7 +1305,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// Forget the relations asked for with `with` (Rails `unscope(:preload, :includes,
+    /// Forget the relations asked for with `includes` (Rails `unscope(:preload, :includes,
     /// :eager_load)`).
     pub fn unscope_loads(self) -> Query<M, S, ()> {
         Query {
@@ -1421,7 +1421,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Add ordering terms after the existing ones.
-    pub fn order_by<O, I>(mut self, order: O) -> Self
+    pub fn order<O, I>(mut self, order: O) -> Self
     where
         O: IntoOrder<S, I>,
     {
@@ -1472,7 +1472,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `INNER JOIN` the target of a relation; its columns join the scope.
-    pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
+    pub fn joins<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
     where
         J: JoinArg<S, I>,
     {
@@ -1524,7 +1524,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `LEFT JOIN` the target of a relation; its columns are nullable in projections.
-    pub fn left_join<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
+    pub fn left_joins<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
     where
         J: JoinArg<S, I>,
     {
@@ -1532,12 +1532,20 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
+    /// [`left_joins`](Self::left_joins) under Rails' other name for it.
+    pub fn left_outer_joins<J, I>(self, relation: J) -> Query<M, J::Outer, L>
+    where
+        J: JoinArg<S, I>,
+    {
+        self.left_joins(relation)
+    }
+
     /// `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
     /// join a select as a derived table named by the shape model `N`, whose fields are the
     /// select's row (types, in order, as for [`derived`](Self::derived)). The condition reads the
     /// tables in scope and the derived table's columns: per-author counts joined to the authors
     /// is `Author::query().join_derived::<Counts, _, _, _>(Comment::query().select((Comment::author_id,
-    /// count())).group_by(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
+    /// count())).group(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
     pub fn join_derived<N, S2, T, I>(
         mut self,
         select: Select<S2, N::Row>,
@@ -1626,7 +1634,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// and `joins(", projects")`): written after the typed joins as given. Blank text adds nothing (Rails `compact_blank`).
     /// It names tables the typed scope does not know, so a condition on them is raw text too.
     #[must_use]
-    pub fn join_sql(mut self, text: &str) -> Self {
+    pub fn joins_sql(mut self, text: &str) -> Self {
         if !text.trim().is_empty() && !self.ast.raw_joins.iter().any(|j| j == text) {
             // Rails `joins_values |= args`: the same text twice is one join.
             self.ast.raw_joins.push(text.to_owned());
@@ -1634,18 +1642,18 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// [`join_sql`](Self::join_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
+    /// [`joins_sql`](Self::joins_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
     /// refused, as `Arel::EmptyJoinError` (Rails' `joins("")` adds nothing; Arel's `join("")` raises).
     ///
     /// # Errors
     /// `Error::Configuration` ("Arel::EmptyJoinError") when `text` is blank.
-    pub fn join_text(self, text: &str) -> crate::error::Result<Self> {
+    pub fn joins_text(self, text: &str) -> crate::error::Result<Self> {
         if text.trim().is_empty() {
             return Err(crate::error::Error::Configuration(
                 "Arel::EmptyJoinError".to_owned(),
             ));
         }
-        Ok(self.join_sql(text))
+        Ok(self.joins_sql(text))
     }
 
     /// `INNER JOIN` a model on an explicit condition. The condition may read the
@@ -1677,9 +1685,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// Load a relation with the rows: one extra statement, and the result type gains
-    /// the accessor.
-    pub fn with<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    /// Load a relation with the rows (Rails `includes`): one extra statement, and the result
+    /// type gains the accessor.
+    pub fn includes<P, I>(self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
     {
@@ -1689,6 +1697,16 @@ impl<M: Model, S, L> Query<M, S, L> {
             create_with: self.create_with,
             _marker: PhantomData,
         }
+    }
+
+    /// Load a relation with the rows in a separate statement (Rails `preload`): the same
+    /// loading as [`includes`](Self::includes), which already reads each relation with a
+    /// statement of its own.
+    pub fn preload<P, I>(self, preload: P) -> Query<M, S, P::Out>
+    where
+        P: PreloadArg<M, L, I>,
+    {
+        self.includes(preload)
     }
 
     /// Load the number of rows a has_many relation reaches from each row, next to the rows: one
@@ -1736,7 +1754,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
     /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
-    /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.
+    /// [`Error::StrictLoading`] while what the query preloaded with `includes(..)` reads as usual.
     /// The mark propagates into the includes the query holds when it is called (Rails marks the
     /// preloaded records too, D1343), including includes added after the call (D1346). A relation loaded by
     /// `with(Rel.strict_loading())` marks its rows in turn.
@@ -1909,7 +1927,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
-    pub fn group_by<G, I>(self, keys: G) -> Grouped<S, M>
+    pub fn group<G, I>(self, keys: G) -> Grouped<S, M>
     where
         G: Projection<S, I>,
     {
@@ -2020,7 +2038,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
     /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and
-    /// joins; an `order_by` or `limit` set earlier applies inside the derived table.
+    /// joins; an `order` or `limit` set earlier applies inside the derived table.
     ///
     /// ```rust,ignore
     /// // The three newest likes of each of three posts, newest first.
@@ -2155,11 +2173,11 @@ impl<M: Model, S, L> Query<M, S, L> {
             .collect())
     }
 
-    /// Load this query's `with(..)` relations for rows already in hand (Rails
+    /// Load this query's `includes(..)` relations for rows already in hand (Rails
     /// `Preloader.new(records: rows, associations: ..).call`, D185): the query's own
     /// conditions are not run, one statement per relation reads the rows' targets, and the
     /// rows come back wrapped with them, in the order given.
-    pub async fn preload<E: Executor>(self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>
+    pub async fn preload_onto<E: Executor>(self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -2264,11 +2282,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// target's columns join the scope, nullable, for conditions and order. A parent that
     /// the join repeats is one record. A limit or offset over a `has_many` would cut the
     /// joined rows rather than the parents, so the parents' keys are picked in a subquery first
-    /// (grouped by key, in the query's order: an order on a joined column needs `with`).
+    /// (grouped by key, in the query's order: an order on a joined column needs `includes`).
     ///
     /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
-    /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
-    /// is not a join and is an error here (use `with`).
+    /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order` on the relation
+    /// is not a join and is an error here (use `includes`).
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn eager_load<E, I>(mut self, spec: E) -> Query<M, E::Inner, E::Out>
     where
@@ -2315,7 +2333,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
         L: LoadSet<M>,
     {
-        self.order_by(order).first_unchecked(db).await
+        self.order(order).first_unchecked(db).await
     }
 
     /// The last row in the given order (see [`Query::first_in_order`]): the order read
@@ -2326,7 +2344,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
         L: LoadSet<M>,
     {
-        self.order_by(order).last_unchecked(db).await
+        self.order(order).last_unchecked(db).await
     }
 
     /// The last row: the first one with every ordering term reversed, NULL placement
@@ -2426,30 +2444,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
     /// (`SoleRecordExceeded`) for more.
-    pub async fn sole<E: Executor>(self, db: &E) -> Result<L::Output>
-    where
-        L: LoadSet<M>,
-    {
-        self.one(db).await
-    }
-
-    /// The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
-    /// `Error::MultipleRows` for more.
-    pub async fn find_sole_by<C, I, E>(self, condition: C, db: &E) -> Result<L::Output>
-    where
-        C: IntoCond<S, I>,
-        E: Executor,
-        L: LoadSet<M>,
-    {
-        self.filter(condition).one(db).await
-    }
-
-    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
-    ///
-    /// **Deprecated name**: this is Rails' `sole`, which Rails' names win for; use [`sole`](Self::sole).
-    /// (`one?` is [`exactly_one`](crate::Loaded::exactly_one).) Kept until the callers in other
-    /// branches have moved.
-    pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
+    pub async fn sole<E: Executor>(mut self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -2461,6 +2456,17 @@ impl<M: Model, S, L> Query<M, S, L> {
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
+    }
+
+    /// The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
+    /// `Error::MultipleRows` for more.
+    pub async fn find_sole_by<C, I, E>(self, condition: C, db: &E) -> Result<L::Output>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.filter(condition).sole(db).await
     }
 
     /// The number of matching rows. A distinct query, or one that eager-loads a `has_many`
@@ -2657,7 +2663,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
     /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
     /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
-    /// limit on the query bounds the total. The relations the query loads (`with`, `eager_load`)
+    /// limit on the query bounds the total. The relations the query loads (`includes`, `eager_load`)
     /// are loaded for each batch, as Rails' `includes(..).find_in_batches` does, and the batch
     /// holds the loaded values (`L::Output`: the plain model when nothing is loaded). Answers how
     /// many batches ran.
@@ -3563,7 +3569,7 @@ impl<S, M> Grouped<S, M> {
             .collect()
     }
 
-    /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
+    /// Replace the grouping (Rails `regroup`): `group(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
     pub fn regroup<G, I>(mut self, keys: G) -> Self
@@ -3614,7 +3620,7 @@ impl<S, M> Grouped<S, M> {
     }
 
     /// Add ordering terms (an aggregate or a grouped column), before or after `select`.
-    pub fn order_by<O, I>(mut self, order: O) -> Self
+    pub fn order<O, I>(mut self, order: O) -> Self
     where
         O: IntoOrder<S, I>,
     {
@@ -3720,7 +3726,7 @@ impl<S, T> Select<S, T> {
         let (deleted, unsupported) = spec.__spec();
         if unsupported {
             self.ast.invalid = Some(
-                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                "`eager_load` reads the join: a `filter`, `order` or `available` on the relation needs `includes`"
                     .to_owned(),
             );
         }
@@ -3737,12 +3743,22 @@ impl<S, T> Select<S, T> {
     /// to attach the loaded rows to and no statement is sent; the call keeps a query's shape
     /// when the same chain reads records elsewhere.
     #[must_use]
-    pub fn with<R, I>(self, _relation: R) -> Self
+    pub fn includes<R, I>(self, _relation: R) -> Self
     where
         R: Relation,
         R::Source: Within<S, I>,
     {
         self
+    }
+
+    /// [`includes`](Self::includes) under Rails' `preload` name.
+    #[must_use]
+    pub fn preload<R, I>(self, relation: R) -> Self
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+    {
+        self.includes(relation)
     }
 }
 
@@ -3794,7 +3810,7 @@ impl<S, T> Select<S, T> {
     }
 
     /// Add ordering terms.
-    pub fn order_by<O, I>(mut self, order: O) -> Self
+    pub fn order<O, I>(mut self, order: O) -> Self
     where
         O: IntoOrder<S, I>,
     {
@@ -4201,7 +4217,7 @@ impl<M: Writable, S> Query<M, S, ()> {
 
     /// Rails `Book.create_with(format: "X").insert_all!(rows)`: a bulk insert whose rows
     /// start with the query's scope (given values win).
-    pub fn insert_many<N, I>(self, rows: I) -> crate::write::InsertMany<M>
+    pub fn insert_all<N, I>(self, rows: I) -> crate::write::InsertMany<M>
     where
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
@@ -4210,7 +4226,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 
     /// Rails `Book.create_with(..).upsert_all(rows)`.
-    pub fn upsert_many<N, I>(self, rows: I) -> crate::upsert::Upsert<M, crate::upsert::Bulk>
+    pub fn upsert_all<N, I>(self, rows: I) -> crate::upsert::Upsert<M, crate::upsert::Bulk>
     where
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
@@ -4240,7 +4256,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
     /// every row starts with the query's scope. The first error stops the loop and the rows
     /// already inserted stay (Rails runs no transaction around it either).
-    pub async fn create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+    pub async fn create_all<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
     where
         E: Executor + Suits<M::Write>,
         N: PartialRow<M>,
@@ -4280,7 +4296,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// # Errors
     /// The failure of the read, or the first row's `update` that fails (a validation, an
     /// `Error::Aborted` from a callback, `Error::Stale`, a database error).
-    pub async fn update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
+    pub async fn update<E, F>(self, db: &E, mut change: F) -> Result<Vec<M>>
     where
         M: crate::model::Record,
         E: Executor + Suits<M::Write>,
@@ -4297,14 +4313,14 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         Ok(stored)
     }
 
-    /// [`update_each`](Self::update_each) without stopping at a failure (Rails `relation.update(attrs)`,
+    /// [`update`](Self::update) without stopping at a failure (Rails `relation.update(attrs)`,
     /// not `update!`): every row is tried and answered with its own outcome, next to the record Rails
     /// would return: the row as stored when the write went through, the row with the new values
     /// assigned but not saved when it did not.
     ///
     /// # Errors
     /// The failure of the read.
-    pub async fn try_update_each<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
+    pub async fn try_update<E, F>(self, db: &E, mut change: F) -> Result<Vec<(M, Result<M>)>>
     where
         M: crate::model::Record,
         E: Executor + Suits<M::Write>,
@@ -4527,7 +4543,7 @@ impl crate::exec::Db {
     {
         let tx = self.begin_planned(&options, true).await?;
         let locked = match crate::query::Query::<M>::new()
-            .for_update()
+            .lock()
             .find(record.key(), &tx)
             .await
         {

@@ -62,7 +62,7 @@ pub async fn migrate(db: &Db) {
 #[model]
 #[has_many(documents: Document)]
 #[has_many(published_documents: Document, foreign_key = collection_id,
-    scope = |q| q.filter(Document::published.eq(true)).order_by(Document::id))]
+    scope = |q| q.filter(Document::published.eq(true)).order(Document::id))]
 #[has_many(reviews: Review, through = documents, source = reviews)]
 pub struct Collection {
     pub id: Id<Collection>,
@@ -84,7 +84,7 @@ pub struct Author {
 #[has_many(reviews: Review)]
 #[has_many(labels: Label)]
 #[has_many(good_reviews: Review, foreign_key = document_id,
-    scope = |q| q.filter(Review::score.ge(4)).order_by(Review::id))]
+    scope = |q| q.filter(Review::score.ge(4)).order(Review::id))]
 pub struct Document {
     pub id: Id<Document>,
     pub collection_id: Id<Collection>,

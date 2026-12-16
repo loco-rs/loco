@@ -544,7 +544,7 @@ impl<'a> Generator<'a> {
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
                 /// as few statements as possible and returns the number inserted.
-                pub fn insert_many<R>(rows: R) -> #p::InsertMany<#model>
+                pub fn insert_all<R>(rows: R) -> #p::InsertMany<#model>
                 where
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
@@ -563,7 +563,7 @@ impl<'a> Generator<'a> {
                 }
 
                 /// `upsert` for many rows, in a transaction.
-                pub fn upsert_many<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
+                pub fn upsert_all<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
                 where
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,

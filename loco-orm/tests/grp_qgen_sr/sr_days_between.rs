@@ -38,7 +38,7 @@ const POSTGRES_DDL: [&str; 4] = [
 async fn guide_days_between(db: &Db) -> Result<()> {
     let days: Vec<Option<i64>> = Job::query()
         .select(days_between(Job::due, Job::started))
-        .order_by(Job::id)
+        .order(Job::id)
         .all(db)
         .await?;
     assert_eq!(days, vec![Some(10), Some(-3), Some(0), None]);
@@ -67,7 +67,7 @@ async fn timestamps_cross_midnight(db: &Db) -> Result<()> {
     }
     let days: Vec<Option<i64>> = Stamp::query()
         .select(days_between(Stamp::later, Stamp::earlier))
-        .order_by(Stamp::id)
+        .order(Stamp::id)
         .all(db)
         .await?;
     assert_eq!(days, vec![Some(1), Some(0), Some(3)]);

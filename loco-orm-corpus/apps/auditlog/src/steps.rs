@@ -83,7 +83,7 @@ macro_rules! per_stream {
     () => {
         Window::new()
             .partition_by(Event::stream_id)
-            .order_by(Event::seq)
+            .order(Event::seq)
     };
 }
 
@@ -95,7 +95,7 @@ fn whole(x: Option<f64>) -> Option<i64> {
 async fn e01(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i32, i64)> = Event::query()
         .select((Event::id, Event::seq, row_number().over(per_stream!())))
-        .order_by(Event::id)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();
@@ -105,9 +105,9 @@ async fn e01(db: &Db) -> Value {
         .map(|r| r.0.get().to_owned())
         .collect::<Vec<_>>();
     let per: Vec<(Id<Stream>, i64, Option<i32>)> = Event::query()
-        .group_by(Event::stream_id)
+        .group(Event::stream_id)
         .select((Event::stream_id, count(), max(Event::seq)))
-        .order_by(Event::stream_id)
+        .order(Event::stream_id)
         .all(db)
         .await
         .unwrap();
@@ -121,7 +121,7 @@ async fn e02(db: &Db) -> Value {
     for s in [1_i64, 2] {
         let rows: Vec<(i32, Option<f64>)> = Event::filter(Event::stream_id.eq(Id::new(s)))
             .select((Event::seq, sum(signed!()).over(per_stream!())))
-            .order_by(Event::seq)
+            .order(Event::seq)
             .all(db)
             .await
             .unwrap();
@@ -140,9 +140,9 @@ async fn e02(db: &Db) -> Value {
 /// newest event (`row_number() = 1` in a derived table). Returns the streams that changed.
 async fn rebuild(db: &Db) -> Value {
     let totals: Vec<(Id<Stream>, Option<f64>)> = Event::query()
-        .group_by(Event::stream_id)
+        .group(Event::stream_id)
         .select((Event::stream_id, sum(signed!())))
-        .order_by(Event::stream_id)
+        .order(Event::stream_id)
         .all(db)
         .await
         .unwrap();
@@ -154,13 +154,13 @@ async fn rebuild(db: &Db) -> Value {
                 .over(
                     Window::new()
                         .partition_by(Event::stream_id)
-                        .order_by(Event::seq.desc()),
+                        .order(Event::seq.desc()),
                 )
                 .as_(Ranked::rn),
         )),
     )
     .filter(Ranked::rn.eq(1))
-    .order_by(Ranked::stream)
+    .order(Ranked::stream)
     .all(db)
     .await
     .unwrap();
@@ -228,7 +228,7 @@ async fn e04(db: &Db) -> Value {
                 lag_by(Event::kind, 2).over(per_stream!()),
                 lead_or(Event::seq, 1, -1).over(per_stream!()),
             ))
-            .order_by(Event::seq)
+            .order(Event::seq)
             .all(db)
             .await
             .unwrap();
@@ -259,7 +259,7 @@ async fn e05(db: &Db) -> Value {
                     ))
             },
         )
-        .order_by(Chain::depth)
+        .order(Chain::depth)
         .all(db)
         .await
         .unwrap();
@@ -293,10 +293,10 @@ async fn e06(db: &Db) -> Value {
                 ))
         },
     )
-    .group_by(Chain::root)
+    .group(Chain::root)
     .having(count().gt(1))
     .select((Chain::root, count(), max(Chain::depth)))
-    .order_by(Chain::root)
+    .order(Chain::root)
     .all(db)
     .await
     .unwrap();
@@ -309,22 +309,22 @@ async fn e06(db: &Db) -> Value {
 /// E07 time-bucketed aggregates: per day and per hour, with `FILTER` sums.
 async fn e07(db: &Db) -> Value {
     let days: Vec<(Timestamp, i64, Option<f64>, Option<f64>)> = Event::query()
-        .group_by(date_trunc(TruncUnit::Day, Event::occurred_at))
+        .group(date_trunc(TruncUnit::Day, Event::occurred_at))
         .select((
             date_trunc(TruncUnit::Day, Event::occurred_at),
             count(),
             sum(amount!()).filter(Event::kind.eq("deposited")),
             sum(amount!()).filter(Event::kind.eq("withdrawn")),
         ))
-        .order_by(date_trunc(TruncUnit::Day, Event::occurred_at))
+        .order(date_trunc(TruncUnit::Day, Event::occurred_at))
         .all(db)
         .await
         .unwrap();
     let hours: Vec<(Timestamp, i64)> =
         Event::filter(Event::occurred_at.ge(ago(46)) & Event::occurred_at.lt(ago(44)))
-            .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+            .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
             .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
-            .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+            .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
             .all(db)
             .await
             .unwrap();
@@ -333,7 +333,7 @@ async fn e07(db: &Db) -> Value {
 }
 
 async fn ids(q: Query<Event, Event, ()>, db: &Db) -> Vec<i64> {
-    q.order_by(Event::id)
+    q.order(Event::id)
         .all(db)
         .await
         .unwrap()
@@ -356,7 +356,7 @@ async fn e08(db: &Db) -> Value {
     )
     .await;
     let refund = Event::filter(Event::payload.contains(Json(json!({"reason": "refund"}))))
-        .order_by(Event::id)
+        .order(Event::id)
         .all(db)
         .await
         .map(|v| v.iter().map(|e| json!(*e.id.get())).collect::<Vec<_>>())
@@ -379,8 +379,8 @@ async fn e09(db: &Db) -> Value {
             first_value(Event::kind).over(whole()),
             last_value(Event::kind).over(whole()),
         ))
-        .order_by(Event::stream_id)
-        .order_by(Event::seq)
+        .order(Event::stream_id)
+        .order(Event::seq)
         .all(db)
         .await
         .unwrap();
@@ -470,9 +470,9 @@ async fn e12(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i32)> = Event::filter(Event::kind.eq("deposited"))
         .select((
             Event::id,
-            ntile(4).over(Window::new().order_by(amount!().desc()).order_by(Event::id)),
+            ntile(4).over(Window::new().order(amount!().desc()).order(Event::id)),
         ))
-        .order_by(Event::id)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();
@@ -491,11 +491,11 @@ async fn e13(db: &Db) -> Value {
             dense_rank().over(
                 Window::new()
                     .partition_by(Event::actor)
-                    .order_by(amount!().desc()),
+                    .order(amount!().desc()),
             ),
         ))
-        .order_by(Event::actor)
-        .order_by(Event::id)
+        .order(Event::actor)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();

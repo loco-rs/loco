@@ -49,7 +49,7 @@ async fn thing(db: &Db, id: i64) -> Thing {
     Thing::find(Id::new(id), db).await.unwrap()
 }
 async fn ids(db: &Db, q: Query<Thing>) -> Vec<i64> {
-    q.order_by(Thing::id)
+    q.order(Thing::id)
         .ids(db)
         .await
         .unwrap()

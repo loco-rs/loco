@@ -17,7 +17,7 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let subquery = Author::query()
-        .join(Author::thinking_posts)
+        .joins(Author::thinking_posts)
         .filter(Author::name.eq("David"));
     let scope = Author::query()
         .from_query(subquery)

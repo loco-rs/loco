@@ -9,7 +9,7 @@ pub struct Post {
 }
 
 async fn load(db: &Db) -> Result<Post> {
-    Post::query().with(Post::monkeys).find(Id::new(6), db).await
+    Post::query().includes(Post::monkeys).find(Id::new(6), db).await
 }
 
 fn main() {}

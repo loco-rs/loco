@@ -90,7 +90,7 @@ pub struct Category {
 #[belongs_to(category: Category)]
 #[has_many(comments: Comment)]
 #[has_many(good_comments: Comment, foreign_key = post_id,
-    scope = |q| q.filter(Comment::score.ge(4)).order_by(Comment::id))]
+    scope = |q| q.filter(Comment::score.ge(4)).order(Comment::id))]
 #[has_many(taggings: Tagging)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(pictures: Picture, as = imageable)]

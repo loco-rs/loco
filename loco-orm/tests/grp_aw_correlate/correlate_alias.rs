@@ -50,7 +50,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .update_all(db)
         .await?;
     let got: Vec<i32> = Pst::query()
-        .order_by(Pst::id)
+        .order(Pst::id)
         .select(Pst::replies)
         .all(db)
         .await?;

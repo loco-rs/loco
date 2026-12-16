@@ -46,11 +46,11 @@ where
 /// V01 two default scopes: both apply, in the order written.
 async fn v01(db: &Db) -> Value {
     json!({"all": titles(Post::query(), db).await,
-           "unscoped": titles(Post::unscoped().order_by(Post::id), db).await,
-           "desc": titles(Post::query().order_by(Post::id.desc()), db).await,
+           "unscoped": titles(Post::unscoped().order(Post::id), db).await,
+           "desc": titles(Post::query().order(Post::id.desc()), db).await,
            "reorder": titles(Post::query().reorder(Post::id.desc()), db).await,
            "unscope_where": titles(Post::query().unscope(Post::archived), db).await,
-           "unscope_order": titles(Post::query().unscope(loco_orm::Clause::Order).order_by(Post::title), db).await,
+           "unscope_order": titles(Post::query().unscope(loco_orm::Clause::Order).order(Post::title), db).await,
            "count": Post::query().count(db).await.unwrap(),
            "unscoped_count": Post::unscoped().count(db).await.unwrap()})
 }
@@ -77,11 +77,11 @@ async fn v03(db: &Db) -> Value {
         titles(
             Post::unscoped()
                 .filter(Post::status.eq("published"))
-                .order_by(Post::id),
+                .order(Post::id),
             db
         )
         .await,
-        titles(ann.related_unscoped(Author::posts).order_by(Post::id), db).await,
+        titles(ann.related_unscoped(Author::posts).order(Post::id), db).await,
         Post::unscoped().count(db).await.unwrap(),
     ]);
     let outside = json!([
@@ -92,7 +92,7 @@ async fn v03(db: &Db) -> Value {
     let nested = titles(
         Post::unscoped()
             .filter(Post::author_id.eq(Id::new(1)))
-            .order_by(Post::id),
+            .order(Post::id),
         db,
     )
     .await;
@@ -105,9 +105,9 @@ async fn v04(db: &Db) -> Value {
     let ann = Author::find(Id::new(1), db).await.unwrap();
     let bob = Author::find(Id::new(2), db).await.unwrap();
     let joined: Vec<String> = Author::query()
-        .join(Author::comments)
+        .joins(Author::comments)
         .distinct()
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await
         .unwrap()
@@ -116,7 +116,7 @@ async fn v04(db: &Db) -> Value {
         .collect();
     let merged = bodies(
         Comment::query()
-            .join(Comment::post)
+            .joins(Comment::post)
             .merge_joined(Post::filter(Post::status.eq("published"))),
         db,
     )

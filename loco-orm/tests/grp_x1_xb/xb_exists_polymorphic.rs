@@ -64,7 +64,7 @@ fn ddl(dialect: Dialect) -> [&'static str; 6] {
 /// `scope :tagged_with_comment, ->(comment) { joins(:taggings).where(taggings: { comment: }) }`
 fn tagged_with_comment(comment: &str) -> Query<Post, (Post, Tagging)> {
     Post::query()
-        .join(Post::taggings)
+        .joins(Post::taggings)
         .filter(Tagging::comment.eq(comment))
 }
 

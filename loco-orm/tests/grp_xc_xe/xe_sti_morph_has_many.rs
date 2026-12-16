@@ -101,7 +101,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Book.find(3).reviews: the subtype reads the notes of its row, by the base class name.
     let bodies: Vec<String> = book
         .related(Book::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await?;
@@ -118,11 +118,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(media_notes, ["on media"]);
 
     // Preload and join through the subtype relation.
-    let loaded = Book::query().with(Book::notes).all(db).await?;
+    let loaded = Book::query().includes(Book::notes).all(db).await?;
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].notes().len(), 2);
     let with_notes = Media::query()
-        .join(Media::notes)
+        .joins(Media::notes)
         .distinct()
         .count(db)
         .await?;

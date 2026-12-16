@@ -99,7 +99,7 @@ async fn m02(db: &Db) -> Value {
     let h = handles(db).await;
     let conv = history(db).await;
     let rows = Message::filter(Message::conversation_id.eq(conv))
-        .order_by(Message::seq.desc())
+        .order(Message::seq.desc())
         .limit(50)
         .all(db)
         .await
@@ -110,8 +110,8 @@ async fn m02(db: &Db) -> Value {
 async fn history_ordered(db: &Db) -> Vec<Message> {
     let conv = history(db).await;
     Message::filter(Message::conversation_id.eq(conv))
-        .order_by(Message::created_at.asc())
-        .order_by(Message::seq.asc())
+        .order(Message::created_at.asc())
+        .order(Message::seq.asc())
         .all(db)
         .await
         .unwrap()
@@ -130,8 +130,8 @@ async fn m03(db: &Db) -> Value {
             );
         }
         let page = q
-            .order_by(Message::created_at.asc())
-            .order_by(Message::seq.asc())
+            .order(Message::created_at.asc())
+            .order(Message::seq.asc())
             .limit(100)
             .all(db)
             .await
@@ -149,8 +149,8 @@ async fn m03(db: &Db) -> Value {
 async fn m04(db: &Db) -> Value {
     let conv = history(db).await;
     let by_offset = Message::filter(Message::conversation_id.eq(conv))
-        .order_by(Message::created_at.asc())
-        .order_by(Message::seq.asc())
+        .order(Message::created_at.asc())
+        .order(Message::seq.asc())
         .limit(100)
         .offset(600)
         .all(db)
@@ -163,8 +163,8 @@ async fn m04(db: &Db) -> Value {
             Message::created_at.gt(l6.created_at)
                 | (Message::created_at.eq(l6.created_at) & Message::seq.gt(l6.seq)),
         )
-        .order_by(Message::created_at.asc())
-        .order_by(Message::seq.asc())
+        .order(Message::created_at.asc())
+        .order(Message::seq.asc())
         .limit(100)
         .all(db)
         .await
@@ -179,7 +179,7 @@ async fn m05(db: &Db) -> Value {
     let h = handles(db).await;
     let root = Message::find(uuid(&a(301)), db).await.unwrap();
     let replies = Message::filter(Message::parent_id.eq(root.id))
-        .order_by(Message::seq.asc())
+        .order(Message::seq.asc())
         .all(db)
         .await
         .unwrap();
@@ -253,7 +253,7 @@ fn hex(b: &[u8]) -> String {
 /// M10 attachments_of_message.
 async fn m10(db: &Db) -> Value {
     let rows = Attachment::filter(Attachment::message_id.eq(uuid(&a(311))))
-        .order_by(Attachment::filename.asc())
+        .order(Attachment::filename.asc())
         .all(db)
         .await
         .unwrap();
@@ -288,7 +288,7 @@ async fn m11(db: &Db) -> Value {
     let mut ids: Vec<Uuid> = Vec::new();
     let hist = Message::filter(Message::conversation_id.eq(uuid(&a(202))))
         .filter(Message::seq.le(900))
-        .order_by(Message::seq.desc())
+        .order(Message::seq.desc())
         .all(db)
         .await
         .unwrap();
@@ -382,7 +382,7 @@ async fn reactions_of(db: &Db, msg: Uuid, h: &HashMap<Uuid, String>) -> Value {
 async fn m06(db: &Db) -> Value {
     let h = handles(db).await;
     let ws = Workspace::filter(Workspace::slug.eq("tiny"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let mut convs = Conversation::filter(Conversation::workspace_id.eq(*ws.id.get()))
@@ -395,14 +395,14 @@ async fn m06(db: &Db) -> Value {
         let roots = Message::filter(Message::conversation_id.eq(c.id))
             .filter(Message::parent_id.is_null())
             .filter(Message::deleted_at.is_null())
-            .order_by(Message::seq.asc())
+            .order(Message::seq.asc())
             .all(db)
             .await
             .unwrap();
         let mut ms = Vec::new();
         for m in roots {
             let replies = Message::filter(Message::parent_id.eq(m.id))
-                .order_by(Message::seq.asc())
+                .order(Message::seq.asc())
                 .all(db)
                 .await
                 .unwrap();
@@ -424,7 +424,10 @@ async fn m06(db: &Db) -> Value {
 }
 
 async fn inbox(db: &Db, handle: &str) -> Value {
-    let user = User::filter(User::handle.eq(handle)).one(db).await.unwrap();
+    let user = User::filter(User::handle.eq(handle))
+        .sole(db)
+        .await
+        .unwrap();
     let ids: Vec<Uuid> = Mention::filter(Mention::user_id.eq(user.id))
         .all(db)
         .await
@@ -436,9 +439,9 @@ async fn inbox(db: &Db, handle: &str) -> Value {
         return json!([]);
     }
     let msgs = Message::filter(Message::id.in_list(ids))
-        .order_by(Message::created_at.desc())
-        .order_by(Message::seq.desc())
-        .order_by(Message::id.asc())
+        .order(Message::created_at.desc())
+        .order(Message::seq.desc())
+        .order(Message::id.asc())
         .limit(20)
         .all(db)
         .await
@@ -622,7 +625,7 @@ async fn try_send(
         // The row lock serialises the next-seq read on PostgreSQL (Rails `Conversation.lock.find`);
         // SQLite has no row locks and already serialises writers.
         Conversation::filter(Conversation::id.eq(conv))
-            .for_update()
+            .lock()
             .first(tx)
             .await?;
         let c = Conversation::find(conv, tx).await?;
@@ -743,7 +746,7 @@ async fn m19(db: &Db) -> Value {
 async fn tiny_msg(db: &Db, seq: i64) -> Message {
     Message::filter(Message::conversation_id.eq(uuid(&a(11))))
         .filter(Message::seq.eq(seq))
-        .one(db)
+        .sole(db)
         .await
         .unwrap()
 }
@@ -848,7 +851,7 @@ async fn m22(db: &Db) -> Value {
     let mut out = Vec::new();
     for add in [true, true, false, false] {
         if add {
-            Reaction::upsert_many([Reaction::new()
+            Reaction::upsert_all([Reaction::new()
                 .message_id(msg)
                 .user_id(bob)
                 .emoji("\u{1f389}")
@@ -888,7 +891,7 @@ async fn m23(db: &Db) -> Value {
             .unwrap();
         let m = Membership::filter(Membership::conversation_id.eq(conv))
             .filter(Membership::user_id.eq(alice))
-            .one(db)
+            .sole(db)
             .await
             .unwrap();
         out.push(m.last_read_seq);
@@ -950,7 +953,7 @@ async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
         })
         .collect();
     db.transaction(async |tx| -> loco_orm::Result<()> {
-        Message::insert_many(rows).run(tx).await?;
+        Message::insert_all(rows).run(tx).await?;
         Ok(())
     })
     .await
@@ -961,7 +964,7 @@ async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
 async fn recount(db: &Db, conv: Uuid) {
     let q = || Message::filter(Message::conversation_id.eq(conv));
     let count = q().count(db).await.unwrap();
-    let last = q().order_by(Message::seq.desc()).first(db).await.unwrap();
+    let last = q().order(Message::seq.desc()).first(db).await.unwrap();
     Conversation::filter(Conversation::id.eq(conv))
         .change()
         .message_count(i32::try_from(count).unwrap())
@@ -974,8 +977,8 @@ async fn recount(db: &Db, conv: Uuid) {
 
 async fn import_summary(db: &Db, conv: Uuid) -> Value {
     let q = || Message::filter(Message::conversation_id.eq(conv));
-    let first = q().order_by(Message::seq.asc()).first(db).await.unwrap();
-    let last = q().order_by(Message::seq.desc()).first(db).await.unwrap();
+    let first = q().order(Message::seq.asc()).first(db).await.unwrap();
+    let last = q().order(Message::seq.desc()).first(db).await.unwrap();
     let c = Conversation::find(conv, db).await.unwrap();
     json!({"count": q().count(db).await.unwrap(),
         "min_seq": first.map(|m| m.seq), "max_seq": last.map(|m| m.seq),
@@ -1009,7 +1012,7 @@ async fn m25(db: &Db) -> Value {
                 .updated_at(now)
         })
         .collect();
-    Device::upsert_many(rows)
+    Device::upsert_all(rows)
         .on_conflict(Device::token)
         .update((
             Device::user_id,
@@ -1042,7 +1045,7 @@ async fn m26(db: &Db) -> Value {
     let users = User::filter(User::workspace_id.eq(2))
         .filter(User::deactivated_at.is_null())
         .filter(User::is_bot.eq(false))
-        .order_by(User::id.asc())
+        .order(User::id.asc())
         .limit(1000)
         .all(db)
         .await
@@ -1059,7 +1062,7 @@ async fn m26(db: &Db) -> Value {
                 .joined_at(now)
         })
         .collect();
-    Membership::upsert_many(rows)
+    Membership::upsert_all(rows)
         .on_conflict((Membership::conversation_id, Membership::user_id))
         .ignore()
         .run(db)
@@ -1110,8 +1113,8 @@ async fn m27(db: &Db) -> Value {
 /// owner (M28, M29).
 async fn promote_earliest<E: loco_orm::exec::Primary>(tx: &E, conv: Uuid) {
     if let Some(m) = Membership::filter(Membership::conversation_id.eq(conv))
-        .order_by(Membership::joined_at.asc())
-        .order_by(Membership::user_id.asc())
+        .order(Membership::joined_at.asc())
+        .order(Membership::user_id.asc())
         .first(tx)
         .await
         .unwrap()
@@ -1198,7 +1201,7 @@ async fn m30(db: &Db) -> Value {
     let mut batches = 0;
     loop {
         let ids: Vec<Uuid> = Message::filter(Message::conversation_id.eq(conv))
-            .order_by(Message::seq.asc())
+            .order(Message::seq.asc())
             .limit(500)
             .all(db)
             .await
@@ -1298,7 +1301,7 @@ async fn dm_get_or_create(db: &Db, x: Uuid, y: Uuid, candidate: Uuid) -> (Uuid, 
         Ok(()) => (candidate, true),
         Err(e) if e.is_unique_violation() => {
             let c = Conversation::filter(Conversation::dm_key.eq(key))
-                .one(db)
+                .sole(db)
                 .await
                 .unwrap();
             (c.id, false)
@@ -1353,7 +1356,7 @@ async fn m33(db: &Db) -> Value {
             for c in convs {
                 let q = || Message::filter(Message::conversation_id.eq(c.id));
                 let count = i32::try_from(q().count(tx).await?).unwrap();
-                let last = q().order_by(Message::seq.desc()).first(tx).await?;
+                let last = q().order(Message::seq.desc()).first(tx).await?;
                 let (seq, at) = (
                     last.as_ref().map_or(0, |m| m.seq),
                     last.map(|m| m.created_at),
@@ -1411,7 +1414,7 @@ async fn m35(db: &Db) -> Value {
     let msg = uuid(&a(311));
     let report = Attachment::filter(Attachment::message_id.eq(msg))
         .filter(Attachment::filename.eq("report.pdf"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let r = Attachment::new()
@@ -1579,7 +1582,7 @@ async fn m39(db: &Db) -> Value {
 }
 
 async fn react(db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
-    Reaction::upsert_many([Reaction::new()
+    Reaction::upsert_all([Reaction::new()
         .message_id(msg)
         .user_id(user)
         .emoji(emoji.to_string())
@@ -1639,7 +1642,7 @@ async fn m41(db: &Db) -> Value {
     json!(
         Membership::filter(Membership::conversation_id.eq(conv))
             .filter(Membership::user_id.eq(alice))
-            .one(db)
+            .sole(db)
             .await
             .unwrap()
             .last_read_seq
@@ -1701,7 +1704,7 @@ async fn m43(db: &Db) -> Value {
                 .collect();
             let _: loco_orm::Result<()> = db
                 .transaction(async |tx| -> loco_orm::Result<()> {
-                    Message::insert_many(rows).run(tx).await?;
+                    Message::insert_all(rows).run(tx).await?;
                     reached.notify_one();
                     std::future::pending::<()>().await;
                     Ok(())

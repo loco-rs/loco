@@ -70,7 +70,7 @@ async fn relation__where__test_belongs_to_nested_where() {
     let tx = cx.tx().await;
     // `Post.where(comments: { parent: parent }).joins(:comments)`, `parent.id = 1`.
     let q = Post::query()
-        .join(Post::comments)
+        .joins(Post::comments)
         .filter(Comment::parent_id.eq(1));
     check("L210", &q.to_sql_inline(tx.dialect()));
 }
@@ -90,8 +90,8 @@ mod poly {
     /// What `PriceEstimate.all.sort_by(&:id).map(&:estimate_of)` yields, as records.
     async fn of_records(q: Query<R4PriceEstimate>, db: &impl Executor) -> serde_json::Value {
         let rows = q
-            .order_by(R4PriceEstimate::id.asc())
-            .with(R4PriceEstimate::estimate_of)
+            .order(R4PriceEstimate::id.asc())
+            .includes(R4PriceEstimate::estimate_of)
             .all(db)
             .await
             .unwrap();
@@ -148,7 +148,7 @@ mod poly {
         let tx = cx.tx().await;
         // `Treasure.where(price_estimates: { thing: thing }).joins(:price_estimates)`, `thing.id = 1`.
         let q = R4Treasure::query()
-            .join(R4Treasure::price_estimates_of_thing)
+            .joins(R4Treasure::price_estimates_of_thing)
             .filter(R4PriceEstimateOfThing::thing.eq(Id::<R4Post>::new(1)));
         check("L328", &q.to_sql_inline(tx.dialect()));
     }
@@ -158,7 +158,7 @@ mod poly {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let q = R4Treasure::query()
-            .join(R4Treasure::price_estimates_of_thing)
+            .joins(R4Treasure::price_estimates_of_thing)
             .filter(R4PriceEstimateOfThing::estimate_of.eq(treasure(1)));
         check("L338", &q.to_sql_inline(tx.dialect()));
     }
@@ -195,7 +195,7 @@ mod poly {
         let diamond = Of::from(treasure(treasures::DIAMOND));
         let honda = Of::from(Id::<R4Car>::new(cars::HONDA));
         let q = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.any_of([diamond, honda]));
-        let rows = q.order_by(R4PriceEstimate::id.asc()).all(&tx).await;
+        let rows = q.order(R4PriceEstimate::id.asc()).all(&tx).await;
         check("L290", &rows);
     }
 
@@ -209,7 +209,7 @@ mod poly {
             Of::from(Id::<R4Car>::new(cars::HONDA)),
         ];
         let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.any_of(refs));
-        let rows = q.order_by(R4PriceEstimate::id.asc()).all(&tx).await;
+        let rows = q.order(R4PriceEstimate::id.asc()).all(&tx).await;
         check("L301", &rows);
     }
 
@@ -230,9 +230,9 @@ mod poly {
             .await
             .unwrap();
         let actual = R4Treasure::query()
-            .join(R4Treasure::price_estimates)
+            .joins(R4Treasure::price_estimates)
             .filter(!(R4PriceEstimate::price.eq(2) & R4PriceEstimate::currency.eq("USD")))
-            .order_by(R4Treasure::id.asc())
+            .order(R4Treasure::id.asc())
             .all(&tx)
             .await;
         check("L268", &actual);
@@ -251,7 +251,7 @@ mod rows {
         // `Author.joins(:comments).where(comments: comments(:greetings))`.
         let greetings = loco_orm_conformance::fixtures::comments::GREETINGS;
         let by_comment = R4Author::query()
-            .join(R4Author::comments)
+            .joins(R4Author::comments)
             .filter(R4Comment::id.eq(Id::new(greetings)))
             .all(&tx)
             .await;
@@ -259,7 +259,7 @@ mod rows {
         // `Author.joins(:categories).where(categories: categories(:technology))`.
         let technology = loco_orm_conformance::fixtures::categories::TECHNOLOGY;
         let by_category = R4Author::query()
-            .join(R4Author::categories)
+            .joins(R4Author::categories)
             .filter(R4Category::id.eq(Id::new(technology)))
             .all(&tx)
             .await;
@@ -275,10 +275,10 @@ mod rows {
         // `Comment.joins(post: :author).where(authors: { id: "2-foo" })`
         let id = Id::<t3::Author>::new(loco_orm::types::cast::integer("2-foo").unwrap());
         let found = t3::Comment::query()
-            .join(t3::Comment::post)
-            .join(t3::Post::author)
+            .joins(t3::Comment::post)
+            .joins(t3::Post::author)
             .filter(t3::Author::id.eq(id))
-            .order_by(t3::Comment::id)
+            .order(t3::Comment::id)
             .all(&tx)
             .await;
         check("L29", &relation("Comment", &found));
@@ -309,7 +309,7 @@ mod rows {
             ),
         ];
         let both = Topic::filter(key.in_list(conditions))
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await;
         check("L107", &both);
@@ -324,7 +324,7 @@ mod rows {
         let posts =
             R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
         let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
-            .order_by(R4Post::id.asc())
+            .order(R4Post::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -344,7 +344,7 @@ mod rows {
         let posts =
             || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
         let first = posts()
-            .order_by(R4Post::id.asc())
+            .order(R4Post::id.asc())
             .first(&tx)
             .await
             .unwrap()
@@ -369,7 +369,7 @@ mod rows {
             .unwrap();
         // `CakeDesigner.joins(:chef).where(chefs: { id: chef.id })`: the designers of that chef.
         let designers = R4CakeDesigner::query()
-            .join(R4CakeDesigner::chef)
+            .joins(R4CakeDesigner::chef)
             .filter(R4Chef::id.eq(chef.id))
             .select(R4CakeDesigner::id);
         let chefs = R4Chef::filter(R4Chef::employable.in_query::<R4CakeDesigner, _, _>(designers))
@@ -386,7 +386,7 @@ mod rows {
         // `Author.where(posts: { author_id: Author.where(id: author.id) }).joins(:posts)`.
         let actual =
             R4Author::query()
-                .join(R4Author::posts)
+                .joins(R4Author::posts)
                 .filter(R4Post::author_id.in_query(
                     R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::id),
                 ))
@@ -414,7 +414,7 @@ mod rows {
             R4Post::filter(R4Post::author_id.eq(Id::new(david)) & !R4Post::id.eq(Id::new(1)));
         let first = posts
             .invert_where()
-            .order_by(R4Post::id.asc())
+            .order(R4Post::id.asc())
             .first(&tx)
             .await;
         check("L526", &first.map(|p| p.map(|p| *p.id.get())));
@@ -425,7 +425,7 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = R4Post::query()
-            .order_by(R4Post::id.asc())
+            .order(R4Post::id.asc())
             .first(&tx)
             .await
             .unwrap()
@@ -439,7 +439,7 @@ mod rows {
             .await
             .unwrap();
         let rows = R4Post::query()
-            .join(R4Post::comments)
+            .joins(R4Post::comments)
             .filter(R4Comment::label.eq(0) & R4Comment::body.eq("Nice weather today"))
             .all(&tx)
             .await;
@@ -567,7 +567,7 @@ mod rows {
         let rows = R4Treasure::filter(
             R4Treasure::name.in_list(["diamond", "emerald"]) & R4Treasure::price_estimates.exists(),
         )
-        .order_by(R4Treasure::id.asc())
+        .order(R4Treasure::id.asc())
         .all(&tx)
         .await;
         check("L498", &relation("Treasure", &rows));
@@ -585,7 +585,7 @@ mod rows {
         // `[:category_id, "authors.name"] => [[category_id, author.name]]` over `joins(:author)`.
         let key = (R4Categorization::category_id, R4Author::name);
         let rows = R4Categorization::query()
-            .join(R4Categorization::author)
+            .joins(R4Categorization::author)
             .filter(key.in_list([(categorization.category_id.unwrap(), author.name.clone())]))
             .all(&tx)
             .await;

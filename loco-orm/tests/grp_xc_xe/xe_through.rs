@@ -173,7 +173,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(db)
         .await?;
     let missing: Vec<String> = Tag::filter(Tag::videos.missing())
-        .order_by(Tag::id)
+        .order(Tag::id)
         .select(Tag::name)
         .all(db)
         .await?;

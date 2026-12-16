@@ -274,7 +274,7 @@ async fn bind_parameter__test_statement_cache_with_in_clause() {
     // `Topic.where(id: [1, 3]).order(:id)`: a homogeneous `IN` list is not a prepared statement.
     let (rows, sql) = capture(
         Topic::filter(Topic::id.in_list([Id::new(1), Id::new(3)]))
-            .order_by(Topic::id)
+            .order(Topic::id)
             .all(&tx),
     )
     .await;

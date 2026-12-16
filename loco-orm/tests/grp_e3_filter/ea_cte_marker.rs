@@ -36,7 +36,7 @@ fn ranked() -> Query<Ranked> {
             row_number().over(
                 Window::new()
                     .partition_by(CtePost::author)
-                    .order_by(CtePost::views.desc()),
+                    .order(CtePost::views.desc()),
             ),
         )),
     )
@@ -71,7 +71,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The top post of each author, read through the common table.
     let top: Vec<Ranked> = ranked()
         .filter(Ranked::rank.eq(1))
-        .order_by(Ranked::author)
+        .order(Ranked::author)
         .all(db)
         .await?;
     assert_eq!(top.len(), 2);
@@ -79,7 +79,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!((top[1].author, top[1].rank), (2, 1));
     let best: Vec<i64> = ranked()
         .filter(Ranked::rank.eq(1))
-        .order_by(Ranked::author)
+        .order(Ranked::author)
         .select(Ranked::post_id)
         .all(db)
         .await?
@@ -88,11 +88,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .collect();
     assert_eq!(best, vec![2, 3]);
     // A recursive table.
-    let ns: Vec<i64> = series(4)
-        .order_by(Series::n)
-        .select(Series::n)
-        .all(db)
-        .await?;
+    let ns: Vec<i64> = series(4).order(Series::n).select(Series::n).all(db).await?;
     assert_eq!(ns, vec![1, 2, 3, 4]);
     Ok(())
 }

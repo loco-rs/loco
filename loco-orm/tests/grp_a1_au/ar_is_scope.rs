@@ -15,7 +15,7 @@ pub struct Person {
 
 impl Person {
     fn by_name(q: Query<Person>) -> Query<Person> {
-        q.order_by(Person::name)
+        q.order(Person::name)
     }
 }
 

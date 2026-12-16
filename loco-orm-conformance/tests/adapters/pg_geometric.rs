@@ -99,7 +99,7 @@ async fn adapters__postgresql__geometric__test_default() {
     let cx = points().await;
     // `column_defaults` and `PostgresqlPoint.new` both carry what a row takes when the column is left out.
     run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().one(cx.db()).await.unwrap();
+    let row = PgPoint::query().sole(cx.db()).await.unwrap();
     for line in ["L49", "L50"] {
         check_held(
             line,
@@ -148,7 +148,7 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
         .create(db)
         .await
         .unwrap();
-    let record = PgPoint::query().one(db).await.unwrap();
+    let record = PgPoint::query().sole(db).await.unwrap();
     check_held(
         "L66",
         &["assert_equal"],
@@ -295,7 +295,7 @@ async fn adapters__postgresql__geometric__test_legacy_default() {
     }
     let cx = points().await;
     run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().one(cx.db()).await.unwrap();
+    let row = PgPoint::query().sole(cx.db()).await.unwrap();
     // The legacy type reads a point as `[x, y]`.
     for line in ["L134", "L135"] {
         check(line, &pair(row.legacy_y));
@@ -337,7 +337,7 @@ async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
         .create(db)
         .await
         .unwrap();
-    let record = PgPoint::query().one(db).await.unwrap();
+    let record = PgPoint::query().sole(db).await.unwrap();
     check("L151", &pair(record.legacy_x));
     let saved = record
         .change()
@@ -490,7 +490,7 @@ async fn adapters__postgresql__geometric__test_geometric_function() {
     }
     // `SELECT isopen(a_path) ... ORDER BY id`, then `isclosed`: each row's answer from the function over the row.
     let all = PgGeometric::query()
-        .order_by(PgGeometric::id)
+        .order(PgGeometric::id)
         .all(db)
         .await
         .unwrap();

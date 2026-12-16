@@ -49,7 +49,7 @@ async fn postgres_distinct_on() {
     // Order not starting with it: prepended, then score DESC picks the best per author.
     let rows = DonPost::query()
         .distinct_on(DonPost::author)
-        .order_by(DonPost::score.desc())
+        .order(DonPost::score.desc())
         .all(&db)
         .await
         .unwrap();
@@ -57,7 +57,7 @@ async fn postgres_distinct_on() {
     // Already leading: left alone (descending author).
     let rows = DonPost::query()
         .distinct_on(DonPost::author)
-        .order_by((DonPost::author.desc(), DonPost::score.asc()))
+        .order((DonPost::author.desc(), DonPost::score.asc()))
         .all(&db)
         .await
         .unwrap();

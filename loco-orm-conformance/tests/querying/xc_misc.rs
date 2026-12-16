@@ -60,7 +60,7 @@ async fn associations__has_many_associations__test_find_should_append_to_associa
     let firm = XcFirm::query().find(1, &tx).await.unwrap();
     let values = firm
         .related(XcFirm::clients_sorted_desc)
-        .order_by(loco_orm::sql::raw_expr::<i64>("companies.id"))
+        .order(loco_orm::sql::raw_expr::<i64>("companies.id"))
         .order_values(tx.dialect());
     check("L675", &values.unwrap());
 }
@@ -108,7 +108,7 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
         RComment::query()
             .eager_load(RComment::post)
             .filter(RPost::type_.eq("Post"))
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
     };
     let want: Vec<RComment> = relation()
         .all(&tx)

@@ -77,8 +77,8 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
         // test_preload_polymorph_many_types: the taggings, then one read per target model.
         let seen = sink(&db);
         let taggings = Tagging::query()
-            .with(Tagging::taggable)
-            .order_by(Tagging::id)
+            .includes(Tagging::taggable)
+            .order(Tagging::id)
             .all(&db)
             .await
             .unwrap();
@@ -101,7 +101,7 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
             .await
             .unwrap();
         let all = Tagging::query()
-            .with(Tagging::taggable)
+            .includes(Tagging::taggable)
             .filter(Tagging::id.gt(taggings[1].id))
             .all(&db)
             .await

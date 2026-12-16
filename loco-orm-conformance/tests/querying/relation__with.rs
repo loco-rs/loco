@@ -1,5 +1,5 @@
 //! `relation/with_test.rb` (unit RQ, D196): common table expressions. Rails' `with(name: relation)`
-//! plus `from("name AS posts")` is a `Query::<Cte>::cte(select)` read as its own table; `with`
+//! plus `from("name AS posts")` is a `Query::<Cte>::cte(select)` read as its own table; `includes`
 //! beside the model's own table is `with_cte` and a `join_on`. The unread columns of a post
 //! (a CTE of `SELECT *`) are not carried: a common table here has the columns the test reads.
 
@@ -32,7 +32,7 @@ async fn relation__with__test_with_when_hash_is_passed_as_an_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ids = posts_with_comments()
-        .order_by(RqPostsWithComments::id.asc())
+        .order(RqPostsWithComments::id.asc())
         .select(RqPostsWithComments::id)
         .all(&tx)
         .await
@@ -72,7 +72,7 @@ async fn relation__with__test_with_when_hash_with_multiple_elements_of_different
             )),
     );
     let ids = multiple
-        .order_by(RqPostsWithTagsAndMultipleComments::id.asc())
+        .order(RqPostsWithTagsAndMultipleComments::id.asc())
         .select(RqPostsWithTagsAndMultipleComments::id)
         .all(&tx)
         .await
@@ -96,7 +96,7 @@ async fn relation__with__test_multiple_with_calls() {
             )),
     );
     let ids = both
-        .order_by(RqPostsWithTagsAndComments::id.asc())
+        .order(RqPostsWithTagsAndComments::id.asc())
         .select(RqPostsWithTagsAndComments::id)
         .all(&tx)
         .await
@@ -120,7 +120,7 @@ async fn relation__with__test_multiple_duplicate_with_calls() {
         .with_cte(&one_more)
         .with_cte(&posts_with_tags());
     let ids = relation
-        .order_by(RqPostsWithTags::id.asc())
+        .order(RqPostsWithTags::id.asc())
         .select(RqPostsWithTags::id)
         .all(&tx)
         .await
@@ -149,7 +149,7 @@ async fn relation__with__test_with_when_called_from_active_record_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ids = RqPost::with_tags_cte()
-        .order_by(RqPostsWithTags::id.asc())
+        .order(RqPostsWithTags::id.asc())
         .select(RqPostsWithTags::id)
         .all(&tx)
         .await
@@ -175,7 +175,7 @@ async fn relation__with__test_with_when_passing_arrays() {
             .union_all(rows(RqPost::filter(RqPost::legacy_comments_count.gt(0)))),
     );
     let ids = all
-        .order_by(RqPostsSpecialOrTagsOrComments::id.asc())
+        .order(RqPostsSpecialOrTagsOrComments::id.asc())
         .select(RqPostsSpecialOrTagsOrComments::id)
         .all(&tx)
         .await
@@ -195,7 +195,7 @@ async fn relation__with__test_with_when_passing_single_item_array() {
         )),
     );
     let ids = one
-        .order_by(RqPostsSpecialOrTagsOrComments::id.asc())
+        .order(RqPostsSpecialOrTagsOrComments::id.asc())
         .select(RqPostsSpecialOrTagsOrComments::id)
         .all(&tx)
         .await
@@ -218,7 +218,7 @@ async fn relation__with__test_with_recursive() {
     );
     let ids = relation
         .clone()
-        .order_by(RqTopCompaniesAndChildren::id.asc())
+        .order(RqTopCompaniesAndChildren::id.asc())
         .select(RqTopCompaniesAndChildren::id)
         .all(&tx)
         .await
@@ -238,7 +238,7 @@ async fn relation__with__test_with_joins() {
     let ids = RqPost::query()
         .with_cte(&commented)
         .join_on::<RqCommentedPosts, _, _>(RqCommentedPosts::post_id.eq(RqPost::id))
-        .order_by(RqPost::id.asc())
+        .order(RqPost::id.asc())
         .select(RqPost::id)
         .all(&tx)
         .await
@@ -256,7 +256,7 @@ async fn relation__with__test_with_left_joins() {
     let records = RqPost::query()
         .with_cte(&commented)
         .left_join_on::<RqCommentedPosts, _, _>(RqCommentedPosts::post_id.eq(RqPost::id))
-        .order_by(RqPost::id.asc())
+        .order(RqPost::id.asc())
         .select((RqPost::id, RqCommentedPosts::post_id))
         .all(&tx)
         .await

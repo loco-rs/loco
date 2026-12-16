@@ -79,7 +79,7 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
         .settings(Json(dark()))
         .create(db)
         .await?;
-    let all = Profile::query().order_by(Profile::id).all(db).await?;
+    let all = Profile::query().order(Profile::id).all(db).await?;
     assert_eq!(all.len(), 2);
     assert_eq!(all[0].settings.0.theme, "light");
     assert_eq!(all[1].id, bob.id);

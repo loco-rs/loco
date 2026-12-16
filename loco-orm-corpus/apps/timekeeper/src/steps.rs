@@ -182,15 +182,15 @@ async fn tk07(db: &Db) -> Value {
     }
     let between: Vec<(Id<Event>, Option<Date>)> =
         Event::filter(Event::on_date.between(d("2026-12-05"), d("2026-12-07")))
-            .order_by((Event::on_date.asc(), Event::id.asc()))
+            .order((Event::on_date.asc(), Event::id.asc()))
             .select((Event::id, Event::on_date))
             .all(db)
             .await
             .unwrap();
     let grouped: Vec<(Option<Date>, i64)> = Event::filter(Event::on_date.is_not_null())
-        .group_by(Event::on_date)
+        .group(Event::on_date)
         .select((Event::on_date, count()))
-        .order_by(Event::on_date)
+        .order(Event::on_date)
         .all(db)
         .await
         .unwrap();
@@ -224,14 +224,14 @@ async fn tk08(db: &Db) -> Value {
             .unwrap();
     }
     let ordered: Vec<(Id<Event>, Option<Time>)> = Event::filter(Event::at_time.is_not_null())
-        .order_by((Event::at_time.asc(), Event::id.asc()))
+        .order((Event::at_time.asc(), Event::id.asc()))
         .select((Event::id, Event::at_time))
         .all(db)
         .await
         .unwrap();
     let morning: Vec<Id<Event>> =
         Event::filter(Event::at_time.between(t("08:00:00"), t("12:00:00")))
-            .order_by(Event::id)
+            .order(Event::id)
             .select(Event::id)
             .all(db)
             .await
@@ -244,7 +244,7 @@ async fn tk08(db: &Db) -> Value {
 
 async fn ids_in(db: &Db, c: Cond<Event>) -> Vec<i64> {
     let v: Vec<Id<Event>> = Event::filter(c)
-        .order_by(Event::id)
+        .order(Event::id)
         .select(Event::id)
         .all(db)
         .await
@@ -269,7 +269,7 @@ async fn tk09(db: &Db) -> Value {
 /// TK10: microsecond ordering.
 async fn tk10(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, Timestamp)> = Event::filter(Event::id.le(Id::<Event>::new(3)))
-        .order_by((Event::starts_at.desc(), Event::id.asc()))
+        .order((Event::starts_at.desc(), Event::id.asc()))
         .select((Event::id, Event::starts_at))
         .all(db)
         .await
@@ -287,7 +287,7 @@ async fn tk11(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Event::filter(Event::id.le(Id::<Event>::new(3)))
-        .order_by(Event::id)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();
@@ -335,9 +335,9 @@ async fn tk15(db: &Db) -> Value {
         Event::starts_at.ge(at_s("2026-12-05T00:00:00Z"))
             & Event::starts_at.lt(at_s("2026-12-12T00:00:00Z")),
     )
-    .group_by(date(Event::starts_at))
+    .group(date(Event::starts_at))
     .select((date(Event::starts_at), count()))
-    .order_by(date(Event::starts_at))
+    .order(date(Event::starts_at))
     .all(db)
     .await
     .unwrap();

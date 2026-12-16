@@ -94,13 +94,13 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
     db.transaction(async |tx| {
         let course = Course::find(cid, tx).await?;
         let course = Course::filter(Course::id.eq(course.id))
-            .for_update()
+            .lock()
             .one(tx)
             .await?;
         let reqs: Vec<(i64, String, Decimal)> = Prerequisite::query()
             .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::required_id))
             .filter(Prerequisite::course_id.eq(cid))
-            .order_by(Course::code)
+            .order(Course::code)
             .select((
                 Prerequisite::required_id,
                 Course::code,
@@ -244,7 +244,7 @@ async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fai
                 & Enrollment::term.eq("2026S")
                 & Enrollment::status.eq("waitlisted"),
         )
-        .order_by(Enrollment::id)
+        .order(Enrollment::id)
         .first(tx)
         .await?;
         match next {
@@ -332,7 +332,7 @@ async fn l05(db: &Db) -> Value {
         .join_on::<Course, _, _>(Course::id.raw().eq(Prerequisite::course_id))
         .join_as::<Req, _, _>(Req::col(Course::id).raw().eq(Prerequisite::required_id))
         .filter(Prerequisite::course_id.lt(100))
-        .order_by((Course::code, Req::col(Course::code)))
+        .order((Course::code, Req::col(Course::code)))
         .select((
             Course::code,
             Req::col(Course::code),
@@ -353,7 +353,7 @@ async fn l06(db: &Db) -> Value {
             Prerequisite::required_id.eq(Pre2::col(Prerequisite::required_id))
                 & Prerequisite::course_id.lt(Pre2::col(Prerequisite::course_id)),
         )
-        .order_by((
+        .order((
             Prerequisite::required_id,
             Prerequisite::course_id,
             Pre2::col(Prerequisite::course_id),
@@ -382,13 +382,13 @@ async fn l07(db: &Db) -> Value {
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .join_on::<Course, _, _>(Course::id.raw().eq(Enrollment::course_id))
         .filter(Enrollment::status.eq("completed"))
-        .group_by(Student::name)
+        .group(Student::name)
         .select((
             Student::name,
             sum(Enrollment::grade * loco_orm::expr::cast::<Decimal, _>(Course::credits)),
             sum(Course::credits),
         ))
-        .order_by(Student::name)
+        .order(Student::name)
         .all(db)
         .await
         .unwrap();
@@ -402,10 +402,10 @@ async fn l08(db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<Decimal>)> = Enrollment::query()
         .join_on::<Student, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .filter(Enrollment::status.eq("completed"))
-        .group_by(Student::name)
+        .group(Student::name)
         .having(count().ge(2))
         .select((Student::name, count(), sum(Enrollment::grade)))
-        .order_by((sum(Enrollment::grade).desc(), Student::name))
+        .order((sum(Enrollment::grade).desc(), Student::name))
         .all(db)
         .await
         .unwrap();
@@ -454,7 +454,7 @@ async fn l10(db: &Db) -> Value {
     let none: Vec<String> = Student::query()
         .left_join_on::<Enrollment, _, _>(Student::id.raw().eq(Enrollment::student_id))
         .filter(Enrollment::id.is_null() & Student::id.raw().lt(100))
-        .order_by(Student::name)
+        .order(Student::name)
         .select(Student::name)
         .all(db)
         .await
@@ -463,9 +463,9 @@ async fn l10(db: &Db) -> Value {
     let per: Vec<(String, i64)> = Course::query()
         .left_join_on::<Enrollment, _, _>(Course::id.raw().eq(Enrollment::course_id))
         .filter(Course::id.raw().lt(100))
-        .group_by(Course::code)
+        .group(Course::code)
         .select((Course::code, count_of(Enrollment::id)))
-        .order_by(Course::code)
+        .order(Course::code)
         .all(db)
         .await
         .unwrap();
@@ -489,7 +489,7 @@ async fn l11(db: &Db) -> Value {
                         .term("2026S")
                         .status(st)
                 });
-            Ok(Enrollment::insert_many(rows)
+            Ok(Enrollment::insert_all(rows)
                 .on_conflict_ignore()
                 .run(tx)
                 .await?)
@@ -562,7 +562,7 @@ async fn l12(db: &Db) -> Value {
 }
 
 async fn crs_id(tx: &impl Executor, code: &str) -> Result<Course, Error> {
-    Course::filter(Course::code.eq(code)).one(tx).await
+    Course::filter(Course::code.eq(code)).sole(tx).await
 }
 
 async fn l13(db: &Db) -> Value {
@@ -575,10 +575,10 @@ async fn l13(db: &Db) -> Value {
             row_number().over(
                 Window::new()
                     .partition_by(Enrollment::course_id)
-                    .order_by((Enrollment::grade.desc(), Enrollment::student_id)),
+                    .order((Enrollment::grade.desc(), Enrollment::student_id)),
             ),
         ))
-        .order_by((
+        .order((
             Enrollment::course_id,
             Enrollment::grade.desc(),
             Enrollment::student_id,
@@ -596,7 +596,7 @@ async fn l13(db: &Db) -> Value {
 
 async fn l14(db: &Db) -> Value {
     let page: Vec<String> = Student::query()
-        .order_by(Student::email)
+        .order(Student::email)
         .limit(4)
         .offset(4)
         .select(Student::email)

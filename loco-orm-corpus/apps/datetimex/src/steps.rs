@@ -62,7 +62,7 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
 
 async fn names(db: &Db, cond: Cond<Stamp>) -> Value {
     json!(Stamp::filter(cond)
-        .order_by(Stamp::id)
+        .order(Stamp::id)
         .select(Stamp::name)
         .all(db)
         .await
@@ -142,7 +142,7 @@ async fn x04(db: &Db) -> Value {
         "endless": names(db, Stamp::plain.ge(nhi)).await,
         "before": names(db, Stamp::plain.lt(nlo)).await,
         "eq": names(db, Stamp::plain.eq(nlo)).await,
-        "desc": Stamp::filter(Stamp::plain.between(nlo, nhi)).order_by(Stamp::plain.desc()).select(Stamp::name).all(db).await.unwrap(),
+        "desc": Stamp::filter(Stamp::plain.between(nlo, nhi)).order(Stamp::plain.desc()).select(Stamp::name).all(db).await.unwrap(),
         "min": iso_naive(&Stamp::filter(hs()).minimum(Stamp::plain, db).await.unwrap()),
         "max": iso_naive(&Stamp::filter(hs()).maximum(Stamp::plain, db).await.unwrap()),
     });
@@ -153,7 +153,7 @@ async fn x04(db: &Db) -> Value {
         "endless": names(db, Stamp::zoned.ge(hi)).await,
         "before": names(db, Stamp::zoned.lt(lo)).await,
         "eq": names(db, Stamp::zoned.eq(lo)).await,
-        "desc": Stamp::filter(Stamp::zoned.between(lo, hi)).order_by(Stamp::zoned.desc()).select(Stamp::name).all(db).await.unwrap(),
+        "desc": Stamp::filter(Stamp::zoned.between(lo, hi)).order(Stamp::zoned.desc()).select(Stamp::name).all(db).await.unwrap(),
         "min": iso(&Stamp::filter(hs()).minimum(Stamp::zoned, db).await.unwrap()),
         "max": iso(&Stamp::filter(hs()).maximum(Stamp::zoned, db).await.unwrap()),
     });
@@ -179,8 +179,8 @@ async fn x05(db: &Db) -> Value {
     let rel = || Stamp::name.in_list(["d1", "d2", "d3", "d4", "d5"]);
     let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
     let grouped: Vec<(Option<Date>, i64)> = Stamp::filter(rel())
-        .group_by(Stamp::day)
-        .order_by(Stamp::day)
+        .group(Stamp::day)
+        .order(Stamp::day)
         .select((Stamp::day, loco_orm::sql::count()))
         .all(db)
         .await
@@ -190,7 +190,7 @@ async fn x05(db: &Db) -> Value {
            "grouped": grouped.iter().map(|(k, v)| json!([k.map(|k| k.to_string()), v])).collect::<Vec<_>>(),
            "min": Stamp::filter(rel()).minimum(Stamp::day, db).await.unwrap().map(|d| d.to_string()),
            "max": Stamp::filter(rel()).maximum(Stamp::day, db).await.unwrap().map(|d| d.to_string()),
-           "desc": Stamp::filter(rel()).order_by(Stamp::day.desc()).order_by(Stamp::id).select(Stamp::name).all(db).await.unwrap(),
+           "desc": Stamp::filter(rel()).order(Stamp::day.desc()).order(Stamp::id).select(Stamp::name).all(db).await.unwrap(),
            "distinct": Stamp::filter(rel()).select(Stamp::day).distinct().size(db).await.unwrap(),
            "excl": names(db, rel() & Stamp::day.lt(d(2026, 3, 15))).await})
 }
@@ -213,7 +213,7 @@ async fn x06(db: &Db) -> Value {
     }
     let rel = || Stamp::name.in_list(["c1", "c2", "c3", "c4"]);
     let read: Vec<Value> = Stamp::filter(rel())
-        .order_by(Stamp::id)
+        .order(Stamp::id)
         .all(db)
         .await
         .unwrap()
@@ -226,7 +226,7 @@ async fn x06(db: &Db) -> Value {
             .await
             .unwrap();
     json!({"read": read,
-           "order": Stamp::filter(rel()).order_by(Stamp::clock).select(Stamp::name).all(db).await.unwrap(),
+           "order": Stamp::filter(rel()).order(Stamp::clock).select(Stamp::name).all(db).await.unwrap(),
            "between": names(db, rel() & Stamp::clock.between(c(8, 0, 0, 0), c(12, 30, 45, 500_000_000))).await,
            "min": tod(&Stamp::filter(rel()).minimum(Stamp::clock, db).await.unwrap()),
            "max": tod(&Stamp::filter(rel()).maximum(Stamp::clock, db).await.unwrap()),
@@ -277,7 +277,7 @@ async fn x07(db: &Db) -> Value {
         .await
         .unwrap();
     let rows: Vec<Value> = Limit::query()
-        .order_by(Limit::id)
+        .order(Limit::id)
         .all(db)
         .await
         .unwrap()
@@ -293,7 +293,7 @@ async fn x07(db: &Db) -> Value {
         .collect();
     let lnames = |cond: Cond<Limit>| async move {
         json!(Limit::filter(cond)
-            .order_by(Limit::id)
+            .order(Limit::id)
             .select(Limit::name)
             .all(db)
             .await
@@ -306,8 +306,8 @@ async fn x07(db: &Db) -> Value {
     .await
     .unwrap();
     json!({"rows": rows,
-           "order": Limit::query().order_by(Limit::day).select(Limit::name).all(db).await.unwrap(),
-           "desc": Limit::query().order_by(Limit::zoned.desc()).select(Limit::name).all(db).await.unwrap(),
+           "order": Limit::query().order(Limit::day).select(Limit::name).all(db).await.unwrap(),
+           "desc": Limit::query().order(Limit::zoned.desc()).select(Limit::name).all(db).await.unwrap(),
            "pos": lnames(Limit::day.eq(Infinitable::Infinity)).await,
            "neg": lnames(Limit::plain.eq(Infinitable::NegInfinity)).await,
            "finite": lnames(Limit::zoned.ne(Infinitable::Infinity) & Limit::zoned.ne(Infinitable::NegInfinity)).await,

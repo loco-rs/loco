@@ -67,7 +67,7 @@ async fn callbacks_not_called(
         .await
         .unwrap();
     let after = AuBird::filter(AuBird::pirate_id.eq(pirate.id))
-        .order_by(AuBird::id)
+        .order(AuBird::id)
         .all(tx)
         .await
         .unwrap();

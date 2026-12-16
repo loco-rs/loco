@@ -71,7 +71,7 @@ fn now() -> NaiveDateTime {
 async fn j08(db: &Db) -> Value {
     let cutoff = now() - chrono::Duration::minutes(5);
     let rows = Worker::filter(Worker::last_heartbeat_at.lt(cutoff))
-        .order_by(Worker::name)
+        .order(Worker::name)
         .all(db)
         .await
         .unwrap();
@@ -150,7 +150,7 @@ async fn j03(db: &Db) -> Value {
     let rows = Job::filter(Job::queue_id.eq(*q.id.get()))
         .filter(Job::status.eq("ready".to_string()))
         .filter(Job::run_at.le(now()))
-        .order_by((Job::priority, Job::run_at, Job::id))
+        .order((Job::priority, Job::run_at, Job::id))
         .limit(20)
         .all(db)
         .await
@@ -173,7 +173,7 @@ async fn j04(db: &Db) -> Value {
         let first = Job::filter(Job::queue_id.eq(*q.id.get()))
             .filter(Job::status.eq("ready".to_string()))
             .filter(Job::run_at.le(now()))
-            .order_by(Job::run_at)
+            .order(Job::run_at)
             .first(db)
             .await
             .unwrap();
@@ -191,7 +191,7 @@ async fn j05(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Job::filter(Job::status.eq("failed".to_string()))
-        .order_by((Job::finished_at.desc(), Job::id.desc()))
+        .order((Job::finished_at.desc(), Job::id.desc()))
         .limit(25)
         .offset(50)
         .all(db)
@@ -225,7 +225,7 @@ async fn j06(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let ex = JobExecution::filter(JobExecution::job_id.eq(j.id))
-        .order_by(JobExecution::attempt)
+        .order(JobExecution::attempt)
         .all(db)
         .await
         .unwrap();
@@ -238,7 +238,7 @@ async fn j06(db: &Db) -> Value {
 /// J07 batch_progress_literal_prefix: labels starting with the literal `nightly_`.
 async fn j07(db: &Db) -> Value {
     let rows = Batch::filter(Batch::label.starts_with("nightly_"))
-        .order_by((Batch::label, Batch::id))
+        .order((Batch::label, Batch::id))
         .all(db)
         .await
         .unwrap();
@@ -263,7 +263,7 @@ async fn j09(db: &Db) -> Value {
     let ids = Job::filter(Job::queue_id.eq(*q.id.get()))
         .filter(Job::status.in_list(["ready".to_string(), "scheduled".to_string()]))
         .filter(Job::args.number_at(&["tenant_id"]).eq(42.0))
-        .order_by(Job::id)
+        .order(Job::id)
         .select(Job::id)
         .all(db)
         .await
@@ -278,8 +278,8 @@ async fn j09(db: &Db) -> Value {
 async fn j10(db: &Db) -> Value {
     let rows = Job::filter(Job::status.eq("failed".to_string()))
         .filter(Job::job_class.starts_with("Billing::"))
-        .order_by(Job::job_class)
-        .group_by(Job::job_class)
+        .order(Job::job_class)
+        .group(Job::job_class)
         .select((Job::job_class, loco_orm::expr::count()))
         .all(db)
         .await
@@ -331,7 +331,7 @@ async fn j15(db: &Db) -> Value {
         .select(RecurringExecution::recurring_task_id);
     let keys = RecurringTask::filter(RecurringTask::enabled.eq(true))
         .filter(RecurringTask::id.raw().not_in_query(ticked))
-        .order_by(RecurringTask::task_key)
+        .order(RecurringTask::task_key)
         .select(RecurringTask::task_key)
         .all(db)
         .await
@@ -347,7 +347,7 @@ async fn j16(db: &Db) -> Value {
             Job::locked_by.is_null(),
             Job::locked_by.not_in_query(names),
         ]))
-        .order_by(Job::id)
+        .order(Job::id)
         .all(db)
         .await
         .unwrap();
@@ -372,7 +372,7 @@ fn job_json(j: &Job) -> Value {
 /// J11 ids_in_lists: empty, single and 70,000-element `IN` lists.
 async fn j11(db: &Db) -> Value {
     let empty = Job::filter(Job::id.in_list(Vec::<Id<Job>>::new()))
-        .order_by(Job::id)
+        .order(Job::id)
         .all(db)
         .await
         .unwrap();
@@ -382,7 +382,7 @@ async fn j11(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let one = Job::filter(Job::id.in_list([anchor.id]))
-        .order_by(Job::id)
+        .order(Job::id)
         .all(db)
         .await
         .unwrap();
@@ -401,12 +401,12 @@ async fn j14(db: &Db) -> Value {
     let q = qid(db, "default").await;
     let lo = now() - chrono::Duration::hours(24);
     let rows = JobExecution::query()
-        .join(JobExecution::job)
+        .joins(JobExecution::job)
         .filter(Job::queue_id.eq(q))
         .filter(JobExecution::finished_at.ge(lo))
         .filter(JobExecution::finished_at.lt(now()))
-        .order_by(Job::job_class)
-        .group_by(Job::job_class)
+        .order(Job::job_class)
+        .group(Job::job_class)
         .select((
             Job::job_class,
             count(),
@@ -546,7 +546,7 @@ async fn j20(db: &Db) -> Value {
                 .max_attempts(25)
                 .batch_id(bid)
         });
-        Job::insert_many(rows).run(tx).await?;
+        Job::insert_all(rows).run(tx).await?;
         b.change()
             .total_jobs(5000)
             .pending_jobs(5000)
@@ -563,8 +563,8 @@ async fn j20(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let by = Job::filter(Job::batch_id.eq(*b.id.get()))
-        .order_by(Job::priority)
-        .group_by(Job::priority)
+        .order(Job::priority)
+        .group(Job::priority)
         .select((Job::priority, loco_orm::expr::count()))
         .all(db)
         .await
@@ -588,7 +588,7 @@ async fn j21(db: &Db) -> Value {
             .max_attempts(25)
             .idempotency_key(Some(format!("dup:{k}")))
     });
-    let inserted = Job::insert_many(rows)
+    let inserted = Job::insert_all(rows)
         .on_conflict_ignore()
         .run(db)
         .await
@@ -674,7 +674,7 @@ async fn claim<E: Primary>(
     let cands = Job::filter(Job::queue_id.in_list(qids))
         .filter(Job::status.eq("ready".to_string()))
         .filter(Job::run_at.le(now()))
-        .order_by((Job::priority, Job::run_at, Job::id))
+        .order((Job::priority, Job::run_at, Job::id))
         .limit(if qs.iter().any(|q| q.max_concurrency.is_some()) {
             1000
         } else {
@@ -966,7 +966,7 @@ async fn j31(db: &Db) -> Value {
 /// J32 reap_dead_workers: one transaction per dead worker.
 async fn j32(db: &Db) -> Value {
     let dead = Worker::filter(Worker::last_heartbeat_at.lt(now() - chrono::Duration::minutes(5)))
-        .order_by(Worker::name)
+        .order(Worker::name)
         .all(db)
         .await
         .unwrap();
@@ -977,7 +977,7 @@ async fn j32(db: &Db) -> Value {
             .transaction(async |tx| {
                 let held = Job::filter(Job::locked_by.eq(name.clone()))
                     .filter(Job::status.eq("claimed".to_string()))
-                    .order_by(Job::id)
+                    .order(Job::id)
                     .all(tx)
                     .await?;
                 let (mut r, mut f) = (0, 0);
@@ -1026,7 +1026,7 @@ async fn j33(db: &Db) -> Value {
                 let ids = Job::filter(Job::status.eq("succeeded".to_string()))
                     .filter(Job::finished_at.lt(cutoff))
                     .filter(Job::batch_id.is_null())
-                    .order_by(Job::id)
+                    .order(Job::id)
                     .limit(1000)
                     .select(Job::id)
                     .all(tx)
@@ -1216,7 +1216,7 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
         .create(db)
         .await
         .unwrap();
-    Job::insert_many((1..=2000).map(|i| {
+    Job::insert_all((1..=2000).map(|i| {
         Job::new()
             .queue_id(*q.id.get())
             .job_class("Drain::Job".to_string())
@@ -1479,7 +1479,7 @@ async fn j44(db: &Db) -> Value {
         let r = db
             .transaction(async |tx| {
                 Job::filter(Job::idempotency_key.eq("anchor:ready-1".to_string()))
-                    .for_update()
+                    .lock()
                     .first(tx)
                     .await?;
                 locked_tx.send(()).ok();
@@ -1515,9 +1515,9 @@ async fn j44(db: &Db) -> Value {
                 let j = Job::filter(Job::queue_id.eq(*q.id.get()))
                     .filter(Job::status.eq("ready".to_string()))
                     .filter(Job::run_at.le(now()))
-                    .order_by((Job::priority, Job::run_at, Job::id))
+                    .order((Job::priority, Job::run_at, Job::id))
                     .limit(1)
-                    .for_update()
+                    .lock()
                     .skip_locked()
                     .first(tx)
                     .await?

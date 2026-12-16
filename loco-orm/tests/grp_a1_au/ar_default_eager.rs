@@ -34,7 +34,7 @@ pub struct Post {
 /// scope joins and filters on the author, `default_eager_load` reads the author from that join.
 #[model(
     table = "de_posts",
-    default_scope = |q| q.join(Live::author).filter(Author::active.eq(true)),
+    default_scope = |q| q.joins(Live::author).filter(Author::active.eq(true)),
     default_eager_load = [author]
 )]
 #[belongs_to(author: Author)]
@@ -102,7 +102,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let last = |seen: &Arc<Mutex<Vec<String>>>| take(seen).pop().unwrap_or_default();
 
     // A belongs_to: one statement, the author comes with each post.
-    let posts = Post::query().order_by(Post::id).all(db).await?;
+    let posts = Post::query().order(Post::id).all(db).await?;
     let sql = take(&seen);
     assert_eq!(sql.len(), 1, "{sql:?}");
     assert_eq!(
@@ -126,7 +126,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(counted.starts_with("SELECT COUNT(*) FROM"), "{counted}");
 
     // A has_many: the joined rows fold into one parent each, and a parent with none has an empty list.
-    let authors = Author::query().order_by(Author::id).all(db).await?;
+    let authors = Author::query().order(Author::id).all(db).await?;
     let sql = last(&seen);
     assert!(
         sql.contains(r#"LEFT OUTER JOIN "de_posts" ON "de_posts"."author_id" = "de_authors"."id""#),
@@ -141,11 +141,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [("ann".into(), 2), ("bob".into(), 1), ("cy".into(), 0)]
     );
     // A window over a joined has_many cuts parents, not joined rows.
-    let two = Author::query()
-        .order_by(Author::id)
-        .limit(2)
-        .all(db)
-        .await?;
+    let two = Author::query().order(Author::id).limit(2).all(db).await?;
     assert_eq!(
         two.iter().map(|a| a.posts().len()).collect::<Vec<_>>(),
         [2, 1]
@@ -153,22 +149,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     take(&seen);
 
     // `unscoped()` is the plain table: no join, no accessor.
-    let plain = Post::unscoped().order_by(Post::id).all(db).await?;
+    let plain = Post::unscoped().order(Post::id).all(db).await?;
     assert_eq!(plain.len(), 3);
     let sql = last(&seen);
     assert!(!sql.contains("JOIN"), "{sql}");
 
     // Preloads still compose beside it.
     let both = Post::query()
-        .with(Post::author)
-        .order_by(Post::id)
+        .includes(Post::author)
+        .order(Post::id)
         .all(db)
         .await?;
     assert_eq!(both.len(), 3);
 
     // A scope that joins and filters, plus the eager load: still one statement, and the join is the
     // scope's own (INNER), not a second one.
-    let live = Live::query().order_by(Live::id).all(db).await?;
+    let live = Live::query().order(Live::id).all(db).await?;
     let sql = last(&seen);
     assert_eq!(
         sql,

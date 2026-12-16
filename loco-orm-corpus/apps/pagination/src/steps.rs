@@ -27,7 +27,7 @@ fn nums(ids: Vec<Id<Item>>) -> Vec<i64> {
 }
 
 async fn paged(db: &Db, limit: Option<u64>, offset: Option<u64>) -> Vec<i64> {
-    let mut q = Item::query().order_by(Item::id);
+    let mut q = Item::query().order(Item::id);
     if let Some(l) = limit {
         q = q.limit(l);
     }
@@ -46,11 +46,11 @@ async fn p01(db: &Db) -> Value {
 
 /// P02 limit(0).
 async fn p02(db: &Db) -> Value {
-    let r = || Item::query().order_by(Item::id).limit(0);
+    let r = || Item::query().order(Item::id).limit(0);
     json!({"rows": nums(r().ids(db).await.unwrap()), "load_size": r().all(db).await.unwrap().len(),
            "count": r().count(db).await.unwrap(), "exists": r().exists(db).await.unwrap(),
            "sum": Item::query().limit(0).sum(Item::grp, db).await.unwrap().unwrap_or(0),
-           "first": Item::query().order_by(Item::id).limit(0).first(db).await.unwrap().map(|i| *i.id.get())})
+           "first": Item::query().order(Item::id).limit(0).first(db).await.unwrap().map(|i| *i.id.get())})
 }
 
 /// P03 negative limit and offset.
@@ -72,7 +72,7 @@ async fn p05(db: &Db) -> Value {
     loop {
         let page = nums(
             Item::filter(Item::id.gt(Id::new(last)))
-                .order_by(Item::id)
+                .order(Item::id)
                 .limit(7)
                 .ids(db)
                 .await
@@ -87,7 +87,7 @@ async fn p05(db: &Db) -> Value {
     loop {
         let page = nums(
             Item::filter(Item::id.lt(Id::new(last)))
-                .order_by(Item::id.desc())
+                .order(Item::id.desc())
                 .limit(10)
                 .ids(db)
                 .await
@@ -100,7 +100,7 @@ async fn p05(db: &Db) -> Value {
     let mut comp: Vec<Vec<[i64; 2]>> = Vec::new();
     let mut cursor: Option<(i32, i64)> = None;
     loop {
-        let mut q = Item::query().order_by((Item::grp, Item::id)).limit(6);
+        let mut q = Item::query().order((Item::grp, Item::id)).limit(6);
         if let Some((g, i)) = cursor {
             q = q.filter(Cond::any_of([
                 Item::grp.gt(g),
@@ -156,7 +156,7 @@ async fn p06(db: &Db) -> Value {
            "range": walk(db, all(), 4, |b| b.start(Id::new(8)).finish(Id::new(17))).await,
            "desc": walk(db, all(), 10, |b| b.order(BatchOrder::Desc)).await,
            "desc_range": walk(db, all(), 4, |b| b.start(Id::new(5)).finish(Id::new(14)).order(BatchOrder::Desc)).await,
-           "limited": walk(db, Item::query().order_by(Item::id).limit(6), 4, |b| b).await,
+           "limited": walk(db, Item::query().order(Item::id).limit(6), 4, |b| b).await,
            "filtered": walk(db, Item::filter(Item::grp.eq(1)), 3, |b| b).await,
            "loaded": loaded})
 }
@@ -225,7 +225,7 @@ async fn p08(db: &Db) -> Value {
         "sum_all": Item::query().sum(Item::grp, db).await.unwrap().unwrap_or(0),
         "exists_off24": Item::query().offset(24).exists(db).await.unwrap(),
         "exists_off25": Item::query().offset(25).exists(db).await.unwrap(),
-        "ordered_limit": Item::query().order_by(Item::name).limit(4).count(db).await.unwrap(),
+        "ordered_limit": Item::query().order(Item::name).limit(4).count(db).await.unwrap(),
     })
 }
 
@@ -243,12 +243,12 @@ async fn p09(db: &Db) -> Value {
         .await
         .unwrap();
     let c = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(2)
         .in_batches(1)
         .delete_all(db)
         .await
         .unwrap();
-    let left = nums(Item::query().order_by(Item::id).ids(db).await.unwrap());
+    let left = nums(Item::query().order(Item::id).ids(db).await.unwrap());
     json!({"first": a, "tail": b, "limited": c, "left": left})
 }

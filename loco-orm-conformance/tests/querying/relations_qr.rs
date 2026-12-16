@@ -29,7 +29,7 @@ async fn relations__test_dynamic_find_by_attributes() {
     let tx = cx.tx().await;
     let david = Author::find(1, &tx).await.unwrap();
     let found = Author::query()
-        .with(Author::taggings)
+        .includes(Author::taggings)
         .find_by(Author::id.eq(david.id), &tx)
         .await
         .unwrap()

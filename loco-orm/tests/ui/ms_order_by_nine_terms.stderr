@@ -1,8 +1,8 @@
 error[E0277]: `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` cannot order a `Thing` query
-  --> tests/ui/ms_order_by_nine_terms.rs:12:37
+  --> tests/ui/ms_order_by_nine_terms.rs:12:34
    |
-12 |       let _ = Thing::query().order_by((
-   |  ____________________________--------_^
+12 |       let _ = Thing::query().order((
+   |  ____________________________-----_^
    | |                            |
    | |                            required by a bound introduced by this call
 13 | |         Thing::id.asc(),
@@ -14,7 +14,7 @@ error[E0277]: `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::s
    | |_____^ unsatisfied trait bound
    |
    = help: the trait `Column` is not implemented for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)`
-   = note: `order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
+   = note: `order` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
    = note: guide: querying §4 (ordering)
    = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
              `()` implements `loco_orm::expr::IntoOrder<S, ()>`
@@ -27,11 +27,11 @@ error[E0277]: `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::s
              `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
    = note: required for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` to implement `loco_orm::expr::IntoExpr`
    = note: required for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` to implement `loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>`
-note: required by a bound in `Query::<M, S, L>::order_by`
+note: required by a bound in `Query::<M, S, L>::order`
   --> src/query.rs
    |
-   |     pub fn order_by<O, I>(mut self, order: O) -> Self
-   |            -------- required by a bound in this associated function
+   |     pub fn order<O, I>(mut self, order: O) -> Self
+   |            ----- required by a bound in this associated function
    |     where
    |         O: IntoOrder<S, I>,
-   |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order`

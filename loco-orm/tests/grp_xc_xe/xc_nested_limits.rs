@@ -106,7 +106,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     let names: Vec<_> = Charm::filter(Charm::captain_id.eq(roomy.id))
-        .order_by(Charm::id)
+        .order(Charm::id)
         .all(db)
         .await
         .unwrap()

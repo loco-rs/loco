@@ -16,5 +16,5 @@ pub struct Post {
 
 fn main() {
     let authors: Vec<Author> = Vec::new();
-    let _ = Preloader::on(authors).with(Post::author);
+    let _ = Preloader::on(authors).includes(Post::author);
 }

@@ -93,7 +93,7 @@ async fn arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation
     let cx = Cx::arel().await;
     // `users INNER JOIN (SELECT comments.user_id, COUNT(comments.user_id) FROM comments
     //  GROUP BY comments.user_id) counts ON counts.user_id = 10`
-    let counts = UserComment::query().group_by(UserComment::user_id).select((
+    let counts = UserComment::query().group(UserComment::user_id).select((
         UserComment::user_id.as_(Counts::user_id),
         count_of(UserComment::user_id).as_(Counts::total),
     ));

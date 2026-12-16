@@ -127,7 +127,7 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
             .await
             .unwrap();
         let subscription = XtSubscription::query()
-            .order_by(XtSubscription::id)
+            .order(XtSubscription::id)
             .offset(first)
             .limit(1)
             .first(&tx)
@@ -311,7 +311,7 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
             .await
             .unwrap();
         let subscription = XtSubscription::query()
-            .order_by(XtSubscription::id)
+            .order(XtSubscription::id)
             .offset(first)
             .limit(1)
             .first(&tx)
@@ -446,7 +446,7 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
     let mary = XtAAuthor::find(2, &tx).await.unwrap();
     // `author.comments.ratings`: the ratings of the comments the author reaches through posts.
     let ratings = XtRating::query()
-        .join(XtRating::comment)
+        .joins(XtRating::comment)
         .merge_joined(mary.related(XtAAuthor::comments));
     loco_orm_conformance::oracle::check_relation_sql(
         "L958",
@@ -482,7 +482,7 @@ loco_orm::alias!(
 #[model(table = "authors")]
 #[has_many(posts: loco_orm_conformance::ar::assoc::t3::Post, foreign_key = author_id)]
 #[has_many(comments_for_first_author: loco_orm_conformance::ar::assoc::t3::Comment, through = posts, source = comments,
-    scope = |q| q.join(loco_orm_conformance::ar::assoc::t3::Comment::post).filter(loco_orm_conformance::ar::assoc::t3::Post::author_id.eq(Id::<loco_orm_conformance::ar::assoc::t3::Author>::new(1))))]
+    scope = |q| q.joins(loco_orm_conformance::ar::assoc::t3::Comment::post).filter(loco_orm_conformance::ar::assoc::t3::Post::author_id.eq(Id::<loco_orm_conformance::ar::assoc::t3::Author>::new(1))))]
 #[has_many(categorizations: loco_orm_conformance::ar::ht::HtCategorization, foreign_key = author_id)]
 #[has_many(categories: loco_orm_conformance::ar::ht::HtCategory, through = categorizations, source = category)]
 pub struct XtJAuthor {
@@ -503,11 +503,11 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = XtJAuthor::query()
-        .join(XtJAuthor::comments_for_first_author)
+        .joins(XtJAuthor::comments_for_first_author)
         .join_alias::<PostsComments2, _, _>(t3::Comment::post)
-        .join_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
+        .joins_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
         .eager_load(XtJAuthor::categories)
-        .order_by(XtJAuthor::id)
+        .order(XtJAuthor::id)
         .first(&tx)
         .await
         .unwrap();
@@ -553,7 +553,7 @@ async fn associations__has_many_through_associations__test_singleton_has_many_th
     let tx = cx.tx().await;
     // `anonbook = book.first; namebook = Book.find(anonbook.id)`: the same row through two classes.
     let anonbook = XtSBook::query()
-        .order_by(XtSBook::id)
+        .order(XtSBook::id)
         .first(&tx)
         .await
         .unwrap()

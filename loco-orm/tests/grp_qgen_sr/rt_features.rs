@@ -65,7 +65,7 @@ async fn guide_records_page(db: &Db) -> Result<()> {
         .await?;
     let grouped = Bird::filter(Bird::color.eq("green"))
         .having(Bird::id.eq(parrot.id))
-        .group_by(Bird::id)
+        .group(Bird::id)
         .records()
         .all(db)
         .await?;
@@ -103,7 +103,7 @@ fn grouped_records_sql() {
     ] {
         let text = Bird::filter(Bird::color.eq("green"))
             .having(Bird::id.eq(Id::new(1)))
-            .group_by(Bird::id)
+            .group(Bird::id)
             .records()
             .to_sql(dialect)
             .unwrap();

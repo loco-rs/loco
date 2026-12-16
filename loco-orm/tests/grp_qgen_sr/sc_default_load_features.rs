@@ -34,7 +34,7 @@ pub struct Comment {
 fn with_approved_comments(q: Query<LivePost>) -> Query<LivePost> {
     // `joins(:comments).where(comments: { body: "ok" })`: a default scope may join; the joined
     // table is read by the scope only, so the query keeps the type of the model.
-    requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
+    requery(q.joins(LivePost::comments).filter(Comment::body.eq("ok")))
 }
 
 /// `default_scope { joins(:comments).where(comments: { body: "ok" }) }` over the same table.
@@ -151,7 +151,10 @@ async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> R
         "related from a create shape"
     );
     APPLIED.store(0, Ordering::SeqCst);
-    NotedPost::query().with(NotedPost::notes).all(&db).await?;
+    NotedPost::query()
+        .includes(NotedPost::notes)
+        .all(&db)
+        .await?;
     assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "a preload");
     Ok(())
 }
@@ -190,7 +193,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
 
     // The default load list: the rows come back with the comments already read.
-    let loaded = Post::query().order_by(Post::id.asc()).all(db).await?;
+    let loaded = Post::query().order(Post::id.asc()).all(db).await?;
     let counts: Vec<usize> = loaded.iter().map(|p| p.comments().len()).collect();
     assert_eq!(counts, vec![2, 1]);
     let filtered = Post::filter(Post::title.eq("second"))
@@ -204,7 +207,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `unscope(Clause::..)` takes a clause off, never the load list: the accessor is still there.
     let unscoped_where = Post::query()
         .unscope(Clause::Where)
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .all(db)
         .await?;
     assert_eq!(unscoped_where[0].comments().len(), 2);
@@ -213,11 +216,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(plain_all.len(), 2);
 
     // `unscoped` and `unscope_loads` read the rows alone.
-    let plain: Vec<Post> = Post::unscoped().order_by(Post::id.asc()).all(db).await?;
+    let plain: Vec<Post> = Post::unscoped().order(Post::id.asc()).all(db).await?;
     assert_eq!(plain.len(), 2);
     let bare: Vec<Post> = Post::query()
         .unscope_loads()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .all(db)
         .await?;
     assert_eq!(bare.len(), 2);

@@ -34,9 +34,9 @@ async fn relation__or__test_or_with_incompatible_multi_value_relations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let result = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
-        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order_by(Post::id.desc()))
+        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc()))
         .all(&tx)
         .await;
     check_err("L74", &result);
@@ -48,11 +48,11 @@ async fn relation__or__test_or_with_incompatible_unscope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let result = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .unscope(loco_orm::Clause::Order)
         .or(Post::query()
-            .order_by(Post::body.asc())
+            .order(Post::body.asc())
             .filter(Post::id.eq(Id::new(2))))
         .all(&tx)
         .await;
@@ -218,7 +218,7 @@ async fn relation__or__test_or_without_right_where() {
 async fn relation__or__test_or_preserves_other_querying_methods() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let partial = || Post::query().order_by(Post::body.asc());
+    let partial = || Post::query().order(Post::body.asc());
     let rows = partial()
         .filter(Post::id.eq(id_of(1)))
         .or(partial().filter(Post::id.in_list([id_of(2), id_of(3)])))
@@ -227,10 +227,10 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
         .unwrap();
     check("L61", &rows);
     let rows = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(id_of(1)))
         .or(Post::query()
-            .order_by(Post::body.asc())
+            .order(Post::body.asc())
             .filter(Post::id.in_list([id_of(2), id_of(3)])))
         .all(&tx)
         .await
@@ -242,7 +242,7 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
 async fn relation__or__test_or_when_grouping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let groups = || Post::filter(Post::id.lt(id_of(10))).group_by(Post::body);
+    let groups = || Post::filter(Post::id.lt(id_of(10))).group(Post::body);
     let counts = groups()
         .having(count().gt(1))
         .or(groups().having(Post::body.starts_with("Such")))
@@ -271,7 +271,7 @@ async fn relation__or__test_or_inside_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = typographically_interesting()
-        .order_by(Post::id.desc())
+        .order(Post::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -301,10 +301,10 @@ async fn relation__or__test_or_with_references_inequality() {
     // `includes(:author).where(authors: {id: 1}).or(includes(:author).where(title: ..))`: the
     // filter on the joined table needs the join, so both sides join and compare `authors.id`.
     let mut rows = Post::query()
-        .left_join(Post::author)
+        .left_joins(Post::author)
         .filter(Author::id.eq(Id::<Author>::new(1)))
         .or(Post::query()
-            .left_join(Post::author)
+            .left_joins(Post::author)
             .filter(Post::title.eq("I don't have any comments")))
         .all(&tx)
         .await
@@ -414,7 +414,7 @@ async fn relation__or__test_or_with_unscope_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut rows = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .unscope(loco_orm::Clause::Order)
         .or(Post::filter(Post::id.eq(Id::new(2))))
@@ -424,10 +424,10 @@ async fn relation__or__test_or_with_unscope_order() {
     rows.sort_by_key(|p| p.id);
     check("L95", &rows);
     let mut rows = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .filter(Post::id.eq(Id::new(1)))
         .or(Post::query()
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .filter(Post::id.eq(Id::new(2)))
             .unscope(loco_orm::Clause::Order))
         .all(&tx)

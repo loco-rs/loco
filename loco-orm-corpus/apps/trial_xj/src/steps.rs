@@ -43,19 +43,15 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 
 /// T01 projects with their counter cache, open and live counts. Order: total by code.
 async fn t01(db: &Db) -> Value {
-    let projects = Project::query()
-        .order_by(Project::code)
-        .all(db)
-        .await
-        .unwrap();
+    let projects = Project::query().order(Project::code).all(db).await.unwrap();
     let open: Vec<(Id<Project>, i64)> = Issue::filter(Issue::state.eq(IssueState::Open))
-        .group_by(Issue::project_id)
+        .group(Issue::project_id)
         .select((Issue::project_id, count()))
         .all(db)
         .await
         .unwrap();
     let live: Vec<(Id<Project>, i64)> = Issue::query()
-        .group_by(Issue::project_id)
+        .group(Issue::project_id)
         .select((Issue::project_id, count()))
         .all(db)
         .await
@@ -76,9 +72,9 @@ async fn t01(db: &Db) -> Value {
 /// T02 issues with assignee and labels preloaded (no N+1). Order: total by id.
 async fn t02(db: &Db) -> Value {
     let issues = Issue::query()
-        .with(Issue::assignee)
-        .with(Issue::labels)
-        .order_by(Issue::id)
+        .includes(Issue::assignee)
+        .includes(Issue::labels)
+        .order(Issue::id)
         .all(db)
         .await
         .unwrap();
@@ -97,12 +93,12 @@ async fn t02(db: &Db) -> Value {
 /// T03 search: case-insensitive match in title or description. Order: total by id.
 async fn t03(db: &Db) -> Value {
     let a = Issue::filter(Issue::title.ilike("%login%") | Issue::description.ilike("%login%"))
-        .order_by(Issue::id)
+        .order(Issue::id)
         .ids(db)
         .await
         .unwrap();
     let b = Issue::filter(Issue::title.ilike("%SEARCH%") | Issue::description.ilike("%SEARCH%"))
-        .order_by(Issue::id)
+        .order(Issue::id)
         .ids(db)
         .await
         .unwrap();
@@ -115,7 +111,7 @@ async fn t03(db: &Db) -> Value {
 
 /// T04 pagination of the open issues. Order: total by id.
 async fn t04(db: &Db) -> Value {
-    let q = || Issue::filter(Issue::state.eq(IssueState::Open)).order_by(Issue::id);
+    let q = || Issue::filter(Issue::state.eq(IssueState::Open)).order(Issue::id);
     let p2 = q().paginate(2, 2, db).await.unwrap();
     let past = q().paginate(9, 2, db).await.unwrap();
     let zero = q().paginate(0, 0, db).await.unwrap();
@@ -207,14 +203,14 @@ async fn t06(db: &Db) -> Value {
     let with_deleted = Issue::query().with_deleted().count(db).await.unwrap();
     let only_deleted = Issue::query()
         .only_deleted()
-        .order_by(Issue::id)
+        .order(Issue::id)
         .ids(db)
         .await
         .unwrap();
     let back = Issue::query()
         .only_deleted()
         .filter(Issue::id.eq(Id::new(5)))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let back = back.restore(db).await.unwrap();
@@ -247,10 +243,10 @@ async fn t07(db: &Db) -> Value {
         .await
         .unwrap();
     c1.delete(db).await.unwrap();
-    let issues = Issue::query().order_by(Issue::id).all(db).await.unwrap();
+    let issues = Issue::query().order(Issue::id).all(db).await.unwrap();
     let live_rows: Vec<(Id<Issue>, i64)> = Comment::query()
-        .group_by(Comment::issue_id)
-        .order_by(Comment::issue_id)
+        .group(Comment::issue_id)
+        .order(Comment::issue_id)
         .select((Comment::issue_id, count()))
         .all(db)
         .await
@@ -292,15 +288,15 @@ async fn t08(db: &Db) -> Value {
     w.clear(db).await.unwrap();
     let cleared = names(Id::new(3)).await;
     let per_label: Vec<(String, i64)> = Label::query()
-        .join(Label::issues)
-        .group_by(Label::name)
-        .order_by(Label::name)
+        .joins(Label::issues)
+        .group(Label::name)
+        .order(Label::name)
         .select((Label::name, count()))
         .all(db)
         .await
         .unwrap();
     let without: Vec<Id<Issue>> = Issue::filter(Issue::labels.missing())
-        .order_by(Issue::id)
+        .order(Issue::id)
         .ids(db)
         .await
         .unwrap();
@@ -320,7 +316,7 @@ async fn t09(db: &Db) -> Value {
     let i1 = Issue::find(Id::new(1), db).await.unwrap();
     let i1 = i1.change().assignee_id(None).update(db).await.unwrap();
     let per: Vec<(Option<Id<User>>, i64)> = Issue::query()
-        .group_by(Issue::assignee_id)
+        .group(Issue::assignee_id)
         .select((Issue::assignee_id, count()))
         .all(db)
         .await
@@ -332,12 +328,12 @@ async fn t09(db: &Db) -> Value {
     per.sort();
     let busy: Vec<Id<User>> =
         User::filter(User::assigned.any(Issue::state.eq(IssueState::InProgress)))
-            .order_by(User::id)
+            .order(User::id)
             .ids(db)
             .await
             .unwrap();
     let idle = User::filter(User::assigned.missing())
-        .order_by(User::id)
+        .order(User::id)
         .ids(db)
         .await
         .unwrap();
@@ -345,7 +341,7 @@ async fn t09(db: &Db) -> Value {
     let open_of_ada = ada
         .related(User::assigned)
         .filter(Issue::state.eq(IssueState::Open))
-        .order_by(Issue::id)
+        .order(Issue::id)
         .ids(db)
         .await
         .unwrap();
@@ -412,7 +408,7 @@ async fn t10(db: &Db) -> Value {
 async fn t11(db: &Db) -> Value {
     async fn counts(db: &Db) -> Vec<i64> {
         Project::query()
-            .order_by(Project::id)
+            .order(Project::id)
             .all(db)
             .await
             .unwrap()
@@ -492,8 +488,8 @@ async fn t13(db: &Db) -> Value {
         .await
         .map_err(|e| format!("{e}"));
     let per_state: Vec<(IssueState, i64, Option<i64>)> = Issue::query()
-        .group_by(Issue::state)
-        .order_by(Issue::state)
+        .group(Issue::state)
+        .order(Issue::state)
         .select((Issue::state, count(), sum(Issue::priority)))
         .all(db)
         .await

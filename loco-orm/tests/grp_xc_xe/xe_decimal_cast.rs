@@ -26,7 +26,7 @@ fn d(s: &str) -> Decimal {
 
 async fn amounts(db: &Db) -> Result<Vec<(Decimal, Option<Decimal>, Decimal)>> {
     Ok(Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .all(db)
         .await?
         .into_iter()

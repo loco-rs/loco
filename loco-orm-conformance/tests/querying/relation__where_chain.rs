@@ -2,7 +2,7 @@
 //! that merge a scope of the association (D118).
 //!
 //! `where.associated(:author)` is `join(Post::author)` and `Author::id.is_not_null()`;
-//! `where.missing(:author)` is `left_join(Post::author)` and `Author::id.is_null()`. Rails
+//! `where.missing(:author)` is `left_joins(Post::author)` and `Author::id.is_null()`. Rails
 //! dedups `joins(:author)` with the join `associated` adds; the typed query has one join.
 //! `merge_joined(Author::filter(Author::id.eq(1)))` then replaces the `IS [NOT] NULL` test
 //! on `authors.id` (the later condition on a column wins).
@@ -21,7 +21,7 @@ macro_rules! associated {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let merged = $post
-                .join(Post::author)
+                .joins(Post::author)
                 .filter(Author::id.is_not_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count(&tx).await.unwrap();
@@ -90,47 +90,47 @@ associated!(
 associated_after_join!(
     relation__where_chain__test_associated_unscoped_merged_joined_with_scope_on_association,
     "L57",
-    Post::query().join(Post::author).unscope(Clause::Where)
+    Post::query().joins(Post::author).unscope(Clause::Where)
 );
 // `order(created_at: :desc)`: `posts` has no `created_at`; the order does not reach a count.
 associated!(
     relation__where_chain__test_associated_ordered_merged_with_scope_on_association,
     "L69",
-    Post::query().order_by(Post::id.desc())
+    Post::query().order(Post::id.desc())
 );
 associated_after_join!(
     relation__where_chain__test_associated_ordered_merged_joined_with_scope_on_association,
     "L73",
-    Post::query().join(Post::author).order_by(Post::id.desc())
+    Post::query().joins(Post::author).order(Post::id.desc())
 );
 
 missing!(
     relation__where_chain__test_missing_merged_with_scope_on_association,
     "L152",
     Post::query(),
-    left_join
+    left_joins
 );
 missing_after_join!(
     relation__where_chain__test_missing_unscoped_merged_with_scope_on_association,
     "L156",
-    Post::query().join(Post::author).unscope(Clause::Where)
+    Post::query().joins(Post::author).unscope(Clause::Where)
 );
 missing!(
     relation__where_chain__test_missing_unscoped_merged_joined_with_scope_on_association,
     "L160",
     Post::query().unscope(Clause::Where),
-    left_join
+    left_joins
 );
 missing!(
     relation__where_chain__test_missing_ordered_merged_with_scope_on_association,
     "L164",
-    Post::query().order_by(Post::id.desc()),
-    left_join
+    Post::query().order(Post::id.desc()),
+    left_joins
 );
 missing_after_join!(
     relation__where_chain__test_missing_ordered_merged_joined_with_scope_on_association,
     "L168",
-    Post::query().join(Post::author).order_by(Post::id.desc())
+    Post::query().joins(Post::author).order(Post::id.desc())
 );
 
 // ---- `extending(NamedExtension)` (D217): the extension is a trait in scope on `Query<Post>`
@@ -151,7 +151,7 @@ mod extended {
         let tx = cx.tx().await;
         let n = Post::query()
             .extended()
-            .join(Post::author)
+            .joins(Post::author)
             .unscope(Clause::Where)
             .filter(Author::id.is_not_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
@@ -167,7 +167,7 @@ mod extended {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
-            .join(Post::author)
+            .joins(Post::author)
             .unscope(Clause::Where)
             .filter(Author::id.is_not_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
@@ -186,7 +186,7 @@ mod extended {
         let n = Post::query()
             .extended()
             .unscope(Clause::Where)
-            .left_join(Post::author)
+            .left_joins(Post::author)
             .filter(Author::id.is_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .count(&tx)
@@ -202,7 +202,7 @@ mod extended {
         let tx = cx.tx().await;
         let n = Post::query()
             .unscope(Clause::Where)
-            .left_join(Post::author)
+            .left_joins(Post::author)
             .filter(Author::id.is_null())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .extended()
@@ -240,7 +240,7 @@ mod r3 {
     macro_rules! authored {
         () => {
             Post::query()
-                .join(Post::author)
+                .joins(Post::author)
                 .filter(Author::id.is_not_null())
         };
     }
@@ -263,7 +263,7 @@ mod r3 {
         let tx = cx.tx().await;
         let (rows, sql) = capture(
             authored!()
-                .join(Post::comments)
+                .joins(Post::comments)
                 .filter(Comment::id.is_not_null())
                 .all(&tx),
         )
@@ -356,7 +356,7 @@ mod r3 {
         let author = authorless.related(Post::author).first(&tx).await.unwrap();
         check("L125", &author.is_none());
         let rows = Post::query()
-            .left_join(Post::author)
+            .left_joins(Post::author)
             .filter(Author::id.is_null())
             .all(&tx)
             .await
@@ -372,8 +372,8 @@ mod r3 {
         let comments = authorless.related(Post::comments).all(&tx).await.unwrap();
         check("L145", &comments.is_empty());
         let rows = Post::query()
-            .left_join(Post::author)
-            .left_join(Post::comments)
+            .left_joins(Post::author)
+            .left_joins(Post::comments)
             .filter(Author::id.is_null() & Comment::id.is_null())
             .all(&tx)
             .await
@@ -386,7 +386,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let first = query
-            .join(RAuthor::reading_listing)
+            .joins(RAuthor::reading_listing)
             .filter(RBook::id.is_not_null())
             .first(&tx)
             .await
@@ -401,7 +401,7 @@ mod r3 {
 
     #[tokio::test]
     async fn relation__where_chain__test_associated_with_enum_ordered() {
-        enum_associated("L81", RAuthor::query().order_by(RAuthor::id.desc())).await;
+        enum_associated("L81", RAuthor::query().order(RAuthor::id.desc())).await;
     }
 
     #[tokio::test]
@@ -417,7 +417,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let first = query
-            .join(RAuthor::reading_listing)
+            .joins(RAuthor::reading_listing)
             .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
             .filter(UnreadListing::col(RBook::id).is_null())
             .first(&tx)
@@ -429,11 +429,7 @@ mod r3 {
     #[tokio::test]
     async fn relation__where_chain__test_associated_with_enum_extended_early() {
         // `Author.extending(NamedExtension).order(id: :desc).joins(..)`: the extension first.
-        enum_associated(
-            "L89",
-            RAuthor::query().extended().order_by(RAuthor::id.desc()),
-        )
-        .await;
+        enum_associated("L89", RAuthor::query().extended().order(RAuthor::id.desc())).await;
     }
 
     #[tokio::test]
@@ -442,8 +438,8 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let first = RAuthor::query()
-            .order_by(RAuthor::id.desc())
-            .join(RAuthor::reading_listing)
+            .order(RAuthor::id.desc())
+            .joins(RAuthor::reading_listing)
             .filter(RBook::id.is_not_null())
             .extended()
             .first(&tx)
@@ -459,7 +455,7 @@ mod r3 {
 
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum_ordered() {
-        enum_missing("L184", RAuthor::query().order_by(RAuthor::id.desc())).await;
+        enum_missing("L184", RAuthor::query().order(RAuthor::id.desc())).await;
     }
 
     #[tokio::test]
@@ -471,7 +467,7 @@ mod r3 {
     async fn relation__where_chain__test_missing_with_enum_extended_early() {
         enum_missing(
             "L192",
-            RAuthor::query().extended().order_by(RAuthor::id.desc()),
+            RAuthor::query().extended().order(RAuthor::id.desc()),
         )
         .await;
     }
@@ -481,8 +477,8 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let first = RAuthor::query()
-            .order_by(RAuthor::id.desc())
-            .join(RAuthor::reading_listing)
+            .order(RAuthor::id.desc())
+            .joins(RAuthor::reading_listing)
             .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
             .filter(UnreadListing::col(RBook::id).is_null())
             .extended()
@@ -575,7 +571,7 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::body.eq("hello"))
             .filter(DsPost::body.eq("world"))
             .rewhere(DsPost::body.eq("hullo"))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -589,7 +585,7 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::body.eq("hello"))
             .filter(DsPost::type_.eq("StiPost"))
             .rewhere(DsPost::body.eq("hullo") & DsPost::type_.eq("Post"))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -604,7 +600,7 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::body.eq("hello"))
             .filter(DsPost::type_.eq("Post"))
             .rewhere(DsPost::body.eq("hullo"))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -619,7 +615,7 @@ mod rewhere {
         let rows = DsPost::filter(DsPost::text.eq("hello"))
             .filter(DsPost::text.eq("world"))
             .rewhere(DsPost::text.eq("hullo"))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -633,10 +629,10 @@ mod rewhere {
         // `where.missing(:comments)` is a left join and `comments.id IS NULL`; the rewhere
         // replaces that test with `comments.id = <does_it_hurt>`.
         let rows = Post::query()
-            .left_join(Post::comments)
+            .left_joins(Post::comments)
             .filter(Comment::id.is_null())
             .rewhere(Comment::id.eq(Id::new(3)))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -651,7 +647,7 @@ mod rewhere {
         // both columns are replaced by the human's.
         let rows = DsEssay::filter(DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"))
             .rewhere(DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"))
-            .order_by(DsEssay::id.asc())
+            .order(DsEssay::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -664,7 +660,7 @@ mod rewhere {
         let tx = cx.tx().await;
         let rows = DsPost::filter(DsPost::comments_count.between(1, 3))
             .rewhere(DsPost::comments_count.between(3, 5))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -678,7 +674,7 @@ mod rewhere {
         // `1..Float::INFINITY` is `>= 1`.
         let rows = DsPost::filter(DsPost::comments_count.ge(1))
             .rewhere(DsPost::comments_count.between(3, 5))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -692,7 +688,7 @@ mod rewhere {
         // `-Float::INFINITY..1` is `<= 1`.
         let rows = DsPost::filter(DsPost::comments_count.le(1))
             .rewhere(DsPost::comments_count.between(3, 5))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -706,7 +702,7 @@ mod rewhere {
         // `-Float::INFINITY..Float::INFINITY` bounds nothing: every non-null count.
         let rows = DsPost::filter(DsPost::comments_count.is_not_null())
             .rewhere(DsPost::comments_count.between(3, 5))
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -720,7 +716,7 @@ mod rewhere {
         // `rewhere(nil)` is `unscope(:where)`.
         let rows = DsPost::filter(DsPost::comments_count.eq(16))
             .unscope(Clause::Where)
-            .order_by(DsPost::id.asc())
+            .order(DsPost::id.asc())
             .all(&tx)
             .await
             .unwrap();

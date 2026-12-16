@@ -30,7 +30,7 @@ impl Post {
         db: &Db,
     ) -> orm::Result<orm::Page<Self>> {
         Self::filter(status.map(|status| Self::status.eq(status)))
-            .order_by(Self::id.asc())
+            .order(Self::id.asc())
             .paginate(page, page_size, db)
             .await
     }

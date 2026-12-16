@@ -1,5 +1,5 @@
 //! `relations_test.rb`: rows once ruled n/a(R03) whose subject is raw text handed to `order` (unit XC, D2216).
-//! `order(Arel.sql(..))` is `order_by(sql::raw_expr::<T>(text))`; `reverse_order` rewrites that text the way Rails'
+//! `order(Arel.sql(..))` is `order(sql::raw_expr::<T>(text))`; `reverse_order` rewrites that text the way Rails'
 //! `reverse_sql_order` does (a trailing `ASC` / `DESC` swapped, `DESC` appended, a function of several arguments or
 //! `NULLS FIRST` / `LAST` is `IrreversibleOrderError`), where a sorted term (`.asc()`) only flips its direction.
 use loco_orm::sql::raw_expr;
@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 
 async fn reversed(tx: &Transaction<'_>, text: &str) -> loco_orm::Result<Vec<HmTopic>> {
     HmTopic::query()
-        .order_by(raw_expr::<String>(text))
+        .order(raw_expr::<String>(text))
         .reverse_order()
         .all(tx)
         .await
@@ -39,7 +39,7 @@ async fn relations__test_reverse_arel_assoc_order_with_multiargument_function() 
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let rows = HmTopic::query()
-        .order_by(raw_expr::<String>("REPLACE(title, '', '')").asc())
+        .order(raw_expr::<String>("REPLACE(title, '', '')").asc())
         .reverse_order()
         .all(&tx)
         .await;

@@ -109,7 +109,7 @@ async fn forbidden_attributes_protection__test_where_not_works_with_permitted_pa
         .unwrap();
     let (rows, sql) = capture(
         Person::filter(Person::first_name.ne("Guille"))
-            .order_by(Person::id)
+            .order(Person::id)
             .all(&tx),
     )
     .await;
@@ -158,7 +158,7 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
     let part = ShipPart::find(part.id, &tx).await.unwrap();
     let kids = part
         .related(ShipPart::trinkets)
-        .order_by(Trinket::id)
+        .order(Trinket::id)
         .all(&tx)
         .await
         .unwrap();

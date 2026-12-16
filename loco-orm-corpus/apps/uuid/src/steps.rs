@@ -93,7 +93,7 @@ async fn u02(db: &Db) -> Value {
 /// U03 uuid foreign keys: the owner of a post, a collection per account, an eager load.
 async fn u03(db: &Db) -> Value {
     let post = Post::find(uuid_of(&post_id(3)), db).await.unwrap();
-    let owner = post.related(Post::account).one(db).await.unwrap();
+    let owner = post.related(Post::account).sole(db).await.unwrap();
     let ann = Account::find(uuid_of(&account_id(1)), db).await.unwrap();
     let mut titles: Vec<String> = ann
         .related(Account::posts)
@@ -106,8 +106,8 @@ async fn u03(db: &Db) -> Value {
     titles.sort();
     let loaded = Account::query()
         .filter(Account::id.in_list([uuid_of(&account_id(1)), uuid_of(&account_id(2))]))
-        .order_by(Account::name)
-        .with(Account::posts)
+        .order(Account::name)
+        .includes(Account::posts)
         .all(db)
         .await
         .unwrap();
@@ -165,20 +165,20 @@ async fn u05(db: &Db) -> Value {
             .created_at(now())
             .updated_at(now()),
     ];
-    // Rails `insert_all` skips the duplicate; `insert_all!` raises (`insert_many` without the flag).
+    // Rails `insert_all` skips the duplicate; `insert_all!` raises (`insert_all` without the flag).
     let raising: Vec<_> = rows.iter().take(1).cloned().collect();
-    let strict = Post::insert_many(raising)
+    let strict = Post::insert_all(raising)
         .run(db)
         .await
         .map(|n| n.to_string())
         .unwrap_or_else(label);
-    let inserted = Post::insert_many(rows)
+    let inserted = Post::insert_all(rows)
         .on_conflict_ignore()
         .run(db)
         .await
         .unwrap();
     let ids: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap()
@@ -192,7 +192,7 @@ async fn u05(db: &Db) -> Value {
 async fn u06(db: &Db) -> Value {
     let wanted = [post_id(8), post_id(2), post_id(5)].map(|s| uuid_of(&s));
     let titles: Vec<String> = Post::filter(Post::id.in_list(wanted))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap()
@@ -200,7 +200,7 @@ async fn u06(db: &Db) -> Value {
         .map(|p| p.title)
         .collect();
     let mut per: Vec<(String, i64)> = Post::query()
-        .group_by(Post::account_id)
+        .group(Post::account_id)
         .select((Post::account_id, loco_orm::sql::count()))
         .all(db)
         .await

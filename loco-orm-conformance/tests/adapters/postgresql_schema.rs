@@ -1022,7 +1022,7 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         .await
         .unwrap_or_else(|e| panic!("song.albums.create: {e}"));
     let found = Song::query()
-        .join(Song::albums)
+        .joins(Song::albums)
         .filter(Album::id.eq(album.id))
         .first(db)
         .await
@@ -1033,7 +1033,7 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
     );
     check("L192", &record.unwrap_or(serde_json::Value::Null));
     let ids: Vec<i32> = Song::query()
-        .join(Song::albums)
+        .joins(Song::albums)
         .select(Album::id)
         .all(db)
         .await

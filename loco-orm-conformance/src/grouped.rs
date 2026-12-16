@@ -1,4 +1,4 @@
-//! Ruby `Hash` values (a grouped calculation, `index_by`, `group_by`) in the
+//! Ruby `Hash` values (a grouped calculation, `index_by`, `group`) in the
 //! oracle's JSON form.
 //!
 //! The recorder writes each non-String key as `key.inspect`: `nil` is `"nil"`, `1`

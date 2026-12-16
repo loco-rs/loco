@@ -16,7 +16,7 @@ const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
 /// `Author.first`.
 async fn first_author(tx: &Transaction<'_>) -> AuAuthor {
     AuAuthor::query()
-        .order_by(AuAuthor::id)
+        .order(AuAuthor::id)
         .first(tx)
         .await
         .unwrap()
@@ -572,8 +572,10 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
     let author = NqAuthor::find(1, &tx).await.unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
-            .with(NqBook::author.available(vec![author.clone()]))
-            .also(Preloader::on(vec![post]).with(NqPost::author.available(vec![author.clone()])))
+            .includes(NqBook::author.available(vec![author.clone()]))
+            .also(
+                Preloader::on(vec![post]).includes(NqPost::author.available(vec![author.clone()])),
+            )
             .run(&tx)
             .await
     })
@@ -608,7 +610,7 @@ async fn associations__test_preload_through_records_with_already_loaded_middle_r
         .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![member.clone()])
-            .with(Member::organization_member_details_2.via_loaded(&member, &organization))
+            .includes(Member::organization_member_details_2.via_loaded(&member, &organization))
             .run(&tx)
             .await
     })
@@ -654,7 +656,7 @@ async fn associations__test_preload_with_instance_dependent_scope() {
         .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david, david2, bob])
-            .with(IjAuthor::posts_mentioning_author.order_by(IjPost::id.asc()))
+            .includes(IjAuthor::posts_mentioning_author.order(IjPost::id.asc()))
             .run(&tx)
             .await
     })
@@ -689,7 +691,7 @@ async fn associations__test_preload_with_instance_dependent_through_scope() {
     let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
     let first = IjPost::query()
         .filter(IjPost::author_id.eq(david.id))
-        .order_by(IjPost::id.asc())
+        .order(IjPost::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -708,7 +710,7 @@ async fn associations__test_preload_with_instance_dependent_through_scope() {
         .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david, david2, bob])
-            .with(IjAuthor::comments_mentioning_author.order_by(IjComment::id.asc()))
+            .includes(IjAuthor::comments_mentioning_author.order(IjComment::id.asc()))
             .run(&tx)
             .await
     })
@@ -781,7 +783,7 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
         .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![david, david2, bob])
-            .with(IjAuthor::comments_on_posts_mentioning_author.order_by(IjComment::id.asc()))
+            .includes(IjAuthor::comments_on_posts_mentioning_author.order(IjComment::id.asc()))
             .run(&tx)
             .await
     })
@@ -845,13 +847,13 @@ async fn associations__test_some_already_loaded_associations() {
 
     let (loaded, sql) = capture(
         Preloader::on(vec![invoice.clone()])
-            .with(PlInvoice::line_items.with(
-                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            .includes(PlInvoice::line_items.includes(
+                PlLineItem::discount_applications.includes(PlLineItemDiscountApplication::discount),
             ))
-            .with(
-                PlInvoice::shipping_lines.with(
+            .includes(
+                PlInvoice::shipping_lines.includes(
                     PlShippingLine::discount_applications
-                        .with(PlShippingLineDiscountApplication::discount),
+                        .includes(PlShippingLineDiscountApplication::discount),
                 ),
             )
             .run(&tx),
@@ -878,18 +880,18 @@ async fn associations__test_some_already_loaded_associations() {
     let (rows, _) = capture(
         PlInvoice::query()
             .filter(PlInvoice::id.eq(invoice.id))
-            .with(PlInvoice::line_items.with(
-                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            .includes(PlInvoice::line_items.includes(
+                PlLineItem::discount_applications.includes(PlLineItemDiscountApplication::discount),
             ))
             .all(&tx),
     )
     .await;
     let (loaded, sql) = capture(
         Preloader::loaded(rows.unwrap())
-            .with(
-                PlInvoice::shipping_lines.with(
+            .includes(
+                PlInvoice::shipping_lines.includes(
                     PlShippingLine::discount_applications
-                        .with(PlShippingLineDiscountApplication::discount),
+                        .includes(PlShippingLineDiscountApplication::discount),
                 ),
             )
             .run(&tx),
@@ -924,9 +926,9 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
     let (author, sql) = capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
-            .with(IjAuthor::thinking_posts.with(IjPost::comments))
-            .with(IjAuthor::welcome_posts.with(IjPost::comments))
-            .order_by(IjAuthor::id)
+            .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
+            .includes(IjAuthor::welcome_posts.includes(IjPost::comments))
+            .order(IjAuthor::id)
             .first(&tx),
     )
     .await;
@@ -956,9 +958,9 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
     let (author, sql) = capture(
         IjAuthor::query()
             .filter(IjAuthor::name.eq("David"))
-            .with(IjAuthor::thinking_posts.with(IjPost::comments))
-            .with(IjAuthor::welcome_posts.with(IjPost::comments_with_extending))
-            .order_by(IjAuthor::id)
+            .includes(IjAuthor::thinking_posts.includes(IjPost::comments))
+            .includes(IjAuthor::welcome_posts.includes(IjPost::comments_with_extending))
+            .order(IjAuthor::id)
             .first(&tx),
     )
     .await;
@@ -985,7 +987,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
     let cx = Cx::new(&["author_favorites", "authors"]).await;
     let tx = cx.tx().await;
     let favorites = AuthorFavorite::query()
-        .order_by(AuthorFavorite::id)
+        .order(AuthorFavorite::id)
         .all(&tx)
         .await
         .unwrap();
@@ -993,8 +995,8 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
     // `belongs_to` read the one `authors` table, so one statement serves the pair.
     let (favorites, sql) = capture(async {
         Preloader::on(favorites)
-            .with(AuthorFavorite::author)
-            .with(AuthorFavorite::favorite_author)
+            .includes(AuthorFavorite::author)
+            .includes(AuthorFavorite::favorite_author)
             .run(&tx)
             .await
             .unwrap()
@@ -1027,8 +1029,8 @@ async fn associations__test_preload_can_group_separate_levels() {
         .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![mary])
-            .with(Author::posts)
-            .with(Author::favorite_authors.with(Author::posts))
+            .includes(Author::posts)
+            .includes(Author::favorite_authors.includes(Author::posts))
             .run(&tx)
             .await
             .unwrap()
@@ -1058,7 +1060,7 @@ async fn associations__test_preload_with_some_records_already_loaded() {
     let bob_post = IjPost::find(posts::MISC_BY_BOB, &tx).await.unwrap();
     let mary_post = IjPost::find(posts::MISC_BY_MARY, &tx).await.unwrap();
     let bob_row = Preloader::on(vec![bob_post])
-        .with(IjPost::author)
+        .includes(IjPost::author)
         .run(&tx)
         .await
         .unwrap()

@@ -245,11 +245,7 @@ async fn z07(db: &Db) -> Value {
     let after_post = take();
     photo.delete(db).await.unwrap();
     let after_photo = take();
-    let left = Comment::query()
-        .order_by(Comment::id)
-        .all(db)
-        .await
-        .unwrap();
+    let left = Comment::query().order(Comment::id).all(db).await.unwrap();
     json!({"post": after_post, "photo": after_photo,
            "left": left.iter().map(|c| c.name.clone()).collect::<Vec<_>>()})
 }

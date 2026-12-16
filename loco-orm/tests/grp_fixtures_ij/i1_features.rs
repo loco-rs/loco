@@ -86,12 +86,12 @@ where
 
 #[test]
 fn declaring_inverse_of_changes_no_sql() {
-    // The inverse is read from memory: the statements are the ones of a plain `with`.
+    // The inverse is read from memory: the statements are the ones of a plain `includes`.
     snap(
         "belongs_to join with inverse",
         |d| {
             Comment::query()
-                .join(Comment::post)
+                .joins(Comment::post)
                 .select(Comment::id)
                 .to_sql(d)
         },
@@ -155,8 +155,8 @@ where
 /// back without asking for it.
 async fn guide_inverse_of(db: &Db) -> Result<()> {
     let posts = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .all(db)
         .await?;
     for post in &posts {
@@ -175,13 +175,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // the `post` of each comment.
     let (posts, statements) = counted(db, async || {
         Post::query()
-            .with(Post::comments)
-            .order_by(Post::id)
+            .includes(Post::comments)
+            .order(Post::id)
             .all(db)
             .await
     })
     .await?;
-    // Exactly the two statements of a plain `with`: the post of each comment is not asked for.
+    // Exactly the two statements of a plain `includes`: the post of each comment is not asked for.
     let marks = if db.dialect() == Dialect::Postgres {
         "($1, $2)"
     } else {
@@ -205,8 +205,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // has_one -> belongs_to.
     let (posts, statements) = counted(db, async || {
         Post::query()
-            .with(Post::profile)
-            .order_by(Post::id)
+            .includes(Post::profile)
+            .order(Post::id)
             .all(db)
             .await
     })
@@ -217,7 +217,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // belongs_to -> has_one: the post read through a profile carries that profile.
     let (profiles, statements) = counted(db, async || {
-        Profile::query().with(Profile::post).all(db).await
+        Profile::query().includes(Profile::post).all(db).await
     })
     .await?;
     assert_eq!(statements.len(), 2, "{statements:?}");
@@ -230,8 +230,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `has_many_inversing` is off by default), and the posts carry no `comments`.
     let (comments, statements) = counted(db, async || {
         Comment::query()
-            .with(Comment::post)
-            .order_by(Comment::id)
+            .includes(Comment::post)
+            .order(Comment::id)
             .all(db)
             .await
     })
@@ -241,8 +241,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A relation without `inverse_of` fills no slot.
     let posts = Post::query()
-        .with(Post::plain)
-        .order_by(Post::id)
+        .includes(Post::plain)
+        .order(Post::id)
         .all(db)
         .await?;
     assert_eq!(posts[0].plain().len(), 2);

@@ -150,7 +150,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .replace(&[a.clone(), b.clone()], db)
         .await?;
     let names = |t: &Team| {
-        let q = t.related(Team::tags).order_by(Tag::id).all(db);
+        let q = t.related(Team::tags).order(Tag::id).all(db);
         async move { Ok::<_, Error>(q.await?.into_iter().map(|t| t.name).collect::<Vec<_>>()) }
     };
     assert_eq!(names(&reds).await?, ["a", "b"]);

@@ -162,7 +162,7 @@ async fn associations__has_many_associations__test_destroy_all_on_association_cl
         "L1878",
         &author
             .related(Author::posts)
-            .order_by(Post::id)
+            .order(Post::id)
             .first(&tx)
             .await
             .unwrap()
@@ -186,7 +186,7 @@ async fn associations__has_many_associations__test_destroy_on_association_clears
         "L1894",
         &author
             .related(Author::posts)
-            .order_by(Post::id)
+            .order(Post::id)
             .first(&tx)
             .await
             .unwrap()
@@ -202,7 +202,7 @@ async fn associations__has_many_associations__test_destroy_all_on_desynced_count
     let tx = cx.tx().await;
     let general = Category::query()
         .filter(Category::name.eq("General"))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let rows = general.related(Category::categorizations);
@@ -295,7 +295,7 @@ async fn associations__has_many_associations__test_create_resets_cached_counters
         "L617",
         &first
             .related(HReader::post)
-            .one(&tx)
+            .sole(&tx)
             .await
             .map(|p| p.ser())
             .unwrap(),
@@ -304,7 +304,7 @@ async fn associations__has_many_associations__test_create_resets_cached_counters
         "L618",
         &first
             .related(HReader::person)
-            .one(&tx)
+            .sole(&tx)
             .await
             .map(|p| p.ser())
             .unwrap(),
@@ -536,7 +536,7 @@ async fn associations__has_many_associations__test_depends_and_nullify() {
     check("L1958", &AsRails(&account));
     let companies = core
         .related(HCore::companies)
-        .order_by(HCoreCompany::id)
+        .order(HCoreCompany::id)
         .all(&tx)
         .await
         .unwrap();
@@ -744,7 +744,7 @@ async fn associations__has_many_associations__test_find_grouped() {
     let grouped = CClient::query()
         .filter(CClient::type_.in_list(CLIENT_TYPES))
         .filter(CClient::firm_id.eq(Id::<CFirm>::new(1)))
-        .group_by(CClient::firm_id)
+        .group(CClient::firm_id)
         .select((CClient::firm_id, count_of(CClient::id)))
         .all(&tx)
         .await
@@ -756,7 +756,7 @@ async fn associations__has_many_associations__test_find_grouped() {
 async fn david(db: &impl Executor) -> HPerson {
     HPerson::query()
         .filter(HPerson::first_name.eq("David"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap()
 }
@@ -1034,7 +1034,7 @@ async fn associations__has_many_associations__test_replace() {
         .await
         .unwrap();
     let bulb2 = HBulb::new().create(&tx).await.unwrap();
-    let read = || car.related(HCar::bulbs).order_by(HBulb::id).all(&tx);
+    let read = || car.related(HCar::bulbs).order(HBulb::id).all(&tx);
     check("L2705", &relation("Bulb", &read().await));
     car.assoc(HCar::bulbs).replace(&[bulb2], &tx).await.unwrap();
     check("L2707", &relation("Bulb", &read().await));
@@ -1045,7 +1045,7 @@ async fn associations__has_many_associations__test_replace() {
             "Bulb",
             &reloaded
                 .related(HCar::bulbs)
-                .order_by(HBulb::id)
+                .order(HBulb::id)
                 .all(&tx)
                 .await,
         ),
@@ -1141,7 +1141,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let david = HFirstAuthor::find(1, &tx).await.unwrap();
     let rows = david
         .related(HFirstAuthor::comments_on_first_posts)
-        .order_by(HFirstPostComment::id)
+        .order(HFirstPostComment::id)
         .all(&tx)
         .await;
     check("L1180", &relation("Comment", &rows));
@@ -1154,14 +1154,14 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let tx = cx.tx().await;
     let michael = HScopedPerson::query()
         .filter(HScopedPerson::first_name.eq("Michael"))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let ids = |rows: Vec<HScopedPost>| rows.into_iter().map(|p| *p.id.get()).collect::<Vec<_>>();
     let read = || {
         michael
             .related(HScopedPerson::first_posts)
-            .order_by(HScopedPost::id)
+            .order(HScopedPost::id)
             .all(&tx)
     };
     check("L1386", &read().await.map(ids));
@@ -1206,7 +1206,7 @@ async fn associations__has_many_associations__test_replace_returns_target() {
     let bulb1 = bulbs.create(HBulb::new(), &tx).await.unwrap();
     bulbs.create(HBulb::new(), &tx).await.unwrap();
     let bulb3 = HBulb::new().create(&tx).await.unwrap();
-    let read = || car.related(HCar::bulbs).order_by(HBulb::id).all(&tx);
+    let read = || car.related(HCar::bulbs).order(HBulb::id).all(&tx);
     check("L2717", &relation("Bulb", &read().await));
     let result = bulbs.replace(&[bulb3, bulb1], &tx).await.unwrap();
     check("L2719", &relation("Bulb", &read().await));
@@ -1231,7 +1231,7 @@ async fn associations__has_many_associations__test_loading_association_in_valida
         .await
         .unwrap();
     drop(bulb);
-    let bulbs = car.related(HCar::bulbs).order_by(HBulb::id).all(&tx).await;
+    let bulbs = car.related(HCar::bulbs).order(HBulb::id).all(&tx).await;
     check("L3173", &relation("Bulb", &bulbs));
 }
 
@@ -1273,7 +1273,7 @@ async fn associations__has_many_through_associations__test_through_scope_isnt_af
     let read = || {
         david
             .related(HFirstAuthor::comments_on_first_posts)
-            .order_by(HFirstPostComment::id)
+            .order(HFirstPostComment::id)
             .all(&tx)
     };
     let scoped = HFirstPost::filter(HFirstPost::id.eq(Id::new(2))).scoping();

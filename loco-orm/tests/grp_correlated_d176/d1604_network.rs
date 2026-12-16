@@ -113,7 +113,7 @@ async fn network_addresses() -> Result<()> {
     Host::new().name("none").create(&db).await?;
 
     // Round trip.
-    let a = Host::query().filter(Host::name.eq("b")).one(&db).await?;
+    let a = Host::query().filter(Host::name.eq("b")).sole(&db).await?;
     assert_eq!(a.ip, Some(inet("10.1.2.3/16")));
     assert_eq!(a.net, Some(cidr("10.1.0.0/16")));
     assert_eq!(a.mac, Some(mac("08:00:2b:ff:ee:dd")));
@@ -121,9 +121,7 @@ async fn network_addresses() -> Result<()> {
     // Containment, in both directions, strict and not.
     let ten = cidr("10.0.0.0/8");
     let inside = names(
-        Host::query()
-            .filter(Host::ip.within(ten))
-            .order_by(Host::name),
+        Host::query().filter(Host::ip.within(ten)).order(Host::name),
         &db,
     )
     .await?;
@@ -131,7 +129,7 @@ async fn network_addresses() -> Result<()> {
     let strict = names(
         Host::query()
             .filter(Host::net.strictly_within(cidr("10.0.0.0/8")))
-            .order_by(Host::name),
+            .order(Host::name),
         &db,
     )
     .await?;
@@ -155,7 +153,7 @@ async fn network_addresses() -> Result<()> {
     let slash16 = names(
         Host::query()
             .filter(Host::net.masklen().eq(16i32))
-            .order_by(Host::name),
+            .order(Host::name),
         &db,
     )
     .await?;
@@ -213,7 +211,7 @@ async fn network_addresses() -> Result<()> {
     let vendor = names(
         Host::query()
             .filter(Host::mac.trunc().eq(mac("08:00:2b:00:00:00")))
-            .order_by(Host::name),
+            .order(Host::name),
         &db,
     )
     .await?;
@@ -233,7 +231,7 @@ async fn network_addresses() -> Result<()> {
     let ordered = names(
         Host::query()
             .filter(Host::mac.gt(mac("09:00:00:00:00:00")))
-            .order_by(Host::mac),
+            .order(Host::mac),
         &db,
     )
     .await?;

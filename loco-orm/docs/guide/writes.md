@@ -14,7 +14,7 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [60. Nested attributes: saving what a form sends](#60-nested-attributes-saving-what-a-form-sends)
 - [69. Forcing, clearing and locking a changed column](#69-forcing-clearing-and-locking-a-changed-column)
 - [71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`](#71-counter-updates-updatecounters-incrementcounter-resetcounters)
-- [72. `annotate` and `create_many`](#72-annotate-and-createmany)
+- [72. `annotate` and `create_all`](#72-annotate-and-createmany)
 - [79. `to_sql`, grouped and joined `update_all`, row values (R4, D175)](#79-tosql-grouped-and-joined-updateall-row-values-r4-d175)
 - [81. Persistence recipes (P3, D177)](#81-persistence-recipes-p3-d177)
 - [98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)](#98-excluding-inorderof-and-a-composite-key-bulk-delete-rq-d196)
@@ -80,7 +80,7 @@ let many = db
                 .price(15)
                 .flags(0)
         });
-        Item::insert_many(rows).run(tx).await
+        Item::insert_all(rows).run(tx).await
     })
     .await?;
 # assert_eq!((one, many), (1, 3));
@@ -89,7 +89,7 @@ let many = db
 ```
 
 `insert` exists on a create shape exactly when `create` does: once every required
-column is set. `Item::insert_many(rows)` takes any iterator of such shapes — each is
+column is set. `Item::insert_all(rows)` takes any iterator of such shapes — each is
 a `NewRow` — and gives an `InsertMany`:
 
 | Method | Result |
@@ -143,7 +143,7 @@ select that does not fit does not compile. An expression is fine when its type f
 name (`created_at`, `updated_at`) are set to the clock's now, as `create` does; columns the
 statement does not name keep their database defaults. `run` returns the number of rows
 inserted, and a select that can return nothing sends nothing. Hooks and validations do
-not run, as with `insert_many`. There is no `on_conflict_ignore`: SQLite would read
+not run, as with `insert_all`. There is no `on_conflict_ignore`: SQLite would read
 `ON CONFLICT` after the `SELECT` as part of a join.
 
 ## 51. Autosave: saving a record with what it owns
@@ -420,7 +420,7 @@ Topic::counter_cache_columns().contains(&"replies_count");
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
 are `add(col, n)` with the sign of `n`. Counter caches over a composite-key relation are not covered: use a single-column key for a counter.
 
-## 72. `annotate` and `create_many`
+## 72. `annotate` and `create_all`
 
 **`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected
 `Select`) adds `/* note */` after the select's own clauses and before `ORDER BY`, `LIMIT` and a lock,
@@ -429,12 +429,12 @@ inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment 
 delimiters. Only selects carry the comment.
 
 ```rust,ignore
-Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order_by(Bird::id).limit(2);
+Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order(Bird::id).limit(2);
 // SELECT .. FROM "birds" WHERE "birds"."name" = ? /* from the aviary */ ORDER BY "birds"."id" ASC LIMIT ?
 ```
 
 A relation scope may annotate. The comment is written on every statement that reads the rows
-the relation reaches (`related`, a preload, a `has_many through` read), and not on a `join`:
+the relation reaches (`related`, a preload, a `has_many through` read), and not on a `joins`:
 
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
@@ -453,8 +453,8 @@ nest.related(Nest::birds_with_note).all(db).await?;
 # Ok(()) }
 ```
 
-**`create_many` is `create` over a list.** `relation.create([{..}, {..}])` in Rails is
-`query.create_many(shapes, db)`: one `create` per shape, in order, each starting with the query's
+**`create_all` is `create` over a list.** `relation.create([{..}, {..}])` in Rails is
+`query.create_all(shapes, db)`: one `create` per shape, in order, each starting with the query's
 equality conditions and `create_with` values (so a `related(..)` query sets the owner's key). It
 answers the rows created; the first error stops the loop, rows already inserted stay.
 
@@ -473,7 +473,7 @@ answers the rows created; the first error stops the loop, rows already inserted 
 # let nest: Nest = any();
 nest.related(Nest::birds)
     .filter(Bird::color.eq("blue"))
-    .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
+    .create_all([Bird::new().name("first"), Bird::new().name("second")], db)
     .await?;
 # Ok(()) }
 ```
@@ -481,7 +481,7 @@ nest.related(Nest::birds)
 ## 79. `to_sql`, grouped and joined `update_all`, row values (R4, D175)
 
 `to_sql_inline(dialect)` is Rails' `to_sql`: the SQL with each value written in place, for logs and
-tests (`to_sql` keeps the placeholders). `update_all` over `group_by`/`having` writes the
+tests (`to_sql` keeps the placeholders). `update_all` over `group`/`having` writes the
 groups' key subselect; over joins it writes Rails' `UPDATE .. FROM`, so a SET value can read a
 joined table (`joined` says the query joins it). Tuples of columns compare as row values.
 
@@ -490,12 +490,12 @@ let sql = Post::filter(Post::author_id.eq(Id::new(1))).to_sql_inline(Dialect::Sq
 // SELECT "posts".* FROM "posts" WHERE "posts"."author_id" = 1
 
 // `Post.joins(:comments).group("posts.id").having("count(comments.id) >= 2").update_all(title: "ig")`
-Post::query().join(Post::comments).group_by(Post::id)
+Post::query().joins(Post::comments).group(Post::id)
     .having(count_of(Comment::id).ge(2))
     .change().title("ig").update_all(db).await?;
 
 // `Toy.joins(:pet).update_all("name = pets.name")`
-Toy::query().join(Toy::pet).all_rows()
+Toy::query().joins(Toy::pet).all_rows()
     .change().name(joined::<Toy, _>(Pet::name)).update_all(db).await?;
 
 // `Topic.where([:title, :author_name] => [[a, b], [c, d]])`
@@ -590,7 +590,7 @@ Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // th
 
 `delete_all` over a model with a composite key and a join, a group or a limit selects the key row
 value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped query
-(`group_by(..).having(..)`) has `delete_all` too.
+(`group(..).having(..)`) has `delete_all` too.
 `tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
 `guide_in_order_of_page`, `guide_composite_delete_page`).
 
@@ -627,7 +627,7 @@ let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(
 assert!(blank.is_new());
 blank.validate().unwrap_err();
 // `Post.where(title: t).having(id: 1).group(:id)`
-let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group_by(Post::id).records().all(db).await?;
+let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::id).records().all(db).await?;
 # Ok(()) }
 ```
 
@@ -671,7 +671,7 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
-A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
+A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `lock` is available inside the write's own transaction (D404).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -685,7 +685,7 @@ A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `a
 # async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Frog {
     async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
-        Self::query().for_update().find(self.id, db).await?;
+        Self::query().lock().find(self.id, db).await?;
         Ok(())
     }
 }
@@ -738,7 +738,7 @@ post.delete(db).await?;                          // UPDATE posts SET deleted_at 
 Post::find(id, db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
 Post::query().with_deleted().count(db).await?;   // no filter
 Post::query().only_deleted().all(db).await?;     // deleted_at IS NOT NULL
-let back = Post::query().only_deleted().one(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
+let back = Post::query().only_deleted().sole(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
 back.force_delete(db).await?;                    // DELETE FROM posts WHERE id = ?
 Post::filter(Post::author_id.eq(Id::new(1))).delete_all(db).await?;        // one UPDATE of the rows still live
 Post::filter(Post::author_id.eq(Id::new(1))).force_delete_all(db).await?;  // DELETE of the rows still live
@@ -746,19 +746,19 @@ Post::filter(Post::author_id.eq(Id::new(1))).force_delete_all(db).await?;  // DE
 ```
 
 **Where the filter applies.** On every read and bulk write of the model: `find`, `query`, `count`
-and the aggregates, `exists`/`any`/`none`, `update_all`, `delete_all`, a `join` (the filter is in
+and the aggregates, `exists`/`any`/`none`, `update_all`, `delete_all`, a `joins` (the filter is in
 the join's `ON`), a preload and an association load (`related`, `eager_load`, `dependent`). It is
 built where a default scope is: `Query::new`, `Query::raw` and the link a relation reads. So it
 is not repeated at call sites, and a relation to a soft-deleted model never reads marked rows.
 `eager_load(Author::posts.with_deleted())` and `.only_deleted()` change the join's `ON` the same
 way, and `join_on::<N>` / `join_as` add the filter to the `ON` you write. On a `through` relation
 `with_deleted()` lifts every soft link of the chain, `only_deleted()` flips the target link.
-`eager_load` reads one join, so a `filter`, `order_by` or `available` on its relation
+`eager_load` reads one join, so a `filter`, `order` or `available` on its relation
 (`eager_load(Author::posts.filter(..))`) is `Error::Configuration` ("`eager_load` reads the
-join .."); use `with(..)` for those.
+join .."); use `includes(..)` for those.
 `with_deleted()` removes exactly the soft-delete term (a condition of your own on `deleted_at`
 stays), and `only_deleted()` removes it and asks for `deleted_at IS NOT NULL`. On a relation,
-`Author::posts.with_deleted()` loads marked rows in a `.with(..)`; `related(..).with_deleted()`
+`Author::posts.with_deleted()` loads marked rows in a `.includes(..)`; `related(..).with_deleted()`
 reads them from a record.
 
 **What does not change.**
@@ -824,7 +824,7 @@ association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()`
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-let rows = Widget::query().order_by(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
+let rows = Widget::query().order(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
 let code = rows[0].attribute(Widget::code);                                    // Option<String>
 // rows[0].change();         // error: no method `change` on `Readonly<Widget>`
 let plain = Widget::query().readonly().writable().first(db).await?;           // readonly(false)
@@ -834,7 +834,7 @@ let plain = Widget::query().readonly().writable().first(db).await?;           //
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
 writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
 value a finder compares with. A row read from the database is not normalized; every write through the model
-is (`create`, a changeset's `update` and `update_all`, `insert_many`, as Rails' `insert_all` and `update_all` go through the type).
+is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `insert_all` and `update_all` go through the type).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -874,7 +874,7 @@ is (`create`, a changeset's `update` and `update_all`, `insert_many`, as Rails' 
 // #[column(normalize = shout)]     pub code: String,            // fn(String) -> String
 
 Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High", "AB1"
-Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).await?;
+Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).sole(db).await?;
 # Ok(()) }
 ```
 
@@ -952,7 +952,7 @@ holds another executor is not affected, and there is no thread state to restore.
 is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it.
 `#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
-and `insert_many` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
+and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
 inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/rr_features.rs` runs this page on SQLite and
 Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
 
@@ -1143,7 +1143,7 @@ app `findcreate` diffs 16 steps against ActiveRecord.
 
 ## 565. A partial unique index as the upsert target, and a given `created_at` (XA, D2005)
 
-`upsert_many(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
+`upsert_all(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
 
 ## 557. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
 

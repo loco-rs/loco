@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 
 /// `Post` with `has_one :last_comment, -> { order("id desc") }, class_name: "Comment"`.
 #[model(table = "posts")]
-#[has_one(last_comment: t3::Comment, foreign_key = post_id, scope = |q| q.order_by(t3::Comment::id.desc()))]
+#[has_one(last_comment: t3::Comment, foreign_key = post_id, scope = |q| q.order(t3::Comment::id.desc()))]
 pub struct LastPost {
     pub id: Id<LastPost>,
     pub author_id: Option<i64>,
@@ -97,7 +97,7 @@ pub struct Reference {
 crate::ser_model!(Reference);
 
 /// `Author` with `has_one :post_about_thinking_with_last_comment, -> { where("posts.title like
-/// '%thinking%'").includes(:last_comment) }`: the `includes` is the explicit `.with(..)` of a
+/// '%thinking%'").includes(:last_comment) }`: the `includes` is the explicit `.includes(..)` of a
 /// port, so the relation is the filtered `has_one`.
 #[model(table = "authors")]
 #[has_one(post_about_thinking: LastPost, foreign_key = author_id, scope = |q| q.filter(LastPost::title.like("%thinking%")))]
@@ -112,7 +112,7 @@ crate::ser_model!(ThinkingAuthor);
 /// primary_key: "firm_id"`.
 #[model(table = "companies")]
 #[has_many(clients_using_primary_key: crate::ar::assoc::e3::PkClient, foreign_key = firm_name, primary_key = name)]
-#[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id, scope = |q| q.order_by(crate::ar::assoc::Account::id))]
+#[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id, scope = |q| q.order(crate::ar::assoc::Account::id))]
 pub struct FirmPk {
     pub id: Id<FirmPk>,
     pub firm_id: Option<i64>,

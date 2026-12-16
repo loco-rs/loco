@@ -16,7 +16,7 @@ pub struct Thing {
 }
 
 async fn load(db: &Db) -> Result<Vec<Author>> {
-    Author::query().with(Author::nothing_hear).all(db).await
+    Author::query().includes(Author::nothing_hear).all(db).await
 }
 
 fn main() {}

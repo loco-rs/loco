@@ -96,11 +96,11 @@ fn an_unscope_in_a_relation_scope_drops_the_default_scope_condition() {
     // A join reads the same scope: the default scope's condition is in the `ON` of `bulbs`, not of
     // `all_bulbs`.
     same(
-        sql(|d| Car::query().join(Car::all_bulbs).select(Car::id).to_sql(d)),
+        sql(|d| Car::query().joins(Car::all_bulbs).select(Car::id).to_sql(d)),
         r#"SELECT "hm_cars"."id" FROM "hm_cars" INNER JOIN "hm_bulbs" ON "hm_bulbs"."car_id" = "hm_cars"."id""#,
     );
     same(
-        sql(|d| Car::query().join(Car::bulbs).select(Car::id).to_sql(d)),
+        sql(|d| Car::query().joins(Car::bulbs).select(Car::id).to_sql(d)),
         r#"SELECT "hm_cars"."id" FROM "hm_cars" INNER JOIN "hm_bulbs" ON "hm_bulbs"."car_id" = "hm_cars"."id" AND "hm_bulbs"."name" = ?"#,
     );
     same(
@@ -137,7 +137,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         ids(car
             .related(Car::bulbs)
-            .order_by(Bulb::id.asc())
+            .order(Bulb::id.asc())
             .all(db)
             .await?),
         [one.id]
@@ -145,7 +145,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         ids(car
             .related(Car::all_bulbs)
-            .order_by(Bulb::id.asc())
+            .order(Bulb::id.asc())
             .all(db)
             .await?),
         [one.id, two.id, three.id]
@@ -155,14 +155,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         ids(car
             .related(Car::bare_bulbs)
-            .order_by(Bulb::id.asc())
+            .order(Bulb::id.asc())
             .all(db)
             .await?),
         [one.id, two.id, three.id]
     );
     // A preload reads the same scope.
     let loaded = Car::query()
-        .with(Car::all_bulbs)
+        .includes(Car::all_bulbs)
         .filter(Car::id.eq(car.id))
         .first(db)
         .await?

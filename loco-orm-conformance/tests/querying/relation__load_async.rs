@@ -21,7 +21,7 @@ const FIXTURES: &[&str] = &["posts", "comments", "categories", "categories_posts
 /// Rails reads in the table's order; PostgreSQL gives no order without `ORDER BY`, so the
 /// port asks for the key order Rails' rows came back in.
 fn by_author() -> Query<Post> {
-    Post::filter(Post::author_id.eq(1)).order_by(Post::id)
+    Post::filter(Post::author_id.eq(1)).order(Post::id)
 }
 
 /// Rows as the whole records Rails compares (`Post`, `SpecialPost`, ..).
@@ -81,7 +81,7 @@ async fn relation__load_async__test_load_async_has_many_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = q2::Post::query()
-        .order_by(q2::Post::id)
+        .order(q2::Post::id)
         .first(&tx)
         .await
         .unwrap()
@@ -98,7 +98,7 @@ async fn relation__load_async__test_load_async_has_many_through_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = q2::Post::query()
-        .order_by(q2::Post::id)
+        .order(q2::Post::id)
         .first(&tx)
         .await
         .unwrap()

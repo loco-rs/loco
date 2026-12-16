@@ -1,5 +1,5 @@
 //! Unit H3 (D166): `Query::annotate` (Rails `annotate`, also as a relation scope) and
-//! `Query::create_many` (Rails `relation.create([{..}, {..}])`). SQL snapshots for both
+//! `Query::create_all` (Rails `relation.create([{..}, {..}])`). SQL snapshots for both
 //! dialects; the behaviour runs on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §72.
 
@@ -76,7 +76,7 @@ fn annotate_renders_after_the_clauses_and_before_order() {
                 .annotate("a")
                 .annotate("b")
                 .annotate("a")
-                .order_by(Bird::id)
+                .order(Bird::id)
                 .limit(2)
                 .to_sql(d)
         },
@@ -146,7 +146,7 @@ fn a_join_gets_no_comment() {
         "join",
         |d| {
             Nest::query()
-                .join(Nest::noted_birds)
+                .joins(Nest::noted_birds)
                 .select(Nest::id)
                 .to_sql(d)
         },
@@ -164,12 +164,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
     let nest = Nest::new().name("tree").create(db).await?;
     let other = Nest::new().name("roof").create(db).await?;
-    // `create_many` creates through the relation: the owner key and the `filter` value fill
+    // `create_all` creates through the relation: the owner key and the `filter` value fill
     // every row, the given shape wins.
     let made = nest
         .related(Nest::birds)
         .filter(Bird::color.eq("blue"))
-        .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
+        .create_all([Bird::new().name("first"), Bird::new().name("second")], db)
         .await?;
     assert_eq!(made.len(), 2);
     assert!(made
@@ -194,20 +194,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An empty list creates nothing.
     assert!(nest
         .related(Nest::birds)
-        .create_many([Bird::new().name("x")].into_iter().take(0), db)
+        .create_all([Bird::new().name("x")].into_iter().take(0), db)
         .await?
         .is_empty());
-    // The proxy form of `create_many`, over the owner key.
+    // The proxy form of `create_all`, over the owner key.
     let more = nest
         .assoc(Nest::birds)
-        .create_many([Bird::new().name("third"), Bird::new().name("fourth")], db)
+        .create_all([Bird::new().name("third"), Bird::new().name("fourth")], db)
         .await?;
     assert!(more.iter().all(|b| b.nest_id == Some(nest.id)));
     assert_eq!(nest.related(Nest::birds).count(db).await?, 4);
     // A preload reads through the relation scope, so its statement carries the comment;
     // the plain relation's does not.
     seen.lock().unwrap().clear();
-    let nests = Nest::query().with(Nest::noted_birds).all(db).await?;
+    let nests = Nest::query().includes(Nest::noted_birds).all(db).await?;
     assert_eq!(nests.len(), 2);
     let preload = seen.lock().unwrap().clone();
     assert_eq!(
@@ -219,7 +219,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "{preload:?}"
     );
     seen.lock().unwrap().clear();
-    Nest::query().with(Nest::birds).all(db).await?;
+    Nest::query().includes(Nest::birds).all(db).await?;
     assert!(seen.lock().unwrap().iter().all(|s| !s.contains("/*")));
     // A comment does not change what a statement reads.
     assert_eq!(nest.related(Nest::noted_birds).count(db).await?, 4);

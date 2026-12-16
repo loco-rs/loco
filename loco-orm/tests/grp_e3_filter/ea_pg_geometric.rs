@@ -180,7 +180,7 @@ async fn point_values() {
         .create(&db)
         .await
         .unwrap();
-    let rec = Pt::query().one(&db).await.unwrap();
+    let rec = Pt::query().sole(&db).await.unwrap();
     assert_eq!(rec.x, Some(Point::new(10.0, 25.2)));
     let rec = rec
         .change()

@@ -40,10 +40,10 @@ const FIXTURES: &[&str] = &[
 async fn inheritance__test_eager_load_belongs_to_something_inherited() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `includes(:firm)` is `.with(Account::firm)`; a loaded accessor is a compile-time fact (R01).
+    // `includes(:firm)` is `.includes(Account::firm)`; a loaded accessor is a compile-time fact (R01).
     let account = Account::query()
         .filter(Account::id.eq(Id::new(1)))
-        .with(Account::firm)
+        .includes(Account::firm)
         .first(&tx)
         .await
         .unwrap()
@@ -57,7 +57,7 @@ async fn inheritance__test_alt_eager_loading() {
     let tx = cx.tx().await;
     let cabbage = RedCabbage::query()
         .filter(RedCabbage::id.eq(Id::new(4)))
-        .with(RedCabbage::seller)
+        .includes(RedCabbage::seller)
         .first(&tx)
         .await
         .unwrap()
@@ -72,7 +72,7 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
     let (_, sql) = capture(
         Account::query()
             .filter(Account::id.eq(Id::new(1)))
-            .with(Account::firm)
+            .includes(Account::firm)
             .first(&tx),
     )
     .await;
@@ -118,7 +118,7 @@ async fn inheritance__test_class_with_blank_sti_name() {
     let tx = cx.tx().await;
     // `company = Company.first; company = company.dup; company.update!(type: "  ")`
     let first = MiBlankCompany::query()
-        .order_by(MiBlankCompany::id)
+        .order(MiBlankCompany::id)
         .first(&tx)
         .await
         .unwrap()

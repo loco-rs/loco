@@ -50,8 +50,8 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     let tx = cx.tx().await;
     let load = |tx| async move {
         AgSponsor::query()
-            .with(AgSponsor::sponsorable)
-            .with(AgSponsor::thing)
+            .includes(AgSponsor::sponsorable)
+            .includes(AgSponsor::thing)
             .filter(AgSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
             .first(tx)
             .await

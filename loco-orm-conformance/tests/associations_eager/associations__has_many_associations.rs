@@ -6,7 +6,7 @@
 //! collection proxy (`loaded?`, `reset`, `load_target`, `size` on a loaded target, `<<`, `=`,
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
-//! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
+//! scopes with a `where("...")` string are typed `.filter(..)` / `.order(..)` (D66).
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
@@ -143,7 +143,7 @@ async fn associations__has_many_associations__test_find_many_with_merged_options
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    let limited = || clients(&firm).order(Client::id).limit(1);
     check("L668", &limited().count(&tx).await.unwrap());
     check("L669", &limited().all(&tx).await.unwrap().len());
     // `.limit(nil)` drops the association's limit: the relation without one.
@@ -156,13 +156,13 @@ async fn associations__has_many_associations__test_taking_not_found() {
     let tx = cx.tx().await;
     let bob = Author::query()
         .filter(Author::name.eq("Bob"))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     bob.related(Author::posts).delete_all(&tx).await.unwrap();
-    check_err("L694", &bob.related(Author::posts).limit(1).one(&tx).await);
+    check_err("L694", &bob.related(Author::posts).limit(1).sole(&tx).await);
     // loaded or not, the finder is the same statement here (R01)
-    check_err("L696", &bob.related(Author::posts).limit(1).one(&tx).await);
+    check_err("L696", &bob.related(Author::posts).limit(1).sole(&tx).await);
 }
 
 #[tokio::test]
@@ -171,7 +171,7 @@ async fn associations__has_many_associations__test_finding_default_orders() {
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     let c = clients(&firm)
-        .order_by(Client::id)
+        .order(Client::id)
         .first(&tx)
         .await
         .unwrap()
@@ -185,7 +185,7 @@ async fn associations__has_many_associations__test_finding_with_different_class_
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     let c = clients(&firm)
-        .order_by(Client::id.desc())
+        .order(Client::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -200,7 +200,7 @@ async fn associations__has_many_associations__test_finding_with_foreign_key() {
     let firm = first_firm(&tx).await;
     let c = firm
         .related(Company::clients_of_firm)
-        .order_by(Client::id)
+        .order(Client::id)
         .first(&tx)
         .await
         .unwrap()
@@ -216,7 +216,7 @@ async fn associations__has_many_associations__test_finding_with_condition() {
     let firm = first_firm(&tx).await;
     let q = clients(&firm)
         .filter(Client::name.eq("Microsoft"))
-        .order_by(Client::id);
+        .order(Client::id);
     check("L752", &q.first(&tx).await.unwrap().unwrap().name);
 }
 
@@ -227,7 +227,7 @@ async fn associations__has_many_associations__test_finding_with_condition_hash()
     let firm = first_firm(&tx).await;
     let q = clients(&firm)
         .filter(Client::name.eq("Microsoft"))
-        .order_by(Client::id);
+        .order(Client::id);
     check("L756", &q.first(&tx).await.unwrap().unwrap().name);
 }
 
@@ -245,16 +245,12 @@ async fn associations__has_many_associations__test_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let by_assoc = clients(&firm)
-        .order_by(Client::id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let by_assoc = clients(&firm).order(Client::id).first(&tx).await.unwrap();
     check("L883", &by_assoc.as_ref().map(AsRails));
     let by_type = firm
         .related(Company::clients)
         .filter(Client::type_.eq("Client"))
-        .order_by(Client::id)
+        .order(Client::id)
         .first(&tx)
         .await
         .unwrap();
@@ -354,7 +350,7 @@ async fn associations__has_many_associations__test_get_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    let ids = clients(&firm).order_by(Client::id).ids(&tx).await.unwrap();
+    let ids = clients(&firm).order(Client::id).ids(&tx).await.unwrap();
     check("L2144", &ids.iter().map(|i| *i.get()).collect::<Vec<_>>());
 }
 
@@ -364,7 +360,7 @@ async fn associations__has_many_associations__test_get_ids_for_ordered_associati
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     let ids = clients(&firm)
-        .order_by(Client::id.desc())
+        .order(Client::id.desc())
         .ids(&tx)
         .await
         .unwrap();
@@ -378,7 +374,7 @@ async fn associations__has_many_associations__test_include_checks_if_record_exis
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     let client = clients(&firm)
-        .order_by(Client::id)
+        .order(Client::id)
         .first(&tx)
         .await
         .unwrap()
@@ -442,7 +438,7 @@ async fn associations__has_many_associations__test_calling_many_should_return_fa
     check("L2412", &!(ms().count(&tx).await.unwrap() > 1));
     check("L2413", &ms().count(&tx).await.unwrap());
     let firm = Company::find(1, &tx).await.unwrap();
-    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    let limited = || clients(&firm).order(Client::id).limit(1);
     check("L2416", &!(limited().count(&tx).await.unwrap() > 1));
     check("L2417", &limited().count(&tx).await.unwrap());
 }
@@ -547,9 +543,9 @@ async fn associations__has_many_associations__test_has_many_preloading_with_dupl
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .join(Post::comments)
-        .with(Post::comments.order_by(Comment::id))
-        .order_by(Post::id)
+        .joins(Post::comments)
+        .includes(Post::comments.order(Comment::id))
+        .order(Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -621,7 +617,7 @@ async fn associations__has_many_associations__test_association_enum_works_proper
     // The enum value survives the association write, and a join can filter on it.
     check("L499", &book.last_read);
     let reading = EnAuthor::query()
-        .join(EnAuthor::books)
+        .joins(EnAuthor::books)
         .filter(EnBook::last_read.eq(LastRead::Reading))
         .count(&tx)
         .await;
@@ -677,7 +673,7 @@ async fn associations__has_many_associations__test_calling_update_on_id_changes_
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let topic = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -830,7 +826,7 @@ async fn associations__has_many_associations__test_associations_order_should_be_
         .unwrap();
     let comments = first
         .related(k::Post::comments)
-        .order_by(k::Comment::id)
+        .order(k::Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -914,7 +910,7 @@ async fn associations__has_many_associations__test_deleting() {
     let firm = WFirm::find(1, &tx).await.unwrap();
     let first = firm
         .related(WFirm::clients_of_firm)
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1023,7 +1019,7 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let topic = Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1057,7 +1053,7 @@ async fn associations__has_many_associations__test_clearing_an_association_colle
     let firm = WFirm::find(1, &tx).await.unwrap();
     let client_id = firm
         .related(WFirm::clients_of_firm)
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1106,7 +1102,7 @@ async fn associations__has_many_associations__test_clearing_a_dependent_associat
     let firm = WFirm::find(1, &tx).await.unwrap();
     let rel = || firm.related(WFirm::dependent_clients_of_firm);
     let client_id = rel()
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1137,7 +1133,7 @@ async fn associations__has_many_associations__test_clearing_an_exclusively_depen
     let firm = WFirm::find(1, &tx).await.unwrap();
     let rel = || firm.related(WFirm::exclusively_dependent_clients_of_firm);
     let client_id = rel()
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1189,7 +1185,7 @@ async fn associations__has_many_associations__test_delete_all_with_option_delete
     let firm = WFirm::find(1, &tx).await.unwrap();
     let client_id = firm
         .related(WFirm::dependent_clients_of_firm)
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1217,7 +1213,7 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
     let firm = WFirm::find(1, &tx).await.unwrap();
     let client_id = firm
         .related(WFirm::nullifying_clients_of_firm)
-        .order_by(WClient::id)
+        .order(WClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1834,7 +1830,7 @@ async fn associations__has_many_associations__test_destroy_dependent_when_delete
     let tx = cx.tx().await;
     let firm = C2Firm::query()
         .filter(C2Firm::type_.eq("Firm"))
-        .order_by(C2Firm::id)
+        .order(C2Firm::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1892,7 +1888,7 @@ async fn associations__has_many_associations__test_replace_with_same_content() {
     let tx = cx.tx().await;
     let firm = CFirm::query()
         .filter(CFirm::type_.eq("Firm"))
-        .order_by(CFirm::id)
+        .order(CFirm::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1931,7 +1927,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
     let tx = cx.tx().await;
     let first = C2Client::query()
         .filter(C2Client::type_.eq("Client"))
-        .order_by(C2Client::id)
+        .order(C2Client::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2008,7 +2004,7 @@ async fn associations__has_many_associations__test_pushing_association_updates_c
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let topic = CTopic::query()
-        .order_by(CTopic::id)
+        .order(CTopic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2028,7 +2024,7 @@ async fn associations__has_many_associations__test_clearing_updates_counter_cach
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let topic = CTopic::query()
-        .order_by(CTopic::id)
+        .order(CTopic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2058,7 +2054,7 @@ async fn associations__has_many_associations__test_clearing_updates_counter_cach
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::query()
-        .order_by(Car::id)
+        .order(Car::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2108,7 +2104,7 @@ mod sti {
         let tx = cx.tx().await;
         let tag = Tag::query().first(&tx).await.unwrap().unwrap();
         let len = Post::query()
-            .join(Post::taggings)
+            .joins(Post::taggings)
             .filter(Tagging::tag_id.eq(tag.id))
             .limit(10)
             .count(&tx)
@@ -2167,7 +2163,7 @@ mod sti {
             )
             .filter(ClientsCompanies::col(NamespacedClient::type_).eq(WhichNamespaced::Client))
             .filter(NamespacedFirm::id.eq(firm.id))
-            .group_by(NamespacedFirm::id)
+            .group(NamespacedFirm::id)
             .select((
                 NamespacedFirm::id,
                 count_of(ClientsCompanies::col(NamespacedClient::id)),
@@ -2245,7 +2241,7 @@ async fn associations__has_many_associations__test_finding_array_compatibility()
     let tx = cx.tx().await;
     let firm = Company::query()
         .filter(Company::type_.eq("Firm"))
-        .order_by(Company::id.asc())
+        .order(Company::id.asc())
         .all(&tx)
         .await
         .unwrap()
@@ -2301,7 +2297,7 @@ async fn associations__has_many_associations__test_select_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -2355,7 +2351,7 @@ async fn associations__has_many_associations__test_association_with_or_doesnt_se
     let accounts = firm
         .related(Firm::accounts)
         .or(Account::query().filter(Account::firm_id.is_null()))
-        .order_by(Account::id)
+        .order(Account::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2376,7 +2372,7 @@ async fn associations__has_many_associations__test_association_with_rewhere_does
     let accounts = firm
         .related(Firm::accounts)
         .rewhere(Account::firm_id.eq(Id::<Firm>::new(*firm.id.get())) | Account::firm_id.is_null())
-        .order_by(Account::id)
+        .order(Account::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2433,7 +2429,7 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
         &((sql.statements.len() + control) as i64),
     );
     let all = Subscription::filter(Subscription::subscriber_id.eq("webster132".to_owned()))
-        .order_by(Subscription::id)
+        .order(Subscription::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2647,7 +2643,7 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
         &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
     );
     let held: Vec<_> = Contract::filter(Contract::id.in_list(ids))
-        .order_by(Contract::id)
+        .order(Contract::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2706,13 +2702,13 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
         let _ = firm
             .clone()
             .related(Company::clients)
-            .order_by(Client::id)
+            .order(Client::id)
             .offset(1)
             .first(&tx)
             .await;
         let _ = firm
             .related(Company::clients)
-            .order_by(Client::id.desc())
+            .order(Client::id.desc())
             .first(&tx)
             .await;
     })
@@ -3141,7 +3137,7 @@ async fn associations__has_many_associations__test_in_memory_replacement_maintai
     let loaded = car
         .assoc(AuCar::bulbs)
         .query()
-        .order_by(HmBulb::id)
+        .order(HmBulb::id)
         .all(&tx)
         .await
         .unwrap();
@@ -3182,7 +3178,7 @@ async fn associations__has_many_associations__test_anonymous_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = CDeveloper::query()
-        .order_by(CDeveloper::id.asc())
+        .order(CDeveloper::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -3226,7 +3222,7 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
     let base = COMMENT_SCOPE_CALLS.load(Ordering::SeqCst);
     check("L173", &(COMMENT_SCOPE_CALLS.load(Ordering::SeqCst) - base));
     let post = XiCountedPost::query()
-        .order_by(XiCountedPost::id.asc())
+        .order(XiCountedPost::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -3280,7 +3276,7 @@ async fn xi_first_firm(db: &impl Executor) -> loco_orm_conformance::ar::assoc::x
     use loco_orm_conformance::ar::assoc::xi::XiClientsFirm;
     XiClientsFirm::query()
         .filter(XiClientsFirm::type_.eq("Firm"))
-        .order_by(XiClientsFirm::id.asc())
+        .order(XiClientsFirm::id.asc())
         .first(db)
         .await
         .unwrap()

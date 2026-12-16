@@ -61,8 +61,7 @@ async fn seed_rows(db: &Db) -> Result<()> {
 
 async fn checks(db: &Db) -> Result<()> {
     seed_rows(db).await?;
-    let labels =
-        |q: Query<Job>| async move { q.order_by(Job::id).select(Job::label).all(db).await };
+    let labels = |q: Query<Job>| async move { q.order(Job::id).select(Job::label).all(db).await };
     // A JSON number 42 or 42.0; the string "42" is not one.
     let n = labels(Job::filter(Job::args.number_at(&["tenant_id"]).eq(42.0))).await?;
     assert_eq!(n, ["int", "float"]);

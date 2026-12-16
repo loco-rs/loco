@@ -35,7 +35,7 @@ async fn structured_event_subscriber__test_strict_loding_violation() {
     cx.db()
         .set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
     let developer = Developer::query()
-        .order_by(Developer::id)
+        .order(Developer::id)
         .first(&tx)
         .await
         .unwrap()

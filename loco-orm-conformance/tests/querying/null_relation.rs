@@ -13,7 +13,7 @@ async fn null_relation__test_null_relation_used_with_constraints() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -145,7 +145,7 @@ async fn null_relation__test_null_relation_method() {
             Comment::query().none().count(&tx).await,
             Comment::query()
                 .none()
-                .group_by(Comment::post_id)
+                .group(Comment::post_id)
                 .select((Comment::post_id, count()))
                 .all(&tx)
                 .await,
@@ -174,7 +174,7 @@ async fn null_relation__test_null_relation_method_2() {
                 .await,
             RawComment::query()
                 .none()
-                .group_by(RawComment::post_id)
+                .group(RawComment::post_id)
                 .select((RawComment::post_id, avg(RawComment::post_id)))
                 .all(&tx)
                 .await,
@@ -236,7 +236,7 @@ async fn null_relation__test_null_relation_method_async() {
             Comment::query().none().count(&tx).await,
             Comment::query()
                 .none()
-                .group_by(Comment::post_id)
+                .group(Comment::post_id)
                 .select((Comment::post_id, count()))
                 .all(&tx)
                 .await,
@@ -263,7 +263,7 @@ async fn null_relation__test_null_relation_method_async_2() {
                 .await,
             RawComment::query()
                 .none()
-                .group_by(RawComment::post_id)
+                .group(RawComment::post_id)
                 .select((RawComment::post_id, avg(RawComment::post_id)))
                 .all(&tx)
                 .await,

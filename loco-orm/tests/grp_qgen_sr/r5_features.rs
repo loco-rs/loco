@@ -80,13 +80,11 @@ async fn guide_select_state(db: &Db) -> Result<()> {
 
 /// Rails `Thing.from(Thing.all.distinct, Thing.quoted_table_name).select(:name).order(:name)`.
 async fn guide_from_query(db: &Db) -> Result<()> {
-    let direct = Thing::query()
-        .select(Thing::name)
-        .order_by(Thing::name.asc());
+    let direct = Thing::query().select(Thing::name).order(Thing::name.asc());
     let derived = Thing::query()
         .from_query(Thing::query().distinct())
         .select(Thing::name)
-        .order_by(Thing::name.asc());
+        .order(Thing::name.asc());
     let sql = derived.to_sql_with_binds(db.dialect())?.0;
     assert!(sql.contains("FROM (SELECT DISTINCT"), "{sql}");
     assert_eq!(derived.all(db).await?, direct.all(db).await?);

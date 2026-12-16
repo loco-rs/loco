@@ -53,9 +53,9 @@ async fn associations__inner_join_association__test_construct_finder_sql_applies
     let tx = cx.tx().await;
     let (david, _sql) = capture(
         Author::query()
-            .join(Author::thinking_posts)
+            .joins(Author::thinking_posts)
             .join_alias::<WelcomePostsAuthors, _, _>(Author::welcome_posts)
-            .order_by(Author::id)
+            .order(Author::id)
             .first(&tx),
     )
     .await;
@@ -121,7 +121,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
 async fn associations__inner_join_association__test_join_conditions_added_to_join_clause() {
     let cx = Cx::new(FIXTURES).await;
     let text = Author::query()
-        .join(Author::essays)
+        .joins(Author::essays)
         .to_sql_inline(cx.db().dialect())
         .unwrap();
     // Rails writes the `writer_type` test before the key; the relation filter is written after
@@ -146,7 +146,7 @@ async fn associations__inner_join_association__test_join_association_conditions_
     check(
         "L121",
         &Author::query()
-            .join(Author::welcome_posts_with_one_comment)
+            .joins(Author::welcome_posts_with_one_comment)
             .count(&tx)
             .await
             .unwrap(),
@@ -154,7 +154,7 @@ async fn associations__inner_join_association__test_join_association_conditions_
     check(
         "L122",
         &Author::query()
-            .join(Author::welcome_posts_with_comments)
+            .joins(Author::welcome_posts_with_comments)
             .count(&tx)
             .await
             .unwrap(),
@@ -195,11 +195,11 @@ async fn associations__inner_join_association__test_join_with_reserved_word() {
 async fn associations__inner_join_association__test_count_honors_implicit_inner_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order_by(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
     for author in &authors {
         author.related(Author::posts).count(&tx).await.unwrap();
     }
-    let (count, sql) = capture(Author::query().join(Author::posts).count(&tx)).await;
+    let (count, sql) = capture(Author::query().joins(Author::posts).count(&tx)).await;
     check("L161", &count.unwrap());
     check_sql_tail("L161", &sql);
 }
@@ -209,13 +209,13 @@ async fn associations__inner_join_association__test_count_honors_implicit_inner_
 async fn associations__inner_join_association__test_calculate_honors_implicit_inner_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order_by(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
     for author in &authors {
         author.related(Author::posts).count(&tx).await.unwrap();
     }
     let (count, sql) = capture(
         Author::query()
-            .join(Author::posts)
+            .joins(Author::posts)
             .select(count_of(Author::id))
             .one(&tx),
     )
@@ -231,14 +231,14 @@ async fn associations__inner_join_association__test_calculate_honors_implicit_in
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().order_by(Author::id).all(&tx).await.unwrap();
+    let authors = Author::query().order(Author::id).all(&tx).await.unwrap();
     for author in &authors {
         author.related(Author::posts).all(&tx).await.unwrap();
     }
     // Rails' `LIKE 'Welcome%'` is raw SQL; the typed prefix test is another text, so only the
     // value is compared.
     let count = Author::query()
-        .join(Author::posts)
+        .joins(Author::posts)
         .filter(Post::title.starts_with("Welcome"))
         .select(count_distinct(Author::id))
         .one(&tx)
@@ -254,7 +254,7 @@ async fn associations__inner_join_association__test_find_with_sti_join() {
     let tx = cx.tx().await;
     let scope = || {
         StiPost::query()
-            .join(StiPost::special_comments)
+            .joins(StiPost::special_comments)
             .filter(StiPost::id.eq(Id::<StiPost>::new(4)))
     };
     macro_rules! row {
@@ -284,7 +284,7 @@ async fn associations__inner_join_association__test_find_with_conditions_on_refl
     // Rails' `(comments.id < 0)` is raw SQL after the key; the typed filter is bound, so only the
     // value is compared.
     let found = Post::query()
-        .join(Post::nonexistent_comments)
+        .joins(Post::nonexistent_comments)
         .filter(Post::id.eq(Id::<Post>::new(1)))
         .exists(&tx)
         .await;
@@ -304,7 +304,7 @@ async fn associations__inner_join_association__test_find_with_conditions_on_thro
     check("L190/1:refute", &!has_tags);
     // Rails writes the relation's `name = 'Misc'` before the key in the `ON`; the order differs.
     let found = TaggedPost::query()
-        .join(TaggedPost::misc_tags)
+        .joins(TaggedPost::misc_tags)
         .filter(TaggedPost::id.eq(Id::<TaggedPost>::new(1)))
         .exists(&tx)
         .await;
@@ -318,15 +318,15 @@ async fn associations__inner_join_association__test_joins_a_belongs_to_associati
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first_post_comments = ShComment::query()
-        .join(ShComment::blog_post)
+        .joins(ShComment::blog_post)
         .filter(ShBlogPost::title.eq("My first post in my Blog1!"))
-        .order_by(ShComment::id)
+        .order(ShComment::id)
         .all(&tx)
         .await
         .unwrap();
     // `comments` is the fixture accessor with no names: every `Comment` fixture.
     let comments = SComment::query()
-        .order_by(SComment::id)
+        .order(SComment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -341,9 +341,9 @@ async fn associations__inner_join_association__test_joins_a_has_many_association
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let blog_posts = ShBlogPost::query()
-        .join(ShBlogPost::comments)
+        .joins(ShBlogPost::comments)
         .filter(ShComment::body.eq("Your first blog post is great!"))
-        .order_by(ShBlogPost::id)
+        .order(ShBlogPost::id)
         .all(&tx)
         .await
         .unwrap();
@@ -359,8 +359,8 @@ async fn associations__inner_join_association__test_inner_joins_includes_all_nes
     let tx = cx.tx().await;
     let (rows, sql) = capture(
         Friendship::query()
-            .join(Friendship::friend_favorite_reference_job)
-            .join(Friendship::follower_favorite_reference_job)
+            .joins(Friendship::friend_favorite_reference_job)
+            .joins(Friendship::follower_favorite_reference_job)
             .all(&tx),
     )
     .await;
@@ -407,7 +407,7 @@ async fn associations__inner_join_association__test_deduplicate_joins() {
     let tx = cx.tx().await;
     let q = Author::query()
         .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
-        .join(Author::author_address)
+        .joins(Author::author_address)
         .filter(Post::type_.eq("SpecialPost"));
     let (rows, sql) = capture(async {
         Author::find(Id::<Author>::new(1), &tx).await.unwrap();
@@ -484,7 +484,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
     let tx = cx.tx().await;
     let q = Person::query()
         .join_alias::<AgentsPeople2, _, _>(Person::agents)
-        .join_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
+        .joins_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
     let (rows, sql) = capture(async {
         Person::find(Id::<Person>::new(3), &tx).await.unwrap();
         q.all(&tx).await
@@ -498,7 +498,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
 // A row is `Readonly<T>` only when the query says `readonly`; a join does not make it so.
 
 async fn joined_authors(db: &impl Executor) -> Vec<Author> {
-    Author::query().join(Author::posts).all(db).await.unwrap()
+    Author::query().joins(Author::posts).all(db).await.unwrap()
 }
 
 #[tokio::test]

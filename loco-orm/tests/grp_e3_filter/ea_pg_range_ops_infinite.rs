@@ -66,7 +66,7 @@ async fn infinite_range_operators() {
     let point = |n: i64| PgRange::new(Included(d(n)), Included(d(n)));
 
     // A point asked as the closed range [n,n]; the unbounded top holds any size.
-    let has = |n| Band::filter(Band::reading.contains(point(n))).order_by(Band::id);
+    let has = |n| Band::filter(Band::reading.contains(point(n))).order(Band::id);
     assert_eq!(names(has(5).all(&db).await.unwrap()), ["low"]);
     assert_eq!(names(has(12).all(&db).await.unwrap()), Vec::<String>::new());
     assert_eq!(names(has(1_000_000_000).all(&db).await.unwrap()), ["high"]);
@@ -102,7 +102,7 @@ async fn infinite_range_operators() {
     );
     let lows: Vec<(String, Option<i32>)> = Band::query()
         .select((Band::name, Band::plain.lower_bound()))
-        .order_by(Band::id)
+        .order(Band::id)
         .all(&db)
         .await
         .unwrap();

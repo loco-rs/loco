@@ -425,7 +425,7 @@ impl Callbacks for PostWithAfterCreate {
         if op == Op::Create {
             let first = self
                 .related(PostWithAfterCreate::comments)
-                .order_by(AuComment::id)
+                .order(AuComment::id)
                 .first(db)
                 .await?;
             if let Some(comment) = first {
@@ -1016,7 +1016,7 @@ crate::ser_model!(AuProfessor);
 
 /// `Firm` for the raising-client rows: `has_many :clients_of_firm, foreign_key: "client_of"`.
 #[model(table = "companies")]
-#[has_many(clients_of_firm: AuRaiseClient, foreign_key = client_of, scope = |q| q.filter(AuRaiseClient::type_.eq("Client")).order_by(AuRaiseClient::id))]
+#[has_many(clients_of_firm: AuRaiseClient, foreign_key = client_of, scope = |q| q.filter(AuRaiseClient::type_.eq("Client")).order(AuRaiseClient::id))]
 pub struct AuRaiseFirm {
     pub id: Id<AuRaiseFirm>,
     #[column(name = "type")]

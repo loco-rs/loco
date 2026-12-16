@@ -307,7 +307,7 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
         let lock = || {
             Task::query()
                 .filter(Task::id.eq(Id::new(1)))
-                .for_update()
+                .lock()
                 .all(&cache)
         };
         let first = lock().await.map(|rows| rows.len());
@@ -526,7 +526,7 @@ async fn query_cache__test_insert_all() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_many([Task::new().starting(now)])
+        Task::insert_all([Task::new().starting(now)])
             .on_conflict_ignore()
             .run(&cache),
     )
@@ -534,7 +534,7 @@ async fn query_cache__test_insert_all() {
     check("L1048", &one);
     let many = clears_during(
         &cache,
-        Task::insert_many([Task::new().starting(now)])
+        Task::insert_all([Task::new().starting(now)])
             .on_conflict_ignore()
             .run(&cache),
     )
@@ -550,13 +550,13 @@ async fn query_cache__test_insert_all_bang() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_many([Task::new().starting(now)]).run(&cache),
+        Task::insert_all([Task::new().starting(now)]).run(&cache),
     )
     .await;
     check("L1060", &one);
     let many = clears_during(
         &cache,
-        Task::insert_many([Task::new().starting(now)]).run(&cache),
+        Task::insert_all([Task::new().starting(now)]).run(&cache),
     )
     .await;
     check("L1064", &many);
@@ -579,7 +579,7 @@ async fn query_cache__test_upsert_all() {
     check("L1074", &one);
     let many = clears_during(
         &cache,
-        Task::upsert_many([Task::new().starting(now)])
+        Task::upsert_all([Task::new().starting(now)])
             .on_conflict(Task::id)
             .update_all_columns()
             .run(&cache),

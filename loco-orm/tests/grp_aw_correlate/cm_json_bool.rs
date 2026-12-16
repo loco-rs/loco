@@ -28,7 +28,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         Flag::new().label(label).doc(Json(doc)).create(db).await?;
     }
     let on = Flag::filter(Flag::doc.bool_at(&["on"]).eq(true))
-        .order_by(Flag::id)
+        .order(Flag::id)
         .all(db)
         .await?;
     assert_eq!(

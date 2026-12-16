@@ -61,9 +61,9 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // Columns of both tables, in the order written; the type is a tuple of the column types.
     let rows: Vec<(String, String, i32)> = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(Post::votes.ge(15))
-        .order_by(Post::id)
+        .order(Post::id)
         .select((User::email, Post::title, Post::votes))
         .all(db)
         .await?;
@@ -77,9 +77,9 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // A condition on the joined table, one column back.
     let titles: Vec<String> = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(User::email.eq("alice@x.test"))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await?;
@@ -87,8 +87,8 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // A left join: the other side's columns are `Option`, and a user without posts has `None`.
     let rows: Vec<(String, Option<String>)> = User::query()
-        .left_join(User::posts)
-        .order_by((User::id, Post::id))
+        .left_joins(User::posts)
+        .order((User::id, Post::id))
         .select((User::email, Post::title))
         .all(db)
         .await?;
@@ -98,10 +98,10 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // Grouped over the join: a typed aggregate next to a joined column.
     let totals: Vec<(String, i64)> = User::query()
-        .join(User::posts)
-        .group_by(User::email)
+        .joins(User::posts)
+        .group(User::email)
         .select((User::email, count_of(Post::id)))
-        .order_by(User::email)
+        .order(User::email)
         .all(db)
         .await?;
     assert_eq!(

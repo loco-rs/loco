@@ -370,7 +370,7 @@ async fn en12(db: &Db) -> Value {
 
 /// EN13: the people as the application sees them.
 async fn en13(db: &Db) -> Value {
-    let all = Person::query().order_by(Person::id).all(db).await.unwrap();
+    let all = Person::query().order(Person::id).all(db).await.unwrap();
     json!(all.iter().map(view).collect::<Vec<_>>())
 }
 

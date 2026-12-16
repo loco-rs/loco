@@ -35,14 +35,14 @@ const POSTGRES_DDL: [&str; 2] = [
 /// is under their reorder point (an `i32`).
 async fn guide_promotion(db: &Db) -> Result<(Vec<String>, Vec<String>)> {
     let worth = Item::filter((Item::unit_cost * Item::on_hand).gt(Decimal::from(30)))
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::kind)
         .all(db)
         .await?;
     let low = Item::query()
-        .group_by(Item::kind)
+        .group(Item::kind)
         .having(sum(Item::on_hand).lt(max(Item::reorder_point)))
-        .order_by(Item::kind)
+        .order(Item::kind)
         .select(Item::kind)
         .all(db)
         .await?;
@@ -71,13 +71,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                                 // Both widths, both directions, column and expression.
     let wider = Item::filter(Item::on_hand.lt(Item::big))
         .select(Item::kind)
-        .order_by(Item::id)
+        .order(Item::id)
         .all(db)
         .await?;
     assert_eq!(wider, vec!["a", "c"]);
     let narrower = Item::filter(Item::big.gt(Item::on_hand))
         .select(Item::kind)
-        .order_by(Item::id)
+        .order(Item::id)
         .all(db)
         .await?;
     assert_eq!(narrower, vec!["a", "c"]);

@@ -84,7 +84,7 @@ async fn t03(db: &Db) -> Value {
         Attr<CsvAttr>,
         Option<Attr<IntegerAttr<f64>>>,
     )> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(3)
         .select((Item::price, Item::tags, Item::weight))
         .all(db)
@@ -117,7 +117,7 @@ async fn t04(db: &Db) -> Value {
 }
 
 async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
-    q.order_by(Item::id)
+    q.order(Item::id)
         .ids(db)
         .await
         .unwrap()
@@ -239,21 +239,21 @@ async fn t12(db: &Db) -> Value {
 async fn t13(db: &Db) -> Value {
     let doubled = || as_db::<CentsAttr, _>(Item::price) * 2;
     let cents: Vec<Attr<CentsAttr>> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(2)
         .select(typed_as::<CentsAttr, _>(doubled()))
         .all(db)
         .await
         .unwrap();
     let as_text: Vec<String> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(2)
         .select(cast::<String, _>(doubled()))
         .all(db)
         .await
         .unwrap();
     let untyped: Vec<i64> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(2)
         .select(doubled())
         .all(db)
@@ -269,7 +269,7 @@ async fn t13(db: &Db) -> Value {
 /// T14 a select alias typed by an attribute of its name.
 async fn t14(db: &Db) -> Value {
     let (price, note): (Attr<CentsAttr>, String) = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select((
             typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2),
             cast::<String, _>(as_db::<CentsAttr, _>(Item::price)),

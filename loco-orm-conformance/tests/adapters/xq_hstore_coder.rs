@@ -62,7 +62,7 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
         .create(cx.db())
         .await
         .unwrap();
-    let record = HstoreWithSerialize::query().one(cx.db()).await.unwrap();
+    let record = HstoreWithSerialize::query().sole(cx.db()).await.unwrap();
     // `assert_instance_of TagCollection, record.tags`: the coder's type is what the column reads.
     let read: Option<&TagCollection> = record.tags.as_ref().map(|t| &t.0);
     // Not just any value: the stored hstore went through the coder into its own type, with its content.

@@ -14,7 +14,7 @@ pub struct PostWithDefaultScope {
 crate::ser_model!(PostWithDefaultScope);
 
 fn by_title(q: Query<PostWithDefaultScope>) -> Query<PostWithDefaultScope> {
-    q.order_by(PostWithDefaultScope::title)
+    q.order(PostWithDefaultScope::title)
 }
 
 /// `SpecialPostWithDefaultScope`: `default_scope { where(id: [1, 5, 6]) }` (`post.rb:310`).
@@ -236,7 +236,7 @@ crate::ser_model!(Project);
 
 /// `Developer` with the associations `strict_loading_test.rb` loads: `mentor`, `ship`,
 /// `audit_logs` and `projects`. Rails' `strict_loading: true` association option has no
-/// counterpart: an association that was not asked for with `with` has no accessor.
+/// counterpart: an association that was not asked for with `includes` has no accessor.
 #[model(table = "developers")]
 #[belongs_to(mentor: Mentor)]
 #[has_one(ship: Ship, foreign_key = developer_id)]

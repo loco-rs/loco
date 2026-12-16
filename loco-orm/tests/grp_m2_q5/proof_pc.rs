@@ -96,7 +96,7 @@ fn describe(record: &SubjectRecord) -> String {
 async fn the_field_is_a_closed_enum() -> Result<()> {
     let (db, article, photo) = setup().await?;
 
-    let notes = Note::query().order_by(Note::id).all(&db).await?;
+    let notes = Note::query().order(Note::id).all(&db).await?;
     assert_eq!(notes[0].subject, Subject::Article(article.id));
     assert_eq!(notes[1].subject, Subject::Photo(photo.id));
     let kinds: Vec<&str> = notes
@@ -115,8 +115,8 @@ async fn preload_yields_the_record_enum() -> Result<()> {
     let (db, _article, _photo) = setup().await?;
 
     let notes = Note::query()
-        .with(Note::subject)
-        .order_by(Note::id)
+        .includes(Note::subject)
+        .order(Note::id)
         .all(&db)
         .await?;
     let described: Vec<String> = notes.iter().map(|n| describe(n.subject())).collect();
@@ -127,9 +127,9 @@ async fn preload_yields_the_record_enum() -> Result<()> {
 
     // Together with an ordinary relation on the same query.
     let notes = Note::query()
-        .with(Note::author)
-        .with(Note::subject)
-        .order_by(Note::id.desc())
+        .includes(Note::author)
+        .includes(Note::subject)
+        .order(Note::id.desc())
         .limit(1)
         .all(&db)
         .await?;
@@ -143,7 +143,7 @@ async fn preload_nested_under_a_relation() -> Result<()> {
     let (db, _article, _photo) = setup().await?;
 
     let authors = Author::query()
-        .with(Author::notes.with(Note::subject).order_by(Note::id))
+        .includes(Author::notes.includes(Note::subject).order(Note::id))
         .all(&db)
         .await?;
     let described: Vec<String> = authors[0]
@@ -214,7 +214,7 @@ async fn a_dangling_reference_is_reported() -> Result<()> {
     .await?;
     // The field still decodes; only the preload needs the record.
     assert_eq!(Note::count(&db).await?, 4);
-    let outcome = Note::query().with(Note::subject).all(&db).await;
+    let outcome = Note::query().includes(Note::subject).all(&db).await;
     assert!(
         matches!(outcome, Err(Error::NotFound { model: "Photo", .. })),
         "got {outcome:?}"

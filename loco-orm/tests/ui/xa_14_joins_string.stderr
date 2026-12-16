@@ -1,8 +1,8 @@
 error[E0277]: `&str` is not a relation
  --> tests/ui/xa_14_joins_string.rs:6:27
   |
-6 |     let _ = Post::query().join("users");
-  |                           ^^^^ not a relation constant
+6 |     let _ = Post::query().joins("users");
+  |                           ^^^^^ not a relation constant
   |
   = help: the trait `Relation` is not implemented for `&str`
   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
