@@ -111,6 +111,27 @@ impl Post {
 `Post::find(id, db)` is the by-key finder and is already a `NotFound` (404) on a
 miss; append `.required()` to an `Option` finder for the same.
 
+**Named query conditions → scopes** (Rails `scope :published, -> { .. }`). Mark
+the functions `#[scope]` in a `#[scopes]` block and they chain:
+
+```rust
+#[scopes(crate = loco_rs::orm)]
+impl Post {
+    #[scope]
+    pub fn visible(q: Query<Post>) -> Query<Post> {
+        q.filter(Post::published.eq(true))
+    }
+    #[scope]
+    pub fn newest(q: Query<Post>) -> Query<Post> {
+        q.order(Post::created_at.desc())
+    }
+}
+// Post::visible().newest().limit(5).all(&ctx.db).await?
+```
+
+A scope cannot reuse a column's name (`Post::published` is the column). Outside
+the model's module, `use crate::models::post::PostScopes;` to chain.
+
 **State transitions consume `self`** and return the persisted record. A record
 is a value: `change()` says what changes, `update` writes it.
 
