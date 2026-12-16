@@ -182,7 +182,11 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = if ast.strict_violation.is_none() {
+        crate::render::select_shaped(&mut ast, db.dialect())?
+    } else {
+        crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?
+    };
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
