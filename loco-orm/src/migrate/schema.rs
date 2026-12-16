@@ -391,9 +391,6 @@ column_types! {
     integer => ColType::Integer;
     /// `bigint` (`i64`).
     bigint => ColType::BigInt;
-    /// `bigint`, the older spelling kept for generated code.
-    #[doc(hidden)]
-    big_integer => ColType::BigInt;
     /// `real` (`f32`).
     float => ColType::Float;
     /// `real` (`f32`), the name PostgreSQL gives the same type.

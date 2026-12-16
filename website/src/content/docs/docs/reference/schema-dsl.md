@@ -185,4 +185,4 @@ cargo loco g scaffold posts title:string! user:references --without-tz
 
 ## Related: generator field-type mapping
 
-The `cargo loco g model|migration|scaffold` field shorthand (e.g. `title:string!`, `count:int^`, `user:references`) maps onto the column methods above via `loco-gen/src/column.rs` (`parse_column` and `Column::orm_call`). The `int`, `big_int`, `unsigned` and `big_unsigned` shorthands all produce `big_integer` columns (`i64` in the model), consistent with the 64-bit `t.id()` default; `references` produces `t.references(..)` and an `Id<Target>` field. See the [generators reference](/docs/reference/generators) for the full table.
+The `cargo loco g model|migration|scaffold` field shorthand (e.g. `title:string!`, `count:int^`, `user:references`) maps onto the column methods above via `loco-gen/src/column.rs` (`parse_column` and `Column::orm_call`). The `int`, `big_int`, `unsigned` and `big_unsigned` shorthands all produce `bigint` columns (`i64` in the model), consistent with the 64-bit `t.id()` default; `references` produces `t.references(..)` and an `Id<Target>` field. See the [generators reference](/docs/reference/generators) for the full table.
