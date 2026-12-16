@@ -566,6 +566,9 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
+                if let Some(changed) = pool.try_execute(&statement) {
+                    return Ok(changed);
+                }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::execute(&mut *conn, statement).await
             }

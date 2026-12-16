@@ -308,10 +308,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         pool.start_reaper(every);
     }
     // The first checkout above created the file: read connections can open it now.
-    let readers = ReadPool::for_config(config, &db_path);
+    let readers = ReadPool::for_config(config, &db_path, false);
+    let writers = ReadPool::for_config(config, &db_path, true);
     Ok(Handle {
         slots: pool,
         readers,
+        writers,
     })
 }
 
@@ -1259,6 +1261,7 @@ pub(crate) struct ReadPool {
     path: std::path::PathBuf,
     pragmas: Vec<(String, String)>,
     strict: bool,
+    writable: bool,
     busy_ms: u32,
     cap: usize,
     idle: std::sync::Mutex<Vec<ReadConn>>,
@@ -1295,8 +1298,13 @@ const WRITE_PRAGMAS: &[&str] = &[
 
 impl ReadPool {
     /// `None` when direct reads do not apply to this configuration (the sqlx path stays whole).
-    fn for_config(config: &PoolConfig, path: &std::path::Path) -> Option<Arc<Self>> {
-        if std::env::var_os("LOCO_ORM_DIRECT_READS").is_some_and(|v| v == "0") {
+    fn for_config(config: &PoolConfig, path: &std::path::Path, writable: bool) -> Option<Arc<Self>> {
+        let switch = if writable {
+            "LOCO_ORM_DIRECT_WRITES"
+        } else {
+            "LOCO_ORM_DIRECT_READS"
+        };
+        if std::env::var_os(switch).is_some_and(|v| v == "0") {
             return None;
         }
         if super::is_in_memory(&config.url)
@@ -1321,8 +1329,28 @@ impl ReadPool {
             ("mmap_size".to_owned(), "134217728".to_owned()),
             ("cache_size".to_owned(), "2000".to_owned()),
         ];
+        if writable {
+            // A write is synced by the thread that issues it: only a sync that is cheap in WAL.
+            let sync = config.synchronous.unwrap_or(Synchronous::Normal);
+            if !matches!(sync, Synchronous::Normal | Synchronous::Off) {
+                return None;
+            }
+            pragmas.push(("synchronous".to_owned(), sync.as_str().to_owned()));
+            pragmas.push(("journal_size_limit".to_owned(), "67108864".to_owned()));
+        }
         for (name, value) in &config.pragmas {
             let lower = name.to_ascii_lowercase();
+            if writable && matches!(lower.as_str(), "synchronous" | "locking_mode" | "fullfsync") {
+                // Settings that change what a commit costs or holds: sqlx keeps the write.
+                return None;
+            }
+            if writable && WRITE_PRAGMAS.contains(&lower.as_str()) {
+                // Database-wide, or sqlx's own to set: only these are repeated here.
+                if matches!(lower.as_str(), "journal_size_limit" | "wal_autocheckpoint" | "secure_delete") {
+                    pragmas.push((lower, value.clone()));
+                }
+                continue;
+            }
             if READ_PRAGMAS.contains(&lower.as_str()) {
                 pragmas.push((lower, value.clone()));
             } else if !WRITE_PRAGMAS.contains(&lower.as_str()) {
@@ -1334,10 +1362,16 @@ impl ReadPool {
             path: path.to_owned(),
             pragmas,
             strict: config.strict_strings,
+            writable,
             // WAL readers are rarely refused; when one is, sqlx (with the configured
-            // `lock_timeout`) takes the statement instead of this thread waiting.
-            busy_ms: 10,
-            cap: (config.max_connections as usize).clamp(1, 8),
+            // `lock_timeout`) takes the statement instead of this thread waiting. A writer
+            // never waits: a held write lock sends the statement to sqlx at once.
+            busy_ms: if writable { 0 } else { 10 },
+            cap: if writable {
+                2
+            } else {
+                (config.max_connections as usize).clamp(1, 8)
+            },
             idle: std::sync::Mutex::new(Vec::new()),
             opened: std::sync::atomic::AtomicUsize::new(0),
             broken: std::sync::atomic::AtomicBool::new(false),
@@ -1361,7 +1395,12 @@ impl ReadPool {
             .iter()
             .map(|(n, v)| (n.as_str(), v.as_str()))
             .collect();
-        let opened = ReadConn::open(&self.path, self.busy_ms, &pragmas).and_then(|mut c| {
+        let open = if self.writable {
+            ReadConn::open_rw
+        } else {
+            ReadConn::open
+        };
+        let opened = open(&self.path, self.busy_ms, &pragmas).and_then(|mut c| {
             if self.strict {
                 c.set_strict_strings(true)?;
             }
@@ -1398,12 +1437,8 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
             Bind::F64(v) => DirectParam::Real(*v),
             Bind::Text(v) => DirectParam::Text(Cow::Borrowed(v.as_str())),
             Bind::Bytes(v) => DirectParam::Blob(v.as_slice()),
-            Bind::Timestamp(v) => DirectParam::Text(Cow::Owned(
-                v.naive_utc().format(TIMESTAMP_FORMAT).to_string(),
-            )),
-            Bind::NaiveDateTime(v) => {
-                DirectParam::Text(Cow::Owned(v.format(TIMESTAMP_FORMAT).to_string()))
-            }
+            Bind::Timestamp(v) => DirectParam::Text(Cow::Owned(format_naive(&v.naive_utc()))),
+            Bind::NaiveDateTime(v) => DirectParam::Text(Cow::Owned(format_naive(v))),
             Bind::Date(v) => DirectParam::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
             Bind::Time(v) => DirectParam::Text(Cow::Owned(if v.nanosecond() / 1000 > 0 {
                 format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
@@ -1451,11 +1486,23 @@ fn reads_connection_state(sql: &str) -> bool {
         })
 }
 
+/// Set once a read asks for state of the writing connection (`last_insert_rowid()`).
+static CONNECTION_STATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A plain INSERT / UPDATE / DELETE (not DDL, PRAGMA, ATTACH, transaction control).
+fn is_plain_write(sql: &str) -> bool {
+    let head = sql.trim_start().as_bytes();
+    ["insert", "update", "delete", "replace"]
+        .iter()
+        .any(|k| head.len() > k.len() && head[..k.len()].eq_ignore_ascii_case(k.as_bytes()))
+}
+
 /// The pool: sqlx-style slots for everything, plus read connections for multi-row reads.
 #[derive(Clone)]
 pub(crate) struct Handle {
     pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
     readers: Option<Arc<ReadPool>>,
+    writers: Option<Arc<ReadPool>>,
 }
 
 impl std::ops::Deref for Handle {
@@ -1466,6 +1513,41 @@ impl std::ops::Deref for Handle {
 }
 
 impl Handle {
+    /// Run an autocommit write on a write connection of our own: `None` means "use sqlx" (not
+    /// eligible, busy, or any error: sqlx reruns the statement and reports the error; a failed
+    /// statement changed nothing).
+    pub(crate) fn try_execute(&self, statement: &Statement) -> Option<u64> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let writers = self.writers.as_ref()?;
+        if !is_plain_write(statement.sql.as_str()) {
+            return None;
+        }
+        note_session_state(statement.sql.as_str());
+        if SESSION_STATE.load(Relaxed) || CONNECTION_STATE.load(Relaxed) {
+            return None;
+        }
+        let g = self.slots.gauge();
+        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
+        {
+            return None;
+        }
+        let owned = direct_params(&statement.binds)?;
+        let params: Vec<Param<'_>> = owned
+            .iter()
+            .map(|p| match p {
+                DirectParam::Null => Param::Null,
+                DirectParam::Int(v) => Param::Int(*v),
+                DirectParam::Real(v) => Param::Real(*v),
+                DirectParam::Text(t) => Param::Text(t),
+                DirectParam::Blob(b) => Param::Blob(b),
+            })
+            .collect();
+        let mut conn = writers.take()?;
+        let done = conn.execute(statement.sql.as_str(), &params);
+        writers.give_back(conn);
+        done.ok()
+    }
+
     /// Run a read on a read connection of the pool: `None` means "use sqlx" (not eligible, no
     /// connection free, or any error: sqlx then reruns the statement and reports the error).
     pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
@@ -1473,7 +1555,13 @@ impl Handle {
         if SESSION_STATE.load(std::sync::atomic::Ordering::Relaxed) {
             return None;
         }
-        if !super::is_read(&statement.sql) || reads_connection_state(&statement.sql) {
+        if !super::is_read(&statement.sql) {
+            return None;
+        }
+        if reads_connection_state(&statement.sql) {
+            // `last_insert_rowid()` and friends read the connection that wrote: from here on the
+            // writes stay on sqlx's connections too.
+            CONNECTION_STATE.store(true, std::sync::atomic::Ordering::Relaxed);
             return None;
         }
         // Reads ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
