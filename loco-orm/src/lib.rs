@@ -392,11 +392,11 @@ pub mod __private {
         retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_async_ensuring,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
-        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection,
-        Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany,
-        IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow, NewValues,
-        OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through, ThroughJoin,
-        ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
+        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeSet, Changes,
+        Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
+        InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,
+        NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
+        ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
