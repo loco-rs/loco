@@ -122,7 +122,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
-pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
+pub use model::{bind_is_blank, secure_token, ByKey, __new_from_values, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
