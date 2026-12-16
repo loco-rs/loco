@@ -1,33 +1,37 @@
 # F1 open rows
 
-Source: the cold unit verify of `claude/orm-unit-verify` (split conformance layout) on rustc 1.98.1,
-scored by kpi.py 130d79fd9 (KPI 2: in-scope `port` and `compile-fail` rows, arel excluded).
+Source: the unit verify of `claude/orm-unit-verify` at e72fa004 (`verify.sh unit --through V4`, split
+conformance layout, rustc 1.98.1, local PostgreSQL 16.16), scored by kpi.py 13ea8077 (KPI 2: in-scope `port`
+and `compile-fail` rows, arel excluded; `rails-skipped` unscored per D3814).
 Each row has exactly one group, and the rules below assign it mechanically.
 
 | Dialect | KPI 2 | Non-passes |
 |---|---|---|
-| sqlite | 7765/7883 (98.5%) | 118 |
-| postgres | pending: the verify stops at V0 `layers` (query.rs:2778, from 29834b52) | pending |
+| sqlite | 7773/7867 (98.8%) | 94 |
+| postgres | 8503/8604 (98.8%) | 101 |
 
-F1 is the lower of the two, so it is open until the postgres run completes.
+F1 is the lower of the two: 98.8%.
 
-## sqlite: 118 non-passes by root cause
+## sqlite: 94 non-passes by root cause
 
 | Group | Rule | Rows | Suggested owner |
 |---|---|---|---|
-| A. ui diagnostics drift | the row's ui probe (`tests/ui/<id>.rs` or `<area>_<id>.rs`) is one of the 121 trybuild mismatches | 101 | GEN (already fixing) |
-| B. Rails skips the test on sqlite | both sqlite runs report `skipped`, and the oracle line has `rails_skipped: true` | 16 | VERIFY/kpi.py: a named `rails-skipped` cause, which needs a coordinator decision |
+| A. ui diagnostics drift | the row's ui probe (`tests/ui/<id>.rs` or `<area>_<id>.rs`) is one of the 113 trybuild mismatches | 93 | GEN (already fixing) |
 | C. order-dependent value | fails only in one ordering run (oracle value mismatch) | 1 | CORE (finder) |
+
+The former group B (16 rows Rails itself skips on sqlite) is no longer scored: D3814 `rails-skipped`.
+Since the first cold run, 12 compile-fail rows left group A and 4 new compile-fail rows joined it
+(`base__test_touch_should_raise_error_on_a_new_object`, `persistence__test_update_parameters`,
+`readonly__test_cant_touch_readonly_record`, `readonly__test_cant_update_columns_readonly_record`).
 
 ### A. ui diagnostics drift (GEN)
 
-All 121 ui probes mismatch against their `.stderr` for one cause: CORE 0ce2fb49 renders columns as
+All 113 ui probes mismatch against their `.stderr` for one cause: CORE 0ce2fb49 renders columns as
 `loco_orm::col::Col<Model, __names::x, ..>`, writes "cannot create the record" and `NewX::<__State>`, while the
-snapshots follow SPEC §15. Of the probes, 108 differ only in wording. In the other 13, a cascade E0425 also
-disappears. None compiled. Of the 121 probes, 102 map to the rows below (one row has two probes); the other 19
-are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 persistence `def`.
+snapshots follow SPEC §15. None compiled. The per-area lists below are the sqlite rows; in the first cold run
+(121 mismatches) 108 probes differed only in wording and 13 also lost a cascade E0425.
 
-<details><summary>querying: 35</summary>
+<details><summary>querying: 25</summary>
 
 - `finder__test_exists_passing_active_record_object_is_not_permitted` (compile-fail) — probe `relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs`
 - `finder__test_find_on_hash_conditions_with_numeric_range_for_string` (compile-fail) — probe `relation_finder__test_find_on_hash_conditions_with_numeric_range_for_string.rs`
@@ -47,19 +51,9 @@ are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 pers
 - `relation__where__test_where_with_integer_for_binary_column` (compile-fail) — probe `relation_relation__where__test_where_with_integer_for_binary_column.rs`
 - `relation__where__test_where_with_integer_for_string_column` (compile-fail) — probe `relation_relation__where__test_where_with_integer_for_string_column.rs`
 - `relation__where__test_where_with_rational_for_string_column` (compile-fail) — probe `relation_relation__where__test_where_with_rational_for_string_column.rs`
-- `relations__test_method_with_blank_value` (compile-fail) — probe `relations__test_method_with_blank_value.rs`
-- `relations__test_raising_exception_on_invalid_hash_params` (compile-fail) — probe `relation_relations__test_raising_exception_on_invalid_hash_params.rs`
-- `sanitize__test_disallow_raw_sql_with_unknown_attribute_string` (compile-fail) — probe `relation_sanitize__test_disallow_raw_sql_with_unknown_attribute_string.rs`
 - `scoping__default_scoping__test_unscope_errors_with_invalid_value` (compile-fail) — probe `querying_scoping__default_scoping__test_unscope_errors_with_invalid_value.rs`
 - `scoping__default_scoping__test_unscope_errors_with_non_symbol_or_hash_arguments` (compile-fail) — probe `querying_scoping__default_scoping__test_unscope_errors_with_non_symbol_or_hash_arguments.rs`
 - `scoping__default_scoping__test_unscope_errors_with_non_where_hash_keys` (compile-fail) — probe `querying_scoping__default_scoping__test_unscope_errors_with_non_where_hash_keys.rs`
-- `unsafe_raw_sql__test_order_allows_string_direction` (compile-fail) — probe `unsafe_raw_sql__test_order_allows_string_direction.rs`
-- `unsafe_raw_sql__test_order_allows_upcase_symbol_direction` (compile-fail) — probe `unsafe_raw_sql__test_order_allows_upcase_symbol_direction.rs`
-- `unsafe_raw_sql__test_order_disallows_dangerous_query_method` (compile-fail) — probe `relation_unsafe_raw_sql__test_order_disallows_dangerous_query_method.rs`
-- `unsafe_raw_sql__test_order_disallows_invalid_array_arguments` (compile-fail) — probe `relation_unsafe_raw_sql__test_order_disallows_invalid_array_arguments.rs`
-- `unsafe_raw_sql__test_order_disallows_invalid_bind_statement` (compile-fail) — probe `relation_unsafe_raw_sql__test_order_disallows_invalid_bind_statement.rs`
-- `unsafe_raw_sql__test_order_disallows_invalid_column_name` (compile-fail) — probe `relation_unsafe_raw_sql__test_order_disallows_invalid_column_name.rs`
-- `unsafe_raw_sql__test_order_disallows_invalid_direction` (compile-fail) — probe `relation_unsafe_raw_sql__test_order_disallows_invalid_direction.rs`
 - `unsafe_raw_sql__test_pluck_disallows_dangerous_query_method` (compile-fail) — probe `relation_unsafe_raw_sql__test_pluck_disallows_dangerous_query_method.rs`
 - `unsafe_raw_sql__test_pluck_disallows_invalid_column_name` (compile-fail) — probe `relation_unsafe_raw_sql__test_pluck_disallows_invalid_column_name.rs`
 - `unsafe_raw_sql__test_pluck_disallows_invalid_column_name_amongst_valid_names` (compile-fail) — probe `relation_unsafe_raw_sql__test_pluck_disallows_invalid_column_name_amongst_valid_names.rs`
@@ -98,14 +92,13 @@ are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 pers
 
 </details>
 
-<details><summary>attributes: 16</summary>
+<details><summary>attributes: 15</summary>
 
 - `attribute_methods__test_alias_attribute_with_a_manually_defined_method_raises_an_error` (compile-fail) — probe `attributes_attribute_methods__test_alias_attribute_with_a_manually_defined_method_raises_an_error.rs`
 - `attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error` (compile-fail) — probe `attributes_attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error.rs`
 - `attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror` (compile-fail) — probe `attributes_attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror.rs`
 - `attribute_methods__test_bulk_updates_respect_access_control` (compile-fail) — probe `attributes_attribute_methods__test_bulk_updates_respect_access_control.rs`
 - `attribute_methods__test_read_attribute_with_nil_should_not_asplode` (compile-fail) — probe `attributes_attribute_methods__test_read_attribute_with_nil_should_not_asplode.rs`
-- `attribute_methods__test_set_attributes_without_a_hash` (compile-fail) — probe `attributes_attribute_methods__test_set_attributes_without_a_hash.rs`
 - `attributes__test_attributes_do_not_require_a_type` (compile-fail) — probe `attributes__test_attributes_do_not_require_a_type.rs`
 - `enum__test_conflict_message_grammar` (compile-fail) — probe `attributes_enum__test_conflict_message_grammar.rs`
 - `enum__test_find_via_where_with_large_number` (compile-fail) — probe `attributes_enum__test_find_via_where_with_large_number.rs`
@@ -119,7 +112,7 @@ are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 pers
 
 </details>
 
-<details><summary>persistence: 12</summary>
+<details><summary>persistence: 11</summary>
 
 - `inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache` (compile-fail) — probe `persistence_inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache.rs`
 - `inheritance__test_new_with_unrelated_namespaced_type` (compile-fail) — probe `persistence_inheritance__test_new_with_unrelated_namespaced_type.rs`
@@ -128,7 +121,6 @@ are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 pers
 - `inheritance__test_where_create_bang_with_unrelated_type` (compile-fail) — probe `persistence_inheritance__test_where_create_bang_with_unrelated_type.rs`
 - `inheritance__test_where_create_with_unrelated_type` (compile-fail) — probe `persistence_inheritance__test_where_create_with_unrelated_type.rs`
 - `inheritance__test_where_new_with_unrelated_type` (compile-fail) — probe `persistence_inheritance__test_where_new_with_unrelated_type.rs`
-- `insert_all__test_insert_all_raises_on_unknown_attribute` (compile-fail) — probe `persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs`
 - `locking__test_lock_new_when_explicitly_passing_nil` (compile-fail) — probe `persistence_locking__test_lock_new_when_explicitly_passing_nil.rs`
 - `persistence__test_create_columns_not_equal_attributes` (compile-fail) — probe `persistence__test_create_columns_not_equal_attributes.rs`, `persistence_persistence__test_create_columns_not_equal_attributes.rs`
 - `persistence__test_reset_column_information_resets_children` (compile-fail) — probe `persistence__test_reset_column_information_resets_children.rs`
@@ -163,33 +155,48 @@ are on rows KPI 2 does not score: 15 arel `it`, 3 postgres adapter `def`, 1 pers
 
 </details>
 
-### B. Rails skips the test on sqlite
+<details><summary>new since the first cold run: 4</summary>
 
-Rails' own suite skips these on sqlite (remote disconnection, prepared statements, pg-only column types),
-so the port can only report a skip. kpi.py counts a skip as a non-pass. Adding a mechanical `rails-skipped`
-cause would lift sqlite to 7765/7867 (98.7%).
+- `base__test_touch_should_raise_error_on_a_new_object` (compile-fail) — probe `misc_base__test_touch_should_raise_error_on_a_new_object.rs`
+- `persistence__test_update_parameters` (compile-fail) — probe `persistence__test_update_parameters.rs`
+- `readonly__test_cant_touch_readonly_record` (compile-fail) — probe `readonly__test_cant_touch_readonly_record.rs`
+- `readonly__test_cant_update_columns_readonly_record` (compile-fail) — probe `readonly__test_cant_update_columns_readonly_record.rs`
 
-- `adapter__test_active_detects_remote_disconnection` — adapter_test.rb:634
-- `adapter__test_active_transaction_is_restored_after_remote_disconnection` — adapter_test.rb:820
-- `adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconnection` — adapter_test.rb:843
-- `adapter__test_querying_a_clean_long_failed_connection_restores_and_succeeds` — adapter_test.rb:651
-- `adapter__test_querying_a_clean_recently_used_but_now_failed_connection_skips_verification` — adapter_test.rb:670
-- `adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_prevent_reconnecting` — adapter_test.rb:703
-- `adapter__test_reconnect_restores_after_remote_disconnection` — adapter_test.rb:645
-- `adapter__test_reset_empty_table_with_custom_pk` — adapter_test.rb:525
-- `adapter__test_reset_table_with_non_integer_pk` — adapter_test.rb:531
-- `adapter__test_transaction_restores_after_remote_disconnection` — adapter_test.rb:812
-- `adapter__test_verify_restores_after_remote_disconnection` — adapter_test.rb:639
-- `base__test_column_types_on_queries_on_postgresql` — base_test.rb:1685
-- `hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction` — hot_compatibility_test.rb:60
-- `hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions` — hot_compatibility_test.rb:86
-- `migration__schema_definitions__test_build_change_column_default_definition` — migration/schema_definitions_test.rb:93
-- `migration__schema_definitions__test_build_change_column_definition` — migration/schema_definitions_test.rb:81
+</details>
 
 ### C. order-dependent value
 
 - `finder__test_find_by_nil_attribute` — finder_test.rb:1764: fails in sqlite-rev, ok in sqlite; `oracle: value mismatch ... at L1766 (refute_nil, sqlite), first difference at .attributes.author_name`. It passes in declaration order and fails in reversed order, so the test depends on row order or on state another test leaves behind.
 
-## postgres
+## postgres: 101 non-passes by root cause
 
-Pending. This section is filled once the V0 `layers` failure is fixed and the unit verify reaches V4.
+| Group | Rule | Rows | Suggested owner |
+|---|---|---|---|
+| A. ui diagnostics drift | compile-fail row whose ui probe is one of the 113 trybuild mismatches (trybuild runs once, in the plain sqlite run, and is propagated) | 93 | GEN |
+| D. server older than PG 18 | the port returns early on `pg18_missing()` (oracle line `pg18_missing: true`, no checks); the local server is 16.16 | 7 | environment: needs a PG 18 server, or a coordinator decision on a named unscored cause |
+| E. port assertion | `FAILED` on postgres | 1 | CORE (connection pool) |
+
+### A. ui diagnostics drift
+
+The same 90 compile-fail rows as sqlite group A (every one also runs on postgres), plus 3 pg-only rows:
+
+- `adapters__postgresql__enum__test_invalid_enum_update` — probe `adapters__postgresql__enum__test_invalid_enum_update.rs`
+- `adapters__postgresql__range__test_empty_string_range_values` — probe `adapters__postgresql__range__test_empty_string_range_values.rs`
+- `adapters__postgresql__range__test_ranges_correctly_escape_input` — probe `adapters__postgresql__range__test_ranges_correctly_escape_input.rs`
+
+The 3 has_many `new_record` port rows are not in this group on postgres: there they pass.
+
+### D. server older than PG 18
+
+- `adapters__postgresql__optimizer_hints__test_optimizer_hints` — adapters/postgresql/optimizer_hints_test.rb:14
+- `adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_subquery` — :22
+- `adapters__postgresql__optimizer_hints__test_optimizer_hints_is_sanitized` — :30
+- `adapters__postgresql__optimizer_hints__test_optimizer_hints_with_unscope` — :44
+- `adapters__postgresql__optimizer_hints__test_optimizer_hints_with_or` — :52
+- `adapters__postgresql__virtual_column__test_change_table_as_stored_false` — adapters/postgresql/virtual_column_test.rb:71
+- `adapters__postgresql__virtual_column__test_change_table_without_stored_option` — :82
+
+### E. port assertion
+
+- `connection_pool__test_removing_releases_latch_2` — connection_pool_test.rb:1878: `oracle: ... at L1887: Rails asserted
+  assert_respond_to, the port held false` (tests/adapters/connection_pool.rs:960).
