@@ -1156,7 +1156,7 @@ since they restate the trait's own API.
 
 - `fn` **decrypt**`(self: &Self, text: &str, keys: &[Key]) -> Res<Vec<u8>>` — Decrypt `text` with the first matching key
 - `fn` **encrypt**`(self: &Self, clear: &[u8], key: &Key, deterministic: bool) -> Res<String>` — Encrypt `clear` with `key`
-- `fn` **is_encrypted**`(self: &Self, text: &str) -> bool` — Whether `text` is an encrypted message
+- `fn` **encrypted**`(self: &Self, text: &str) -> bool` — Whether `text` is an encrypted message
 ## `database_url`
 
 - `struct` **AdapterRegistry** — The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /…
@@ -1258,7 +1258,7 @@ since they restate the trait's own API.
 - `fn` **ciphertext_for**`(plaintext: &str) -> Res<String>` — The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with `FIXED` the…
 - `fn` **decrypt_text**`(stored: &str) -> Res<String>` — The plaintext of `stored`: the current scheme first, then each previous one, then (with unencrypted…
 - `fn` **from_utf8_lossy**`(bytes: &[u8]) -> Self` — Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust form of…
-- `fn` **is_encrypted**`(stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value)
+- `fn` **encrypted**`(stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value)
 - `fn` **new**`(plaintext: impl Trait) -> Self` — Wrap plaintext for a write or an equality filter
 - `fn` **previous_scheme_count**`() -> usize` — How many previous schemes a read tries (Rails `previous_types.count`): the declared ones, plus…
 - `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous deterministic…
@@ -1300,7 +1300,7 @@ since they restate the trait's own API.
 - `fn` **encrypt_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt bytes into a MessagePack message
 - `fn` **encrypt_json_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column holds…
 - `fn` **encrypt_via**`(self: &Self, plaintext: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x, key_provider: ..`…
-- `fn` **is_encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted?`)
+- `fn` **encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted?`)
 - `fn` **new**`(config: &EncryptionConfig) -> Res<Self>` — Derive the keys from the config
 - `fn` **supports_unencrypted**`(self: &Self) -> bool` — Whether plain text in the column is read as is (`support_unencrypted_data`)
 - `fn` **try_with_compressor**`(self: Self, compress: bool) -> Res<Self>` — [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with…
@@ -1324,7 +1324,7 @@ since they restate the trait's own API.
 
 - `fn` **decrypt**`(self: &Self, stored: &str) -> Res<String>` — The clear text of `stored`; an error when `stored` is not this codec's output
 - `fn` **encrypt**`(self: &Self, clear: &str) -> Res<String>` — The stored text for `clear`
-- `fn` **is_encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is this codec's output (Rails `encrypted?`)
+- `fn` **encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is this codec's output (Rails `encrypted?`)
 ## `encryption_case`
 
 - `struct` **IgnoreCase** — The pair of schemes behind an `ignore_case` attribute: `Folded` is the queryable (deterministic…
@@ -1358,7 +1358,7 @@ since they restate the trait's own API.
 
 - `fn` **current_mode**`(self: &Self) -> Mode` — The mode in effect
 - `fn` **frozen_encryption**`(self: Self, frozen: bool) -> Self` — `frozen_encryption: true`: a record that changes an encrypted attribute is invalid ("can't be…
-- `fn` **is_frozen**`(self: &Self) -> bool` — Whether encrypted attributes may not be modified (Rails `frozen_encryption?`)
+- `fn` **frozen**`(self: &Self) -> bool` — Whether encrypted attributes may not be modified (Rails `frozen_encryption?`)
 - `fn` **key_provider**`(self: Self, provider: impl Trait) -> Self` — Override the key provider of attributes that set none themselves and are not deterministic (Rails…
 - `fn` **mode**`(self: Self, mode: Mode) -> Self` — Override the encryptor (`encryptor: NullEncryptor.new` is [`Mode::Null`])
 - `fn` **new**`() -> Self` — A context that overrides nothing
@@ -2701,7 +2701,7 @@ since they restate the trait's own API.
 ### `FixtureCache`
 
 - `fn` **invalidate**`(self: &Self)` — Forget every loaded set; the next [`load`](Self::load) writes again
-- `fn` **is_loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
+- `fn` **loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
 - `fn` **load**`(self: &Self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>>` — Load `fixtures` unless this cache has already loaded this exact set
 - `fn` **new**`() -> Self` — An empty cache
 
@@ -4266,12 +4266,12 @@ since they restate the trait's own API.
 ### `AbstractModel`
 
 - `fn` **base_class_name**`() -> &str` — Rails `base_class`: an abstract class is its own base
-- `fn` **is_abstract_class**`() -> bool` — Rails `abstract_class?`
-- `fn` **is_base_class**`() -> bool` — Rails `base_class?`
+- `fn` **abstract_class**`() -> bool` — Rails `abstract_class?`
+- `fn` **base_class**`() -> bool` — Rails `base_class?`
 
 ### `Base`
 
-- `fn` **is_abstract_class**`() -> bool` — Rails `ActiveRecord::Base.abstract_class?`
+- `fn` **abstract_class**`() -> bool` — Rails `ActiveRecord::Base.abstract_class?`
 
 ### `Callbacks`
 
@@ -4282,10 +4282,10 @@ since they restate the trait's own API.
 - `fn` **after_write_in**`(self: &Self, _op: Op, _db: &E) -> impl Trait` — [`after_write`](Self::after_write) that may take a row lock: it receives a [`Lockable`] primary…
 - `fn` **before_commit_in**`(self: &Self, _op: Op, _tx: &Transaction) -> impl Trait` — Just before the outermost transaction commits, inside it, once per row (Rails…
 - `fn` **before_create**`(_new: &mut Draft<Self>) -> Result<()>` — Normalise or reject a row about to be inserted
-- `fn` **before_delete**`(self: &Self) -> Result<()>` — Stop or allow a delete
-- `fn` **before_delete_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_delete`](Self::before_delete) that may read: it receives the executor the delete runs on…
+- `fn` **before_destroy**`(self: &Self) -> Result<()>` — Stop or allow a delete
+- `fn` **before_destroy_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_destroy`](Self::before_destroy) that may read: it receives the executor the delete runs on…
 - `fn` **before_update**`(_changes: &mut Draft<Self>) -> Result<()>` — Normalise or reject the changes about to be written; `Draft::record` is the row they apply to
-- `fn` **before_write_in**`(_draft: &mut Draft<Self>, _op: Op, _db: &E) -> impl Trait` — [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may read and…
+- `fn` **before_save_in**`(_draft: &mut Draft<Self>, _op: Op, _db: &E) -> impl Trait` — [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may read and…
 - `fn` **callbacks**`(_chain: &mut Chain<Self>)` — Register callbacks: any number per point (`before_validation`, `before_save`, `around_save`…
 
 ### `Draft`
@@ -4376,8 +4376,8 @@ since they restate the trait's own API.
 - **has_attribute**`(name: &str) -> bool`
 - **inspect**`(self: &Self) -> String`
 - **inspect_class**`(db: &E) -> impl Trait`
-- **is_abstract_class**`() -> bool`
-- **is_base_class**`() -> bool`
+- **abstract_class**`() -> bool`
+- **base_class**`() -> bool`
 - **joins**`(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>`
 - **last**`(db: &E) -> impl Trait`
 - **left_outer_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
@@ -4406,6 +4406,7 @@ since they restate the trait's own API.
 
 - **change**`(self: &Self) -> Self::Changes`
 - **delete**`(self: Self, db: &E) -> impl Trait`
+- **destroy**`(self: Self, db: &E) -> impl Trait`
 - **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait`
 - **related**`(self: &Self, relation: R) -> R::Card::RowsIn`
 - **touch**`(self: &Self, db: &E) -> impl Trait`
@@ -4416,7 +4417,7 @@ since they restate the trait's own API.
 #### `trait Record`
 
 - **assoc**`(self: &Self, _relation: R) -> R::Proxy`
-- **delete_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
+- **destroy_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
 - **into_change**`(self: Self) -> Self::Changes`
 - **is_strict_loading**`(self: &Self) -> bool`
 - **is_strict_loading_all**`(self: &Self) -> bool`
@@ -4434,7 +4435,7 @@ since they restate the trait's own API.
 - **touch_columns_later**`(self: &Self, columns: C, db: &E) -> impl Trait`
 - **touch_later**`(self: &Self, db: &E) -> impl Trait`
 - **touch_saved**`(self: &Self, db: &E) -> impl Trait`
-- **try_delete**`(self: &Self, db: &E) -> impl Trait`
+- **try_destroy**`(self: &Self, db: &E) -> impl Trait`
 - **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
 
@@ -4453,7 +4454,7 @@ since they restate the trait's own API.
 
 ### `SoftDelete`
 
-- `fn` **force_delete**`(self: Self, db: &E) -> impl Trait` — Really delete the row: `delete` on a plain model (hooks, dependents, lock check)
+- `fn` **force_destroy**`(self: Self, db: &E) -> impl Trait` — Really delete the row: `delete` on a plain model (hooks, dependents, lock check)
 - `fn` **restore**`(self: Self, db: &E) -> impl Trait` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no validation does
 
 ### `TokenFor`
@@ -4693,7 +4694,7 @@ since they restate the trait's own API.
 - `fn` **all**`(self: Self, db: &E) -> Result<Vec<M>>` — The batch's rows: the loaded ones with no query, else one `SELECT`
 - `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether the batch holds no rows (never true for a yielded batch)
-- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
+- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
 - `fn` **len**`(self: &Self) -> u64` — How many rows the batch holds
 - `fn` **relation**`(self: &Self) -> Query<M>` — The relation of this batch: `key IN (..)`, or the key range, over the batched query's own conditions
 - `fn` **rows**`(self: &Self) -> Option<&[M]>` — The loaded rows, when the batch was loaded
@@ -4842,7 +4843,7 @@ since they restate the trait's own API.
 - `fn` **in_batches**`(self: &Self, of: u64) -> Option<LoadedBatches<T>>` — Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded relation)
 - `fn` **into_records**`(self: Self) -> Vec<T>` — Take the rows out, leaving the handle reset
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether there are no rows
-- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are loaded (Rails `loaded?`)
+- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows are loaded (Rails `loaded?`)
 - `fn` **many**`(self: &Self) -> bool` — Whether there are two or more rows (Rails `many?`)
 - `fn` **many_of**`(self: &Self, f: impl Trait) -> bool` — Whether more than one row satisfies `f` (Rails `many? { }`)
 - `fn` **none_of**`(self: &Self, f: impl Trait) -> bool` — Whether no row satisfies `f` (Rails `none? { }`)
@@ -4869,7 +4870,7 @@ since they restate the trait's own API.
 - `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`)
 - `fn` **is_async**`(self: &Self) -> bool` — Whether the query was started with `load_async` rather than loaded in the foreground with…
 - `fn` **is_background**`(self: &Self) -> bool` — Whether the query runs in the background rather than on first read
-- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`, false after…
+- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`, false after…
 - `fn` **is_scheduled**`(self: &Self) -> bool` — Whether the rows have not been read yet (Rails `scheduled?`): true from the call to `load_async`…
 - `fn` **reset**`(self: &mut Self)` — Forget the query and any rows (Rails `reset`): a running query is cancelled
 - `fn` **then**`(self: Self, f: impl Trait) -> Loading<U>` — Rails `Promise#then`: a handle for `f` applied to the result once it is there
@@ -4885,7 +4886,7 @@ since they restate the trait's own API.
 - `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — The matching rows, locked
 - `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>` — The row with this key, locked, or `Error::NotFound`
 - `fn` **first**`(self: Self, db: &E) -> Result<Option<L::Output>>` — The first row, locked; primary-key order when the query has none
-- `fn` **is_locked**`(self: &Self) -> bool` — Whether the query carries a row lock (Rails `locked?`)
+- `fn` **locked**`(self: &Self) -> bool` — Whether the query carries a row lock (Rails `locked?`)
 - `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out>` — Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`)
 - `fn` **nowait**`(self: Self) -> Self` — `NOWAIT`: fail at once instead of waiting for a held row
 - `fn` **one**`(self: Self, db: &E) -> Result<L::Output>` — Exactly one row, locked
@@ -4901,7 +4902,7 @@ since they restate the trait's own API.
 ### `OrNew<M>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the row holds for the column; `None` when it holds NULL or the unsaved row sets none
-- `fn` **is_new**`(self: &Self) -> bool` — Whether nothing matched (Rails `new_record?`)
+- `fn` **new_record**`(self: &Self) -> bool` — Whether nothing matched (Rails `new_record?`)
 - `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: a found row passes without being checked (it was written, and its rules are not run…
 
 ### `Page<T>`
@@ -5058,12 +5059,12 @@ since they restate the trait's own API.
 - **find_each**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
 - **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
 - **find_many**`(self: Self, wanted: I, db: &E) -> Result<Vec<L::Output>>`
-- **first_required**`(self: Self, db: &E) -> Result<L::Output>`
+- **first_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
 - **ids**`(self: Self, db: &E) -> Result<Vec<M::Key>>`
 - **ids_async**`(self: Self, db: &E) -> Result<Loading<Vec<M::Key>>>`
 - **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>`
-- **last_required**`(self: Self, db: &E) -> Result<L::Output>`
-- **take_required**`(self: Self, db: &E) -> Result<L::Output>`
+- **last_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
+- **take_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
 
 #### `impl where M: Keyed, M::Key: Serialize + DeserializeOwned`
 
@@ -5124,7 +5125,7 @@ since they restate the trait's own API.
 - **insert_dot**`(self: &Self) -> String`
 - **intersect**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
 - **invert_where**`(self: Self) -> Self`
-- **is_eager_loading**`(self: &Self) -> bool`
+- **eager_loading**`(self: &Self) -> bool`
 - **is_empty**`(self: Self, db: &E) -> Result<bool>`
 - **is_empty_scope**`(self: &Self) -> bool`
 - **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
@@ -6141,7 +6142,7 @@ since they restate the trait's own API.
 - `fn` **error**`(self: &Self, column: C, message: impl Trait)` — `errors.add(:column, "message")`
 - `fn` **error_kind**`(self: &Self, column: C, kind: ErrorKind)` — `errors.add(:column, :kind)` with the kind's default message (`ErrorKind::Taken`, ..)
 - `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column after this write: the value the write sets, else the stored one
-- `fn` **is_new**`(self: &Self) -> bool` — Whether the record is being created
+- `fn` **new_record**`(self: &Self) -> bool` — Whether the record is being created
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
 ## `write`
 
@@ -6195,7 +6196,7 @@ since they restate the trait's own API.
 ### `Attached<T>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
-- `fn` **is_new**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
+- `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
 - `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or when the…
 - `fn` **marked_for_destruction**`(self: &Self) -> bool` — Whether the record is queued for destruction (Rails `marked_for_destruction?`)
 
@@ -6260,7 +6261,7 @@ since they restate the trait's own API.
 - **ids_with_built**`(self: &Self, db: &E) -> Result<Vec<Option<R::Target::Key>>>`
 - **into_vec**`(self: Self) -> Vec<R::Target>`
 - **is_empty**`(self: &Self) -> bool`
-- **is_loaded**`(self: &Self) -> bool`
+- **loaded**`(self: &Self) -> bool`
 - **iter**`(self: &Self) -> Iter<R::Target>`
 - **last**`(self: &Self) -> Option<&R::Target>`
 - **last_entry**`(self: &mut Self, db: &E) -> Result<Option<Entry<R::Target>>>`
