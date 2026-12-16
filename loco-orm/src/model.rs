@@ -3378,3 +3378,30 @@ impl<M: Model> DynColumn<M> {
         Cond::from_node(column.binary(BinOp::Eq, Node::Bind(bind)))
     }
 }
+
+/// The values of a copy of `record` (Rails `dup`): `defaults` (what `new()` holds) with every
+/// column but the key, the generated columns, the managed timestamps and the lock version
+/// replaced by the record's own value. `#[model]` calls it from `new_from`.
+#[doc(hidden)]
+#[must_use]
+pub fn __new_from_values<M: Model>(
+    record: &M,
+    defaults: Vec<(&'static str, Bind)>,
+) -> Vec<(&'static str, Bind)> {
+    let mut values = defaults;
+    for (info, bind) in M::COLUMNS.iter().zip(record.__binds()) {
+        if info.primary_key
+            || info.generated
+            || M::CREATED_AT.contains(&info.name)
+            || M::UPDATED_AT.contains(&info.name)
+            || M::LOCK_VERSION == Some(info.name)
+        {
+            continue;
+        }
+        match values.iter_mut().find(|(name, _)| *name == info.name) {
+            Some(slot) => slot.1 = bind,
+            None => values.push((info.name, bind)),
+        }
+    }
+    values
+}

@@ -1025,7 +1025,7 @@ mod fast_timestamp_tests {
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
-use loco_orm_sqlite_ffi::direct::{Cell, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
+use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
 pub(crate) enum SRow {
@@ -1040,7 +1040,7 @@ pub(crate) struct DirectRow {
 }
 
 impl DirectRow {
-    fn cell(&self, index: usize) -> Result<&Cell> {
+    fn cell(&self, index: usize) -> Result<CellRef<'_>> {
         let width = self.rows.width();
         if index >= width {
             return Err(fail(
@@ -1048,7 +1048,7 @@ impl DirectRow {
                 format!("column index {index} out of bounds (len {width})"),
             ));
         }
-        Ok(&self.rows.cells[self.at * width + index])
+        Ok(self.rows.get(self.at * width + index))
     }
 }
 
@@ -1128,7 +1128,7 @@ impl SRow {
                 .try_get_raw(index)
                 .map(|v| v.is_null())
                 .map_err(|e| fail(index, e)),
-            Self::Direct(row) => Ok(matches!(row.cell(index)?, Cell::Null)),
+            Self::Direct(row) => Ok(matches!(row.cell(index)?, CellRef::Null)),
         }
     }
 
@@ -1179,11 +1179,11 @@ impl SRow {
                 )))
             }
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(_) => Some(Cow::Borrowed("INTEGER")),
-                Cell::Real(_) => Some(Cow::Borrowed("REAL")),
-                Cell::Text(_) => Some(Cow::Borrowed("TEXT")),
-                Cell::Blob(_) => Some(Cow::Borrowed("BLOB")),
+                CellRef::Null => None,
+                CellRef::Int(_) => Some(Cow::Borrowed("INTEGER")),
+                CellRef::Real(_) => Some(Cow::Borrowed("REAL")),
+                CellRef::Text(_) => Some(Cow::Borrowed("TEXT")),
+                CellRef::Blob(_) => Some(Cow::Borrowed("BLOB")),
             }),
         }
     }
@@ -1196,11 +1196,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_possible_truncation)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v),
-                Cell::Real(f) => Some(*f as i64),
-                Cell::Text(t) => Some(atoi_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atoi_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v),
+                CellRef::Real(f) => Some(f as i64),
+                CellRef::Text(t) => Some(atoi_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atoi_prefix(b)),
             }),
         }
     }
@@ -1213,11 +1213,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_precision_loss)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v as f64),
-                Cell::Real(f) => Some(*f),
-                Cell::Text(t) => Some(atof_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atof_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v as f64),
+                CellRef::Real(f) => Some(f),
+                CellRef::Text(t) => Some(atof_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atof_prefix(b)),
             }),
         }
     }
@@ -1230,11 +1230,11 @@ impl SRow {
                 .map(|o| o.map(Cow::Borrowed))
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(Cow::Owned(v.to_string())),
-                Cell::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(*f))),
-                Cell::Text(t) => Some(Cow::Borrowed(&**t)),
-                Cell::Blob(b) => Some(Cow::Borrowed(
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(Cow::Owned(v.to_string())),
+                CellRef::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(f))),
+                CellRef::Text(t) => Some(Cow::Borrowed(t)),
+                CellRef::Blob(b) => Some(Cow::Borrowed(
                     std::str::from_utf8(b).map_err(|e| fail(index, e))?,
                 )),
             }),
@@ -1248,11 +1248,11 @@ impl SRow {
                 .try_get_unchecked::<Option<Vec<u8>>, _>(index)
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Blob(b) => Some(b.to_vec()),
-                Cell::Text(t) => Some(t.as_bytes().to_vec()),
-                Cell::Int(v) => Some(v.to_string().into_bytes()),
-                Cell::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(*f).into_bytes()),
+                CellRef::Null => None,
+                CellRef::Blob(b) => Some(b.to_vec()),
+                CellRef::Text(t) => Some(t.as_bytes().to_vec()),
+                CellRef::Int(v) => Some(v.to_string().into_bytes()),
+                CellRef::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(f).into_bytes()),
             }),
         }
     }
