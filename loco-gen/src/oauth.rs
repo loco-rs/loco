@@ -2,7 +2,7 @@
 //!
 //! Renders the controller (once — a second provider reuses it), then edits
 //! what a template cannot express as an injection: the provider's stanza in
-//! each `config/*.yaml`, and the `auth_oauth` feature on `loco-rs` in
+//! each `config/*.yaml`, and the `oauth` feature on `loco-rs` in
 //! `Cargo.toml`. Every edit is planned before any is written, so a failure
 //! leaves the app untouched.
 
@@ -47,13 +47,13 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
     let mut messages = vec![];
     match fs::read_to_string(&cargo_toml)
         .ok()
-        .and_then(|c| enable_feature(&c, "auth_oauth"))
+        .and_then(|c| enable_feature(&c, "oauth"))
     {
         Some(Edit::Changed(updated)) => writes.push((cargo_toml, updated)),
         Some(Edit::Unchanged) => {}
         None => messages.push(
-            "Enable the `auth_oauth` feature on `loco-rs` in Cargo.toml: \
-             loco-rs = { ..., features = [\"auth_oauth\"] }"
+            "Enable the `oauth` feature on `loco-rs` in Cargo.toml: \
+             loco-rs = { ..., features = [\"oauth\"] }"
                 .to_string(),
         ),
     }
@@ -317,24 +317,24 @@ mod tests {
         let cases = [
             (
                 "[dependencies]\nloco-rs = { workspace = true }\n",
-                "[dependencies]\nloco-rs = { workspace = true, features = [\"auth_oauth\"] }\n",
+                "[dependencies]\nloco-rs = { workspace = true, features = [\"oauth\"] }\n",
             ),
             (
-                "[dependencies]\nloco-rs = { workspace = true, features = [\"with-db\"] }\n",
-                "[dependencies]\nloco-rs = { workspace = true, features = [\"auth_oauth\", \"with-db\"] }\n",
+                "[dependencies]\nloco-rs = { workspace = true, features = [\"sqlite\"] }\n",
+                "[dependencies]\nloco-rs = { workspace = true, features = [\"oauth\", \"sqlite\"] }\n",
             ),
             (
                 "[dependencies]\nloco-rs = { workspace = true, features = [] }\n",
-                "[dependencies]\nloco-rs = { workspace = true, features = [\"auth_oauth\"] }\n",
+                "[dependencies]\nloco-rs = { workspace = true, features = [\"oauth\"] }\n",
             ),
             (
                 "[dependencies]\nloco-rs = \"1.2\"\n",
-                "[dependencies]\nloco-rs = { version = \"1.2\", features = [\"auth_oauth\"] }\n",
+                "[dependencies]\nloco-rs = { version = \"1.2\", features = [\"oauth\"] }\n",
             ),
         ];
         for (before, after) in cases {
             assert_eq!(
-                enable_feature(before, "auth_oauth"),
+                enable_feature(before, "oauth"),
                 Some(Edit::Changed(after.to_string())),
                 "{before}"
             );
@@ -345,19 +345,16 @@ mod tests {
     fn only_dependencies_are_edited() {
         let toml = "[workspace.dependencies]\nloco-rs = { version = \"1\" }\n\n[dependencies]\n\
                     loco-rs = { workspace = true }\n\n[dev-dependencies]\nloco-rs = { workspace = true, features = [\"testing\"] }\n";
-        let Some(Edit::Changed(out)) = enable_feature(toml, "auth_oauth") else {
+        let Some(Edit::Changed(out)) = enable_feature(toml, "oauth") else {
             panic!("expected an edit");
         };
         assert!(out.contains("[workspace.dependencies]\nloco-rs = { version = \"1\" }"));
-        assert!(out.contains(
-            "[dependencies]\nloco-rs = { workspace = true, features = [\"auth_oauth\"] }"
-        ));
-        assert!(out.contains("features = [\"testing\"] }"));
-        assert_eq!(enable_feature(&out, "auth_oauth"), Some(Edit::Unchanged));
-        assert_eq!(
-            enable_feature("[package]\nname = \"x\"\n", "auth_oauth"),
-            None
+        assert!(
+            out.contains("[dependencies]\nloco-rs = { workspace = true, features = [\"oauth\"] }")
         );
+        assert!(out.contains("features = [\"testing\"] }"));
+        assert_eq!(enable_feature(&out, "oauth"), Some(Edit::Unchanged));
+        assert_eq!(enable_feature("[package]\nname = \"x\"\n", "oauth"), None);
     }
 
     #[test]

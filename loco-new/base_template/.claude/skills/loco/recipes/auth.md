@@ -129,7 +129,7 @@ yourself.
 
 ## Sessions, OAuth sign-in and remember me
 
-Feature `auth_session` gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `auth_oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable.
+The `auth` feature gives `Session`, `CurrentUser<U>` and `MaybeCurrentUser<U>`; `oauth` adds `/auth/{provider}` routes (`cargo loco generate oauth github`). `auth.session.store` is `cookie` (default), `database` or `redis`, and handler code is identical on all three. Pick a server-side store when sessions must be revocable.
 
 ```rust no-syntax-check="handler body fragments using `?`, shown side by side"
 // sign in: renew() rotates the id (fixation); remember()? sets the long-lived cookie
@@ -141,11 +141,11 @@ loco_rs::auth::session_store::sign_out_everywhere(&ctx, &pid).await?;
 ```
 
 - `remember_for` (seconds) with `store: cookie` is a boot error: remember-me needs the server to hold the series. So is a `remember_for` that is not longer than `ttl` (server-side idle timeout, default 1 day; the session cookie has no `Max-Age`, `max_age` is cookie-store only). `.remember()?` errors on the cookie store. Also boot errors: `ttl: 0`, `remember_for` over 400 days, `remember_cookie_name` equal to `cookie_name`. A rotated token lost to a panic or failed write looks like theft and signs the user out everywhere, by design. The series has a fixed lifetime (rotation never extends it) and a replayed old token signs the user out everywhere. The `redis` store needs a single node (no Cluster).
-- `store: database` needs `with-db`; `redis` needs `cache_redis`. Tables are created on first use.
+- `store: database` needs a database driver feature (`sqlite` or `postgres`); `redis` needs the `redis` feature. Tables are created on first use.
 - Server-side stores need the `auth_session` middleware: keep it if you override `Hooks::middlewares`.
 - Signed out, `CurrentUser` redirects navigational requests to `auth.session.sign_in_path?return_to=<path>` and answers `401` otherwise. Tune it with config, not a custom extractor: `navigational_formats` (default `[html]`; add `turbo_stream` for Hotwire) and `return_to_param`. For anything else override `SessionUser::on_signed_out(ctx, parts)` (Devise's failure app); `session::signed_out(parts, ctx)` is the default to fall back to.
 - `/auth/{provider}?return_to=/path` picks where the user lands (same-site paths only; `auth.oauth.origin_param` renames it). Without it, `SignIn::redirect_to`, then `auth.oauth.after_sign_in_path`, then a same-site `Referer` decide. Never redirect to a `return_to` yourself without `oauth::state::safe_return_to`.
-- `OAuthHandler::on_failure(ctx, parts, failure)` gets the callback request's `Parts` (headers, view engine). The state cookie is encrypted (`auth_oauth` enables `auth_session_encrypted`).
+- `OAuthHandler::on_failure(ctx, parts, failure)` gets the callback request's `Parts` (headers, view engine). The state cookie is encrypted (`oauth` builds on `auth`, which includes encrypted cookies).
 - `session.flash("notice", "Saved")?`, `.flash_errors(&errors)?` and `.flash_input(&params)?` carry a message, validation errors and the submitted form (minus passwords) across one redirect; templates read them with `flash()`, `old(name=)` and `field_errors(name=)`. It is its own signed cookie, shown by the first non-redirect HTML page, on every store. See `recipes/endpoint.md` (Forms).
 - In tests, `sign_in(&mut request, &ctx, pid)` from `loco_rs::testing::prelude` signs in on any store; see `recipes/testing.md`.
 

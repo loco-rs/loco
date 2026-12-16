@@ -5,7 +5,7 @@
 // to the Rust environment, GitHub actions, and formatting settings.
 
 gen.copy_template(".github/workflows/ci.yaml.t");     // Actions ci template
-gen.copy_files([".gitignore", ".rustfmt.toml", "README.md", "AGENTS.md"]);
+gen.copy_files([".gitignore", ".rustfmt.toml", "README.md", "AGENTS.md", "rust-analyzer.toml"]);
 gen.copy_template(".env.example.t");                // The env vars production.yaml needs
 
 // The `loco` agent skill: doctrine, the generated API index, and task recipes.
@@ -64,7 +64,7 @@ gen.copy_template("config/production.yaml.t");      // Production config templat
 if db {
     // loco-orm migrations live in the app crate: `src/migrations/mod.rs` lists them in order.
     gen.copy_template("src/migrations/mod.rs.t");                 // Migration list (`generate migration` appends here)
-    gen.copy_template("tests/support.rs.t");                      // Test boot with a database of its own
+    gen.copy_template("tests/support/mod.rs.t");                      // Test boot with a database of its own
 
     // Typed JSON API contract (Page<T>, ApiError). Present for every db app —
     // the scaffolded API controller imports `Page` and `ApiError` whatever the
