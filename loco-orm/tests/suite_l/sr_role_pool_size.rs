@@ -2,9 +2,7 @@
 //! its own; the primary keeps its settings. SQLite files (the pools are dialect-independent).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::{ConnectOptions, Db};
 
 #[tokio::test]

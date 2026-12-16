@@ -5,9 +5,7 @@
 
 #[path = "../faultproxy/mod.rs"]
 mod faultproxy;
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 
 use std::time::{Duration, Instant};
 

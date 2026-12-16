@@ -182,15 +182,20 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    let statement = if ast.strict_violation.is_none() {
-        crate::render::select_shaped(&mut ast, db.dialect())?
-    } else {
-        crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?
-    };
+    let statement = render_shaped(&mut ast, db)?;
     let out = fetch_statement::<M, E>(statement, db).await?;
     Ok(match in_memory {
         Some(shape) => shape.arrange(out),
         None => out,
+    })
+}
+
+/// Render a select, reusing the text of an earlier select of the same shape when it filters on one column.
+fn render_shaped<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<crate::ast::Statement> {
+    Ok(if ast.strict_violation.is_none() {
+        crate::render::select_shaped(ast, db.dialect())?
+    } else {
+        crate::render::select(&crate::exec::strict_checked(ast, db), db.dialect())?
     })
 }
 
@@ -423,7 +428,7 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
     }
     ast.kind = crate::ast::StatementKind::Count;
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = render_shaped(&mut ast, db)?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
         Some(row) => {
@@ -460,7 +465,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     }
     ast.cap(1);
     ast.kind = crate::ast::StatementKind::Exists;
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = render_shaped(&mut ast, db)?;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
 

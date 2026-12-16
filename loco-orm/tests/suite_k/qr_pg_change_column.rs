@@ -7,15 +7,12 @@
     non_snake_case
 )]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{set_datetime_type, DatetimeType, Migrations, Migrator};
 use loco_orm::{raw, Db};
 
-#[path = "../w4_support/common.rs"]
-mod common;
+use crate::common;
 use common::{two, UpOnly, F};
 
 /// `datetime_type` is process-wide.
