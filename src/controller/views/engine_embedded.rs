@@ -37,7 +37,7 @@ impl TeraView {
     ///
     /// Mirrors the non-embedded engine's constructor of the same name so app
     /// code — including the generated view-engine initializer — works
-    /// identically with and without the `embedded_assets` feature.
+    /// identically with and without the `embedded-assets` feature.
     ///
     /// # Errors
     ///
@@ -147,7 +147,7 @@ impl TeraView {
     /// `body` fills the component's `{{ body }}` slot, as the call-site
     /// contents of `{% component %}...{% endcomponent %}` would.
     ///
-    /// Mirrors the on-disk engine's method so enabling `embedded_assets` does
+    /// Mirrors the on-disk engine's method so enabling `embedded-assets` does
     /// not remove an API the app already calls.
     ///
     /// # Errors

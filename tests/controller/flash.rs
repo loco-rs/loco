@@ -397,7 +397,7 @@ async fn nested_secrets_never_reach_the_flash() {
 
 // ---- the redis store --------------------------------------------------------
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod on_redis {
     use testcontainers::{
         core::{ContainerPort, WaitFor},

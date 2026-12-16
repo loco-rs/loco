@@ -1,4 +1,4 @@
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 use std::{env, path::Path};
 
 fn main() {
@@ -6,22 +6,29 @@ fn main() {
     // is compiled in. It follows the driver features rather than a feature of
     // its own, so no feature can switch the layer on without a driver.
     println!("cargo::rustc-check-cfg=cfg(loco_db)");
-    if std::env::var_os("CARGO_FEATURE_DB_SQLITE").is_some()
-        || std::env::var_os("CARGO_FEATURE_DB_POSTGRES").is_some()
-    {
+    if feature("SQLITE") || feature("POSTGRES") {
         println!("cargo::rustc-cfg=loco_db");
     }
-
-    #[cfg(feature = "embedded_assets")]
-    embedded_assets_main();
-
-    #[cfg(not(feature = "embedded_assets"))]
+    // `loco_opendal`: OpenDAL is compiled in, for a cloud storage backend or
+    // the `storage_opendal` compatibility name.
+    println!("cargo::rustc-check-cfg=cfg(loco_opendal)");
+    if feature("STORAGE_S3")
+        || feature("STORAGE_AZURE")
+        || feature("STORAGE_GCS")
+        || feature("STORAGE_OPENDAL")
     {
-        // No-op when feature is disabled
+        println!("cargo::rustc-cfg=loco_opendal");
     }
+
+    #[cfg(feature = "embedded-assets")]
+    embedded_assets_main();
 }
 
-#[cfg(feature = "embedded_assets")]
+fn feature(name: &str) -> bool {
+    std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some()
+}
+
+#[cfg(feature = "embedded-assets")]
 fn embedded_assets_main() {
     // Import the embedded_assets module from the build directory
     #[path = "build/embedded_assets.rs"]

@@ -3,7 +3,7 @@
 //! [`Session::flash`](crate::auth::session::Session::flash),
 //! `flash_errors` and `flash_input` write a small signed cookie
 //! (`<session cookie name>_flash`, also encrypted with the
-//! `auth_session_encrypted` feature). This middleware reads it on the next
+//! `auth` feature). This middleware reads it on the next
 //! request, so handlers get it through the
 //! [`Flash`](crate::auth::session::Flash) extractor and templates through
 //! the `flash()`, `old()` and `field_errors()` Tera functions, then removes

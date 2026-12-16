@@ -37,11 +37,11 @@ pub use loco_orm::sql;
 // sugar for controller views to use `data!({"item": ..})` instead of `json!`
 pub use serde_json::json as data;
 
-#[cfg(feature = "auth_session_encrypted")]
+#[cfg(feature = "auth")]
 pub use crate::auth::cookies::EncryptedCookies;
-#[cfg(feature = "auth_oauth")]
+#[cfg(feature = "oauth")]
 pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use crate::auth::{
     cookies::SignedCookies,
     session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
@@ -57,11 +57,11 @@ pub use crate::controller::extractor::shared_store::SharedStore;
 // Deprecated in favour of `Valid<Json<T>>`; in the prelude until 2.0.
 #[allow(deprecated)]
 pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(loco_db)]
 pub use crate::model::{Authenticable, ModelError, ModelResult};
-#[cfg(all(loco_db, feature = "multi-tenancy"))]
+#[cfg(loco_db)]
 pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
@@ -94,12 +94,12 @@ pub use crate::notifications::{self, Notifier};
 // `Query(p): Query<PaginationQuery>` in, `ModelQuery::paginate(p.page, p.page_size, &db)`
 // for a `Page<T>`, and `Pager::from(page)` out.
 //
-// Gated to match the module it re-exports: `views::pagination` is `with-db`,
+// Gated to match the module it re-exports: `views::pagination` needs a database,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
 #[cfg(loco_db)]
 pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub use crate::testing::prelude::*;
 pub use validator::Validate;
 
@@ -120,7 +120,6 @@ pub use crate::controller::extractor::app::{Service, Settings};
 pub use crate::errors::{HttpError, OrNotFound};
 // What `HttpError::status` returns.
 pub use axum::http::StatusCode;
-#[cfg(feature = "macros")]
 pub use loco_macros::HttpError;
 
 // URLs from routes: `path(posts::show, id)` in a handler. A renamed handler

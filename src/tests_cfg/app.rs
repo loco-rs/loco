@@ -8,16 +8,11 @@ use crate::{
 
 pub async fn get_app_context() -> AppContext {
     let clock = crate::clock::Clock::system();
-    // Always use in-memory cache for tests if feature is available, otherwise fall back to null
-    #[cfg(feature = "cache_inmem")]
+    // In-memory cache for tests.
     let cache = cache::Cache::new(Box::new(
         // Use explicit capacity instead of default; expiry follows the context's clock.
         cache::drivers::inmem::Inmem::new(32 * 1024 * 1024).with_clock(clock.clone()),
     ));
-
-    // If cache_inmem is not enabled, use null cache regardless of other features
-    #[cfg(not(feature = "cache_inmem"))]
-    let cache = cache::Cache::new(cache::drivers::null::new());
 
     AppContext {
         environment: Environment::Test,

@@ -72,9 +72,9 @@ use serde_json::Value;
 
 #[cfg(loco_db)]
 use crate::app::AppContext;
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 use crate::auth::session::Session;
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 use crate::validation::BASE_FIELD;
 use crate::{
     validation::{ModelValidationErrors, ValidatorTrait},
@@ -294,7 +294,7 @@ impl Invalid {
     /// When the flash would not fit in a cookie, and when a rule could not
     /// be checked ([`Invalid::Failed`]): that error is returned, so `?` turns
     /// it into the `500` it is.
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     pub fn flash(self, session: Session) -> crate::Result<Session> {
         match self {
             Self::Fields { errors, input } => {

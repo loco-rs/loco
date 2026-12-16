@@ -29,7 +29,7 @@ pub struct EmailSender {
     pub transport: EmailTransport,
 }
 
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 #[derive(Default, Debug)]
 pub struct Deliveries {
     pub count: usize,
@@ -92,7 +92,7 @@ impl EmailSender {
         }
     }
 
-    #[cfg(feature = "testing-core")]
+    #[cfg(feature = "testing")]
     #[must_use]
     pub fn deliveries(&self) -> Deliveries {
         if let EmailTransport::Test(stub) = &self.transport {

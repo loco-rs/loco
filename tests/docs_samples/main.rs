@@ -38,7 +38,7 @@ pub struct Document {
     pub updated_at: Timestamp,
 }
 
-#[cfg(all(loco_db, feature = "multi-tenancy"))]
+#[cfg(loco_db)]
 impl TenantModel for Document {
     type TenantId = Id<Tenant>;
     const TENANT_COLUMN: &'static str = "tenant_id";
@@ -379,7 +379,7 @@ async fn bulk_update() {
 }
 
 /// multi-tenancy.md §4–§6, run as written.
-#[cfg(all(loco_db, feature = "multi-tenancy"))]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn multi_tenancy() {
     struct Params {

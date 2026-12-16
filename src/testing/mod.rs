@@ -5,5 +5,5 @@ pub mod redaction;
 pub mod request;
 #[cfg(feature = "testing-html")]
 pub mod selector;
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub mod session;

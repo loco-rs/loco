@@ -339,7 +339,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         problems.push("the queue is configured to flush all jobs on startup.".to_string());
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     {
         let secret = config
             .auth
@@ -652,7 +652,7 @@ auth:
         assert_eq!(description.lines().count(), 3, "got:\n{description}");
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn a_missing_short_or_default_session_secret_is_reported() {
         use crate::config::DEV_SESSION_SECRET;

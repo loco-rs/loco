@@ -1,9 +1,6 @@
 // The shared checks run against the database and Redis stores; a build with
 // neither has nothing to run them on.
-#![cfg_attr(
-    not(any(loco_db, feature = "cache_redis")),
-    allow(dead_code, unused_imports)
-)]
+#![cfg_attr(not(any(loco_db, feature = "redis")), allow(dead_code, unused_imports))]
 
 use serde_json::json;
 
@@ -393,7 +390,7 @@ async fn database_store_on_postgres() {
     a_restored_session_needs_its_series(store).await;
 }
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 #[tokio::test]
 async fn redis_store() {
     let (url, _container) = crate::tests_cfg::redis::setup_redis_container().await;
@@ -401,7 +398,7 @@ async fn redis_store() {
     exercise(store(Arc::new(backend), SessionStoreKind::Redis)).await;
 }
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 #[tokio::test]
 async fn parallel_restores_on_the_redis_store() {
     let (url, _container) = crate::tests_cfg::redis::setup_redis_container().await;
@@ -410,7 +407,7 @@ async fn parallel_restores_on_the_redis_store() {
         .await;
 }
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 #[tokio::test]
 async fn redis_indexes_are_scored_by_expiry_and_hold_no_dead_members() {
     let (url, _container) = crate::tests_cfg::redis::setup_redis_container().await;
@@ -542,7 +539,7 @@ async fn redis_indexes_are_scored_by_expiry_and_hold_no_dead_members() {
     assert_eq!(n, 0);
 }
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 #[tokio::test]
 async fn revoking_a_user_takes_every_session_and_series_in_one_step() {
     let (url, _container) = crate::tests_cfg::redis::setup_redis_container().await;
@@ -664,7 +661,7 @@ macro_rules! on_every_store {
                 super::$check(store(Arc::new(backend), SessionStoreKind::Database)).await;
             }
 
-            #[cfg(feature = "cache_redis")]
+            #[cfg(feature = "redis")]
             #[tokio::test]
             async fn redis() {
                 let (url, _container) = crate::tests_cfg::redis::setup_redis_container().await;

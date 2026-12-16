@@ -279,7 +279,7 @@ pub struct AppContext {
     /// Shared store for arbitrary application data
     pub shared_store: Arc<SharedStore>,
     /// The app's clock: read the time with `ctx.clock.now()`, and move it in
-    /// tests with `ctx.clock.travel(..)` (feature `testing-core`). Requests run
+    /// tests with `ctx.clock.travel(..)` (feature `testing`). Requests run
     /// with it as the clock [`crate::clock::now`] reads.
     pub clock: Clock,
     /// Every route of the app and the handler that answers it, filled at

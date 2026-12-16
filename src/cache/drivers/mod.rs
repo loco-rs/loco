@@ -9,14 +9,13 @@ use super::{CacheError, CacheResult};
 use crate::clock::Clock;
 
 // The shared behavior every real driver is tested against.
-#[cfg(all(test, any(feature = "cache_inmem", feature = "cache_redis", loco_db)))]
+#[cfg(test)]
 pub(crate) mod contract;
 #[cfg(loco_db)]
 pub mod db;
-#[cfg(feature = "cache_inmem")]
 pub mod inmem;
 pub mod null;
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 pub mod redis;
 
 /// Trait representing a cache driver.

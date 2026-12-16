@@ -61,7 +61,7 @@ fn register_functions(tera: &mut Tera) {
 /// Registers the request-scoped helpers (`csrf_field()` and friends) on app
 /// Tera instances. Not on the config renderer: no request is in scope there.
 fn register_app_functions(tera: &mut Tera) {
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     crate::controller::middleware::forgery_protection::tera_functions::register(tera);
     // `path(to='posts::show', id=7)`: the route table, by handler name.
     crate::controller::route_table::tera_functions::register(tera);
@@ -85,9 +85,9 @@ pub fn instance() -> Tera {
 /// mailer template has no flash to show, so it does not get them.
 #[must_use]
 pub fn view_instance() -> Tera {
-    #[allow(unused_mut)] // nothing to add without `auth_session`
+    #[allow(unused_mut)] // nothing to add without `auth`
     let mut tera = instance();
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     crate::controller::middleware::flash::tera_functions::register(&mut tera);
     tera
 }

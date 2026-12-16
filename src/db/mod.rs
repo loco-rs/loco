@@ -5,8 +5,8 @@
 //! the boot-time convergence switches, seeding from YAML fixtures and dumping the
 //! schema.
 //!
-//! Loco supports **PostgreSQL** and **SQLite** (features `db-postgres` and
-//! `db-sqlite`).
+//! Loco supports **PostgreSQL** and **SQLite** (features `postgres` and
+//! `sqlite`).
 
 use std::{collections::HashMap, path::Path, time::Duration};
 

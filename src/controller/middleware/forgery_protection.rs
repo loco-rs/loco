@@ -13,7 +13,7 @@
 //!   authenticity token, either in the `X-CSRF-Token` header or in the
 //!   `authenticity_token` form field. Templates get it from the
 //!   `csrf_field()`, `csrf_meta_tags()` and `csrf_token()` Tera functions,
-//!   handlers from the [`CsrfToken`] extractor. Needs the `auth_session`
+//!   handlers from the [`CsrfToken`] extractor. Needs the `auth`
 //!   feature: the token lives in a signed cookie keyed off
 //!   `auth.session.secret`, named `__Host-loco_csrf` when cookies are
 //!   `Secure` so a sibling subdomain cannot set it. Token mode runs the
@@ -187,7 +187,7 @@ fn refuse(error: &str, description: &str) -> Response {
 #[derive(Debug, Clone)]
 pub struct Middleware {
     config: ForgeryProtection,
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     token: std::result::Result<token::Settings, String>,
 }
 
@@ -195,17 +195,17 @@ impl Middleware {
     /// The middleware for `config` in `ctx`.
     #[must_use]
     pub fn new(config: ForgeryProtection, ctx: &AppContext) -> Self {
-        #[cfg(feature = "auth_session")]
+        #[cfg(feature = "auth")]
         let token = if config.enable && config.mode == Mode::Token {
             token::Settings::new(&config, ctx).map_err(|e| e.to_string())
         } else {
             Err("not in token mode".to_string())
         };
-        #[cfg(not(feature = "auth_session"))]
+        #[cfg(not(feature = "auth"))]
         let _ = ctx;
         Self {
             config,
-            #[cfg(feature = "auth_session")]
+            #[cfg(feature = "auth")]
             token,
         }
     }
@@ -235,7 +235,7 @@ impl MiddlewareLayer for Middleware {
                     },
                 )))
             }
-            #[cfg(feature = "auth_session")]
+            #[cfg(feature = "auth")]
             Mode::Token => {
                 let settings = std::sync::Arc::new(
                     self.token
@@ -249,9 +249,9 @@ impl MiddlewareLayer for Middleware {
                     },
                 )))
             }
-            #[cfg(not(feature = "auth_session"))]
+            #[cfg(not(feature = "auth"))]
             Mode::Token => Err(Error::Message(
-                "forgery_protection: `mode: token` needs the `auth_session` feature".to_string(),
+                "forgery_protection: `mode: token` needs the `auth` feature".to_string(),
             )),
         }
     }
@@ -284,10 +284,10 @@ async fn check_header(config: &ForgeryProtection, req: Request, next: Next) -> R
     next.run(req).await
 }
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use token::{current_token, CsrfToken};
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 mod token {
     use std::sync::{
         atomic::{AtomicBool, Ordering},
@@ -610,7 +610,7 @@ mod token {
 /// Tera functions for `token` mode: `csrf_token()`, `csrf_field()` and
 /// `csrf_meta_tags()`. Registered on every Loco Tera instance; they fail to
 /// render outside a request protected in `token` mode.
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub(crate) mod tera_functions {
     use tera::{Kwargs, State, TeraResult, Value};
 
@@ -781,7 +781,7 @@ mod tests {
         assert_eq!(config.exempt, vec!["/hooks/".to_string()]);
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn masked_tokens_differ_and_verify() {
         let token = token::CsrfToken::new([7u8; 32], &ForgeryProtection::default());

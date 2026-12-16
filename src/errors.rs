@@ -180,11 +180,11 @@ pub enum Error {
     #[error(transparent)]
     InvalidMethod(#[from] InvalidMethod),
 
-    #[cfg(feature = "worker_redis")]
+    #[cfg(feature = "redis")]
     #[error(transparent)]
     Redis(#[from] redis::RedisError),
 
-    #[cfg(feature = "worker")]
+    #[cfg(loco_db)]
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
 
@@ -194,7 +194,7 @@ pub enum Error {
     #[error(transparent)]
     Cache(#[from] crate::cache::CacheError),
 
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(all(debug_assertions, feature = "cli"))]
     #[error(transparent)]
     Generators(#[from] loco_gen::Error),
 

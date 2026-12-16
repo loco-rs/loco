@@ -1,12 +1,12 @@
 // Choose the correct engine implementation based on the feature flag
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub mod engine_embedded;
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 pub use engine_embedded as engines;
 
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub mod engine;
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub use engine as engines;
 
 use axum::{extract::FromRequestParts, http::request::Parts, Extension};

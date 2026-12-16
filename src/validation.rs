@@ -4,7 +4,7 @@
 //! response: a map of field name to the rules that failed. It is built from a
 //! [`validator::ValidationErrors`] (request parameters validated with
 //! `#[derive(Validate)]`, see the `JsonValidate` extractors) and, with the
-//! `with-db` feature, from a loco-orm model's own validation errors, so
+//! database driver feature, from a loco-orm model's own validation errors, so
 //! `model.save(&db).await?` in a handler answers `422` with the same body.
 
 use serde::{Deserialize, Serialize};

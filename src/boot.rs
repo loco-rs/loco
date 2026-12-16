@@ -435,9 +435,9 @@ pub async fn create_context<H: Hooks>(
     // Refuse a session configuration that cannot work. The server-side store
     // itself opens on first use, so commands that never touch a session
     // (migrations, tasks) need neither its table nor Redis.
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     crate::auth::session_store::validate(&ctx.config)?;
-    #[cfg(feature = "auth_oauth")]
+    #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
     let ctx = H::after_context(ctx).await?;
@@ -450,7 +450,7 @@ pub async fn create_context<H: Hooks>(
 }
 
 /// Creates an application based on the specified mode and environment: builds
-/// the context, converges the database (with `with-db`) and the queue, then runs
+/// the context, converges the database (with a database driver) and the queue, then runs
 /// the app. The default [`Hooks::boot`].
 ///
 /// # Errors

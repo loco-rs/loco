@@ -5,10 +5,9 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum CacheConfig {
-    #[cfg(feature = "cache_inmem")]
     /// In-memory cache
     InMem(InMemCacheConfig),
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     /// Redis cache
     Redis(RedisCacheConfig),
     #[cfg(loco_db)]

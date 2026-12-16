@@ -54,7 +54,7 @@ use crate::{
 
 #[cfg(loco_db)]
 mod db;
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod redis;
 #[cfg(test)]
 mod tests;
@@ -543,7 +543,7 @@ fn session_config(config: &Config) -> Option<&crate::config::SessionConfig> {
 }
 
 #[cfg_attr(
-    not(any(loco_db, feature = "cache_redis")),
+    not(any(loco_db, feature = "redis")),
     allow(unused_variables, unreachable_code)
 )]
 async fn build(ctx: &AppContext) -> Result<SessionStore> {
@@ -564,11 +564,11 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
         #[cfg(not(loco_db))]
         SessionStoreKind::Database => {
             return Err(Error::Message(
-                "auth.session.store is `database`, but loco-rs was built without a database driver (`db-sqlite` or `db-postgres`)"
+                "auth.session.store is `database`, but loco-rs was built without a database driver (`sqlite` or `postgres`)"
                     .to_string(),
             ))
         }
-        #[cfg(feature = "cache_redis")]
+        #[cfg(feature = "redis")]
         SessionStoreKind::Redis => {
             let uri = session
                 .redis_uri
@@ -586,10 +586,10 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                 })?;
             Arc::new(redis::Redis::connect(&uri).await?)
         }
-        #[cfg(not(feature = "cache_redis"))]
+        #[cfg(not(feature = "redis"))]
         SessionStoreKind::Redis => {
             return Err(Error::Message(
-                "auth.session.store is `redis`, but loco-rs was built without `cache_redis`"
+                "auth.session.store is `redis`, but loco-rs was built without the `redis` feature"
                     .to_string(),
             ))
         }

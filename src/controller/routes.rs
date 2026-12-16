@@ -862,7 +862,7 @@ mod tests {
     }
 
     #[cfg(loco_db)]
-    #[cfg(feature = "testing-core")]
+    #[cfg(feature = "testing")]
     #[tokio::test]
     async fn test_verb_explicit_same_path_multi_verb_merges_in_router() {
         use crate::controller::app_routes::AppRoutes;
