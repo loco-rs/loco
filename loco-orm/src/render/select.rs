@@ -534,12 +534,7 @@ pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statem
         None => {
             let template = super::select(ast, dialect);
             let shaped = template.as_ref().ok().and_then(|statement| {
-                let plain = statement.reports.is_empty()
-                    && !statement.skip_cache
-                    && !statement.locked
-                    && !statement.internal
-                    && !statement.asynchronous
-                    && !statement.local;
+                let plain = statement.is_plain();
                 let mut at = statement
                     .binds
                     .iter()
