@@ -456,3 +456,19 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - CORE step 4, transactions (b98618b6): one boxed `end_block`/`end_savepoint`. `transaction` 13,339 → 9,382 lines (×13 copies), −14.6k IR (−0.6%). Ir b3 +0.17%, b4 +0.25%, c5 −0.06%, c6 +0.55%, c7 +0.13%; wall ranges overlap.
 - APPS load.rs stage 3 (977133ae3): one instance of each load core via `Erased`. C2 lib −33.3k IR (stages 1–3: −80.4k, −4.7%). Callgrind `nested` −1.0% vs original. Conformance 8865/0, plain and reversed.
 - Totals: c2app IR 2,715,751 → 2,431,181 (−10.5%, includes merges between steps). Both lines closed: what remains is on hot paths the ≤2% Ir gate keeps typed (est. 0.2–0.4% left). Detail: perf-hunt/CORE.md §(F), perf-hunt/APPS.md §Phase 3 summary.
+
+## PG b2-b5 against raw sqlx, baseline on 0158f39cf (APPS, 16 Dec)
+
+Harness: `loco-orm-bench` release build, `ORM_PG_URL` on the local PG16, client pinned with `taskset -c 0`, 3 passes, each value is the in-binary median (µs/op). The M2 binaries (`zen/`, `sqlx-raw/bench_pg`) are not on this box, so the M2 pair 1847 vs 1743 was not reproduced; this is the in-repo harness only. Absolute b5 here (8-9 ms) is not comparable with M2 (1.8 ms): different data shape and run.
+
+| Op | loco-orm (3 passes) | raw sqlx (3 passes) | SeaORM |
+|---|---|---|---|
+| b1 | 57 / 57 / 59 | 63 / 76 / 68 | 150 / 155 / 153 |
+| b2 | 191 / 173 / 183 | 229 / 233 / 250 | 280 / 284 / 272 |
+| b3 | 152 / 158 / 157 | 319 / 303 / 307 | 351 / 377 / 388 |
+| b4 | 138 / 119 / 130 | 263 / 214 / 297 | 347 / 286 / 420 |
+| b5 | 9014 / 7912 / 8217 | 8954 / 8403 / 9377 | 9807 / 8680 / 9719 |
+
+- b2-b4: loco-orm is below raw sqlx in every pass (b2 0.75x, b3 0.51x, b4 0.5x), so there is nothing to push down.
+- b5: equal within noise (medians 8217 vs 8954; per-pass spread 14%). Not slower than raw on this harness.
+- No loco-orm change made (net lines 0).
