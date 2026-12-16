@@ -741,9 +741,9 @@ since they restate the trait's own API.
 
 ### `QueueConfig`
 
-- `variant` **Postgres** — Postgres queue (requires `db-postgres` feature)
+- `variant` **Postgres** — Postgres queue (requires `postgres` feature)
 - `variant` **Redis** — Redis queue
-- `variant` **Sqlite** — Sqlite queue (requires `db-sqlite` feature)
+- `variant` **Sqlite** — Sqlite queue (requires `sqlite` feature)
 - `fn` **dangerously_flush**`(self: &Self) -> bool` — Whether this queue is configured to discard all jobs on startup,
 
 ### `RetentionConfig`
@@ -765,8 +765,8 @@ since they restate the trait's own API.
 ### `SessionStoreKind`
 
 - `variant` **Cookie** — The whole session in one signed cookie. Stateless; cannot be revoked
-- `variant` **Database** — A `loco_sessions` table in the app database (`with-db`)
-- `variant` **Redis** — Redis keys with a TTL (`cache_redis` feature)
+- `variant` **Database** — A `loco_sessions` table in the app database (`sqlite` or `postgres`)
+- `variant` **Redis** — Redis keys with a TTL (`redis` feature)
 - `fn` **is_server_side**`(self: Self) -> bool` — Whether the session data lives on the server
 
 ### `SignatureEncoding`
