@@ -1,0 +1,12 @@
+[package]
+name = "ct-sea"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+sea-orm = { version = "=2.0.4", default-features = false, features = ["macros","sqlx-postgres","runtime-tokio-rustls","with-chrono"] }
+[workspace]
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
