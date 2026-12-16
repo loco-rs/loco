@@ -503,7 +503,7 @@ async fn query_cache__test_destroy() {
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
         let task = Task::query().find(1, &cache).await?;
-        task.delete(&cache).await
+        task.destroy(&cache).await
     })
     .await;
     check("L1030", &n);

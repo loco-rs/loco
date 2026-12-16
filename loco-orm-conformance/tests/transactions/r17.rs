@@ -98,7 +98,7 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
         check("L1108", &saved[2].is_ok());
         let saved: Vec<Topic> = saved.into_iter().map(|t| t.unwrap()).collect();
         first.clone().change().update(sp).await.unwrap();
-        second.clone().delete(sp).await.unwrap();
+        second.clone().destroy(sp).await.unwrap();
         check("L1111", &Topic::find(saved[0].id, sp).await.is_ok());
         check("L1112", &saved[0].id);
         check("L1113", &Topic::find(saved[1].id, sp).await.is_ok());

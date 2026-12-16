@@ -121,7 +121,7 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         let book = Book::new().author_id(author.id).create(tx).await?;
         let before = Book::query().count(tx).await?;
         tx.transaction(async |inner| {
-            let halted = book.delete(inner).await.unwrap_err();
+            let halted = book.destroy(inner).await.unwrap_err();
             assert_eq!(halted.label(), "aborted");
             Ok::<_, Error>(())
         })

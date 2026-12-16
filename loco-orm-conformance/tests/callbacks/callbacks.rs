@@ -228,7 +228,7 @@ async fn callbacks__test_destroy() {
     let cx = Cx::isolated(FIXTURES).await;
     take_history();
     let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
-    david.delete(cx.db()).await.unwrap();
+    david.destroy(cx.db()).await.unwrap();
     check("L348", &take_history());
 }
 

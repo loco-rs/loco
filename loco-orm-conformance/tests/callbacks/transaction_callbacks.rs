@@ -116,7 +116,7 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
-    first.clone().delete(cx.db()).await.unwrap();
+    first.clone().destroy(cx.db()).await.unwrap();
     take_events();
     // The record is gone; destroying it again does nothing and fires nothing (Rails also
     // sets `abort_before_destroy`, which a deleted row cannot show).
@@ -173,7 +173,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_destroy_after_tra
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    first.delete(cx.db()).await.unwrap();
+    first.destroy(cx.db()).await.unwrap();
     check("L189", &on_ops(&take_events()));
 }
 
@@ -226,7 +226,7 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
         .update(cx.db())
         .await
         .unwrap();
-    person.delete(cx.db()).await.unwrap();
+    person.destroy(cx.db()).await.unwrap();
     check("L586", &on_ops(&take_events()));
 }
 
@@ -239,7 +239,7 @@ async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
     check("L617", &names(take_events()));
     let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
     check("L622", &names(take_events()));
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     check("L626", &names(take_events()));
 }
 
@@ -275,10 +275,10 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
         .await
         .unwrap();
     take_events();
-    topic.clone().delete(cx.db()).await.unwrap();
+    topic.clone().destroy(cx.db()).await.unwrap();
     // The second and third deletes find nothing to delete and fire nothing.
-    let _second = topic.delete(cx.db()).await;
-    let _third = clone.delete(cx.db()).await;
+    let _second = topic.destroy(cx.db()).await;
+    let _third = clone.destroy(cx.db()).await;
     check(
         "L801",
         &only(&take_events(), "commit:destroy", "commit_on_destroy"),
@@ -293,7 +293,7 @@ async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
         .await
         .unwrap();
     take_events();
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     // `topic_clone.save` finds the row gone: the update matches nothing.
     let _gone = clone
         .change()
@@ -318,7 +318,7 @@ async fn transaction_callbacks__test_callback_on_action_with_condition() {
     check("L886", &names(take_events()));
     let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
     check("L891", &names(take_events()));
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     check("L895", &names(take_events()));
 }
 

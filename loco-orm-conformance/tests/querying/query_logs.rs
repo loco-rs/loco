@@ -154,7 +154,7 @@ async fn query_logs__test_delete_is_commented() {
     let seen = Everything::watch(cx.db());
     let outcome: loco_orm::Result<()> = async {
         let sp = tx.begin_savepoint().await?;
-        record.delete(&sp).await?;
+        record.destroy(&sp).await?;
         sp.release().await
     }
     .await;

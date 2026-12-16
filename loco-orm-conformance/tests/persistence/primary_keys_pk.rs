@@ -272,7 +272,7 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
 async fn assert_auto_incremented(m: &Mig) {
     let record1 = AutoIncrement::new().create(m.db()).await.unwrap();
     check("L323", &record1.id);
-    record1.clone().delete(m.db()).await.unwrap();
+    record1.clone().destroy(m.db()).await.unwrap();
     let record2 = AutoIncrement::new().create(m.db()).await.unwrap();
     check("L328", &record2.id);
     // `assert_operator record2.id, :>, record1.id`: the recorded value is `record2.id`.

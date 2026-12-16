@@ -265,7 +265,7 @@ async fn adapters__postgresql__foreign_table__test_delete_record() {
     let (m, id) = setup().await;
     let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
     let before = ForeignProfessor::count(m.db()).await.unwrap();
-    professor.delete(m.db()).await.unwrap();
+    professor.destroy(m.db()).await.unwrap();
     let after = ForeignProfessor::count(m.db()).await.unwrap();
     // `assert_difference("ForeignProfessor.count", -1)`: the difference (volatile in the trace).
     // The first inner assertion: the count changed at all.

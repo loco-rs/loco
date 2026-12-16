@@ -367,7 +367,7 @@ async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes
     clean(cx.db()).await;
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
-    let out = bird.delete(&g).await;
+    let out = bird.destroy(&g).await;
     check_err("L34", &out);
     check("L38", &out.as_ref().err().map(ToString::to_string));
 }
