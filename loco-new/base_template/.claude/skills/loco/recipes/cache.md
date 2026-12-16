@@ -32,11 +32,10 @@ If a cache "isn't working," check that this block exists before debugging your
 keys. (Rails' test env uses a null store that computes through; Loco's `Null`
 driver errors on writes, so keep a real cache in `test.yaml`.)
 
-`cache_inmem` is already in loco-rs's **default features** — `InMem` needs no
-change to `Cargo.toml`. Redis does:
+`InMem` is always compiled in and needs no change to `Cargo.toml`. Redis does:
 
 ```toml
-loco-rs = { version = "1.1", features = ["cache_redis"] }
+loco-rs = { version = "1.1", features = ["redis"] }
 ```
 
 ```yaml
@@ -46,7 +45,7 @@ cache:
 ```
 
 Or keep the cache in the app's own database, with no Redis and no feature to
-enable (`with-db` is a default feature). This is the Solid Cache equivalent:
+enable beyond a database driver (`sqlite` is a default feature). This is the Solid Cache equivalent:
 
 ```yaml
 cache:
