@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use crate::common::{users_sum, Backend, Sums, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
-use crate::timed;
+use crate::{timed, timed_then};
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
@@ -136,7 +136,7 @@ macro_rules! contender {
                         assert_eq!(post.id, id);
                         std::hint::black_box(post)
                     }),
-                    1 => timed!(iters, |_i| {
+                    1 => timed_then!(iters, |_i| {
                         let posts: Vec<Post> = decode_all(
                             &sqlx::query("SELECT id, user_id, title, body, votes FROM bench_posts ORDER BY id LIMIT 100")
                                 .fetch_all(pool)
@@ -147,8 +147,9 @@ macro_rules! contender {
                         // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
                         assert_eq!(posts.len(), 100);
                         assert_eq!(posts[0].id, 1);
-                        sums(&posts).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
                         std::hint::black_box(posts)
+                    }, |posts| {
+                        sums(&posts).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
                     }),
                     2 => timed!(iters, |i| {
                         let post: Post = decode_one(&sqlx::query($insert).bind(sink).bind(format!("new {i}")).fetch_one(pool).await.map_err(e)?).map_err(e)?;
@@ -162,7 +163,7 @@ macro_rules! contender {
                         assert_eq!(post.title, title);
                         std::hint::black_box(post)
                     }),
-                    _ => timed!(iters, |_i| {
+                    _ => timed_then!(iters, |_i| {
                         let users: Vec<User> = decode_all(
                             &sqlx::query("SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100")
                                 .fetch_all(pool)
@@ -185,13 +186,14 @@ macro_rules! contender {
                             .collect();
                         assert_eq!(loaded.len(), USERS);
                         assert_eq!(loaded.iter().map(|(_, p)| p.len()).sum::<usize>(), USERS * POSTS_PER_USER);
+                        std::hint::black_box(loaded)
+                    }, |loaded| {
                         assert!(loaded.iter().all(|(u, p)| p.len() == POSTS_PER_USER && p.iter().all(|x| x.user_id == u.id)));
                         assert_eq!(loaded.iter().map(|(u, _)| u.id + u.name.len() as i64 + u.email.len() as i64).sum::<i64>(), users_sum());
                         let all: Vec<&Post> = loaded.iter().flat_map(|(_, p)| p.iter()).collect();
                         let mut t = Sums::default();
                         for x in &all { t.add(x.id, x.user_id, &x.title, x.body.as_deref(), x.votes); }
                         t.assert_seeded(SEEDED_POSTS, all.iter().find(|x| x.id == 1).map(|x| x.title.as_str()));
-                        std::hint::black_box(loaded)
                     }),
                 })
             }

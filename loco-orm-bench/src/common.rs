@@ -86,6 +86,25 @@ macro_rules! timed {
     }};
 }
 
+/// Like `timed!`, but the body's last value is handed to `$check` once the clock has stopped, so a
+/// full-content check runs once per pass and never inside the timed region.
+#[macro_export]
+macro_rules! timed_then {
+    ($iters:expr, |$i:ident| $body:expr, |$last:ident| $check:expr) => {{
+        let iters: usize = $iters;
+        let mut kept = None;
+        let start = std::time::Instant::now();
+        for $i in 0..iters {
+            kept = Some($body);
+        }
+        let us = start.elapsed().as_secs_f64() * 1e6 / iters as f64;
+        if let Some($last) = kept {
+            $check;
+        }
+        us
+    }};
+}
+
 const SQLITE_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS bench_posts",
     "DROP TABLE IF EXISTS bench_users",

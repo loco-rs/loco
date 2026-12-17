@@ -414,10 +414,13 @@ async fn adapters__postgresql__hstore__test_disable_enable_hstore() {
 
 // ---- schema changes through the migration builder --------------------------------------------------------
 
+/// `hstore` in the scratch schema, which is the whole search path: an install another test left
+/// in `public` is dropped first, since `IF NOT EXISTS` would keep it there out of sight.
 async fn mig_setup() -> Mig {
     let mut m = Mig::new().await;
     for sql in [
-        "CREATE EXTENSION IF NOT EXISTS hstore",
+        "DROP EXTENSION IF EXISTS hstore CASCADE",
+        "CREATE EXTENSION hstore",
         "DROP TABLE IF EXISTS hstores",
     ] {
         m.execute(sql).await.unwrap();
