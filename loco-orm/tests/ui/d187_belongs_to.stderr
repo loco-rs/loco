@@ -17,8 +17,8 @@ help: the following other types implement trait `loco_orm::load::KeyField<K>`
 error[E0080]: evaluation panicked: a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)
  --> tests/ui/d187_belongs_to.rs:3:1
   |
-3 | #[model(table = "ui_books", key = (author_id, id))]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<Book as loco_orm::Keyed>::KEY_COLUMN` failed here
+3 | #[model(table_name = "ui_books", primary_key = (author_id, id))]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<Book as loco_orm::Keyed>::KEY_COLUMN` failed here
 
 note: erroneous constant encountered
   --> tests/ui/d187_belongs_to.rs:10:1
