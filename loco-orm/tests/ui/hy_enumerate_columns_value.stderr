@@ -1,5 +1,5 @@
-error: unknown `#[model]` option; expected `table = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`
- --> tests/ui/hy_enumerate_columns_value.rs:4:31
+error: unknown `#[model]` option; expected `table_name = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`
+ --> tests/ui/hy_enumerate_columns_value.rs:4:36
   |
-4 | #[model(table = "ui_widgets", enumerate_columns = true)]
-  |                               ^^^^^^^^^^^^^^^^^
+4 | #[model(table_name = "ui_widgets", enumerate_columns = true)]
+  |                                    ^^^^^^^^^^^^^^^^^

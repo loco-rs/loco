@@ -7,8 +7,8 @@ error: `dependent` is `delete` (each row through its own delete), `delete_all` (
 error[E0425]: cannot find type `Owner` in this scope
   --> tests/ui/ag_restrict_with_error_unknown.rs:11:21
    |
-10 | #[model(table = "pets")]
-   | ------------------------ similarly named struct `owner` defined here
+10 | #[model(table_name = "pets")]
+   | ----------------------------- similarly named struct `owner` defined here
 11 | #[belongs_to(owner: Owner)]
    |                     ^^^^^
    |

@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Row, __names::mood, 0, 1>` is `Mood` and NOT NULL; it cannot take `&str`
+error[E0277]: column `__names::mood` is `Mood` and NOT NULL; it cannot take `&str`
   --> tests/ui/be_enum_invalid_value.rs:18:29
    |
 18 |     let _ = Row::new().mood("unknown");
@@ -6,8 +6,8 @@ error[E0277]: column `loco_orm::col::Col<Row, __names::mood, 0, 1>` is `Mood` an
    |                        |
    |                        required by a bound introduced by this call
    |
-help: the trait `Value<loco_orm::col::Col<Row, __names::mood, 0, 1>, Mood>` is not implemented for `&str`
-      but trait `Value<loco_orm::col::Col<Row, __names::mood, 0, 1>, std::string::String>` is implemented for it
+help: the trait `Value<__names::mood, Mood>` is not implemented for `&str`
+      but trait `Value<__names::mood, std::string::String>` is implemented for it
   --> src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -25,8 +25,8 @@ help: the trait `Value<loco_orm::col::Col<Row, __names::mood, 0, 1>, Mood>` is n
 note: required by a bound in `NewRow::<__State>::mood`
   --> tests/ui/be_enum_invalid_value.rs:11:1
    |
-11 | #[model(table = "moods")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::mood`
+11 | #[model(table_name = "moods")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::mood`
 ...
 14 |     pub mood: Mood,
    |         ---- required by a bound in this associated function

@@ -9,8 +9,8 @@ error[E0277]: the trait bound `post::comments: loco_orm::write::ThroughJoin` is 
 help: the trait `loco_orm::write::ThroughJoin` is not implemented for `post::comments`
   --> tests/ui/au_through_plain_has_many.rs:5:1
    |
- 5 | #[model(table = "au_posts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 5 | #[model(table_name = "au_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `Graph::<M, K>::through`
   --> src/write/graph.rs
    |
