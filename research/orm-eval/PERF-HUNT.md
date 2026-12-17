@@ -548,3 +548,13 @@ b2 and b5 used to run `Sums::assert_seeded` (and, in b5, `users_sum`) inside the
 | PostgreSQL | 1.32x (1.28-1.39) [0.91] | 1.47x (1.40-1.55) [0.76] | 2.55x (2.34-2.93) [0.40] | 2.50x (2.34-2.86) [0.45] | 1.10x (1.05-1.11) [0.96] |
 
 Microseconds per op (loco-orm / SeaORM / raw sqlx): SQLite b1 2.0/86.0/31.9, b2 31.8/447.5/532.7, b3 17.9/89.2/116.7, b4 10.0/85.8/66.1, b5 2089/5924/5685. PostgreSQL b1 55.6/73.3/62.5, b2 142.8/209.3/187.9, b3 140.4/360.6/325.1, b4 116.2/316.8/256.4, b5 11022/12050/11514.
+
+Provenance of this 5-pass table:
+
+- Build: `4c2bd6f1f` (bench code) on integration `3cf76f883`; `loco-orm/src` is the `3cf76f883` tree. The binary was built from that tree plus a rustfmt-only reflow of three bench files. Release mode: `cargo +1.98 build --release -p loco-orm-bench`; every pass reports `debug_build: false`.
+- Command, run 5 times in a row, one JSON per pass: `ORM_PG_URL=postgres://orm:orm@localhost/orm_test loco-orm-bench --only loco-orm,sqlx,sea-orm --out pN.json`. No `taskset`; 4 vCPU VM, local PostgreSQL 16 on the same host.
+- `ORM_BENCH_SQLX_DEFAULTS` was unset, so all three contenders use the same connection settings (D226: WAL, `synchronous=NORMAL`, row buffer 50, no ping per acquire on PostgreSQL). The `sqlite` description string inside these five JSON files still says sqlx runs `synchronous=FULL`; that text was stale (fixed in `loco-orm-bench/src/main.rs`) and does not describe what ran. Passes from this commit on also record `sqlx_defaults`.
+- Raw data: `research/orm-eval/perf-hunt/b5-5pass-4c2bd6f1f/p1.json` to `p5.json`. The medians above are the median over the five per-pass medians.
+
+How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loco-orm-sqlite-ffi`), not sqlx. Its SQLite lead over raw sqlx (about 16x on b1, loco-orm / raw sqlx = 0.06) comes mostly from that driver, not only from the ORM layer. Compare SQLite ratios against SeaORM or raw sqlx as "loco-orm as shipped", not as "ORM overhead". On PostgreSQL loco-orm uses sqlx underneath, so there the ratios are close to 1 and show the ORM layer alone.
+
