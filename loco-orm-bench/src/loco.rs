@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
 
 use crate::common::{users_sum, Sums, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
-use crate::timed;
+use crate::{timed, timed_then};
 
 #[model(table_name = "bench_users")]
 #[has_many(posts: Post)]
@@ -139,19 +139,24 @@ impl Bench {
                 assert_eq!(post.id.get(), &id);
                 std::hint::black_box(post)
             }),
-            1 => timed!(iters, |_i| {
-                let posts = Post::query()
-                    .order(Post::id)
-                    .limit(100)
-                    .all(db)
-                    .await
-                    .map_err(e)?;
-                // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
-                assert_eq!(posts.len(), 100);
-                assert_eq!(posts[0].id.get(), &1);
-                sums(posts.iter()).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
-                std::hint::black_box(posts)
-            }),
+            1 => timed_then!(
+                iters,
+                |_i| {
+                    let posts = Post::query()
+                        .order(Post::id)
+                        .limit(100)
+                        .all(db)
+                        .await
+                        .map_err(e)?;
+                    // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
+                    assert_eq!(posts.len(), 100);
+                    assert_eq!(posts[0].id.get(), &1);
+                    std::hint::black_box(posts)
+                },
+                |posts| {
+                    sums(posts.iter()).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
+                }
+            ),
             2 => timed!(iters, |i| {
                 let post = Post::new()
                     .set(Post::user_id, Id::<User>::new(sink))
@@ -175,38 +180,43 @@ impl Bench {
                     .map_err(e)?;
                 assert_eq!(self.post.title, title);
             }),
-            _ => timed!(iters, |_i| {
-                let users = User::query()
-                    .includes(User::posts)
-                    .order(User::id)
-                    .limit(USERS as u64)
-                    .all(db)
-                    .await
-                    .map_err(e)?;
-                assert_eq!(users.len(), USERS);
-                assert_eq!(
-                    users.iter().map(|u| u.posts().len()).sum::<usize>(),
-                    USERS * POSTS_PER_USER
-                );
-                assert!(users.iter().all(|u| u.posts().len() == POSTS_PER_USER
-                    && u.posts().iter().all(|x| x.user_id.get() == u.id.get())));
-                assert_eq!(
-                    users
-                        .iter()
-                        .map(|u| u.id.get() + u.name.len() as i64 + u.email.len() as i64)
-                        .sum::<i64>(),
-                    users_sum()
-                );
-                sums(users.iter().flat_map(|u| u.posts().iter())).assert_seeded(
-                    SEEDED_POSTS,
-                    users
-                        .iter()
-                        .flat_map(|u| u.posts().iter())
-                        .find(|x| *x.id.get() == 1)
-                        .map(|x| x.title.as_str()),
-                );
-                std::hint::black_box(users)
-            }),
+            _ => timed_then!(
+                iters,
+                |_i| {
+                    let users = User::query()
+                        .includes(User::posts)
+                        .order(User::id)
+                        .limit(USERS as u64)
+                        .all(db)
+                        .await
+                        .map_err(e)?;
+                    assert_eq!(users.len(), USERS);
+                    assert_eq!(
+                        users.iter().map(|u| u.posts().len()).sum::<usize>(),
+                        USERS * POSTS_PER_USER
+                    );
+                    std::hint::black_box(users)
+                },
+                |users| {
+                    assert!(users.iter().all(|u| u.posts().len() == POSTS_PER_USER
+                        && u.posts().iter().all(|x| x.user_id.get() == u.id.get())));
+                    assert_eq!(
+                        users
+                            .iter()
+                            .map(|u| u.id.get() + u.name.len() as i64 + u.email.len() as i64)
+                            .sum::<i64>(),
+                        users_sum()
+                    );
+                    sums(users.iter().flat_map(|u| u.posts().iter())).assert_seeded(
+                        SEEDED_POSTS,
+                        users
+                            .iter()
+                            .flat_map(|u| u.posts().iter())
+                            .find(|x| *x.id.get() == 1)
+                            .map(|x| x.title.as_str()),
+                    );
+                }
+            ),
         })
     }
 }
