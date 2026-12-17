@@ -18,7 +18,7 @@ use crate::{
         common::Page,
         {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
     },
-    models::{{ snake_plural }}::{{ pascal_singular }},{% if has_owner %}
+    models::{{ snake_plural }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},{% if has_owner %}
     models::users::User,{% endif %}
 };
 
