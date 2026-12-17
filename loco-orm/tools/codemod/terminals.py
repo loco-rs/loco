@@ -47,7 +47,7 @@ IDENT_ROLE_TX = {'tx', 'txn', 'trx', 'transaction'}
 
 def names_from_index(path):
     out = set()
-    pat = re.compile(r'^- `fn` \*\*([a-z_0-9]+)\*\*`\((.*?)\)(?: ->|`)')
+    pat = re.compile(r'^- (?:`fn` )?\*\*([a-z_0-9]+)\*\*`\((.*?)\)(?: ->|`|$)')
     for line in open(path, encoding='utf-8'):
         m = pat.match(line)
         if not m:
