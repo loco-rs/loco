@@ -154,8 +154,8 @@ impl Bench {
             }),
             2 => timed!(iters, |i| {
                 let post = Post::new()
-                    .user_id(Id::<User>::new(sink))
-                    .title(format!("new {i}"))
+                    .set(Post::user_id, Id::<User>::new(sink))
+                    .set(Post::title, format!("new {i}"))
                     .create(db)
                     .await
                     .map_err(e)?;
@@ -169,7 +169,7 @@ impl Bench {
                     .post
                     .clone()
                     .change()
-                    .title(title.clone())
+                    .set(Post::title, title.clone())
                     .update(db)
                     .await
                     .map_err(e)?;
