@@ -4,7 +4,7 @@ expression: "fs::read_to_string(tree_fs.root.join(\"src/models/movies.rs\")).exp
 ---
 use loco_rs::prelude::*;
 
-#[model(crate = loco_rs::orm, timestamps)]
+#[model(table_name = "movies", crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 pub struct Movie {
     pub id: Id<Movie>,

@@ -30,7 +30,7 @@ pub enum {{e.enum_name}} {
 }
 {%- endfor %}
 
-#[model(crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
+#[model(table_name = "{{plural_snake}}", crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
 #[derive(serde::Deserialize)]
 {%- for r in references %}
 #[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]

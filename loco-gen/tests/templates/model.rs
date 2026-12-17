@@ -488,7 +488,7 @@ fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
     .expect("Generation failed");
     let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
     assert!(
-        post.contains("#[model(crate = loco_rs::orm, timestamps)]"),
+        post.contains("#[model(table_name = \"posts\", crate = loco_rs::orm, timestamps)]"),
         "{post}"
     );
     assert!(
