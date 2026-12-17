@@ -3162,6 +3162,44 @@ where
     }
 }
 
+/// `first_or_create` and `find_or_create_by` of a collection proxy: the first target (matching `condition`), or a
+/// new one made from `new` (with its join row on a `through` collection). `true` when it was created.
+macro_rules! or_create {
+    ({$($bound:tt)+}, $new:ident) => {
+        /// The first target, or a new one made from `new` (`comments.first_or_create`).
+        pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
+        where
+            E: $($bound)+,
+            N: $new<R::Target>,
+        {
+            match self.related().first(db).await? {
+                Some(found) => Ok((found, false)),
+                None => Ok((self.create(new, db).await?, true)),
+            }
+        }
+
+        /// The first target matching `condition`, or a new one made from `new`
+        /// (`comments.find_or_create_by(attrs)`; the condition is typed and the shape is
+        /// separate, because a condition is not always an assignment).
+        pub async fn find_or_create_by<E, N, C, I>(
+            &self,
+            condition: C,
+            new: N,
+            db: &E,
+        ) -> Result<(R::Target, bool)>
+        where
+            E: $($bound)+,
+            N: $new<R::Target>,
+            C: crate::expr::IntoCond<R::Target, I>,
+        {
+            match self.related().filter(condition).first(db).await? {
+                Some(found) => Ok((found, false)),
+                None => Ok((self.create(new, db).await?, true)),
+            }
+        }
+    };
+}
+
 /// The read side of a collection proxy, the same for `has_many` and `has_many … through`.
 macro_rules! collection_reads {
     ($proxy:ident) => {
@@ -3247,37 +3285,7 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    /// The first child, or a new one made from `new` (`comments.first_or_create`).
-    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-        N: PartialRow<R::Target>,
-    {
-        match self.related().first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
-
-    /// The first child matching `condition`, or a new one made from `new`
-    /// (`comments.find_or_create_by(attrs)`; the condition is typed and the shape is
-    /// separate, because a condition is not always an assignment).
-    pub async fn find_or_create_by<E, N, C, I>(
-        &self,
-        condition: C,
-        new: N,
-        db: &E,
-    ) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-        N: PartialRow<R::Target>,
-        C: crate::expr::IntoCond<R::Target, I>,
-    {
-        match self.related().filter(condition).first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
+    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
 
     /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
     /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
@@ -3356,36 +3364,7 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    /// The first target, or a new one made from `new` with its join row
-    /// (`tags.first_or_create`).
-    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
-        N: NewRow<R::Target>,
-    {
-        match self.related().first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
-
-    /// The first target matching `condition`, or a new one made from `new` with its join row.
-    pub async fn find_or_create_by<E, N, C, I>(
-        &self,
-        condition: C,
-        new: N,
-        db: &E,
-    ) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
-        N: NewRow<R::Target>,
-        C: crate::expr::IntoCond<R::Target, I>,
-    {
-        match self.related().filter(condition).first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
+    or_create!({Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>}, NewRow);
 
     /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
     /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
@@ -3866,35 +3845,7 @@ where
         self.replace(&rows, db).await
     }
 
-    /// The first target, or a new one made from `new` with its join row.
-    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-        N: PartialRow<R::Target>,
-    {
-        match self.related().first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
-
-    /// The first target matching `condition`, or a new one made from `new` with its join row.
-    pub async fn find_or_create_by<E, N, C, I>(
-        &self,
-        condition: C,
-        new: N,
-        db: &E,
-    ) -> Result<(R::Target, bool)>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-        N: PartialRow<R::Target>,
-        C: crate::expr::IntoCond<R::Target, I>,
-    {
-        match self.related().filter(condition).first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => Ok((self.create(new, db).await?, true)),
-        }
-    }
+    or_create!({Executor + Suits<<R::Target as Model>::Write>}, PartialRow);
 }
 
 // ---- set_ids inside a graph's transaction (HC, D223) ----------------------------------------------
