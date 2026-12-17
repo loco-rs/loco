@@ -3,3 +3,4 @@
 2026-12-17T22:53:54Z eval: run separately on 9ba8e10cf because the 2h task limit killed the original run
   - eval: rc=0 (2026-12-17T22:53:54Z)
 2026-12-17T22:54:21Z round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
+2026-12-17T22:54:29Z bench: run separately on 9ba8e10cf because the 2h task limit killed the original run; fresh db orm_verify_161_11950
