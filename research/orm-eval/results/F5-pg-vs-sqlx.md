@@ -38,41 +38,48 @@ Reading it:
 - b1-b4, c6, c9, c11 (single-statement ops): loco-orm is 0.4-0.6 of raw sqlx.
 - c1, c5, c7, c8 are a tie (1.00-1.01): the time is in the server, not the client.
 - b5 is 1.18 here; a first pass-set (before a harness fix) gave 1.00 with the same statements (`users` page, then `posts WHERE user_id IN ($1..$100)`, identical to raw's). Treat it as noise around parity until a paired run says otherwise.
-- c12 is 1.90. Not a client cost: `eager_load` on a has_many under a limit runs two statements the way Rails does, first `SELECT DISTINCT posts.id .. LEFT OUTER JOIN comments ORDER BY posts.id LIMIT 20` (the join scans every comment row), then the joined load of those 20 ids. The raw contender fetches 20 posts and then their comments, with no join in the first step. Dropping the join from the id query when nothing filters on the child would remove most of the gap; not done (query.rs `all` is being edited by another unit).
+- c12 is 1.90 in this first table. Not a client cost: `eager_load` on a has_many under a limit runs two statements the way Rails does, first `SELECT DISTINCT posts.id .. LEFT OUTER JOIN comments ORDER BY posts.id LIMIT 20` (the join scans every comment row), then the joined load of those 20 ids. The raw contender fetches 20 posts and then their comments, with no join in the first step. The id select keeps its join to match Rails' SQL; see the c12 section below for the like-for-like numbers at `2173fce5c` (1.49 vs the 1-query contender, 1.09 vs the same two statements).
 
 Comparison is raw sqlx with hand-written SQL; no other ORM is in this table.
 
-## c12 after dropping the unused child join from the id select
+## c12: the limited id select keeps its join (Rails' SQL)
 
-The limited `SELECT DISTINCT` id statement no longer carries `LEFT OUTER JOIN comments` when no
-where/order/having reads the child table (kept when one does). Three interleaved passes, c12 alone:
-
-| backend | loco-orm (µs) | raw sqlx (µs) | ratio |
-|---|---|---|---|
-| PostgreSQL | 1367, 1267, 1411 | 1001, 1023, 1102 | 1.3 (was 1.9) |
-| SQLite, pinned | 104, 99, 108 | 178, 186, 183 | 0.57 |
-
-The remaining PostgreSQL gap is the second statement: the joined load returns 60 wide rows
-(posts columns repeated beside each comment) where raw reads 20 posts and 60 comments separately.
-
-b5 on PostgreSQL, 10 interleaved loco/raw pairs (5 runs each): ratios 1.23 0.98 0.99 0.88 1.02
-0.92 1.07 1.10 1.03 1.08, median 1.02. The earlier 1.18 was noise.
-
-## c12 like-for-like, and b5 pinned
-
-The 2-statement shape is the Rails shape: `eager_load` of a has_many under a limit runs a DISTINCT
-id select, then one joined select narrowed to those ids. loco-orm does that. The 1-query raw
-contender (`c12`) reads 20 posts and then their comments. A second raw contender (`c12b`, in
-`sqlx-raw/src/bin/bench_extra.rs`) runs the same two statements as loco-orm and groups in Rust.
-Five interleaved passes of c12 alone (µs/op):
+An earlier change dropped `LEFT OUTER JOIN comments` from the limited `SELECT DISTINCT` id statement when no
+where/order/having read the child table. It was reverted because it missed joins referenced by raw order
+strings and string joins, and because Rails keeps the join in that statement. The numbers that section gave
+(PostgreSQL 1.3 vs the 1-query raw contender) depended on that change and no longer apply. The numbers below are
+from `2173fce5c`, which keeps the join: 5 interleaved passes, c12 alone (BENCH_OPS_ONLY, 5 runs per op, fresh
+schema before each run, raw sqlx tuned), µs/op.
 
 | backend | loco-orm | raw, 1 query (`c12`) | raw, same 2 statements (`c12b`) | loco / 1-query | loco / 2-statement |
 |---|---|---|---|---|---|
-| PostgreSQL | 1054 1099 1130 1185 1156 | 941 894 914 830 886 | 1110 1146 1213 1136 1278 | 1.26 | 0.96 |
-| SQLite, pinned | 105 94 99 94 94 | 171 175 184 180 181 | 284 280 289 296 289 | 0.54 | 0.33 |
+| PostgreSQL | 1112 1059 1129 1148 1137 | 769 755 750 705 788 | 1037 1012 1039 1044 1149 | 1.49 | 1.09 |
+| SQLite, pinned | 101 98 99 98 97 | 174 181 173 183 189 | 288 300 292 269 286 | 0.54 | 0.34 |
 
-Ratios are of medians. Against the same two statements, loco-orm is at or below raw on both
-backends; the PostgreSQL gap to the 1-query contender is the statement shape, not client cost.
+Ratios are of medians; per-pass loco / 2-statement on PostgreSQL: 1.07 1.05 1.09 1.10 0.99. SQLite is unchanged
+by the revert (0.54 and 0.34 before and after).
+
+The 2-statement shape is the Rails shape: `eager_load` of a has_many under a limit runs a DISTINCT id select, then
+one joined select narrowed to those ids. loco-orm does that. The 1-query raw contender (`c12`) reads 20 posts and
+then their comments, with no join in the first step; a second raw contender (`c12b`, in
+`sqlx-raw/src/bin/bench_extra.rs`) runs the same two statements as loco-orm and groups in Rust. Against the same
+two statements loco-orm is 1.09x on PostgreSQL (the cost is the second statement's 60 wide rows, posts columns repeated beside
+each comment, decoded into models) and 0.34x on SQLite. The PostgreSQL gap to the 1-query contender is the
+statement shape, which matches Rails, not client cost.
+
+Paired check at `2173fce5c`, loco-orm vs the raw same-2-statements contender (`c12b`), 10 interleaved pairs
+(order alternated each pair, 5 runs per op, fresh schema before every run). The machine was busier than for the
+table above, so absolutes are higher (loco-orm median 1469 µs, raw 1422 µs); compare the ratios.
+Per-pair loco / raw: 1.04 1.01 1.00 1.05 1.02 1.01 1.02 1.14 1.19 0.98. Median 1.02, range 0.98-1.19; loco-orm is
+slower in 8 of 10 pairs, by 5% or less in 7 of them, and 14-19% in the two pairs where the raw run was fastest.
+Ratio of the medians 1.03. So against the same two statements loco-orm is about 2-3% slower on PostgreSQL, inside
+the 25% target; the earlier 0.96 (five passes, join dropped) and the 1.09 above (five passes) are the two ends of
+the same noise.
+
+## b5
+
+b5 on PostgreSQL, 10 interleaved loco/raw pairs (5 runs each): ratios 1.23 0.98 0.99 0.88 1.02
+0.92 1.07 1.10 1.03 1.08, median 1.02. The earlier 1.18 was noise.
 
 b5 on PostgreSQL with the client pinned (`taskset -c 0`), 10 interleaved loco/raw pairs: ratios
 0.75 0.76 0.92 0.86 0.99 1.01 0.82 0.99 0.80 0.88, median 0.87.
