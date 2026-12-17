@@ -880,15 +880,6 @@ pub fn owner_only_last(hops: &mut [Hop]) {
     }
 }
 
-/// `limit` and `offset` of the scopes along `hops`, for a read of one
-/// owner's rows (`related`).
-pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
-    for hop in hops {
-        ast.limit = hop.scope.limit.or(ast.limit);
-        ast.offset = hop.scope.offset.or(ast.offset);
-    }
-}
-
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
 pub fn scope_last<M: Model, S, L: LoadSet<M>>(

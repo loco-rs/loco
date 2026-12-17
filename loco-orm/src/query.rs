@@ -3284,7 +3284,10 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     if query.ast.pending == Some(crate::load::OWNER_ONLY) {
         query.ast.pending = None;
     }
-    crate::load::apply_owner_shape(&mut query.ast, &hops);
+    for hop in &hops {
+        query.ast.limit = hop.scope.limit.or(query.ast.limit);
+        query.ast.offset = hop.scope.offset.or(query.ast.offset);
+    }
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
