@@ -1141,7 +1141,9 @@ fn down(s: &mut Schema) {
 
 ## 531. `serial`, `ltree`, and a schema in an index name (XC, D1834)
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn up(s: &mut Schema) {
 s.create_table("things", |t| {
     t.id();
     t.serial("seq");          // seq serial NOT NULL        (Rails t.serial)
@@ -1149,6 +1151,7 @@ s.create_table("things", |t| {
     t.ltree("path").null();   // path ltree                 (needs the `ltree` extension)
 });
 s.remove_index("s.things", "name").name("s.things_idx"); // DROP INDEX "s"."things_idx"
+# }
 ```
 
 `serial` / `bigserial` / `smallserial` and `ltree` are PostgreSQL only (`Error::Unsupported` on SQLite for the
@@ -1188,7 +1191,9 @@ PostgreSQL all of them are `COMMENT ON`.
 A migration written for an older Rails keeps that version's defaults: implement `Change::compat()` and return the level.
 Each level also applies the older levels' overrides (`ActiveRecord::Migration::Compatibility`).
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::{prelude::*, Compat};
+# struct AddEvents;
 impl Change for AddEvents {
     fn compat(&self) -> Compat {
         Compat::find("5.2").unwrap() // Compat::V5_2
@@ -1212,10 +1217,18 @@ older: no default datetime precision. 7.0 and older: long table and index names 
 `DatabaseTasks::register_task` adds the task for an adapter, as Rails' `register_task` does. A later registration wins over
 the built-in SQLite and PostgreSQL tasks, so a test can record the calls.
 
-```rust,ignore
+```rust
+# use std::sync::Arc;
+# use loco_orm::{Result, migrate::{AdapterTask, DatabaseTasks, DbConfig}};
+# #[derive(Debug)]
+# struct MyTask;
+# impl AdapterTask for MyTask {}
+# async fn run() -> Result<()> {
+# let config = DbConfig::primary("custom://app");
 let tasks = DatabaseTasks::new("db").register_task("custom", Arc::new(MyTask));
 tasks.create_with(&DbConfig::primary("custom://app")).await?;
 tasks.structure_dump(&config, "structure.sql", None).await?;
+# Ok(()) }
 ```
 
 `migrate` clears the schema cache when it is done.
@@ -1225,7 +1238,9 @@ tasks.structure_dump(&config, "structure.sql", None).await?;
 A run holds PostgreSQL advisory lock `advisory_lock_id(current_database)`, the id Rails takes, so migrators of one database
 wait for each other. A block can hold it too, and a lock that is gone by the time it is released is an error.
 
-```rust,ignore
+```rust
+# use loco_orm::{Result, migrate::Migrator};
+# async fn run(migrator: &Migrator<'_>) -> Result<()> {
 let id = migrator.advisory_lock_id().await?;
 migrator
     .with_advisory_lock(async |lock| {
@@ -1233,6 +1248,7 @@ migrator
         lock.release().await.map(drop) // Err(Error::ConcurrentMigration) when the block returns
     })
     .await?;
+# Ok(()) }
 ```
 
 `Schema::datetime_type(DatetimeType::Timestamptz)` and `DumpOptions::new().datetime_type(..)` set what `datetime` means for one

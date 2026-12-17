@@ -192,11 +192,12 @@ rows)], &["aircraft"])` writes rows as given, with no labels or generated keys;
 `has_many :through` one join model as well as a `has_and_belongs_to_many`, with a composite owner
 key too. A list or map in a plain text column is written as its YAML (Rails' `with_yaml_fallback`).
 
-```rust,ignore
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # #[model(table_name = "cats")]
+# #[has_and_belongs_to_many(posts: Post)]
 # pub struct Cat { pub id: Id<Cat>, pub name: String }
 # #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String }
@@ -207,8 +208,10 @@ Ok(Fixtures::new()
     .with_template(|expr| Ok(expr.trim().to_uppercase()))
     .table::<Cat>("tom:\n  name: <%= tom %>\n")?
     .table::<Post>("one:\n  title: First\n")?
-    // A habtm join table: label -> label.
-    .join_table("cats_posts", "- cat: tom\n  post: one\n")?
+    // A habtm join table (`cats_posts`); `cat:` and `post:` name fixture labels.
+    .join_source_ref(Cat::posts, "cat")
+    .join_target_ref(Cat::posts, "post")
+    .join_table(Cat::posts, "tom_one:\n  cat: tom\n  post: one\n")?
     .chunk_rows(500)
     .chunk_bytes(64 * 1024))
 # };
