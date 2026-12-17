@@ -42,7 +42,7 @@ guide = "associations.md#43-self-joins"
 [[feature]]
 id = "eager_loading"
 tests = ["associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels", "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_three_levels_by_ping_pong", "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_condition"]
-guide = "querying.md#14-eager-loading"
+guide = "associations-loading.md#14-eager-loading"
 
 [[feature]]
 id = "scopes"
@@ -62,7 +62,7 @@ guide = "basics.md#19-callbacks-section-by-section"
 [[feature]]
 id = "enums"
 tests = ["calculations__test_aggregate_attribute_on_enum_type", "dirty__test_attribute_changed_properly_type_casts_enum_values", "insert_all__test_insert_all_with_enum_values", "associations__has_many_associations__test_association_enum_works_properly"]
-guide = "querying.md#17-enums"
+guide = "models-and-types.md#17-enums"
 
 [[feature]]
 id = "timestamps"
@@ -71,8 +71,8 @@ guide = "basics.md#timestamps-under-other-names"
 
 [[feature]]
 id = "soft_delete"
-tests = []
-guide = "basics.md#54-delete"
+tests = ["join_statements_snapshot", "so_soft_delete_not_option", "so_soft_delete_not_timestamp", "so_with_deleted_plain_model", "so_restore_plain_model", "so_replica_restore", "so_replica_delete_all", "so_replica_force_delete", "so_replica_force_delete_all", "s_soft_deleted_mix", "s_soft_deleted_unique_index"]
+guide = "writes.md#115-soft-delete-so-d215"
 
 [[feature]]
 id = "optimistic_locking"
@@ -87,7 +87,7 @@ guide = "basics.md#upsert"
 [[feature]]
 id = "bulk_insert"
 tests = ["insert_all__test_insert_all", "insert_all__test_insert_all_can_skip_duplicate_records", "insert_all__test_insert_all_raises_on_duplicate_records", "insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil"]
-guide = "querying.md#28-inserting-without-reading-back"
+guide = "writes.md#28-inserting-without-reading-back"
 
 [[feature]]
 id = "batch_iteration"
@@ -137,7 +137,7 @@ guide = "basics.md#16-uuid-keys"
 [[feature]]
 id = "composite_keys"
 tests = ["primary_keys__test_composite_primary_key", "finder__test_find_with_a_multiple_sets_of_composite_primary_key", "persistence__test_delete_with_multiple_composite_primary_keys", "batches__test_find_each_iterates_over_composite_primary_key"]
-guide = "querying.md#89-composite-primary-keys-ck-d187"
+guide = "models-and-types.md#89-composite-primary-keys-ck-d187"
 
 [[feature]]
 id = "counter_cache"
@@ -147,7 +147,7 @@ guide = "associations.md#82-counter-caches-touch-dependent--and-transactions"
 [[feature]]
 id = "dirty_tracking"
 tests = ["dirty__test_attribute_changes", "dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred", "dirty__test_attribute_before_last_save_returns_the_original_value_before_saving"]
-guide = "querying.md#59-dirty-tracking-and-createwith"
+guide = "writes.md#59-dirty-tracking-and-createwith"
 
 [[feature]]
 id = "migrations"
