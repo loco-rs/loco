@@ -700,49 +700,79 @@ fn text_ref(row: &SRow, index: usize) -> Result<Option<Cow<'_, str>>> {
 /// ~25% of the instructions of a 100-row read. `None` means "not this shape": the caller falls
 /// back to the general parsers, so the set of accepted inputs does not change.
 fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
-    let b = value.as_bytes();
-    if b.len() < 19 || b.len() > 29 {
-        return None;
+    const ZEROS: u64 = u64::from_le_bytes(*b"00000000");
+    /// Bytes 0..8 (`YYYY-MM-`) and 8..16 (`DD HH:MM`) as eight lanes: digit lanes become
+    /// 0..=9, separator lanes must equal `sep` exactly (`None` otherwise).
+    #[inline(always)]
+    fn lanes(word: [u8; 8], digits: u64, sep: u64) -> Option<u64> {
+        let w = u64::from_le_bytes(word);
+        let d = (w ^ ZEROS) & digits;
+        // Each digit lane is 0x30..=0x39: high nibble 3 (now 0), low nibble at most 9.
+        let ok = (w & !digits) == sep
+            && d & 0xF0F0_F0F0_F0F0_F0F0 == 0
+            && (d + 0x0606_0606_0606_0606) & 0x1010_1010_1010_1010 & digits == 0;
+        ok.then_some(d)
+    }
+    /// Lane `i` of the result is the two-digit number in lanes `i` and `i + 1` (lanes hold
+    /// 0..=9, so `*10` stays inside a lane and the sum is at most 99).
+    #[inline(always)]
+    fn pairs(d: u64) -> u64 {
+        d.wrapping_mul(10).wrapping_add(d >> 8)
     }
     #[inline(always)]
-    fn digits_of(b: &[u8], from: usize, n: usize) -> Option<u32> {
-        let mut acc = 0u32;
-        for &c in &b[from..from + n] {
-            let d = c.wrapping_sub(b'0');
-            if d > 9 {
-                return None;
-            }
-            acc = acc * 10 + u32::from(d);
-        }
-        Some(acc)
+    fn lane(v: u64, i: u32) -> u32 {
+        ((v >> (8 * i)) & 0xFF) as u32
     }
-    let digits = |from: usize, n: usize| digits_of(b, from, n);
-    if b[4] != b'-'
-        || b[7] != b'-'
-        || (b[10] != b' ' && b[10] != b'T')
-        || b[13] != b':'
-        || b[16] != b':'
-    {
+    let b = value.as_bytes();
+    let (head, frac) = b.split_first_chunk::<19>()?;
+    let (a, rest) = head.split_first_chunk::<8>()?;
+    let (c, tail) = rest.split_first_chunk::<8>()?;
+    // `YYYY-MM-`: digits in lanes 0-3, 5, 6; `-` in lanes 4 and 7.
+    let a = pairs(lanes(*a, 0x00FF_FF00_FFFF_FFFF, 0x2D00_002D_0000_0000)?);
+    // `DD HH:MM` or `DDTHH:MM`: digits in lanes 0, 1, 3, 4, 6, 7; `:` in lane 5.
+    let c = pairs(
+        lanes(*c, 0xFFFF_00FF_FF00_FFFF, 0x0000_3A00_0020_0000)
+            .or_else(|| lanes(*c, 0xFFFF_00FF_FF00_FFFF, 0x0000_3A00_0054_0000))?,
+    );
+    // `:SS`.
+    let (s1, s2) = (tail[1].wrapping_sub(b'0'), tail[2].wrapping_sub(b'0'));
+    if tail[0] != b':' || s1 > 5 || s2 > 9 {
         return None;
     }
-    let nanos = if b.len() == 19 {
-        0
-    } else {
+    let sec = u32::from(s1) * 10 + u32::from(s2);
+    let nanos = match frac {
+        [] => 0,
         // `.` then 1..=9 digits, nothing else.
-        if b[19] != b'.' || b.len() == 20 {
-            return None;
+        [b'.', digits @ ..] if (1..=9).contains(&digits.len()) => {
+            let mut acc = 0u32;
+            for &c in digits {
+                let d = c.wrapping_sub(b'0');
+                if d > 9 {
+                    return None;
+                }
+                acc = acc * 10 + u32::from(d);
+            }
+            acc * [
+                1,
+                10,
+                100,
+                1_000,
+                10_000,
+                100_000,
+                1_000_000,
+                10_000_000,
+                100_000_000,
+            ][9 - digits.len()]
         }
-        let frac = digits(20, b.len() - 20)?;
-        let scale = 10u32.pow(u32::try_from(9 - (b.len() - 20)).ok()?);
-        frac * scale
+        _ => return None,
     };
-    let (sec, min, hour) = (digits(17, 2)?, digits(14, 2)?, digits(11, 2)?);
-    if sec > 59 {
-        return None;
-    }
-    let year = i32::try_from(digits(0, 4)?).ok()?;
-    chrono::NaiveDate::from_ymd_opt(year, digits(5, 2)?, digits(8, 2)?)?
-        .and_hms_nano_opt(hour, min, sec, nanos)
+    let year = lane(a, 0) * 100 + lane(a, 2);
+    chrono::NaiveDate::from_ymd_opt(year.cast_signed(), lane(a, 5), lane(c, 0))?.and_hms_nano_opt(
+        lane(c, 3),
+        lane(c, 6),
+        sec,
+        nanos,
+    )
 }
 
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
@@ -988,6 +1018,27 @@ mod fast_timestamp_tests {
                 .or_else(|_| chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%dT%H:%M:%S%.f"))
                 .unwrap();
             assert_eq!(parse_naive_fast(v), Some(slow), "{v}");
+        }
+    }
+
+    /// Every single-byte change of a valid value: whatever the fast path accepts, chrono reads
+    /// the same way, and a digit swapped for a digit is accepted exactly when chrono accepts it.
+    #[test]
+    fn single_byte_changes_agree_with_chrono() {
+        let base = *b"2024-03-05 06:07:08.123456";
+        for at in 0..base.len() {
+            for byte in 0..0x80u8 {
+                let mut v = base;
+                v[at] = byte;
+                let v = std::str::from_utf8(&v).unwrap();
+                let slow = chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%d %H:%M:%S%.f")
+                    .or_else(|_| chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%dT%H:%M:%S%.f"))
+                    .ok();
+                let fast = parse_naive_fast(v);
+                if fast.is_some() || (base[at].is_ascii_digit() && byte.is_ascii_digit()) {
+                    assert_eq!(fast, slow, "{v:?}");
+                }
+            }
         }
     }
 

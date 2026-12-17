@@ -597,7 +597,6 @@ ruby = "test_invert_enable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -608,7 +607,6 @@ ruby = "test_invert_disable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -619,7 +617,6 @@ ruby = "test_invert_create_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -630,7 +627,6 @@ ruby = "test_invert_drop_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -878,7 +874,6 @@ ruby = "test_invert_rename_enum"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -889,7 +884,6 @@ ruby = "test_invert_rename_enum_with_to_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -909,7 +903,6 @@ ruby = "test_invert_rename_enum_value"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -942,7 +935,6 @@ ruby = "test_invert_create_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -953,7 +945,6 @@ ruby = "test_invert_drop_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -964,7 +955,6 @@ ruby = "test_invert_drop_virtual_table_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 tags = ["t1e:was:port"]
 
 [[test]]

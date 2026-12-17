@@ -477,14 +477,22 @@ async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_when_lazily_load_schema_cache_is_set_cache_is_lazily_populated_when_est_connection(
 ) {
-    // Rails: `unless in_memory_db?`; an in-memory SQLite database has no second connection to configure.
+    // Rails: `unless in_memory_db?`; Rails' SQLite run uses a database file, so this one does too.
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
     let cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("lazy", "schema_cache.yml");
     std::fs::write(&path, "").unwrap();
-    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let url = match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => std::env::var("ORM_PG_URL").unwrap(),
+        loco_orm_conformance::oracle::Dialect::Sqlite => {
+            format!(
+                "sqlite://{}?mode=rwc",
+                path.with_file_name("lazy.db").display()
+            )
+        }
+    };
     let connect = |lazy: bool| {
         let options = loco_orm::ConnectOptions::new(&url)
             .schema_cache_path(&path)

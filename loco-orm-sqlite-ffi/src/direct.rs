@@ -63,12 +63,14 @@ pub struct Rows {
 }
 
 impl Rows {
+    #[inline]
     #[must_use]
     pub fn width(&self) -> usize {
         self.names.len()
     }
 
     /// The cell at `at`, with its text or bytes.
+    #[inline]
     #[must_use]
     pub fn get(&self, at: usize) -> CellRef<'_> {
         let range = |s: Span| s.off as usize..(s.off + s.len) as usize;
@@ -151,6 +153,9 @@ struct Prepared {
     decl: Arc<[Box<str>]>,
     /// SQLite's count of automatic re-prepares when the shape was last checked.
     reprepared: std::cell::Cell<c_int>,
+    /// Sizes of the last result (cells, text bytes, blob bytes): the next run reserves them
+    /// up front instead of growing (and copying) its buffers row by row.
+    sizes: std::cell::Cell<[usize; 3]>,
 }
 
 // SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
@@ -322,6 +327,7 @@ impl ReadConn {
             names: Arc::from([]),
             decl: Arc::from([]),
             reprepared: std::cell::Cell::new(0),
+            sizes: std::cell::Cell::new([0; 3]),
         };
         let fail = |g: Prepared| {
             // SAFETY: `g.stmt` is the live statement made above.
@@ -361,6 +367,7 @@ impl ReadConn {
             names: names.into(),
             decl: decl.into(),
             reprepared: std::cell::Cell::new(0),
+            sizes: std::cell::Cell::new([0; 3]),
         })
     }
 
@@ -374,7 +381,7 @@ impl ReadConn {
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
-        let out = run(stmt, params, &names, &p.reprepared);
+        let out = run(stmt, params, &names, &p.reprepared, &p.sizes);
         // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
         let changed = unsafe {
             ffi::sqlite3_reset(stmt);
@@ -415,6 +422,7 @@ fn run(
     params: &[Param<'_>],
     names: &[Box<str>],
     reprepared: &std::cell::Cell<c_int>,
+    sizes: &std::cell::Cell<[usize; 3]>,
 ) -> Result<(Vec<Cell>, String, Vec<u8>), Fallback> {
     let ncols = names.len();
     // SAFETY: `stmt` is a live prepared statement owned by the calling `ReadConn`.
@@ -458,8 +466,11 @@ fn run(
             return Err(Fallback);
         }
     }
-    let mut cells: Vec<Cell> = Vec::new();
-    let (mut text, mut bytes) = (String::new(), Vec::new());
+    // Capped, so one large result does not make every later run reserve as much.
+    let [n_cells, n_text, n_bytes] = sizes.get().map(|n| n.min(1 << 16));
+    let mut cells: Vec<Cell> = Vec::with_capacity(n_cells);
+    // Text is gathered as bytes and checked as UTF-8 once, when the statement is done.
+    let (mut text, mut bytes) = (Vec::with_capacity(n_text), Vec::with_capacity(n_bytes));
     let mut first = true;
     loop {
         // SAFETY: `stmt` is live.
@@ -485,15 +496,19 @@ fn run(
             ffi::SQLITE_ROW => {
                 cells.reserve(ncols);
                 for i in 0..ncols {
-                    // SAFETY: after SQLITE_ROW every column index < ncols is readable; the text
-                    // and blob pointers are valid until the next step and are copied here. The
-                    // type is read first, and text bytes before `sqlite3_column_bytes`, as the
-                    // SQLite docs require.
+                    // SAFETY: after SQLITE_ROW every column index < ncols is readable (the
+                    // contract of `read_cell`).
                     let cell = unsafe { read_cell(stmt, i as c_int, &mut text, &mut bytes)? };
                     cells.push(cell);
                 }
             }
-            ffi::SQLITE_DONE => return Ok((cells, text, bytes)),
+            ffi::SQLITE_DONE => {
+                sizes.set([cells.len(), text.len(), bytes.len()]);
+                // Every cell starts on a character boundary (checked per cell), so a valid
+                // buffer means every cell's text is valid on its own.
+                let text = String::from_utf8(text).map_err(|_| Fallback)?;
+                return Ok((cells, text, bytes));
+            }
             _ => return Err(Fallback),
         }
     }
@@ -532,33 +547,45 @@ pub fn real_text(v: f64) -> String {
 unsafe fn read_cell(
     stmt: *mut ffi::sqlite3_stmt,
     ci: c_int,
-    text: &mut String,
+    text: &mut Vec<u8>,
     bytes: &mut Vec<u8>,
 ) -> Result<Cell, Fallback> {
-    // SAFETY: caller contract.
+    // SAFETY: caller contract. One `sqlite3_column_value` per cell, then the `sqlite3_value_*`
+    // readers on it: each column accessor would repeat the column lookup and the mutex calls.
+    // The value is "unprotected", which the SQLite docs only rule out for use from more than one
+    // thread; this connection is opened NOMUTEX and used through `&mut ReadConn`. The value lives
+    // until the next step, and its text and blob are copied out here. The type is read first,
+    // and the text before `sqlite3_value_bytes`, as the SQLite docs require.
     unsafe {
-        Ok(match ffi::sqlite3_column_type(stmt, ci) {
-            ffi::SQLITE_INTEGER => Cell::Int(ffi::sqlite3_column_int64(stmt, ci)),
-            ffi::SQLITE_FLOAT => Cell::Real(ffi::sqlite3_column_double(stmt, ci)),
+        let v = ffi::sqlite3_column_value(stmt, ci);
+        if v.is_null() {
+            return Err(Fallback);
+        }
+        Ok(match ffi::sqlite3_value_type(v) {
+            ffi::SQLITE_INTEGER => Cell::Int(ffi::sqlite3_value_int64(v)),
+            ffi::SQLITE_FLOAT => Cell::Real(ffi::sqlite3_value_double(v)),
             ffi::SQLITE_TEXT => {
-                let p = ffi::sqlite3_column_text(stmt, ci);
-                let n =
-                    usize::try_from(ffi::sqlite3_column_bytes(stmt, ci)).map_err(|_| Fallback)?;
+                let p = ffi::sqlite3_value_text(v);
+                let n = usize::try_from(ffi::sqlite3_value_bytes(v)).map_err(|_| Fallback)?;
                 if p.is_null() {
                     return Err(Fallback);
                 }
                 let b = std::slice::from_raw_parts(p, n);
+                // A cell that starts with a continuation byte would make the buffer valid
+                // while splitting a character across two cells.
+                if b.first().is_some_and(|&c| c & 0xC0 == 0x80) {
+                    return Err(Fallback);
+                }
                 let off = u32::try_from(text.len()).map_err(|_| Fallback)?;
-                text.push_str(std::str::from_utf8(b).map_err(|_| Fallback)?);
+                text.extend_from_slice(b);
                 Cell::Text(Span {
                     off,
                     len: u32::try_from(n).map_err(|_| Fallback)?,
                 })
             }
             ffi::SQLITE_BLOB => {
-                let p = ffi::sqlite3_column_blob(stmt, ci);
-                let n =
-                    usize::try_from(ffi::sqlite3_column_bytes(stmt, ci)).map_err(|_| Fallback)?;
+                let p = ffi::sqlite3_value_blob(v);
+                let n = usize::try_from(ffi::sqlite3_value_bytes(v)).map_err(|_| Fallback)?;
                 let off = u32::try_from(bytes.len()).map_err(|_| Fallback)?;
                 if !p.is_null() && n != 0 {
                     bytes.extend_from_slice(std::slice::from_raw_parts(p.cast::<u8>(), n));
