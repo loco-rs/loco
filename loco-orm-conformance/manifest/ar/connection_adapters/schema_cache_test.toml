@@ -282,7 +282,6 @@ class = "ActiveRecord::ConnectionAdapters::SchemaCacheTest"
 kind = "def"
 status = "port"
 decision = "D2744"
-dialects = ["postgres"]
 
 [[test]]
 id = "connection_adapters__schema_cache__test_init_with_skips_deduplication_if_told_to"
