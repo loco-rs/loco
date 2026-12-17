@@ -1478,7 +1478,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             }
             Root::Existing(mut changes) => {
                 for (column, bind) in extra {
-                    changes = changes.set(column, Node::Bind(bind));
+                    changes = changes.put_node(column, Node::Bind(bind));
                 }
                 if skip {
                     changes = changes.skip_validation();

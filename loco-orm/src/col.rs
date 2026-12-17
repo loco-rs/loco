@@ -114,7 +114,14 @@ where
     const NAME: &'static str = M::COLUMN_NAMES[G * 32 + J];
 }
 
-/// A column `set_some` and `will_change` may write.
+/// A `#[transient]` attribute: `will_change` marks it changed under the name `FORCED`.
+#[doc(hidden)]
+pub trait Virtual: crate::model::Column {
+    /// The name its forced change is held under (`~~name`).
+    const FORCED: &'static str;
+}
+
+/// A column `set`, `set_some` and `will_change` may write (the transients too).
 #[doc(hidden)]
 pub trait Settable {}
 impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
@@ -133,10 +140,6 @@ where
     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
 {
 }
-/// A column `will_change` may mark (the settable ones and the transients).
-#[doc(hidden)]
-pub trait Willable {}
-impl<C: Settable> Willable for C {}
 
 /// A required column is set: the bound on a `NewX` slot (the slot is `Set` once the setter ran).
 #[doc(hidden)]

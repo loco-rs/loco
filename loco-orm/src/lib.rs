@@ -221,8 +221,8 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
-    Attached, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph,
-    InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
+    Attached, Build, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry,
+    Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
     NewRow, NewValues, OneRow, Owner, Shared, Sibling,
 };
 
@@ -313,7 +313,7 @@ pub mod sql {
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::col::{
-        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Willable, Yes,
+        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Virtual, Yes,
     };
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;
@@ -388,6 +388,7 @@ pub mod __private {
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;
     pub use crate::write::Assignable;
+    pub use crate::write::BuildValue;
     pub use crate::write::StampColumns;
     pub use crate::write::{__validate_entries, NestedMany};
     pub use crate::write::{

@@ -9,7 +9,7 @@ use std::future::Future;
 
 use super::dirty::{self, AttributeChange, ColumnRef, Key, Saved};
 use super::{Changes, ManyRows, OneRow, StampColumns};
-use crate::col::Willable;
+use crate::col::Settable;
 use crate::error::{Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::model::{Column, Keyed, Model, Writable};
@@ -173,7 +173,7 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
 
     /// Mark the column changed whatever its value (`attribute_will_change!`).
     #[must_use]
-    fn will_change<C: Column<Model = Self::Model> + Willable>(self, column: C) -> Self {
+    fn will_change<C: Column<Model = Self::Model> + Settable>(self, column: C) -> Self {
         Self::__wrap(self.__unwrap().will_change(column))
     }
 

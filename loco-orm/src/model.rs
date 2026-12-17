@@ -501,6 +501,30 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         bind
     }
 
+    /// The values of a new row once the columns it left unset are generated, its secure tokens
+    /// filled and its normalizers run: what validates and what is inserted.
+    #[doc(hidden)]
+    fn __generated(values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
+        values
+    }
+
+    /// The columns a new row must be given (NOT NULL, no default, not generated): `create`
+    /// is `Error::Validation` (`Blank`) for one left unset.
+    #[doc(hidden)]
+    const REQUIRED: &'static [&'static str] = &[];
+
+    /// The bit of a validation context of this model, by name (0 for none it knows).
+    #[doc(hidden)]
+    fn __context_mask(_name: crate::validate::ContextName) -> u64 {
+        0
+    }
+
+    /// `#[transient(decimal(..))]`: the value cast as the column's precision and scale say.
+    #[doc(hidden)]
+    fn __cast_decimal(_column: &str, _input: crate::validate::DecimalInput) -> Bind {
+        Bind::Null(crate::types::LogicalType::Text)
+    }
+
     /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.
     #[doc(hidden)]
     const GENERATED: bool = false;
@@ -2379,6 +2403,17 @@ pub trait Morph: Copy + Send + Sync + 'static {
     /// Every column of the key. One for an ordinary field; the tuple of
     /// `#[polymorphic(.., id = (a, b))]` (D394): the target's composite key.
     const ID_COLUMNS: &'static [&'static str] = &[Self::ID_COLUMN];
+    /// Which of `ID_COLUMNS` an ordinary field of the model writes itself (D447).
+    #[doc(hidden)]
+    const SHARED: &'static [bool] = &[];
+    /// The logical type of the key, for the NULL an unset reference writes.
+    #[doc(hidden)]
+    const NULL_ID: crate::types::LogicalType;
+    /// What the reference can be set to: the key enum.
+    type Key;
+    /// The stored kind and the key's bind of a reference.
+    #[doc(hidden)]
+    fn __parts(key: Self::Key) -> (&'static str, Bind);
 }
 
 /// A `#[polymorphic]` field declared `Option<..>`: kind and key may both be NULL (D207).

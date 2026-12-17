@@ -106,3 +106,66 @@ async fn find_or_create_by_matches_given_fields() {
     assert_ne!(first.id, other.id);
     assert_eq!(Tag::query().count(&db).await.unwrap(), 2);
 }
+
+#[model(table_name = "ns_marks")]
+pub struct Mark {
+    pub id: Id<Mark>,
+    pub note: Option<String>,
+    #[polymorphic(Book, Tag)]
+    pub markable: Option<Markable>,
+}
+
+#[tokio::test]
+async fn generic_builder_sets_columns() {
+    let db = db().await;
+    raw::execute(
+        "CREATE TABLE ns_marks (id INTEGER PRIMARY KEY, note TEXT, markable_type TEXT, \
+         markable_id INTEGER)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let book = Book::draft()
+        .set(Book::title, "Dune")
+        .set(Book::subtitle, None)
+        .create(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        (book.title.as_str(), book.subtitle.as_deref(), book.pages),
+        ("Dune", None, 7)
+    );
+    // A NOT NULL column without a default that was never set is `Blank`, before any SQL.
+    let missing = Book::draft().set(Book::pages, 3);
+    let errors = missing.validate().unwrap_err();
+    assert!(errors.to_string().contains("title"), "{errors}");
+    assert!(matches!(
+        missing.create(&db).await,
+        Err(loco_orm::Error::Validation(_))
+    ));
+    let mark = Mark::draft()
+        .set(Mark::note, "hi")
+        .set_morph(Mark::markable, Some(Markable::from(book.id)))
+        .create(&db)
+        .await
+        .unwrap();
+    assert_eq!(mark.note.as_deref(), Some("hi"));
+    assert!(mark.markable.is_some());
+    let cleared = Mark::draft()
+        .set_morph(Mark::markable, None)
+        .create(&db)
+        .await
+        .unwrap();
+    assert!(cleared.markable.is_none());
+    let renamed = book
+        .change()
+        .set(Book::title, "Emma")
+        .set(Book::subtitle, "x")
+        .update(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        (renamed.title.as_str(), renamed.subtitle.as_deref()),
+        ("Emma", Some("x"))
+    );
+}

@@ -400,13 +400,6 @@ impl<'a> Generator<'a> {
                 #[doc(hidden)]
                 pub trait __willable {}
 
-                /// A `#[transient]` attribute: `FORCED` is the name a new record's draft files its
-                /// `will_change` under (`~~name`).
-                #[doc(hidden)]
-                pub trait __virtual {
-                    const FORCED: &'static str;
-                }
-
                 // Same-named types elsewhere make the compiler print `post::title`
                 // rather than a bare `title` in diagnostics.
                 #[doc(hidden)]
@@ -494,6 +487,8 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let shared_mask = morph.shared_mask();
+        let null_id = morph.logical(&p, &morph.targets[0].ty);
         let eq_arms = morph
             .targets
             .iter()
@@ -1151,14 +1146,21 @@ impl<'a> Generator<'a> {
                 const TYPE_COLUMN: &'static str = #type_column;
                 const ID_COLUMN: &'static str = #id_column;
                 const ID_COLUMNS: &'static [&'static str] = &[#(#id_columns),*];
+                const SHARED: &'static [bool] = &[#(#shared_mask),*];
+                const NULL_ID: #p::LogicalType = #null_id;
+                type Key = #key_enum;
+                fn __parts(__key: #key_enum) -> (&'static str, #p::Bind) {
+                    match __key {
+                        #(#eq_arms,)*
+                    }
+                }
             }
 
             impl #ident {
                 /// Rows that refer to exactly this record.
                 pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
-                    let (__stored, __id) = match ::core::convert::Into::<#key_enum>::into(__value) {
-                        #(#eq_arms,)*
-                    };
+                    let (__stored, __id) =
+                        <Self as #p::Morph>::__parts(::core::convert::Into::<#key_enum>::into(__value));
                     #p::morph_eq::<Self>(__stored, __id)
                 }
 

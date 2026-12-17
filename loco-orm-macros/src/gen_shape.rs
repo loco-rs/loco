@@ -521,9 +521,9 @@ impl<'a> Generator<'a> {
                 /// `attribute_will_change!` of a virtual attribute of a new record): it is in
                 /// `changes`, and nothing of it is written.
                 #[must_use]
-                pub fn will_change<C: #p::Column<Model = #model> + #module::__virtual>(mut self, _column: C) -> Self {
+                pub fn will_change<C: #p::Column<Model = #model> + #p::Virtual>(mut self, _column: C) -> Self {
                     self.values.push((
-                        <C as #module::__virtual>::FORCED,
+                        <C as #p::Virtual>::FORCED,
                         #p::Bind::Null(<C::Type as #p::SqlType>::LOGICAL),
                     ));
                     self

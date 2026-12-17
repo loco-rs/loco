@@ -192,6 +192,38 @@ impl<'a> Generator<'a> {
                 }
             });
             setters.push(quote! {
+                /// Set a column: `changes.set(Post::title, "Hello")`.
+                #[must_use]
+                pub fn set<C, V, W, I>(self, column: C, value: V) -> Self
+                where
+                    C: #p::Column<Model = #model> + #p::Settable,
+                    V: #krate::upsert::SetValue<C, <C as #p::Column>::Null, W>,
+                    V::Out: #p::Within<#model, I>,
+                {
+                    Self(self.0.set(column, value))
+                }
+
+                /// Set a polymorphic reference: its kind and its key (`None` clears both).
+                #[must_use]
+                pub fn set_morph<P, V, W>(self, field: P, value: V) -> Self
+                where
+                    P: #p::Morph<Model = #model>,
+                    V: #p::MorphAssign<<P as #p::Morph>::Key, W>,
+                {
+                    Self(self.0.set_morph(field, value))
+                }
+
+                /// Set a `#[transient(decimal(..))]` attribute.
+                #[must_use]
+                pub fn set_decimal<C: #p::Column<Model = #model>>(
+                    self,
+                    column: C,
+                    value: impl ::core::convert::Into<#krate::validate::DecimalInput>,
+                ) -> Self {
+                    Self(self.0.set_decimal(column, value))
+                }
+            });
+            setters.push(quote! {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
                 #[must_use]
@@ -233,8 +265,8 @@ impl<'a> Generator<'a> {
                 let ident = &f.ident;
                 let forced = format!("~~{}", f.ident.unraw());
                 quote! {
-                    impl #p::Willable for #module::__col::#ident {}
-                    impl #module::__virtual for #module::__col::#ident {
+                    impl #p::Settable for #module::__col::#ident {}
+                    impl #p::Virtual for #module::__col::#ident {
                         const FORCED: &'static str = #forced;
                     }
                 }

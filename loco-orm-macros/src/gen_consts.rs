@@ -519,6 +519,13 @@ impl<'a> Generator<'a> {
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }
 
+                /// A new record to fill with `.set(column, value)` and `.create(db)`.
+                #[allow(clippy::self_named_constructors)]
+                pub fn draft() -> #krate::Build<#model> {
+                    #init
+                    #krate::Build::__start(Self::column_defaults())
+                }
+
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #init
