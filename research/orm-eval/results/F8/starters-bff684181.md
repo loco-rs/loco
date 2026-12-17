@@ -14,3 +14,15 @@
 Format: build / test. 9 of 9 generated apps built and passed their tests; no failures, so no error text.
 Postgres: local server (cluster 16 main), a fresh database per app passed as `DATABASE_URL`.
 Not covered: redis queue backend, `--embedded-assets`, `--os windows`, the scaffold/generate/clippy steps of `loco-new/e2e-orm.sh`.
+
+## e2e-orm.sh, saas starter (bff684181)
+
+`WORK=... STARTERS=saas DBS="sqlite postgres" ORM_PG_URL=postgres://.../ loco-new/e2e-orm.sh`, toolchain 1.98.
+Per app: `loco new`, scaffold `posts` (with a `user:references` column), models `comments`, `tags`, a join-table migration, a `reports` controller (via loco-gen's `generate` example), `db migrate`, `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
+
+| app | result |
+|---|---|
+| e2e_saas_sqlite | PASS |
+| e2e_saas_postgres | PASS |
+
+Other starters, redis, embedded-assets and windows were not run through this script.
