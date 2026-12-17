@@ -507,3 +507,60 @@ fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
         "{mig}"
     );
 }
+
+/// The migration's table and the model's derived table (`pluralize` of the struct name, what
+/// `#[model]` does) are the same word.
+#[test]
+fn generated_table_matches_the_model_macros_table() {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    for (name, table, strukt) in [
+        ("delta", "delta", "Deltum"),
+        ("beta", "beta", "Betum"),
+        ("alpha", "alphas", "Alpha"),
+        ("person", "people", "Person"),
+        ("octopus", "octopi", "Octopus"),
+        ("status", "statuses", "Status"),
+    ] {
+        let tree_fs = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+            .add_empty("tests/models/mod.rs")
+            .add_empty("src/models/mod.rs")
+            .create()
+            .unwrap();
+        let component = Component::Model {
+            name: name.to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string".to_string())],
+        };
+        generate(
+            &RRgen::with_working_dir(&tree_fs.root),
+            component,
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+
+        let migration = guess_file_by_time(
+            &tree_fs.root.join("src/migrations"),
+            &format!("m{{TIME}}_{table}.rs"),
+            3,
+        )
+        .unwrap_or_else(|| panic!("no migration for `{table}`"));
+        let migration = fs::read_to_string(migration).unwrap();
+        assert!(
+            migration.contains(&format!("create_table(\"{table}\"")),
+            "{name}: {migration}"
+        );
+        let model = fs::read_to_string(tree_fs.root.join(format!("src/models/{table}.rs")))
+            .unwrap_or_else(|_| panic!("no model file for `{table}`"));
+        assert!(
+            model.contains(&format!("pub struct {strukt} {{")),
+            "{name}: {model}"
+        );
+        assert_eq!(loco_inflector::pluralize(&name.to_lowercase()), table);
+    }
+}
