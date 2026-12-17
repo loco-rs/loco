@@ -131,3 +131,61 @@ Callgrind, one run each, whole binary (setup included), so shares are rough.
 
 ## Backlog
 - insert_all per-row alloc: reuse bind buffers and the timestamp string across rows, one statement per chunk. Estimated about 25% of the c5 gap.
+
+## loco / engine for every research cell (paired, same pass)
+Per cell: for each of the 10 passes, loco time divided by the engine-floor time measured in that pass; median and [min-max] of those 10 ratios. Engine = `bench_floor` (SQLite C API, one connection, cached statements, hand decode) or raw sqlx on a held connection (PG). The engine column is its median over 10 passes with min-max. Within a pass the engine floor runs first and the contenders later, so "same pass" is minutes apart, not simultaneous; the floor moves up to 2.8x between passes, so single ratios carry that noise. The c7 A/B below shows the effect.
+
+| backend | cell | loco us | engine us (med; min-max of 10 passes) | loco/engine paired, median [min-max] | SeaORM/engine paired median | loco/engine > 1.5 |
+|---|---|---:|---|---|---:|---|
+| sqlite | b1_find_by_pk | 2.2 | 1.7 (1.4-2.1) | 1.39 [1.06-2.08] | 21.3 |  |
+| sqlite | b2_list_100 | 50.3 | 34.3 (27.5-47.0) | 1.52 [1.00-1.91] | 10.6 | yes |
+| sqlite | b3_insert | 35.7 | 30.5 (29.5-32.5) | 1.14 [1.06-1.29] | 2.2 |  |
+| sqlite | b4_update_one_column | 13.6 | 11.1 (10.3-16.5) | 1.25 [0.76-1.68] | 3.4 |  |
+| sqlite | b5_eager_100_users_posts | 718.6 | 511.7 (436.4-731.7) | 1.33 [1.11-1.92] | 9.9 |  |
+| sqlite | c1_nested_includes_3level | 566.9 | 453.6 (341.2-542.1) | 1.29 [1.06-1.89] | 6.9 |  |
+| sqlite | c2_has_many_through_includes | 286.0 | 127.9 (102.1-247.7) | 2.20 [1.33-2.89] | 6.5 | yes |
+| sqlite | c3_polymorphic_includes | 130.0 | 70.6 (60.9-98.8) | 1.81 [1.21-2.36] | 6.5 | yes |
+| sqlite | c4_scope_join | 128.1 | 118.3 (103.8-170.0) | 1.04 [0.66-1.28] | 2.4 |  |
+| sqlite | c5_insert_all_1k | 2303.4 | 1090.6 (801.8-1239.6) | 2.10 [1.59-3.10] | 3.1 | yes |
+| sqlite | c6_update_all | 6.9 | 5.5 (4.4-6.6) | 1.39 [0.95-1.99] | 4.4 |  |
+| sqlite | c7_delete_all_100 | 193.3 | 107.8 (83.3-136.4) | 1.88 [1.40-2.26] | 2.2 | yes |
+| sqlite | c8_count | 33.8 | 34.7 (26.3-53.0) | 1.03 [0.65-1.63] | 1.7 |  |
+| sqlite | c9_exists | 2.3 | 1.2 (1.0-2.0) | 1.84 [0.97-3.19] | 21.5 | yes |
+| sqlite | c10_pluck_100 | 15.4 | 10.7 (8.5-16.0) | 1.50 [0.95-1.97] | 8.8 | yes |
+| sqlite | c11_find_by_indexed | 2.9 | 2.0 (1.7-3.2) | 1.49 [0.81-1.82] | 14.5 |  |
+| postgres | b1_find_by_pk | 62.6 | 59.5 (57.0-63.7) | 1.04 [0.97-1.13] | 3.7 |  |
+| postgres | b2_list_100 | 200.7 | 223.8 (198.3-261.7) | 0.93 [0.75-1.04] | 2.4 |  |
+| postgres | b3_insert | 285.0 | 206.4 (181.3-323.6) | 1.35 [0.94-1.62] | 3.5 |  |
+| postgres | b4_update_one_column | 213.6 | 182.1 (137.5-329.2) | 1.05 [0.78-1.50] | 4.1 |  |
+| postgres | b5_eager_100_users_posts | 2233.6 | 2111.0 (1905.8-2309.5) | 1.10 [0.74-1.24] | 1.6 |  |
+| postgres | c1_nested_includes_3level | 2009.6 | 1436.4 (1214.9-2018.8) | 1.36 [1.01-1.88] | 2.4 |  |
+| postgres | c2_has_many_through_includes | 1077.7 | 1127.9 (813.7-1677.8) | 0.91 [0.58-1.64] | 1.9 |  |
+| postgres | c3_polymorphic_includes | 747.9 | 629.1 (520.4-711.8) | 1.13 [0.95-1.61] | 2.7 |  |
+| postgres | c4_scope_join | 451.1 | 455.8 (325.9-645.4) | 1.03 [0.62-1.55] | 1.8 |  |
+| postgres | c5_insert_all_1k | 16094.3 | 14230.6 (10025.2-17342.7) | 1.11 [0.67-1.47] | 1.2 |  |
+| postgres | c6_update_all | 235.7 | 195.7 (161.9-446.2) | 0.90 [0.48-1.88] | 3.4 |  |
+| postgres | c7_delete_all_100 | 2339.9 | 2368.7 (1897.3-2834.0) | 1.06 [0.89-2.18] | 1.3 |  |
+| postgres | c8_count | 1125.7 | 999.3 (833.6-1173.4) | 1.14 [0.78-1.31] | 1.4 |  |
+| postgres | c9_exists | 67.2 | 59.1 (49.6-64.2) | 1.19 [0.96-1.41] | 4.6 |  |
+| postgres | c10_pluck_100 | 170.6 | 125.4 (114.6-149.3) | 1.20 [1.13-1.58] | 3.3 |  |
+| postgres | c11_find_by_indexed | 69.7 | 62.5 (54.9-70.4) | 1.10 [0.95-1.30] | 3.1 |  |
+
+Cells with loco / engine above 1.5 (SQLite only; no PG cell is above 1.5): b2, c2, c3, c5, c7, c9, c10 (c10 is 1.50). Every PG cell is 0.9-1.4, so on PG the contenders' time is the engine's.
+
+### Splits for the flagged cells (callgrind, SQLite, instructions per timed run = (4 runs - 1 run) / 3)
+| cell | loco / floor instructions | where the extra goes |
+|---|---:|---|
+| c2 | 1.79 | eager-load machinery: `walk_stages` 17 M, BindKey dedup hash set 14 M, malloc/free about +25 M, memcpy +15 M, row cell decode 12 M; `sqlite3_step` equal |
+| c3 | 1.52 | allocator about +17 M, row cell and text decode about +20 M, id hashing 5 M; step equal |
+| c9 | 2.24 | fixed per-call cost of about 7 k instructions (about 1 us): statement key compare (`SelectAst` eq 1.5 M), render copies (memcpy 4.6 M), malloc/free, `ReadConn::query`; step equal |
+| c10 | 1.48 | per-row allocation (about +25 M) and row copies; step equal |
+| c5 | see above | step +19 M, allocator about 30 M, per-row ORM code about 24 M |
+| c7 | 1.07-1.2 adjacent in time | artifact: `delete_all` is 99% `sqlite3_step`; see c7 note above |
+| b2 | not profiled | median ratio 1.52, min 1.00; PG b2 is 0.93 |
+In every profiled cell `sqlite3_step` instruction counts are equal to the floor's: the extra is allocation, row decode and per-call render/cache work in the ORM, not SQLite work. (Whole-binary callgrind counts include start-up and seeding; only the per-run differences above are used.)
+
+## Crate harness b5 is a different workload
+Crate-harness b5 (`loco-orm-bench`, "b5 eager 100 users+posts x200", pool 10, 2275 us SQLite for loco) is not the research harness b5 (719 us SQLite for loco, pool 32). Do not compare them or mix their ratios.
+
+## Engine floor, median of 10 with min / max
+Per cell, in the loco / engine table above (column "engine us"); the same data, with max/min per cell, is in the drift section.
