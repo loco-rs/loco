@@ -817,7 +817,8 @@ CACHE Developer Load (0.0ms)  SELECT "developers".* FROM "developers"
 Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns are named from the SQL text
 (`"id" = ?`, `IN (?, ?)`, `INSERT (cols) VALUES`, `LIMIT ?`; an unnamed bind prints `nil`), a binary bind prints
 `<16 bytes of binary data>` and never its bytes, and `SCHEMA` / `EXPLAIN` statements write nothing (`log_line()` is
-`None`). `StatementEvent::log_line()`, `loggable_binds()` and `bind_names()` give the pieces without `tracing`.
+`None`). `StatementEvent::log_line()`, `loggable_binds()` and `bind_names()` give the pieces without `tracing`;
+`type_casted_binds()` is Rails' `payload[:type_casted_binds]`, the binds as JSON values.
 
 Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
 loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).

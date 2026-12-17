@@ -921,7 +921,8 @@ its base once in the catalog (`inherits`).
 
 ## 559. An around callback that does not yield, and when a parent is touched (XC, D2207)
 
-`around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
+`around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms (`around_save_or_skip`,
+`around_create_or_skip`, `around_update_or_skip`, `around_destroy_or_skip`) whose callback returns
 `Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
 after it and the statement out, still runs its own after half and the outer ones (with no row), and ends the write as a halt
 does not halt: nothing is written, the after halves and `after_save` / `after_destroy` still run on the stored row, an
