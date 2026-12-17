@@ -3080,3 +3080,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3815 | Coordinator (17 Dec) | mutants.sh runs cargo-mutants on the pinned +1.98 toolchain | decisions/D3815.md |
 | D3819 | Coordinator (17 Dec) | Run 159 gate waived: 3 pg flakes, non-regressions, green alone; ends when the suite_h schema-per-test fix and the serial pg group land | decisions/D3819.md |
 | D3818 | Coordinator (17 Dec) | verify V4 runs the timing-sensitive Postgres tests in a serial group after the parallel jobs | decisions/D3818.md |
+| D3820 | Coordinator (17 Dec) | verify.sh V5 runs loco-rs Postgres tests on the local server (LOCO_TEST_POSTGRES_URL); loco_rs_tally.py reports container tests as "not run: no Docker" when there is no Docker daemon | decisions/D3820.md |
