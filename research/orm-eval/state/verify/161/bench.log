@@ -1,3 +1,4 @@
    Compiling loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
    Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
    Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
