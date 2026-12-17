@@ -235,6 +235,9 @@ def process_file(path, rel, names, apply, rewrite_param, report):
         text = open(path, encoding='utf-8').read()
     except (UnicodeDecodeError, OSError):
         return False
+    if opens_many_dbs(text) and not path.endswith(('.md', '.mdx')):
+        MULTI_DB.append(rel)
+        return False
     starts = [0] + [m.end() for m in re.finditer('\n', text)]
     import bisect
     line_of = lambda off: bisect.bisect_right(starts, off)
@@ -247,6 +250,14 @@ def process_file(path, rel, names, apply, rewrite_param, report):
     if apply and all_edits:
         open(path, 'w', encoding='utf-8').write(apply_edits(text, all_edits))
     return bool(all_edits)
+
+
+MULTI_DB = []
+
+
+def opens_many_dbs(text):
+    """D3822: a file that opens more than one `Db` (replicas, sharding) keeps its explicit executors."""
+    return len(re.findall(r'\bDb::connect(?:_with)?\s*\(|\.connect_with\s*\(', text)) > 1
 
 
 def area_of(rel, depth):
@@ -303,6 +314,8 @@ def main():
         for cls, rel, line, name, arg in report:
             if cls in ('other', 'tx-escape') or (a.list and cls != 'ambient'):
                 print(f'{cls.upper():10} {rel}:{line} .{name}({arg.strip()})')
+    for rel in MULTI_DB:
+        print(f'MULTI-DB-SKIP {rel}')
     if a.list:
         for cls, rel, line, name, arg in report:
             if cls == 'ambient':

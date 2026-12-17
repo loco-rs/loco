@@ -62,6 +62,9 @@ def load(root, paths, exts):
             text = open(f, encoding='utf-8').read()
         except (UnicodeDecodeError, OSError):
             continue
+        if T.opens_many_dbs(text) and not f.endswith(('.md', '.mdx')):
+            print(f'MULTI-DB-SKIP {os.path.relpath(f, root)}')
+            continue
         for a, b in T.code_regions(f, text):
             out.append(dict(path=f, rel=os.path.relpath(f, root), text=text, a=a, b=b))
     return out
