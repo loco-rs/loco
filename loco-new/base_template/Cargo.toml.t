@@ -84,8 +84,35 @@ debug = "line-tables-only"
 # backtraces in app code work as before.
 [profile.dev.package."*"]
 debug = false
-# Optimised dependencies make `cargo test` and request handling several times
-# faster in dev, at the cost of a slower first build. Remove to opt out:
+opt-level = 0
+
+# The few dependencies that dominate runtime (hashing, SQL, templates) build
+# optimised; everything else stays unoptimised for a fast first build. Remove
+# these overrides to opt out.
+{%- if settings.db %}
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+{%- if settings.db.kind == "pg" %}
+[profile.dev.package.sqlx-postgres]
+opt-level = 3
+{%- else %}
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+[profile.dev.package.sqlx-sqlite]
+opt-level = 3
+{%- endif %}
+[profile.dev.package.sqlx-core]
+opt-level = 3
+{%- endif %}
+[profile.dev.package.tera]
+opt-level = 3
+{%- if settings.db %}
+[profile.dev.package.loco-orm]
+opt-level = 1
+{%- endif %}
+[profile.dev.package.loco-rs]
 opt-level = 1
 
 # Full debug info for stepping through code in a debugger.

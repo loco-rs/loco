@@ -114,7 +114,9 @@ fn app(name: &str, pg: bool) {
     build();
     let _slot = Slot::take();
     diff(name, None);
-    if pg && let Ok(url) = crate::common::pg_url() {
+    // The bare server URL: corpus_diff.py makes pid-named databases of its own, and the
+    // isolation schema of `pg_url()` would leak into the recorded registry keys.
+    if pg && let Ok(url) = crate::common::pg_server_url() {
         diff(name, Some(&url));
     }
 }

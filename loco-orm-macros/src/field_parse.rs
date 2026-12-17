@@ -20,6 +20,26 @@ pub(crate) fn context_variant(name: &Ident) -> Ident {
     Ident::new(&camel, name.span())
 }
 
+/// `on = create` / `on = [create, special_case]`: the context variants named by an `on` value.
+pub(crate) fn context_variants(value: &Expr) -> Result<Vec<Ident>> {
+    let names: Vec<&Expr> = match value {
+        Expr::Array(array) => array.elems.iter().collect(),
+        other => vec![other],
+    };
+    names
+        .into_iter()
+        .map(|name| match name {
+            Expr::Path(path) if path.path.get_ident().is_some() => {
+                Ok(context_variant(path.path.get_ident().unwrap()))
+            }
+            _ => Err(Error::new(
+                name.span(),
+                "expected a context name such as `create`",
+            )),
+        })
+        .collect()
+}
+
 pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut targets = Vec::new();

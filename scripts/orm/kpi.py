@@ -308,6 +308,15 @@ def kpi_rows(rows, vdir, state):
                    f"loco-rs sqlite {es.get('loco_rs_sqlite')}, postgres {es.get('loco_rs_postgres')}", verdict(parts))
     else:
         out[11] = (NYM, NYM)
+    # D3820: the loco-rs tallies, with the "not run: no Docker" count, every run.
+    lrs = []
+    for db in ("sqlite", "postgres"):
+        t = O.read_json(v(f"loco_rs-{db}.json"))
+        if t:
+            lrs.append(f"loco-rs {db} {t['passed']} passed, {t['failed']} failed, "
+                       f"{t.get('not_run_no_docker', 0)} not run: no Docker")
+    if lrs:
+        out[11] = (("" if out[11][0] == NYM else out[11][0] + "; ") + "; ".join(lrs), out[11][1])
 
     # 12. maturity coverage
     cov = O.read_json(os.path.join(state, "maturity", "coverage.json"))
