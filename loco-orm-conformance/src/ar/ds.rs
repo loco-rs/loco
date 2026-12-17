@@ -37,9 +37,9 @@ crate::ser_model!(DsPost);
 
 impl DsPost {
     /// `alias_attribute :text, :body`.
-    pub const text: ds_post::__col::body = ds_post::body;
+    pub const text: ds_post::body = ds_post::body;
     /// `alias_attribute :comments_count, :legacy_comments_count`.
-    pub const comments_count: ds_post::__col::legacy_comments_count = ds_post::legacy_comments_count;
+    pub const comments_count: ds_post::legacy_comments_count = ds_post::legacy_comments_count;
 }
 
 /// An `essays` row (`essay.rb`): `belongs_to :writer, polymorphic: true`. The polymorphic

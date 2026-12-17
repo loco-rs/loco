@@ -43,9 +43,9 @@ ser_model!(AtTopic);
 
 impl AtTopic {
     /// `alias_attribute :heading, :title` (`topic.rb`).
-    pub const heading: at_topic::__col::title = at_topic::title;
+    pub const heading: at_topic::title = at_topic::title;
     /// The `id_value` alias Active Record defines for a table with an `id` column.
-    pub const id_value: at_topic::__col::id = at_topic::id;
+    pub const id_value: at_topic::id = at_topic::id;
 }
 
 /// `ToBeLoadedFirst`: `alias_attribute :subject, :author_name`.
@@ -57,7 +57,7 @@ pub struct ToBeLoadedFirst {
 }
 
 impl ToBeLoadedFirst {
-    pub const subject: to_be_loaded_first::__col::author_name = to_be_loaded_first::author_name;
+    pub const subject: to_be_loaded_first::author_name = to_be_loaded_first::author_name;
 }
 
 /// `ToBeLoadedSecond`: `alias_attribute :subject, :title`, the same name for another column.
@@ -69,7 +69,7 @@ pub struct ToBeLoadedSecond {
 }
 
 impl ToBeLoadedSecond {
-    pub const subject: to_be_loaded_second::__col::title = to_be_loaded_second::title;
+    pub const subject: to_be_loaded_second::title = to_be_loaded_second::title;
 }
 
 /// `Cpk::Order`: keyed by `(shop_id, id)`; Rails' `id_value` reads the `id` column.
@@ -88,7 +88,7 @@ pub struct AtCpkOrder {
 
 impl AtCpkOrder {
     /// `alias_attribute :id_value, :id` of a composite-key model.
-    pub const id_value: at_cpk_order::__col::id = at_cpk_order::id;
+    pub const id_value: at_cpk_order::id = at_cpk_order::id;
 }
 
 /// `Topic` whose `content` is `serialize :content, coder: YAML` over an array: the same `topics`
