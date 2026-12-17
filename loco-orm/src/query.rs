@@ -49,7 +49,7 @@ use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
-use crate::scope::{Opt, Scope, Within};
+use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
 
@@ -1951,16 +1951,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
-    pub fn group<G, I>(self, keys: G) -> Grouped<S, M>
+    pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        ast.group_by = nodes;
+        ast.group_by = nodes.clone();
         Grouped {
             ast,
+            key: nodes,
+            decode_key: decoder::<S, I, G>(),
             _marker: PhantomData,
         }
     }
@@ -3668,14 +3670,17 @@ fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result
 }
 
 /// A grouped query waiting for its projection.
-pub struct Grouped<S, M = S> {
+pub struct Grouped<S, M = S, K = ()> {
     ast: SelectAst,
+    /// The select-list nodes of the grouping keys and how a row reads them.
+    key: Vec<Node>,
+    decode_key: DecodeFn<K>,
     _marker: PhantomData<fn() -> (S, M)>,
 }
 
 /// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
 /// HAVING ..)`, as Rails rewrites a grouped relation.
-impl<S, M: Writable> Grouped<S, M> {
+impl<S, M: Writable, K> Grouped<S, M, K> {
     /// A changeset for every row of every group that survives `HAVING`.
     pub fn change(self) -> M::Changes<ManyRows> {
         Changes::for_query(self.ast).into()
@@ -3693,7 +3698,7 @@ impl<S, M: Writable> Grouped<S, M> {
     }
 }
 
-impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
+impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
     /// `delete_all` as a `DELETE`, for a soft-delete model.
     pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
@@ -3704,7 +3709,7 @@ impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
     }
 }
 
-impl<S, M> Grouped<S, M> {
+impl<S, M, K> Grouped<S, M, K> {
     /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
     /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
     pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
@@ -3732,14 +3737,116 @@ impl<S, M> Grouped<S, M> {
     /// Replace the grouping (Rails `regroup`): `group(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
-    pub fn regroup<G, I>(mut self, keys: G) -> Self
+    pub fn regroup<G, I>(mut self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        self.ast.group_by = nodes;
-        self
+        self.ast.group_by = nodes.clone();
+        Grouped {
+            ast: self.ast,
+            key: nodes,
+            decode_key: decoder::<S, I, G>(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// One aggregate per group, keyed by the grouping.
+    async fn per_group<A, I, E>(
+        self,
+        aggregate: A,
+        db: &E,
+    ) -> Result<std::collections::HashMap<K, A::Output>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        A: Projection<S, I>,
+        E: Executor,
+    {
+        let mut ast = self.ast;
+        let mut columns = self.key;
+        aggregate.nodes(&mut columns);
+        ast.columns = columns;
+        let (key, value) = (self.decode_key, decoder::<S, I, A>());
+        let rows = Select::<S, (K, A::Output)> {
+            ast,
+            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(row, at)?))),
+            _marker: PhantomData,
+        };
+        Ok(rows.all(db).await?.into_iter().collect())
+    }
+
+    /// The rows in each group (Rails `Order.group(:status).count`).
+    pub async fn count<E: Executor>(self, db: &E) -> Result<std::collections::HashMap<K, i64>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+    {
+        let counts = self
+            .per_group::<_, (ByExpr<InAgg<NoScope>>,), E>((crate::expr::count(),), db)
+            .await?;
+        Ok(counts.into_iter().map(|(key, (n,))| (key, n)).collect())
+    }
+
+    /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`).
+    pub async fn sum<X, I, E>(
+        self,
+        expr: X,
+        db: &E,
+    ) -> Result<std::collections::HashMap<K, Option<<X::Type as crate::expr::Summable>::Sum>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        let sums = self
+            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::sum(expr),), db)
+            .await?;
+        Ok(sums.into_iter().map(|(key, (sum,))| (key, sum)).collect())
+    }
+
+    /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
+    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<f64>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        let averages = self
+            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::avg(expr),), db)
+            .await?;
+        Ok(averages.into_iter().map(|(key, (avg,))| (key, avg)).collect())
+    }
+
+    /// `MIN(expr)` in each group (Rails `group(:status).minimum(:total)`).
+    pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<X::Type>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        let mins = self
+            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::min(expr),), db)
+            .await?;
+        Ok(mins.into_iter().map(|(key, (min,))| (key, min)).collect())
+    }
+
+    /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
+    pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<X::Type>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        let maxes = self
+            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::max(expr),), db)
+            .await?;
+        Ok(maxes.into_iter().map(|(key, (max,))| (key, max)).collect())
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause

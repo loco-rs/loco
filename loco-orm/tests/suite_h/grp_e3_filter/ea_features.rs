@@ -155,6 +155,14 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
         .count(db)
         .await?;
     assert_eq!(joined, 2);
+    // `Item.group(:shop_id).count`, and `minimum` / `maximum` the same way.
+    let by_shop = Item::group(Item::shop_id).count(db).await?;
+    assert_eq!(by_shop.len(), 2);
+    assert_eq!(by_shop.values().copied().max(), Some(2));
+    let names = Item::group(Item::shop_id).minimum(Item::name, db).await?;
+    assert_eq!(names.values().flatten().map(String::as_str).max(), Some("Mug"));
+    let tallest = Item::group(Item::shop_id).maximum(Item::name, db).await?;
+    assert_eq!(tallest.values().flatten().map(String::as_str).max(), Some("Tea"));
     let lefts = Shop::left_joins(Shop::items).count(db).await?;
     assert_eq!(lefts, 3);
     assert_eq!(
