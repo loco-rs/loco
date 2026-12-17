@@ -122,3 +122,12 @@ Cause (probable, not isolated): Postgres checkpoint churn. `pg_stat_bgwriter` sh
 
 ## Caveats
 - Absolute times are about 1.6-2x slower than the earlier F4-gap run on a different VM (research b5: 719 us SQLite, 2234 us PG against 527.6 / 1272.6). Do not mix F4-gap engine values with these.
+
+## SQLite profile of the cells nearest the engine (c4, c5, c7, c8, b3)
+Callgrind, one run each, whole binary (setup included), so shares are rough.
+- c4, c8, b3: loco / engine is 1.08, 0.97, 1.17 on the medians. Nothing to profile.
+- c7 (delete_all of 100 rows): the ORM's own work is under 1% of `delete_all`; `sqlite3_step` is about 99%. Run back to back on the same core (3 pairs, median of 5 runs each) the engine floor gave 130 / 149 / 159 us and loco 140 / 178 / 174 us, a ratio of 1.07-1.2. The 1.8 in the table comes from taking the engine figure from different passes than loco's, and the floor moves 1.5-1.6x between passes. Treat c7's loco / engine as about 1.1-1.2.
+- c5 (insert_all of 1000 rows): 340.7 M instructions for loco against 243.6 M for the floor over 10 000 rows. Of the 97 M difference, `sqlite3_step` is +19 M, allocator work about 30 M, per-row ORM code about 24 M (stored_row_into, timestamp formatting, bind_owned, insert_owned, drop of Bind, InsertMany::statements). loco is 0.95 of raw sqlx on this cell.
+
+## Backlog
+- insert_all per-row alloc: reuse bind buffers and the timestamp string across rows, one statement per chunk. Estimated about 25% of the c5 gap.
