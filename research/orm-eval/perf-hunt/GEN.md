@@ -107,3 +107,17 @@ Also re-checked `kpi12_apps` on clean HEAD: same `ar: None` failure, so it is th
 Both are inside the 1.3x tie band on every wall-time metric. Not shipped (G4 would also widen the surface through `Deref`).
 
 LoadedX (read, not built): about 250 of 3,641 expanded lines in Item05, 13 pub fns and about 8 trait impls, mostly thin delegation over `L`. The only real shrink is a generic `Loaded<M, L>`, the same move as S13, which prints `Loaded<..>` in rustc's own labels and breaks the ui gate. Ceiling under about 7% of lines. Not pursued.
+
+## F4: SQLite 10x vs SeaORM, re-measured on the current tip
+
+Pinned (`taskset -c 0`), medians of 5-6 runs, `loco-orm-bench --profile` (b3/b4) and the research bench (c11). Same VM, noisy while other builds ran; ratios are good to about 10%.
+
+| op | loco-orm us | SeaORM us | raw sqlx us | SeaORM / loco | 10x needs |
+|---|---:|---:|---:|---:|---:|
+| b4 update one column | 11.2 | 185 | 25.5 | 16.5x | met |
+| b3 insert | 19.8-21 | 185 | 46 | 8.8-9.3x | <= 18.5 us |
+| c11 find by indexed column | 3.5 | 30.7 | | 8.8x | <= 3.07 us |
+
+- b4 cleared 10x once the RETURNING-free update landed. F4-gap's 9.9x predates it.
+- b3: 50k instructions per op against 140k for raw sqlx. loco-orm's own code is about 3% of that; about 30% is SQLite's WAL commit path (walFindFrame, walChecksumBytes, walIndexAppend, memset). Only the checkpoint setting moves wall time: `wal_autocheckpoint=0` 16.0 us, `10000` 17.1 us, default 19.8 us. That is checkpoint deferral (a 3000-insert pass never reaches 10000 frames), not less work, so it is not a fair win.
+- c11: 19.0k instructions per op, of which SQLite is about 6k. Identifiable client costs per op: `Hooks::tag` substring search 269, SipHash of the render-cache key (4 hashes per op) 185, `from_utf8` of text cells 315, the by-value model move in the caller about 665 (memcpy). That is about 4% of instructions for the first three, well short of the 12% gap. No small ORM-side cut reaches 10x for c11 or b3.
