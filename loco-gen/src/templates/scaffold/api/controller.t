@@ -53,16 +53,18 @@ async fn create(
 {% endif %}    State(ctx): State<AppContext>,
     Json(params): Json<Create{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::new()
+    let item = {{ pascal_singular }}::create(
+        {{ pascal_singular }}::new()
         {%- for f in fields %}
         {%- if f.owner %}
-        .{{ f.field_name }}(auth.user.id)
+            .set({{ pascal_singular }}::{{ f.field_name }}, auth.user.id)
         {%- else %}
-        .{{ f.field_name }}({{ f.set_expr }})
+            .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
         {%- endif %}
-        {%- endfor %}
-        .create(&ctx.db)
-        .await?;
+        {%- endfor %},
+        &ctx.db,
+    )
+    .await?;
 
     Ok((StatusCode::CREATED, Json({{ pascal_singular }}Dto::from(item))).into_response())
 }
@@ -79,7 +81,7 @@ async fn update(
         .change()
         {%- for f in fields %}
         {%- if not f.owner %}
-        .{{ f.field_name }}({{ f.set_expr }})
+        .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
         {%- endif %}
         {%- endfor %}
         .update(&ctx.db)
