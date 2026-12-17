@@ -2374,6 +2374,9 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Type: SqlType;
     /// Whether the column accepts NULL.
     type Null: crate::types::Nullability;
+    /// The name diagnostics print for the column.
+    #[doc(hidden)]
+    type Label;
     /// Column name in the database.
     const NAME: &'static str;
     /// What reading the column through a projection (`select(col)`, a `group` tuple) does to the stored value: a

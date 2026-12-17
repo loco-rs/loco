@@ -13,8 +13,8 @@ const BODY: &str = "<p>the Starfleet is here, we are safe now!</p>";
 
 async fn post(tx: &Transaction<'_>, title: &str, body: &str) -> EncPost {
     EncPost::new()
-        .title(Encrypted::new(title))
-        .body(Encrypted::new(body))
+        .set(EncPost::title, Encrypted::new(title))
+        .set(EncPost::body, Encrypted::new(body))
         .create(tx)
         .await
         .unwrap()
@@ -83,8 +83,8 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let row = PlainPost::new()
-        .title("welcome")
-        .body("Such a lovely day")
+        .set(PlainPost::title, "welcome")
+        .set(PlainPost::body, "Such a lovely day")
         .create(&tx)
         .await
         .unwrap();
@@ -164,7 +164,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = EncBook::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(EncBook::name, Some(Encrypted::new("Dune")))
         .create(&tx)
         .await
         .unwrap();
@@ -182,7 +182,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
     let tx = cx.tx().await;
     let book = without_encryption(async {
         EncBook::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(EncBook::name, Some(Encrypted::new("Dune")))
             .create(&tx)
             .await
             .unwrap()
@@ -197,7 +197,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
 
 async fn dune(tx: &Transaction<'_>) -> EncBook {
     EncBook::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(EncBook::name, Some(Encrypted::new("Dune")))
         .create(tx)
         .await
         .unwrap()
@@ -331,8 +331,8 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_force_encoding_f
 async fn unencrypted_ic_book(tx: &Transaction<'_>) -> IcBook {
     without_encryption(async {
         IcBook::new()
-            .name(Some(Encrypted::new("Dune")))
-            .original_name(Some(Encrypted::new("Dune")))
+            .set(IcBook::name, Some(Encrypted::new("Dune")))
+            .set(IcBook::original_name, Some(Encrypted::new("Dune")))
             .create(tx)
             .await
             .unwrap()
@@ -393,7 +393,7 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = EncAuthor::new()
-        .name(Encrypted::new("david"))
+        .set(EncAuthor::name, Encrypted::new("david"))
         .create(&tx)
         .await
         .unwrap();
@@ -403,7 +403,7 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
         .await
         .unwrap()
         .change()
-        .name(old)
+        .set(AuthorDisk::name, old)
         .update(&tx)
         .await
         .unwrap();

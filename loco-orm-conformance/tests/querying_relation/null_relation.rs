@@ -82,7 +82,7 @@ async fn null_relation__test_none_chained_to_methods_firing_queries_straight_to_
         let updated = Developer::query()
             .none()
             .change()
-            .name("David")
+            .set(Developer::name, "David")
             .update_all(&tx)
             .await;
         // `Developer.none.delete(1)`

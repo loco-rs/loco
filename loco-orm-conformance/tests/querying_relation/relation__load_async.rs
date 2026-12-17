@@ -128,7 +128,7 @@ async fn relation__load_async__test_load_async_from_transaction() {
         .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author()
                 .change()
-                .title("In Transaction")
+                .set(Post::title, "In Transaction")
                 .update_all(sp)
                 .await?;
             let posts = by_author().load_async(sp);
@@ -309,7 +309,7 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
         .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author()
                 .change()
-                .title("In Transaction")
+                .set(Post::title, "In Transaction")
                 .update_all(sp)
                 .await?;
             let posts = by_author().load_now(sp).await?;
@@ -453,7 +453,7 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
         .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author()
                 .change()
-                .title("In Transaction")
+                .set(Post::title, "In Transaction")
                 .update_all(sp)
                 .await?;
             let posts = by_author().load_async(sp);

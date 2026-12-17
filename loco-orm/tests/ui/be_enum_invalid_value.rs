@@ -15,5 +15,5 @@ pub struct Row {
 }
 
 fn main() {
-    let _ = Row::new().mood("unknown");
+    let _ = Row::new().set(Row::mood, "unknown");
 }

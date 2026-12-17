@@ -57,10 +57,14 @@ async fn associations__has_one_associations__test_with_select() {
 async fn associations__has_one_associations__test_nullification_on_destroyed_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::new().name("Someone").create(&tx).await.unwrap();
+    let developer = Developer::new()
+        .set(Developer::name, "Someone")
+        .create(&tx)
+        .await
+        .unwrap();
     let ship = Ship::new()
-        .name("Planet Caravan")
-        .developer_id(developer.id)
+        .set(Ship::name, "Planet Caravan")
+        .set(Ship::developer_id, developer.id)
         .create(&tx)
         .await
         .unwrap();
@@ -85,7 +89,11 @@ async fn associations__has_one_associations__test_save_still_works_after_accessi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `jp.dummy_account.nil?` on a new record reads nothing; the save is the block.
-    let saved = G2Firm::new().name("Jaded Pixel").create(&tx).await.unwrap();
+    let saved = G2Firm::new()
+        .set(G2Firm::name, "Jaded Pixel")
+        .create(&tx)
+        .await
+        .unwrap();
     // `jp.save!` answers true: the row is there.
     let present = G2Firm::query()
         .filter(G2Firm::id.eq(saved.id))
@@ -100,7 +108,7 @@ async fn associations__has_one_associations__test_create_association_with_bang_f
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = G2Firm::new()
-        .name("GlobalMegaCorp")
+        .set(G2Firm::name, "GlobalMegaCorp")
         .create(&tx)
         .await
         .unwrap();
@@ -112,7 +120,7 @@ async fn associations__has_one_associations__test_create_association_with_bang_f
     // The unsaved record Rails keeps in the association is not held here: the account is
     // created with its limit, then read back through the firm.
     firm.assoc(G2Firm::account)
-        .create(Account::new().credit_limit(5), &tx)
+        .create(Account::new().set(Account::credit_limit, 5), &tx)
         .await
         .unwrap();
     let account = firm
@@ -178,8 +186,8 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
     let landlord = User::new().create(&tx).await.unwrap();
     let tenant = User::new().create(&tx).await.unwrap();
     let room = Room::new()
-        .landlord_id(landlord.id)
-        .tenant_id(tenant.id)
+        .set(Room::landlord_id, landlord.id)
+        .set(Room::tenant_id, tenant.id)
         .create(&tx)
         .await
         .unwrap();
@@ -191,8 +199,8 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
     let landlord = User::new().create(&tx).await.unwrap();
     let tenant = User::new().create(&tx).await.unwrap();
     let room = Room::new()
-        .landlord_id(landlord.id)
-        .tenant_id(tenant.id)
+        .set(Room::landlord_id, landlord.id)
+        .set(Room::tenant_id, tenant.id)
         .create(&tx)
         .await
         .unwrap();
@@ -215,8 +223,8 @@ async fn associations__has_one_associations__test_nullify_on_polymorphic_associa
     let designer = AhNullDesigner::new().create(&tx).await.unwrap();
     // `department.chefs.create!(employable: designer)`.
     let chef = AhNullChef::new()
-        .employable(designer.id)
-        .department_id(department.id)
+        .set_morph(AhNullChef::employable, designer.id)
+        .set(AhNullChef::department_id, department.id)
         .create(&tx)
         .await
         .unwrap();
@@ -276,8 +284,8 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = hc::ImagePost::new()
-        .title("foo")
-        .body("bar")
+        .set(hc::ImagePost::title, "foo")
+        .set(hc::ImagePost::body, "bar")
         .create(&tx)
         .await
         .unwrap();
@@ -316,9 +324,13 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
     use loco_orm_conformance::ar::assoc::cb::{CbBulb, CbCar, BULB_CAR_ID};
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = CbCar::new().name("honda").create(&tx).await.unwrap();
+    let car = CbCar::new()
+        .set(CbCar::name, "honda")
+        .create(&tx)
+        .await
+        .unwrap();
     car.assoc(CbCar::bulb)
-        .create(CbBulb::new().name("defaulty"), &tx)
+        .create(CbBulb::new().set(CbBulb::name, "defaulty"), &tx)
         .await
         .unwrap();
     let seen = BULB_CAR_ID.lock().unwrap().take();
@@ -330,9 +342,13 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     use loco_orm_conformance::int_enums::BookStatus;
     let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
     let tx = cx.tx().await;
-    let author = SpecialAuthor::new().name("Test").create(&tx).await.unwrap();
+    let author = SpecialAuthor::new()
+        .set(SpecialAuthor::name, "Test")
+        .create(&tx)
+        .await
+        .unwrap();
     let book = SpecialBook::new()
-        .status(BookStatus::Published)
+        .set(SpecialBook::status, BookStatus::Published)
         .create(&tx)
         .await
         .unwrap();
@@ -430,16 +446,23 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
-        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .set(
+            Pirate::catchphrase,
+            "Don' botharrr talkin' like one, savvy?",
+        )
         .create(&tx)
         .await
         .unwrap();
     let old = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().name("old name"), &tx)
+        .create(Ship::new().set(Ship::name, "old name"), &tx)
         .await
         .unwrap();
-    let new_ship = Ship::new().name("new name").create(&tx).await.unwrap();
+    let new_ship = Ship::new()
+        .set(Ship::name, "new name")
+        .create(&tx)
+        .await
+        .unwrap();
     // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
     let (stored, sql) = capture(async {
         pirate

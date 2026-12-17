@@ -373,7 +373,7 @@ pub struct Mark {
     pub owner: Owner,
 }
 
-/// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
+/// A belongs_to over a composite key whose foreign key is nullable, for `.set(belongs_to, &record)`.
 #[model(table_name = "kq_posts2", primary_key = (blog_id, id))]
 pub struct Post2 {
     pub blog_id: i32,
@@ -826,21 +826,19 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
+/// `.set(belongs_to, &record)` on a composite, nullable foreign key; a held column is overwritten.
 async fn guide_draft_set(db: &Db) -> Result<()> {
     let post = Post2::new()
         .set(Post2::blog_id, 4)
         .set(Post2::id, 9)
         .create(db)
         .await?;
-    let draft = loco_orm::write::PartialRow::set(
-        Remark2::new()
-            .set(Remark2::blog_id, Some(1))
-            .set(Remark2::body, "x"),
-        Remark2::post,
-        &post,
-    );
-    let remark = draft.create(db).await?;
+    let remark = Remark2::new()
+        .set(Remark2::blog_id, Some(1))
+        .set(Remark2::body, "x")
+        .set(Remark2::post, &post)
+        .create(db)
+        .await?;
     assert_eq!((remark.blog_id, remark.post_id), (Some(4), Some(9)));
     assert_eq!(remark.related(Remark2::post).first(db).await?, Some(post));
     Ok(())

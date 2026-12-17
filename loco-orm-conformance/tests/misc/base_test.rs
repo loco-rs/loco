@@ -94,8 +94,8 @@ fn approved(topic: &Topic) -> bool {
 macro_rules! new_topic {
     () => {
         Topic::new()
-            .author_email_address(TOPIC_EMAIL)
-            .written_on(topic_written_on())
+            .set(Topic::author_email_address, TOPIC_EMAIL)
+            .set(Topic::written_on, topic_written_on())
     };
 }
 
@@ -176,9 +176,11 @@ async fn base__test_many_mutations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `car.engines_count += 1`, twenty thousand times, then `car.save`.
-    let mut shape = BmCar::new().name("<3<3<3").engines_count(0);
+    let mut shape = BmCar::new()
+        .set(BmCar::name, "<3<3<3")
+        .set(BmCar::engines_count, 0);
     for n in 1..=20_000 {
-        shape = shape.engines_count(n);
+        shape = shape.set(BmCar::engines_count, n);
     }
     let saved = shape.create(&tx).await;
     check("L181", &saved.is_ok());
@@ -225,7 +227,7 @@ async fn base__test_previously_changed() {
         .unwrap_or_else(|e| panic!("first: {e}"))
         .unwrap_or_else(|| panic!("no topics"));
     // A record nobody saved has no previous changes: `topic.title = ..` alone leaves `{}`.
-    let pending = topic.change().title("<3<3<3");
+    let pending = topic.change().set(Topic::title, "<3<3<3");
     check("L232", &grouped::map(Vec::<(String, bool)>::new()));
     let saved = pending
         .update_saved(&tx)
@@ -262,7 +264,7 @@ async fn base__test_preserving_time_objects_with_local_time_conversion_to_defaul
         .single()
         .unwrap_or_else(|| panic!("time"));
     let created = Topic::new()
-        .written_on(time.naive_utc())
+        .set(Topic::written_on, time.naive_utc())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -284,7 +286,7 @@ async fn base__test_preserving_time_objects_with_local_time_conversion_to_defaul
 async fn base__test_time_zone_aware_attribute_with_default_timezone_utc_on_utc_can_be_created() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pet = BmPet::new().name("Bidu").create(&tx).await;
+    let pet = BmPet::new().set(BmPet::name, "Bidu").create(&tx).await;
     check("L331", &pet.is_ok());
     let saved = match pet {
         Ok(pet) => BmPet::find(pet.pet_id, &tx).await.ok(),
@@ -300,9 +302,9 @@ async fn base__test_initialize_with_attributes() {
     let tx = cx.tx().await;
     // `Topic.new("title" => .., "written_on" => "2003-12-12 23:23")`.
     let written_on = NaiveDateTime::parse_from_str("2003-12-12 23:23", "%Y-%m-%d %H:%M").ok();
-    let shape = Topic::new().title("initialized from attributes");
+    let shape = Topic::new().set(Topic::title, "initialized from attributes");
     let shape = match written_on {
-        Some(at) => shape.written_on(at),
+        Some(at) => shape.set(Topic::written_on, at),
         None => shape,
     };
     let created = shape.create(&tx).await;
@@ -313,7 +315,10 @@ async fn base__test_initialize_with_attributes() {
 async fn base__test_create_after_initialize_without_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cb = BmCustomBulb::new().name("Dude").create(&tx).await;
+    let cb = BmCustomBulb::new()
+        .set(BmCustomBulb::name, "Dude")
+        .create(&tx)
+        .await;
     check("L373", &pick(&cb, |b| b.name.clone()));
     check("L374", &cb.map(|b| b.frickinawesome));
 }
@@ -323,7 +328,10 @@ async fn base__test_create_after_initialize_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `CustomBulb.create { |c| c.name = "Dude" }`.
-    let cb = BmCustomBulb::new().name("Dude").create(&tx).await;
+    let cb = BmCustomBulb::new()
+        .set(BmCustomBulb::name, "Dude")
+        .create(&tx)
+        .await;
     check("L379", &pick(&cb, |b| b.name.clone()));
     check("L380", &cb.map(|b| b.frickinawesome));
 }
@@ -336,8 +344,8 @@ async fn base__test_create_after_initialize_with_array_param() {
     let cbs = BmCustomBulb::query()
         .create_all(
             [
-                BmCustomBulb::new().name("Dude"),
-                BmCustomBulb::new().name("Bob"),
+                BmCustomBulb::new().set(BmCustomBulb::name, "Dude"),
+                BmCustomBulb::new().set(BmCustomBulb::name, "Bob"),
             ],
             &tx,
         )
@@ -414,7 +422,7 @@ async fn base__test_null_fields() {
     let tx = cx.tx().await;
     let first = first_topic(&tx).await;
     check("L527", &first.parent_id);
-    let created = Topic::new().title("Hey you").create(&tx).await;
+    let created = Topic::new().set(Topic::title, "Hey you").create(&tx).await;
     check("L528", &created.map(|t| t.parent_id));
 }
 
@@ -468,8 +476,8 @@ async fn base__test_default_values_on_empty_strings() {
     let tx = cx.tx().await;
     // `topic.approved = nil; topic.last_read = nil; topic.save`.
     let created = Topic::new()
-        .approved(None)
-        .last_read(None)
+        .set(Topic::approved, None)
+        .set(Topic::last_read, None)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -549,12 +557,12 @@ async fn base__test_equality_of_new_records() {
     let tx = cx.tx().await;
     // `Topic`'s `after_initialize` fills the address, as `new_topic!` does.
     let one = Topic::new()
-        .author_email_address(TOPIC_EMAIL)
+        .set(Topic::author_email_address, TOPIC_EMAIL)
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let two = Topic::new()
-        .author_email_address(TOPIC_EMAIL)
+        .set(Topic::author_email_address, TOPIC_EMAIL)
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
@@ -567,7 +575,7 @@ async fn base__test_equality_of_destroyed_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic_1 = new_topic!()
-        .title("test_1")
+        .set(Topic::title, "test_1")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -587,12 +595,12 @@ async fn base__test_equality_with_blank_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let one = BmSubscriber::new()
-        .nick("")
+        .set(BmSubscriber::nick, "")
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let _two = BmSubscriber::new()
-        .nick("")
+        .set(BmSubscriber::nick, "")
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
@@ -689,7 +697,7 @@ async fn base__test_create_without_prepared_statement() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `unprepared_statement { Topic.create(title: "foo") }`: loco-orm has no statement-cache switch.
-    let topic = new_topic!().title("foo").create(&tx).await;
+    let topic = new_topic!().set(Topic::title, "foo").create(&tx).await;
     let found = match topic {
         Ok(topic) => Topic::find(topic.id, &tx).await,
         Err(e) => Err(e),
@@ -702,7 +710,7 @@ async fn base__test_destroy_without_prepared_statement() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = new_topic!()
-        .title("foo")
+        .set(Topic::title, "foo")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -733,7 +741,11 @@ async fn base__test_readonly_attributes_on_a_new_record() {
     // A draft takes every column, the readonly one included, until it is saved. A draft sets a
     // column once, so each reassignment Rails makes (`title=`, `write_attribute`,
     // `assign_attributes`, `[]=`) is a draft built again with the new values.
-    let draft = |title: &str, body: &str| ReadonlyTitlePost::new().title(title).body(body);
+    let draft = |title: &str, body: &str| {
+        ReadonlyTitlePost::new()
+            .set(ReadonlyTitlePost::title, title)
+            .set(ReadonlyTitlePost::body, body)
+    };
     let first = draft("can change this until you save", "changeable");
     check("L761", &first.attribute(ReadonlyTitlePost::title));
     check("L762", &first.attribute(ReadonlyTitlePost::body));
@@ -772,7 +784,10 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
         .collect();
     check("L791", &readonly);
     let built = ReadonlyTitlePostWithAbstractParent::new()
-        .title("can change this until you save")
+        .set(
+            ReadonlyTitlePostWithAbstractParent::title,
+            "can change this until you save",
+        )
         .unsaved(&_tx)
         .await;
     check("L793", &built);
@@ -784,7 +799,10 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
 async fn base__test_unicode_column_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let weird = BmWeird::new().namae("たこ焼き仮面").create(&tx).await;
+    let weird = BmWeird::new()
+        .set(BmWeird::namae, "たこ焼き仮面")
+        .create(&tx)
+        .await;
     check("L872", &weird.map(|w| w.namae));
 }
 
@@ -793,7 +811,7 @@ async fn base__test_non_valid_identifier_column_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let weird = BmWeird::new()
-        .a_b("value")
+        .set(BmWeird::a_b, "value")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -805,7 +823,7 @@ async fn base__test_non_valid_identifier_column_name() {
     check("L893", &weird.clone().change().attribute(BmWeird::a_b));
     let weird = weird
         .change()
-        .a_b("value2")
+        .set(BmWeird::a_b, "value2")
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -822,8 +840,8 @@ async fn base__test_group_weirds_by_from() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     BmWeird::new()
-        .a_b("value")
-        .from("aaron")
+        .set(BmWeird::a_b, "value")
+        .set(BmWeird::from, "aaron")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -854,7 +872,7 @@ async fn base__test_bignum() {
         .unwrap_or_else(|e| panic!("find: {e}"));
     company
         .change()
-        .rating(2_147_483_648)
+        .set(Company::rating, 2_147_483_648)
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -867,8 +885,8 @@ async fn base__test_bignum_pk() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let created = Company::new()
-        .id(Id::new(2_147_483_648))
-        .name("foo")
+        .set(Company::id, Id::new(2_147_483_648))
+        .set(Company::name, "foo")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -892,10 +910,19 @@ async fn base__test_column_name_properly_quoted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `col_record.references = 40; col_record.save`, then `41`.
-    let created = Colnametest::new().references(40).create(&tx).await;
+    let created = Colnametest::new()
+        .set(Colnametest::references, 40)
+        .create(&tx)
+        .await;
     check("L1247", &created.is_ok());
     let updated = match created {
-        Ok(record) => record.change().references(41).update(&tx).await,
+        Ok(record) => {
+            record
+                .change()
+                .set(Colnametest::references, 41)
+                .update(&tx)
+                .await
+        }
         Err(e) => Err(e),
     };
     check("L1249", &updated.is_ok());
@@ -912,7 +939,10 @@ async fn base__test_quote() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author_name = "\\ \u{1} ' \n \\n \"";
-    let created = Topic::new().author_name(author_name).create(&tx).await;
+    let created = Topic::new()
+        .set(Topic::author_name, author_name)
+        .create(&tx)
+        .await;
     let found = match created {
         Ok(topic) => Topic::find(topic.id, &tx).await,
         Err(e) => Err(e),
@@ -930,7 +960,7 @@ async fn base__test_toggle_attribute() {
     let was_approved = approved(&topic);
     let toggled = topic
         .change()
-        .approved(!was_approved)
+        .set(Topic::approved, !was_approved)
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -952,7 +982,7 @@ async fn base__test_reload() {
     let t1 = first_topic(&tx).await;
     let t2 = first_topic(&tx).await;
     t1.change()
-        .title("something else")
+        .set(Topic::title, "something else")
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -1170,8 +1200,8 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
     // `developers.yml` gives david `shared_computers: laptop`; the fixture dump carries only the
     // `developers` table, so the join row it implies is written here.
     BmaComputersDeveloper::new()
-        .developer_id(developers::DAVID)
-        .computer_id(computers::LAPTOP)
+        .set(BmaComputersDeveloper::developer_id, developers::DAVID)
+        .set(BmaComputersDeveloper::computer_id, computers::LAPTOP)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1237,9 +1267,10 @@ async fn base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferr
     // `update_column :name, "name"`: the raw write, no validation or callbacks.
     AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
         .change()
-        .name(Coded::<DeveloperName>(DeveloperNameValue(
-            "name".to_owned(),
-        )))
+        .set(
+            AttributedDeveloper::name,
+            Coded::<DeveloperName>(DeveloperNameValue("name".to_owned())),
+        )
         .update_all(&tx)
         .await
         .unwrap();
@@ -1274,7 +1305,9 @@ async fn base__test_clone_of_new_object_with_defaults() {
 #[tokio::test]
 async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
     let _cx = Cx::new(FIXTURES).await;
-    let developer = BmDeveloper::new().name("Bjorn").salary(100_000);
+    let developer = BmDeveloper::new()
+        .set(BmDeveloper::name, "Bjorn")
+        .set(BmDeveloper::salary, 100_000);
     check("L1059", &developer.will_save_change_to(BmDeveloper::name));
     check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
     let cloned = developer.clone();
@@ -1285,7 +1318,7 @@ async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
 #[tokio::test]
 async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes() {
     let _cx = Cx::new(FIXTURES).await;
-    let developer = BmDeveloper::new().name("Bjorn");
+    let developer = BmDeveloper::new().set(BmDeveloper::name, "Bjorn");
     check("L1069", &developer.will_save_change_to(BmDeveloper::name));
     check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
     let cloned = developer.clone();
@@ -1298,8 +1331,8 @@ async fn base__test_dup_of_saved_object_marks_attributes_as_dirty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = BmDeveloper::new()
-        .name("Bjorn")
-        .salary(100_000)
+        .set(BmDeveloper::name, "Bjorn")
+        .set(BmDeveloper::salary, 100_000)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1328,7 +1361,7 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = BmDeveloper::new()
-        .name("Bjorn")
+        .set(BmDeveloper::name, "Bjorn")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1478,7 +1511,7 @@ async fn base__test_dup() {
     topic.title = Some("a".into());
     check("L978", &topic.title);
     let renamed = Topic::new_from(&topic)
-        .title("b")
+        .set(Topic::title, "b")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1488,7 +1521,7 @@ async fn base__test_dup() {
     // `assert_not_equal duped_topic.id, topic.id` records the original id.
     check("L992", &topic.id.into_inner());
     let stored = Topic::new_from(&topic)
-        .title("c")
+        .set(Topic::title, "c")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1504,12 +1537,12 @@ async fn base__test_successful_comparison_of_like_class_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let one = new_topic!()
-        .approved(true)
+        .set(Topic::approved, true)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let two = new_topic!()
-        .approved(true)
+        .set(Topic::approved, true)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

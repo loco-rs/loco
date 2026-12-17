@@ -142,8 +142,11 @@ async fn autosave_association__test_autosave_collection_association_callbacks_ge
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let seen = record_statements(cx.db());
-    Graph::create(XqShip::new().name("Nights Dirty Lightning"))
-        .has_many(XqShip::parts, XqShipPart::new().name("part"))
+    Graph::create(XqShip::new().set(XqShip::name, "Nights Dirty Lightning"))
+        .has_many(
+            XqShip::parts,
+            XqShipPart::new().set(XqShipPart::name, "part"),
+        )
         .save(&tx)
         .await
         .unwrap();
@@ -159,8 +162,11 @@ async fn autosave_association__test_autosave_has_one_association_callbacks_get_c
     check_held("L117", &["assert"], autosave(XqShip::pirate) == Some(true));
     check_held("L118", &["assert"], autosave(XqPirate::ship) == Some(true));
     let seen = record_statements(cx.db());
-    Graph::create(XqPirate::new().catchphrase("Aye"))
-        .has_one(XqPirate::ship, XqShip::new().name("Nights Dirty Lightning"))
+    Graph::create(XqPirate::new().set(XqPirate::catchphrase, "Aye"))
+        .has_one(
+            XqPirate::ship,
+            XqShip::new().set(XqShip::name, "Nights Dirty Lightning"),
+        )
         .save(&tx)
         .await
         .unwrap();
@@ -173,8 +179,11 @@ async fn autosave_association__test_autosave_belongs_to_association_callbacks_ge
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let seen = record_statements(cx.db());
-    Graph::create(XqShip::new().name("Nights Dirty Lightning"))
-        .belongs_to(XqShip::pirate, XqPirate::new().catchphrase("Aye"))
+    Graph::create(XqShip::new().set(XqShip::name, "Nights Dirty Lightning"))
+        .belongs_to(
+            XqShip::pirate,
+            XqPirate::new().set(XqPirate::catchphrase, "Aye"),
+        )
         .save(&tx)
         .await
         .unwrap();
@@ -186,10 +195,14 @@ const SHIP: &str = "Nights Dirty Lightning";
 
 /// `@pirate = Pirate.create(catchphrase: ..); @ship = @pirate.create_ship(name: ..)`.
 async fn pirate_with_ship(tx: &Transaction<'_>) -> (XqPirate, XqShip) {
-    let pirate = XqPirate::new().catchphrase(CATCH).create(tx).await.unwrap();
+    let pirate = XqPirate::new()
+        .set(XqPirate::catchphrase, CATCH)
+        .create(tx)
+        .await
+        .unwrap();
     let ship = XqShip::new()
-        .name(SHIP)
-        .pirate_id(pirate.id)
+        .set(XqShip::name, SHIP)
+        .set(XqShip::pirate_id, pirate.id)
         .create(tx)
         .await
         .unwrap();
@@ -206,10 +219,10 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     let (pirate, ship) = pirate_with_ship(&tx).await;
     let before = (pirate.catchphrase.clone(), ship.name.clone());
     // The stubbed ship's `save` is `super` then `raise`: here the ship's name is the failing one.
-    let outcome = Graph::update(pirate.clone().change().catchphrase("Arr"))
+    let outcome = Graph::update(pirate.clone().change().set(XqPirate::catchphrase, "Arr"))
         .has_one(
             XqPirate::ship,
-            Graph::update(ship.clone().change().name(OH_NOES)),
+            Graph::update(ship.clone().change().set(XqShip::name, OH_NOES)),
         )
         .save(&tx)
         .await;
@@ -230,10 +243,10 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
     let before = (pirate.catchphrase.clone(), ship.name.clone());
-    let outcome = Graph::update(ship.clone().change().name("The Vile Serpent"))
+    let outcome = Graph::update(ship.clone().change().set(XqShip::name, "The Vile Serpent"))
         .belongs_to(
             XqShip::pirate,
-            Graph::update(pirate.clone().change().catchphrase(OH_NOES)),
+            Graph::update(pirate.clone().change().set(XqPirate::catchphrase, OH_NOES)),
         )
         .save(&tx)
         .await;
@@ -262,7 +275,7 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let pirate = XqPirate::new()
-        .catchphrase(CATCH)
+        .set(XqPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -270,22 +283,27 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     for name in ["Posideons Killer", "Killer bandana"] {
         birds.push(
             XqBird::new()
-                .name(name)
-                .pirate_id(pirate.id)
+                .set(XqBird::name, name)
+                .set(XqBird::pirate_id, pirate.id)
                 .create(&tx)
                 .await
                 .unwrap(),
         );
     }
     let before = (pirate.catchphrase.clone(), bird_names(&birds, &tx).await);
-    let graph = Graph::update(pirate.clone().change().catchphrase("Arr"))
+    let graph = Graph::update(pirate.clone().change().set(XqPirate::catchphrase, "Arr"))
         .has_many(
             XqPirate::birds,
-            Graph::update(birds[0].clone().change().name(OH_NOES)),
+            Graph::update(birds[0].clone().change().set(XqBird::name, OH_NOES)),
         )
         .has_many(
             XqPirate::birds,
-            Graph::update(birds[1].clone().change().name("Privateers Greed")),
+            Graph::update(
+                birds[1]
+                    .clone()
+                    .change()
+                    .set(XqBird::name, "Privateers Greed"),
+            ),
         );
     let outcome = graph.save(&tx).await;
     check_held("L2152", &["assert_raises"], is_oh_noes(&outcome));
@@ -336,13 +354,18 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
-    let outcome = Graph::update(pirate.clone().change().catchphrase("Changed Catchphrase"))
-        .has_one(
-            XqPirate::ship,
-            Graph::update(ship.clone().change().name(DESTROY_OH_NOES)),
-        )
-        .save(&tx)
-        .await;
+    let outcome = Graph::update(
+        pirate
+            .clone()
+            .change()
+            .set(XqPirate::catchphrase, "Changed Catchphrase"),
+    )
+    .has_one(
+        XqPirate::ship,
+        Graph::update(ship.clone().change().set(XqShip::name, DESTROY_OH_NOES)),
+    )
+    .save(&tx)
+    .await;
     check_held("L1258", &["assert_raises"], is_oh_noes(&outcome));
     let found = XqShip::query()
         .filter(XqShip::id.eq(ship.id))
@@ -359,10 +382,15 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
-    let outcome = Graph::update(ship.clone().change().name("Renamed"))
+    let outcome = Graph::update(ship.clone().change().set(XqShip::name, "Renamed"))
         .belongs_to(
             XqShip::pirate,
-            Graph::update(pirate.clone().change().catchphrase(DESTROY_OH_NOES)),
+            Graph::update(
+                pirate
+                    .clone()
+                    .change()
+                    .set(XqPirate::catchphrase, DESTROY_OH_NOES),
+            ),
         )
         .save(&tx)
         .await;
@@ -382,7 +410,7 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
     let pirate = XqPirate::new()
-        .catchphrase(CATCH)
+        .set(XqPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -390,8 +418,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     for name in ["birds_0", "birds_1"] {
         birds.push(
             XqBird::new()
-                .name(name)
-                .pirate_id(pirate.id)
+                .set(XqBird::name, name)
+                .set(XqBird::pirate_id, pirate.id)
                 .create(&tx)
                 .await
                 .unwrap(),

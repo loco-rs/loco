@@ -8,26 +8,10 @@ impl<'a> Generator<'a> {
         let p = quote!(#krate::__private);
         let vis = self.vis;
         let model = self.model;
-        let model_name = &self.model_name;
         let module = &self.module;
         let mut items = Vec::new();
         let mut decoys = Vec::new();
         let mut col_aliases = Vec::new();
-        let set_marker = |ident: &Ident, ty: &Type| {
-            let marker = format_ident!("__{}_is_set", ident.unraw());
-            let message = format!(
-                "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
-                ident.unraw(),
-                type_text(ty),
-            );
-            let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
-            quote! {
-                #[doc(hidden)]
-                #[diagnostic::on_unimplemented(message = #message, label = #label)]
-                pub trait #marker {}
-                impl #marker for #p::Set {}
-            }
-        };
         let null_of = |nullable: bool| {
             if nullable {
                 quote!(#p::Nullable)
@@ -50,6 +34,7 @@ impl<'a> Generator<'a> {
                     type Model = #model;
                     type Type = #ty;
                     type Null = #null;
+                    type Label = Self;
                     const NAME: &'static str = #column;
                 }
             });
@@ -95,6 +80,7 @@ impl<'a> Generator<'a> {
                             type Model = #model;
                             type Type = #ty;
                             type Null = #null;
+                    type Label = Self;
                             const NAME: &'static str = #column;
                             #post_read
                         }
@@ -200,9 +186,6 @@ impl<'a> Generator<'a> {
                             });
                         }
                     }
-                    if field.required() {
-                        items.push(set_marker(ident, ty));
-                    }
                 }
                 FieldKind::Morph(morph) => {
                     items.push(self.morph_marker(field, morph));
@@ -223,7 +206,6 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
-                    items.push(set_marker(ident, ty));
                     items.push(self.has_trait(
                         ident,
                         &quote!(#ident),

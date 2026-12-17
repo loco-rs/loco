@@ -4,7 +4,7 @@ include!("support/models.rs");
 #[allow(dead_code)]
 async fn case(db: &Db) {
     let post = Post::find(1, db).await.unwrap();
-    let draft = post.change().title("x");
+    let draft = post.change().set(Post::title, "x");
     let _: Option<String> = draft.attribute(Post::title);
 }
 

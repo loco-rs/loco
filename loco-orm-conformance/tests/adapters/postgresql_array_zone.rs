@@ -29,7 +29,7 @@ async fn adapters__postgresql__array__test_datetime_with_timezone_awareness() {
         let element = Attr::<ZonedAttr>::cast(AttributeInput::from(time_string))
             .unwrap()
             .unwrap();
-        let record = ZonedArray::new().datetimes(Some(vec![element.clone()]));
+        let record = ZonedArray::new().set(ZonedArray::datetimes, Some(vec![element.clone()]));
         let assigned = vec![element.0.utc()];
         check("L309", &assigned);
         check_passes("L310", element.0.time_zone() == pacific);

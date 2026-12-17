@@ -32,9 +32,9 @@ fn message(result: &Result<TxTopic>) -> Option<String> {
 async fn create_in_savepoint(tx: &Transaction<'_>) -> Result<TxTopic> {
     tx.transaction::<_, _, Error>(async |sp| {
         TxTopic::new()
-            .title("A new topic")
-            .author_name("Ben")
-            .approved(true)
+            .set(TxTopic::title, "A new topic")
+            .set(TxTopic::author_name, "Ben")
+            .set(TxTopic::approved, true)
             .create(sp)
             .await
     })
@@ -95,11 +95,14 @@ async fn transactions__test_nested_transaction_with_new_transaction_applies_pare
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     tx.transaction::<_, _, Error>(async |outer| {
-        Topic::new().title("A new topic").create(outer).await?;
+        Topic::new()
+            .set(Topic::title, "A new topic")
+            .create(outer)
+            .await?;
         outer
             .transaction::<_, _, Error>(async |inner| {
                 Topic::new()
-                    .title("Another new topic")
+                    .set(Topic::title, "Another new topic")
                     .create(inner)
                     .await?;
                 check("L793", &stored(inner, "A new topic").await);
@@ -123,9 +126,12 @@ async fn transactions__test_nested_transaction_without_new_transaction_applies_p
     let tx = cx.tx().await;
     // A nested block without `requires_new:` joins its parent: the same handle.
     tx.transaction::<_, _, Error>(async |outer| {
-        Topic::new().title("A new topic").create(outer).await?;
         Topic::new()
-            .title("Another new topic")
+            .set(Topic::title, "A new topic")
+            .create(outer)
+            .await?;
+        Topic::new()
+            .set(Topic::title, "Another new topic")
             .create(outer)
             .await?;
         check("L814", &stored(outer, "A new topic").await);
@@ -144,13 +150,16 @@ async fn transactions__test_double_nested_transaction_applies_parent_state_on_ro
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     tx.transaction::<_, _, Error>(async |outer| {
-        Topic::new().title("A new topic").create(outer).await?;
         Topic::new()
-            .title("Another new topic")
+            .set(Topic::title, "A new topic")
             .create(outer)
             .await?;
         Topic::new()
-            .title("Another new topic of course")
+            .set(Topic::title, "Another new topic")
+            .create(outer)
+            .await?;
+        Topic::new()
+            .set(Topic::title, "Another new topic of course")
             .create(outer)
             .await?;
         check("L841", &stored(outer, "A new topic").await);
@@ -171,7 +180,11 @@ async fn transactions__test_double_nested_transaction_applies_parent_state_on_ro
 async fn transactions__test_rollback_for_freshly_persisted_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().title("fresh").create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .set(Topic::title, "fresh")
+        .create(&tx)
+        .await
+        .unwrap();
     tx.transaction::<_, _, Error>(async |sp| {
         topic.destroy(sp).await?;
         sp.set_rollback_only();

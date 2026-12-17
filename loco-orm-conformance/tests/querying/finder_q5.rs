@@ -470,8 +470,8 @@ mod conditions {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
         Post::new()
-            .title("test")
-            .body("it out")
+            .set(Post::title, "test")
+            .set(Post::body, "it out")
             .create(&tx)
             .await
             .unwrap();

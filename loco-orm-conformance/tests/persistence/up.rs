@@ -14,8 +14,8 @@ async fn insert_all__test_upsert_all_updates_existing_record_by_configured_prima
     let cx = Cx::new(&["speedometers"]).await;
     let tx = cx.tx().await;
     let result = Speedometer::upsert_all([Speedometer::new()
-        .speedometer_id("s1")
-        .name("New Speedometer")])
+        .set(Speedometer::speedometer_id, "s1")
+        .set(Speedometer::name, "New Speedometer")])
     .on_conflict(Speedometer::speedometer_id)
     .update_all_columns()
     .run(&tx)

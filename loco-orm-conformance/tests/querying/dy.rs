@@ -70,7 +70,7 @@ async fn calculations__test_pluck_with_serialization() {
     let document: std::collections::BTreeMap<String, String> =
         [("foo".to_owned(), "bar".to_owned())].into();
     let topic = DyDocumentTopic::new()
-        .content(Some(Json(document)))
+        .set(DyDocumentTopic::content, Some(Json(document)))
         .create(&tx)
         .await
         .unwrap();

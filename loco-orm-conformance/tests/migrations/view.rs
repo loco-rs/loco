@@ -147,9 +147,9 @@ async fn view__test_insert_record_populates_primary_key() {
     let tx = cx.tx().await;
     view(&tx, PRINTED_BOOKS).await;
     let book = PrintedBook::new()
-        .name("Rails in Action")
-        .status(0)
-        .format("paperback")
+        .set(PrintedBook::name, "Rails in Action")
+        .set(PrintedBook::status, 0)
+        .set(PrintedBook::format, "paperback")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("PrintedBook.create!: {e}"));
@@ -172,7 +172,7 @@ async fn view__test_update_record_to_fail_view_conditions() {
         .unwrap_or_else(|e| panic!("PrintedBook.first: {e}"));
     let book = book
         .change()
-        .format("ebook")
+        .set(PrintedBook::format, "ebook")
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("save!: {e}"));

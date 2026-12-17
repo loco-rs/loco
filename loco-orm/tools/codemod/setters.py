@@ -43,7 +43,8 @@ BUILD = {'set', 'set_morph', 'set_decimal', 'set_some', 'context', 'skip_validat
          'lock_version'}
 # With --fallback, chain links on models missing from the dump are assumed to be setters
 # unless they look like builder options.
-NOT_SETTER = re.compile(r'^(expect_|with_|without_|on_|touch|validate|lock|returning)')
+NOT_SETTER = re.compile(r'^(?:(?:expect|with|without|on|skip|validate)_\w*|touch|no_touch|validate|lock|returning|update|create'
+                        r'|insert|save|set|run|new_record|unsaved|all|within|get|map|related|first|count|reload|has_changes_to_save|attribute_change)$')
 KNOWN = {k for k in dump}
 FN = {'plain': 'set', 'morph': 'set_morph', 'decimal': 'set_decimal'}
 
@@ -103,9 +104,22 @@ edits = collections.defaultdict(dict)
 unresolved = []
 
 
+def spell(model, text, start):
+    """The name the file uses for `model`: an alias (`use ..::Post as P`, `type P = Post`)
+    or the receiver of the nearest preceding `X::new(` when `model` itself is not in scope."""
+    if re.search(r'\b' + model + r'\b', text.replace('::' + model, '')):
+        return model
+    a = re.search(r'(?:\b' + model + r'\s+as\s+(\w+)|type\s+(\w+)\s*=\s*[\w:]*\b' + model + r'\b)', text)
+    if a:
+        return a.group(1) or a.group(2)
+    found = re.findall(r'(\w+)::new(?:_from)?\(', text[:start][-1500:])
+    return found[-1] if found else model
+
+
 def site(f, ln, model, meth, text, start, chain_re):
+    model = spell(model, text, start)
     r = resolve(model, meth, text)
-    if not r and args.fallback:
+    if not r and args.fallback and not NOT_SETTER.match(meth):
         r = ('plain', meth)
         unresolved.append((f, ln, model, meth, 'fallback'))
     if not r:

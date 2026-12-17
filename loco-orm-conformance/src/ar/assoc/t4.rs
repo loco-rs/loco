@@ -174,7 +174,7 @@ impl Callbacks for Reference {
         {
             PersonComments::filter(PersonComments::id.eq(Id::new(*person.get())))
                 .change()
-                .comments("Reference destroyed".to_owned())
+                .set(PersonComments::comments, "Reference destroyed".to_owned())
                 .update_all(db)
                 .await?;
         }

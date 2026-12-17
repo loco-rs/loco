@@ -25,6 +25,7 @@ required-features = ["with-db"]
 [dependencies]
 
 cruet = "1.0"
+loco-inflector = { path = "../loco-inflector" }
 tera = { workspace = true }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 glob = "0.3"

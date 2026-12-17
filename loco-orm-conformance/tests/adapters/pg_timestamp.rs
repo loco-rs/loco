@@ -54,15 +54,15 @@ async fn adapters__postgresql__timestamp__test_save_infinity_and_beyond() {
     let cx = Cx::isolated(&[]).await;
     ts_devs(&cx).await;
     let up = TsDev::new()
-        .name("aaron")
-        .updated_at(Infinitable::Infinity)
+        .set(TsDev::name, "aaron")
+        .set(TsDev::updated_at, Infinitable::Infinity)
         .create(cx.db())
         .await
         .unwrap();
     check("L141", &float_of(&up.updated_at));
     let down = TsDev::new()
-        .name("aaron")
-        .updated_at(Infinitable::NegInfinity)
+        .set(TsDev::name, "aaron")
+        .set(TsDev::updated_at, Infinitable::NegInfinity)
         .create(cx.db())
         .await
         .unwrap();
@@ -102,8 +102,8 @@ async fn bc(name: &str, date: Timestamp, line: &str) {
     let cx = Cx::isolated(&[]).await;
     ts_devs(&cx).await;
     TsDev::new()
-        .name(name)
-        .updated_at(Infinitable::Finite(date))
+        .set(TsDev::name, name)
+        .set(TsDev::updated_at, Infinitable::Finite(date))
         .create(cx.db())
         .await
         .unwrap();

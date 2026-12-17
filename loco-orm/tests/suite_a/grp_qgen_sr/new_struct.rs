@@ -159,6 +159,18 @@ async fn generic_builder_sets_columns() {
         .await
         .unwrap();
     assert!(cleared.markable.is_none());
+    let from_struct = Mark::create(
+        NewMark {
+            note: None,
+            markable: Some(Markable::from(book.id)),
+        },
+        &db,
+    )
+    .await
+    .unwrap();
+    assert_eq!(from_struct.markable, Some(Markable::from(book.id)));
+    let unset = Mark::create(NewMark::default(), &db).await.unwrap();
+    assert!(unset.markable.is_none() && unset.note.is_none());
     let renamed = book
         .change()
         .set(Book::title, "Emma")
@@ -170,4 +182,21 @@ async fn generic_builder_sets_columns() {
         (renamed.title.as_str(), renamed.subtitle.as_deref()),
         ("Emma", Some("x"))
     );
+}
+
+#[db_enum]
+#[derive(serde::Serialize, serde::Deserialize)]
+pub enum Stage {
+    InProgress,
+    Done,
+}
+
+#[test]
+fn db_enum_serializes_as_stored() {
+    assert_eq!(
+        serde_json::to_string(&Stage::InProgress).unwrap(),
+        r#""in_progress""#
+    );
+    let read: Stage = serde_json::from_str(r#""done""#).unwrap();
+    assert_eq!(read, Stage::Done);
 }

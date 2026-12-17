@@ -178,16 +178,6 @@ pub(crate) enum FieldKind {
     Morph(Box<MorphInfo>),
 }
 
-/// The pairs a morph write sets for its key: every key column, less the ones an ordinary field
-/// of the model writes itself (D447).
-pub(crate) fn morph_split(p: &Tokens, id_columns: &[String], mask: &[bool]) -> Tokens {
-    if mask.iter().any(|shared| *shared) {
-        quote!(#p::split_key_owned(&[#(#id_columns),*], &[#(#mask),*], id))
-    } else {
-        quote!(#p::split_key(&[#(#id_columns),*], id))
-    }
-}
-
 /// `Model::__bind_at`: the bind of the column at one position of `COLUMNS`, each arm the same
 /// expression `__binds` writes for that column, so reading one column clones one value.
 pub(crate) fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
@@ -424,23 +414,7 @@ pub(crate) fn parse_validate(
         if let Meta::NameValue(pair) = meta
             && pair.path.is_ident("on")
         {
-            let names: Vec<&Expr> = match &pair.value {
-                Expr::Array(array) => array.elems.iter().collect(),
-                other => vec![other],
-            };
-            for name in names {
-                let id = match name {
-                    Expr::Path(path) => path.path.get_ident(),
-                    _ => None,
-                };
-                let Some(id) = id else {
-                    return Err(Error::new(
-                        name.span(),
-                        "expected a context name such as `create`",
-                    ));
-                };
-                contexts.push(context_variant(id));
-            }
+            contexts.extend(context_variants(&pair.value)?);
         }
     }
     // `when = f` / `unless = f`: Rails' `if:` / `unless:` (`if` is a keyword, so it cannot be an attribute

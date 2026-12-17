@@ -312,9 +312,7 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
-    pub use crate::col::{
-        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Virtual, Yes,
-    };
+    pub use crate::col::{Col, ColOrdered, ColSpec, No, Nth, Ro, Rw, Settable, Spec, Virtual, Yes};
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
@@ -385,7 +383,6 @@ pub mod __private {
     pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::fields::{put, put_null, DeMap};
-    pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;
     pub use crate::write::Assignable;
     pub use crate::write::BuildValue;
@@ -400,12 +397,13 @@ pub mod __private {
         Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeRow, ChangeSet,
         Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
         HasOneOf, InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia,
-        NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set,
-        Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
+        NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf,
+        Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };
+    pub use crate::write::{normalize_binds, put_morph};
     pub use regex::Regex;
     pub use serde;
     pub use std::future::Future;

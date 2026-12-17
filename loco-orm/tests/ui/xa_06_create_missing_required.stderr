@@ -1,41 +1,5 @@
-error[E0277]: cannot create `Post`: required column `post::__names::user_id` (`loco_orm::Id<User>`) is not set
- --> tests/ui/xa_06_create_missing_required.rs:6:36
+error[E0063]: missing field `user_id` in initializer of `NewPost`
+ --> tests/ui/xa_06_create_missing_required.rs:6:26
   |
-6 |     let _ = Post::new().title("x").create(db).await;
-  |                                    ^^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<Post, post::__names::user_id, loco_orm::Id<User>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Post`: required column `post::__names::user_id` (`loco_orm::Id<User>`) is not set
- --> tests/ui/xa_06_create_missing_required.rs:6:13
-  |
-6 |     let _ = Post::new().title("x").create(db).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<Post, post::__names::user_id, loco_orm::Id<User>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Post`: required column `post::__names::user_id` (`loco_orm::Id<User>`) is not set
- --> tests/ui/xa_06_create_missing_required.rs:6:47
-  |
-6 |     let _ = Post::new().title("x").create(db).await;
-  |                                               ^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<Post, post::__names::user_id, loco_orm::Id<User>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+6 |     let _ = Post::create(NewPost { title: "x".into(), body: None, votes: None, published_at: None }, db).await;
+  |                          ^^^^^^^ missing `user_id`

@@ -4201,7 +4201,9 @@ impl TxCore {
             let Some(sql) = next else {
                 return Ok(());
             };
-            self.traced_execute(tx, plain(sql)).await?;
+            // Boxed, as below: these rare statements keep the driver's execute out of the
+            // layout of every read's future (see `load::erased`).
+            Box::pin(self.traced_execute(tx, plain(sql))).await?;
             let mut pending = lock(&self.pending);
             if !pending.is_empty() {
                 pending.remove(0);
@@ -4306,7 +4308,7 @@ impl TxCore {
             }
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
-                self.traced_execute(tx, plain(sql.clone())).await?;
+                Box::pin(self.traced_execute(tx, plain(sql.clone()))).await?;
             }
         }
         loop {
@@ -4318,8 +4320,7 @@ impl TxCore {
             let Some(name) = next else {
                 return Ok(());
             };
-            self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))
-                .await?;
+            Box::pin(self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))).await?;
             if let Some(block) = lock(&self.blocks).stack.iter_mut().find(|b| b.name == name) {
                 block.sent = true;
             }

@@ -9,7 +9,7 @@ pub struct Book {
 
 // Many rows need a transaction or a pool; a `Connection` is refused.
 async fn go(db: &Connection) -> Result<u64> {
-    Book::upsert_all([Book::new().isbn("1")])
+    Book::upsert_all([Book::new().set(Book::isbn, "1")])
         .on_conflict(Book::isbn)
         .ignore()
         .run(db)

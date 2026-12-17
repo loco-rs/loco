@@ -43,8 +43,8 @@ async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column
     // `Topic.create(id: 123_456, title: "title")`, then read through `alias_attribute :id_value, :id`
     // (`becomes(TitlePrimaryKeyTopic)` only re-keys the object; the column read is the same).
     let topic = AtTopic::new()
-        .id(Id::new(123_456))
-        .title("title")
+        .set(AtTopic::id, Id::new(123_456))
+        .set(AtTopic::title, "title")
         .create(&tx)
         .await
         .unwrap();
@@ -58,8 +58,8 @@ async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column
     let tx = cx.tx().await;
     // `Cpk::Order.create(id: [1, 123_456])`: `shop_id` 1, `id` 123_456.
     let order = AtCpkOrder::new()
-        .shop_id(1)
-        .id(123_456)
+        .set(AtCpkOrder::shop_id, 1)
+        .set(AtCpkOrder::id, 123_456)
         .create(&tx)
         .await
         .unwrap();
@@ -104,8 +104,8 @@ async fn attribute_methods__test_id_value_alias_returns_id_column_only_for_compo
     let tx = cx.tx().await;
     // `Cpk::Order.create(id: [1, 2])`
     let order = AtCpkOrder::new()
-        .shop_id(1)
-        .id(2)
+        .set(AtCpkOrder::shop_id, 1)
+        .set(AtCpkOrder::id, 2)
         .create(&tx)
         .await
         .unwrap();
@@ -137,8 +137,8 @@ async fn attribute_methods__test_set_attributes() {
     // `topic.attributes = { title: "Budget", author_name: "Jason" }; topic.save`
     let topic = topic
         .change()
-        .title("Budget")
-        .author_name("Jason")
+        .set(AtTopic::title, "Budget")
+        .set(AtTopic::author_name, "Jason")
         .update(&tx)
         .await
         .unwrap();
@@ -155,7 +155,9 @@ async fn attribute_methods__test_set_attributes() {
 async fn attribute_methods__test_set_attributes_with_a_block() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new do |t| t.title = "Budget"; t.author_name = "Jason" end`
-    let topic = AtTopic::new().title("Budget").author_name("Jason");
+    let topic = AtTopic::new()
+        .set(AtTopic::title, "Budget")
+        .set(AtTopic::author_name, "Jason");
     check("L234", &topic.attribute(AtTopic::title));
     check("L235", &topic.attribute(AtTopic::author_name));
     drop(cx);
@@ -168,7 +170,7 @@ async fn attribute_methods__test_array_content() {
     // `topic.content = %w( one two three ); topic.save`
     let content = vec!["one", "two", "three"];
     let topic = AtTopic::new()
-        .content(doc(&content))
+        .set(AtTopic::content, doc(&content))
         .create(&tx)
         .await
         .unwrap();
@@ -183,7 +185,10 @@ async fn attribute_methods__test_read_attribute_for_database() {
     // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: the column text the
     // coder dumps. Typed form: write through the YAML-list coder, read the raw text back.
     let saved = crate::models::YamlTopic::new()
-        .content(loco_orm::coded::Coded(vec!["ok".to_string()]))
+        .set(
+            crate::models::YamlTopic::content,
+            loco_orm::coded::Coded(vec!["ok".to_string()]),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -197,7 +202,7 @@ async fn attribute_methods__test_read_attribute_for_database() {
 async fn attribute_methods__test_read_attribute_for_database_with_aliased_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`
-    let topic = AtTopic::new().title("Hello");
+    let topic = AtTopic::new().set(AtTopic::title, "Hello");
     check("L319", &topic.attribute(AtTopic::heading));
     drop(cx);
 }
@@ -209,7 +214,7 @@ async fn attribute_methods__test_hash_content() {
     // `topic.content = { "one" => 1, "two" => 2 }; topic.save`
     let content = serde_json::json!({ "one": 1, "two": 2 });
     let topic = AtTopic::new()
-        .content(doc(&content))
+        .set(AtTopic::content, doc(&content))
         .create(&tx)
         .await
         .unwrap();
@@ -230,7 +235,7 @@ async fn attribute_methods__test_hash_content() {
         .clone()
         .change()
         .will_change(AtTopic::content)
-        .content(doc(&grown))
+        .set(AtTopic::content, doc(&grown))
         .update(&tx)
         .await
         .unwrap();
@@ -252,7 +257,7 @@ async fn attribute_methods__test_update_array_content() {
     // `topic.content = %w( one two three ); topic.content.push "four"`
     let mut content = vec!["one".to_owned(), "two".to_owned(), "three".to_owned()];
     content.push("four".to_owned());
-    let draft = AtTopic::new().content(doc(&content));
+    let draft = AtTopic::new().set(AtTopic::content, doc(&content));
     check(
         "L370",
         &read_doc::<Vec<String>>(draft.attribute(AtTopic::content)),
@@ -263,7 +268,7 @@ async fn attribute_methods__test_update_array_content() {
     let found = AtTopic::find(topic.id, &tx).await.unwrap();
     let mut content: Vec<String> = read_doc(found.content.clone()).expect("document");
     content.push("five".to_owned());
-    let pending = found.change().content(doc(&content));
+    let pending = found.change().set(AtTopic::content, doc(&content));
     check(
         "L376",
         &read_doc::<Vec<String>>(pending.attribute(AtTopic::content)),
@@ -311,7 +316,9 @@ async fn attribute_methods__test_hashes_are_not_mangled() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new("title" => "New Topic", "content" => { "key" => "First value" })`
     let first = serde_json::json!({ "key": "First value" });
-    let topic = AtTopic::new().title("New Topic").content(doc(&first));
+    let topic = AtTopic::new()
+        .set(AtTopic::title, "New Topic")
+        .set(AtTopic::content, doc(&first));
     check("L398", &topic.attribute(AtTopic::title));
     check(
         "L399",
@@ -319,7 +326,9 @@ async fn attribute_methods__test_hashes_are_not_mangled() {
     );
     // `topic.attributes = { "title" => "AnotherTopic", "content" => { "key" => "Second value" } }`
     let second = serde_json::json!({ "key": "Second value" });
-    let topic = topic.title("AnotherTopic").content(doc(&second));
+    let topic = topic
+        .set(AtTopic::title, "AnotherTopic")
+        .set(AtTopic::content, doc(&second));
     check("L402", &topic.attribute(AtTopic::title));
     check(
         "L403",
@@ -335,9 +344,9 @@ async fn attribute_methods__test_create_through_factory() {
     // `Topic.create(title: "New Topic")`; Topic's `after_initialize`/`before_create` give the
     // address and `written_on`.
     let topic = AtTopic::new()
-        .title("New Topic")
-        .author_email_address("test@test.com")
-        .written_on(chrono::Utc::now().naive_utc())
+        .set(AtTopic::title, "New Topic")
+        .set(AtTopic::author_email_address, "test@test.com")
+        .set(AtTopic::written_on, chrono::Utc::now().naive_utc())
         .create(&tx)
         .await
         .unwrap();
@@ -349,13 +358,13 @@ async fn attribute_methods__test_create_through_factory() {
 async fn attribute_methods__test_write_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `topic.write_attribute :title, ..`, `topic[:title] = ..`, with a symbol and a string name.
-    let topic = AtTopic::new().title("Still another topic");
+    let topic = AtTopic::new().set(AtTopic::title, "Still another topic");
     check("L415", &topic.attribute(AtTopic::title));
-    let topic = topic.title("Still another topic: part 2");
+    let topic = topic.set(AtTopic::title, "Still another topic: part 2");
     check("L418", &topic.attribute(AtTopic::title));
-    let topic = topic.title("Still another topic: part 3");
+    let topic = topic.set(AtTopic::title, "Still another topic: part 3");
     check("L421", &topic.attribute(AtTopic::title));
-    let topic = topic.title("Still another topic: part 4");
+    let topic = topic.set(AtTopic::title, "Still another topic: part 4");
     check("L424", &topic.attribute(AtTopic::title));
     drop(cx);
 }
@@ -366,8 +375,8 @@ async fn attribute_methods__test_write_attribute_can_write_aliased_attributes_as
     // `Topic.new(title: "Don't change the topic")`, then `write_attribute :heading, "New topic"`
     // (the setter of the aliased column is `title`).
     let topic = AtTopic::new()
-        .title("Don't change the topic")
-        .title("New topic");
+        .set(AtTopic::title, "Don't change the topic")
+        .set(AtTopic::title, "New topic");
     check("L431", &topic.attribute(AtTopic::title));
     drop(cx);
 }
@@ -383,9 +392,18 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
         .unwrap()
         .expect("a topic");
     // `topic.update_columns(heading: "Hello!")` and `topic.update(heading: "Hello!")`.
-    let first = topic.clone().change().title("Hello!").update(&tx).await;
+    let first = topic
+        .clone()
+        .change()
+        .set(AtTopic::title, "Hello!")
+        .update(&tx)
+        .await;
     check("L448", &(first.unwrap().title.as_deref() == Some("Hello!")));
-    let second = topic.change().title("Hello!").update(&tx).await;
+    let second = topic
+        .change()
+        .set(AtTopic::title, "Hello!")
+        .update(&tx)
+        .await;
     check(
         "L449",
         &(second.unwrap().title.as_deref() == Some("Hello!")),
@@ -396,7 +414,7 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
 async fn attribute_methods__test_read_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `topic.read_attribute("title")`, `topic["title"]`, `read_attribute(:title)`, `topic[:title]`.
-    let topic = AtTopic::new().title("Don't change the topic");
+    let topic = AtTopic::new().set(AtTopic::title, "Don't change the topic");
     check("L455", &topic.attribute(AtTopic::title));
     check("L456", &topic.attribute(AtTopic::title));
     check("L458", &topic.attribute(AtTopic::title));
@@ -408,7 +426,7 @@ async fn attribute_methods__test_read_attribute() {
 async fn attribute_methods__test_read_attribute_can_read_aliased_attributes_as_well() {
     let cx = Cx::new(FIXTURES).await;
     // The same four reads, by the alias `heading`.
-    let topic = AtTopic::new().title("Don't change the topic");
+    let topic = AtTopic::new().set(AtTopic::title, "Don't change the topic");
     check("L465", &topic.attribute(AtTopic::heading));
     check("L466", &topic.attribute(AtTopic::heading));
     check("L468", &topic.attribute(AtTopic::heading));
@@ -420,7 +438,7 @@ async fn attribute_methods__test_read_attribute_can_read_aliased_attributes_as_w
 async fn attribute_methods__test_write_nil_to_time_attribute() {
     let cx = Cx::new(FIXTURES).await;
     // `record.written_on = nil` on a time zone aware topic (zones are always UTC here, SPEC 12.20).
-    let record = AtTopic::new().written_on(None::<NaiveDateTime>);
+    let record = AtTopic::new().set(AtTopic::written_on, None::<NaiveDateTime>);
     check("L781", &record.attribute(AtTopic::written_on));
     drop(cx);
 }
@@ -509,11 +527,11 @@ async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_confl
 ) {
     let cx = Cx::new(FIXTURES).await;
     // `ToBeLoadedFirst.new(author_name: "author 1")`: `subject` is `author_name`.
-    let first = ToBeLoadedFirst::new().author_name("author 1");
+    let first = ToBeLoadedFirst::new().set(ToBeLoadedFirst::author_name, "author 1");
     check("L1419", &first.attribute(ToBeLoadedFirst::subject));
     check("L1420", &first.attribute_change(ToBeLoadedFirst::subject));
     // `ToBeLoadedSecond.new(title: "foo")`: `subject` is `title`.
-    let second = ToBeLoadedSecond::new().title("foo");
+    let second = ToBeLoadedSecond::new().set(ToBeLoadedSecond::title, "foo");
     check("L1422", &second.attribute(ToBeLoadedSecond::subject));
     check("L1423", &second.attribute_change(ToBeLoadedSecond::subject));
     drop(cx);
@@ -541,7 +559,7 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
     for keys in [["L1002", "L1006", "L1007"], ["L1016", "L1020", "L1021"]] {
         // `create!(expires_at: timestamp)`
         let record_1 = AtEpoch::new()
-            .expires_at(Attr::cast(timestamp).unwrap().unwrap())
+            .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
             .create(&tx)
             .await
             .unwrap();
@@ -554,7 +572,7 @@ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
         );
         // `insert!({ expires_at: timestamp })` then `model.last`.
         AtEpoch::new()
-            .expires_at(Attr::cast(timestamp).unwrap().unwrap())
+            .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
             .create(&tx)
             .await
             .unwrap();

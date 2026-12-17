@@ -39,7 +39,7 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     let tx = cx.tx().await;
     let (subs, built) = capture(async {
         Subscriber::new()
-            .nick("webster132")
+            .set(Subscriber::nick, "webster132")
             .related(Subscriber::subscriptions)
     })
     .await;
@@ -69,8 +69,12 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
 ) {
     let cx = Cx::new(PK_FIXTURES).await;
     let tx = cx.tx().await;
-    let (essays, built) =
-        capture(async { HmAuthor::new().name("David").related(HmAuthor::essays) }).await;
+    let (essays, built) = capture(async {
+        HmAuthor::new()
+            .set(HmAuthor::name, "David")
+            .related(HmAuthor::essays)
+    })
+    .await;
     check("L77", &built.statements.is_empty());
     let (size, sql) = capture(essays.clone().count(&tx)).await;
     check("L79", &sql.statements.len());
@@ -110,8 +114,10 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
     let cx = Cx::new(FIRMS).await;
     let _tx = cx.tx().await;
     let (_, sql) = capture(async {
-        Graph::create(Firm::new())
-            .has_many(Firm::clients_of_firm, Client::new().name("Natural Company"))
+        Graph::create(Firm::new()).has_many(
+            Firm::clients_of_firm,
+            Client::new().set(Client::name, "Natural Company"),
+        )
     })
     .await;
     check("L1111", &sql.statements.len());
@@ -125,8 +131,14 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
     let _tx = cx.tx().await;
     let (graph, sql) = capture(async {
         Graph::create(Firm::new())
-            .has_many(Firm::clients_of_firm, Client::new().name("New Client"))
-            .detach(Firm::clients_of_firm, Client::new().name("New Client"))
+            .has_many(
+                Firm::clients_of_firm,
+                Client::new().set(Client::name, "New Client"),
+            )
+            .detach(
+                Firm::clients_of_firm,
+                Client::new().set(Client::name, "New Client"),
+            )
     })
     .await;
     check("L1594", &sql.statements.len());
@@ -141,7 +153,11 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
 async fn associations__has_many_associations__test_included_in_collection_for_new_records() {
     let cx = Cx::new(FIRMS).await;
     let tx = cx.tx().await;
-    let client = Client::new().name("Persisted").create(&tx).await.unwrap();
+    let client = Client::new()
+        .set(Client::name, "Persisted")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L2062", &client.client_of);
     let graph = Graph::create(Firm::new());
     check("L2063", &graph.includes(Firm::clients_of_firm, &client));
@@ -153,7 +169,10 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     let cx = Cx::new(FIRMS).await;
     let _tx = cx.tx().await;
     let (_, sql) = capture(async {
-        Graph::create(Firm::new()).has_many(Firm::clients_of_firm, Client::new().name("New Client"))
+        Graph::create(Firm::new()).has_many(
+            Firm::clients_of_firm,
+            Client::new().set(Client::name, "New Client"),
+        )
     })
     .await;
     check("L2138", &sql.statements.len());
@@ -164,9 +183,11 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
 async fn associations__test_push_does_not_lose_additions_to_new_record() {
     let cx = Cx::new(&["authors", "posts"]).await;
     let _tx = cx.tx().await;
-    let josh = Graph::create(Author::new().name("Josh")).has_many(
+    let josh = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
-        Post::new().title("New on Edge").body("More cool stuff!"),
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
     );
     check("L544", &(josh.attached(Author::posts) > 0));
     check("L545", &josh.attached(Author::posts));
@@ -177,9 +198,11 @@ async fn associations__test_push_does_not_lose_additions_to_new_record() {
 async fn associations__test_append_behaves_like_push() {
     let cx = Cx::new(&["authors", "posts"]).await;
     let _tx = cx.tx().await;
-    let josh = Graph::create(Author::new().name("Josh")).has_many(
+    let josh = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
-        Post::new().title("New on Edge").body("More cool stuff!"),
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
     );
     check("L551", &(josh.attached(Author::posts) > 0));
     check("L552", &josh.attached(Author::posts));
@@ -198,7 +221,7 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
     let tx = cx.tx().await;
     let human = Human::new().create(&tx).await.unwrap();
     let interest = Interest::new()
-        .human_id(human.id)
+        .set(Interest::human_id, human.id)
         .create(&tx)
         .await
         .unwrap();
@@ -221,7 +244,7 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
     for _ in 0..2 {
         ids.push(
             Interest::new()
-                .human_id(human.id)
+                .set(Interest::human_id, human.id)
                 .create(&tx)
                 .await
                 .unwrap()

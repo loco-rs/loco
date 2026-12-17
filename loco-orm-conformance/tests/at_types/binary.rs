@@ -9,8 +9,8 @@ async fn binary__test_mixed_encoding() {
     let tx = cx.tx().await;
     // `str = "\x80".force_encoding("ASCII-8BIT")`: a byte that is not UTF-8, next to a UTF-8 name.
     let binary = Binary::new()
-        .name("いただきます！")
-        .data(vec![0x80_u8])
+        .set(Binary::name, "いただきます！")
+        .set(Binary::data, vec![0x80_u8])
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -41,7 +41,7 @@ async fn binary__test_load_save() {
         // A record is a stored row (SPEC 12 #7): the data assigned and the data after `save!`
         // are both what `create` answers.
         let bin = Binary::new()
-            .data(data.to_vec())
+            .set(Binary::data, data.to_vec())
             .create(&tx)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
@@ -67,8 +67,8 @@ async fn binary__test_unicode_input_casting() {
     check("L47", &name);
     check("L48", &input);
     let saved = Binary::new()
-        .name(name)
-        .data(b"text".to_vec())
+        .set(Binary::name, name)
+        .set(Binary::data, b"text".to_vec())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

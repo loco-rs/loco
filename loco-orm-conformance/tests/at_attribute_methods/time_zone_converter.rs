@@ -13,14 +13,16 @@ async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_track
     // a change. Zones are UTC only (SPEC 12.20), so the `Time.zone = "Tokyo"` set-up is not a step.
     let eight = Time::from_hms_opt(8, 0, 0).expect("08:00");
     let topic = crate::models::AtTopic::new()
-        .bonus_time(eight)
+        .set(crate::models::AtTopic::bonus_time, eight)
         .create(&tx)
         .await
         .unwrap()
         .reload(&tx)
         .await
         .unwrap();
-    let pending = topic.change().bonus_time(eight);
+    let pending = topic
+        .change()
+        .set(crate::models::AtTopic::bonus_time, eight);
     check(
         "L62",
         &!pending.will_save_change_to(crate::models::AtTopic::bonus_time),

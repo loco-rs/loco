@@ -9,7 +9,7 @@ pub struct User {
 }
 
 fn sign(db: &Db) -> Result<String> {
-    User::new().name("ada").signed_id(db)
+    User::new().set(User::name, "ada").signed_id(db)
 }
 
 fn main() {}

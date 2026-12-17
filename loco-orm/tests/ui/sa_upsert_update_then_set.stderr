@@ -1,7 +1,7 @@
 error[E0599]: the method `set` exists for struct `UpsertOn<Book, Copying, Single>`, but its trait bounds were not satisfied
   --> tests/ui/sa_upsert_update_then_set.rs:18:10
    |
-15 |       let _ = Book::upsert(Book::new().name("Perelandra").isbn("1974522598"))
+15 |       let _ = Book::upsert(Book::new().set(Book::name, "Perelandra").set(Book::isbn, "1974522598"))
    |  _____________-
 16 | |         .on_conflict(Book::isbn)
 17 | |         .update(Book::name)

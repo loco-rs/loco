@@ -11,14 +11,14 @@ async fn associations__has_many_associations__test_deleting_before_save() {
     let cx = Cx::new(&["companies"]).await;
     let _tx = cx.tx().await;
     // `new_firm.clients_of_firm.build("name" => "Another Client")`, then `delete(new_client)`.
-    let graph = Graph::create(Company::new().name("A New Firm, Inc.")).has_many(
+    let graph = Graph::create(Company::new().set(Company::name, "A New Firm, Inc.")).has_many(
         Company::clients_of_firm,
-        Client::new().name("Another Client"),
+        Client::new().set(Client::name, "Another Client"),
     );
     check("L1291", &(graph.attached(Company::clients_of_firm) as i64));
     let graph = graph.detach(
         Company::clients_of_firm,
-        Client::new().name("Another Client"),
+        Client::new().set(Client::name, "Another Client"),
     );
     check("L1293", &(graph.attached(Company::clients_of_firm) as i64));
 }
@@ -27,7 +27,7 @@ async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str,
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
     let speedometer = HSpeedometer::new()
-        .speedometer_id("a")
+        .set(HSpeedometer::speedometer_id, "a")
         .create(&tx)
         .await
         .unwrap();
@@ -38,16 +38,16 @@ async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str,
         .related(HSpeedometer::minivans)
         .filter(HMinivan::color.eq("blue"));
     let shapes = scoped.build_many([
-        HMinivan::new().name("first"),
-        HMinivan::new().name("second"),
+        HMinivan::new().set(HMinivan::name, "first"),
+        HMinivan::new().set(HMinivan::name, "second"),
     ]);
     check(l_size, &(shapes.len() as i64));
     // `speedometer.save`
     let saved = scoped
         .create_all(
             [
-                HMinivan::new().name("first"),
-                HMinivan::new().name("second"),
+                HMinivan::new().set(HMinivan::name, "first"),
+                HMinivan::new().set(HMinivan::name, "second"),
             ],
             &tx,
         )
@@ -94,7 +94,11 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Foo"));
+    clients.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Foo"),
+    );
     check_held("L2312", &["refute_predicate"], !clients.loaded());
     // `firm.clients.first; .second; .last`: with a new record in the target the association loads
     // once and the three reads index it.
@@ -121,8 +125,12 @@ async fn associations__has_many_associations__test_inverse_on_before_validate() 
     let firm = CFirm::find(1, &tx).await.unwrap();
     // `firm.clients_of_firm << Client.new("name" => "Natural Company")`
     let (_, sql) = capture(
-        firm.assoc(CFirm::clients_of_firm)
-            .create(CClient::new().type_("Client").name("Natural Company"), &tx),
+        firm.assoc(CFirm::clients_of_firm).create(
+            CClient::new()
+                .set(CClient::type_, "Client")
+                .set(CClient::name, "Natural Company"),
+            &tx,
+        ),
     )
     .await;
     check("L1118", &(sql.statements.len() + WRAP));
@@ -135,13 +143,21 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Zoom-zoom-zoom")
+        .set(Topic::title, "Zoom-zoom-zoom")
         .create(&tx)
         .await
         .unwrap();
     check("L1394", &i64::from(topic.replies_count.unwrap_or(0)));
-    let reply1 = Reply::new().title("re: zoom").create(&tx).await.unwrap();
-    let reply2 = Reply::new().title("re: zoom 2").create(&tx).await.unwrap();
+    let reply1 = Reply::new()
+        .set(Reply::title, "re: zoom")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reply2 = Reply::new()
+        .set(Reply::title, "re: zoom 2")
+        .create(&tx)
+        .await
+        .unwrap();
     // `topic.replies << [reply1, reply2]`
     let (_, sql, control) = capture_counted(async {
         tx.transaction(async |sp| {
@@ -166,7 +182,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let cx = Cx::new(&["categories", "categorizations"]).await;
     let tx = cx.tx().await;
     let category = XdCategory::new()
-        .name("Counter Cache")
+        .set(XdCategory::name, "Counter Cache")
         .create(&tx)
         .await
         .unwrap();
@@ -236,7 +252,11 @@ async fn associations__has_many_associations__test_association_attributes_are_av
     use loco_orm_conformance::ar::assoc::cb::{CbBulb, CbCar, BULB_CAR_ID};
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = CbCar::new().name("honda").create(&tx).await.unwrap();
+    let car = CbCar::new()
+        .set(CbCar::name, "honda")
+        .create(&tx)
+        .await
+        .unwrap();
     let _bulb = car.assoc(CbCar::bulbs).build(CbBulb::new());
     let seen = BULB_CAR_ID
         .lock()
@@ -294,9 +314,16 @@ async fn associations__has_many_associations__test_association_proxy_transaction
         .await
         .unwrap()
         .unwrap();
-    tx.transaction(async |sp| comment.change().body("x").update(sp).await.map(|_| ()))
-        .await
-        .unwrap();
+    tx.transaction(async |sp| {
+        comment
+            .change()
+            .set(loco_orm_conformance::ar::assoc::f1::Comment::body, "x")
+            .update(sp)
+            .await
+            .map(|_| ())
+    })
+    .await
+    .unwrap();
     check("L2530", &started.load(Ordering::SeqCst));
 }
 
@@ -340,7 +367,7 @@ async fn associations__has_many_associations__test_merging_with_custom_attribute
     let car = WCar::new().create(&tx).await.unwrap();
     let bulb = car
         .assoc(WCar::bulbs)
-        .create(Bulb::new().color("red"), &tx)
+        .create(Bulb::new().set(Bulb::color, "red"), &tx)
         .await
         .unwrap();
     check("L2622", &bulb.color);
@@ -431,7 +458,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     // `post.comments << CommentOverlappingCounterCache.create!(user_comments_count: user)`
     let (user_before, post_before) = counts(&user, &post, &tx).await;
     let overlap = XdOverlap::new()
-        .user_comments_count_id(user.id)
+        .set(XdOverlap::user_comments_count_id, user.id)
         .create(&tx)
         .await
         .unwrap();
@@ -448,7 +475,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
     let (user_before, post_before) = counts(&user, &post, &tx).await;
     let overlap = XdOverlap::new()
-        .post_comments_count_id(post.id)
+        .set(XdOverlap::post_comments_count_id, post.id)
         .create(&tx)
         .await
         .unwrap();
@@ -474,7 +501,7 @@ async fn associations__has_many_associations__test_in_memory_replacements_do_not
     let car = XdCar::new().create(&tx).await.unwrap();
     let bulb = car
         .assoc(XdCar::bulbs)
-        .create(XdBulb::new().name("defaulty"), &tx)
+        .create(XdBulb::new().set(XdBulb::name, "defaulty"), &tx)
         .await
         .unwrap();
     let mut bulbs = car.assoc(XdCar::bulbs).collection();
@@ -498,9 +525,17 @@ async fn associations__has_many_associations__test_in_memory_replacements_sets_i
     use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let bulb = XdBulb::new().name("defaulty").create(&tx).await.unwrap();
+    let bulb = XdBulb::new()
+        .set(XdBulb::name, "defaulty")
+        .create(&tx)
+        .await
+        .unwrap();
     // `Car.create!(name: "honda", bulbs: [bulb])`: the saved change of `name` is `[nil, "honda"]`.
-    let car = XdCar::new().name("honda").create_saved(&tx).await.unwrap();
+    let car = XdCar::new()
+        .set(XdCar::name, "honda")
+        .create_saved(&tx)
+        .await
+        .unwrap();
     let change = car
         .saved_change_to(XdCar::name)
         .map_or_else(Vec::new, |(was, now)| vec![was, now]);
@@ -517,12 +552,12 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
     let topic = CTopic::new().create(&tx).await.unwrap();
     let reply = topic
         .assoc(CTopic::replies)
-        .create(CReply::new().title("reply 1"), &tx)
+        .create(CReply::new().set(CReply::title, "reply 1"), &tx)
         .await
         .unwrap();
     let reply = reply
         .change()
-        .approved(Some(false))
+        .set(CReply::approved, Some(false))
         .update(&tx)
         .await
         .unwrap();
@@ -530,7 +565,7 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
     let reply2 = CReply::find(reply.id, &tx).await.unwrap();
     reply2
         .change()
-        .approved(Some(true))
+        .set(CReply::approved, Some(true))
         .update(&tx)
         .await
         .unwrap();
@@ -550,13 +585,14 @@ async fn associations__has_many_associations__test_reattach_to_new_objects_repla
     let stored_car = XdCar::new().create(&tx).await.unwrap();
     let bulb = stored_car
         .assoc(XdCar::bulbs)
-        .create(XdBulb::new().name("defaulty"), &tx)
+        .create(XdBulb::new().set(XdBulb::name, "defaulty"), &tx)
         .await
         .unwrap();
     check("L3008", &bulb.car_id.map(|id| *id.get()));
     // `car = Car.new; car.bulbs << bulb`: the new car holds a bulb that is not stored with it yet,
     // so the new owner has nothing to write into the bulb's key until it is saved.
-    let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, XdBulb::new().name("defaulty"));
+    let graph = Graph::create(XdCar::new())
+        .has_many(XdCar::bulbs, XdBulb::new().set(XdBulb::name, "defaulty"));
     check_held(
         "L3011",
         &["assert_equal"],

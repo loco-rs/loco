@@ -14,7 +14,7 @@ pub struct Shop {
 }
 
 async fn run(db: &Db) {
-    let _ = Book::insert_all([Book::new().name("a")])
+    let _ = Book::insert_all([Book::new().set(Book::name, "a")])
         .returning_with(upper(Shop::name), db)
         .await;
 }

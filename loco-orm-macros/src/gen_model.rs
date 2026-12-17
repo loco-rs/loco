@@ -832,7 +832,7 @@ impl<'a> Generator<'a> {
         });
         // The hooks the generic create builder (`Build<M>`) reads.
         let build_hooks = self.writable.then(|| {
-            let draft = &self.new_shape;
+            let generated = self.generated_values();
             let required = self.fields.iter().filter(|f| f.required()).map(|f| match &f.kind {
                 FieldKind::Morph(morph) => morph.columns(&f.column).0,
                 FieldKind::Plain => f.column.clone(),
@@ -872,11 +872,7 @@ impl<'a> Generator<'a> {
             });
             quote! {
                 const REQUIRED: &'static [&'static str] = &[#(#required),*];
-                fn __generated(
-                    __values: ::std::vec::Vec<(&'static str, #p::Bind)>,
-                ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    #draft::<()>::__generated(__values)
-                }
+                #generated
                 #context_mask
                 #cast_decimal
             }

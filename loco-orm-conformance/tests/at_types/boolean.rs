@@ -12,12 +12,12 @@ async fn boolean__test_boolean() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let b_false = Boolean::new()
-        .value(false)
+        .set(Boolean::value, false)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let b_true = Boolean::new()
-        .value(true)
+        .set(Boolean::value, true)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

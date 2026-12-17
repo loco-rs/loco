@@ -17,7 +17,7 @@ pub struct Pet {
 
 async fn write(db: &Db, pet: Pet) -> Result<()> {
     let toy = pet.related(Pet::frozen_toys).first(db).await?.unwrap();
-    toy.change().name("x").update(db).await?;
+    toy.change().set(Toy::name, "x").update(db).await?;
     Ok(())
 }
 

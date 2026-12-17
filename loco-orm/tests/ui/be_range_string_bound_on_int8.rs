@@ -11,5 +11,5 @@ pub struct Row {
 }
 
 fn main() {
-    let _ = Row::new().int8_range(PgRange::from("-1,2]'; DROP TABLE ranges; --".."a"));
+    let _ = Row::new().set(Row::int8_range, PgRange::from("-1,2]'; DROP TABLE ranges; --".."a"));
 }

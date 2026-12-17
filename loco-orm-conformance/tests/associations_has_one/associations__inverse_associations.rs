@@ -91,7 +91,11 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_no
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = User::new().create(&tx).await.unwrap();
-    let owned_room = Room::new().owner_id(user.id).create(&tx).await.unwrap();
+    let owned_room = Room::new()
+        .set(Room::owner_id, user.id)
+        .create(&tx)
+        .await
+        .unwrap();
     // `user.room` reads `rooms.user_id`, which is NULL: no room, and `owned_room.user` none.
     check(
         "L99",
@@ -232,19 +236,19 @@ async fn associations__inverse_associations__test_this_inverse_stuff() {
     let cx = Cx::new(&["companies", "developers", "projects"]).await;
     let tx = cx.tx().await;
     let firm = SxFirm::new()
-        .name("Adequate Holdings")
+        .set(SxFirm::name, "Adequate Holdings")
         .create(&tx)
         .await
         .unwrap();
     SxProject::new()
-        .name("Project 1")
-        .firm_id(firm.id)
+        .set(SxProject::name, "Project 1")
+        .set(SxProject::firm_id, firm.id)
         .create(&tx)
         .await
         .unwrap();
     SxLeadDeveloper::new()
-        .name("Gorbypuff")
-        .firm_id(firm.id)
+        .set(SxLeadDeveloper::name, "Gorbypuff")
+        .set(SxLeadDeveloper::firm_id, firm.id)
         .create(&tx)
         .await
         .unwrap();
@@ -542,11 +546,11 @@ async fn associations__inverse_associations__test_that_we_can_create_association
     let saved = Graph::of(&interest)
         .belongs_to(
             HsInterest::zine,
-            Graph::create(HsZine::new().title("Get Some in Winter! 2008")),
+            Graph::create(HsZine::new().set(HsZine::title, "Get Some in Winter! 2008")),
         )
         .belongs_to(
             HsInterest::human,
-            Graph::create(HsHuman::new().name("Gordon")),
+            Graph::create(HsHuman::new().set(HsHuman::name, "Gordon")),
         )
         .save(&tx)
         .await;
@@ -563,7 +567,7 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
     let tx = cx.tx().await;
     let human = Human::new().create(&tx).await.unwrap();
     let interest = Interest::new()
-        .human_id(Some(human.id))
+        .set(Interest::human_id, Some(human.id))
         .create(&tx)
         .await
         .unwrap();
@@ -584,7 +588,11 @@ async fn wrong_parent_interest(
     combine: impl FnOnce(Query<Interest>) -> Query<Interest>,
 ) -> Human {
     let interest = Interest::find(636_861_409, tx).await.unwrap();
-    let created = Human::new().name("wrong human").create(tx).await.unwrap();
+    let created = Human::new()
+        .set(Human::name, "wrong human")
+        .create(tx)
+        .await
+        .unwrap();
     let found = combine(created.related(Human::interests).unloaded())
         .all(tx)
         .await
@@ -682,7 +690,7 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
     // `book.update_attribute(:author_visibility, :invisible)`
     Book::filter(Book::id.eq(Id::new(tlg)))
         .change()
-        .author_visibility(Some(1))
+        .set(Book::author_visibility, Some(1))
         .update_all(&tx)
         .await
         .unwrap();
@@ -808,7 +816,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let tx = cx.tx().await;
     let human = Human::new().create(&tx).await.unwrap();
     let interest = Interest::new()
-        .human_id(Some(human.id))
+        .set(Interest::human_id, Some(human.id))
         .create(&tx)
         .await
         .unwrap();
@@ -834,7 +842,10 @@ async fn associations__inverse_associations__test_belongs_to_should_find_inverse
     check_held("L204", &["assert_equal"], has_inverse(XSubscription::book));
     let book = XBook::new().create(&tx).await.unwrap();
     Graph::of(&book)
-        .through(XBook::subscribers, XSubscriber::new().nick("Nickname"))
+        .through(
+            XBook::subscribers,
+            XSubscriber::new().set(XSubscriber::nick, "Nickname"),
+        )
         .save(&tx)
         .await
         .unwrap();
@@ -992,13 +1003,31 @@ async fn associations__inverse_associations__test_inverse_should_be_set_on_compo
     use loco_orm_conformance::ar::assoc::xi::{XiAuthor, XiBook, XiOrder};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let order = Graph::create(XiOrder::new().shop_id(0).status("paid"))
-        .has_one(XiOrder::book, XiBook::new().id(1).title("The Rails Way"));
+    let order = Graph::create(
+        XiOrder::new()
+            .set(XiOrder::shop_id, 0)
+            .set(XiOrder::status, "paid"),
+    )
+    .has_one(
+        XiOrder::book,
+        XiBook::new()
+            .set(XiBook::id, 1)
+            .set(XiBook::title, "The Rails Way"),
+    );
     check("L635", &order.inverse_loaded(XiOrder::book));
     // The save: author, then the book, whose autosaved order is written first and keys the book.
-    let book = Graph::create(XiBook::new().id(1).title("The Rails Way"))
-        .belongs_to(XiBook::order, XiOrder::new().shop_id(0).status("paid"));
-    let author = Graph::create(XiAuthor::new().name("John"))
+    let book = Graph::create(
+        XiBook::new()
+            .set(XiBook::id, 1)
+            .set(XiBook::title, "The Rails Way"),
+    )
+    .belongs_to(
+        XiBook::order,
+        XiOrder::new()
+            .set(XiOrder::shop_id, 0)
+            .set(XiOrder::status, "paid"),
+    );
+    let author = Graph::create(XiAuthor::new().set(XiAuthor::name, "John"))
         .has_many(XiAuthor::books, book)
         .save(&tx)
         .await

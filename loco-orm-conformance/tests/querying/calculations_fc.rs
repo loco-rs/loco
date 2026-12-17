@@ -162,13 +162,13 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Speedometer::new()
-        .speedometer_id("ABC")
+        .set(Speedometer::speedometer_id, "ABC")
         .create(&tx)
         .await
         .unwrap();
     Minivan::new()
-        .minivan_id("OMG")
-        .speedometer_id("ABC")
+        .set(Minivan::minivan_id, "OMG")
+        .set(Minivan::speedometer_id, "ABC")
         .create(&tx)
         .await
         .unwrap();
@@ -271,12 +271,12 @@ async fn calculations__test_ids_for_a_composite_primary_key_on_loaded_relation()
 /// `part = ShipPart.create!(name: "has trinket"); part.trinkets.create!`.
 async fn part_with_trinket(tx: &Transaction<'_>) -> ShipPart {
     let part = ShipPart::new()
-        .name("has trinket")
+        .set(ShipPart::name, "has trinket")
         .create(tx)
         .await
         .unwrap();
     Trinket::new()
-        .looter(TrinketLooter::from(part.id))
+        .set_morph(Trinket::looter, TrinketLooter::from(part.id))
         .create(tx)
         .await
         .unwrap();
@@ -388,10 +388,14 @@ async fn calculations__test_pick_loaded_relation_multiple_columns() {
 async fn calculations__test_pluck_with_multiple_columns_and_includes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = FcCompany::new().name("test").create(&tx).await.unwrap();
+    let company = FcCompany::new()
+        .set(FcCompany::name, "test")
+        .create(&tx)
+        .await
+        .unwrap();
     FcContract::new()
-        .company_id(company.id)
-        .developer_id(7)
+        .set(FcContract::company_id, company.id)
+        .set(FcContract::developer_id, 7)
         .create(&tx)
         .await
         .unwrap();
@@ -420,7 +424,7 @@ async fn calculations__test_pluck_with_reserved_words() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Having::new()
-        .where_("Over There")
+        .set(Having::where_, "Over There")
         .create(&tx)
         .await
         .unwrap();
@@ -468,7 +472,7 @@ async fn calculations__test_calculation_grouped_by_association_doesnt_error_when
     let clients = || EnCompany::filter(EnCompany::type_.in_list(CLIENT_TYPES));
     clients()
         .change()
-        .client_of(None)
+        .set(EnCompany::client_of, None)
         .update_all(&tx)
         .await
         .unwrap();
@@ -486,7 +490,11 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = DevR::new().name("developer").create(&tx).await.unwrap();
+    let developer = DevR::new()
+        .set(DevR::name, "developer")
+        .create(&tx)
+        .await
+        .unwrap();
     // `developer.ratings.includes(comment: :post).where(posts: { id: 1 }).count`: the through join's
     // own `comments`, and `comments_ratings` for the included one.
     let (counted, sql) = capture(

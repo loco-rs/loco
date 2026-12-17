@@ -10,5 +10,5 @@ pub struct Row {
 }
 
 fn main() {
-    let _ = Row::new().int4_range(PgRange::from(f64::NEG_INFINITY..f64::INFINITY));
+    let _ = Row::new().set(Row::int4_range, PgRange::from(f64::NEG_INFINITY..f64::INFINITY));
 }

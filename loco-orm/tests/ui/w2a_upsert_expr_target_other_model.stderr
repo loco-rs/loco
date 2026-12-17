@@ -1,10 +1,10 @@
 error[E0271]: type mismatch resolving `<Expr<Shop, String> as IntoExpr>::Scope == Book`
-  --> tests/ui/w2a_upsert_expr_target_other_model.rs:17:66
+  --> tests/ui/w2a_upsert_expr_target_other_model.rs:17:77
    |
-17 |     let _ = Book::upsert(Book::new().isbn("1")).on_conflict_expr(lower(Shop::name));
-   |                                                 ---------------- ^^^^^^^^^^^^^^^^^ expected `Book`, found `Shop`
-   |                                                 |
-   |                                                 required by a bound introduced by this call
+17 |     let _ = Book::upsert(Book::new().set(Book::isbn, "1")).on_conflict_expr(lower(Shop::name));
+   |                                                            ---------------- ^^^^^^^^^^^^^^^^^ expected `Book`, found `Shop`
+   |                                                            |
+   |                                                            required by a bound introduced by this call
    |
 note: required by a bound in `Upsert::<M, R>::on_conflict_expr`
   --> src/upsert.rs

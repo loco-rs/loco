@@ -22,8 +22,8 @@ fn size<E: Executor>(cache: &Cached<'_, E>) -> i64 {
 macro_rules! new_post {
     ($c:expr) => {
         Post::new()
-            .title("a new post")
-            .body("and a body")
+            .set(Post::title, "a new post")
+            .set(Post::body, "and a body")
             .create($c)
     };
 }
@@ -56,8 +56,8 @@ async fn query_cache__test_writes_should_always_clear_cache() {
     let made = cache
         .uncached(async |c| {
             Post::new()
-                .title("a new post")
-                .body("and a body")
+                .set(Post::title, "a new post")
+                .set(Post::body, "and a body")
                 .create(c)
                 .await
         })
@@ -355,7 +355,11 @@ async fn query_cache__test_query_cache_doesnt_leak_cached_results_of_rolled_back
     for (inside, outside, plain) in [("L599", "L603", "L606"), ("L612", "L618", "L621")] {
         let seen = cache
             .transaction(async |sp| {
-                post.clone().change().title("rollback").update(sp).await?;
+                post.clone()
+                    .change()
+                    .set(Post::title, "rollback")
+                    .update(sp)
+                    .await?;
                 let n = rollback().count(sp).await?;
                 check(inside, &n);
                 // `raise ActiveRecord::Rollback` (first block) / `raise "broken"` (second).
@@ -488,7 +492,7 @@ async fn query_cache__test_update() {
     let n = clears_during(&cache, async {
         let task = Task::query().find(1, &cache).await?;
         task.change()
-            .starting(tx.now().naive_utc())
+            .set(Task::starting, tx.now().naive_utc())
             .update(&cache)
             .await
     })
@@ -526,7 +530,7 @@ async fn query_cache__test_insert_all() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_all([Task::new().starting(now)])
+        Task::insert_all([Task::new().set(Task::starting, now)])
             .on_conflict_ignore()
             .run(&cache),
     )
@@ -534,7 +538,7 @@ async fn query_cache__test_insert_all() {
     check("L1048", &one);
     let many = clears_during(
         &cache,
-        Task::insert_all([Task::new().starting(now)])
+        Task::insert_all([Task::new().set(Task::starting, now)])
             .on_conflict_ignore()
             .run(&cache),
     )
@@ -550,13 +554,13 @@ async fn query_cache__test_insert_all_bang() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_all([Task::new().starting(now)]).run(&cache),
+        Task::insert_all([Task::new().set(Task::starting, now)]).run(&cache),
     )
     .await;
     check("L1060", &one);
     let many = clears_during(
         &cache,
-        Task::insert_all([Task::new().starting(now)]).run(&cache),
+        Task::insert_all([Task::new().set(Task::starting, now)]).run(&cache),
     )
     .await;
     check("L1064", &many);
@@ -570,7 +574,7 @@ async fn query_cache__test_upsert_all() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::upsert(Task::new().starting(now))
+        Task::upsert(Task::new().set(Task::starting, now))
             .on_conflict(Task::id)
             .update_all_columns()
             .run(&cache),
@@ -579,7 +583,7 @@ async fn query_cache__test_upsert_all() {
     check("L1074", &one);
     let many = clears_during(
         &cache,
-        Task::upsert_all([Task::new().starting(now)])
+        Task::upsert_all([Task::new().set(Task::starting, now)])
             .on_conflict(Task::id)
             .update_all_columns()
             .run(&cache),
@@ -779,7 +783,7 @@ async fn query_cache__test_query_serialized_string() {
     // `YAMLObj.create!(payload: "payload")`, then `YAMLObj.find_by!(payload: "payload")`: the
     // string is bound as its YAML text, both on the INSERT and in the WHERE.
     let _made = YamlObj::new()
-        .payload(Coded::<YamlText>("payload".to_owned()))
+        .set(YamlObj::payload, Coded::<YamlText>("payload".to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -1050,7 +1054,7 @@ async fn query_cache__test_query_cache_handles_mutated_binds() {
     .unwrap();
     let cache = Cached::new(m.db());
     JsonObj::new()
-        .payload(Some(Json(serde_json::json!({"a": 1}))))
+        .set(JsonObj::payload, Some(Json(serde_json::json!({"a": 1}))))
         .create(&cache)
         .await
         .unwrap();
@@ -1171,7 +1175,7 @@ async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
     let topic = topic
         .unwrap()
         .change()
-        .title("Topic title")
+        .set(Topic::title, "Topic title")
         .update(&writing)
         .await
         .unwrap();
@@ -1295,7 +1299,7 @@ async fn query_cache__test_query_serialized_active_record() {
         Coded::<Yaml<serde_json::Value>>(serde_json::json!({ ":topic": shown_topic(t) }))
     };
     YamlDocObj::new()
-        .payload(payload(&topic))
+        .set(YamlDocObj::payload, payload(&topic))
         .create(&tx)
         .await
         .unwrap();

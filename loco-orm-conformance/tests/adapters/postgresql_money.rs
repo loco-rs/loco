@@ -177,7 +177,7 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
     let m = with_table().await;
     // `create(wealth: +"987.65")`: the string cast to money
     let money = PostgresqlMoney::new()
-        .wealth(Some(Money::cast("987.65")))
+        .set(PostgresqlMoney::wealth, Some(Money::cast("987.65")))
         .create(m.db())
         .await
         .unwrap();
@@ -185,7 +185,7 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
     let new_value = Money("123.45".parse().unwrap());
     let saved = money
         .change()
-        .wealth(Some(new_value))
+        .set(PostgresqlMoney::wealth, Some(new_value))
         .update(m.db())
         .await
         .unwrap();
@@ -203,7 +203,10 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
     // `update_all(wealth: 123.45)`: a float cast to money
     PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
         .change()
-        .wealth(Some(Money("123.45".parse().unwrap())))
+        .set(
+            PostgresqlMoney::wealth,
+            Some(Money("123.45".parse().unwrap())),
+        )
         .update_all(m.db())
         .await
         .unwrap();
@@ -221,7 +224,10 @@ async fn adapters__postgresql__money__test_update_all_with_money_string() {
     // `update_all(wealth: "987.65")`: a string cast to money (the text parses to the same decimal)
     PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
         .change()
-        .wealth(Some(Money("987.65".parse().unwrap())))
+        .set(
+            PostgresqlMoney::wealth,
+            Some(Money("987.65".parse().unwrap())),
+        )
         .update_all(m.db())
         .await
         .unwrap();
@@ -239,7 +245,10 @@ async fn adapters__postgresql__money__test_update_all_with_money_big_decimal() {
     // `update_all(wealth: "123.45".to_d)`: a BigDecimal cast to money
     PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
         .change()
-        .wealth(Some(Money("123.45".parse().unwrap())))
+        .set(
+            PostgresqlMoney::wealth,
+            Some(Money("123.45".parse().unwrap())),
+        )
         .update_all(m.db())
         .await
         .unwrap();

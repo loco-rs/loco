@@ -2,7 +2,7 @@ include!("support/models.rs");
 
 #[allow(dead_code)]
 fn case() {
-    let _ = Post::new().title(None);
+    let _ = Post::new().set(Post::title, None);
 }
 
 fn main() {}

@@ -10,7 +10,10 @@ async fn validations__numericality_validation__test_on_abstract_class() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     // `numericality: { equal_to: 10_000_000.12 }` over the typed decimal is the `range` bound.
-    let subject = BalancedNumeric::new().bank_balance(Decimal::new(1_000_000_012, 2));
+    let subject = BalancedNumeric::new().set(
+        BalancedNumeric::bank_balance,
+        Decimal::new(1_000_000_012, 2),
+    );
     check("L81", &subject.validate().is_ok());
 }
 
@@ -24,7 +27,8 @@ mod casted {
     #[tokio::test]
     async fn validations__numericality_validation__test_column_with_precision() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnPrecision10::new().unscaled_bank_balance(10_000_000.121_f64);
+        let subject = XnPrecision10::new()
+            .set_decimal(XnPrecision10::unscaled_bank_balance, 10_000_000.121_f64);
         check("L20", &subject.validate().is_ok());
     }
 
@@ -32,21 +36,25 @@ mod casted {
     async fn validations__numericality_validation__test_column_with_precision_higher_than_double_fig(
     ) {
         let _cx = Cx::new(&[]).await;
-        let subject = XnPrecision20::new().decimal_number_big_precision(10_000_000.3_f64);
+        let subject = XnPrecision20::new().set_decimal(
+            XnPrecision20::decimal_number_big_precision,
+            10_000_000.3_f64,
+        );
         check("L30", &subject.validate().is_ok());
     }
 
     #[tokio::test]
     async fn validations__numericality_validation__test_column_with_scale() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnScale2::new().bank_balance(10.001_f64);
+        let subject = XnScale2::new().set_decimal(XnScale2::bank_balance, 10.001_f64);
         check("L40", &subject.validate().is_err());
     }
 
     #[tokio::test]
     async fn validations__numericality_validation__test_no_column_precision() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnNoPrecision::new().decimal_number(1_000_000_000.123_454_5_f64);
+        let subject = XnNoPrecision::new()
+            .set_decimal(XnNoPrecision::decimal_number, 1_000_000_000.123_454_5_f64);
         check("L50", &subject.validate().is_ok());
     }
 
@@ -54,7 +62,7 @@ mod casted {
     async fn validations__numericality_validation__test_allow_nil_works_for_casted_value() {
         let _cx = Cx::new(&[]).await;
         // `bank_balance: ""` casts to nil, which `allow_nil` lets through.
-        let subject = XnAllowNil::new().bank_balance(cast::decimal(""));
+        let subject = XnAllowNil::new().set(XnAllowNil::bank_balance, cast::decimal(""));
         check("L173", &subject.validate().is_ok());
     }
 }

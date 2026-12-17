@@ -21,7 +21,7 @@ fn title_change(change: Option<(Option<String>, Option<String>)>) -> Vec<Option<
 async fn update_title(topic: Topic, title: &str, db: &impl Primary) -> Result<Saved<Topic>> {
     topic
         .change()
-        .title(Some(title.to_owned()))
+        .set(Topic::title, Some(title.to_owned()))
         .update_saved(db)
         .await
 }
@@ -90,7 +90,7 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic = Topic.new(title: "Ruby on Rails")`: a create shape, still new after the rollback.
-    let draft = || Topic::new().title("Ruby on Rails");
+    let draft = || Topic::new().set(Topic::title, "Ruby on Rails");
     tx.transaction(async |sp| {
         draft().create(sp).await?;
         sp.set_rollback_only();

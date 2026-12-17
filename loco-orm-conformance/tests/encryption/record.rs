@@ -427,15 +427,15 @@ fn states() -> Vec<String> {
 
 async fn new_post(tx: &Transaction<'_>, title: &str, body: &str) -> Post {
     Post::new()
-        .title(Encrypted::new(title))
-        .body(Encrypted::new(body))
+        .set(Post::title, Encrypted::new(title))
+        .set(Post::body, Encrypted::new(body))
         .create(tx)
         .await
         .unwrap()
 }
 async fn new_book(tx: &Transaction<'_>, name: &str) -> Book {
     Book::new()
-        .name(Some(Encrypted::new(name)))
+        .set(Book::name, Some(Encrypted::new(name)))
         .create(tx)
         .await
         .unwrap()
@@ -459,21 +459,21 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
     assert_title(&tx, "L14", &post, TITLE).await;
     let post = post
         .change()
-        .title(Encrypted::new("The Klingons are coming!"))
+        .set(Post::title, Encrypted::new("The Klingons are coming!"))
         .update(&tx)
         .await
         .unwrap();
     assert_title(&tx, "L17", &post, "The Klingons are coming!").await;
     let post = post
         .change()
-        .title(Encrypted::new("You sure?"))
+        .set(Post::title, Encrypted::new("You sure?"))
         .update(&tx)
         .await
         .unwrap();
     assert_title(&tx, "L21", &post, "You sure?").await;
     let post = post
         .change()
-        .title(Encrypted::new("The Klingons are leaving!"))
+        .set(Post::title, Encrypted::new("The Klingons are leaving!"))
         .update(&tx)
         .await
         .unwrap();
@@ -556,7 +556,7 @@ async fn encryption__encryptable_record__test_swapping_key_providers_via_with_en
 async fn encryption__encryptable_record__test_ignores_nil_values() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = Book::new().name(None).create(&tx).await.unwrap();
+    let book = Book::new().set(Book::name, None).create(&tx).await.unwrap();
     check("L82", &book.name.map(|n| n.0));
 }
 
@@ -588,8 +588,8 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let light = Light::new()
-        .state(Some(EncryptedSerialized::new(states())))
-        .long_state(Encrypted::new("[\"green\",\"red\"]"))
+        .set(Light::state, Some(EncryptedSerialized::new(states())))
+        .set(Light::long_state, Encrypted::new("[\"green\",\"red\"]"))
         .create(&tx)
         .await
         .unwrap();
@@ -610,8 +610,11 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let light = LightFirst::new()
-        .state(Some(EncryptedSerialized::new(states())))
-        .long_state(Encrypted::new("[\"green\",\"red\"]"))
+        .set(LightFirst::state, Some(EncryptedSerialized::new(states())))
+        .set(
+            LightFirst::long_state,
+            Encrypted::new("[\"green\",\"red\"]"),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -630,10 +633,16 @@ async fn encryption__encryptable_record__test_encrypts_store_attributes_with_acc
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let light = LightWithStore::new()
-        .state(Some(EncryptedSerialized::new(Colors {
-            color: "red".into(),
-        })))
-        .long_state(Encrypted::new("[\"green\",\"red\"]"))
+        .set(
+            LightWithStore::state,
+            Some(EncryptedSerialized::new(Colors {
+                color: "red".into(),
+            })),
+        )
+        .set(
+            LightWithStore::long_state,
+            Encrypted::new("[\"green\",\"red\"]"),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -665,7 +674,7 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_on_a_pe
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = AuthorWithKey::new()
-        .name(Encrypted::new("Stephen King"))
+        .set(AuthorWithKey::name, Encrypted::new("Stephen King"))
         .create(&tx)
         .await
         .unwrap();
@@ -779,7 +788,7 @@ async fn encryption__encryptable_record__test_deterministic_ciphertexts_remain_c
     let tx = cx.tx().await;
     let ciphertext = "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}";
     let book = BookDisk::new()
-        .name(Some(ciphertext.to_owned()))
+        .set(BookDisk::name, Some(ciphertext.to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -794,7 +803,7 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
     let tx = cx.tx().await;
     let before = BookFailing::count(&tx).await.unwrap();
     let saved = BookFailing::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(BookFailing::name, Some(Encrypted::new("Dune")))
         .create(&tx)
         .await;
     let after = BookFailing::count(&tx).await.unwrap();
@@ -810,7 +819,8 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_nil_v
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book =
-        without_encryption(async { Book::new().name(None).create(&tx).await.unwrap() }).await;
+        without_encryption(async { Book::new().set(Book::name, None).create(&tx).await.unwrap() })
+            .await;
     check("L179", &book.name.map(|n| n.0));
 }
 
@@ -820,7 +830,7 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_empty
     let tx = cx.tx().await;
     let book = without_encryption(async {
         Book::new()
-            .name(Some(Encrypted::new("")))
+            .set(Book::name, Some(Encrypted::new("")))
             .create(&tx)
             .await
             .unwrap()
@@ -845,7 +855,7 @@ async fn encryption__encryptable_record__test_when_using_downcase_true_it_ignore
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     BookDowncase::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(BookDowncase::name, Some(Encrypted::new("Dune")))
         .create(&tx)
         .await
         .unwrap();
@@ -863,7 +873,7 @@ async fn encryption__encryptable_record__test_when_downcase_true_it_creates_cont
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     BookDowncase::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(BookDowncase::name, Some(Encrypted::new("Dune")))
         .create(&tx)
         .await
         .unwrap();
@@ -877,8 +887,8 @@ async fn encryption__encryptable_record__test_when_downcase_true_it_creates_cont
 async fn new_ignoring_case(tx: &Transaction<'_>, plain: &str) -> BookIgnoresCase {
     let (name, original_name) = Ignore::pair(plain);
     BookIgnoresCase::new()
-        .name(Some(name))
-        .original_name(Some(original_name))
+        .set(BookIgnoresCase::name, Some(name))
+        .set(BookIgnoresCase::original_name, Some(original_name))
         .create(tx)
         .await
         .unwrap()
@@ -936,8 +946,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_
     let (name, original_name) = Ignore::pair("Dune II");
     let book = book
         .change()
-        .name(Some(name))
-        .original_name(Some(original_name))
+        .set(BookIgnoresCase::name, Some(name))
+        .set(BookIgnoresCase::original_name, Some(original_name))
         .update(&tx)
         .await
         .unwrap();
@@ -953,7 +963,7 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_returns_t
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let plain = BookDisk::new()
-        .name(Some("Dune".to_owned()))
+        .set(BookDisk::name, Some("Dune".to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -994,8 +1004,8 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_will
     let book = without_encryption(async {
         let (name, original_name) = IgnoreStrict::pair("dune");
         BookIgnoresCaseStrict::new()
-            .name(Some(name))
-            .original_name(Some(original_name))
+            .set(BookIgnoresCaseStrict::name, Some(name))
+            .set(BookIgnoresCaseStrict::original_name, Some(original_name))
             .create(&tx)
             .await
             .unwrap()
@@ -1016,7 +1026,7 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_won_
     let tx = cx.tx().await;
     let author = without_encryption(async {
         Author::new()
-            .name(Encrypted::new("Stephen King"))
+            .set(Author::name, Encrypted::new("Stephen King"))
             .create(&tx)
             .await
             .unwrap()
@@ -1034,7 +1044,7 @@ async fn encryption__encryptable_record__test_track_previous_changes_properly_fo
     let book = new_book(&tx, "Dune").await;
     let book = book
         .change()
-        .format(Some("paperback".to_owned()))
+        .set(Book::format, Some("paperback".to_owned()))
         .update_saved(&tx)
         .await
         .unwrap();
@@ -1045,7 +1055,7 @@ async fn encryption__encryptable_record__test_track_previous_changes_properly_fo
     );
     let book = Clone::clone(&*book)
         .change()
-        .name(Some(Encrypted::new("A new title!")))
+        .set(Book::name, Some(Encrypted::new("A new title!")))
         .update_saved(&tx)
         .await
         .unwrap();
@@ -1090,8 +1100,8 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = PostSha1::new()
-        .title(Encrypted::new("Post 1"))
-        .body("The post body".to_owned())
+        .set(PostSha1::title, Encrypted::new("Post 1"))
+        .set(PostSha1::body, "The post body".to_owned())
         .create(&tx)
         .await
         .unwrap();
@@ -1120,15 +1130,19 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
     let tx = cx.tx().await;
     let all_bytes: Vec<u8> = (0..=255).collect();
     let book = BookBinary::new()
-        .logo(Some(EncryptedBytes::new(all_bytes)))
+        .set(BookBinary::logo, Some(EncryptedBytes::new(all_bytes)))
         .create(&tx)
         .await
         .unwrap();
     check("L405", &book.logo.map(|l| l.0));
-    let none = BookBinary::new().logo(None).create(&tx).await.unwrap();
+    let none = BookBinary::new()
+        .set(BookBinary::logo, None)
+        .create(&tx)
+        .await
+        .unwrap();
     check("L406", &none.logo.map(|l| l.0));
     let empty = BookBinary::new()
-        .logo(Some(EncryptedBytes::new(Vec::new())))
+        .set(BookBinary::logo, Some(EncryptedBytes::new(Vec::new())))
         .create(&tx)
         .await
         .unwrap();
@@ -1142,7 +1156,7 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
     let low: Vec<u8> = (0..128).collect();
     let high: Vec<u8> = (128..=255).collect();
     let book = BookBinary::new()
-        .logo(Some(EncryptedBytes::new(low.clone())))
+        .set(BookBinary::logo, Some(EncryptedBytes::new(low.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -1166,7 +1180,7 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
         &String::from_utf8(read).unwrap(),
     );
     let book = BookBinary::new()
-        .logo(Some(EncryptedBytes::new(high.clone())))
+        .set(BookBinary::logo, Some(EncryptedBytes::new(high.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -1197,7 +1211,10 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
     let json_bytes: Vec<String> = (32u8..=127).map(|b| char::from(b).to_string()).collect();
     for (line, ()) in [("L419", ()), ("L420", ())] {
         let book = BookSerializedBinary::new()
-            .logo(Some(EncryptedJson::new(json_bytes.clone())))
+            .set(
+                BookSerializedBinary::logo,
+                Some(EncryptedJson::new(json_bytes.clone())),
+            )
             .create(&tx)
             .await
             .unwrap();
@@ -1228,7 +1245,7 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
     let tx = cx.tx().await;
     let name = "a".repeat(141);
     let book = BookCompressed::new()
-        .name(Some(Encrypted::new(name)))
+        .set(BookCompressed::name, Some(Encrypted::new(name)))
         .create(&tx)
         .await
         .unwrap();
@@ -1246,7 +1263,7 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
     let tx = cx.tx().await;
     for line in ["L434", "L435"] {
         let book = BookNormalized::new()
-            .name(Some(Encrypted::new("Book")))
+            .set(BookNormalized::name, Some(Encrypted::new("Book")))
             .create(&tx)
             .await
             .unwrap();
@@ -1271,7 +1288,7 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
     let tx = cx.tx().await;
     let date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
     let book = BookDated::new()
-        .name(Some(EncryptedSerialized::new(date)))
+        .set(BookDated::name, Some(EncryptedSerialized::new(date)))
         .create(&tx)
         .await
         .unwrap();

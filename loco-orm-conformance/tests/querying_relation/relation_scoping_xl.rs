@@ -70,7 +70,7 @@ async fn organization(tx: &Transaction<'_>) {
     XAuthor::query()
         .limit(5)
         .change()
-        .organization_id(Some("1".to_owned()))
+        .set(XAuthor::organization_id, Some("1".to_owned()))
         .update_all(tx)
         .await
         .unwrap();
@@ -88,14 +88,20 @@ async fn scoping__relation_scoping__test_scoping_applies_to_update_with_all_quer
     let dev = in_organization().first(&tx).await.unwrap().unwrap();
     let plain = in_organization().scoping();
     let _ = plain;
-    let (_, sql) = capture(dev.change().name("Eileen").update(&tx)).await;
+    let (_, sql) = capture(dev.change().set(XAuthor::name, "Eileen").update(&tx)).await;
     check_match(
         "L369",
         conditions(statement(&sql, "UPDATE")),
         "organization_id",
     );
     let all = in_organization().scoping_all_queries();
-    let (_, sql) = capture(dev.change().name("Not Eileen").within(&all).update(&tx)).await;
+    let (_, sql) = capture(
+        dev.change()
+            .set(XAuthor::name, "Not Eileen")
+            .within(&all)
+            .update(&tx),
+    )
+    .await;
     check_match(
         "L374",
         conditions(statement(&sql, "UPDATE")),
@@ -227,7 +233,7 @@ async fn scoping__relation_scoping__test_scoping_applies_to_all_queries_on_has_m
     welcome
         .related(XPost::comments)
         .change()
-        .author_id(Some(1))
+        .set(XComment::author_id, Some(1))
         .update_all(&tx)
         .await
         .unwrap();

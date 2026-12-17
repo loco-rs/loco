@@ -65,7 +65,7 @@ async fn adapters__postgresql__xml__test_round_trip() {
     }
     let cx = Cx::isolated(&[]).await;
     xml_setup(&cx).await;
-    let data = XmlDataType::new().payload(Xml::new("<foo>bar</foo>"));
+    let data = XmlDataType::new().set(XmlDataType::payload, Xml::new("<foo>bar</foo>"));
     let saved = data.create(cx.db()).await.unwrap();
     // The attribute as assigned (typed: `Xml` keeps the text) and as stored.
     check("L35", &text(&saved.payload));
@@ -84,7 +84,7 @@ async fn adapters__postgresql__xml__test_update_all() {
     XmlDataType::query()
         .all_rows()
         .change()
-        .payload(Xml::new("<bar>baz</bar>"))
+        .set(XmlDataType::payload, Xml::new("<bar>baz</bar>"))
         .update_all(cx.db())
         .await
         .unwrap();
