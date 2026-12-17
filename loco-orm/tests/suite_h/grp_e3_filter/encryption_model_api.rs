@@ -73,7 +73,7 @@ async fn encrypt_and_decrypt_rewrite_the_row() {
 
 #[tokio::test]
 async fn encrypt_and_decrypt_rewrite_the_row_postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -202,7 +202,7 @@ async fn nil_empty_and_default_values() {
 
 #[tokio::test]
 async fn nil_empty_and_default_values_postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();
@@ -282,7 +282,7 @@ async fn previous_changes_of_encrypted_attributes() {
 
 #[tokio::test]
 async fn previous_changes_of_encrypted_attributes_postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -352,7 +352,7 @@ async fn encrypted_default_is_stored_encrypted() {
 
 #[tokio::test]
 async fn encrypted_default_is_stored_encrypted_postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

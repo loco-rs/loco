@@ -59,7 +59,7 @@ fn custom_range_text_parses_like_postgres() {
 
 #[tokio::test]
 async fn infinity_and_endless_values() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pg_range_infinity: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

@@ -33,6 +33,7 @@ pub struct Kind {
 static LOCK: scratch::Serial = scratch::Serial::new("d971_pg_kinds_LOCK");
 
 async fn db() -> Option<(Db, scratch::SerialGuard)> {
+    // The process schema, not `pg_test_url`: this test creates an extension (see `pg_test_url`).
     let url = crate::common::pg_url().ok()?;
     let guard = LOCK.lock().await;
     let db = Db::connect(&url).await.unwrap();
@@ -184,6 +185,7 @@ async fn null_in_every_type() -> Result<()> {
 
 #[tokio::test]
 async fn reflection_reports_each_type_and_array() -> Result<()> {
+    // The process schema, not `pg_test_url`: this test creates an extension (see `pg_test_url`).
     let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
