@@ -1,6 +1,6 @@
-//! The methods every model's changeset (`PostChanges<T>`) has, written once.
+//! The methods every model's changeset (`PostChangeset<T>`) has, written once.
 //!
-//! `#[model]` emits `PostChanges<T>`, a newtype over [`Changes`] with one setter per column, and
+//! `#[model]` emits `PostChangeset<T>`, a newtype over [`Changes`] with one setter per column, and
 //! implements [`ChangeSet`] for it by naming the three ways in and out of the wrapper. The rest
 //! (`update`, `changed`, `skip_validation`, `touch_all`, ..) is a default method here, so a model
 //! does not carry its own copy. The traits are in the prelude, as Rails' methods are always there.
@@ -44,7 +44,7 @@ pub trait ChangeSet: Sized + Send + Sync {
     }
 }
 
-/// The changeset of one stored record (`PostChanges<OneRow>`).
+/// The changeset of one stored record (`PostChangeset<OneRow>`).
 pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     /// Skip the `#[validate]` rules for this write (`save(validate: false)`).
     #[must_use]
@@ -252,7 +252,7 @@ impl<C> ChangeSetOne for C where C: ChangeSet<Rows = OneRow, Model: Keyed + Writ
 )]
 pub trait RekeyNeedsOneRow {}
 
-/// The changeset of every row a query matches (`PostChanges<ManyRows>`).
+/// The changeset of every row a query matches (`PostChangeset<ManyRows>`).
 pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     /// Not available on many rows: it exists to say so.
     #[doc(hidden)]

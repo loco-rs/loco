@@ -775,6 +775,75 @@ impl<'a> Generator<'a> {
         }
     }
 
+    /// `PostChanges`: one `Option` per settable column, the plain-struct form of an update
+    /// (`post.update(db, PostChanges { title: Some(..), ..Default::default() })`). `None` leaves
+    /// the column alone; a nullable column is `Option<Option<T>>`, so `Some(None)` writes NULL.
+    pub(crate) fn changes_struct(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
+        let (vis, model) = (self.vis, self.model);
+        let name = format_ident!("{}Changes", self.model_name);
+        let (mut fields, mut sets, mut de_bounds) = (vec![], vec![], String::new());
+        let columns = self.fields.iter().filter(|f| {
+            !f.key
+                && !f.lock_version
+                && !f.readonly
+                && !f.generated
+                && matches!(f.kind, FieldKind::Plain)
+        });
+        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
+        for (field, column) in columns
+            .map(|f| (f, f.column.clone()))
+            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
+        {
+            let (ident, ty) = (&field.ident, &field.ty);
+            let skip = field.param_skip.then(|| quote!(#[serde(skip)]));
+            if !field.param_skip {
+                de_bounds += &format!(
+                    "for<'__d> {}: {serde_crate}::Deserialize<'de>,",
+                    quote!(#ty)
+                );
+            }
+            if field.nullable && !field.transient {
+                fields.push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<::core::option::Option<#ty>>,));
+                sets.push(quote! {
+                    match self.#ident {
+                        ::core::option::Option::Some(::core::option::Option::Some(v)) => __v.push((#column, #p::SqlType::to_bind(&v))),
+                        ::core::option::Option::Some(::core::option::Option::None) => {
+                            __v.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                        }
+                        ::core::option::Option::None => {}
+                    }
+                });
+            } else {
+                fields
+                    .push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<#ty>,));
+                sets.push(quote! {
+                    if let ::core::option::Option::Some(v) = self.#ident { __v.push((#column, #p::SqlType::to_bind(&v))); }
+                });
+            }
+        }
+        quote! {
+            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(db, PostChanges { .. })`,
+            /// or deserialized from PATCH params. A `None` field is left as it is.
+            #[allow(dead_code)]
+            #[derive(::core::default::Default, #p::serde::Deserialize)]
+            #[serde(crate = #serde_crate, bound(deserialize = #de_bounds))]
+            #vis struct #name {
+                #(#fields)*
+            }
+
+            impl #p::ChangeRow<#model> for #name {
+                fn __sets(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    let mut __v = ::std::vec::Vec::new();
+                    #(#sets)*
+                    __v
+                }
+            }
+        }
+    }
+
     // -- PostParams ------------------------------------------------------------
 
     /// `<Model>Params`: the serde shape one nested record arrives in (D124).

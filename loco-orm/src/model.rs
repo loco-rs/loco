@@ -2521,6 +2521,22 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
+    /// Write the columns `changes` sets and return the stored row (Rails
+    /// `post.update(title: ..)`): `post.update(db, PostChanges { title: Some(..), ..Default::default() })`.
+    /// Validations, callbacks, `updated_at` and the lock version work as for [`change`](Self::change).
+    fn update<E, C>(&self, db: &E, changes: C) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+        C: crate::write::ChangeRow<Self>,
+    {
+        let sets = changes.__sets().into_iter();
+        sets.fold(Changes::for_record(self.clone()), |c, (name, bind)| {
+            c.set_named(name, bind)
+        })
+        .update(db)
+    }
+
     /// Start a changeset for this record. Borrows the record (the changeset keeps its own
     /// copy as the baseline), so `product.change().stock(product.stock - n)` reads the old
     /// value in the same expression; `update` returns the new record.

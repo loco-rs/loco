@@ -458,7 +458,7 @@ impl<'a> Generator<'a> {
             table,
             module: Ident::new(&snake, model.span()),
             new_shape: format_ident!("{}Draft", model_name),
-            changes_trait: format_ident!("{}Changes", model_name),
+            changes_trait: format_ident!("{}Changeset", model_name),
             loaded: format_ident!("Loaded{}", model_name),
             fields,
             transients,
@@ -619,8 +619,9 @@ impl<'a> Generator<'a> {
         let module = self.module()?;
         let consts = self.consts();
         let new_shape = self.writable.then(|| {
-            let (draft, plain) = (self.new_shape(), self.new_struct());
-            quote!(#draft #plain)
+            let (draft, plain, changes) =
+                (self.new_shape(), self.new_struct(), self.changes_struct());
+            quote!(#draft #plain #changes)
         });
         let changes = self.changes();
         let loaded = self.loaded();

@@ -2402,6 +2402,13 @@ pub trait NewRecord<M: Model>: NewRow<M> + crate::write::assoc::PartialRow<M> {
     fn __given(&self) -> Vec<(&'static str, Bind)>;
 }
 
+/// The `PostChanges` struct `#[model]` generates: the columns an update sets, for
+/// [`Model::update`](crate::Model::update).
+pub trait ChangeRow<M: Model> {
+    #[doc(hidden)]
+    fn __sets(self) -> Vec<(&'static str, Bind)>;
+}
+
 /// `column = value AND ..` (`IS NULL` for a NULL) over the given columns of `M`'s table, the
 /// values as the write normalizes them.
 pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
@@ -2690,10 +2697,10 @@ impl<M: Writable + Keyed> InsertMany<M> {
     }
 }
 
-/// Changeset target: one stored record. `PostChanges<OneRow>` is what
+/// Changeset target: one stored record. `PostChangeset<OneRow>` is what
 /// `post.change()` returns.
 pub struct OneRow(());
-/// Changeset target: every row matching a query. `PostChanges<ManyRows>` is what
+/// Changeset target: every row matching a query. `PostChangeset<ManyRows>` is what
 /// `query.change()` returns.
 pub struct ManyRows(());
 
@@ -2704,7 +2711,7 @@ enum Target<M> {
     Query(Box<SelectAst>),
 }
 
-/// The changeset behind the type `#[model]` generates (`PostChanges<T>`), which is
+/// The changeset behind the type `#[model]` generates (`PostChangeset<T>`), which is
 /// the one to name: the columns to write and what to write them on (SPEC §6.3).
 #[doc(hidden)]
 pub struct Changes<M, T> {

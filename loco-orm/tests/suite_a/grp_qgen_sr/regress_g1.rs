@@ -436,11 +436,11 @@ async fn required_names_the_model(db: &Db) -> Result<()> {
 }
 
 /// Guide alignment: a changeset and a sort term have names an application can write.
-fn relabel(changes: ItemChanges<OneRow>, label: &str) -> ItemChanges<OneRow> {
+fn relabel(changes: ItemChangeset<OneRow>, label: &str) -> ItemChangeset<OneRow> {
     changes.label(label)
 }
 
-fn regroup(changes: ItemChanges<ManyRows>) -> ItemChanges<ManyRows> {
+fn regroup(changes: ItemChangeset<ManyRows>) -> ItemChangeset<ManyRows> {
     changes.grp(8)
 }
 

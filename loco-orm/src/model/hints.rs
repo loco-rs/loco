@@ -25,11 +25,6 @@ no!(
     "write `post.change().title(\"x\").update(db).await?` (Rails `post.title = \"x\"; post.save`); `Post::new().title(\"x\").create(db).await?` makes a new row"
 );
 no!(
-    NoUpdateOnRecord,
-    "a record has no `update(db)`: say what changes first",
-    "write `post.change().title(\"x\").update(db).await?` (Rails `post.update(title: \"x\")`)"
-);
-no!(
     NoUpdateAll,
     "a query has no `update_all(db)`: say what to set",
     "write `Post::filter(..).change().votes(0).update_all(db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set"
@@ -50,13 +45,6 @@ pub trait RailsMethods: Sized {
         Self: NoSave,
     {
         unreachable!("NoSave has no implementations")
-    }
-    /// Rails `post.update(db)` with nothing to change.
-    fn update<A>(self, _db: A) -> Ready<Result<()>>
-    where
-        Self: NoUpdateOnRecord,
-    {
-        unreachable!("NoUpdateOnRecord has no implementations")
     }
     /// Rails `klass.attribute :name, type`.
     fn attribute<A>(_name: A)
