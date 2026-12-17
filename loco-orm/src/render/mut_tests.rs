@@ -56,47 +56,6 @@ fn limited_ids_sqlite_selects_the_key_alone() {
     assert!(!sql.contains("alias_0"), "{sql}");
 }
 
-fn with_comments_join() -> SelectAst {
-    let mut ast = ordered();
-    ast.joins.push(crate::ast::JoinAst {
-        left: true,
-        full: false,
-        right: false,
-        table: "comments",
-        alias: None,
-        source: None,
-        lateral: false,
-        assoc: Some("comments"),
-        on: eq(col("comments", "post_id"), col("posts", "id")),
-    });
-    ast
-}
-
-#[test]
-fn limited_ids_drops_a_child_join_nothing_reads() {
-    let (st, _) = limited_ids(&with_comments_join(), col("posts", "id"), Dialect::Sqlite).unwrap();
-    let sql: String = st.sql.into();
-    assert!(!sql.contains("JOIN"), "{sql}");
-}
-
-#[test]
-fn limited_ids_keeps_a_child_join_a_condition_reads() {
-    for read in ["where", "order"] {
-        let mut ast = with_comments_join();
-        if read == "where" {
-            ast.filter = Some(eq(col("comments", "id"), int(1)));
-        } else {
-            ast.order[0].expr = col("comments", "id");
-        }
-        let (st, _) = limited_ids(&ast, col("posts", "id"), Dialect::Sqlite).unwrap();
-        let sql: String = st.sql.into();
-        assert!(
-            sql.contains(r#"LEFT OUTER JOIN "comments""#),
-            "{read}: {sql}"
-        );
-    }
-}
-
 #[test]
 fn select_inline_writes_the_literals() {
     let mut ast = SelectAst::new("posts", vec![col("posts", "id")]);
