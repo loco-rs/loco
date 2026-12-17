@@ -521,6 +521,10 @@ fn generated_table_matches_the_model_macros_table() {
         ("person", "people", "Person"),
         ("octopus", "octopi", "Octopus"),
         ("status", "statuses", "Status"),
+        ("betas", "beta", "Beta"),
+        ("deltas", "delta", "Delta"),
+        ("zetas", "zeta", "Zeta"),
+        ("posts", "posts", "Post"),
     ] {
         let tree_fs = tree_fs::TreeBuilder::default()
             .drop(true)
@@ -561,6 +565,6 @@ fn generated_table_matches_the_model_macros_table() {
             model.contains(&format!("pub struct {strukt} {{")),
             "{name}: {model}"
         );
-        assert_eq!(loco_inflector::pluralize(&name.to_lowercase()), table);
+        assert_eq!(loco_inflector::pluralize(&strukt.to_lowercase()), table);
     }
 }

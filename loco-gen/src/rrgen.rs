@@ -9,6 +9,7 @@
 //! everything Tera 1 depends on, the largest single cost in an app's build.
 use std::path::{Path, PathBuf};
 
+use crate::inflect::Inflect;
 use chrono::DateTime;
 use heck::{ToKebabCase, ToLowerCamelCase, ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use regex::Regex;
@@ -258,11 +259,9 @@ fn template_engine() -> Tera {
     tera.register_filter("upper_case", |s: &str, _: Kwargs, _: &State<'_>| {
         s.to_uppercase()
     });
-    tera.register_filter("plural", |s: &str, _: Kwargs, _: &State<'_>| {
-        loco_inflector::pluralize(s)
-    });
+    tera.register_filter("plural", |s: &str, _: Kwargs, _: &State<'_>| s.to_plural());
     tera.register_filter("singular", |s: &str, _: Kwargs, _: &State<'_>| {
-        loco_inflector::singularize(s)
+        s.to_singular()
     });
     tera.register_filter("date", date);
     tera
