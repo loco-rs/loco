@@ -58,3 +58,35 @@ None of this changes the model-edit loop (9.6 s), which is dominated by the app 
 ## What I did not establish
 
 Per-item front-end cost (needs a self-profile reader), the real effect of any cut (nothing was changed), and whether `reflect`/`dump` are used outside CLI tasks.
+
+## 5. Outcome of the cuts (measured afterwards)
+
+Method: alternating base/patched builds in two worktrees with separate target dirs (`CARGO_INCREMENTAL=0`, `touch lib.rs`, app feature set, 5 pairs), compared on user CPU. Sequential base-then-patched runs drift by about 4 s on this box and are not usable; the alternating noise floor is about ±1.5 s CPU. A cut has to beat that to count.
+
+| # | result |
+|---|---|
+| 3 | Done in a scratch tree, **no gain**. Moving the PostgreSQL operator traits, blanket impls and advisory-lock methods (about 1,400 lines of `pg_func.rs`) behind `#[cfg(feature = "postgres")]` gave base 33.2 s mean vs patched 33.3 s mean CPU (5 pairs). Not committed. The section 4 estimate of 2-3 s was too high: the operator traits are not instantiated by an app that does not use them, so they cost only their parse and item-collection share. |
+| 1, 2 | **Dropped, not attempted.** `llvm-lines` shows the 40k (`instrument`, `routing`) and 58k (`slots`) lines are spread over hundreds of small items (at most 525 lines each: `BTreeMap` key instantiations, serde visitors, `Hooks` fns), so there is no single generic to outline. Expected gain at most 0.5 s each, under the noise floor, and the outlining adds lines. |
+| 5 | **Hypothesis refuted, see below.** Nothing to cut. |
+| 4 | Open, waits on confirmation that nothing outside the CLI uses `migrate::reflect`/`schema_cache`/`dump`. Self-profile puts type-check plus borrow-check of `migrate::{reflect, schema, tasks, runner}` at about 0.9 s of about 28 s, so expect about 1 s, not 2-3 s. |
+
+### Coherence is not the cost (self-profile, loco-orm, app feature set, non-incremental)
+
+`-Ztime-passes` reports `coherence_checking` 7.3-8.3 s. A self-profile with query keys (`-Zself-profile -Zself-profile-events=default,args,query-keys`, read with a 60-line script, no external tool) shows:
+
+- All `coherent_trait` queries together: about 0.1 s (`Debug` 19 ms, `Clone` 12 ms, `Copy` 7 ms; the biggest of ours, `Nth`, `Operand`, `SetAt`, `Present`, are 1-2 ms each). `crate_inherent_impls_overlap_check`: 7 ms. The 6,000 impls and the generic `SqlType`/`Value`/`Operand` families are cheap.
+- The 7.7 s that `-Ztime-passes` files under `coherence_checking` is `check_type_wf` (30,065 `check_well_formed` calls). Well-formedness of an `async fn` or `-> impl Trait` item needs `type_of_opaque` (1,201 of them, 6.6 s inclusive), which type-checks the body. That is the same typeck work that `type_check_crate` would otherwise do; it is attributed to the first query that asks for it.
+- Removing the 63 `within_pos!`/`within_opt!` impls (a third of the `Within` impls) left the pass at 8.3 s against 7.3 s, i.e. no change.
+
+### Where the front-end time actually is (self time, profiling overhead included)
+
+| query | self | count |
+|---|---|---|
+| `typeck_root` | 4.9 s | 11,944 bodies |
+| `mir_borrowck` | 3.9 s | 10,506 bodies |
+| `codegen_module` | 2.1 s | 16 CGUs |
+| `evaluate_obligation` + `type_op_prove_predicate` | 2.8 s | 316k + 116k |
+| `check_well_formed` | 0.85 s | 30,065 |
+| `layout_of` | 0.74 s | 411k |
+
+Per-module type-check plus borrow-check is flat: the largest, `write::assoc`, is 0.6 s for 272 bodies (about 2 ms per body); the next ten modules are 0.2-0.4 s each. There is no module or impl family to outline or gate. loco-orm's front end is proportional to its body count (about 12k type-checked bodies, 2 ms each), and the only lever is generating or writing fewer bodies. That is a code-size reduction, not a build-structure change, and with a 1.5 s noise floor none of the remaining single cuts is measurable.
