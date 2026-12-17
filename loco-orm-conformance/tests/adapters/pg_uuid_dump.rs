@@ -195,9 +195,11 @@ async fn adapters__postgresql__uuid__test_schema_dumper_for_uuid_primary_key_wit
 async fn legacy_uuid_dump(no_default: bool) -> (String, loco_orm_conformance::mig::Mig) {
     use loco_orm::migrate::Compat;
     let mut m = loco_orm_conformance::mig::Mig::new().await;
-    m.execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
+    // Into the scratch schema: an install left in `public` would be out of the search path's sight.
+    m.execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
         .await
         .unwrap();
+    m.execute("CREATE EXTENSION \"uuid-ossp\"").await.unwrap();
     m.execute("DROP TABLE IF EXISTS pg_uuids_4").await.unwrap();
     m.apply(move |s| {
         s.compat(Compat::V5_0);
