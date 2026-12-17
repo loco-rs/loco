@@ -378,7 +378,7 @@ async fn l14(db: &Db) -> Value {
     let mut sizes = vec![];
     let mut total = Decimal::ZERO;
     Member::query()
-        .find_in_batches(2, db, async |batch: Vec<Member>| {
+        .batch_size(2).find_in_batches(db, async |batch: Vec<Member>| {
             sizes.push(batch.len());
             total += batch.iter().map(|m| m.balance).sum::<Decimal>();
             Ok(())

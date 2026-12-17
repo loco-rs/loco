@@ -25,7 +25,7 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
 note: required by a bound in `Query::<M, S, L>::group`
  --> src/query.rs
   |
-  |     pub fn group<G, I>(self, keys: G) -> Grouped<S, M>
+  |     pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
   |            ----- required by a bound in this associated function
   |     where
   |         G: Projection<S, I>,

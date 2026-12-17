@@ -94,7 +94,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
     // One direction per key column: `author_id` ascending, `id` descending.
     let mut walked = Vec::new();
     Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders(DIRECTIONS)
         .each_record(db, async |book| {
             walked.push(book);
@@ -105,7 +105,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
     // `start:` is inclusive and follows the walk's directions, as does `finish:`.
     let batches = Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders(DIRECTIONS)
         .start((1, 2))
         .finish((2, 2))
@@ -117,7 +117,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
     // A descending walk over every column.
     let first = Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .order(BatchOrder::Desc)
         .load(true)
         .first(db)
@@ -127,7 +127,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
     // The wrong number of directions is refused before any statement.
     let refused = Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders([BatchOrder::Asc, BatchOrder::Desc, BatchOrder::Asc])
         .all(db)
         .await;
@@ -139,7 +139,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
     // `error_on_ignore`: a query with an order of its own is refused instead of reordered.
     let refused = Book::query()
         .order(Book::title)
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .error_on_ignore(true)
         .all(db)
         .await;
@@ -149,7 +149,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
     );
     let walked = Book::query()
         .order(Book::title)
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .all(db)
         .await?;
     assert_eq!(walked.len(), 3);
@@ -235,7 +235,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     let sizes = |slices: &[Vec<Book>]| slices.iter().map(Vec::len).collect::<Vec<_>>();
     let mut slices: Vec<Vec<Book>> = Vec::new();
     Book::query()
-        .find_in_batches(2, db, async |rows| {
+        .batch_size(2).find_in_batches(db, async |rows| {
             slices.push(rows);
             Ok(())
         })
@@ -251,7 +251,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         let mut slices: Vec<Vec<Book>> = Vec::new();
         Book::query()
             .limit(limit)
-            .find_in_batches(size, db, async |rows| {
+            .batch_size(size).find_in_batches(db, async |rows| {
                 slices.push(rows);
                 Ok(())
             })
@@ -261,7 +261,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     // `each_record` and the slices of `all()` hand over the same rows, in the same order.
     let mut each = Vec::new();
     Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders(DIRECTIONS)
         .each_record(db, async |b| {
             each.push((b.author_id, b.id));
@@ -269,7 +269,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         })
         .await?;
     let sliced: Vec<(i32, i32)> = Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders(DIRECTIONS)
         .load(true)
         .all(db)
@@ -307,7 +307,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
     for (order, want) in [(BatchOrder::Asc, asc), (BatchOrder::Desc, desc)] {
         // size 2 ends the first batch between (1, 2) and (1, 3), the second between (2, 1) and (2, 2)
         let loaded = Tie::query()
-            .in_batches(2)
+            .batch_size(2).in_batches()
             .cursor((Tie::grp, Tie::seq))
             .order(order)
             .load(true)
@@ -321,7 +321,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
         assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
         // The range path: each batch's relation reads exactly its own rows.
         let ranges = Tie::query()
-            .in_batches(2)
+            .batch_size(2).in_batches()
             .cursor((Tie::grp, Tie::seq))
             .order(order)
             .all(db)
@@ -339,7 +339,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
     }
     // A start in the middle of a tie.
     let from_tie: Vec<(i32, i32)> = Tie::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .cursor((Tie::grp, Tie::seq))
         .start((1, 2))
         .load(true)
@@ -356,7 +356,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
 /// walk refuses any other, with Rails' message.
 async fn custom_cursor(db: &Db) -> Result<()> {
     let refused = Author::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .cursor(Author::name)
         .all(db)
         .await;
@@ -366,7 +366,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
     );
     // A tuple holding the primary key is a cursor; its start and finish are tuples.
     let names: Vec<String> = Author::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .cursor((Author::name, Author::id))
         .order(BatchOrder::Desc)
         .load(true)
@@ -381,7 +381,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
         .await?;
     db.clear_schema_cache();
     let from_mary: Vec<String> = Author::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .cursor(Author::name)
         .start("Mary")
         .load(true)
@@ -395,7 +395,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
     db.clear_schema_cache();
     // `ActiveRecord.error_on_ignored_order`, as a default of the pool; a walk's own setting wins.
     db.set_error_on_ignored_order(true);
-    let ordered = || Author::query().order(Author::name).in_batches(1);
+    let ordered = || Author::query().order(Author::name).batch_size(1).in_batches();
     assert_eq!(
         ordered().all(db).await.unwrap_err().to_string(),
         "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
@@ -451,7 +451,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
     let sink = seen.clone();
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
     Book::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .orders(DIRECTIONS)
         .load(true)
         .each(db, async |_| Ok(()))

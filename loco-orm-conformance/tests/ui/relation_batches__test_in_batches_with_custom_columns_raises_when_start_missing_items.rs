@@ -8,7 +8,7 @@ use loco_orm_conformance::models::Post;
 
 fn main() {
     let _ = Post::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .cursor((Post::author_id, Post::id))
         .start(1);
 }

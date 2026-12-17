@@ -67,7 +67,7 @@ async fn posts(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
 }
 
 /// `Post.most_commented(n)`: `joins(:comments).group("posts.id").having("count(comments.id) >= ?", n)`.
-fn most_commented(count: i64) -> loco_orm::Grouped<(RqPost, RqComment), RqPost> {
+fn most_commented(count: i64) -> loco_orm::Grouped<(RqPost, RqComment), RqPost, loco_orm::Id<RqPost>> {
     RqPost::query()
         .joins(RqPost::comments)
         .group(RqPost::id)

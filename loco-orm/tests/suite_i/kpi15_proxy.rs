@@ -478,7 +478,7 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
     }
     let started = Instant::now();
     let err = Shop::query()
-        .find_each(2, &r.through, async |_| {
+        .batch_size(2).find_each(&r.through, async |_| {
             r.proxy.mode(Mode::Blackhole);
             Ok(())
         })

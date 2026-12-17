@@ -164,7 +164,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // is bounded so a wrong cursor fails by assertion instead of looping.
     let mut walked = Vec::new();
     let walk = CpkBook::query()
-        .find_each(1, db, async |book| {
+        .batch_size(1).find_each(db, async |book| {
             walked.push((book.author_id, book.id));
             if walked.len() > 6 {
                 return Err(Error::Configuration(

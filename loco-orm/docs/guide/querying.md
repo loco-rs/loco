@@ -175,14 +175,14 @@ tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key doe
 # async fn run(db: &Db) -> Result<()> {
 // find_each: one row at a time, in primary-key order, `size` rows per statement.
 Customer::filter(Customer::orders_count.gt(0))
-    .find_each(1000, db, async |customer| {
+    .find_each(db, async |customer| {
         println!("{}", customer.email);
         Ok(())
     })
     .await?;
 // find_in_batches: the same walk, the block gets the whole batch.
 Customer::query()
-    .find_in_batches(500, db, async |customers| {
+    .batch_size(500).find_in_batches(db, async |customers| {
         println!("{} customers", customers.len());
         Ok(())
     })
@@ -1972,11 +1972,11 @@ an argument.
 # let rows: Vec<Post> = any();
 // One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
 // a constrained one by `id IN (..)`.
-let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
-let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches().delete_all(db).await?;
+let written = Post::query().in_batches().update_all(db, |c| c.title("archived")).await?;
 
 // Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
-Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
+Post::query().batch_size(2).in_batches().order(BatchOrder::Desc).start(4).finish(2).load(true)
     .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
 
 // Rows already in memory are sliced with no statement (Rails: a loaded relation).
@@ -2478,11 +2478,11 @@ count is `Error::Configuration` before any statement is sent, and a direction th
 # async fn run(db: &Db) -> Result<()> {
 # let db: Db = any();
 // (author_id, id) walked author ascending, id descending, two rows at a time.
-Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+Book::query().batch_size(2).in_batches().orders([BatchOrder::Asc, BatchOrder::Desc])
     .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
 
 // `start:` and `finish:` are keys, inclusive, in walk order.
-Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+Book::query().batch_size(2).in_batches().orders([BatchOrder::Asc, BatchOrder::Desc])
     .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
 # Ok(()) }
 ```
@@ -2498,7 +2498,7 @@ The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (stri
 but the last, each in its column's direction), on both databases. A query that carries an order of its
 own has it dropped by the walk, with a `tracing` warning (target `loco_orm::batches`); `error_on_ignore(true)`
 fails instead, and `db.set_error_on_ignored_order(true)` (`ActiveRecord.error_on_ignored_order`) makes that the
-default for every walk of the pool, `find_in_batches` included (it is `in_batches(..).load(true)`). Rows already loaded are cut in memory with `loaded.in_batches(of)` (no executor is taken, so no statement can be
+default for every walk of the pool, `find_in_batches` included (it is `in_batches(..).load(true)`). Rows already loaded are cut in memory with `loaded.batch_size(of).in_batches()` (no executor is taken, so no statement can be
 sent; `.start(..)`, `.finish(..)`, `.orders([..])`, `.all()`), or `loaded_batches_by(rows, of, start, finish, &[..])`.
 
 `query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the

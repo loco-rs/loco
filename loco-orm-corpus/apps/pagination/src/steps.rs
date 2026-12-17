@@ -128,7 +128,7 @@ async fn p06(db: &Db) -> Value {
         f: impl FnOnce(InBatches<Item, Item, ()>) -> InBatches<Item, Item, ()>,
     ) -> Vec<Vec<i64>> {
         let mut out = Vec::new();
-        f(q.in_batches(of))
+        f(q.batch_size(of).in_batches())
             .each(db, async |b| {
                 out.push(nums(b.relation().ids(db).await?));
                 Ok(())
@@ -141,7 +141,7 @@ async fn p06(db: &Db) -> Value {
     let loaded = {
         let mut sizes = Vec::new();
         all()
-            .in_batches(10)
+            .batch_size(10).in_batches()
             .load(true)
             .each(db, async |b| {
                 sizes.push(b.rows().map_or(0, <[Item]>::len));
@@ -165,7 +165,7 @@ async fn p06(db: &Db) -> Value {
 async fn p07(db: &Db) -> Value {
     let mut all = Vec::new();
     Item::query()
-        .find_each(7, db, async |r| {
+        .batch_size(7).find_each(db, async |r| {
             all.push(*r.id.get());
             Ok(())
         })
@@ -174,7 +174,7 @@ async fn p07(db: &Db) -> Value {
     let slices: Vec<Vec<i64>> = all.chunks(3).map(<[i64]>::to_vec).collect();
     let mut batches = Vec::new();
     Item::query()
-        .find_in_batches(10, db, async |g| {
+        .batch_size(10).find_in_batches(db, async |g| {
             batches.push(g.len());
             Ok(())
         })
@@ -182,7 +182,7 @@ async fn p07(db: &Db) -> Value {
         .unwrap();
     let mut ranged = Vec::new();
     Item::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .start(Id::new(5))
         .finish(Id::new(9))
         .each_record(db, async |r| {
@@ -193,7 +193,7 @@ async fn p07(db: &Db) -> Value {
         .unwrap();
     let mut desc = Vec::new();
     Item::query()
-        .in_batches(10)
+        .batch_size(10).in_batches()
         .order(BatchOrder::Desc)
         .each_record(db, async |r| {
             desc.push(*r.id.get());
@@ -232,12 +232,12 @@ async fn p08(db: &Db) -> Value {
 /// P09 in_batches delete_all.
 async fn p09(db: &Db) -> Value {
     let a = Item::filter(Item::id.le(Id::new(10)))
-        .in_batches(4)
+        .batch_size(4).in_batches()
         .delete_all(db)
         .await
         .unwrap();
     let b = Item::query()
-        .in_batches(5)
+        .batch_size(5).in_batches()
         .start(Id::new(21))
         .delete_all(db)
         .await
@@ -245,7 +245,7 @@ async fn p09(db: &Db) -> Value {
     let c = Item::query()
         .order(Item::id)
         .limit(2)
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .delete_all(db)
         .await
         .unwrap();

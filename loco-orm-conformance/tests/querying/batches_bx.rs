@@ -65,7 +65,7 @@ async fn batches__test_warn_if_order_scope_is_set() {
     let guard = tracing::subscriber::set_default(Warnings(warnings.clone()));
     Post::query()
         .order(Post::title)
-        .find_each(1000, &tx, async |_| Ok(()))
+        .find_each(&tx, async |_| Ok(()))
         .await
         .unwrap();
     drop(guard);
@@ -78,7 +78,7 @@ async fn batches__test_find_in_batches_should_start_from_the_start_option() {
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Post::query()
-            .in_batches(1)
+            .batch_size(1).in_batches()
             .load(true)
             .start(2)
             .each(&tx, async |_| Ok(())),
@@ -94,7 +94,7 @@ async fn batches__test_find_in_batches_should_quote_batch_order_with_desc_order(
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Post::query()
-            .in_batches(1)
+            .batch_size(1).in_batches()
             .load(true)
             .order(BatchOrder::Desc)
             .each(&tx, async |_| Ok(())),
@@ -109,7 +109,7 @@ async fn batches__test_find_in_batches_should_error_on_ignore_the_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let walked = PostWithDefaultScope::query()
-        .in_batches(1000)
+        .in_batches()
         .load(true)
         .error_on_ignore(true)
         .each(&tx, async |_| Ok(()))
@@ -124,7 +124,7 @@ async fn batches__test_find_in_batches_should_not_error_if_config_overridden() {
     let tx = cx.tx().await;
     cx.db().set_error_on_ignored_order(true);
     let walked = PostWithDefaultScope::query()
-        .in_batches(1000)
+        .in_batches()
         .load(true)
         .error_on_ignore(false)
         .each(&tx, async |_| Ok(()))
@@ -139,7 +139,7 @@ async fn batches__test_find_in_batches_should_error_on_config_specified_to_error
     let tx = cx.tx().await;
     cx.db().set_error_on_ignored_order(true);
     let walked = PostWithDefaultScope::query()
-        .find_in_batches(1000, &tx, async |_| Ok(()))
+        .find_in_batches(&tx, async |_| Ok(()))
         .await;
     cx.db().set_error_on_ignored_order(false);
     check_err("L234", &walked);
@@ -150,7 +150,7 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let walked = PostWithDefaultScope::query()
-        .in_batches(1000)
+        .in_batches()
         .load(true)
         .each(&tx, async |_| Ok(()))
         .await;
@@ -160,7 +160,7 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
 /// `Post.in_batches(cursor: :title) { }`.
 async fn by_title(tx: &Transaction<'_>) -> Result<u64> {
     Post::query()
-        .in_batches(1000)
+        .in_batches()
         .cursor(Post::title)
         .each(tx, async |_| Ok(()))
         .await
@@ -178,7 +178,7 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
     check_err("L845", &by_title(&tx).await);
     // Primary key column.
     let by_id = Post::query()
-        .in_batches(1000)
+        .in_batches()
         .cursor(Post::id)
         .each(&tx, async |_| Ok(()))
         .await;
@@ -270,7 +270,7 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
     let tx = cx.tx().await;
     let order = orders_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batch = CkOrder::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .start((order.shop_id, order.id))
         .first(&tx)
         .await
@@ -288,7 +288,7 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
     let all = orders_by_key().all(&tx).await.unwrap();
     let order = &all[all.len() - 2];
     let batches = CkOrder::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .finish((order.shop_id, order.id))
         .all(&tx)
         .await
@@ -304,7 +304,7 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
     insert_books(&tx, [(1, 1), (2, 1), (2, 2)]).await;
     let mut seen: Vec<CpkBook> = Vec::new();
     CpkBook::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .orders(DIRECTIONS)
         .each_record(&tx, async |book| {
             seen.push(book);
@@ -326,7 +326,7 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
     let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batch = CpkBook::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .start((second.author_id, second.id))
         .orders(DIRECTIONS)
         .first(&tx)
@@ -345,7 +345,7 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
     let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batches = CpkBook::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .finish((second.author_id, second.id))
         .orders(DIRECTIONS)
         .all(&tx)
@@ -376,7 +376,7 @@ async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_us
         CpkBook::id.lt(book1.id),
     ]));
     let batch = scope
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .orders(DIRECTIONS)
         .first(&tx)
         .await

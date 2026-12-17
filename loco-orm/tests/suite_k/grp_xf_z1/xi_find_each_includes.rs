@@ -63,7 +63,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = Mutex::new(Vec::new());
     let n = Doc::query()
         .includes(Doc::reviews)
-        .find_each(2, db, async |doc| {
+        .batch_size(2).find_each(db, async |doc| {
             seen.lock()
                 .unwrap()
                 .push((doc.title.clone(), doc.reviews().len()));
@@ -95,7 +95,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Doc::filter(Doc::published.eq(true))
         .includes(Doc::reviews)
         .includes(Doc::owner)
-        .find_in_batches(2, db, async |batch| {
+        .batch_size(2).find_in_batches(db, async |batch| {
             batches.lock().unwrap().push(
                 batch
                     .iter()
@@ -126,7 +126,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let eager = Mutex::new(Vec::new());
     Doc::query()
         .eager_load(Doc::reviews)
-        .find_each(2, db, async |doc| {
+        .batch_size(2).find_each(db, async |doc| {
             eager
                 .lock()
                 .unwrap()
@@ -148,7 +148,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Nothing loaded: the plain model.
     let plain = Mutex::new(Vec::new());
     Doc::query()
-        .find_each(4, db, async |doc: Doc| {
+        .batch_size(4).find_each(db, async |doc: Doc| {
             plain.lock().unwrap().push(doc.title);
             Ok(())
         })

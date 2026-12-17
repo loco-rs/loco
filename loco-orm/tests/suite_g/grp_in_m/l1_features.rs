@@ -80,27 +80,27 @@ fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post
 
 /// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
 async fn guide_in_batches(db: &Db) -> Result<()> {
-    let batches = Post::query().in_batches(2).all(db).await?;
+    let batches = Post::query().batch_size(2).in_batches().all(db).await?;
     assert_eq!(
         batches.iter().map(Batch::len).collect::<Vec<_>>(),
         [2, 2, 1]
     );
     assert!(batches.iter().all(|b| !b.loaded()));
     let constrained = Post::filter(Post::author_id.eq(1))
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .all(db)
         .await?;
     assert_eq!(constrained.len(), 2);
     snapshots(&batches[0], &batches[1], &constrained[0]);
     // Loaded batches carry their rows.
-    let loaded = Post::query().in_batches(2).load(true).all(db).await?;
+    let loaded = Post::query().batch_size(2).in_batches().load(true).all(db).await?;
     assert_eq!(
         loaded.iter().map(ids).collect::<Vec<_>>(),
         vec![vec![1, 2], vec![3, 4], vec![5]]
     );
     // Descending, bounded by `start` and `finish`.
     let walked = Post::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .order(BatchOrder::Desc)
         .start(4)
         .finish(2)
@@ -114,7 +114,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     // `first` stops the walk after one batch.
     assert_eq!(
         Post::query()
-            .in_batches(2)
+            .batch_size(2).in_batches()
             .first(db)
             .await?
             .map(|b| b.len()),
@@ -123,7 +123,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     // A query with an order of its own can refuse to drop it.
     let refused = Post::query()
         .order(Post::title)
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .error_on_ignore(true);
     assert!(matches!(
         refused.each(db, async |_| Ok(())).await,
@@ -169,7 +169,7 @@ async fn zero_limit(db: &Db) -> Result<()> {
     for ranges in [false, true] {
         let n = Post::query()
             .limit(0)
-            .in_batches(2)
+            .batch_size(2).in_batches()
             .use_ranges(ranges)
             .each(db, async |_| Ok(()))
             .await?;
@@ -185,21 +185,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     zero_limit(db).await?;
     // Bulk writes per batch.
     let n = Post::query()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .update_all(db, |c| c.title("x"))
         .await?;
     assert_eq!(n, 5);
     assert_eq!(Post::filter(Post::title.eq("x")).count(db).await?, 5);
     let n = Post::filter(Post::id.gt(Id::new(2)))
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .delete_all(db)
         .await?;
     assert_eq!(n, 3);
     assert_eq!(Post::query().count(db).await?, 2);
     // A model with no `updated_at` has nothing to touch.
-    assert_eq!(Post::query().in_batches(2).touch_all(None, db).await?, 0);
-    assert_eq!(Post::query().in_batches(2).delete_all(db).await?, 2);
-    assert_eq!(Post::query().in_batches(2).delete_all(db).await?, 0);
+    assert_eq!(Post::query().batch_size(2).in_batches().touch_all(None, db).await?, 0);
+    assert_eq!(Post::query().batch_size(2).in_batches().delete_all(db).await?, 2);
+    assert_eq!(Post::query().batch_size(2).in_batches().delete_all(db).await?, 0);
     Ok(())
 }
 

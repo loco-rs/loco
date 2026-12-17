@@ -212,15 +212,16 @@ enum Bound {
 }
 
 impl<M: Keyed, S, L> Query<M, S, L> {
-    /// Walk the matching rows in key order, `of` at a time (Rails `in_batches(of:)`). Nothing
+    /// Walk the matching rows in key order, [`batch_size`](Query::batch_size) at a time (1000 by
+    /// default; Rails `in_batches(of:)`). Nothing
     /// is sent until a terminal verb runs: [`each`](InBatches::each),
     /// [`each_record`](InBatches::each_record), [`delete_all`](InBatches::delete_all) and so
     /// on. The query's own order is ignored (see
     /// [`error_on_ignore`](InBatches::error_on_ignore)); a limit bounds the total.
-    pub fn in_batches(self, of: u64) -> InBatches<M, S, L> {
+    pub fn in_batches(mut self) -> InBatches<M, S, L> {
         InBatches {
+            of: self.ast.batch_size.take().unwrap_or(1000),
             query: self,
-            of,
             start: None,
             finish: None,
             load: false,

@@ -45,7 +45,7 @@ async fn total(tx: &Transaction<'_>) -> u64 {
 async fn batches__test_each_should_execute_one_query_per_batch() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (walked, sql) = capture(Post::query().find_each(1, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(Post::query().batch_size(1).find_each(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L19", &sent(&sql));
 }
@@ -56,7 +56,7 @@ async fn batches__test_each_should_not_return_query_chain_and_execute_only_one_q
     let tx = cx.tx().await;
     // `find_each` answers the number of rows handed over, never a relation to chain on, so
     // the recorded `assert_nil result` has no value to compare; the one statement is checked.
-    let (walked, sql) = capture(Post::query().find_each(100_000, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(Post::query().batch_size(100_000).find_each(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L27", &sent(&sql));
 }
@@ -66,7 +66,7 @@ async fn batches__test_each_should_execute_if_id_is_in_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `select("id, title, type")`: a model of those three columns.
-    let (walked, sql) = capture(PostSlice::query().find_each(2, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(PostSlice::query().batch_size(2).find_each(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L66", &sent(&sql));
 }
@@ -79,7 +79,7 @@ async fn batches__test_find_each_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_each(1000, &tx, async |_| {
+        .find_each(&tx, async |_| {
             seen += 1;
             Ok(())
         })
@@ -97,7 +97,7 @@ async fn batches__test_find_each_should_honor_limit_if_no_block_is_passed() {
     let mut rows = Vec::new();
     Post::query()
         .limit(limit)
-        .find_each(1000, &tx, async |post| {
+        .find_each(&tx, async |post| {
             rows.push(post);
             Ok(())
         })
@@ -117,7 +117,7 @@ async fn batches__test_logger_not_required() {
     // There is no logger to unset; the ordered walk (whose order is dropped) must not fail.
     let walked = Post::query()
         .order(Post::legacy_comments_count.desc())
-        .find_each(1000, &tx, async |_| Ok(()))
+        .find_each(&tx, async |_| Ok(()))
         .await;
     check("L109", &walked.as_ref().err().map(ToString::to_string));
 }
@@ -126,7 +126,7 @@ async fn batches__test_logger_not_required() {
 async fn batches__test_find_in_batches_should_return_batches() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (walked, sql) = capture(Post::query().find_in_batches(1, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(Post::query().batch_size(1).find_in_batches(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L117", &sent(&sql));
 }
@@ -137,7 +137,7 @@ async fn batches__test_find_in_batches_should_end_at_the_finish_option() {
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Post::query()
-            .in_batches(1)
+            .batch_size(1).in_batches()
             .load(true)
             .finish(5)
             .each(&tx, async |_| Ok(())),
@@ -152,11 +152,11 @@ async fn batches__test_find_in_batches_shouldnt_execute_query_unless_needed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = total(&tx).await;
-    let (walked, sql) = capture(Post::query().find_in_batches(all, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(Post::query().batch_size(all).find_in_batches(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L144", &sent(&sql));
     let (walked, sql) =
-        capture(Post::query().find_in_batches(all + 1, &tx, async |_| Ok(()))).await;
+        capture(Post::query().batch_size(all + 1).find_in_batches(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L148", &sent(&sql));
 }
@@ -165,7 +165,7 @@ async fn batches__test_find_in_batches_shouldnt_execute_query_unless_needed() {
 async fn batches__test_find_in_batches_should_quote_batch_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (walked, sql) = capture(Post::query().find_in_batches(1, &tx, async |_| Ok(()))).await;
+    let (walked, sql) = capture(Post::query().batch_size(1).find_in_batches(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L154", &ordered_by_id(&sql, ""));
 }
@@ -183,7 +183,7 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
     // `find_in_batches` is `in_batches(load: true)` yielding each batch's rows.
     let mut nicks: Vec<String> = Vec::new();
     Subscriber::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .load(true)
         .start(start)
         .each(&tx, async |batch| {
@@ -203,7 +203,7 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key_when
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (walked, sql) =
-        capture(Subscriber::query().find_in_batches(1, &tx, async |_| Ok(()))).await;
+        capture(Subscriber::query().batch_size(1).find_in_batches(&tx, async |_| Ok(()))).await;
     walked.unwrap();
     check("L270", &sent(&sql));
 }
@@ -216,7 +216,7 @@ async fn batches__test_find_in_batches_should_honor_limit_if_passed_a_block() {
     let mut seen = 0_u64;
     Post::query()
         .limit(limit)
-        .find_in_batches(1000, &tx, async |batch| {
+        .find_in_batches(&tx, async |batch| {
             seen += batch.len() as u64;
             Ok(())
         })
@@ -234,7 +234,7 @@ async fn batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed(
     let mut batches: Vec<Vec<Post>> = Vec::new();
     Post::query()
         .limit(limit)
-        .find_in_batches(1000, &tx, async |batch| {
+        .find_in_batches(&tx, async |batch| {
             batches.push(batch);
             Ok(())
         })
@@ -250,7 +250,7 @@ async fn batches__test_in_batches_touch_all_returns_zero_when_no_batches() {
     let tx = cx.tx().await;
     let n = StampedDeveloper::query()
         .none()
-        .in_batches(2)
+        .batch_size(2).in_batches()
         .touch_all(None, &tx)
         .await;
     check("L408", &n);
@@ -260,7 +260,7 @@ async fn batches__test_in_batches_touch_all_returns_zero_when_no_batches() {
 async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let n = Post::query().none().in_batches(2).delete_all(&tx).await;
+    let n = Post::query().none().batch_size(2).in_batches().delete_all(&tx).await;
     check("L423", &n);
 }
 
@@ -315,7 +315,7 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
     let start = by_nick[1].nick.clone();
     let mut nicks: Vec<String> = Vec::new();
     Subscriber::query()
-        .in_batches(1)
+        .batch_size(1).in_batches()
         .start(start)
         .each(&tx, async |batch| {
             // `subscribers.concat(relation)` loads the batch's relation.
@@ -335,7 +335,7 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key_when_star
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Subscriber::query()
-            .in_batches(1)
+            .batch_size(1).in_batches()
             .load(true)
             .each(&tx, async |_| Ok(())),
     )
@@ -352,7 +352,7 @@ async fn limited_total(
     load: bool,
     ranges: Option<bool>,
 ) -> u64 {
-    let mut batches = Post::query().limit(limit).in_batches(size).load(load);
+    let mut batches = Post::query().limit(limit).batch_size(size).in_batches().load(load);
     if let Some(r) = ranges {
         batches = batches.use_ranges(r);
     }
@@ -449,7 +449,7 @@ async fn batches__test_find_each_iterates_over_composite_primary_key() {
     let tx = cx.tx().await;
     let mut seen: Vec<CkOrder> = Vec::new();
     CkOrder::query()
-        .find_each(1, &tx, async |order| {
+        .batch_size(1).find_each(&tx, async |order| {
             seen.push(order);
             Ok(())
         })
@@ -472,7 +472,7 @@ async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
         CkOrder::shop_id.gt(first.shop_id),
         Cond::all_of([CkOrder::shop_id.eq(first.shop_id), CkOrder::id.gt(first.id)]),
     ]));
-    let batch = after.in_batches(1).first(&tx).await.unwrap().unwrap();
+    let batch = after.batch_size(1).in_batches().first(&tx).await.unwrap().unwrap();
     let relation = batch.relation().first(&tx).await.unwrap().unwrap();
     check("L1080", &AsCpk(&relation));
 }
@@ -488,7 +488,7 @@ async fn batches__test_find_in_batches_should_ignore_the_order_default_scope() {
     // ignores the order of the relation, default scope included).
     let mut posts: Vec<EgDefaultPost> = Vec::new();
     EgDefaultPost::query()
-        .find_in_batches(1000, &tx, async |batch| {
+        .find_in_batches(&tx, async |batch| {
             posts.extend(batch);
             Ok(())
         })
@@ -506,7 +506,7 @@ async fn batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it
     let tx = cx.tx().await;
     let mut posts: Vec<SpecialPostWithDefaultScope> = Vec::new();
     SpecialPostWithDefaultScope::query()
-        .find_in_batches(1000, &tx, async |batch| {
+        .find_in_batches(&tx, async |batch| {
             posts.extend(batch);
             Ok(())
         })

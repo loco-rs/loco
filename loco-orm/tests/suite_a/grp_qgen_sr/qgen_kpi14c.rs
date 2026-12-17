@@ -317,7 +317,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let c = cond(&mut rng, 2);
                 let a = rng.below(9) as i64;
                 let r = Item::filter(c)
-                    .in_batches(2)
+                    .batch_size(2).in_batches()
                     .update_all(db, |c| c.hits(a))
                     .await;
                 (format!("in_batches update hits={a}"), show(r))

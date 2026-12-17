@@ -1098,7 +1098,7 @@ a compile error (the stream borrows the transaction mutably).
 Rails `find_each` and `in_batches` are both `batches`; iterate the `Vec` for the
 former.
 
-`in_batches(of)` (D130) is the walk that hands each batch over as a *relation*: a [`Batch`]
+`in_batches()` (`batch_size(n)` sets the size, 1000 by default) (D130) is the walk that hands each batch over as a *relation*: a [`Batch`]
 whose `relation()` is `key IN (..)` or the range `key > previous AND key <= last`, so
 `batch.delete_all(db)` or `batch.relation().change()..update_all(db)` is one statement per
 batch. Builder: `start`, `finish`, `order(BatchOrder::Desc)`, `load(bool)`, `use_ranges(bool)`,
@@ -1121,7 +1121,7 @@ The columns must include the primary key or cover a full unique index read from 
 (partial and expression indexes do not count), else `Error::Configuration` with Rails' message.
 `Db::set_error_on_ignored_order(true)` is `ActiveRecord.error_on_ignored_order`: an ordered
 query then fails instead of warning, and a walk's own `error_on_ignore(..)` wins. `find_in_batches`
-is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
+is `in_batches().load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `loaded()`,
@@ -3177,11 +3177,11 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
-| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
+| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.batch_size(n).find_each(&db, ..)`, `.batch_size(n).in_batches()` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
 | `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
-| `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
+| `touch_all` | `.batch_size(n).in_batches().touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
 | `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
@@ -3199,7 +3199,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `explain` over an aggregate, `first`, `last` or `pluck` (`Relation#explain.count`) | `explain_collected(&registry, &db)` after running the read with `registry.set_collect(true)` | shipped (D242) | sends `EXPLAIN` for every statement the registry collected and writes `exec_explain`'s text; a collected `NULL` or array bind is `Unsupported` |
 | `reflect_on_all_associations`, `reflection.validate?`, `options[:autosave]` | `Model::relation_infos()`, `RelationInfo::{validates, autosave}` | shipped (D260) | every relation declared on the model, in declaration order; `validates` is the declaration's `validate`, else on for `autosave` and for a collection |
 | `belongs_to :x, required: true` (and `belongs_to_required_validates_foreign_key`) | `#[belongs_to(x: X, foreign_key = x_id, required)]`, `required = always` | shipped (D260) | a query rule of the validation phase: "X must exist" (`ErrorKind::Required`, under the relation's name). A `NULL` key (or one `NULL` component of a composite key) fails with no statement; a key that is new or changed is looked up by one `SELECT` of the parent (through the relation's `scope`); an unchanged key of a stored record is not, unless `always`. A parent attached in the same `Graph` is saved first, so it exists when the child is checked. `validate_with(db)` runs it; `skip_validation` does not. A polymorphic `#[polymorphic(A, B, required)]` (`required = always` likewise) checks the target in the table the type column names: it is looked up when the type or the key is new or changed, and a type that names no target is "must exist" with no statement (D260). "Changed" is Rails `attribute_changed?`: a write that sets the value the record already holds is no change (so no `SELECT`); `required = false` is the same as leaving it off. A key set to an expression counts as missing. The lookup is `SELECT 1 .. LIMIT 1`, where Rails loads the row (`SELECT t.*`); the statement count is the same |
-| `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
+| `find_each` / `chunk`, `lazy` | `.batch_size(n).find_each(&db, \|row\| ..)`, `.batch_size(n).find_in_batches(&db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
 | `NamedFunction("abs", [col])`, `Arel::Nodes::NamedFunction` | `sql::abs(expr)` (D173) | shipped | type and nullability of the argument; `abs(Item::delta).eq(5)` is `ABS("items"."delta") = ?` |

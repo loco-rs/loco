@@ -515,8 +515,8 @@ loaded.reset();                                // `reset`: forget the rows
 let again = loaded.reload(db).await?.len();    // `reload`: read them again
 
 // Batches walk the primary key, `batch_size` rows per statement.
-author.related(Author::books).find_each(100, db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
-author.related(Author::books).find_in_batches(100, db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
+author.related(Author::books).batch_size(100).find_each(db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
+author.related(Author::books).batch_size(100).find_in_batches(db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
 
 // `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
 books.delete_all(Dependent::Delete, db).await?;
@@ -1233,7 +1233,7 @@ landlord.destroy(db).await;            // Err(NotFound { model: "User" })
 `tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
 
 Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
-the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
+the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
 `find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
 
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
@@ -3343,7 +3343,7 @@ SQLite and PostgreSQL. What they added:
   as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
 - **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
   collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
-- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().includes(Document::reviews).find_each(500, db,
+- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().includes(Document::reviews).batch_size(500).find_each(db,
   async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
   (`tests/xi_find_each_includes.rs`).
 - **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks

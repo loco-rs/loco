@@ -486,7 +486,7 @@ async fn w16(db: &Db) -> Value {
     let mut sizes = vec![];
     let mut net = 0_i64;
     StockMove::query()
-        .find_in_batches(7, db, async |batch: Vec<StockMove>| {
+        .batch_size(7).find_in_batches(db, async |batch: Vec<StockMove>| {
             sizes.push(batch.len());
             net += batch.iter().map(|m| i64::from(m.qty)).sum::<i64>();
             Ok(())

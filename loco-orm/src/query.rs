@@ -1454,6 +1454,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Rows per batch for `in_batches`, `find_in_batches` and `find_each` (Rails `batch_size:`);
+    /// 1000 unless set.
+    pub const fn batch_size(mut self, n: u64) -> Self {
+        self.ast.batch_size = Some(n);
+        self
+    }
+
     /// Skip `n` rows.
     pub const fn offset(mut self, n: u64) -> Self {
         self.ast.offset = Some(n);
@@ -2831,7 +2838,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// many batches ran.
     pub async fn find_in_batches<E>(
         self,
-        size: u64,
         db: &E,
         mut each: impl AsyncFnMut(Vec<L::Output>) -> Result<()>,
     ) -> Result<u64>
@@ -2847,7 +2853,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             create_with: Vec::new(),
             _marker: PhantomData,
         };
-        walk.in_batches(size)
+        walk.in_batches()
             .load(!eager)
             .each(db, async |batch| {
                 if eager {
@@ -2879,7 +2885,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// Answers how many rows were handed over.
     pub async fn find_each<E>(
         self,
-        size: u64,
         db: &E,
         mut each: impl AsyncFnMut(L::Output) -> Result<()>,
     ) -> Result<u64>
@@ -2888,7 +2893,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut n = 0;
-        self.find_in_batches(size, db, async |rows: Vec<L::Output>| {
+        self.find_in_batches(db, async |rows: Vec<L::Output>| {
             for row in rows {
                 each(row).await?;
                 n += 1;

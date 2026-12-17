@@ -444,7 +444,7 @@ async fn m09(db: &Db) -> Value {
     let mut firsts = Vec::new();
     let mut sums = Vec::new();
     let n_batches = Visit::query()
-        .find_in_batches(7, db, async |batch| {
+        .batch_size(7).find_in_batches(db, async |batch| {
             sizes.push(batch.len());
             firsts.push(*batch[0].id.get());
             sums.push(batch.iter().map(|v| i64::from(v.fee_cents)).sum::<i64>());
@@ -454,7 +454,7 @@ async fn m09(db: &Db) -> Value {
         .unwrap();
     let mut visited = Vec::new();
     let n_each = Visit::filter(Visit::status.eq(Status::Completed))
-        .find_each(4, db, async |v| {
+        .batch_size(4).find_each(db, async |v| {
             visited.push(*v.id.get());
             let fee = v.fee_cents + 10;
             v.change().fee_cents(fee).update(db).await?;
