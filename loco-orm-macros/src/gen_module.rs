@@ -43,8 +43,8 @@ impl<'a> Generator<'a> {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
+            decoys.push(quote! { pub enum #ident {} });
             if !field.spike_plain() {
-                decoys.push(quote! { pub enum #ident {} });
                 col_aliases.push(quote! { pub type #ident = super::#ident; });
             }
             match &field.kind {
@@ -56,13 +56,11 @@ impl<'a> Generator<'a> {
                         .position(|f| std::ptr::eq(f, field))
                         .unwrap_or(0);
                     let (group, slot) = (index / 32, index % 32);
-                    col_aliases.push(quote! {
-                        pub type #ident = #p::Col<#model, super::#ident, #group, #slot>;
-                    });
+                    col_aliases.push(quote! { pub type #ident = super::#ident; });
                     items.push(quote! {
-                        pub enum #ident {}
+                        pub type #ident = #p::Col<#model, __names::#ident, #group, #slot>;
                         #[allow(non_upper_case_globals)]
-                        pub const #ident: #p::Col<#model, #ident, #group, #slot> = #p::Col::new();
+                        pub const #ident: #ident = #p::Col::new();
                     });
                 }
                 FieldKind::Plain => {

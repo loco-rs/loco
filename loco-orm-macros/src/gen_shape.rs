@@ -81,13 +81,13 @@ impl<'a> Generator<'a> {
                         quote! {
                             pub fn #name(
                                 mut self,
-                                value: impl #p::Value<#module::#ident, #ty>,
+                                value: impl #p::Value<#module::__names::#ident, #ty>,
                             ) -> #out
                             #bound
                             {
                                 self.__set(
                                     #column,
-                                    #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                    #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
                                 )
                             }
                         }
@@ -225,10 +225,10 @@ impl<'a> Generator<'a> {
                     });
                 } else {
                     optional.push(quote! {
-                        pub fn #name(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                        pub fn #name(mut self, value: impl #p::Value<#module::__names::#ident, #ty>) -> Self {
                             self.values.push((
                                 #column,
-                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
                             ));
                             self
                         }
@@ -247,10 +247,10 @@ impl<'a> Generator<'a> {
                 });
             } else {
                 optional.push(quote! {
-                    pub fn #ident(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                    pub fn #ident(mut self, value: impl #p::Value<#module::__names::#ident, #ty>) -> Self {
                         self.values.push((
                             #column,
-                            #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
                         ));
                         self
                     }
@@ -293,7 +293,7 @@ impl<'a> Generator<'a> {
                 if field.spike_plain() {
                     let ident = &field.ident;
                     let ty = &field.ty;
-                    return quote! { #slot: #p::IsSet<#model, #module::#ident, #ty> };
+                    return quote! { #slot: #p::IsSet<#model, #module::__names::#ident, #ty> };
                 }
                 let marker = format_ident!("__{}_is_set", field.ident.unraw());
                 quote! { #slot: #module::#marker }
