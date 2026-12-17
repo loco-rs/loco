@@ -264,8 +264,7 @@ impl<M: Keyed, S> Query<M, S, ()> {
             dummy_digests(&passwords.checks);
             return Ok(None);
         };
-        let binds = record.__binds();
-        let (all, _work) = verify_all(&passwords.checks, &binds);
+        let (all, _work) = verify_all(&passwords.checks, |at| record.__bind_at(at));
         Ok(all.then_some(record))
     }
 }
@@ -291,10 +290,13 @@ fn dummy_digests(checks: &[(usize, u32, Option<String>)]) -> u64 {
 /// Whether every password matches the stored digest at its position, and the number of bcrypt
 /// computations made. Rails counts `authenticate` over every password (no short-circuit), so the
 /// time does not reveal which password was wrong.
-fn verify_all(checks: &[(usize, u32, Option<String>)], binds: &[Bind]) -> (bool, u64) {
+fn verify_all(
+    checks: &[(usize, u32, Option<String>)],
+    bind_at: impl Fn(usize) -> Option<Bind>,
+) -> (bool, u64) {
     let mut work = 0;
-    let all = all_checked(checks, |(at, _, secret)| match (binds.get(*at), secret) {
-        (Some(Bind::Text(stored)), Some(secret)) => verify_counted(stored, secret, &mut work),
+    let all = all_checked(checks, |(at, _, secret)| match (bind_at(*at), secret) {
+        (Some(Bind::Text(stored)), Some(secret)) => verify_counted(&stored, secret, &mut work),
         _ => false,
     });
     (all, work)
@@ -331,7 +333,7 @@ mod equal_work_tests {
     #[test]
     fn found_and_missing_cost_the_same() {
         let stored = bcrypt::hash("abc123", 4).unwrap_or_default();
-        let binds = vec![Bind::Text(stored.clone()), Bind::Text(stored)];
+        let binds = [Bind::Text(stored.clone()), Bind::Text(stored)];
         for (checks, want) in [
             (vec![(0, 4, Some("abc123".to_owned()))], 1),
             (vec![(0, 4, Some("wrong".to_owned()))], 1),
@@ -343,7 +345,11 @@ mod equal_work_tests {
                 2,
             ),
         ] {
-            assert_eq!(verify_all(&checks, &binds).1, want, "found: {checks:?}");
+            assert_eq!(
+                verify_all(&checks, |at| binds.get(at).cloned()).1,
+                want,
+                "found: {checks:?}"
+            );
             assert_eq!(dummy_digests(&checks), want, "missing: {checks:?}");
         }
     }
