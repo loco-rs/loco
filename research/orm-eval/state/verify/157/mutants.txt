@@ -1,0 +1,5 @@
+Found 50 mutants to test
+ok       Unmutated baseline in 237s build + 40s test
+MISSED   loco-orm/src/render/mod.rs:101:56: replace && with || in drop_unused_left_joins in 36s build + 40s test
+MISSED   loco-orm/src/render/mod.rs:101:31: replace && with || in drop_unused_left_joins in 34s build + 39s test
+50 mutants tested in 35m: 2 missed, 37 caught, 11 unviable
