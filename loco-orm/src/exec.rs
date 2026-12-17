@@ -1047,6 +1047,29 @@ pub struct Deferred {
 }
 
 impl Deferred {
+    /// `f` alone, run on commit (`commit`) or on rollback.
+    fn plain(f: impl FnOnce() + Send + 'static, commit: bool) -> Self {
+        let callback: Option<Callback> = Some(Box::new(move |_| {
+            f();
+            Ok(())
+        }));
+        let (on_commit, on_rollback) = if commit {
+            (callback, None)
+        } else {
+            (None, callback)
+        };
+        Self {
+            identity: None,
+            first_wins: false,
+            op: crate::error::Op::Update,
+            before_commit: None,
+            on_commit,
+            on_rollback,
+            before_in: None,
+            after_in: None,
+        }
+    }
+
     #[doc(hidden)]
     pub fn new(
         op: crate::error::Op,
@@ -1297,17 +1320,7 @@ fn percent_decode(text: &str) -> String {
 }
 
 fn plain(sql: String) -> Statement {
-    Statement {
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        locked: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: sql.into(),
-        binds: Vec::new(),
-    }
+    Statement::new(sql, Vec::new())
 }
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
@@ -2709,17 +2722,7 @@ impl Db {
 
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
-        let statement = Statement {
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            locked: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            sql: "SELECT 1".into(),
-            binds: Vec::new(),
-        };
+        let statement = Statement::new("SELECT 1", Vec::new());
         self.__fetch(statement).await.map(|_| ())
     }
 
@@ -4143,17 +4146,7 @@ impl Drop for TxOpen {
 }
 
 fn bare(sql: String) -> Statement {
-    Statement {
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        locked: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: sql.into(),
-        binds: Vec::new(),
-    }
+    Statement::new(sql, Vec::new())
 }
 
 impl TxCore {
@@ -4738,36 +4731,12 @@ impl Transaction<'_> {
 
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.defer(Deferred {
-            identity: None,
-            first_wins: false,
-            op: crate::error::Op::Update,
-            before_commit: None,
-            before_in: None,
-            after_in: None,
-            on_commit: Some(Box::new(move |_| {
-                f();
-                Ok(())
-            })),
-            on_rollback: None,
-        });
+        self.core.defer(Deferred::plain(f, true));
     }
 
     /// Run `f` after the transaction rolled back, or failed to commit.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.defer(Deferred {
-            identity: None,
-            first_wins: false,
-            op: crate::error::Op::Update,
-            before_commit: None,
-            before_in: None,
-            after_in: None,
-            on_commit: None,
-            on_rollback: Some(Box::new(move |_| {
-                f();
-                Ok(())
-            })),
-        });
+        self.core.defer(Deferred::plain(f, false));
     }
 
     /// Run `f` in a savepoint of this transaction: a transaction block inside a
@@ -5164,36 +5133,12 @@ impl Savepoint<'_> {
     /// Run `f` after the enclosing transaction commits. The callback is dropped when
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.defer(Deferred {
-            identity: None,
-            first_wins: false,
-            op: crate::error::Op::Update,
-            before_commit: None,
-            before_in: None,
-            after_in: None,
-            on_commit: Some(Box::new(move |_| {
-                f();
-                Ok(())
-            })),
-            on_rollback: None,
-        });
+        self.core.defer(Deferred::plain(f, true));
     }
 
     /// Run `f` when this savepoint, or the transaction around it, rolls back.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.defer(Deferred {
-            identity: None,
-            first_wins: false,
-            op: crate::error::Op::Update,
-            before_commit: None,
-            before_in: None,
-            after_in: None,
-            on_commit: None,
-            on_rollback: Some(Box::new(move |_| {
-                f();
-                Ok(())
-            })),
-        });
+        self.core.defer(Deferred::plain(f, false));
     }
 
     /// Take back what was queued since this savepoint opened: the commit callbacks

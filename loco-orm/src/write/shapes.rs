@@ -90,15 +90,8 @@ impl Text {
     /// The statement of this text with `binds`, as the renderer would have written it.
     pub(super) fn statement(&self, binds: Vec<Bind>) -> Statement {
         Statement {
-            local: false,
-            sql: self.sql.clone(),
-            binds,
-            reports: Vec::new(),
-            skip_cache: false,
-            locked: false,
-            internal: false,
             label: self.label,
-            asynchronous: false,
+            ..Statement::new(self.sql.clone(), binds)
         }
     }
 }

@@ -2038,15 +2038,8 @@ impl CheckedSql {
     /// The statement with this text and `binds`, as the renderer would have written it.
     pub(crate) fn statement(&self, binds: Vec<Bind>) -> crate::ast::Statement {
         crate::ast::Statement {
-            local: false,
-            sql: self.sql.clone(),
-            binds,
-            reports: Vec::new(),
-            skip_cache: false,
-            locked: false,
-            internal: false,
             label: self.label,
-            asynchronous: false,
+            ..crate::ast::Statement::new(self.sql.clone(), binds)
         }
     }
 }
@@ -2170,19 +2163,11 @@ fn find_statement<M: Keyed>(
     binds.extend(key_binds);
     binds.extend_from_slice(&entry.1[n..]);
     Ok(Some(crate::ast::Statement {
-        local: false,
-        sql: entry.0.clone(),
-        binds,
-        reports: Vec::new(),
-        skip_cache: false,
-        locked: false,
-        internal: false,
-        // The first `find` renders the statement with its label; the cached text must keep it.
         label: Some(crate::ast::Label::new(
             M::NAME,
             crate::ast::StatementKind::Load,
         )),
-        asynchronous: false,
+        ..crate::ast::Statement::new(entry.0.clone(), binds)
     }))
 }
 
@@ -2235,15 +2220,8 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
     let hit = cache.read().ok().and_then(|map| map.get(&key).cloned());
     match hit {
         Some(Some((sql, rest))) => Some(Statement {
-            local: false,
-            sql,
-            binds: std::iter::once(bind.clone()).chain(rest).collect(),
-            reports: Vec::new(),
-            skip_cache: false,
-            locked: false,
-            internal: false,
             label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
-            asynchronous: false,
+            ..Statement::new(sql, std::iter::once(bind.clone()).chain(rest).collect())
         }),
         Some(None) => None,
         None => {

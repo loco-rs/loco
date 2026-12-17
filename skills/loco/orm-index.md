@@ -5634,8 +5634,8 @@ since they restate the trait's own API.
 
 ### `RawExecute`
 
-- `fn` **bind**`(self: Self, value: T) -> Self` — Bind the next placeholder
-- `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `T` to the next placeholder
+- `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
+- `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `V` to the next placeholder
 - `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement…
 - `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for PostgreSQL when…
 - `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement and return the number of affected rows
@@ -5667,7 +5667,7 @@ since they restate the trait's own API.
 - `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `V` to the next placeholder
 - `fn` **first**`(self: Self, db: &E) -> Result<Option<T>>` — The first row the statement returns
 - `fn` **one**`(self: Self, db: &E) -> Result<T>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
-- `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect (see [`RawExecute::portable`])
+- `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for PostgreSQL when…
 
 ### `RawSelect`
 

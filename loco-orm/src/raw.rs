@@ -23,6 +23,38 @@ fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
     name.map(|n| crate::ast::Label::new(n, crate::ast::StatementKind::Raw))
 }
 
+/// The placeholder builders every raw statement shares; `portable` adds `bind_null` and
+/// [`portable`](RawExecute::portable).
+macro_rules! binders {
+    () => {
+        /// Bind the next placeholder.
+        #[allow(clippy::needless_pass_by_value)]
+        #[must_use]
+        pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+            self.binds.push(value.into_bind());
+            self
+        }
+    };
+    (portable) => {
+        binders!();
+
+        /// Bind NULL of the type of `V` to the next placeholder.
+        #[must_use]
+        pub fn bind_null<V: SqlType>(mut self) -> Self {
+            self.binds.push(Bind::Null(V::LOGICAL));
+            self
+        }
+
+        /// Write the text with `?` placeholders on every dialect; they are numbered `$1..` for
+        /// PostgreSQL when the statement runs. See [`portable_sql`] for what is rewritten.
+        #[must_use]
+        pub fn portable(mut self) -> Self {
+            self.portable = true;
+            self
+        }
+    };
+}
+
 /// A raw statement that returns no rows; built by [`execute`].
 #[derive(Clone, Debug)]
 pub struct RawExecute {
@@ -52,27 +84,7 @@ impl RawExecute {
         self
     }
 
-    /// Bind the next placeholder.
-    #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<T: crate::types::IntoBind>(mut self, value: T) -> Self {
-        self.binds.push(value.into_bind());
-        self
-    }
-
-    /// Bind NULL of the type of `T` to the next placeholder.
-    #[must_use]
-    pub fn bind_null<T: SqlType>(mut self) -> Self {
-        self.binds.push(Bind::Null(T::LOGICAL));
-        self
-    }
-
-    /// Write the text with `?` placeholders on every dialect; they are numbered `$1..` for
-    /// PostgreSQL when the statement runs. See [`portable_sql`] for what is rewritten.
-    #[must_use]
-    pub fn portable(mut self) -> Self {
-        self.portable = true;
-        self
-    }
+    binders!(portable);
 
     /// Run the statement and return the number of affected rows. A statement that
     /// may write needs the primary: this does not compile on a `Replica`.
@@ -86,15 +98,8 @@ impl RawExecute {
         };
         let ran = db
             .__execute(Statement {
-                locked: false,
-                local: false,
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: false,
                 label: raw_label(self.name),
-                sql: self.sql.into(),
-                binds: self.binds,
+                ..Statement::new(self.sql, self.binds)
             })
             .await?;
         if defines_type {
@@ -107,17 +112,10 @@ impl RawExecute {
 /// Rails' `reload_type_map`: PostgreSQL's types are read again, after a type was created or dropped and once for each
 /// result type the adapter does not recognize.
 async fn reload_type_map<E: Executor>(db: &E) -> Result<()> {
-    db.__fetch(Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typtype FROM pg_type AS t".into(),
-        binds: Vec::new(),
-    })
+    db.__fetch(Statement::new(
+        "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typtype FROM pg_type AS t",
+        Vec::new(),
+    ))
     .await?;
     Ok(())
 }
@@ -314,45 +312,14 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
 }
 
 impl<T: FromRow> RawQuery<T> {
-    /// Bind the next placeholder.
-    #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
-        self.binds.push(value.into_bind());
-        self
-    }
-
-    /// Bind NULL of the type of `V` to the next placeholder.
-    #[must_use]
-    pub fn bind_null<V: SqlType>(mut self) -> Self {
-        self.binds.push(Bind::Null(V::LOGICAL));
-        self
-    }
-
-    /// Write the text with `?` placeholders on every dialect (see [`RawExecute::portable`]).
-    #[must_use]
-    pub fn portable(mut self) -> Self {
-        self.portable = true;
-        self
-    }
+    binders!(portable);
 
     /// Every row the statement returns.
     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
         if self.portable {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
-        let rows = db
-            .__fetch(Statement {
-                locked: false,
-                local: false,
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: false,
-                label: None,
-                sql: self.sql.into(),
-                binds: self.binds,
-            })
-            .await?;
+        let rows = db.__fetch(Statement::new(self.sql, self.binds)).await?;
         rows.iter().map(T::__from_raw).collect()
     }
 
@@ -762,12 +729,7 @@ impl SelectAll {
         self
     }
 
-    /// Bind the next placeholder.
-    #[allow(clippy::needless_pass_by_value)]
-    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
-        self.binds.push(value.into_bind());
-        self
-    }
+    binders!();
 
     /// `connection.exec_query(text)`: the statement reads, but the query cache treats it as a
     /// write and forgets every cached read before it is sent (Rails cannot tell what
@@ -785,15 +747,9 @@ impl SelectAll {
         }
         let rows = db
             .__fetch(Statement {
-                locked: false,
-                local: false,
-                reports: Vec::new(),
                 skip_cache: self.dirties,
-                asynchronous: false,
-                internal: false,
                 label: raw_label(self.name),
-                sql: self.sql.clone().into(),
-                binds: self.binds.clone(),
+                ..Statement::new(self.sql.clone(), self.binds.clone())
             })
             .await?;
         let declared = rows
@@ -905,15 +861,9 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
     );
     let rows = db
         .__fetch(Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
             skip_cache: true,
-            asynchronous: false,
             internal: true,
-            label: None,
-            sql: sql.into(),
-            binds: binds.to_vec(),
+            ..Statement::new(sql, binds.to_vec())
         })
         .await?;
     Ok(rows.first().map(Row::column_names).unwrap_or_default())
@@ -939,13 +889,7 @@ pub fn exec_query(text: &str) -> ExecQuery {
 }
 
 impl ExecQuery {
-    /// Bind the next placeholder.
-    #[allow(clippy::needless_pass_by_value)]
-    #[must_use]
-    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
-        self.binds.push(value.into_bind());
-        self
-    }
+    binders!();
 
     /// Run it. Like Rails, the query cache treats `exec_query` as a write and forgets what it
     /// cached, so this needs the primary.
@@ -971,15 +915,8 @@ impl ExecQuery {
             db.__dirty_cache();
             let n = db
                 .__execute(Statement {
-                    locked: false,
-                    local: false,
-                    reports: Vec::new(),
                     skip_cache: true,
-                    asynchronous: false,
-                    internal: false,
-                    label: None,
-                    sql: self.sql.into(),
-                    binds: self.binds,
+                    ..Statement::new(self.sql, self.binds)
                 })
                 .await?;
             Ok(ResultSet::new(Vec::new(), Vec::new(), Vec::new())
@@ -1028,13 +965,7 @@ impl RawInsert {
         self
     }
 
-    /// Bind the next placeholder.
-    #[allow(clippy::needless_pass_by_value)]
-    #[must_use]
-    pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
-        self.binds.push(value.into_bind());
-        self
-    }
+    binders!();
 
     /// `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema,
     /// `PRAGMA table_xinfo` and the table's `sqlite_master` row on SQLite, both named `SCHEMA`) and take it as
@@ -1122,15 +1053,8 @@ impl RawInsert {
 
     async fn run_here<E: Primary>(mut self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
             label: raw_label(self.name),
-            sql: sql.into(),
-            binds,
+            ..Statement::new(sql, binds)
         };
         if self.discover_key && self.returning.is_none() {
             self.returning = discover_key(db, &self.sql).await?;
@@ -1164,15 +1088,8 @@ async fn read_back<E: Primary>(
     sequence: Option<(String, String)>,
 ) -> Result<Option<i64>> {
     let statement = |sql: String, binds: Vec<Bind>| Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        asynchronous: false,
-        internal: false,
         label: raw_label(name),
-        sql: sql.into(),
-        binds,
+        ..Statement::new(sql, binds)
     };
     let Some((table, pk)) = sequence else {
         return Ok(None);
@@ -1210,18 +1127,12 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
         .trim_matches(|c| c == '"' || c == '`')
         .to_owned();
     let schema = |sql: String| Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
         skip_cache: true,
-        asynchronous: false,
-        internal: false,
         label: Some(crate::ast::Label::new(
             "",
             crate::ast::StatementKind::Schema,
         )),
-        sql: sql.into(),
-        binds: Vec::new(),
+        ..Statement::new(sql, Vec::new())
     };
     if db.dialect() == crate::error::Dialect::Postgres {
         let keys = crate::migrate::reflect::Reflect::schema(db)
@@ -1393,18 +1304,7 @@ impl RawInsertValues {
     /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         let (sql, binds) = self.statement(db.dialect());
-        db.__execute(Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            sql: sql.into(),
-            binds,
-        })
-        .await
+        db.__execute(Statement::new(sql, binds)).await
     }
 }
 
@@ -1526,18 +1426,8 @@ impl RawUpdate {
     /// # Errors
     /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
-        db.__execute(Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            sql: self.to_sql().into(),
-            binds: Vec::new(),
-        })
-        .await
+        db.__execute(Statement::new(self.to_sql(), Vec::new()))
+            .await
     }
 }
 
