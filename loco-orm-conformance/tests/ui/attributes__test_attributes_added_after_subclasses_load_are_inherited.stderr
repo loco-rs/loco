@@ -1,24 +1,16 @@
-error[E0599]: the associated function or constant `attribute` exists for struct `loco_orm_conformance::models::Topic`, but its trait bounds were not satisfied
- --> tests/ui/attributes__test_attributes_added_after_subclasses_load_are_inherited.rs:8:12
+error[E0277]: a model has no `attribute(..)` declaration: its fields are the struct's
+ --> tests/ui/attributes__test_attributes_added_after_subclasses_load_are_inherited.rs:8:5
   |
 8 |     Topic::attribute("foo");
-  |            ^^^^^^^^^ associated function or constant cannot be called on `loco_orm_conformance::models::Topic` due to unsatisfied trait bounds
+  |     ^^^^^ no such method
   |
- ::: crates/core/src/../../../src/schema/t.rs
+  = help: the trait `loco_orm::model::hints::NoAttribute` is not implemented for `loco_orm_conformance::models::Topic`
+  = note: a field is a struct field, so `Model::attribute(..)` adds nothing at run time; to ask whether a column exists write `Model::has_attribute("title")` (Rails `has_attribute?`)
+note: required by a bound in `loco_orm::model::hints::RailsMethods::attribute`
+ --> $WORKSPACE/loco-orm/src/model/hints.rs
   |
-  | pub struct Topic {
-  | ---------------- doesn't satisfy `<_ as ChangeSet>::Rows = OneRow`, `loco_orm_conformance::models::Topic: ChangeSetOne` or `loco_orm_conformance::models::Topic: ChangeSet`
-  |
-  = note: the following trait bounds were not satisfied:
-          `<loco_orm_conformance::models::Topic as ChangeSet>::Rows = OneRow`
-          which is required by `loco_orm_conformance::models::Topic: ChangeSetOne`
-          `loco_orm_conformance::models::Topic: ChangeSet`
-          which is required by `loco_orm_conformance::models::Topic: ChangeSetOne`
-          `<&loco_orm_conformance::models::Topic as ChangeSet>::Rows = OneRow`
-          which is required by `&loco_orm_conformance::models::Topic: ChangeSetOne`
-          `&loco_orm_conformance::models::Topic: ChangeSet`
-          which is required by `&loco_orm_conformance::models::Topic: ChangeSetOne`
-          `<&mut loco_orm_conformance::models::Topic as ChangeSet>::Rows = OneRow`
-          which is required by `&mut loco_orm_conformance::models::Topic: ChangeSetOne`
-          `&mut loco_orm_conformance::models::Topic: ChangeSet`
-          which is required by `&mut loco_orm_conformance::models::Topic: ChangeSetOne`
+  |     fn attribute<A>(_name: A)
+  |        --------- required by a bound in this associated function
+  |     where
+  |         Self: NoAttribute,
+  |               ^^^^^^^^^^^ required by this bound in `RailsMethods::attribute`
