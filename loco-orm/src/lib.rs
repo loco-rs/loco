@@ -86,9 +86,13 @@ pub mod pg {
     pub use crate::pg_value::*;
 }
 pub use types::cast;
+#[doc(hidden)]
 pub mod array_text;
+#[doc(hidden)]
 pub mod connection_pool;
+#[doc(hidden)]
 pub mod multiparameter;
+#[doc(hidden)]
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -138,6 +142,7 @@ pub const fn destroyed<M>(_owner: &M) -> bool {
     false
 }
 /// Server warnings (`Db::warnings`).
+#[doc(hidden)]
 pub mod warnings {
     pub use crate::driver::warnings::{forget_unknown_oids, WarningAction, WarningPolicy};
     pub use crate::error::Warning;

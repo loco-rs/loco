@@ -1253,3 +1253,67 @@ migrator
 
 `Schema::datetime_type(DatetimeType::Timestamptz)` and `DumpOptions::new().datetime_type(..)` set what `datetime` means for one
 migration or one dump, as Rails' `with_postgresql_datetime_type`; `DumpOptions::force_cascade()` writes `create_table_force_cascade`.
+
+## 598. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Migration schema surface**
+
+| Name | What it is |
+|---|---|
+| `AdapterTask` | See its rustdoc. |
+| `AdvisoryLock` | See its rustdoc. |
+| `CachedIndex` | See its rustdoc. |
+| `DbView` | A view read back: the name and the `SELECT` it is defined by. |
+| `DumpSchemas` | See its rustdoc. |
+| `EnvConfigs` | See its rustdoc. |
+| `PgType` | One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`. |
+| `SchemaCache` | See its rustdoc. |
+| `TaskFuture` | See its rustdoc. |
+| `adapter_collation` | See its rustdoc. |
+| `charset_with` | See its rustdoc. |
+| `check_coded_columns` | Rails `serialize :attr` over a column the database already types as JSON or an array raises `ColumnNotSerializableError` when the class is used. |
+| `check_schema_file` | See its rustdoc. |
+| `clear_data_source_cache` | See its rustdoc. |
+| `client_min_messages` | Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`. |
+| `collation_with` | See its rustdoc. |
+| `compat_level` | See its rustdoc. |
+| `create_current` | See its rustdoc. |
+| `current_schema` | Rails `current_schema` (PostgreSQL): the first schema of the search path that exists. |
+| `database_tasks` | See its rustdoc. |
+| `database_version` | Rails `connection.database_version`: the server's version as one number. |
+| `default_sequence_name` | Rails `default_sequence_name(table, pk)` (PostgreSQL): the serial sequence of the column, as `schema.sequence`; `table_pk_seq` when the table is not there. |
+| `delete_version` | See its rustdoc. |
+| `delimiter` | `pg_type.typdelim`: the separator between an array's elements (`,`, `;` for `box`). |
+| `drop_current` | See its rustdoc. |
+| `drop_db` | See its rustdoc. |
+| `drop_with` | See its rustdoc. |
+| `fetch_cast_type` | See its rustdoc. |
+| `for_env` | See its rustdoc. |
+| `ignored_table` | See its rustdoc. |
+| `no_default` | See its rustdoc. |
+| `normalize_migration_number` | See its rustdoc. |
+| `order_all` | See its rustdoc. |
+| `pg_type` | Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range read from the catalog. |
+| `purge_all` | See its rustdoc. |
+| `purge_current` | See its rustdoc. |
+| `purge_with` | See its rustdoc. |
+| `rails_sql_type` | Rails `column.sql_type`: the declared type without the array suffix (`character varying(255)` for a `varchar(255)[]`; array says it is one). |
+| `rails_type` | Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`, `:interval`, `:oid`, `:binary`, ..); a type the map does not know is |
+| `range_schema_literal` | See its rustdoc. |
+| `schema_exists` | Rails `schema_exists?(name)` (PostgreSQL; `false` elsewhere). |
+| `sequence_name` | Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a composite key (it has no single sequ |
+| `serial_sequence` | Rails `serial_sequence(table, column)` (PostgreSQL): `pg_get_serial_sequence`, as `schema.sequence`; `None` when the column owns no sequence. |
+| `serialize_integer_array` | Rails `type.serialize(array)` for an array of integers: `&#123;1,2}`; a value past the element type's limit is `Error::ValueOutOfRange` (Rails `ActiveModel::Ran |
+| `serialize_integer_range` | Rails `type.serialize(lo..hi)` for an integer range: `lo,hi` (`[lo,hi)` when `exclude_end`). |
+| `sqlite_cast_decimal` | Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)` column: the float read as a decimal at the |
+| `sqlite_lookup_limit` | Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other integer type reports no limit of its own. |
+| `sqlite_lookup_type` | Rails `connection.type_map.lookup(sql_type).type` for SQLite, whose declared types are looked up by string (PostgreSQL looks up by OID): `"varchar(255)"` is `"s |
+| `structure_load` | See its rustdoc. |
+| `truncate_current` | See its rustdoc. |
+| `type_to_sql` | Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. |
+| `version_check` | See its rustdoc. |
+| `version_exists` | See its rustdoc. |
+| `with_database_tasks` | See its rustdoc. |
+| `with_seeds` | See its rustdoc. |

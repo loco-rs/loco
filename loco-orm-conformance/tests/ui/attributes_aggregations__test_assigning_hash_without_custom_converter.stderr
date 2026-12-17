@@ -6,9 +6,9 @@ error[E0277]: the trait bound `loco_orm_conformance::ar::assoc::q3::Money: Conve
    |                               |
    |                               required by a bound introduced by this call
    |
-note: required by a bound in `loco_orm_conformance::ar::assoc::q3::CustomerChanges::<T>::compose_from`
+note: required by a bound in `loco_orm_conformance::ar::assoc::q3::CustomerChangeset::<T>::compose_from`
   --> crates/ar2/src/../../../src/ar/assoc/q3.rs
    |
    | #[model(table_name = "customers")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomerChanges::<T>::compose_from`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomerChangeset::<T>::compose_from`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

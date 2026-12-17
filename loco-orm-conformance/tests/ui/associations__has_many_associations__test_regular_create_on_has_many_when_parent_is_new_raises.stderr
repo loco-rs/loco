@@ -1,20 +1,14 @@
-error[E0599]: the method `assoc` exists for struct `NewFirm<()>`, but its trait bounds were not satisfied
+error[E0599]: the method `assoc` exists for struct `loco_orm::Build<Firm>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_many_associations__test_regular_create_on_has_many_when_parent_is_new_raises.rs:27:17
    |
- 6 | #[model(table_name = "firms")]
-   | ------------------------------ method `assoc` not found for this struct because it doesn't satisfy `NewFirm<()>: Keyed` or `NewFirm<()>: Record`
-...
-27 |     Firm::new().assoc(Firm::clients).create(Client::new().name("Whoever"), db).await
-   |                 ^^^^^ method cannot be called on `NewFirm<()>` due to unsatisfied trait bounds
+27 |     Firm::new().assoc(Firm::clients).create(Client::new().set(Client::name, "Whoever"), db).await
+   |                 ^^^^^ method cannot be called on `loco_orm::Build<Firm>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Firm>: Keyed` or `loco_orm::Build<Firm>: Record`
    |
    = note: the following trait bounds were not satisfied:
-           `NewFirm<()>: Keyed`
-           which is required by `NewFirm<()>: Record`
-note: the trait `Keyed` must be implemented
-  --> $WORKSPACE/loco-orm/src/model.rs
-   |
-   | pub trait Keyed: Ordered {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following trait defines an item `assoc`, perhaps you need to implement it:
-           candidate #1: `Record`
+           `loco_orm::Build<Firm>: Keyed`
+           which is required by `loco_orm::Build<Firm>: Record`

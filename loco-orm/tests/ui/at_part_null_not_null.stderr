@@ -6,7 +6,7 @@ error[E0271]: type mismatch resolving `<Col<Post, title, 0, 2> as Column>::Null 
   |             |
   |             required by a bound introduced by this call
   |
-note: required by a bound in `loco_orm::Part::<M>::null`
+note: required by a bound in `Part::<M>::null`
  --> src/query/compose.rs
   |
   |     pub fn null<C>(_column: C) -> Self

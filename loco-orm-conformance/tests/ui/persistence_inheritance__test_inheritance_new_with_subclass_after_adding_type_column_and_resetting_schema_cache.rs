@@ -12,6 +12,6 @@ pub struct Firm {
 }
 
 fn main() {
-    let _ = Firm::new().old_type("Firm");
+    let _ = Firm::new().set(Firm::old_type, "Firm");
 }
 // probe-expects: E0599

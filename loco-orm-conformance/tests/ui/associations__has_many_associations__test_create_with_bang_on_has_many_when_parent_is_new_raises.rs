@@ -24,7 +24,7 @@ pub struct Project {
 }
 
 async fn create(db: &Db) -> Result<Client> {
-    Firm::new().assoc(Firm::clients).create(Client::new().name("Whoever"), db).await
+    Firm::new().assoc(Firm::clients).create(Client::new().set(Client::name, "Whoever"), db).await
 }
 
 fn main() {}

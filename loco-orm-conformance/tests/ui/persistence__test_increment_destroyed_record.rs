@@ -12,7 +12,7 @@ pub struct Topic {
 
 async fn bump(topic: Topic, db: &Db) -> Result<Topic> {
     topic.destroy(db).await?;
-    topic.change().replies_count(Topic::replies_count + 1).update(db).await
+    topic.change().set(Topic::replies_count, Topic::replies_count + 1).update(db).await
 }
 
 fn main() {}

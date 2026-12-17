@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, loco_orm::expr::Plain>` is not satisfied
- --> tests/ui/validations__numericality_validation__test_aliased_attribute.rs:8:49
+error[E0277]: column `loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>` is `Decimal` and NOT NULL; it cannot take `&str`
+ --> tests/ui/validations__numericality_validation__test_aliased_attribute.rs:8:40
   |
-8 |     let _ = BalancedNumeric::new().bank_balance("abcd");
-  |                                    ------------ ^^^^^^ unsatisfied trait bound
+8 |     let _ = BalancedNumeric::new().set(BalancedNumeric::bank_balance, "abcd");
+  |                                    --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a `Decimal` value
   |                                    |
   |                                    required by a bound introduced by this call
   |
@@ -23,12 +23,14 @@ help: the trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNume
   | |_- in this macro invocation
   = help: for that trait implementation, expected `String`, found `Decimal`
   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, loco_orm::expr::Plain>`
-note: required by a bound in `NewBalancedNumeric::<__State>::bank_balance`
- --> crates/core/src/../../../src/ar.rs
+  = note: required for `&str` to implement `loco_orm::write::build::BuildValue<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, loco_orm::types::Nullable, loco_orm::expr::Plain>`
+  = note: required for `loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>` to implement `loco_orm::write::build::SetKey<loco_orm_conformance::ar::BalancedNumeric, &str, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::write::build::Build::<M>::set`
+ --> $WORKSPACE/loco-orm/src/write/build.rs
   |
-  | #[model(table_name = "numeric_data")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewBalancedNumeric::<__State>::bank_balance`
-...
-  |     pub bank_balance: Option<Decimal>,
-  |         ------------ required by a bound in this associated function
-  = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

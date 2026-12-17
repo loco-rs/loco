@@ -5,5 +5,5 @@
 use loco_orm_conformance::ar::*;
 
 fn main() {
-    let _ = BalancedNumeric::new().bank_balance("abcd");
+    let _ = BalancedNumeric::new().set(BalancedNumeric::bank_balance, "abcd");
 }

@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn update(first: Topic, db: &Db) -> Result<Topic> {
-    Topic::find(first, db).await?.change().content("1 updated").update(db).await
+    Topic::find(first, db).await?.change().set(Topic::content, "1 updated").update(db).await
 }
 
 fn main() {}

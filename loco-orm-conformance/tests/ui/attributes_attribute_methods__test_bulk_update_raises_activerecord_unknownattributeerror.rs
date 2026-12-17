@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 fn build() {
-    let _ = Topic::new().hello("world");
+    let _ = Topic::new().set(Topic::hello, "world");
 }
 
 fn main() {}

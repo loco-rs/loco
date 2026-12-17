@@ -16,7 +16,7 @@ pub struct Project {
 }
 
 async fn create(db: &Db) -> Result<Project> {
-    Developer::new().name("Aredridel").assoc(Developer::projects).create(Project::new(), db).await
+    Developer::new().set(Developer::name, "Aredridel").assoc(Developer::projects).create(Project::new(), db).await
 }
 
 fn main() {}

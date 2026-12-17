@@ -26,7 +26,7 @@ pub struct Post {
 }
 
 async fn create(db: &Db) -> Result<Person> {
-    Post::new().assoc(Post::people).create(Person::new().first_name("mew"), db).await
+    Post::new().assoc(Post::people).create(Person::new().set(Person::first_name, "mew"), db).await
 }
 
 fn main() {}

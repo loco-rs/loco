@@ -11,7 +11,7 @@ pub struct Book {
 }
 
 async fn insert(db: &Db) -> Result<()> {
-    Book::insert_all([Book::new().unknown_attribute("Test")], db).await?;
+    Book::insert_all([Book::new().set(Book::unknown_attribute, "Test")], db).await?;
     Ok(())
 }
 

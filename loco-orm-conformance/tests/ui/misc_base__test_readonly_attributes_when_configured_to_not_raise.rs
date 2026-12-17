@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 async fn write(tx: &Transaction<'_>, post: ReadonlyTitlePost) {
     let _ = post
         .change()
-        .title("changed via assignment")
+        .set(ReadonlyTitlePost::title, "changed via assignment")
         .update(tx)
         .await;
 }

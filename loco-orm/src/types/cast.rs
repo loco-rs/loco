@@ -551,12 +551,6 @@ impl<T> Casted<T> {
     pub const fn value(&self) -> &Option<T> {
         &self.value
     }
-
-    /// The cast value, consumed.
-    #[must_use]
-    pub fn into_value(self) -> Option<T> {
-        self.value
-    }
 }
 
 /// `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is exact, a float is first

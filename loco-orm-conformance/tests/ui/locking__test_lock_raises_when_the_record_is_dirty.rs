@@ -11,7 +11,7 @@ pub struct Person {
 }
 
 async fn f(person: Person, tx: &Transaction<'_>) {
-    let dirty = person.change().first_name("fooman");
+    let dirty = person.change().set(Person::first_name, "fooman");
     let _: Result<(), Error> = tx
         .with_lock(&dirty, TxOptions::default(), async |_sp, _row| Ok(()))
         .await;

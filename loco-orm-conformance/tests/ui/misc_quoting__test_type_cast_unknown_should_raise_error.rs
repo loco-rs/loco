@@ -12,7 +12,7 @@ pub struct Topic {
 struct Unknown;
 
 async fn write(db: &Db) -> Result<Topic> {
-    Topic::new().title(Unknown).create(db).await
+    Topic::new().set(Topic::title, Unknown).create(db).await
 }
 
 fn main() {}

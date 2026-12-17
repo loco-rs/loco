@@ -11,7 +11,7 @@ pub struct Topic {
 
 async fn write(topic: Topic, db: &Db) -> Result<Topic> {
     let one_hour = std::time::Duration::from_secs(3600);
-    topic.change().title(one_hour).update(db).await
+    topic.change().set(Topic::title, one_hour).update(db).await
 }
 
 fn main() {}

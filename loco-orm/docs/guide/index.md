@@ -431,3 +431,12 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 588 | [Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)](associations-loading.md#588-raw-sql-text-in-order-joins-and-from-xc-d2216-d2218-d2220-d2221) | associations-loading |
 | 589 | [`unprepared_statement`: one scope without prepared statements (XB, D2146)](connections-and-schema.md#589-unprepared_statement-one-scope-without-prepared-statements-xb-d2146) | connections-and-schema |
 | 590 | [A held connection verifies itself before a statement it cannot retry (XB, D2151)](connections-and-schema.md#590-a-held-connection-verifies-itself-before-a-statement-it-cannot-retry-xb-d2151) | connections-and-schema |
+| 591 | [Reference: the remaining public names (D3817)](models-and-types.md#591-reference-the-remaining-public-names-d3817) | models-and-types |
+| 592 | [Reference: the remaining public names (D3817)](encryption.md#592-reference-the-remaining-public-names-d3817) | encryption |
+| 593 | [Reference: the remaining public names (D3817)](connections-and-schema.md#593-reference-the-remaining-public-names-d3817) | connections-and-schema |
+| 594 | [Reference: the remaining public names (D3817)](callbacks-and-validations.md#594-reference-the-remaining-public-names-d3817) | callbacks-and-validations |
+| 595 | [Reference: the remaining public names (D3817)](querying.md#595-reference-the-remaining-public-names-d3817) | querying |
+| 596 | [Reference: the remaining public names (D3817)](fixtures.md#596-reference-the-remaining-public-names-d3817) | fixtures |
+| 597 | [Reference: the remaining public names (D3817)](associations-loading.md#597-reference-the-remaining-public-names-d3817) | associations-loading |
+| 598 | [Reference: the remaining public names (D3817)](migrations.md#598-reference-the-remaining-public-names-d3817) | migrations |
+| 599 | [Reference: the remaining public names (D3817)](writes.md#599-reference-the-remaining-public-names-d3817) | writes |

@@ -14,7 +14,7 @@ pub struct PostgresqlRange {
 async fn bad(db: &Db) -> Result<u64> {
     PostgresqlRange::query()
         .change()
-        .int8_range("-1,2]'; DROP TABLE postgresql_ranges; --".."a")
+        .set(PostgresqlRange::int8_range, "-1,2]'; DROP TABLE postgresql_ranges; --".."a")
         .update_all(db)
         .await
 }

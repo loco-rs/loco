@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::t4::{Book, Subscriber};
 
 fn probe(book: &Book) {
-    let _ = book.assoc(Book::subscribers).upsert_all([Subscriber::new().nick("Jimmy")]);
+    let _ = book.assoc(Book::subscribers).upsert_all([Subscriber::new().set(Subscriber::nick, "Jimmy")]);
 }
 
 fn main() {}
