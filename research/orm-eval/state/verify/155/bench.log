@@ -59,3 +59,13 @@
    Compiling mio v1.2.6
    Compiling socket2 v0.6.7
    Compiling tokio-macros v2.7.2
+   Compiling uuid v1.29.3
+   Compiling sha1_smol v1.0.1
+   Compiling base64 v0.22.1
+   Compiling futures-task v0.3.34
+   Compiling time-core v0.1.9
+   Compiling bytes v1.12.2
+   Compiling tinyvec v1.13.3
+   Compiling num-conv v0.2.2
+   Compiling allocator-api2 v0.2.22
+   Compiling unicode-normalization v0.1.26
