@@ -1,13 +1,13 @@
-error[E0277]: the trait bound `&str: loco_orm::expr::Assign<postgresql_range::int4_range, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm::col::Col<PostgresqlRange, __names::int4_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
   --> tests/ui/adapters__postgresql__range__test_empty_string_range_values.rs:14:39
    |
 14 |     PostgresqlRange::new().int4_range("").create(db).await
-   |                            ---------- ^^ the trait `loco_orm::expr::Value<postgresql_range::int4_range, loco_orm::pg::PgRange<i32>>` is not implemented for `&str`
+   |                            ---------- ^^ unsatisfied trait bound
    |                            |
    |                            required by a bound introduced by this call
    |
-help: the trait `Value<postgresql_range::int4_range, loco_orm::pg::PgRange<i32>>` is not implemented for `&str`
-      but trait `Value<postgresql_range::int4_range, std::string::String>` is implemented for it
+help: the trait `Value<loco_orm::col::Col<PostgresqlRange, __names::int4_range, 0, 1>, PgRange<i32>>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<PostgresqlRange, __names::int4_range, 0, 1>, std::string::String>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -21,13 +21,13 @@ help: the trait `Value<postgresql_range::int4_range, loco_orm::pg::PgRange<i32>>
    | |     serde_json::Value => [serde_json::Value];
    | | }
    | |_- in this macro invocation
-   = help: for that trait implementation, expected `std::string::String`, found `loco_orm::pg::PgRange<i32>`
-   = note: required for `&str` to implement `loco_orm::expr::Assign<postgresql_range::int4_range, loco_orm::expr::Plain>`
-note: required by a bound in `NewPostgresqlRange::<State>::int4_range`
+   = help: for that trait implementation, expected `std::string::String`, found `PgRange<i32>`
+   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<PostgresqlRange, __names::int4_range, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `NewPostgresqlRange::<__State>::int4_range`
   --> tests/ui/adapters__postgresql__range__test_empty_string_range_values.rs:7:1
    |
- 7 | #[model(table = "postgresql_ranges")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewPostgresqlRange::<State>::int4_range`
+ 7 | #[model(table_name = "postgresql_ranges")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewPostgresqlRange::<__State>::int4_range`
 ...
 10 |     pub int4_range: Option<PgRange<i32>>,
    |         ---------- required by a bound in this associated function

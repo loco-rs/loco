@@ -8,16 +8,16 @@ error[E0277]: relation `author::author_favorites` is not loaded; add `.includes(
 help: the following other types implement trait `__has_author_favorites<I>`
   --> tests/ui/associations__eager__test_eager_with_has_many_through_a_belongs_to_association.rs:12:1
    |
-12 | #[model(table = "authors")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12 | #[model(table_name = "authors")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `(Include<author::author_favorites, N>, T)`
    | `(loco_orm::load::JoinedNested<Include<author::author_favorites, N>>, T)`
 note: required by a bound in `LoadedAuthor::<L>::author_favorites`
   --> tests/ui/associations__eager__test_eager_with_has_many_through_a_belongs_to_association.rs:12:1
    |
-12 | #[model(table = "authors")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedAuthor::<L>::author_favorites`
+12 | #[model(table_name = "authors")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedAuthor::<L>::author_favorites`
 13 | #[has_many(posts: Post)]
 14 | #[has_many(author_favorites: AuthorFavorite)]
    |            ---------------- required by a bound in this associated function

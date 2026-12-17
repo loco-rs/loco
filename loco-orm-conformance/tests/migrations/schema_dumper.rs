@@ -1294,10 +1294,8 @@ async fn column_definition_lines(cx: &Cx) -> Vec<Vec<String>> {
             open = true;
         } else if open && line.trim() == "});" {
             open = false;
-        } else if open {
-            if let Some(set) = sets.last_mut() {
-                set.push(line.to_owned());
-            }
+        } else if open && let Some(set) = sets.last_mut() {
+            set.push(line.to_owned());
         }
     }
     sets

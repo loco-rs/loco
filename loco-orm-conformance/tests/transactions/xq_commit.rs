@@ -49,7 +49,7 @@ async fn transaction_with_shallow_return(db: &Db) -> Result<()> {
             Ok(())
         })
         .await?;
-        return Ok(());
+        Ok(())
     })
     .await
 }

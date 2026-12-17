@@ -240,7 +240,7 @@ async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_
 }
 
 /// A time and a symbol YAML load into a column that holds any document.
-async fn loads_time_and_symbol(tx: &(impl loco_orm::Primary + loco_orm::Executor)) -> bool {
+async fn loads_time_and_symbol(tx: &impl loco_orm::Primary) -> bool {
     use loco_orm_conformance::ar::assoc::xq::YamlTopic;
     set_content(tx, TIME_YAML).await;
     let time = YamlTopic::find(1, tx).await.is_ok();

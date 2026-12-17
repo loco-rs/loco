@@ -301,16 +301,16 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
         .await
         .unwrap();
     {
-        let (r, sql, control) = capture_counted(Graph::of(&ship).save(&tx)).await;
+        let (r, _sql, _control) = capture_counted(Graph::of(&ship).save(&tx)).await;
         r.unwrap();
-        let (r, sql, control) = capture_counted(
+        let (r, _sql, _control) = capture_counted(
             Graph::of(&ship)
                 .belongs_to(XfCycShip::pirate, Graph::of(&pirate))
                 .save(&tx),
         )
         .await;
         r.unwrap();
-        let (r, sql, control) = capture_counted(Graph::of(&pirate).save(&tx)).await;
+        let (r, _sql, _control) = capture_counted(Graph::of(&pirate).save(&tx)).await;
         r.unwrap();
     }
     // `@ship.pirate = @pirate; assert_no_queries { @ship.save! }`

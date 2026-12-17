@@ -171,7 +171,7 @@ async fn adapters__postgresql__interval__test_interval_type_cast_string_and_nume
     if rails_skipped() {
         return;
     }
-    let m = with_table().await;
+    let _m = with_table().await;
     let max = PgInterval::parse_iso8601("P1YT2M");
     let min = PgInterval::parse_iso8601("PT10H");
     let legacy = PgInterval::parse_iso8601("P1DT1H");

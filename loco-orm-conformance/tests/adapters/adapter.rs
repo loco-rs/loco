@@ -171,7 +171,7 @@ async fn adapter__test_create_record_with_pk_as_zero() {
 #[tokio::test]
 async fn adapter__test_table_alias() {
     let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     check(
         "L230",
         &loco_orm::raw::quoting::table_alias_for("posts", 10),
@@ -307,10 +307,7 @@ async fn adapter__test_foreign_key_violations_on_delete_are_translated_to_specif
 }
 
 /// The two `select_all_insert_update_delete` rows: insert, update, select, delete, select with one bound id.
-async fn insert_update_select_delete(
-    db: &(impl loco_orm::Primary + loco_orm::Executor),
-    keys: [&str; 5],
-) {
+async fn insert_update_select_delete(db: &impl loco_orm::Primary, keys: [&str; 5]) {
     let p = |sql: &str| loco_orm::raw::portable_sql(sql, db.dialect());
     let id = raw::insert(&p("INSERT INTO events(id) VALUES (?)"))
         .bind(1_i64)
@@ -410,8 +407,8 @@ async fn retry_flags(db: &loco_orm::Db, f: impl std::future::Future<Output = ()>
         }
     });
     f.await;
-    let flags = seen.lock().unwrap().clone();
-    flags
+
+    seen.lock().unwrap().clone()
 }
 
 /// A SQL function that is not an aggregate (`ABS`) is not retryable.

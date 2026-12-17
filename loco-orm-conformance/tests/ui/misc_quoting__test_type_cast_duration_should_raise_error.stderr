@@ -1,10 +1,10 @@
-error[E0277]: column `topic::title` is `std::string::String`; it cannot be compared with `Duration`
+error[E0277]: column `loco_orm::col::Col<Topic, __names::title, 0, 1>` is `std::string::String`; it cannot be compared with `Duration`
   --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:14:5
    |
 14 |     topic.change().title(one_hour).update(db).await
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `std::string::String` or an expression of that type
    |
-   = help: the trait `loco_orm::expr::Operand<topic::title, std::string::String>` is not implemented for `Duration`
+   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Topic, __names::title, 0, 1>, std::string::String>` is not implemented for `Duration`
    = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
    = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
              `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`

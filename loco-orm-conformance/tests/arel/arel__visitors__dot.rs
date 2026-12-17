@@ -23,7 +23,7 @@ fn has(dot: &str, class: &str) -> bool {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // Sum, Exists, Max, Min, Avg: the five functions, in the trace's order.
     let dots = [
         (avg(User::id.raw()).to_dot(), "Arel::Nodes::Avg"),
@@ -39,14 +39,14 @@ async fn arel__visitors__dot__test_klass_name_gsub() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_named_function() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = loco_orm::sql::function("omg", [loco_orm::sql::raw_expr::<i64>("*")]).to_dot();
     check_passes("L35", has(&dot, "Arel::Nodes::NamedFunction"));
 }
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_2() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // Not, Group, On, Grouping, Offset, Ordering, UnqualifiedColumn, ValuesList, Limit.
     let dots = [
         ((!User::name.eq("a")).to_dot(), "Arel::Nodes::Not"),
@@ -75,7 +75,7 @@ async fn arel__visitors__dot__test_klass_name_gsub_2() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_3() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // Assignment, Between, DoesNotMatch, Equality, GreaterThan, GreaterThanOrEqual, In, LessThan,
     // LessThanOrEqual, Matches, NotEqual, NotIn, TableAlias, As, JoinSource, Casted.
     let dots = [
@@ -118,7 +118,7 @@ async fn arel__visitors__dot__test_klass_name_gsub_3() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_4() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let and = (User::name.eq("a") & User::name.eq("b")).to_dot();
     check_passes("L91", has(&and, "Arel::Nodes::And"));
     let or = (User::name.eq("a") | User::name.eq("b")).to_dot();
@@ -127,7 +127,7 @@ async fn arel__visitors__dot__test_klass_name_gsub_4() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_bindparam() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     check_match(
         "L98",
         &val(1_i64).to_dot(),
@@ -137,7 +137,7 @@ async fn arel__visitors__dot__test_arel_nodes_bindparam() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_activemodel_attribute() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     check_match(
         "L104",
         &User::query().limit(1).to_dot(),
@@ -147,7 +147,7 @@ async fn arel__visitors__dot__test_activemodel_attribute() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_currentrow() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let q = User::query()
         .select(count_of(User::id).over(Window::new().frame(Frame::rows_from(Bound::CurrentRow))));
     check_match("L110", &q.to_dot(), &label("Arel::Nodes::CurrentRow"));
@@ -155,7 +155,7 @@ async fn arel__visitors__dot__test_arel_nodes_currentrow() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_distinct() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     check_match(
         "L116",
         &User::query().distinct().to_dot(),
@@ -165,7 +165,7 @@ async fn arel__visitors__dot__test_arel_nodes_distinct() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_case_and_friends() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = case_of(User::name)
         .when("foo", 1_i64)
         .otherwise(0_i64)
@@ -181,7 +181,7 @@ async fn arel__visitors__dot__test_arel_nodes_case_and_friends() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_infixoperation() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = val(1_i64).bit_and(val(2_i64)).to_dot();
     check_match("L141", &dot, &label("Arel::Nodes::InfixOperation"));
     check_match("L14#0", &dot, &edge("operator"));
@@ -191,7 +191,7 @@ async fn arel__visitors__dot__test_arel_nodes_infixoperation() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_regexp() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::name.regexp("foo%").to_dot();
     check_match("L153", &dot, &label("Arel::Nodes::Regexp"));
     check_match("L14#0", &dot, &edge("left"));
@@ -201,7 +201,7 @@ async fn arel__visitors__dot__test_arel_nodes_regexp() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_notregexp() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::name.not_regexp("foo%").to_dot();
     check_match("L165", &dot, &label("Arel::Nodes::NotRegexp"));
     check_match("L14#0", &dot, &edge("left"));
@@ -211,7 +211,7 @@ async fn arel__visitors__dot__test_arel_nodes_notregexp() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_unaryoperation() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = val(1_i64).bit_not().to_dot();
     check_match("L176", &dot, &label("Arel::Nodes::UnaryOperation"));
     check_match("L14#0", &dot, &edge("operator"));
@@ -220,7 +220,7 @@ async fn arel__visitors__dot__test_arel_nodes_unaryoperation() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_with() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let top = Query::<UsersTop>::cte(User::filter(User::karma.gt(100)).select(User::id));
     let dot = User::query()
         .with_cte(&top)
@@ -235,7 +235,7 @@ async fn arel__visitors__dot__test_arel_nodes_with() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_selectcore() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::query().to_dot();
     check_match("L197", &dot, &label("Arel::Nodes::SelectCore"));
     for (i, name) in [
@@ -258,7 +258,7 @@ async fn arel__visitors__dot__test_arel_nodes_selectcore() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_selectstatement() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::query().to_dot();
     check_match("L214", &dot, &label("Arel::Nodes::SelectStatement"));
     for (i, name) in ["cores", "limit", "orders", "offset", "lock", "with"]
@@ -271,7 +271,7 @@ async fn arel__visitors__dot__test_arel_nodes_selectstatement() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_insertstatement() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::query().insert_dot();
     check_match("L228", &dot, &label("Arel::Nodes::InsertStatement"));
     for (i, name) in ["relation", "columns", "values", "select"]
@@ -284,7 +284,7 @@ async fn arel__visitors__dot__test_arel_nodes_insertstatement() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_updatestatement() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::query().update_all_dot();
     check_match("L240", &dot, &label("Arel::Nodes::UpdateStatement"));
     for (i, name) in [
@@ -299,7 +299,7 @@ async fn arel__visitors__dot__test_arel_nodes_updatestatement() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_arel_nodes_deletestatement() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let dot = User::query().delete_all_dot();
     check_match("L255", &dot, &label("Arel::Nodes::DeleteStatement"));
     for (i, name) in ["relation", "wheres", "orders", "limit", "offset", "key"]

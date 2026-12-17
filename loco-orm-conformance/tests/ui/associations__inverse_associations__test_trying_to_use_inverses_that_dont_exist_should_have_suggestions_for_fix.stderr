@@ -4,8 +4,8 @@ error[E0425]: cannot find type `humn` in module `super::face`
  8 | #[has_one(face: Face, foreign_key = human_id, inverse_of = humn)]
    |                                                            ^^^^
 ...
-13 | #[model(table = "faces")]
-   | ------------------------- similarly named struct `human` defined here
+13 | #[model(table_name = "faces")]
+   | ------------------------------ similarly named struct `human` defined here
    |
 help: a struct with a similar name exists
    |

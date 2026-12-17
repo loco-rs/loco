@@ -242,8 +242,8 @@ fn events(cx: &Cx, shard: ShardKey) -> Vec<loco_orm::ConnectEvent> {
     let _registry = Registry::new()
         .on_connect(move |event| sink.lock().unwrap().push(event.clone()))
         .connect(Base("ConnectionTestModel"), shard, db);
-    let out = seen.lock().unwrap().clone();
-    out
+
+    seen.lock().unwrap().clone()
 }
 
 #[tokio::test]

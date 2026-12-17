@@ -15,14 +15,14 @@ error[E0277]: the trait bound `&str: loco_orm::Column` is not satisfied
   |                                                      required by a bound introduced by this call
   |
   = help: the following other types implement trait `loco_orm::Column`:
-            ___
             abbreviation
             atoms_in_universe
-            auto_id
-            bar_id
-            belongs_key
             big_bank_balance
-            bigint_default
+            cancel_save_from_callback
+            current_user
+            decimal_number
+            decimal_number_with_default
+            loco_orm_conformance::ar::assoc::bm_d::user::auth_token
           and $N others
 note: required by a bound in `loco_orm::Alias::as_`
  --> $WORKSPACE/loco-orm/src/expr.rs

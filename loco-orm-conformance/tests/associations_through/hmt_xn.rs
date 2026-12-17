@@ -511,7 +511,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .first(&tx)
         .await
         .unwrap();
-    check("L1518", &found.as_ref().map(|a| &**a));
+    check("L1518", &found.as_deref());
 }
 
 // ---- `Book has_many :subscribers, through: :subscriptions` over a subscriber keyed by `nick` (the test's anonymous classes) ----

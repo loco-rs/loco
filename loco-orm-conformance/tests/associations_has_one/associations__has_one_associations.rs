@@ -1024,6 +1024,11 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
         .all(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async { firms.iter().for_each(|f| drop(f.account())) }).await;
+    let (_, sql) = capture(async {
+        firms.iter().for_each(|f| {
+            let _ = f.account();
+        })
+    })
+    .await;
     check_held("L66", &["assert_no_queries"], sql.statements.is_empty());
 }

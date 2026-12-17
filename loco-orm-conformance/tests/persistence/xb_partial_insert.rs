@@ -91,9 +91,9 @@ async fn persistence__test_update_columns_changing_id() {
         .update_columns(&tx)
         .await
         .unwrap();
-    check("L1411", &*moved.id.get());
+    check("L1411", moved.id.get());
     let reloaded = moved.reload(&tx).await.unwrap();
-    check("L1413", &*reloaded.id.get());
+    check("L1413", reloaded.id.get());
 }
 
 // ---- dirty state of a record that failed to save ---------------------------------------------

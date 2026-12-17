@@ -5,11 +5,10 @@ error[E0061]: this method takes 1 argument but 2 arguments were supplied
    |                    ^^^^^^ ---------- unexpected argument #1 of type `Option<()>`
    |
 note: method defined here
-  --> tests/ui/persistence__test_update_parameters.rs:7:1
+  --> $WORKSPACE/loco-orm/src/write/changeset.rs
    |
- 7 | #[model(table = "topics")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
+   |        ^^^^^^
 help: remove the extra argument
    |
 14 -     topic.change().update(None::<()>, db).await

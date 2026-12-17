@@ -3,9 +3,3 @@ error: You tried to define an enum named "column" on the model "Book", but this 
   |
 7 | #[db_enum(int, on(Book::column))]
   |                         ^^^^^^
-
-error[E0425]: cannot find type `Kind` in this scope
-  --> tests/ui/attributes_enum__test_reserved_enum_names.rs:16:24
-   |
-16 |     pub column: Option<Kind>,
-   |                        ^^^^ not found in this scope

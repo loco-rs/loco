@@ -82,7 +82,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
     let conn = db.acquire().await.unwrap();
     proxy.stop();
     conn.disconnect().await;
-    let error = conn.reconnect().await.map(|()| ());
+    let error = conn.reconnect().await;
     check_err("L65", &error);
     // `assert_equal "actual bad connection error", error.message`: the error's message is the driver's own.
     check_held(
@@ -153,7 +153,7 @@ async fn version_rows(keys: [&str; 3]) {
     proxy.stop();
     conn.disconnect().await;
     // A reconnect that cannot reach a server to ask is `ConnectionNotEstablished`, not a version of 0.
-    let failed = conn.reconnect().await.map(|()| ());
+    let failed = conn.reconnect().await;
     check_err(keys[0], &failed);
     check_held(
         keys[1],

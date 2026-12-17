@@ -12,8 +12,8 @@ help: the trait `Model` is not implemented for `AccountInvalid`
 help: the trait `Model` is implemented for `User`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `loco_orm::Relation::Target`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -24,8 +24,8 @@ note: required by a bound in `loco_orm::Relation::Target`
 error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Model` is not implemented for `AccountInvalid`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
@@ -35,8 +35,8 @@ help: the trait `Model` is not implemented for `AccountInvalid`
 help: the trait `Model` is implemented for `User`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `loco_orm::load::LoadSet`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -47,8 +47,8 @@ note: required by a bound in `loco_orm::load::LoadSet`
 error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Model` is not implemented for `AccountInvalid`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
@@ -58,8 +58,8 @@ help: the trait `Model` is not implemented for `AccountInvalid`
 help: the trait `Model` is implemented for `User`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `AccountInvalid` doesn't implement `Debug`
@@ -71,8 +71,8 @@ error[E0277]: `AccountInvalid` doesn't implement `Debug`
 note: required by a bound in `__has_account_invalid::Item`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__has_account_invalid::Item`
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__has_account_invalid::Item`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider annotating `AccountInvalid` with `#[derive(Debug)]`
    |
@@ -89,8 +89,8 @@ error[E0277]: the trait bound `AccountInvalid: Clone` is not satisfied
 note: required by a bound in `__has_account_invalid::Item`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__has_account_invalid::Item`
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__has_account_invalid::Item`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider annotating `AccountInvalid` with `#[derive(Clone)]`
    |
@@ -101,8 +101,8 @@ help: consider annotating `AccountInvalid` with `#[derive(Clone)]`
 error[E0277]: the trait bound `AccountInvalid: Clone` is not satisfied
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `AccountInvalid`
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `AccountInvalid`
    |
 note: required by a bound in `loco_orm::load::Cardinality::Wrap`
   --> $WORKSPACE/loco-orm/src/load.rs
@@ -119,8 +119,8 @@ help: consider annotating `AccountInvalid` with `#[derive(Clone)]`
 error[E0277]: `AccountInvalid` doesn't implement `Debug`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `AccountInvalid`
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `AccountInvalid`
    |
 note: required by a bound in `loco_orm::load::Cardinality::Wrap`
   --> $WORKSPACE/loco-orm/src/load.rs
@@ -148,8 +148,8 @@ help: the trait `Model` is not implemented for `AccountInvalid`
 help: the trait `Model` is implemented for `User`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
    |
- 6 | #[model(table = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no associated function or constant named `user_id` found for struct `AccountInvalid` in the current scope

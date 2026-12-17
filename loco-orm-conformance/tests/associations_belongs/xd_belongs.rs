@@ -274,10 +274,7 @@ async fn associations__belongs_to_associations__test_with_select() {
         .await
         .unwrap()
         .unwrap();
-    check(
-        "L599",
-        &loaded.author_with_select().map(|a| attribute_count(a)),
-    );
+    check("L599", &loaded.author_with_select().map(attribute_count));
 }
 
 #[tokio::test]
@@ -300,10 +297,7 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
         .await
         .unwrap()
         .unwrap();
-    check(
-        "L604",
-        &loaded.firm_with_select().map(|f| attribute_count(f)),
-    );
+    check("L604", &loaded.firm_with_select().map(attribute_count));
 }
 
 #[tokio::test]

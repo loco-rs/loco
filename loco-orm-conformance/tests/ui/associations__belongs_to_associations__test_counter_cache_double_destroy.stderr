@@ -3,17 +3,17 @@ error[E0382]: use of moved value: `client`
    |
 26 | async fn twice(client: Client, db: &Db) -> Result<()> {
    |                ------ move occurs because `client` has type `Client`, which does not implement the `Copy` trait
-27 |     client.delete(db).await?;
-   |            ---------- `client` moved due to this method call
-28 |     client.delete(db).await
+27 |     client.destroy(db).await?;
+   |            ----------- `client` moved due to this method call
+28 |     client.destroy(db).await
    |     ^^^^^^ value used here after move
    |
-note: `delete` takes ownership of the receiver `self`, which moves `client`
+note: `destroy` takes ownership of the receiver `self`, which moves `client`
   --> $WORKSPACE/loco-orm/src/model.rs
    |
-   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
-   |                  ^^^^
+   |     fn destroy<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+   |                   ^^^^
 help: you can `clone` the value and consume it, but this might not be your desired behavior
    |
-27 |     client.clone().delete(db).await?;
+27 |     client.clone().destroy(db).await?;
    |           ++++++++

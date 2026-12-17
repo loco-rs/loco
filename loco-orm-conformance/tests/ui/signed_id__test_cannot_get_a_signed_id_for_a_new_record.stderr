@@ -1,8 +1,8 @@
 error[E0599]: the method `signed_id` exists for struct `NewAccount<()>`, but its trait bounds were not satisfied
   --> tests/ui/signed_id__test_cannot_get_a_signed_id_for_a_new_record.rs:24:28
    |
-11 | #[model(table = "accounts")]
-   | ---------------------------- method `signed_id` not found for this struct because it doesn't satisfy `NewAccount<()>: Keyed` or `NewAccount<()>: SignedId`
+11 | #[model(table_name = "accounts")]
+   | --------------------------------- method `signed_id` not found for this struct because it doesn't satisfy `NewAccount<()>: Keyed` or `NewAccount<()>: SignedId`
 ...
 24 |     let _ = Account::new().signed_id(db);
    |                            ^^^^^^^^^ method cannot be called on `NewAccount<()>` due to unsatisfied trait bounds
