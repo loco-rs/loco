@@ -119,8 +119,8 @@ impl From<Comment> for CommentResponse {
 
 async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
     let item = Comment::new()
-        .content(params.content)
-        .post_id(Id::new(params.post_id))
+        .set(Comment::content, params.content)
+        .set(Comment::post_id, Id::new(params.post_id))
         .create(&ctx.db)
         .await?;
 
@@ -223,8 +223,8 @@ Now enqueue it from `create` in `src/controllers/posts.rs`, right after the post
 #[debug_handler]
 async fn create(State(ctx): State<AppContext>, Json(params): Json<CreatePost>) -> Result<Response> {
     let item = Post::new()
-        .title(params.title)
-        .content(params.content)
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
         .create(&ctx.db)
         .await?;
 
