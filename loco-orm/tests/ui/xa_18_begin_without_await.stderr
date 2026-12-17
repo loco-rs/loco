@@ -6,9 +6,9 @@ error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::
   |             |
   |             required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = help: the trait `Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
   = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
-  = help: the following other types implement trait `loco_orm::Executor`:
+  = help: the following other types implement trait `Executor`:
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
@@ -30,9 +30,9 @@ error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::
 7 |     let _ = Post::find(1, &tx).await;
   |             ^^^^^^^^^^^^^^^^^^ not an executor
   |
-  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = help: the trait `Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
   = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
-  = help: the following other types implement trait `loco_orm::Executor`:
+  = help: the following other types implement trait `Executor`:
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
@@ -54,9 +54,9 @@ error[E0277]: `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::
 7 |     let _ = Post::find(1, &tx).await;
   |                                ^^^^^ not an executor
   |
-  = help: the trait `loco_orm::Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
+  = help: the trait `Executor` is not implemented for `impl Future<Output = Result<loco_orm::Transaction<'_>, loco_orm::Error>>`
   = note: pass the database (`&db`), a transaction (`&tx`) or a connection; if this is `db.begin()` or `db.transaction(..)`, it is a future: add `.await` first (`let tx = db.begin().await?;`)
-  = help: the following other types implement trait `loco_orm::Executor`:
+  = help: the following other types implement trait `Executor`:
             Cached<'_, E>
             Connection
             NoTouch<'_, E>

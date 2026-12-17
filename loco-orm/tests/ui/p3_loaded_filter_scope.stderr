@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Comment, _>` is not implemented for `Po
   |
   | pub struct Post {
   | ^^^^^^^^^^^^^^^
-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
  --> src/expr.rs
   |
   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  |               |
-  |               unsatisfied requirement introduced here: `Post: loco_orm::scope::Within<Comment, _>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = note: required for `Cond<Post>` to implement `loco_orm::expr::IntoCond<Comment, _>`
 note: required by a bound in `loco_orm::RelationOps::filter`
  --> src/load.rs

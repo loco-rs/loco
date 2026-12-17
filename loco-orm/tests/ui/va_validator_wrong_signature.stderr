@@ -1,10 +1,10 @@
 error[E0631]: type mismatch in function arguments
-  --> tests/ui/va_validator_wrong_signature.rs:4:40
+  --> tests/ui/va_validator_wrong_signature.rs:4:45
    |
- 4 | #[model(table = "va_notes", validate = check)]
-   | ---------------------------------------^^^^^--
-   | |                                      |
-   | |                                      expected due to this
+ 4 | #[model(table_name = "va_notes", validate = check)]
+   | --------------------------------------------^^^^^--
+   | |                                           |
+   | |                                           expected due to this
    | required by a bound introduced by this call
 ...
 10 | fn check(_: &String) {}
