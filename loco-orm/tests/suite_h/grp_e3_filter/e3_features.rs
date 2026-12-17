@@ -112,8 +112,8 @@ const POSTGRES_DDL: [&str; 12] = [
 /// statement; a plain `belongs_to` leaves the owner alone.
 async fn guide_dependent_page(db: &Db) -> Result<()> {
     let make = |name: &'static str| async move {
-        let owner = Owner::new().name(name).create(db).await?;
-        let part = Part::new().owner_id(owner.id).create(db).await?;
+        let owner = Owner::new().set(Owner::name, name).create(db).await?;
+        let part = Part::new().set(Part::owner_id, owner.id).create(db).await?;
         Ok::<_, Error>((owner, part))
     };
     let (_, plain) = make("plain").await?;
@@ -139,9 +139,18 @@ async fn guide_dependent_page(db: &Db) -> Result<()> {
 /// `belongs_to :category, primary_key: :name`: the link compares `categories.name`, a preload,
 /// a join, `where(category: record)`, the writers and the counter cache all follow it.
 async fn guide_primary_key_page(db: &Db) -> Result<()> {
-    let books = Category::new().name("books").create(db).await?;
-    let music = Category::new().name("music").create(db).await?;
-    let item = Item::new().category_name("books").create(db).await?;
+    let books = Category::new()
+        .set(Category::name, "books")
+        .create(db)
+        .await?;
+    let music = Category::new()
+        .set(Category::name, "music")
+        .create(db)
+        .await?;
+    let item = Item::new()
+        .set(Item::category_name, "books")
+        .create(db)
+        .await?;
     assert_eq!(Category::find(books.id, db).await?.items_count, 1);
 
     let found = Item::query()
@@ -187,7 +196,7 @@ fn stamp(text: &str) -> NaiveDateTime {
 /// A `has_one(touch)` touches the owned row at the end of the save (Rails `touch_later`), so a
 /// child the same graph save inserts is touched too: `INSERT` owner, `INSERT` child, `UPDATE` child.
 async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()> {
-    let saved = loco_orm::Graph::create(Club::new().name("oaks"))
+    let saved = loco_orm::Graph::create(Club::new().set(Club::name, "oaks"))
         .has_one(Club::member, Member::new())
         .save(db)
         .await?;
@@ -208,18 +217,26 @@ async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()
 async fn guide_touch_page(db: &Db) -> Result<()> {
     let old = "2000-01-01 00:00:00";
     let clubs = [
-        Club::new().name("a").create(db).await?,
-        Club::new().name("b").create(db).await?,
+        Club::new().set(Club::name, "a").create(db).await?,
+        Club::new().set(Club::name, "b").create(db).await?,
     ];
     for club in &clubs {
-        Member::new().club_id(*club.id.get()).create(db).await?;
+        Member::new()
+            .set(Member::club_id, *club.id.get())
+            .create(db)
+            .await?;
     }
     raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'"))
         .run(db)
         .await?;
     let now = stamp("2026-01-01T00:00:00");
 
-    clubs[0].clone().change().name("renamed").update(db).await?;
+    clubs[0]
+        .clone()
+        .change()
+        .set(Club::name, "renamed")
+        .update(db)
+        .await?;
     let after: Vec<_> = Member::query()
         .order(Member::id)
         .all(db)
@@ -243,21 +260,24 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
     assert_eq!(after, vec![Some(stamp("2000-01-01T00:00:00")), Some(now)]);
 
     // The item links by name `"2"`; the category whose *id* is 2 is the wrong row.
-    let by_id = Category::new().name("by-id").create(db).await?;
+    let by_id = Category::new()
+        .set(Category::name, "by-id")
+        .create(db)
+        .await?;
     let by_id_two = if *by_id.id.get() == 2 {
         by_id
     } else {
         Category::find(Id::new(2), db).await?
     };
-    let named = Category::new().name("2").create(db).await?;
+    let named = Category::new().set(Category::name, "2").create(db).await?;
     raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
         .run(db)
         .await?;
-    let item = Item::new().category_name("2").create(db).await?;
+    let item = Item::new().set(Item::category_name, "2").create(db).await?;
     raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
         .run(db)
         .await?;
-    item.change().label("x").update(db).await?;
+    item.change().set(Item::label, "x").update(db).await?;
     let stamps: Vec<_> = Category::query()
         .filter(Category::id.in_list([by_id_two.id, named.id]))
         .order(Category::id)

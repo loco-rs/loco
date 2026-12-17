@@ -118,7 +118,12 @@ async fn pg_timestamp_test_save_infinity_and_beyond() -> Result<()> {
         ("pos", Infinitable::Infinity, Infinitable::Infinity),
         ("neg", Infinitable::NegInfinity, Infinitable::NegInfinity),
     ] {
-        let s = Stamp::new().name(name).at(at).tz(tz).create(&db).await?;
+        let s = Stamp::new()
+            .set(Stamp::name, name)
+            .set(Stamp::at, at)
+            .set(Stamp::tz, tz)
+            .create(&db)
+            .await?;
         assert_eq!(s.at, Some(at), "{name} returned by create");
         let found = Stamp::find(s.id, &db).await?;
         assert_eq!(found.at, Some(at), "{name} naive");
@@ -136,9 +141,9 @@ async fn pg_timestamp_test_save_infinity_and_beyond() -> Result<()> {
 async fn bc_round_trip(url: &str, name: &str, y: i32, m: u32, d: u32) -> Result<()> {
     let db = stamps(url).await?;
     let s = Stamp::new()
-        .name(name)
-        .at(Infinitable::Finite(naive(y, m, d)))
-        .tz(Infinitable::Finite(utc(y, m, d)))
+        .set(Stamp::name, name)
+        .set(Stamp::at, Infinitable::Finite(naive(y, m, d)))
+        .set(Stamp::tz, Infinitable::Finite(utc(y, m, d)))
         .create(&db)
         .await?;
     let found = Stamp::query()
@@ -290,12 +295,12 @@ macro_rules! on_both {
 #[tokio::test]
 async fn adapter_test_table_alias() -> Result<()> {
     async fn check(db: Db) -> Result<()> {
-        let boss = Staff::new().name("Ada").create(&db).await?;
-        let manager = Staff::new().name("Grace").create(&db).await?;
+        let boss = Staff::new().set(Staff::name, "Ada").create(&db).await?;
+        let manager = Staff::new().set(Staff::name, "Grace").create(&db).await?;
         Staff::new()
-            .name("Linus")
-            .manager_id(manager.id)
-            .boss_id(boss.id)
+            .set(Staff::name, "Linus")
+            .set(Staff::manager_id, manager.id)
+            .set(Staff::boss_id, boss.id)
             .create(&db)
             .await?;
         let q = || {
@@ -324,25 +329,25 @@ async fn adapter_test_table_alias() -> Result<()> {
 }
 
 async fn select_methods(db: &Db, assoc: bool) -> Result<()> {
-    let author = Author::new().name("john").create(db).await?;
+    let author = Author::new().set(Author::name, "john").create(db).await?;
     Post::new()
-        .author_id(author.id)
-        .title("foo")
-        .body("bar")
+        .set(Post::author_id, author.id)
+        .set(Post::title, "foo")
+        .set(Post::body, "bar")
         .create(db)
         .await?;
     // A post of another author and another title must not leak in.
-    let other = Author::new().name("jane").create(db).await?;
+    let other = Author::new().set(Author::name, "jane").create(db).await?;
     Post::new()
-        .author_id(other.id)
-        .title("foo")
-        .body("x")
+        .set(Post::author_id, other.id)
+        .set(Post::title, "foo")
+        .set(Post::body, "x")
         .create(db)
         .await?;
     Post::new()
-        .author_id(author.id)
-        .title("nope")
-        .body("x")
+        .set(Post::author_id, author.id)
+        .set(Post::title, "nope")
+        .set(Post::body, "x")
         .create(db)
         .await?;
     let query = || {

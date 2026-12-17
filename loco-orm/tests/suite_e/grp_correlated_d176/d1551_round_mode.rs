@@ -24,7 +24,7 @@ const VALUES: [&str; 14] = [
 async fn check(db: &Db) -> Result<()> {
     for v in VALUES {
         Amt::new()
-            .v(v.parse::<Decimal>().unwrap())
+            .set(Amt::v, v.parse::<Decimal>().unwrap())
             .create(db)
             .await?;
     }

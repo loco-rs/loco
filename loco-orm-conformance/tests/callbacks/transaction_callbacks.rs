@@ -78,7 +78,11 @@ async fn transaction_callbacks__test_dont_call_any_callbacks_after_transaction_c
     let first = first(cx.db()).await;
     take_events();
     // `def @first.valid?(*) = false`: a halted write.
-    let saved = first.change().content("abort").update(cx.db()).await;
+    let saved = first
+        .change()
+        .set(TopicWithCallbacks::content, "abort")
+        .update(cx.db())
+        .await;
     check("L129", &saved.is_ok());
     check("L130", &plain(&take_events()));
 }
@@ -90,7 +94,11 @@ async fn transaction_callbacks__test_dont_call_any_callbacks_after_explicit_tran
     let first = first(cx.db()).await;
     take_events();
     let tx = cx.db().begin().await.unwrap();
-    let saved = first.change().content("abort").update(&tx).await;
+    let saved = first
+        .change()
+        .set(TopicWithCallbacks::content, "abort")
+        .update(&tx)
+        .await;
     tx.commit().await.unwrap();
     check("L142", &saved.is_ok());
     check("L144", &plain(&take_events()));
@@ -106,7 +114,11 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_update_based_on_p
     take_events();
     // `@first.abort_before_update = true; @first.transaction { @first.save }`.
     let tx = cx.db().begin().await.unwrap();
-    let _halted = first.change().content("abort").update(&tx).await;
+    let _halted = first
+        .change()
+        .set(TopicWithCallbacks::content, "abort")
+        .update(&tx)
+        .await;
     tx.commit().await.unwrap();
     check("L154", &on_ops(&take_events()));
 }
@@ -132,7 +144,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transa
     let cx = Cx::isolated(FIXTURES).await;
     take_events();
     let record = TopicWithCallbacks::new()
-        .title("New topic")
+        .set(TopicWithCallbacks::title, "New topic")
         .create(cx.db())
         .await
         .unwrap();
@@ -147,7 +159,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transa
     check("L172", &saves(&take_events()));
     record
         .change()
-        .title("Another topic")
+        .set(TopicWithCallbacks::title, "Another topic")
         .update(cx.db())
         .await
         .unwrap();
@@ -183,7 +195,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_after_tran
     let cx = Cx::isolated(FIXTURES).await;
     take_events();
     TopicWithCallbacks::new()
-        .title("New topic")
+        .set(TopicWithCallbacks::title, "New topic")
         .create(cx.db())
         .await
         .unwrap();
@@ -216,13 +228,13 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
     let cx = Cx::isolated(FIXTURES).await;
     take_events();
     let person = PersonWithCallbacks::new()
-        .first_name("first name")
+        .set(PersonWithCallbacks::first_name, "first name")
         .create(cx.db())
         .await
         .unwrap();
     let person = person
         .change()
-        .first_name("another name")
+        .set(PersonWithCallbacks::first_name, "another name")
         .update(cx.db())
         .await
         .unwrap();
@@ -237,7 +249,12 @@ async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
     let topic = TopicOnMultipleActions::new().create(cx.db()).await.unwrap();
     let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
     check("L617", &names(take_events()));
-    let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
+    let topic = topic
+        .change()
+        .set(TopicOnMultipleActions::approved, true)
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L622", &names(take_events()));
     topic.destroy(cx.db()).await.unwrap();
     check("L626", &names(take_events()));
@@ -297,7 +314,7 @@ async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
     // `topic_clone.save` finds the row gone: the update matches nothing.
     let _gone = clone
         .change()
-        .author_name("Test Author")
+        .set(TopicOnDestroyOrUpdate::author_name, "Test Author")
         .update(cx.db())
         .await;
     check(
@@ -316,7 +333,12 @@ async fn transaction_callbacks__test_callback_on_action_with_condition() {
         .await
         .unwrap();
     check("L886", &names(take_events()));
-    let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
+    let topic = topic
+        .change()
+        .set(TopicOnActionAndCondition::approved, true)
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L891", &names(take_events()));
     topic.destroy(cx.db()).await.unwrap();
     check("L895", &names(take_events()));
@@ -339,11 +361,21 @@ macro_rules! callback_order {
             let topic = $model::new().create(db).await.unwrap();
             check($lines[0], &take_order());
 
-            let topic = topic.change().approved(true).update(db).await.unwrap();
+            let topic = topic
+                .change()
+                .set($model::approved, true)
+                .update(db)
+                .await
+                .unwrap();
             check($lines[1], &take_order());
 
             db.transaction::<_, _, loco_orm::Error>(async |tx| {
-                topic.clone().change().approved(false).update(tx).await?;
+                topic
+                    .clone()
+                    .change()
+                    .set($model::approved, false)
+                    .update(tx)
+                    .await?;
                 tx.set_rollback_only();
                 Ok(())
             })
@@ -395,7 +427,7 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
     OWNER_COMMITTED.store(false, Ordering::SeqCst);
     pet.change()
-        .name("Fluffy the Third")
+        .set(TouchingPet::name, "Fluffy the Third")
         .update(db)
         .await
         .unwrap();
@@ -482,7 +514,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_tr
     take_events();
     rolled_back(&cx, async |tx| {
         TopicWithCallbacks::new()
-            .title("New topic")
+            .set(TopicWithCallbacks::title, "New topic")
             .create(tx)
             .await
             .map(|_| ())
@@ -577,13 +609,13 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
         topic
             .clone()
             .change()
-            .author_name("Test Author")
+            .set(D2Destroy::author_name, "Test Author")
             .update(tx)
             .await?;
         clone
             .clone()
             .change()
-            .author_name("Test Author Clone")
+            .set(D2Destroy::author_name, "Test Author Clone")
             .update(tx)
             .await?;
         clone.clone().destroy(tx).await?;
@@ -602,7 +634,7 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     let pending = |record: D2Destroy, name: &str| {
         record
             .change()
-            .author_name(name)
+            .set(D2Destroy::author_name, name)
             .attribute_change(D2Destroy::author_name)
     };
     check("L836", &pending(topic.unwrap(), "Test Author"));
@@ -639,7 +671,11 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let _ = take_valid_outcomes();
-    let first = BeValidTopic::new().title("foo").create(db).await.unwrap();
+    let first = BeValidTopic::new()
+        .set(BeValidTopic::title, "foo")
+        .create(db)
+        .await
+        .unwrap();
     // The hook ran, its update failed validation, and the committed row keeps its title.
     let outcomes = take_valid_outcomes();
     let stored = BeValidTopic::find(first.id, db).await;
@@ -681,9 +717,16 @@ async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let topic = TopicWithTitleHistory::new().title("A").create(tx).await?;
+            let topic = TopicWithTitleHistory::new()
+                .set(TopicWithTitleHistory::title, "A")
+                .create(tx)
+                .await?;
             let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
-            again.change().title("B").update(tx).await?;
+            again
+                .change()
+                .set(TopicWithTitleHistory::title, "B")
+                .update(tx)
+                .await?;
             Ok(())
         })
         .await
@@ -696,7 +739,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -707,13 +750,13 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("two")
+                .set(TopicWithTitleHistory::title, "two")
                 .update(tx)
                 .await?;
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("three")
+                .set(TopicWithTitleHistory::title, "three")
                 .update(tx)
                 .await?;
             Ok(())
@@ -728,7 +771,7 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -739,7 +782,7 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("two")
+                .set(TopicWithTitleHistory::title, "two")
                 .update(tx)
                 .await?;
             TopicWithTitleHistory::find(id, tx)
@@ -758,7 +801,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -770,7 +813,12 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
                 .destroy(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
-            topic.change().title("two").update(tx).await.ok();
+            topic
+                .change()
+                .set(TopicWithTitleHistory::title, "two")
+                .update(tx)
+                .await
+                .ok();
             Ok(())
         })
         .await
@@ -792,9 +840,16 @@ async fn transaction_callbacks__test_created_callback_called_on_first_to_save_in
     let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let topic = TopicWithTitleHistory::new().title("A").create(tx).await?;
+            let topic = TopicWithTitleHistory::new()
+                .set(TopicWithTitleHistory::title, "A")
+                .create(tx)
+                .await?;
             let again = TopicWithTitleHistory::find(*topic.id.get(), tx).await?;
-            again.change().title("B").update(tx).await?;
+            again
+                .change()
+                .set(TopicWithTitleHistory::title, "B")
+                .update(tx)
+                .await?;
             Ok(())
         })
         .await
@@ -809,7 +864,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_in
     cx.db()
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -820,13 +875,13 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_in
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("two")
+                .set(TopicWithTitleHistory::title, "two")
                 .update(tx)
                 .await?;
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("three")
+                .set(TopicWithTitleHistory::title, "three")
                 .update(tx)
                 .await?;
             Ok(())
@@ -843,7 +898,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_wh
     cx.db()
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -854,7 +909,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_wh
             TopicWithTitleHistory::find(id, tx)
                 .await?
                 .change()
-                .title("two")
+                .set(TopicWithTitleHistory::title, "two")
                 .update(tx)
                 .await?;
             TopicWithTitleHistory::find(id, tx)
@@ -875,7 +930,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_i
     cx.db()
         .set_run_commit_callbacks_on_first_saved_instances_in_transaction(true);
     let topic = TopicWithTitleHistory::new()
-        .title("one")
+        .set(TopicWithTitleHistory::title, "one")
         .create(cx.db())
         .await
         .unwrap();
@@ -887,7 +942,12 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_i
                 .destroy(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
-            topic.change().title("two").update(tx).await.ok();
+            topic
+                .change()
+                .set(TopicWithTitleHistory::title, "two")
+                .update(tx)
+                .await
+                .ok();
             Ok(())
         })
         .await
@@ -913,7 +973,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_after_tran
     let cx = Cx::isolated(FIXTURES).await;
     drop(tx::take_events());
     let topic = TxTopic::new()
-        .title("New topic")
+        .set(TxTopic::title, "New topic")
         .create(cx.db())
         .await
         .unwrap();
@@ -1101,8 +1161,17 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
 async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky() {
     let cx = Cx::isolated(FIXTURES).await;
     drop(tx::take_events());
-    let reply = TxReply::new().content("foo").create(cx.db()).await.unwrap();
-    let reply = reply.change().content("bar").update(cx.db()).await.unwrap();
+    let reply = TxReply::new()
+        .set(TxReply::content, "foo")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let reply = reply
+        .change()
+        .set(TxReply::content, "bar")
+        .update(cx.db())
+        .await
+        .unwrap();
     let reply = reply.change().update(cx.db()).await.unwrap();
     drop(reply);
     let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
@@ -1127,8 +1196,8 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
         .db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             EaFcChild::new()
-                .id(Id::new(1))
-                .parent_id(99)
+                .set(EaFcChild::id, Id::new(1))
+                .set(EaFcChild::parent_id, 99)
                 .create(tx)
                 .await?;
             Ok(())

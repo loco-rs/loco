@@ -144,7 +144,10 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
     let cx = points().await;
     let db = cx.db();
     PgPoint::new()
-        .x(Point::cast(&json!([10, 25.2])).unwrap().unwrap())
+        .set(
+            PgPoint::x,
+            Point::cast(&json!([10, 25.2])).unwrap().unwrap(),
+        )
         .create(db)
         .await
         .unwrap();
@@ -154,7 +157,11 @@ async fn adapters__postgresql__geometric__test_roundtrip() {
         &["assert_equal"],
         record.x == Some(Point::new(10.0, 25.2)),
     );
-    let saved = record.change().x(Point::new(1.1, 2.2)).update(db).await;
+    let saved = record
+        .change()
+        .set(PgPoint::x, Point::new(1.1, 2.2))
+        .update(db)
+        .await;
     check_held("L70", &["assert"], saved.is_ok());
     let again = PgPoint::find(saved.unwrap().id, db).await.unwrap();
     check_held(
@@ -172,7 +179,7 @@ async fn adapters__postgresql__geometric__test_mutation() {
     let cx = points().await;
     let db = cx.db();
     let p = PgPoint::new()
-        .x(Point::new(10.0, 20.0))
+        .set(PgPoint::x, Point::new(10.0, 20.0))
         .create(db)
         .await
         .unwrap();
@@ -181,7 +188,7 @@ async fn adapters__postgresql__geometric__test_mutation() {
         y: 25.0,
         ..p.x.unwrap_or_default()
     };
-    let p = p.change().x(moved).update(db).await.unwrap();
+    let p = p.change().set(PgPoint::x, moved).update(db).await.unwrap();
     let p = PgPoint::find(p.id, db).await.unwrap();
     check_held(
         "L81",
@@ -252,7 +259,7 @@ async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
         Point::new(3.0, 4.0),
     ];
     let p = PgPoint::new()
-        .array_of_points(expected.clone())
+        .set(PgPoint::array_of_points, expected.clone())
         .create(db)
         .await
         .unwrap();
@@ -333,7 +340,10 @@ async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
     let cx = points().await;
     let db = cx.db();
     PgPoint::new()
-        .legacy_x(Point::cast(&json!([10, 25.2])).unwrap().unwrap())
+        .set(
+            PgPoint::legacy_x,
+            Point::cast(&json!([10, 25.2])).unwrap().unwrap(),
+        )
         .create(db)
         .await
         .unwrap();
@@ -341,7 +351,10 @@ async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
     check("L151", &pair(record.legacy_x));
     let saved = record
         .change()
-        .legacy_x(Point::cast(&json!([1.1, 2.2])).unwrap().unwrap())
+        .set(
+            PgPoint::legacy_x,
+            Point::cast(&json!([1.1, 2.2])).unwrap().unwrap(),
+        )
         .update(db)
         .await;
     check_held("L155", &["assert"], saved.is_ok());
@@ -357,7 +370,7 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
     let cx = points().await;
     let db = cx.db();
     let p = PgPoint::new()
-        .legacy_x(Point::new(10.0, 20.0))
+        .set(PgPoint::legacy_x, Point::new(10.0, 20.0))
         .create(db)
         .await
         .unwrap();
@@ -366,7 +379,12 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
         y: 25.0,
         ..p.legacy_x.unwrap_or_default()
     };
-    let p = p.change().legacy_x(moved).update(db).await.unwrap();
+    let p = p
+        .change()
+        .set(PgPoint::legacy_x, moved)
+        .update(db)
+        .await
+        .unwrap();
     let p = PgPoint::find(p.id, db).await.unwrap();
     check("L166", &pair(p.legacy_x));
     check_held(
@@ -410,11 +428,14 @@ async fn geometric_row(
 ) -> PgGeometric {
     let db = cx.db();
     let g = PgGeometric::new()
-        .a_line_segment(segment.parse::<LSeg>().unwrap())
-        .a_box(boxed.parse::<Box2D>().unwrap())
-        .a_path(path.parse::<Path>().unwrap())
-        .a_polygon(polygon.parse::<Polygon>().unwrap())
-        .a_circle(circle.parse::<Circle>().unwrap())
+        .set(
+            PgGeometric::a_line_segment,
+            segment.parse::<LSeg>().unwrap(),
+        )
+        .set(PgGeometric::a_box, boxed.parse::<Box2D>().unwrap())
+        .set(PgGeometric::a_path, path.parse::<Path>().unwrap())
+        .set(PgGeometric::a_polygon, polygon.parse::<Polygon>().unwrap())
+        .set(PgGeometric::a_circle, circle.parse::<Circle>().unwrap())
         .create(db)
         .await
         .unwrap();
@@ -483,7 +504,7 @@ async fn adapters__postgresql__geometric__test_geometric_function() {
         "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
     ] {
         PgGeometric::new()
-            .a_path(text.parse::<Path>().unwrap())
+            .set(PgGeometric::a_path, text.parse::<Path>().unwrap())
             .create(db)
             .await
             .unwrap();
@@ -556,7 +577,7 @@ async fn adapters__postgresql__geometric__test_geometric_line_type() {
     }
     let cx = lines().await;
     let g = PgLine::new()
-        .a_line("{2.0, 3, 5.5}".parse::<Line>().unwrap())
+        .set(PgLine::a_line, "{2.0, 3, 5.5}".parse::<Line>().unwrap())
         .create(cx.db())
         .await
         .unwrap();
@@ -571,7 +592,10 @@ async fn adapters__postgresql__geometric__test_alternative_format_line_type() {
     }
     let cx = lines().await;
     let g = PgLine::new()
-        .a_line("(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap())
+        .set(
+            PgLine::a_line,
+            "(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap(),
+        )
         .create(cx.db())
         .await
         .unwrap();

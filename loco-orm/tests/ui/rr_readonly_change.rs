@@ -9,7 +9,7 @@ pub struct Widget {
 
 async fn write(db: &Db) -> Result<()> {
     let row = Widget::query().readonly().first(db).await?.unwrap();
-    row.change().name("x").update(db).await?;
+    row.change().set(Widget::name, "x").update(db).await?;
     Ok(())
 }
 

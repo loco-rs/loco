@@ -297,7 +297,7 @@ async fn associations__deprecation__test_habtm_receives_the_user_facing_reflecti
     let Some(category) = category else {
         // No `categories` fixture rows: build one.
         let made = Category::new()
-            .name("c".to_owned())
+            .set(Category::name, "c".to_owned())
             .create(&tx)
             .await
             .unwrap();

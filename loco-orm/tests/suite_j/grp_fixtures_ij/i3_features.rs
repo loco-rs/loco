@@ -108,13 +108,15 @@ fn insert_sql(log: &Log) -> String {
 
 /// `Part.insert_all!` with and without `record_timestamps:`, and a model that does not record.
 async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
-    Part::insert_all([Part::new().code("a")]).run(db).await?;
+    Part::insert_all([Part::new().set(Part::code, "a")])
+        .run(db)
+        .await?;
     let sql = insert_sql(log);
     assert!(
         sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#),
         "{sql}"
     );
-    Part::insert_all([Part::new().code("b")])
+    Part::insert_all([Part::new().set(Part::code, "b")])
         .record_timestamps(false)
         .run(db)
         .await?;
@@ -123,12 +125,12 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
         !sql.contains("created_at") && !sql.contains("updated_at"),
         "{sql}"
     );
-    QuietPart::insert_all([QuietPart::new().code("c")])
+    QuietPart::insert_all([QuietPart::new().set(QuietPart::code, "c")])
         .run(db)
         .await?;
     let sql = insert_sql(log);
     assert!(!sql.contains("created_at"), "{sql}");
-    QuietPart::insert_all([QuietPart::new().code("d")])
+    QuietPart::insert_all([QuietPart::new().set(QuietPart::code, "d")])
         .record_timestamps(true)
         .run(db)
         .await?;
@@ -148,7 +150,7 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
         .filter(QuietPart::code.eq("c"))
         .sole(db)
         .await?;
-    quiet.change().code("c2").update(db).await?;
+    quiet.change().set(QuietPart::code, "c2").update(db).await?;
     let sql = std::mem::take(&mut *log.lock().unwrap());
     let update = sql
         .iter()
@@ -159,7 +161,7 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
     assert!(stamped("c2").await?.updated_at.is_none());
     // An upsert that does not record moves no `updated_at` either.
     let before = stamped("a").await?;
-    Part::upsert(Part::new().code("a").kind("x"))
+    Part::upsert(Part::new().set(Part::code, "a").set(Part::kind, "x"))
         .record_timestamps(false)
         .on_conflict(Part::code)
         .update_all_columns()
@@ -173,11 +175,14 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
 
 /// `on_duplicate: Arel.sql("rank = MAX(rank, 1)")` is `greatest`; `least` likewise.
 async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
-    Part::insert_all([Part::new().code("g").rank(5)])
+    Part::insert_all([Part::new().set(Part::code, "g").set(Part::rank, 5)])
         .run(db)
         .await?;
     log.lock().unwrap().clear();
-    let on_g = |rank, code| Part::upsert(Part::new().code(code).rank(rank)).on_conflict(Part::code);
+    let on_g = |rank, code| {
+        Part::upsert(Part::new().set(Part::code, code).set(Part::rank, rank))
+            .on_conflict(Part::code)
+    };
     on_g(1, "g")
         .set(Part::rank, greatest(Part::rank, 1))
         .run(db)
@@ -221,15 +226,17 @@ async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
 
 /// `owner.parts.insert_all!(rows)`, and `Part.create_with(kind: "X").insert_all!(rows)`.
 async fn guide_88(db: &Db, log: &Log) -> Result<()> {
-    let owner = Owner::new().name("Jimmy").create(db).await?;
-    let other = Owner::new().name("Bob").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "Jimmy").create(db).await?;
+    let other = Owner::new().set(Owner::name, "Bob").create(db).await?;
     log.lock().unwrap().clear();
     // The owner's key wins over the one the row names.
     owner
         .assoc(Owner::parts)
         .insert_all([
-            Part::new().code("o1").owner_id(other.id),
-            Part::new().code("o2"),
+            Part::new()
+                .set(Part::code, "o1")
+                .set(Part::owner_id, other.id),
+            Part::new().set(Part::code, "o2"),
         ])
         .run(db)
         .await?;
@@ -239,7 +246,7 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(other.related(Owner::parts).count(db).await?, 0);
     owner
         .assoc(Owner::parts)
-        .upsert_all([Part::new().code("o3")])
+        .upsert_all([Part::new().set(Part::code, "o3")])
         .on_conflict(Part::code)
         .update_all_columns()
         .run(db)
@@ -247,8 +254,11 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(owner.related(Owner::parts).count(db).await?, 3);
     log.lock().unwrap().clear();
     Part::query()
-        .create_with(Part::new().kind("X"))
-        .insert_all([Part::new().code("x1"), Part::new().code("x2").kind("Y")])
+        .create_with(Part::new().set(Part::kind, "X"))
+        .insert_all([
+            Part::new().set(Part::code, "x1"),
+            Part::new().set(Part::code, "x2").set(Part::kind, "Y"),
+        ])
         .run(db)
         .await?;
     let kinds = Part::query()
@@ -259,8 +269,8 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
         .await?;
     assert_eq!(kinds, vec![Some("X".to_owned()), Some("Y".to_owned())]);
     Part::query()
-        .create_with(Part::new().kind("Z"))
-        .upsert_all([Part::new().code("x3")])
+        .create_with(Part::new().set(Part::kind, "Z"))
+        .upsert_all([Part::new().set(Part::code, "x3")])
         .on_conflict(Part::code)
         .update_all_columns()
         .run(db)
@@ -281,7 +291,11 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
 async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
     let owners = Owner::query().count(db).await?;
     let deal = Graph::create(Deal::new())
-        .belongs_to_both(Deal::billing, Deal::shipping, Owner::new().name("Shared"))
+        .belongs_to_both(
+            Deal::billing,
+            Deal::shipping,
+            Owner::new().set(Owner::name, "Shared"),
+        )
         .save(db)
         .await?;
     assert_eq!(Owner::query().count(db).await? - owners, 1);
@@ -289,7 +303,7 @@ async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(deal.billing_id, deal.shipping_id);
     log.lock().unwrap().clear();
     let note = Graph::create(Note::new())
-        .belongs_to_morph(Note::subject, Owner::new().name("Subject"))
+        .belongs_to_morph(Note::subject, Owner::new().set(Owner::name, "Subject"))
         .save(db)
         .await?;
     assert_eq!(Owner::query().count(db).await? - owners, 2);

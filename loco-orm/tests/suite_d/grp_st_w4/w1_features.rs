@@ -147,14 +147,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
     seen.take();
 
     // has_many create: the child is stored with the owner's key.
     let rust = ann
         .assoc(Author::books)
-        .create(Book::new().title("Rust"), db)
+        .create(Book::new().set(Book::title, "Rust"), db)
         .await?;
     assert_eq!(rust.author_id, Some(ann.id));
     assert_eq!(
@@ -163,13 +163,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // build is a row with the key set; `create` stores it.
-    let built = ann.assoc(Author::books).build(Book::new().title("SQL"));
+    let built = ann
+        .assoc(Author::books)
+        .build(Book::new().set(Book::title, "SQL"));
     let sql_book = built.create(db).await?;
     assert_eq!(sql_book.author_id, Some(ann.id));
     assert_eq!(titles(&ann, db).await?, ["Rust", "SQL"]);
 
     // push re-parents a stored row.
-    let loose = Book::new().title("Loose").create(db).await?;
+    let loose = Book::new().set(Book::title, "Loose").create(db).await?;
     seen.take();
     let loose = ann.assoc(Author::books).push(&loose, db).await?;
     assert_eq!(loose.author_id, Some(ann.id));
@@ -187,8 +189,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(titles(&ann, db).await?, ["Rust"]);
 
     // replace and set_ids: exactly the given rows belong to the owner afterwards.
-    let go = Book::new().title("Go").create(db).await?;
-    let c = Book::new().title("C").create(db).await?;
+    let go = Book::new().set(Book::title, "Go").create(db).await?;
+    let c = Book::new().set(Book::title, "C").create(db).await?;
     ann.assoc(Author::books)
         .replace(&[go.clone(), c.clone()], db)
         .await?;
@@ -213,10 +215,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // dependent = delete: clear deletes.
     ann.assoc(Author::notes)
-        .create(Note::new().body("n1"), db)
+        .create(Note::new().set(Note::body, "n1"), db)
         .await?;
     ann.assoc(Author::notes)
-        .create(Note::new().body("n2"), db)
+        .create(Note::new().set(Note::body, "n2"), db)
         .await?;
     assert_eq!(ann.assoc(Author::notes).clear(db).await?, 2);
     assert_eq!(Note::query().count(db).await?, 0);
@@ -224,10 +226,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // has_one: set replaces; the previous one goes by `dependent = delete`.
     let first = ann
         .assoc(Author::profile)
-        .create(Profile::new().bio("first"), db)
+        .create(Profile::new().set(Profile::bio, "first"), db)
         .await?;
     assert_eq!(first.author_id, Some(ann.id));
-    let second = Profile::new().bio("second").create(db).await?;
+    let second = Profile::new()
+        .set(Profile::bio, "second")
+        .create(db)
+        .await?;
     seen.take();
     ann.assoc(Author::profile).set(&second, db).await?;
     assert_eq!(
@@ -250,7 +255,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(book.author_id, None);
     let (book, author) = book
         .assoc(Book::author)
-        .create(Author::new().name("Cy"), db)
+        .create(Author::new().set(Author::name, "Cy"), db)
         .await?;
     assert_eq!(book.author_id, Some(author.id));
 
@@ -258,7 +263,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
     let tag = book
         .assoc(Book::tags)
-        .create(Tag::new().name("lang"), db)
+        .create(Tag::new().set(Tag::name, "lang"), db)
         .await?;
     assert_eq!(
         plain(seen.take()),
@@ -267,7 +272,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "w1f_taggings" ("book_id", "tag_id") VALUES (?, ?)"#,
         ]
     );
-    let other = Tag::new().name("fast").create(db).await?;
+    let other = Tag::new().set(Tag::name, "fast").create(db).await?;
     book.assoc(Book::tags).push(&other, db).await?;
     assert_eq!(Tagging::query().count(db).await?, 2);
     // delete removes the join row only.
@@ -294,14 +299,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// The guide's example (`docs/guide/querying.md` §48).
 async fn guide_example(db: &Db) -> Result<()> {
-    let author = Author::new().name("Dee").create(db).await?;
+    let author = Author::new().set(Author::name, "Dee").create(db).await?;
     let book = author
         .assoc(Author::books)
-        .create(Book::new().title("Typed"), db)
+        .create(Book::new().set(Book::title, "Typed"), db)
         .await?;
     let tag = book
         .assoc(Book::tags)
-        .create(Tag::new().name("new"), db)
+        .create(Tag::new().set(Tag::name, "new"), db)
         .await?;
     assert_eq!(tag.name, "new");
     author.assoc(Author::books).clear(db).await?;

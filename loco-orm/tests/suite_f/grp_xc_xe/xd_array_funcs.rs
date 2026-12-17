@@ -60,9 +60,12 @@ async fn postgres_behaviour() -> Result<()> {
     ];
     for (l, t, s) in rows {
         Bag::new()
-            .label(l)
-            .tags(t.into_iter().map(str::to_owned).collect::<Vec<String>>())
-            .scores(s)
+            .set(Bag::label, l)
+            .set(
+                Bag::tags,
+                t.into_iter().map(str::to_owned).collect::<Vec<String>>(),
+            )
+            .set(Bag::scores, s)
             .create(&db)
             .await?;
     }
@@ -76,14 +79,14 @@ async fn postgres_behaviour() -> Result<()> {
     // The functions as the value of an update.
     Bag::filter(Bag::label.eq("a"))
         .change()
-        .tags(Bag::tags.array_append("z"))
-        .scores(Bag::scores.array_prepend(0))
+        .set(Bag::tags, Bag::tags.array_append("z"))
+        .set(Bag::scores, Bag::scores.array_prepend(0))
         .update_all(&db)
         .await?;
     Bag::filter(Bag::label.eq("b"))
         .change()
-        .tags(Bag::tags.array_remove("x"))
-        .scores(Bag::scores.array_cat(vec![7]))
+        .set(Bag::tags, Bag::tags.array_remove("x"))
+        .set(Bag::scores, Bag::scores.array_cat(vec![7]))
         .update_all(&db)
         .await?;
     let rows = Bag::query().order(Bag::id).all(&db).await?;

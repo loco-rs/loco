@@ -105,7 +105,12 @@ async fn every_statement_reaches_the_hook() {
         assert!(ran.iter().all(|s| s.failed.is_none()), "{ran:#?}");
 
         // A typed insert: its values are the binds, in placeholder order.
-        let a = Item::new().name("apple").qty(3).create(&db).await.unwrap();
+        let a = Item::new()
+            .set(Item::name, "apple")
+            .set(Item::qty, 3)
+            .create(&db)
+            .await
+            .unwrap();
         let [insert] = take(&log).try_into().unwrap();
         assert!(insert.sql.starts_with("INSERT INTO"), "{insert:?}");
         assert_eq!(
@@ -138,7 +143,7 @@ async fn every_statement_reaches_the_hook() {
         // A bulk write reports the rows it changed.
         let n = Item::filter(Item::id.eq(a.id))
             .change()
-            .qty(4)
+            .set(Item::qty, 4)
             .update_all(&db)
             .await
             .unwrap();
@@ -167,7 +172,11 @@ async fn every_statement_reaches_the_hook() {
         assert_eq!(raw_read.binds, [Value::I32(4)]);
 
         // A failed statement carries its error.
-        let dup = Item::new().name("apple").qty(1).create(&db).await;
+        let dup = Item::new()
+            .set(Item::name, "apple")
+            .set(Item::qty, 1)
+            .create(&db)
+            .await;
         let err = dup.expect_err("a duplicate name");
         assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
         let [failed] = take(&log).try_into().unwrap();
@@ -176,9 +185,17 @@ async fn every_statement_reaches_the_hook() {
 
         // A transaction block with a savepoint: control statements included, in order.
         db.transaction::<_, _, loco_orm::Error>(async |tx| {
-            Item::new().name("pear").qty(1).create(tx).await?;
+            Item::new()
+                .set(Item::name, "pear")
+                .set(Item::qty, 1)
+                .create(tx)
+                .await?;
             tx.transaction(async |sp| {
-                Item::new().name("plum").qty(1).create(sp).await?;
+                Item::new()
+                    .set(Item::name, "plum")
+                    .set(Item::qty, 1)
+                    .create(sp)
+                    .await?;
                 Err::<(), _>(Error::RolledBack)
             })
             .await
@@ -204,7 +221,12 @@ async fn every_statement_reaches_the_hook() {
         // A dropped guard reports the rollback the driver sends.
         {
             let tx = db.begin().await.unwrap();
-            Item::new().name("fig").qty(1).create(&tx).await.unwrap();
+            Item::new()
+                .set(Item::name, "fig")
+                .set(Item::qty, 1)
+                .create(&tx)
+                .await
+                .unwrap();
         }
         let seen = take(&log);
         let words: Vec<String> = seen.iter().map(first_word).collect();

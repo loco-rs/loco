@@ -36,7 +36,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let post = Post::new().title("a").create(db).await.unwrap();
+    let post = Post::new().set(Post::title, "a").create(db).await.unwrap();
     LOG.lock().unwrap().clear();
     post.touch(db).await.unwrap();
     assert_eq!(

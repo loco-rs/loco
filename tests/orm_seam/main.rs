@@ -115,8 +115,8 @@ impl From<Note> for NoteView {
 
 async fn create(State(ctx): State<AppContext>, Json(p): Json<NoteParams>) -> Result<Response> {
     let note = Note::new()
-        .slug(p.slug)
-        .title(p.title)
+        .set(Note::slug, p.slug)
+        .set(Note::title, p.title)
         .create(&ctx.db)
         .await?;
     Ok((StatusCode::CREATED, Json(NoteView::from(note))).into_response())
@@ -591,15 +591,20 @@ async fn ctx_clock_moves_orm_timestamps() {
         let (ctx, _server) = boot(&test_db).await;
 
         let note = Note::new()
-            .slug("clock")
-            .title("Clock")
+            .set(Note::slug, "clock")
+            .set(Note::title, "Clock")
             .create(&ctx.db)
             .await
             .unwrap();
         assert_eq!(note.created_at, note.updated_at);
 
         ctx.clock.travel(chrono::Duration::hours(1));
-        let note = note.change().title("Later").update(&ctx.db).await.unwrap();
+        let note = note
+            .change()
+            .set(Note::title, "Later")
+            .update(&ctx.db)
+            .await
+            .unwrap();
         // The clock ran on the wall until it travelled, so the gap is the hour plus the
         // few milliseconds between the two writes.
         let gap = note.updated_at - note.created_at;
@@ -633,8 +638,8 @@ async fn truncate_status_and_reset() {
         let (ctx, _server) = boot(&test_db).await;
         for slug in ["a1", "a2", "a3"] {
             Note::new()
-                .slug(slug)
-                .title("Title")
+                .set(Note::slug, slug)
+                .set(Note::title, "Title")
                 .create(&ctx.db)
                 .await
                 .unwrap();
@@ -644,8 +649,8 @@ async fn truncate_status_and_reset() {
 
         // `RunDbCommand::Truncate` goes through `Hooks::truncate`.
         Note::new()
-            .slug("b1")
-            .title("Title")
+            .set(Note::slug, "b1")
+            .set(Note::title, "Title")
             .create(&ctx.db)
             .await
             .unwrap();
@@ -695,8 +700,8 @@ async fn seed_with_keys() {
         assert_eq!(seven.slug, "seven");
         assert_eq!(seven.created_at.to_rfc3339(), "2023-11-12T12:34:56+00:00");
         let next = Note::new()
-            .slug("ten")
-            .title("Ten")
+            .set(Note::slug, "ten")
+            .set(Note::title, "Ten")
             .create(&ctx.db)
             .await
             .unwrap();
@@ -773,8 +778,8 @@ async fn converge_follows_the_config_switches() {
 
     // `dangerously_recreate` resets, `dangerously_truncate` empties the tables.
     Note::new()
-        .slug("keep")
-        .title("Keep")
+        .set(Note::slug, "keep")
+        .set(Note::title, "Keep")
         .create(&ctx.db)
         .await
         .unwrap();
@@ -784,8 +789,8 @@ async fn converge_follows_the_config_switches() {
     assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
 
     Note::new()
-        .slug("gone")
-        .title("Gone")
+        .set(Note::slug, "gone")
+        .set(Note::title, "Gone")
         .create(&ctx.db)
         .await
         .unwrap();
@@ -822,8 +827,8 @@ async fn an_orm_page_becomes_a_pager() {
         let (ctx, server) = boot(&test_db).await;
         for slug in ["p1", "p2", "p3"] {
             Note::new()
-                .slug(slug)
-                .title("Title")
+                .set(Note::slug, slug)
+                .set(Note::title, "Title")
                 .create(&ctx.db)
                 .await
                 .unwrap();
@@ -853,8 +858,8 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
     on_each_dialect(|test_db| async move {
         let (ctx, server) = boot(&test_db).await;
         SeamUser::new()
-            .pid("pid-1")
-            .api_key("key-1")
+            .set(SeamUser::pid, "pid-1")
+            .set(SeamUser::api_key, "key-1")
             .create(&ctx.db)
             .await
             .unwrap();

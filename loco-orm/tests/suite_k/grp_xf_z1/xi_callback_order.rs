@@ -100,13 +100,29 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ok = Owner::new().name("ok").qty(5).create(db).await?;
-    Kid::new().owner_id(ok.id).label("k1").create(db).await?;
-    Kid::new().owner_id(ok.id).label("k2").create(db).await?;
-    let locked = Owner::new().name("locked").qty(1).create(db).await?;
+    let ok = Owner::new()
+        .set(Owner::name, "ok")
+        .set(Owner::qty, 5)
+        .create(db)
+        .await?;
     Kid::new()
-        .owner_id(locked.id)
-        .label("k3")
+        .set(Kid::owner_id, ok.id)
+        .set(Kid::label, "k1")
+        .create(db)
+        .await?;
+    Kid::new()
+        .set(Kid::owner_id, ok.id)
+        .set(Kid::label, "k2")
+        .create(db)
+        .await?;
+    let locked = Owner::new()
+        .set(Owner::name, "locked")
+        .set(Owner::qty, 1)
+        .create(db)
+        .await?;
+    Kid::new()
+        .set(Kid::owner_id, locked.id)
+        .set(Kid::label, "k3")
         .create(db)
         .await?;
     take();
@@ -128,19 +144,26 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Kid::query().count(db).await?, 1);
 
     // `Draft::current` reads set-or-stored, `get` only what is set.
-    locked.change().name("renamed").update(db).await?;
+    locked
+        .change()
+        .set(Owner::name, "renamed")
+        .update(db)
+        .await?;
     assert_eq!(take(), ["owner.bs:current=1:set=None"]);
     Owner::find(locked.id, db)
         .await?
         .change()
-        .qty(9)
+        .set(Owner::qty, 9)
         .update(db)
         .await?;
     assert_eq!(take(), ["owner.bs:current=9:set=Some(9)"]);
 
     // `destroy_hooks_before_dependents`: the old order, hooks first.
-    let h = Hooked::new().name("h").create(db).await?;
-    HookedKid::new().hooked_id(h.id).create(db).await?;
+    let h = Hooked::new().set(Hooked::name, "h").create(db).await?;
+    HookedKid::new()
+        .set(HookedKid::hooked_id, h.id)
+        .create(db)
+        .await?;
     take();
     h.destroy(db).await?;
     assert_eq!(take(), ["hooked.bd", "hookedkid.bd"]);
@@ -151,7 +174,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .first_or_initialize_with(
             || {
                 *built.lock().unwrap() += 1;
-                Owner::new().name("x").qty(0)
+                Owner::new().set(Owner::name, "x").set(Owner::qty, 0)
             },
             db,
         )
@@ -162,7 +185,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .first_or_initialize_with(
             || {
                 *built.lock().unwrap() += 1;
-                Owner::new().name("absent").qty(0)
+                Owner::new().set(Owner::name, "absent").set(Owner::qty, 0)
             },
             db,
         )

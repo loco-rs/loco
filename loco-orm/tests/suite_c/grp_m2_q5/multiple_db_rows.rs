@@ -133,8 +133,18 @@ async fn multiple_db__test_transactions_across_databases() -> Result<()> {
         .transaction(async |ctx| -> Result<()> {
             d.entrants
                 .transaction(async |etx| -> Result<()> {
-                    c1 = c1.clone().change().name("Typo").update(ctx).await?;
-                    e1 = e1.clone().change().name("Typo").update(etx).await?;
+                    c1 = c1
+                        .clone()
+                        .change()
+                        .set(Course::name, "Typo")
+                        .update(ctx)
+                        .await?;
+                    e1 = e1
+                        .clone()
+                        .change()
+                        .set(Entrant::name, "Typo")
+                        .update(etx)
+                        .await?;
                     Err(Error::aborted::<Course>(Op::Update))
                 })
                 .await
@@ -207,8 +217,16 @@ async fn multiple_db__postgres_three_handles() -> Result<()> {
         .transaction(async |ctx| -> Result<()> {
             entrants
                 .transaction(async |etx| -> Result<()> {
-                    c1.clone().change().name("Typo").update(ctx).await?;
-                    e3.clone().change().name("Typo").update(etx).await?;
+                    c1.clone()
+                        .change()
+                        .set(Course::name, "Typo")
+                        .update(ctx)
+                        .await?;
+                    e3.clone()
+                        .change()
+                        .set(Entrant::name, "Typo")
+                        .update(etx)
+                        .await?;
                     Err(Error::aborted::<Course>(Op::Update))
                 })
                 .await

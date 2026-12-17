@@ -43,26 +43,34 @@ async fn setup(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let red = Team::new().name("red").create(db).await.unwrap();
-    let blue = Team::new().name("blue").create(db).await.unwrap();
-    let _empty = Team::new().name("empty").create(db).await.unwrap();
+    let red = Team::new().set(Team::name, "red").create(db).await.unwrap();
+    let blue = Team::new()
+        .set(Team::name, "blue")
+        .create(db)
+        .await
+        .unwrap();
+    let _empty = Team::new()
+        .set(Team::name, "empty")
+        .create(db)
+        .await
+        .unwrap();
     let ann = Player::new()
-        .team_id(red.id)
-        .name("ann")
+        .set(Player::team_id, red.id)
+        .set(Player::name, "ann")
         .create(db)
         .await
         .unwrap();
     let _bob = Player::new()
-        .team_id(red.id)
-        .coach_id(ann.id)
-        .name("bob")
+        .set(Player::team_id, red.id)
+        .set(Player::coach_id, ann.id)
+        .set(Player::name, "bob")
         .create(db)
         .await
         .unwrap();
     let _cy = Player::new()
-        .team_id(blue.id)
-        .coach_id(ann.id)
-        .name("cy")
+        .set(Player::team_id, blue.id)
+        .set(Player::coach_id, ann.id)
+        .set(Player::name, "cy")
         .create(db)
         .await
         .unwrap();

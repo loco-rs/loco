@@ -103,14 +103,14 @@ async fn network_addresses() -> Result<()> {
         ("d", "2001:db8::1", "2001:db8::/32", "aa:bb:cc:04:05:06"),
     ] {
         Host::new()
-            .name(name)
-            .ip(inet(ip))
-            .net(cidr(net))
-            .mac(mac(m))
+            .set(Host::name, name)
+            .set(Host::ip, inet(ip))
+            .set(Host::net, cidr(net))
+            .set(Host::mac, mac(m))
             .create(&db)
             .await?;
     }
-    Host::new().name("none").create(&db).await?;
+    Host::new().set(Host::name, "none").create(&db).await?;
 
     // Round trip.
     let a = Host::query().filter(Host::name.eq("b")).sole(&db).await?;

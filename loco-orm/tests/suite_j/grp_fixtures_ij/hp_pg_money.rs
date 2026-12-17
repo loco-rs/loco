@@ -143,14 +143,14 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
         return;
     };
     let money = PostgresqlMoney::new()
-        .wealth(m("987.65"))
+        .set(PostgresqlMoney::wealth, m("987.65"))
         .create(&db)
         .await
         .unwrap();
     assert_eq!(money.wealth, Some(m("987.65")));
     let money = money
         .change()
-        .wealth(m("123.45"))
+        .set(PostgresqlMoney::wealth, m("123.45"))
         .update(&db)
         .await
         .unwrap();
@@ -170,7 +170,7 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
     PostgresqlMoney::query()
         .all_rows()
         .change()
-        .wealth(m("123.45"))
+        .set(PostgresqlMoney::wealth, m("123.45"))
         .update_all(&db)
         .await
         .unwrap();

@@ -55,24 +55,6 @@ pub trait PartialRow<M: Model>: Sized {
             &self.__partial(),
         ))
     }
-
-    /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
-    /// columns take the target's key, as `assoc(rel).set` writes them to a stored row, and a column the
-    /// shape already holds is replaced. A `belongs_to` only: a `has_one` keeps its key on the target and
-    /// a polymorphic `#[polymorphic]` has no single target type. The answer is a [`Built`] shape, which
-    /// can be created, read with [`related`](Self::related) or inserted in bulk.
-    fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>
-    where
-        R: Relation<Source = M> + for<'a> Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
-        R::Target: Keyed,
-    {
-        let mut values = self.__partial();
-        for (column, bind) in linked_sets::<R>(&one_hop::<R>(), target) {
-            values.retain(|(name, _)| *name != column);
-            values.push((column, bind));
-        }
-        Built::new(values)
-    }
 }
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.
@@ -546,7 +528,7 @@ where
 {
     let mut changes = Changes::<M, OneRow>::for_record(record.clone());
     for (column, bind) in sets {
-        changes = changes.set(column, Node::Bind(bind));
+        changes = changes.put_node(column, Node::Bind(bind));
     }
     if skip_validation {
         changes = changes.skip_validation();

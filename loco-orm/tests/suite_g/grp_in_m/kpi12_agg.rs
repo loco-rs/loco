@@ -32,9 +32,9 @@ fn ddl(sqlite: bool) -> Vec<String> {
 async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
     for (region, qty) in [("n", 2), ("n", 4), ("s", 4), ("s", 10), ("w", 5)] {
         Sale::new()
-            .owner(owner)
-            .region(region)
-            .qty(qty)
+            .set(Sale::owner, owner)
+            .set(Sale::region, region)
+            .set(Sale::qty, qty)
             .create(ex)
             .await?;
     }

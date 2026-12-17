@@ -111,12 +111,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let captain = Captain::new().name("Ahab").create(db).await?;
+    let captain = Captain::new().set(Captain::name, "Ahab").create(db).await?;
     let old = captain
         .assoc(Captain::ship)
-        .create(Ship::new().name("old"), db)
+        .create(Ship::new().set(Ship::name, "old"), db)
         .await?;
-    let new = Ship::new().name("new").create(db).await?;
+    let new = Ship::new().set(Ship::name, "new").create(db).await?;
 
     // The same ship held and assigned: nothing is sent.
     seen.take();
@@ -143,9 +143,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Ship::find(old.id, db).await?.captain_id, None);
 
     // Loaded and empty: only the new ship is written.
-    let other = Captain::new().name("Nemo").create(db).await?;
+    let other = Captain::new().set(Captain::name, "Nemo").create(db).await?;
     seen.take();
-    let kept = Ship::new().name("kept").create(db).await?;
+    let kept = Ship::new().set(Ship::name, "kept").create(db).await?;
     seen.take();
     other.assoc(Captain::ship).set_over(None, &kept, db).await?;
     let sent = seen.take();
@@ -171,10 +171,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The hook sees rows written earlier in the same, uncommitted transaction.
     let undone = db
         .transaction(async |tx| {
-            let pending = Captain::new().name("Pending").create(tx).await?;
+            let pending = Captain::new()
+                .set(Captain::name, "Pending")
+                .create(tx)
+                .await?;
             Ship::new()
-                .name("pending ship")
-                .captain_id(pending.id)
+                .set(Ship::name, "pending ship")
+                .set(Ship::captain_id, pending.id)
                 .create(tx)
                 .await?;
             let refused = pending.clone().destroy(tx).await;
@@ -204,19 +207,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // Two models over one table: each keeps its own commit callback for the same id.
     COMMITTED.lock().unwrap().clear();
-    let both = Captain::new().name("Both").create(db).await?;
+    let both = Captain::new().set(Captain::name, "Both").create(db).await?;
     COMMITTED.lock().unwrap().clear();
     db.transaction(async |tx| {
         Captain::find(both.id, tx)
             .await?
             .change()
-            .name("one")
+            .set(Captain::name, "one")
             .update(tx)
             .await?;
         Skipper::find(Id::<Skipper>::new(both.id.get().to_owned()), tx)
             .await?
             .change()
-            .name("two")
+            .set(Skipper::name, "two")
             .update(tx)
             .await?;
         Ok::<_, Error>(())
@@ -231,7 +234,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "one commit callback per model, not per row"
     );
     // ... and one without goes.
-    let lonely = Captain::new().name("Lonely").create(db).await?;
+    let lonely = Captain::new()
+        .set(Captain::name, "Lonely")
+        .create(db)
+        .await?;
     lonely.clone().destroy(db).await?;
     assert_eq!(
         Captain::query()
@@ -249,7 +255,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some(1),
         "has_many create counts once"
     );
-    let direct = Mark::new().markable(post.id).create(db).await?;
+    let direct = Mark::new()
+        .set_morph(Mark::markable, post.id)
+        .create(db)
+        .await?;
     assert_eq!(
         Post::find(post.id, db).await?.marks_count,
         Some(2),

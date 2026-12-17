@@ -290,7 +290,7 @@ async fn copy_path() {
     ] {
         raw::execute(q).run(&db).await.unwrap();
     }
-    let rows = || ["a", "b", "c"].map(|n| Copied::new().name(n));
+    let rows = || ["a", "b", "c"].map(|n| Copied::new().set(Copied::name, n));
     db.warnings(WarningAction::Ignore);
     Copied::insert_all(rows()).run(&db).await.unwrap();
 

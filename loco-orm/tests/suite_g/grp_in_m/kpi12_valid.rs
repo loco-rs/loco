@@ -75,7 +75,10 @@ macro_rules! valid {
         valid!($slug, "widget")
     };
     ($slug:expr, $name:expr) => {
-        Item::new().name($name).slug($slug).qty(2)
+        Item::new()
+            .set(Item::name, $name)
+            .set(Item::slug, $slug)
+            .set(Item::qty, 2)
     };
 }
 
@@ -94,18 +97,21 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
 
     // valid.format: the predicate decides.
     let bad = valid!(slug())
-        .code("abc".to_owned())
+        .set(Item::code, "abc".to_owned())
         .create(ex)
         .await
         .unwrap_err();
     assert_eq!(kinds(&bad, Item::code), [ErrorKind::Invalid]);
-    let coded = valid!(slug()).code("ABC".to_owned()).create(ex).await?;
+    let coded = valid!(slug())
+        .set(Item::code, "ABC".to_owned())
+        .create(ex)
+        .await?;
     assert_eq!(coded.code.as_deref(), Some("ABC"));
 
     // valid.numericality: a missing number is not a number.
     let nan = Item::new()
-        .name("widget")
-        .slug(slug())
+        .set(Item::name, "widget")
+        .set(Item::slug, slug())
         .create(ex)
         .await
         .unwrap_err();
@@ -115,7 +121,11 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     );
 
     // valid.custom: the function's message lands on the column.
-    let odd = valid!(slug()).qty(3).create(ex).await.unwrap_err();
+    let odd = valid!(slug())
+        .set(Item::qty, 3)
+        .create(ex)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&odd, Item::qty), [ErrorKind::Custom]);
     let Error::Validation(errors) = &odd else {
         panic!("not a validation error");
@@ -140,7 +150,12 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // write.timestamps: both set on create, only updated_at moves on update.
     assert_eq!(first.created_at, first.updated_at);
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let renamed = first.clone().change().name("gadget").update(ex).await?;
+    let renamed = first
+        .clone()
+        .change()
+        .set(Item::name, "gadget")
+        .update(ex)
+        .await?;
     assert_eq!(renamed.created_at, first.created_at);
     assert!(renamed.updated_at > first.updated_at);
 

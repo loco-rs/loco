@@ -189,7 +189,7 @@ async fn test_native_enum_typed_read_write() {
     let db = pg_db!();
     setup(&db, "cw_pg_enum_typed", "cw_mood_typed").await;
     let okay = Typed::new()
-        .current_mood(Some(NativeMood::Okay))
+        .set(Typed::current_mood, Some(NativeMood::Okay))
         .create(&db)
         .await
         .unwrap();
@@ -223,13 +223,17 @@ async fn test_native_enum_typed_read_write() {
         .unwrap();
     assert_eq!(either.len(), 2);
 
-    let nil = Typed::new().current_mood(None).create(&db).await.unwrap();
+    let nil = Typed::new()
+        .set(Typed::current_mood, None)
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(nil.current_mood, None);
     let updated = Typed::find(okay.id, &db)
         .await
         .unwrap()
         .change()
-        .current_mood(None)
+        .set(Typed::current_mood, None)
         .update(&db)
         .await
         .unwrap();

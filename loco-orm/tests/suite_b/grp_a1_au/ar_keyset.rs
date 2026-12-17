@@ -134,9 +134,11 @@ async fn rows(db: &Db) -> Result<Vec<Item>> {
         (2, Some(2)),
     ];
     for (n, (score, rank)) in data.into_iter().enumerate() {
-        let create = Item::new().score(score).name(format!("n{n}"));
+        let create = Item::new()
+            .set(Item::score, score)
+            .set(Item::name, format!("n{n}"));
         match rank {
-            Some(rank) => create.rank(rank).create(db).await?,
+            Some(rank) => create.set(Item::rank, rank).create(db).await?,
             None => create.create(db).await?,
         };
     }
@@ -323,7 +325,11 @@ async fn every_check(db: &Db) -> Result<()> {
         .limit(3)
         .page(db, |i| (i.score, i.id))
         .await?;
-    Item::new().score(99).name("late").create(db).await?;
+    Item::new()
+        .set(Item::score, 99)
+        .set(Item::name, "late")
+        .create(db)
+        .await?;
     let second = Item::query()
         .keyset(&by_score)
         .after(first.next)

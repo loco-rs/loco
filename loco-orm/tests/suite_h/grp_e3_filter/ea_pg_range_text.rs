@@ -259,7 +259,7 @@ async fn timezone_awareness_tstzrange() {
     // A range of offset-carrying times round-trips as the same instants (ranges compare by
     // instant); PostgreSQL does not keep the offset, it reads back at offset zero.
     let row = Zoned::new()
-        .tstz_range(PgRange::new(Included(t), Included(t)))
+        .set(Zoned::tstz_range, PgRange::new(Included(t), Included(t)))
         .create(&db)
         .await
         .unwrap();
@@ -288,12 +288,12 @@ async fn timezone_awareness_endless_and_beginless_tstzrange() {
     };
     let t = pacific_time(9, 0);
     let endless = Zoned::new()
-        .tstz_range(PgRange::new(Included(t), Unbounded))
+        .set(Zoned::tstz_range, PgRange::new(Included(t), Unbounded))
         .create(&db)
         .await
         .unwrap();
     let beginless = Zoned::new()
-        .tstz_range(PgRange::new(Unbounded, Excluded(t)))
+        .set(Zoned::tstz_range, PgRange::new(Unbounded, Excluded(t)))
         .create(&db)
         .await
         .unwrap();
@@ -324,7 +324,11 @@ async fn timezone_array_awareness_tstzrange() {
         PgRange::new(Included(from), Unbounded),
         PgRange::new(Unbounded, Excluded(to)),
     ];
-    let row = Zoned::new().tstz_ranges(ranges).create(&db).await.unwrap();
+    let row = Zoned::new()
+        .set(Zoned::tstz_ranges, ranges)
+        .create(&db)
+        .await
+        .unwrap();
     let got = Zoned::find(row.id, &db).await.unwrap().tstz_ranges.unwrap();
     // Rails' `from..to` reads back; here a closed upper bound stays closed on a continuous type.
     assert_eq!(got.len(), 4);
@@ -347,13 +351,16 @@ async fn timezone_awareness_tsrange_and_preserve_usec() {
     let t = pacific_time(9, 123_456).naive_local();
     let to = t + chrono::Duration::hours(1);
     let row = Zoned::new()
-        .ts_range(PgRange::new(Included(t), Included(t)))
-        .ts_ranges(vec![
-            half(t, to),
-            PgRange::new(Included(t), Included(to)),
-            PgRange::new(Included(t), Unbounded),
-            PgRange::new(Unbounded, Excluded(to)),
-        ])
+        .set(Zoned::ts_range, PgRange::new(Included(t), Included(t)))
+        .set(
+            Zoned::ts_ranges,
+            vec![
+                half(t, to),
+                PgRange::new(Included(t), Included(to)),
+                PgRange::new(Included(t), Unbounded),
+                PgRange::new(Unbounded, Excluded(to)),
+            ],
+        )
         .create(&db)
         .await
         .unwrap();
@@ -562,7 +569,11 @@ async fn numrange_infinite_bounds_round_trip() {
         PgRange::new(Unbounded, Excluded(one)),
     ];
     for want in cases {
-        let row = NumInf::new().r(want.clone()).create(&db).await.unwrap();
+        let row = NumInf::new()
+            .set(NumInf::r, want.clone())
+            .create(&db)
+            .await
+            .unwrap();
         assert_eq!(
             NumInf::find(row.id, &db).await.unwrap().r,
             Some(want.clone())

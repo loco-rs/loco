@@ -32,8 +32,8 @@ async fn having_sum_compares_numerically() -> Result<()> {
         (3, "0"),
     ] {
         Line::new()
-            .grp(grp)
-            .amount(amount.parse::<Decimal>().unwrap())
+            .set(Line::grp, grp)
+            .set(Line::amount, amount.parse::<Decimal>().unwrap())
             .create(&db)
             .await?;
     }

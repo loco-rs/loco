@@ -91,7 +91,7 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
     tx.transaction(async |sp| {
         let mut saved = Vec::new();
         for title in ["test_1", "test_2", "test_3"] {
-            saved.push(Topic::new().title(title).create(sp).await);
+            saved.push(Topic::new().set(Topic::title, title).create(sp).await);
         }
         check("L1106", &saved[0].is_ok());
         check("L1107", &saved[1].is_ok());
@@ -181,7 +181,12 @@ async fn transactions__test_restore_previously_new_record_after_double_save() {
 async fn transactions__test_restore_composite_id_after_rollback() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let book = CpkBook::new()
+        .set(CpkBook::author_id, 1)
+        .set(CpkBook::id, 2)
+        .create(&tx)
+        .await
+        .unwrap();
     rollback_after(&tx, async |sp| {
         raw::execute("UPDATE cpk_books SET author_id = 42, id = 42 WHERE author_id = 1 AND id = 2")
             .run(sp)

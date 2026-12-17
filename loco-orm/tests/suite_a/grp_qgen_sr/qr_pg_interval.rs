@@ -78,14 +78,23 @@ async fn adapters__postgresql__interval__test_interval_type() {
         return;
     };
     let rec = IntervalDataType::new()
-        .maximum_term(d(6, 5, 4, 3 * 3_600_000_000 + 2 * 60_000_000 + 1_000_000))
-        .minimum_term(d(1, 2, 3, 4 * 3_600_000_000 + 5 * 60_000_000 + 6_234_567))
-        .all_terms(vec![
-            PgInterval::months(1),
-            PgInterval::years(1),
-            PgInterval::hours(1),
-        ])
-        .legacy_term(IntervalText::new("33 years"))
+        .set(
+            IntervalDataType::maximum_term,
+            d(6, 5, 4, 3 * 3_600_000_000 + 2 * 60_000_000 + 1_000_000),
+        )
+        .set(
+            IntervalDataType::minimum_term,
+            d(1, 2, 3, 4 * 3_600_000_000 + 5 * 60_000_000 + 6_234_567),
+        )
+        .set(
+            IntervalDataType::all_terms,
+            vec![
+                PgInterval::months(1),
+                PgInterval::years(1),
+                PgInterval::hours(1),
+            ],
+        )
+        .set(IntervalDataType::legacy_term, IntervalText::new("33 years"))
         .create(&db)
         .await
         .unwrap();
@@ -124,7 +133,7 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
     };
     // A number is seconds.
     let rec = IntervalDataType::new()
-        .minimum_term(PgInterval::seconds(36000))
+        .set(IntervalDataType::minimum_term, PgInterval::seconds(36000))
         .create(&db)
         .await
         .unwrap();
@@ -151,7 +160,7 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
     };
     for t in [PgInterval::years(6), PgInterval::months(4)] {
         IntervalDataType::new()
-            .maximum_term(t)
+            .set(IntervalDataType::maximum_term, t)
             .create(&db)
             .await
             .unwrap();

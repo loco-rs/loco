@@ -51,19 +51,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
         raw::execute(s).run(db).await?;
     }
-    Page::new().title("Home").slug("home").create(db).await?;
+    Page::new()
+        .set(Page::title, "Home")
+        .set(Page::slug, "home")
+        .create(db)
+        .await?;
     let taken = errors(
         &Page::new()
-            .title("Again")
-            .slug("home")
+            .set(Page::title, "Again")
+            .set(Page::slug, "home")
             .create(db)
             .await
             .unwrap_err(),
     );
     let blank = errors(
         &Page::new()
-            .title("")
-            .slug("other")
+            .set(Page::title, "")
+            .set(Page::slug, "other")
             .create(db)
             .await
             .unwrap_err(),

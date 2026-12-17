@@ -26,7 +26,11 @@ const POSTGRES_DDL: [&str; 2] = [
 /// `Part.create!(code: "AB")` stores `"AB    "`; `Part.find("AB")`, `where(code: "AB")` still match,
 /// and `part.code` is `"AB"` again.
 async fn guide_char(db: &Db) -> Result<()> {
-    Part::new().code("AB").bin("x").create(db).await?;
+    Part::new()
+        .set(Part::code, "AB")
+        .set(Part::bin, "x")
+        .create(db)
+        .await?;
     let part = Part::find("AB", db).await?;
     assert_eq!(part.code, "AB");
     assert_eq!(part.bin.as_deref(), Some("x"));

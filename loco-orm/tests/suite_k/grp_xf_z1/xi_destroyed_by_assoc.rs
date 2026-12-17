@@ -63,12 +63,18 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let owner = Owner::new().name("O").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "O").create(db).await?;
     let kids = owner.assoc(Owner::kids);
     let make = async |names: &[&str]| -> Result<Vec<Kid>> {
         let mut out = Vec::new();
         for n in names {
-            out.push(Kid::new().owner_id(owner.id).name(*n).create(db).await?);
+            out.push(
+                Kid::new()
+                    .set(Kid::owner_id, owner.id)
+                    .set(Kid::name, *n)
+                    .create(db)
+                    .await?,
+            );
         }
         Ok(out)
     };
@@ -79,7 +85,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(take(), ["kid:a:false"]);
     kids.destroy_many(&made[1..2], db).await?;
     assert_eq!(take(), ["kid:b:false"]);
-    kids.replace_with(&[], [Kid::new().name("e")], db).await?;
+    kids.replace_with(&[], [Kid::new().set(Kid::name, "e")], db)
+        .await?;
     assert_eq!(take(), ["kid:c:false", "kid:d:false"]);
     kids.destroy_all(db).await?;
     assert_eq!(take(), ["kid:e:false"]);
@@ -88,12 +95,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     make(&["f", "g"]).await?;
     owner
         .assoc(Owner::badge)
-        .create(Badge::new().title("tin"), db)
+        .create(Badge::new().set(Badge::title, "tin"), db)
         .await?;
     // A has_one replacement is by association too.
     owner
         .assoc(Owner::badge)
-        .set_new(Badge::new().title("tungsten"), db)
+        .set_new(Badge::new().set(Badge::title, "tungsten"), db)
         .await?;
     assert_eq!(take(), ["badge:tin:true"]);
     owner.destroy(db).await?;

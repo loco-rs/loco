@@ -65,21 +65,30 @@ async fn box_lseg_line_path_operators() -> Result<()> {
         return Ok(());
     };
     Kind::new()
-        .name("a")
-        .bx(bx(0.0, 0.0, 4.0, 4.0))
-        .seg(LSeg {
-            start: p(0.0, 0.0),
-            end: p(3.0, 4.0),
-        })
-        .ln(Line {
-            a: 1.0,
-            b: -1.0,
-            c: 0.0,
-        })
-        .pa(Path {
-            closed: false,
-            points: vec![p(0.0, 0.0), p(1.0, 1.0)],
-        })
+        .set(Kind::name, "a")
+        .set(Kind::bx, bx(0.0, 0.0, 4.0, 4.0))
+        .set(
+            Kind::seg,
+            LSeg {
+                start: p(0.0, 0.0),
+                end: p(3.0, 4.0),
+            },
+        )
+        .set(
+            Kind::ln,
+            Line {
+                a: 1.0,
+                b: -1.0,
+                c: 0.0,
+            },
+        )
+        .set(
+            Kind::pa,
+            Path {
+                closed: false,
+                points: vec![p(0.0, 0.0), p(1.0, 1.0)],
+            },
+        )
         .create(&db)
         .await?;
     let n = |c: Cond<Kind>| {
@@ -135,7 +144,7 @@ async fn null_in_every_type() -> Result<()> {
     let Some((db, _g)) = db().await else {
         return Ok(());
     };
-    let none = Kind::new().name("none").create(&db).await?;
+    let none = Kind::new().set(Kind::name, "none").create(&db).await?;
     let none = Kind::find(none.id, &db).await?;
     assert!(
         none.pt.is_none()
@@ -153,11 +162,11 @@ async fn null_in_every_type() -> Result<()> {
             && none.dr.is_none()
     );
     Kind::new()
-        .name("some")
-        .pt(p(1.0, 2.0))
-        .bx(bx(0.0, 0.0, 1.0, 1.0))
-        .ip(Inet::host(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1))))
-        .r4(PgRange::from(1..5))
+        .set(Kind::name, "some")
+        .set(Kind::pt, p(1.0, 2.0))
+        .set(Kind::bx, bx(0.0, 0.0, 1.0, 1.0))
+        .set(Kind::ip, Inet::host(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1))))
+        .set(Kind::r4, PgRange::from(1..5))
         .create(&db)
         .await?;
     let nulls = |c: Cond<Kind>| {
@@ -268,8 +277,16 @@ async fn point_lies_in_box() -> Result<()> {
     let Some((db, _g)) = db().await else {
         return Ok(());
     };
-    Kind::new().name("in").pt(p(2.0, 2.0)).create(&db).await?;
-    Kind::new().name("out").pt(p(9.0, 9.0)).create(&db).await?;
+    Kind::new()
+        .set(Kind::name, "in")
+        .set(Kind::pt, p(2.0, 2.0))
+        .create(&db)
+        .await?;
+    Kind::new()
+        .set(Kind::name, "out")
+        .set(Kind::pt, p(9.0, 9.0))
+        .create(&db)
+        .await?;
     let n = |c: Cond<Kind>| {
         let db = &db;
         async move { Kind::query().filter(c).count(db).await }

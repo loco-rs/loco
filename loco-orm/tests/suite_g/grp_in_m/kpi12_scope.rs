@@ -65,7 +65,14 @@ async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
 async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
     let mut ids = Vec::new();
     for (title, views) in [("a", 5), ("b", 50), ("c", 30), ("d", 12), ("e", 99)] {
-        ids.push(Post::new().title(title).views(views).create(ex).await?.id);
+        ids.push(
+            Post::new()
+                .set(Post::title, title)
+                .set(Post::views, views)
+                .create(ex)
+                .await?
+                .id,
+        );
     }
     // soft-delete the most viewed post: scopes never see it
     Post::find(ids[4], ex).await?.destroy(ex).await?;

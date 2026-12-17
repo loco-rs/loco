@@ -49,7 +49,7 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
         Item::none()
             .invert_where()
             .change()
-            .name("x")
+            .set(Item::name, "x")
             .update_all(db)
             .await?,
         0
@@ -59,7 +59,7 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
         Item::none()
             .unscope(Clause::Where)
             .change()
-            .name("x")
+            .set(Item::name, "x")
             .update_all(db)
             .await?,
         0
@@ -73,7 +73,7 @@ async fn none_survives_invert_where_unscope_and_bulk_writes() -> Result<()> {
         Item::none()
             .distinct()
             .change()
-            .name("x")
+            .set(Item::name, "x")
             .update_all(db)
             .await?,
         0
@@ -134,7 +134,7 @@ async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
         Item::none()
             .with_cte(&live())
             .change()
-            .name("x")
+            .set(Item::name, "x")
             .update_all(db)
             .await?,
         0
@@ -142,7 +142,7 @@ async fn none_matrix_sends_nothing_through_every_combinator() -> Result<()> {
     assert!(Item::none()
         .union(live())
         .change()
-        .name("x")
+        .set(Item::name, "x")
         .update_all(db)
         .await
         .is_err());

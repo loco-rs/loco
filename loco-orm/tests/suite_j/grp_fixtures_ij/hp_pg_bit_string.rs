@@ -98,12 +98,12 @@ async fn adapters__postgresql__bit_string__test_assigning_invalid_hex_string_rai
     assert!("F".parse::<BitString>().is_err());
     // a value of the wrong length is the server's error, not a silent cut
     assert!(PostgresqlBitString::new()
-        .a_bit(bits("1111"))
+        .set(PostgresqlBitString::a_bit, bits("1111"))
         .create(&db)
         .await
         .is_err());
     assert!(PostgresqlBitString::new()
-        .a_bit_varying(bits("11111"))
+        .set(PostgresqlBitString::a_bit_varying, bits("11111"))
         .create(&db)
         .await
         .is_err());
@@ -115,8 +115,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
         return;
     };
     let r = PostgresqlBitString::new()
-        .a_bit(bits("00001010"))
-        .a_bit_varying(bits("0101"))
+        .set(PostgresqlBitString::a_bit, bits("00001010"))
+        .set(PostgresqlBitString::a_bit_varying, bits("0101"))
         .create(&db)
         .await
         .unwrap();
@@ -125,8 +125,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     assert!(r.another_bit.is_none() && r.another_bit_varying.is_none());
     let r = r
         .change()
-        .a_bit(bits("11111111"))
-        .a_bit_varying(bits("0xF"))
+        .set(PostgresqlBitString::a_bit, bits("11111111"))
+        .set(PostgresqlBitString::a_bit_varying, bits("0xF"))
         .update(&db)
         .await
         .unwrap();

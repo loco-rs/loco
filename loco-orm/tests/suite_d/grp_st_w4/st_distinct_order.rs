@@ -46,8 +46,8 @@ async fn run(url: &str) {
     .unwrap();
     for (t, u) in [("a", 1), ("b", 3), ("c", 2), ("a", 1)] {
         DPost::new()
-            .title(t)
-            .updater_id(Some(u))
+            .set(DPost::title, t)
+            .set(DPost::updater_id, Some(u))
             .create(&db)
             .await
             .unwrap();

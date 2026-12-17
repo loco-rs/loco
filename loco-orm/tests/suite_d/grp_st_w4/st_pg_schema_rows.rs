@@ -39,10 +39,10 @@ async fn qualified_habtm_non_ascii_and_schema_change() {
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
-    let dev = Dev::new().name("d").create(&db).await.unwrap();
+    let dev = Dev::new().set(Dev::name, "d").create(&db).await.unwrap();
     let p = dev
         .assoc(Dev::projects)
-        .create(Project::new().name("p"), &db)
+        .create(Project::new().set(Project::name, "p"), &db)
         .await
         .unwrap();
     let (n,): (i64,) = raw::query(&format!(
@@ -56,7 +56,7 @@ async fn qualified_habtm_non_ascii_and_schema_change() {
     assert_eq!(n, 1);
     assert_eq!(p.name, "p");
 
-    Odd::new().name("odd").create(&db).await.unwrap();
+    Odd::new().set(Odd::name, "odd").create(&db).await.unwrap();
     assert_eq!(Odd::query().count(&db).await.unwrap(), 1);
 
     // A cached statement keeps working after the table changes shape.

@@ -2,7 +2,7 @@ include!("support/models.rs");
 
 #[allow(dead_code)]
 async fn case(db: &Db) {
-    let _ = Post::new().title("t").create(db).await;
+    let _ = Post::create(NewPost { title: "t".into(), body: None, votes: None, published_at: None }, db).await;
 }
 
 fn main() {}

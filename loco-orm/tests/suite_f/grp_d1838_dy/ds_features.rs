@@ -253,11 +253,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `create_with` under a default scope: the scope's equality is the default of a new row, and
     // an explicit `create_with` value wins over it.
-    let made = Scoped::query().create(Scoped::new().k(1), db).await?;
+    let made = Scoped::query()
+        .create(Scoped::new().set(Scoped::k, 1), db)
+        .await?;
     assert_eq!(made.v, 5);
     let with = Scoped::query()
-        .create_with(Scoped::new().v(6))
-        .create(Scoped::new().k(1), db)
+        .create_with(Scoped::new().set(Scoped::v, 6))
+        .create(Scoped::new().set(Scoped::k, 1), db)
         .await?;
     assert_eq!(with.v, 6);
     // A belongs_to build and create start the new row from the link's scope; an explicit value
@@ -269,12 +271,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some("Bob".to_owned())
     );
     assert_eq!(
-        proxy.build(Firm::new().name("Alice")).get(Firm::name),
+        proxy
+            .build(Firm::new().set(Firm::name, "Alice"))
+            .get(Firm::name),
         Some("Alice".to_owned())
     );
     let (_, bob) = proxy.create(Firm::new(), db).await?;
     assert_eq!(bob.name.as_deref(), Some("Bob"));
-    let (_, alice) = proxy.create(Firm::new().name("Alice"), db).await?;
+    let (_, alice) = proxy
+        .create(Firm::new().set(Firm::name, "Alice"), db)
+        .await?;
     assert_eq!(alice.name.as_deref(), Some("Alice"));
     Ok(())
 }

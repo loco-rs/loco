@@ -117,13 +117,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let shop = Shop::new().name("North").create(db).await?;
+    let shop = Shop::new().set(Shop::name, "North").create(db).await?;
     take();
 
     // build_added: both add callbacks, as a new record, and no row.
     let built = shop
         .assoc(Shop::items)
-        .build_added(Item::new().name("Tea"))?;
+        .build_added(Item::new().set(Item::name, "Tea"))?;
     assert_eq!(take(), ["before_add:new", "after_add:new"]);
     assert_eq!(Item::query().count(db).await?, 0);
 
@@ -132,7 +132,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A through build_added / discard_built: the same, as a new record, and no row.
     let built = shop
         .assoc(Shop::goods)
-        .build_added(Good::new().name("Cup"))?;
+        .build_added(Good::new().set(Good::name, "Cup"))?;
     shop.assoc(Shop::goods).discard_built(&built)?;
     assert_eq!(take(), ["good:new", "good:new"]);
     assert_eq!(Good::query().count(db).await?, 0);
@@ -140,7 +140,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A through create fires the join relation's after_add (the join row, new) around its insert.
     let good = shop
         .assoc(Shop::goods)
-        .create(Good::new().name("Mug"), db)
+        .create(Good::new().set(Good::name, "Mug"), db)
         .await?;
     assert_eq!(good.name, "Mug");
     assert_eq!(take(), ["good:new", "join_after_add:new"]);

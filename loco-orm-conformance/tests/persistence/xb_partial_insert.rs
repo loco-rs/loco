@@ -14,7 +14,11 @@ use loco_orm_conformance::prelude::*;
 async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribute() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = Aircraft::new().name("Boeing").create(&tx).await.unwrap();
+    let made = Aircraft::new()
+        .set(Aircraft::name, "Boeing")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L944", &made.name);
     let aircraft = Aircraft::find(made.id, &tx).await.unwrap();
     check("L949", &aircraft.name);
@@ -35,8 +39,8 @@ async fn dirty__test_partial_insert_off_with_changed_default_function_attribute(
         .with_nanosecond(0)
         .unwrap();
     let made = Aircraft::new()
-        .name("Boeing2")
-        .manufactured_at(Some(when))
+        .set(Aircraft::name, "Boeing2")
+        .set(Aircraft::manufactured_at, Some(when))
         .create(&tx)
         .await
         .unwrap();
@@ -63,7 +67,7 @@ async fn primary_keys__test_primary_key_update_with_custom_key_name() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let dashboard = Dashboard::new()
-        .dashboard_id("1")
+        .set(Dashboard::dashboard_id, "1")
         .create(&tx)
         .await
         .unwrap();
@@ -111,11 +115,11 @@ loco_orm_conformance::ser_model!(DirtyPirate);
 async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let builder = DirtyPirate::new().parrot_id(Some(1));
+    let builder = DirtyPirate::new().set(DirtyPirate::parrot_id, Some(1));
     // `assert_not pirate.save`: the draft is cloned into `create`, which consumes it.
     let saved = builder.clone().create(&tx).await.is_ok();
     check("L400", &saved);
-    let names = |b: &NewDirtyPirate<_>| -> Vec<&'static str> {
+    let names = |b: &loco_orm::Build<DirtyPirate>| -> Vec<&'static str> {
         b.changes().iter().map(|c| c.column().name()).collect()
     };
     check("L1007#0", &!builder.changes().is_empty());

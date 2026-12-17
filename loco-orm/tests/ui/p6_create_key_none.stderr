@@ -1,8 +1,8 @@
 error[E0277]: column `post::__names::user_id` is `loco_orm::Id<User>` and NOT NULL; it cannot take `Option<_>`
- --> tests/ui/p6_create_key_none.rs:5:33
+ --> tests/ui/p6_create_key_none.rs:5:29
   |
-5 |     let _ = Post::new().user_id(None);
-  |                         ------- ^^^^ expected a `loco_orm::Id<User>` value
+5 |     let _ = Post::new().set(Post::user_id, None);
+  |                         --- ^^^^^^^^^^^^^ expected a `loco_orm::Id<User>` value
   |                         |
   |                         required by a bound introduced by this call
   |
@@ -17,12 +17,13 @@ error[E0277]: column `post::__names::user_id` is `loco_orm::Id<User>` and NOT NU
             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
           and $N others
-note: required by a bound in `NewPost::<__State>::user_id`
- --> tests/ui/support/models.rs
+  = note: required for `Option<_>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Post, post::__names::user_id, 0, 1>, NotNull, ()>`
+  = note: required for `loco_orm::col::Col<Post, post::__names::user_id, 0, 1>` to implement `loco_orm::write::SetKey<Post, Option<_>, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+ --> src/write/build.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<__State>::user_id`
-...
-  |     pub user_id: Id<User>,
-  |         ------- required by a bound in this associated function
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

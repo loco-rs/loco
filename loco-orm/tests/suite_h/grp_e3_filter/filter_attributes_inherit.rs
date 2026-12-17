@@ -47,9 +47,9 @@ async fn each_model_filters_its_own_list() {
     for db in common::dbs("fi_inherit").await {
         raw::execute(ddl(db.dialect())).run(&db).await.unwrap();
         let car = Car::new()
-            .secret_attribute("s")
-            .car_key("ck")
-            .computer_key("pk")
+            .set(Car::secret_attribute, "s")
+            .set(Car::car_key, "ck")
+            .set(Car::computer_key, "pk")
             .create(&db)
             .await
             .unwrap();

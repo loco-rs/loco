@@ -105,8 +105,14 @@ async fn attributes__test_overloading_types() {
             .map(|a| a.0),
     );
     let data = data
-        .overloaded_float(Attr::cast("1.1").expect("cast").expect("not nil"))
-        .unoverloaded_float(Attr::cast("1.1").expect("cast").expect("not nil"));
+        .set(
+            ViOverloaded::overloaded_float,
+            Attr::cast("1.1").expect("cast").expect("not nil"),
+        )
+        .set(
+            ViOverloaded::unoverloaded_float,
+            Attr::cast("1.1").expect("cast").expect("not nil"),
+        );
     check(
         "L35",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -124,7 +130,10 @@ async fn attributes__test_overloaded_properties_save() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     ViOverloaded::new()
-        .overloaded_float(Attr::cast("2.2").expect("cast").expect("not nil"))
+        .set(
+            ViOverloaded::overloaded_float,
+            Attr::cast("2.2").expect("cast").expect("not nil"),
+        )
         .create(&tx)
         .await
         .expect("ok");
@@ -151,8 +160,10 @@ async fn attributes__test_overloaded_properties_save() {
 #[tokio::test]
 async fn attributes__test_properties_assigned_in_constructor() {
     let _cx = Cx::new(&[]).await;
-    let data =
-        ViOverloaded::new().overloaded_float(Attr::cast("3.3").expect("cast").expect("not nil"));
+    let data = ViOverloaded::new().set(
+        ViOverloaded::overloaded_float,
+        Attr::cast("3.3").expect("cast").expect("not nil"),
+    );
     check(
         "L67",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -318,7 +329,7 @@ async fn attributes__test_nonexistent_attribute() {
     let _cx = Cx::new(&[]).await;
     // `UnoverloadedType.new(non_existent_decimal: 1)` raises `UnknownAttributeError`: the setter does
     // not exist on that model, which `tests/ui/vi_unknown_attribute.rs` shows (L142).
-    let data = ViOverloaded::new().non_existent_decimal(1);
+    let data = ViOverloaded::new().set_decimal(ViOverloaded::non_existent_decimal, 1);
     check("L141", &data.attribute(ViOverloaded::non_existent_decimal));
 }
 
@@ -341,7 +352,9 @@ async fn attributes__test_attributes_not_backed_by_database_columns_are_always_i
         .unwrap()
         .expect("ok");
     check("L316", &model.non_existent_decimal);
-    let changed = model.change().non_existent_decimal("123");
+    let changed = model
+        .change()
+        .set_decimal(ViOverloaded::non_existent_decimal, "123");
     check(
         "L318",
         &changed.attribute(ViOverloaded::non_existent_decimal),

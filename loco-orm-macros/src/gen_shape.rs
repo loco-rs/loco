@@ -3,303 +3,12 @@
 use crate::*;
 
 impl<'a> Generator<'a> {
-    pub(crate) fn new_shape(&self) -> Tokens {
+    /// `Model::__generated`: the columns the caller left unset get their `#[column(generate = path)]`
+    /// value or secure token, then the normalizers run, before anything validates or writes.
+    pub(crate) fn generated_values(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
-        let vis = self.vis;
         let model = self.model;
-        let module = &self.module;
-        let new_shape = &self.new_shape;
-        let required = self.required();
-        let slots: Vec<Ident> = (0..required.len())
-            .map(|i| format_ident!("S{}", i))
-            .collect();
-        let mut impls = Vec::new();
-        let mut wide_impls: Vec<Tokens> = Vec::new();
-
-        for (position, field) in required.iter().enumerate() {
-            let ident = &field.ident;
-            let ty = &field.ty;
-            // Past 32 required columns the state tuple is longer than `SetAt` covers: each setter
-            // then gets its own impl on the exact tuple.
-            let wide = required.len() > 32;
-            let others: Vec<&Ident> = slots
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| *i != position)
-                .map(|(_, s)| s)
-                .collect();
-            let before: Vec<Tokens> = slots
-                .iter()
-                .enumerate()
-                .map(|(i, slot)| {
-                    if i == position {
-                        quote!(#p::Unset)
-                    } else {
-                        quote!(#slot)
-                    }
-                })
-                .collect();
-            let after: Vec<Tokens> = slots
-                .iter()
-                .enumerate()
-                .map(|(i, slot)| {
-                    if i == position {
-                        quote!(#p::Set)
-                    } else {
-                        quote!(#slot)
-                    }
-                })
-                .collect();
-            let (out, bound) = if wide {
-                (quote!(#new_shape<(#(#after,)*)>), quote!())
-            } else {
-                (
-                    quote!(#new_shape<<__State as #p::SetAt<#position>>::Out>),
-                    quote!(where __State: #p::SetAt<#position>),
-                )
-            };
-            let push = match &field.kind {
-                FieldKind::Plain => {
-                    let column = &field.column;
-                    // `belongs_to(recipe: Recipe)` also reads as `.recipe(parent)` on the
-                    // create shape, as the relation's name suggests (the setter is `recipe_id`).
-                    let alias = self.relations.iter().find_map(|r| {
-                        let own = r
-                            .foreign_key
-                            .clone()
-                            .unwrap_or_else(|| format_ident!("{}_id", r.name));
-                        let taken = self.fields.iter().any(|f| f.ident == r.name);
-                        (r.kind == RelationKind::BelongsTo
-                            && r.foreign_key_rest.is_empty()
-                            && own == *ident
-                            && !taken)
-                            .then(|| r.name.clone())
-                    });
-                    // The setter under its own name, then under each alias name.
-                    let setter = |name: &Ident| {
-                        quote! {
-                            pub fn #name(
-                                mut self,
-                                value: impl #p::Value<#module::__names::#ident, #ty>,
-                            ) -> #out
-                            #bound
-                            {
-                                self.__set(
-                                    #column,
-                                    #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
-                                )
-                            }
-                        }
-                    };
-                    let main = setter(ident);
-                    let alias = alias.map(|name| {
-                        let setter = setter(&name);
-                        quote!(#[doc(hidden)] #setter)
-                    });
-                    // `alias_attribute :heading, :title`: the same setter under the alias name.
-                    let attr_aliases: Vec<Tokens> = self
-                        .aliases
-                        .iter()
-                        .filter(|(_, target)| target == &field.column)
-                        .map(|(name, _)| setter(&format_ident!("{}", name)))
-                        .collect();
-                    quote! {
-                        #main
-                        #alias
-                        #(#attr_aliases)*
-                    }
-                }
-                FieldKind::Morph(morph) => {
-                    let key_enum = &morph.key_enum;
-                    let id_columns = morph.key_columns(&field.column);
-                    let mask = morph.shared_mask();
-                    let split = morph_split(&p, &id_columns, &mask);
-                    let type_column = morph.columns(&field.column).0;
-                    let arms = morph.targets.iter().map(|target| {
-                        let variant = &target.variant;
-                        let stored = &target.stored;
-                        let bind = morph.bind_of(&p, &quote!(id));
-                        quote! { #key_enum::#variant(id) => (#stored, #bind) }
-                    });
-                    quote! {
-                        pub fn #ident(
-                            mut self,
-                            value: impl ::core::convert::Into<#key_enum>,
-                        ) -> #out
-                            #bound
-                            {
-                            let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
-                                #(#arms,)*
-                            };
-                            self.values.push((
-                                #type_column,
-                                #p::Bind::Text(::std::string::String::from(stored)),
-                            ));
-                            self.values.extend(#split);
-                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
-                        }
-                    }
-                }
-            };
-            if wide {
-                wide_impls.push(quote! {
-                    impl<#(#others,)*> #new_shape<(#(#before,)*)> {
-                        #push
-                    }
-                });
-            } else {
-                impls.push(push);
-            }
-        }
-
-        let mut optional = Vec::new();
-        for field in self.fields.iter().filter(|f| !f.required() && !f.generated) {
-            let ident = &field.ident;
-            let ty = &field.ty;
-            let column = &field.column;
-            if let FieldKind::Morph(morph) = &field.kind {
-                // An optional `#[polymorphic]`: the key enum, a model key, `Some(..)` or `None`.
-                let key_enum = &morph.key_enum;
-                let first = &morph.targets[0].ty;
-                let null_logical = morph.logical(&p, first);
-                let id_columns = morph.key_columns(&field.column);
-                let mask = morph.shared_mask();
-                let split = morph_split(&p, &id_columns, &mask);
-                let own_columns: Vec<&String> = id_columns
-                    .iter()
-                    .zip(mask.iter().chain(std::iter::repeat(&false)))
-                    .filter_map(|(name, shared)| (!shared).then_some(name))
-                    .collect();
-                let type_column = morph.columns(&field.column).0;
-                let arms = morph.targets.iter().map(|target| {
-                    let variant = &target.variant;
-                    let stored = &target.stored;
-                    let bind = morph.bind_of(&p, &quote!(id));
-                    quote! { #key_enum::#variant(id) => (#stored, #bind) }
-                });
-                optional.push(quote! {
-                    pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(mut self, value: V) -> Self {
-                        match #p::MorphAssign::<#key_enum, W>::into_morph(value) {
-                            ::core::option::Option::Some(key) => {
-                                let (stored, id) = match key {
-                                    #(#arms,)*
-                                };
-                                self.values.push((
-                                    #type_column,
-                                    #p::Bind::Text(::std::string::String::from(stored)),
-                                ));
-                                self.values.extend(#split);
-                            }
-                            ::core::option::Option::None => {
-                                self.values.push((
-                                    #type_column,
-                                    #p::Bind::Null(#p::LogicalType::Text),
-                                ));
-                                for __column in [#(#own_columns),*] {
-                                    self.values.push((
-                                        __column,
-                                        #p::Bind::Null(
-                                            #null_logical,
-                                        ),
-                                    ));
-                                }
-                            }
-                        }
-                        self
-                    }
-                });
-                continue;
-            }
-            for (name, _) in self.aliases.iter().filter(|(_, t)| t == &field.column) {
-                let name = format_ident!("{}", name);
-                if field.nullable {
-                    optional.push(quote! {
-                        pub fn #name<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
-                            self.values.push((
-                                #column,
-                                #p::Assign::<#module::__col::#ident, W>::assign_bind(value),
-                            ));
-                            self
-                        }
-                    });
-                } else {
-                    optional.push(quote! {
-                        pub fn #name(mut self, value: impl #p::Value<#module::__names::#ident, #ty>) -> Self {
-                            self.values.push((
-                                #column,
-                                #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
-                            ));
-                            self
-                        }
-                    });
-                }
-            }
-            if field.nullable {
-                optional.push(quote! {
-                    pub fn #ident<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
-                        self.values.push((
-                            #column,
-                            #p::Assign::<#module::__col::#ident, W>::assign_bind(value),
-                        ));
-                        self
-                    }
-                });
-            } else {
-                optional.push(quote! {
-                    pub fn #ident(mut self, value: impl #p::Value<#module::__names::#ident, #ty>) -> Self {
-                        self.values.push((
-                            #column,
-                            #p::Value::<#module::__names::#ident, #ty>::into_bind(value),
-                        ));
-                        self
-                    }
-                });
-            }
-        }
-
-        for field in self.transients {
-            let ident = &field.ident;
-            let ty = &field.ty;
-            let column = format!("~{}", field.ident.unraw());
-            if let Some((precision, scale)) = field.decimal_cast {
-                let (precision, scale) = (opt_u32(precision), opt_u32(scale));
-                optional.push(quote! {
-                    /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
-                    pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
-                        let bind = match #krate::validate::DecimalCast::new(#precision, #scale).cast(value) {
-                            ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
-                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
-                        };
-                        self.values.push((#column, bind));
-                        self
-                    }
-                });
-                continue;
-            }
-            optional.push(quote! {
-                /// `#[transient]`: read by the validations, never stored.
-                pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
-                    self.values.push((#column, #p::SqlType::to_bind(&::core::convert::Into::<#ty>::into(value))));
-                    self
-                }
-            });
-        }
-
-        let bounds = required
-            .iter()
-            .zip(&slots)
-            .map(|(field, slot)| {
-                if field.spike_plain() {
-                    let ident = &field.ident;
-                    let ty = &field.ty;
-                    return quote! { #slot: #p::IsSet<#model, #module::__names::#ident, #ty> };
-                }
-                let marker = format_ident!("__{}_is_set", field.ident.unraw());
-                quote! { #slot: #module::#marker }
-            })
-            .collect::<Vec<_>>();
-
         let generated = self.fields.iter().filter_map(|f| {
             let Some(Generate::Path(path)) = &f.generate else {
                 return None;
@@ -341,64 +50,33 @@ impl<'a> Generator<'a> {
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
-        let ctx_enum = self.context_enum_name();
-        let context_new = self.has_rules().then(|| {
-            quote! {
-                /// Run the rules of this context as well (Rails `save(context: :name)`).
-                #[must_use]
-                pub fn context(mut self, context: #ctx_enum) -> Self {
-                    self.values.push((
-                        #p::CONTEXT,
-                        #p::Bind::I64(#p::ValidationContext::mask(context) as i64),
-                    ));
-                    self
-                }
+        quote! {
+            #[allow(unused_mut)]
+            fn __generated(
+                mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
+            ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                #(#generated)*
+                #normalized_values
+                values
             }
-        });
-        let (record_check_in, shape_check_in) = if self.has_rules() {
-            (
-                quote! {
-                    let mask = context.map_or(0, #ctx_enum::__mask_of);
-                    #p::valid_record_in(self, mask)
-                },
-                quote! {
-                    let mut values = Self::__generated(self.values.clone());
-                    if let ::core::option::Option::Some(name) = context {
-                        values.push((#p::CONTEXT, #p::Bind::I64(#ctx_enum::__mask_of(name) as i64)));
-                    }
-                    #p::validate_new::<#model>(&values)
-                },
-            )
+        }
+    }
+
+    /// `impl Valid for Post`: a stored record checks the model's rules.
+    pub(crate) fn record_valid(&self) -> Option<Tokens> {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let record_check_in = if self.has_rules() {
+            let ctx_enum = self.context_enum_name();
+            quote! {
+                let mask = context.map_or(0, #ctx_enum::__mask_of);
+                #p::valid_record_in(self, mask)
+            }
         } else {
-            (
-                quote! { let _ = context; #krate::Record::valid(self) },
-                quote! { let _ = context; self.check() },
-            )
+            quote! { let _ = context; #krate::Record::valid(self) }
         };
-        let validate_children_in = self.has_rules().then(|| {
-            quote! {
-                /// [`validate_children`](Self::validate_children) in a named context (Rails
-                /// `valid?(:name)` with `validates_associated`): the record's rules of the
-                /// context, and the children checked in it too.
-                pub fn validate_children_in(
-                    &self,
-                    context: #ctx_enum,
-                    children: impl #p::ChildCheck,
-                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    let name = #p::ValidationContext::context_name(context);
-                    let context = ::core::option::Option::Some(name);
-                    let mut errors = ::core::result::Result::err({ #shape_check_in })
-                        .unwrap_or_default();
-                    errors.children_in(children, ::core::option::Option::Some(name));
-                    if errors.is_empty() {
-                        ::core::result::Result::Ok(())
-                    } else {
-                        ::core::result::Result::Err(errors)
-                    }
-                }
-            }
-        });
-        let record_valid = self.has_key().then(|| {
+        self.has_key().then(|| {
             quote! {
                 impl #p::Valid for #model {
                     type Model = #model;
@@ -410,264 +88,204 @@ impl<'a> Generator<'a> {
                     }
                 }
             }
+        })
+    }
+
+    /// `NewPost`: one public field per insertable column, the plain-struct form of the create
+    /// shape (`Post::create(NewPost { title, ..Default::default() }, db)`). A column the insert
+    /// needs is `T`; a nullable, defaulted, generated or `#[param(skip)]` one is `Option<T>`.
+    pub(crate) fn new_struct(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let (vis, model) = (self.vis, self.model);
+        let name = format_ident!("New{}", self.model_name);
+        let columns = self.fields.iter().filter(|f| {
+            !f.key
+                && !f.managed
+                && !f.generated
+                && !f.lock_version
+                && matches!(f.kind, FieldKind::Plain)
         });
-        let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
-            quote! {
-                /// Like `validate`, and also the rules that query the database
-                /// (`unique`), on `db`.
-                pub async fn validate_with<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<()> {
-                    #p::validate_new_with::<#model, E>(&Self::__generated(self.values.clone()), db).await
-                }
+        let (mut fields, mut reads, mut binds) = (vec![], vec![], vec![]);
+        let (mut idents, mut de_bounds, mut bounds) = (vec![], vec![], vec![]);
+        for (field, column) in self.with_transients(columns) {
+            let (ident, ty) = (&field.ident, &field.ty);
+            let key = ident.unraw().to_string();
+            idents.push(ident);
+            if field.required() && !field.param_skip && !field.transient {
+                fields.push(quote!(pub #ident: #ty,));
+                reads.push(quote!(#ident: __m.req(#key)?,));
+                binds.push(
+                    quote!(#p::put(&mut __v, #column, ::core::option::Option::Some(&self.#ident));),
+                );
+                bounds.push(quote!(#ty: ::core::default::Default));
+            } else {
+                fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
+                reads.push(match field.param_skip {
+                    true => quote!(#ident: ::core::option::Option::None,),
+                    false => quote!(#ident: __m.opt(#key)?,),
+                });
+                binds.push(quote!(#p::put(&mut __v, #column, self.#ident.as_ref());));
             }
+            if !field.param_skip {
+                de_bounds.push(ty);
+            }
+        }
+        // A polymorphic reference writes its kind and key columns; required when NOT NULL.
+        let module = &self.module;
+        let morphs = self.fields.iter().filter(|f| {
+            matches!(f.kind, FieldKind::Morph(_)) && f.alias_of.is_none() && !f.readonly
         });
-        quote! {
-            /// The create shape: one setter per column; `create` exists once every
-            /// required column is set.
-            #[must_use = "a create shape does nothing until `.create(db)` is awaited"]
-            #vis struct #new_shape<__State> {
-                values: ::std::vec::Vec<(&'static str, #p::Bind)>,
-                state: ::core::marker::PhantomData<fn() -> __State>,
-            }
-
-            impl<__State> ::core::clone::Clone for #new_shape<__State> {
-                fn clone(&self) -> Self {
-                    Self { values: self.values.clone(), state: ::core::marker::PhantomData }
-                }
-            }
-
-            #(#wide_impls)*
-
-            impl<__State> #new_shape<__State> {
-                #[inline]
-                fn __set<__Out>(mut self, column: &'static str, bind: #p::Bind) -> #new_shape<__Out> {
-                    self.values.push((column, bind));
-                    #new_shape { values: self.values, state: ::core::marker::PhantomData }
-                }
-
-                #(#impls)*
-
-                #(#optional)*
-
-                #context_new
-
-                /// `#[column(generate = path)]`: the columns the caller left unset get their
-                /// generated value before anything validates or writes.
-                #[allow(unused_mut)]
-                fn __generated(
-                    mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
-                ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    #(#generated)*
-                    #normalized_values
-                    values
-                }
-
-                /// Rails `attribute_present?` of an unsaved record (D254).
-                #[must_use]
-                pub fn present<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                    #krate::Attribute::present(&self.attribute(column))
-                }
-
-                /// Rails `title?` of an unsaved record (D254).
-                #[must_use]
-                pub fn predicate<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                    #krate::Attribute::predicate(&self.attribute(column))
-                }
-
-                /// Every column's value as the draft holds it, in column order (Rails `attributes_for_database` of an
-                /// unsaved record): the one set, else the default `new()` holds, else NULL.
-                #[must_use]
-                pub fn attribute_binds(&self) -> ::std::vec::Vec<#p::Bind> {
-                    <#model as #p::Model>::COLUMNS
-                        .iter()
-                        .map(|__c| {
-                            self.values
-                                .iter()
-                                .rev()
-                                .find(|(__n, _)| *__n == __c.name)
-                                .map_or(#p::Bind::Null(__c.logical), |(_, __b)| __b.clone())
-                        })
-                        .collect()
-                }
-
-                /// The value the draft holds for a column, as a Rails reader on an unsaved
-                /// record answers it; `None` when the column is unset or set to NULL.
-                #[must_use]
-                pub fn attribute<C: #p::Column<Model = #model>>(
-                    &self,
-                    _column: C,
-                ) -> ::core::option::Option<C::Type> {
-                    self.values
-                        .iter()
-                        .rev()
-                        .find(|(__n, _)| *__n == C::NAME)
-                        .and_then(|(_, __b)| {
-                            // The value as the write will store it (`normalize`, `precision`).
-                            let __b = <#model as #p::Model>::__normalize(C::NAME, __b.clone());
-                            <C::Type as #p::SqlType>::from_bind(&__b)
-                        })
-                }
-
-                /// Every column the draft sets, with the value before (NULL: a new record's
-                /// was) and the one to write (`topic.changes` of `Topic.new(title: ..)`).
-                #[must_use]
-                pub fn changes(&self) -> ::std::vec::Vec<#krate::AttributeChange<#model>> {
-                    #p::new_record_changes::<#model>(&self.values)
-                }
-
-                /// Mark a `#[transient]` attribute changed whatever its value (Rails
-                /// `attribute_will_change!` of a virtual attribute of a new record): it is in
-                /// `changes`, and nothing of it is written.
-                #[must_use]
-                pub fn will_change<C: #p::Column<Model = #model> + #module::__virtual>(mut self, _column: C) -> Self {
-                    self.values.push((
-                        <C as #module::__virtual>::FORCED,
-                        #p::Bind::Null(<C::Type as #p::SqlType>::LOGICAL),
-                    ));
-                    self
-                }
-
-                /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
-                /// new record).
-                #[must_use]
-                pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                    self.attribute_change(column).is_some()
-                }
-
-                /// The value before (NULL) and the one the draft writes, for a column it sets.
-                #[must_use]
-                pub fn attribute_change<C: #p::Column<Model = #model>>(
-                    &self,
-                    _column: C,
-                ) -> ::core::option::Option<(
-                    ::core::option::Option<C::Type>,
-                    ::core::option::Option<C::Type>,
-                )> {
-                    #p::new_record_change_to::<#model, C>(&self.values)
-                }
-
-                /// Whether the draft changes the key of a document column (Rails `color_changed?`).
-                #[must_use]
-                pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> bool {
-                    self.attribute_change_key(key).is_some()
-                }
-
-                /// The key's value before (the default document's) and after (Rails `color_change`).
-                #[must_use]
-                pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> ::core::option::Option<(V, V)> {
-                    key.__of_changes(&self.changes())
-                }
-
-                /// The key's value of a new record before it is set (Rails `color_was`): `None` until the
-                /// column is set.
-                #[must_use]
-                pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                    &self,
-                    key: #krate::Key<#model, T, V>,
-                ) -> ::core::option::Option<V> {
-                    key.__was_of_changes(&self.changes())
-                }
-
-                /// Create without running the model's `#[validate]` rules
-                /// (Rails `save(validate: false)`).
-                pub fn skip_validation(mut self) -> Self {
-                    self.values.push((#p::SKIP_VALIDATION, #p::Bind::Bool(true)));
-                    self
-                }
-            }
-
-            impl<#(#slots,)*> #new_shape<(#(#slots,)*)> {
-                /// Insert the row and return it as the database stored it.
-                pub async fn create<E>(self, db: &E) -> #p::Result<#model>
-                where
-                    #(#bounds,)*
-                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                {
-                    #p::insert::<#model, E>(Self::__generated(self.values), db).await
-                }
-
-                /// Like `create`, and the result also holds what the insert changed
-                /// (`saved_changes` after `create`).
-                pub async fn create_saved<E>(self, db: &E) -> #p::Result<#krate::Saved<#model>>
-                where
-                    #(#bounds,)*
-                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                {
-                    #p::insert_saved::<#model, E>(Self::__generated(self.values), db).await
-                }
-
-                /// Whether the row passes the model's `#[validate]` rules, without
-                /// writing (Rails `valid?` on a new record).
-                pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
-                }
-
-                #validate_with_new
-
-                #validate_children_in
-
-                /// `validate` and the children this record would be saved with, checked against
-                /// their relations' `validate` and `size(..)` (`valid?` with
-                /// `validates_associated` / `validates_size_of`).
-                pub fn validate_children(
-                    &self,
-                    children: impl #p::ChildCheck,
-                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    let mut errors = self.validate().err().unwrap_or_default();
-                    errors.children(children);
-                    if errors.is_empty() {
-                        ::core::result::Result::Ok(())
-                    } else {
-                        ::core::result::Result::Err(errors)
+        for field in morphs {
+            let (ident, ty) = (&field.ident, &field.ty);
+            let key = ident.unraw().to_string();
+            let put = quote!(#p::put_morph::<#module::#ident>);
+            idents.push(ident);
+            if field.nullable || field.param_skip {
+                fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
+                reads.push(match field.param_skip {
+                    true => quote!(#ident: ::core::option::Option::None,),
+                    false => quote!(#ident: __m.opt(#key)?,),
+                });
+                binds.push(quote! {
+                    if let ::core::option::Option::Some(__k) = &self.#ident {
+                        #put(&mut __v, ::core::option::Option::Some(__k.clone()));
                     }
-                }
-
-                /// Insert the row without reading it back: the number of rows
-                /// inserted, which is 1.
-                pub async fn insert<E>(self, db: &E) -> #p::Result<u64>
-                where
-                    #(#bounds,)*
-                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                {
-                    #p::insert_only::<#model, E>(Self::__generated(self.values), db).await
+                });
+            } else {
+                fields.push(quote!(pub #ident: #ty,));
+                reads.push(quote!(#ident: __m.req(#key)?,));
+                binds.push(
+                    quote!(#put(&mut __v, ::core::option::Option::Some(self.#ident.clone()));),
+                );
+                bounds.push(quote!(#ty: ::core::default::Default));
+            }
+            if !field.param_skip {
+                de_bounds.push(ty);
+            }
+        }
+        let de = self.de_impl(&name, &reads, &de_bounds);
+        quote! {
+            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }, db)`,
+            /// or deserialized from request params. `validate` checks the model's rules without the database.
+            /// A `None` field is left out of the `INSERT`: the column's database default applies,
+            /// or NULL where it has none.
+            #[allow(dead_code)]
+            #vis struct #name { #(#fields)* }
+            #de
+            impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
+                fn default() -> Self {
+                    Self { #(#idents: ::core::default::Default::default(),)* }
                 }
             }
-
-            impl<#(#slots,)*> #p::NewRow<#model> for #new_shape<(#(#slots,)*)>
-            where
-                #(#bounds,)*
-            {
+            impl #name {
+                fn __binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    let mut __v = ::std::vec::Vec::new();
+                    #(#binds)*
+                    __v
+                }
+                /// Whether the row passes the model's `#[validate]` rules, without writing
+                /// (Rails `valid?` on a new record). Uniqueness is checked by `create`.
+                pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&<#model as #p::Model>::__generated(self.__binds()))
+                }
+            }
+            impl #p::NewRow<#model> for #name {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    Self::__generated(self.values)
+                    <#model as #p::Model>::__generated(self.__binds())
                 }
             }
-
-            impl<#(#slots,)*> #p::Valid for #new_shape<(#(#slots,)*)>
-            where
-                #(#bounds,)*
-            {
-                type Model = #model;
-                fn check(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
-                }
-                fn check_in(&self, context: ::core::option::Option<#p::ContextName>) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                    #shape_check_in
-                }
-            }
-
-            #record_valid
-
-            impl<__State> #p::PartialRow<#model> for #new_shape<__State> {
+            impl #p::PartialRow<#model> for #name {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    Self::__generated(self.values)
+                    <#model as #p::Model>::__generated(self.__binds())
+                }
+            }
+            impl #p::NewRecord<#model> for #name {
+                fn __given(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    self.__binds()
+                }
+            }
+        }
+    }
+
+    /// The settable columns, then the non-decimal transients (`~name`).
+    fn with_transients<'f>(
+        &'f self,
+        columns: impl Iterator<Item = &'f FieldInfo>,
+    ) -> impl Iterator<Item = (&'f FieldInfo, String)> {
+        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
+        columns
+            .map(|f| (f, f.column.clone()))
+            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
+    }
+
+    /// `Deserialize` by name through `DeMap`, one call per field. Each bound is under
+    /// `for<'__d>`, so it is checked where it is used and a model with a field type that cannot
+    /// be deserialized still compiles.
+    fn de_impl(&self, name: &Ident, reads: &[Tokens], types: &[&syn::Type]) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        quote! {
+            impl<'de> #p::serde::Deserialize<'de> for #name where #(for<'__d> #types: #p::serde::de::DeserializeOwned,)* {
+                fn deserialize<__D: #p::serde::Deserializer<'de>>(__d: __D) -> ::core::result::Result<Self, __D::Error> {
+                    let mut __m = #p::DeMap::read(__d)?;
+                    ::core::result::Result::Ok(Self { #(#reads)* })
+                }
+            }
+        }
+    }
+
+    /// `PostChanges`: one `Option` per settable column, the plain-struct form of an update
+    /// (`post.update(PostChanges { title: Some(..), ..Default::default() }, db)`). `None` leaves
+    /// the column alone; a nullable column is `Option<Option<T>>`, so `Some(None)` writes NULL.
+    pub(crate) fn changes_struct(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let (vis, model) = (self.vis, self.model);
+        let name = format_ident!("{}Changes", self.model_name);
+        let columns = self.fields.iter().filter(|f| {
+            !f.key
+                && !f.lock_version
+                && !f.readonly
+                && !f.generated
+                && matches!(f.kind, FieldKind::Plain)
+        });
+        let (mut fields, mut reads, mut sets, mut bounds) = (vec![], vec![], vec![], vec![]);
+        for (field, column) in self.with_transients(columns) {
+            let (ident, ty) = (&field.ident, &field.ty);
+            let key = ident.unraw().to_string();
+            let null = field.nullable && !field.transient;
+            let (ty_full, read, put) = match null {
+                true => (
+                    quote!(::core::option::Option<#ty>),
+                    quote!(__m.given(#key)?),
+                    quote!(#p::put_null),
+                ),
+                false => (quote!(#ty), quote!(__m.opt(#key)?), quote!(#p::put)),
+            };
+            fields.push(quote!(pub #ident: ::core::option::Option<#ty_full>,));
+            reads.push(match field.param_skip {
+                true => quote!(#ident: ::core::option::Option::None,),
+                false => quote!(#ident: #read,),
+            });
+            sets.push(quote!(#put(&mut __v, #column, self.#ident.as_ref());));
+            if !field.param_skip {
+                bounds.push(ty);
+            }
+        }
+        let de = self.de_impl(&name, &reads, &bounds);
+        quote! {
+            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }, db)`,
+            /// or deserialized from PATCH params. A `None` field is left as it is.
+            #[allow(dead_code)]
+            #[derive(::core::default::Default)]
+            #vis struct #name { #(#fields)* }
+            #de
+            impl #p::ChangeRow<#model> for #name {
+                fn __sets(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    let mut __v = ::std::vec::Vec::new();
+                    #(#sets)*
+                    __v
                 }
             }
         }

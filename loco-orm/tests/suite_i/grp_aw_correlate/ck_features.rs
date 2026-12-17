@@ -104,9 +104,18 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
 
     // A key order that is not the struct's field order: `first` and `find` use `(shop_id, id)`.
     Cart::insert_all([
-        Cart::new().id(1).shop_id(2).title("b"),
-        Cart::new().id(2).shop_id(1).title("a"),
-        Cart::new().id(1).shop_id(1).title("c"),
+        Cart::new()
+            .set(Cart::id, 1)
+            .set(Cart::shop_id, 2)
+            .set(Cart::title, "b"),
+        Cart::new()
+            .set(Cart::id, 2)
+            .set(Cart::shop_id, 1)
+            .set(Cart::title, "a"),
+        Cart::new()
+            .set(Cart::id, 1)
+            .set(Cart::shop_id, 1)
+            .set(Cart::title, "c"),
     ])
     .run(db)
     .await?;
@@ -133,11 +142,31 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     );
 
     // `through` writers over composite hops.
-    let post = Post::new().blog_id(7).title("p").create(db).await?;
-    let other = Post::new().blog_id(8).title("q").create(db).await?;
-    let rails = Tag::new().blog_id(7).name("rails").create(db).await?;
-    let rust = Tag::new().blog_id(7).name("rust").create(db).await?;
-    let foreign = Tag::new().blog_id(8).name("foreign").create(db).await?;
+    let post = Post::new()
+        .set(Post::blog_id, 7)
+        .set(Post::title, "p")
+        .create(db)
+        .await?;
+    let other = Post::new()
+        .set(Post::blog_id, 8)
+        .set(Post::title, "q")
+        .create(db)
+        .await?;
+    let rails = Tag::new()
+        .set(Tag::blog_id, 7)
+        .set(Tag::name, "rails")
+        .create(db)
+        .await?;
+    let rust = Tag::new()
+        .set(Tag::blog_id, 7)
+        .set(Tag::name, "rust")
+        .create(db)
+        .await?;
+    let foreign = Tag::new()
+        .set(Tag::blog_id, 8)
+        .set(Tag::name, "foreign")
+        .create(db)
+        .await?;
     take(&log);
 
     post.assoc(Post::tags).push(&rails, db).await?;
@@ -157,7 +186,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
 
     let created = post
         .assoc(Post::tags)
-        .create(Tag::new().blog_id(7).name("new"), db)
+        .create(Tag::new().set(Tag::blog_id, 7).set(Tag::name, "new"), db)
         .await?;
     assert_eq!((created.blog_id, created.name.as_str()), (7, "new"));
     let mut names: Vec<String> = post
@@ -240,7 +269,12 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     );
     // A join insert that fails rolls the whole `replace` back: the old link stays.
     post.assoc(Post::tags).push(&rails, db).await?;
-    let bad = Tag::new().blog_id(7).id(999).name("bad").create(db).await?;
+    let bad = Tag::new()
+        .set(Tag::blog_id, 7)
+        .set(Tag::id, 999)
+        .set(Tag::name, "bad")
+        .create(db)
+        .await?;
     assert!(post
         .assoc(Post::tags)
         .replace(&[rust.clone(), bad], db)

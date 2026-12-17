@@ -120,13 +120,16 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
         };
         for &(s, d) in cases {
             let rec = AbNumber::new()
-                .single(s)
-                .double(d)
+                .set(AbNumber::single, s)
+                .set(AbNumber::double, d)
                 .create(&db)
                 .await
                 .unwrap();
             let rec = AbNumber::find(rec.id, &db).await.unwrap();
-            let change = rec.change().single(s).double(d);
+            let change = rec
+                .change()
+                .set(AbNumber::single, s)
+                .set(AbNumber::double, d);
             assert!(!change.has_changes_to_save(), "{url} {s} {d}");
         }
         raw::execute("DROP TABLE ab_numbers")

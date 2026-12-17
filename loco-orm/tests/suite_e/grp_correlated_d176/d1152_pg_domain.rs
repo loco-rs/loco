@@ -50,7 +50,7 @@ async fn domain_column_acts_like_its_base_type_and_reverses() {
     let empty = Domain::new().create(&db).await.unwrap();
     assert_eq!(Domain::find(empty.id, &db).await.unwrap().price, None);
     let priced = Domain::new()
-        .price("34.15".parse::<Decimal>().unwrap())
+        .set(Domain::price, "34.15".parse::<Decimal>().unwrap())
         .create(&db)
         .await
         .unwrap();
@@ -61,7 +61,7 @@ async fn domain_column_acts_like_its_base_type_and_reverses() {
 
     // The domain keeps the base type's scale.
     let rounded = Domain::new()
-        .price("1.239".parse::<Decimal>().unwrap())
+        .set(Domain::price, "1.239".parse::<Decimal>().unwrap())
         .create(&db)
         .await
         .unwrap();

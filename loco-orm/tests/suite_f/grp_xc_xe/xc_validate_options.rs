@@ -39,11 +39,11 @@ async fn options_follow_rails() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     let one = |status: &str, pages, rating, reason: Option<&str>, memo: Option<&str>| {
         Item::new()
-            .pages(pages)
-            .rating(rating)
-            .status(status)
-            .reason(reason.map(str::to_owned))
-            .memo(memo.map(str::to_owned))
+            .set(Item::pages, pages)
+            .set(Item::rating, rating)
+            .set(Item::status, status)
+            .set(Item::reason, reason.map(str::to_owned))
+            .set(Item::memo, memo.map(str::to_owned))
     };
     // 0 is not odd and not greater than 0: the comparison first, as Rails, though `odd` is written first
     assert_eq!(

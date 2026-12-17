@@ -115,8 +115,16 @@ async fn databases(name: &str) -> Vec<Db> {
 #[tokio::test]
 async fn guide_rekey() {
     for db in databases("dy_rekey").await {
-        let one = Person::new().first_name("David").create(&db).await.unwrap();
-        let two = Person::new().first_name("Mary").create(&db).await.unwrap();
+        let one = Person::new()
+            .set(Person::first_name, "David")
+            .create(&db)
+            .await
+            .unwrap();
+        let two = Person::new()
+            .set(Person::first_name, "Mary")
+            .create(&db)
+            .await
+            .unwrap();
         let change = one.clone().change().rekey(Id::new(42));
         assert_eq!(change.attribute_was(Person::id), Some(one.id));
         assert_eq!(change.attribute(Person::id), Some(Id::new(42)));
@@ -138,9 +146,9 @@ async fn guide_rekey() {
 async fn rekey_of_a_composite_key_takes_the_tuple() {
     for db in databases("dy_rekey_cpk").await {
         let book = Book::new()
-            .author_id(3)
-            .id(4)
-            .title("t")
+            .set(Book::author_id, 3)
+            .set(Book::id, 4)
+            .set(Book::title, "t")
             .create(&db)
             .await
             .unwrap();
@@ -159,8 +167,15 @@ async fn rekey_of_a_composite_key_takes_the_tuple() {
 #[tokio::test]
 async fn a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes() {
     for db in databases("dy_rollback").await {
-        let person = Person::new().first_name("David").create(&db).await.unwrap();
-        let pending = person.clone().change().first_name("Ruby on Rails");
+        let person = Person::new()
+            .set(Person::first_name, "David")
+            .create(&db)
+            .await
+            .unwrap();
+        let pending = person
+            .clone()
+            .change()
+            .set(Person::first_name, "Ruby on Rails");
         let outcome: Result<()> = db
             .transaction(async |tx| {
                 pending.clone().update(tx).await?;
@@ -185,7 +200,7 @@ async fn a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes()
 async fn guide_rolled_back() {
     for db in databases("dy_rolled_back").await {
         let topic = Topic::new()
-            .title("The Fifth Topic")
+            .set(Topic::title, "The Fifth Topic")
             .create(&db)
             .await
             .unwrap();
@@ -195,12 +210,12 @@ async fn guide_rolled_back() {
                 let first = topic
                     .clone()
                     .change()
-                    .title(Some("Ruby on Rails".to_owned()))
+                    .set(Topic::title, Some("Ruby on Rails".to_owned()))
                     .update_saved(tx)
                     .await?;
                 let second = Clone::clone(&*first)
                     .change()
-                    .title(Some("Another Title".to_owned()))
+                    .set(Topic::title, Some("Another Title".to_owned()))
                     .update_saved(tx)
                     .await?;
                 tx.set_rollback_only();
@@ -241,12 +256,12 @@ async fn guide_rolled_back() {
                 let there = topic
                     .clone()
                     .change()
-                    .title(Some("Elsewhere".to_owned()))
+                    .set(Topic::title, Some("Elsewhere".to_owned()))
                     .update_saved(tx)
                     .await?;
                 let again = Clone::clone(&*there)
                     .change()
-                    .title(topic.title.clone())
+                    .set(Topic::title, topic.title.clone())
                     .update_saved(tx)
                     .await?;
                 Ok::<_, Error>(there.and_then(again))
@@ -261,7 +276,7 @@ async fn guide_rolled_back() {
 
 #[tokio::test]
 async fn a_create_shape_reports_what_it_would_change() {
-    let shape = Parent::new().name("DHH");
+    let shape = Parent::new().set(Parent::name, "DHH");
     assert!(shape.will_save_change_to(Parent::name));
     assert!(!shape.will_save_change_to(Parent::id));
     assert_eq!(
@@ -270,7 +285,11 @@ async fn a_create_shape_reports_what_it_would_change() {
     );
     assert_eq!(shape.changes().len(), 1);
     for db in databases("dy_shape").await {
-        let saved = Parent::new().name("DHH").create_saved(&db).await.unwrap();
+        let saved = Parent::new()
+            .set(Parent::name, "DHH")
+            .create_saved(&db)
+            .await
+            .unwrap();
         assert_eq!(
             saved.saved_change_to(Parent::name),
             Some((None, Some("DHH".to_owned())))
@@ -283,14 +302,22 @@ async fn a_create_shape_reports_what_it_would_change() {
 #[tokio::test]
 async fn association_changed_reads_the_foreign_key() {
     for db in databases("dy_assoc").await {
-        let a = Parent::new().name("a").create(&db).await.unwrap();
-        let b = Parent::new().name("b").create(&db).await.unwrap();
-        let node = Node::new().name("n").create(&db).await.unwrap();
+        let a = Parent::new()
+            .set(Parent::name, "a")
+            .create(&db)
+            .await
+            .unwrap();
+        let b = Parent::new()
+            .set(Parent::name, "b")
+            .create(&db)
+            .await
+            .unwrap();
+        let node = Node::new().set(Node::name, "n").create(&db).await.unwrap();
         assert!(!node.clone().change().association_changed(Node::parent));
         assert!(node
             .clone()
             .change()
-            .parent_id(Some(a.id))
+            .set(Node::parent_id, Some(a.id))
             .association_changed(Node::parent));
         let saved = node.assoc(Node::parent).set_saved(&a, &db).await.unwrap();
         assert!(saved.association_previously_changed(Node::parent));
@@ -316,8 +343,15 @@ async fn association_changed_reads_the_foreign_key() {
 #[tokio::test]
 async fn touch_saved_reports_the_stamp_and_the_lock_version() {
     for db in databases("dy_touch").await {
-        let topic = Topic::new().title("t").create(&db).await.unwrap();
-        let pending = topic.clone().change().title(Some("other".to_owned()));
+        let topic = Topic::new()
+            .set(Topic::title, "t")
+            .create(&db)
+            .await
+            .unwrap();
+        let pending = topic
+            .clone()
+            .change()
+            .set(Topic::title, Some("other".to_owned()));
         let saved = topic.touch_saved(&db).await.unwrap();
         let mut names: Vec<_> = saved
             .saved_changes()
@@ -350,7 +384,11 @@ async fn sanitize_checks() {
 async fn like_checks() {
     for db in databases("dy_like").await {
         for name in ["50% off", "50x off", "snake_case", "snakeXcase"] {
-            Parent::new().name(name).create(&db).await.unwrap();
+            Parent::new()
+                .set(Parent::name, name)
+                .create(&db)
+                .await
+                .unwrap();
         }
         let hits =
             |term: &str| Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')));
@@ -395,7 +433,11 @@ async fn hints_checks() {
 #[tokio::test]
 async fn a_hinted_query_still_runs() {
     for db in databases("dy_hint").await {
-        Parent::new().name("a").create(&db).await.unwrap();
+        Parent::new()
+            .set(Parent::name, "a")
+            .create(&db)
+            .await
+            .unwrap();
         let rows = Parent::query()
             .optimizer_hints("NO_INDEX(dy_parents)")
             .all(&db)
@@ -468,7 +510,7 @@ async fn a_json_document_in_a_text_column_plucks_back_typed() {
         let document: std::collections::BTreeMap<String, String> =
             [("foo".to_owned(), "bar".to_owned())].into();
         let stored = Document::new()
-            .content(Some(Json(document.clone())))
+            .set(Document::content, Some(Json(document.clone())))
             .create(&db)
             .await
             .unwrap();
@@ -488,14 +530,14 @@ async fn a_json_document_in_a_text_column_plucks_back_typed() {
 async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
     for db in databases("dy_scope").await {
         Reply::new()
-            .title("r1")
-            .content("hello world")
+            .set(Reply::title, "r1")
+            .set(Reply::content, "hello world")
             .create(&db)
             .await
             .unwrap();
         let again = Reply::new()
-            .title("r1")
-            .content("hello world")
+            .set(Reply::title, "r1")
+            .set(Reply::content, "hello world")
             .create(&db)
             .await;
         let Err(Error::Validation(errors)) = again else {
@@ -504,8 +546,8 @@ async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
         assert_eq!(errors.full_messages(), ["Content has already been taken"]);
         // Another scope value is another set of rows.
         Reply::new()
-            .title("r2")
-            .content("hello world")
+            .set(Reply::title, "r2")
+            .set(Reply::content, "hello world")
             .create(&db)
             .await
             .unwrap();

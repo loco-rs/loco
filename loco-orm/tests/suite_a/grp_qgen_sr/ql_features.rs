@@ -151,8 +151,16 @@ fn context_values_are_typed_by_name() {
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     reset(db, ddl).await?;
     let seen = listen(db);
-    Item::new().title("one").owner("o").create(db).await?;
-    Item::new().title("two").owner("o").create(db).await?;
+    Item::new()
+        .set(Item::title, "one")
+        .set(Item::owner, "o")
+        .create(db)
+        .await?;
+    Item::new()
+        .set(Item::title, "two")
+        .set(Item::owner, "o")
+        .create(db)
+        .await?;
     taken(&seen);
 
     // ---- annotate on writes: the comment is last, as Rails writes it
@@ -160,7 +168,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all_rows()
         .annotate("foo")
         .change()
-        .body("same")
+        .set(Item::body, "same")
         .update_all(db)
         .await?;
     assert_eq!(updated, 2);
@@ -183,13 +191,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "{sql:?}"
     );
     assert!(sql[0].ends_with(" /* a */ /* * /b */"), "{sql:?}");
-    Item::new().title("two").owner("o").create(db).await?;
+    Item::new()
+        .set(Item::title, "two")
+        .set(Item::owner, "o")
+        .create(db)
+        .await?;
     taken(&seen);
 
     // ---- query logs: every statement of the pool carries the comment
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     Item::query().all(db).await?;
-    Item::new().title("three").create(db).await?;
+    Item::new().set(Item::title, "three").create(db).await?;
     let sql = taken(&seen);
     assert!(
         sql.iter().all(|s| s.ends_with(" /*application:blog*/")),
@@ -257,9 +269,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // the index read behind an unchanged-record check is internal: it is neither commented
     // nor reported, so the statements seen are the application's own
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
-    let four = Item::new().title("four").create(db).await?;
+    let four = Item::new().set(Item::title, "four").create(db).await?;
     taken(&seen);
-    four.change().body("x").update(db).await?;
+    four.change().set(Item::body, "x").update(db).await?;
     let sql = taken(&seen);
     assert!(
         sql.iter().all(|s| s.ends_with("/*application:blog*/")),
@@ -275,9 +287,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     reset(db, ddl).await?;
     let seen = listen(db);
-    Item::new().title("a").owner("x").create(db).await?;
-    Item::new().title("b").owner("y").create(db).await?;
-    Item::new().title("c").owner("x").create(db).await?;
+    Item::new()
+        .set(Item::title, "a")
+        .set(Item::owner, "x")
+        .create(db)
+        .await?;
+    Item::new()
+        .set(Item::title, "b")
+        .set(Item::owner, "y")
+        .create(db)
+        .await?;
+    Item::new()
+        .set(Item::title, "c")
+        .set(Item::owner, "x")
+        .create(db)
+        .await?;
     taken(&seen);
 
     let by_owner = StatementCache::<Item, (String,)>::new(|(owner,)| {
@@ -332,11 +356,19 @@ async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     reset(db, ddl).await?;
     let seen = listen(db);
-    let one = Item::new().title("abc").owner("o").create(db).await?;
+    let one = Item::new()
+        .set(Item::title, "abc")
+        .set(Item::owner, "o")
+        .create(db)
+        .await?;
     taken(&seen);
 
     // No unique index: the check runs on an unchanged record (Rails queries too).
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(count, 1);
 
     // A unique index on the column: unchanged means no query.
@@ -345,20 +377,34 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     db.clear_schema_cache();
     taken(&seen);
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(count, 0);
     // changing the column, or a new record, still asks
     let (_, count) = counted(
         &seen,
-        one.clone().change().title("abc v2").validate_with(db),
+        one.clone()
+            .change()
+            .set(Item::title, "abc v2")
+            .validate_with(db),
     )
     .await;
     assert_eq!(count, 1);
-    let (_, count) = counted(&seen, Item::new().title("new").validate_with(db)).await;
+    let (_, count) = counted(&seen, Item::new().set(Item::title, "new").validate_with(db)).await;
     assert_eq!(count, 1);
     // an explicit `case_sensitive` always asks
     let checked = CheckedItem::find(Id::new(*one.id.get()), db).await?;
-    let (_, count) = counted(&seen, checked.change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        checked
+            .change()
+            .set(CheckedItem::body, "x")
+            .validate_with(db),
+    )
+    .await;
     assert_eq!(count, 1);
 
     // A partial index does not cover the rule
@@ -368,7 +414,11 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     db.clear_schema_cache();
     taken(&seen);
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(count, 1);
 
     // The schema read is cached until `clear_schema_cache`
@@ -376,10 +426,18 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     raw::execute("CREATE UNIQUE INDEX ql_items_title ON ql_items (title)")
         .run(db)
         .await?;
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(count, 1, "the cached read still says partial");
     db.clear_schema_cache();
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(count, 0);
     Ok(())
 }
@@ -396,8 +454,12 @@ impl loco_orm::migrate::prelude::Change for AddTitleIndex {
 async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     reset(db, ddl).await?;
     let seen = listen(db);
-    let one = Item::new().title("abc").create(db).await?;
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let one = Item::new().set(Item::title, "abc").create(db).await?;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(
         count, 1,
         "no index yet: the check asks (and the empty index list is cached)"
@@ -407,7 +469,11 @@ async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     loco_orm::migrate::Migrator::new(db, migrations)
         .up()
         .await?;
-    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(
+        &seen,
+        one.clone().change().set(Item::body, "x").validate_with(db),
+    )
+    .await;
     assert_eq!(
         count, 0,
         "the migration cleared the cache; the unique index covers the rule"

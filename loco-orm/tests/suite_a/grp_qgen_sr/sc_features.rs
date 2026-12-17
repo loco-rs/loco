@@ -183,7 +183,11 @@ fn unscope_keeps_the_rest_sql() {
 
 async fn guide_unscope(db: &Db) -> Result<()> {
     for (name, delta) in [("a", 5), ("b", -5), ("a", 1)] {
-        Item::new().name(name).delta(delta).create(db).await?;
+        Item::new()
+            .set(Item::name, name)
+            .set(Item::delta, delta)
+            .create(db)
+            .await?;
     }
     // `unscope(Annotate)` takes the notes off the statement; the rows are the same.
     let plain = Item::query().order(Item::id.asc()).all(db).await?;

@@ -99,14 +99,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     Person::new()
-        .ssn(Encrypted::new("111"))
-        .email(Encrypted::new("A@x.com"))
+        .set(Person::ssn, Encrypted::new("111"))
+        .set(Person::email, Encrypted::new("A@x.com"))
         .create(db)
         .await?;
     // The same ciphertext under the current and the previous scheme: reported twice, as Rails does.
     let dup = Person::new()
-        .ssn(Encrypted::new("111"))
-        .email(Encrypted::new("b@x.com"))
+        .set(Person::ssn, Encrypted::new("111"))
+        .set(Person::email, Encrypted::new("b@x.com"))
         .create(db)
         .await;
     assert_eq!(takens(dup, "ssn"), 2);
@@ -115,15 +115,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await?;
     let clear = Person::new()
-        .ssn(Encrypted::new("222"))
-        .email(Encrypted::new("d@x.com"))
+        .set(Person::ssn, Encrypted::new("222"))
+        .set(Person::email, Encrypted::new("d@x.com"))
         .create(db)
         .await;
     assert_eq!(takens(clear, "ssn"), 1);
     // A downcased attribute: the previous query lowercases the ciphertext text and finds nothing: one `taken`.
     let folded = Person::new()
-        .ssn(Encrypted::new("333"))
-        .email(Encrypted::new("a@X.COM"))
+        .set(Person::ssn, Encrypted::new("333"))
+        .set(Person::email, Encrypted::new("a@X.COM"))
         .create(db)
         .await;
     assert_eq!(takens(folded, "email"), 1);
@@ -131,8 +131,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         takens(
             Person::new()
-                .ssn(Encrypted::new("444"))
-                .email(Encrypted::new("e@x.com"))
+                .set(Person::ssn, Encrypted::new("444"))
+                .set(Person::email, Encrypted::new("e@x.com"))
                 .create(db)
                 .await,
             "ssn"

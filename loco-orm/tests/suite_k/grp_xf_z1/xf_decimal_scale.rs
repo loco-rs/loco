@@ -56,8 +56,8 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
             ("1.004", "1.00"),
         ] {
             let p = Price::new()
-                .amount(d(given))
-                .tax(None)
+                .set(Price::amount, d(given))
+                .set(Price::tax, None)
                 .create(&db)
                 .await
                 .unwrap();
@@ -73,15 +73,15 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
             );
         }
         let nulls = Price::new()
-            .amount(d("1"))
-            .tax(None)
+            .set(Price::amount, d("1"))
+            .set(Price::tax, None)
             .create(&db)
             .await
             .unwrap();
         assert_eq!(Price::find(nulls.id, &db).await.unwrap().tax, None);
         let taxed = Price::new()
-            .amount(d("1"))
-            .tax(Some(d("0.0005")))
+            .set(Price::amount, d("1"))
+            .set(Price::tax, Some(d("0.0005")))
             .create(&db)
             .await
             .unwrap();
@@ -93,8 +93,8 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
         // Update.
         let up = taxed
             .change()
-            .amount(d("9.995"))
-            .tax(Some(d("0.0015")))
+            .set(Price::amount, d("9.995"))
+            .set(Price::tax, Some(d("0.0015")))
             .update(&db)
             .await
             .unwrap();
@@ -102,8 +102,12 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
 
         // insert_many.
         Price::insert_all([
-            Price::new().amount(d("0.015")).tax(None),
-            Price::new().amount(d("0.025")).tax(None),
+            Price::new()
+                .set(Price::amount, d("0.015"))
+                .set(Price::tax, None),
+            Price::new()
+                .set(Price::amount, d("0.025"))
+                .set(Price::tax, None),
         ])
         .run(&db)
         .await

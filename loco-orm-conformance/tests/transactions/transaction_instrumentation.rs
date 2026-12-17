@@ -94,7 +94,7 @@ async fn retitle(topic: &Topic, title: &str, db: &impl Primary) {
     topic
         .clone()
         .change()
-        .title(title.to_owned())
+        .set(Topic::title, title.to_owned())
         .update(db)
         .await
         .unwrap();

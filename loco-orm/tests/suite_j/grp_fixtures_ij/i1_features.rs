@@ -121,14 +121,18 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let first = Post::new().title("First").create(db).await?;
-    let second = Post::new().title("Second").create(db).await?;
+    let first = Post::new().set(Post::title, "First").create(db).await?;
+    let second = Post::new().set(Post::title, "Second").create(db).await?;
     for (post, body) in [(first.id, "a"), (first.id, "b"), (second.id, "c")] {
-        Comment::new().post_id(post).body(body).create(db).await?;
+        Comment::new()
+            .set(Comment::post_id, post)
+            .set(Comment::body, body)
+            .create(db)
+            .await?;
     }
     Profile::new()
-        .post_id(first.id)
-        .bio("about first")
+        .set(Profile::post_id, first.id)
+        .set(Profile::bio, "about first")
         .create(db)
         .await?;
     Ok(())

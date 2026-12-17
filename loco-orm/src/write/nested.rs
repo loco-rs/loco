@@ -665,7 +665,7 @@ where
                     let mut changes =
                         super::Changes::<R::Target, super::OneRow>::for_record(record.clone());
                     for (column, bind) in values {
-                        changes = changes.set(column, Node::Bind(bind.clone()));
+                        changes = changes.put_node(column, Node::Bind(bind.clone()));
                     }
                     changes.validate()
                 }

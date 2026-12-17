@@ -147,8 +147,11 @@ macro_rules! on_both {
 /// The fixture of `contexts_test.rb`'s `setup`: one encrypted post.
 async fn post(db: &Db) -> (Post, String) {
     let post = Post::new()
-        .title(Some(Encrypted::new("Some encrypted post title")))
-        .body(Some(Encrypted::new("Some body")))
+        .set(
+            Post::title,
+            Some(Encrypted::new("Some encrypted post title")),
+        )
+        .set(Post::body, Some(Encrypted::new("Some body")))
         .create(db)
         .await
         .unwrap();
@@ -169,7 +172,7 @@ async fn lets_override(db: &Db) {
         let post = Post::all(db).await.unwrap().remove(0);
         assert_eq!(title(&post), cipher);
         post.change()
-            .title(Some(Encrypted::new("Some new title")))
+            .set(Post::title, Some(Encrypted::new("Some new title")))
             .update(db)
             .await
             .unwrap();
@@ -225,7 +228,7 @@ async fn without_wont(db: &Db) {
         let post = Post::all(db).await.unwrap().remove(0);
         assert_eq!(title(&post), cipher);
         post.change()
-            .title(Some(Encrypted::new("Some new title")))
+            .set(Post::title, Some(Encrypted::new("Some new title")))
             .update(db)
             .await
             .unwrap();
@@ -245,13 +248,16 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
 async fn without_binary(db: &Db) {
     without_encryption(async {
         Book::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(Book::name, Some(Encrypted::new("Dune")))
             .create(db)
             .await
             .unwrap();
         // A binary column holding bytes that are not UTF-8.
         Pic::new()
-            .logo(Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])))
+            .set(
+                Pic::logo,
+                Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])),
+            )
             .create(db)
             .await
             .unwrap();
@@ -281,7 +287,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attr
 
 async fn protecting_queries(db: &Db) {
     let book = Book::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(Book::name, Some(Encrypted::new("Dune")))
         .create(db)
         .await
         .unwrap();
@@ -321,7 +327,7 @@ async fn protected_invalid(db: &Db) {
     protecting_encrypted_data(async {
         let e = post
             .change()
-            .title(Some(Encrypted::new("Some new title")))
+            .set(Post::title, Some(Encrypted::new("Some new title")))
             .update(db)
             .await
             .unwrap_err();

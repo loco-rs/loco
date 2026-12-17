@@ -96,7 +96,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     take();
 
     // SavedChanges: a create compares with nil, an update with the stored row.
-    let t = Thing::new().name("a").qty(2).create(db).await?;
+    let t = Thing::new()
+        .set(Thing::name, "a")
+        .set(Thing::qty, 2)
+        .create(db)
+        .await?;
     assert_eq!(
         take(),
         [
@@ -105,7 +109,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             "thing.as:created=true qty=Some((None, Some(2))) before=None cols=[\"id\", \"name\", \"qty\"]",
         ]
     );
-    let t = t.change().qty(3).update(db).await?;
+    let t = t.change().set(Thing::qty, 3).update(db).await?;
     assert_eq!(
         take(),
         [
@@ -114,7 +118,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             "thing.as:created=false qty=Some((Some(2), Some(3))) before=Some(2) cols=[\"qty\"]",
         ]
     );
-    t.change().name("b").update(db).await?;
+    t.change().set(Thing::name, "b").update(db).await?;
     assert_eq!(
         take(),
         [
@@ -125,7 +129,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // A subtype takes the base's callbacks first, skips one by name, then its own.
-    let s = Special::new().name("s").qty(1).create(db).await?;
+    let s = Special::new()
+        .set(Special::name, "s")
+        .set(Special::qty, 1)
+        .create(db)
+        .await?;
     assert_eq!(
         take(),
         [
@@ -135,7 +143,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // The base is untouched by the subtype's skip.
-    Thing::new().name("c").qty(1).create(db).await?;
+    Thing::new()
+        .set(Thing::name, "c")
+        .set(Thing::qty, 1)
+        .create(db)
+        .await?;
     assert_eq!(take().first().map(String::as_str), Some("thing.bs:first"));
 
     // Loading: the base's after_find, then the subtype's.

@@ -118,11 +118,11 @@ async fn custom_range_rows() -> Result<()> {
 
     // test_custom_range_values: a float range keeps its bounds and their inclusivity.
     let row = Rng::new()
-        .name("float")
-        .float_range(PgRange::new(
-            Bound::Excluded(f(0.5)),
-            Bound::Included(f(0.7)),
-        ))
+        .set(Rng::name, "float")
+        .set(
+            Rng::float_range,
+            PgRange::new(Bound::Excluded(f(0.5)), Bound::Included(f(0.7))),
+        )
         .create(&db)
         .await?;
     let row = Rng::find(row.id, &db).await?;
@@ -134,8 +134,11 @@ async fn custom_range_rows() -> Result<()> {
         ))
     );
     let raw_row = Rng::new()
-        .name("raw")
-        .float_range(PgRange::new(Bound::Included(f(-1.25)), Bound::Unbounded))
+        .set(Rng::name, "raw")
+        .set(
+            Rng::float_range,
+            PgRange::new(Bound::Included(f(-1.25)), Bound::Unbounded),
+        )
         .create(&db)
         .await?;
     assert_eq!(
@@ -165,8 +168,8 @@ async fn custom_range_rows() -> Result<()> {
     for (literal, want) in cases {
         // The typed value round-trips ...
         let id = Rng::new()
-            .name(literal)
-            .string_range(want.clone())
+            .set(Rng::name, literal)
+            .set(Rng::string_range, want.clone())
             .create(&db)
             .await?
             .id;
@@ -191,8 +194,8 @@ async fn custom_range_rows() -> Result<()> {
         assert_eq!(lit.string_range, Some(want), "{literal}");
     }
     let id = Rng::new()
-        .name("empty")
-        .string_range(PgRange::empty())
+        .set(Rng::name, "empty")
+        .set(Rng::string_range, PgRange::empty())
         .create(&db)
         .await?
         .id;

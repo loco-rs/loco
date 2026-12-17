@@ -131,19 +131,32 @@ async fn setup() -> Db {
 async fn skip_runs_the_after_half_and_ends_as_a_halt() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let err = Task::new().title("skip").create(&db).await.unwrap_err();
+    let err = Task::new()
+        .set(Task::title, "skip")
+        .create(&db)
+        .await
+        .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err}");
     assert_eq!(take(), ["save:before", "save:after:false"]);
     assert_eq!(Task::query().count(&db).await.unwrap(), 0);
 
-    let task = Task::new().title("ok").create(&db).await.unwrap();
+    let task = Task::new()
+        .set(Task::title, "ok")
+        .create(&db)
+        .await
+        .unwrap();
     take();
-    let err = task.change().title("skip").update(&db).await.unwrap_err();
+    let err = task
+        .change()
+        .set(Task::title, "skip")
+        .update(&db)
+        .await
+        .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err}");
     // An update has the stored row to hand the after half (Rails: the record in memory).
     assert_eq!(take(), ["save:before", "save:after:true"]);
 
-    let task = Task::new().title("skip").create(&db).await;
+    let task = Task::new().set(Task::title, "skip").create(&db).await;
     assert!(task.is_err());
     take();
     raw::execute("INSERT INTO xc_x3_tasks (title) VALUES ('skip')")
@@ -176,7 +189,11 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
 async fn a_yielding_around_runs_both_halves() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let task = Task::new().title("ok").create(&db).await.unwrap();
+    let task = Task::new()
+        .set(Task::title, "ok")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["save:before", "before_save", "save:after:true"]);
     task.destroy(&db).await.unwrap();
     assert_eq!(
@@ -189,16 +206,25 @@ async fn a_yielding_around_runs_both_halves() {
 async fn parent_touches_follow_the_models_own_callbacks() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let owner = Owner::new().name("o").create(&db).await.unwrap();
+    let owner = Owner::new()
+        .set(Owner::name, "o")
+        .create(&db)
+        .await
+        .unwrap();
     take();
     let pet = Pet::new()
-        .owner_id(owner.id)
-        .name("rex")
+        .set(Pet::owner_id, owner.id)
+        .set(Pet::name, "rex")
         .create(&db)
         .await
         .unwrap();
     assert_eq!(take(), ["pet:after_create", "owner:after_touch:o"]);
-    let pet = pet.change().name("max").update(&db).await.unwrap();
+    let pet = pet
+        .change()
+        .set(Pet::name, "max")
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["pet:after_update", "owner:after_touch:o"]);
     pet.touch(&db).await.unwrap();
     assert_eq!(take(), ["pet:after_touch", "owner:after_touch:o"]);
@@ -210,11 +236,15 @@ async fn parent_touches_follow_the_models_own_callbacks() {
 async fn an_owner_being_destroyed_is_not_touched_by_its_pets() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let owner = Owner::new().name("o").create(&db).await.unwrap();
+    let owner = Owner::new()
+        .set(Owner::name, "o")
+        .create(&db)
+        .await
+        .unwrap();
     for name in ["a", "b"] {
         Pet::new()
-            .owner_id(owner.id)
-            .name(name)
+            .set(Pet::owner_id, owner.id)
+            .set(Pet::name, name)
             .create(&db)
             .await
             .unwrap();

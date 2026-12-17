@@ -102,7 +102,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     let tx = cx.tx().await;
     let hotel = Hotel::new().create(&tx).await.unwrap();
     let department = Department::new()
-        .hotel_id(hotel.id)
+        .set(Department::hotel_id, hotel.id)
         .create(&tx)
         .await
         .unwrap();
@@ -111,8 +111,8 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     let drink = DrinkDesigner::new().create(&tx).await.unwrap();
     for employable in [Employable::from(cake.id), Employable::from(drink.id)] {
         Chef::new()
-            .employable(employable)
-            .department_id(department.id)
+            .set_morph(Chef::employable, employable)
+            .set(Chef::department_id, department.id)
             .create(&tx)
             .await
             .unwrap();
@@ -137,20 +137,20 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
     let tx = cx.tx().await;
     let hotel = Hotel::new().create(&tx).await.unwrap();
     let department = Department::new()
-        .hotel_id(hotel.id)
+        .set(Department::hotel_id, hotel.id)
         .create(&tx)
         .await
         .unwrap();
     let drink = DrinkDesigner::new().create(&tx).await.unwrap();
     let chef = Chef::new()
-        .employable(Employable::from(drink.id))
-        .department_id(department.id)
+        .set_morph(Chef::employable, Employable::from(drink.id))
+        .set(Chef::department_id, department.id)
         .create(&tx)
         .await
         .unwrap();
     Recipe::new()
-        .chef_id(chef.id)
-        .hotel_id(hotel.id)
+        .set(Recipe::chef_id, chef.id)
+        .set(Recipe::hotel_id, hotel.id)
         .create(&tx)
         .await
         .unwrap();
@@ -173,15 +173,16 @@ async fn reflection__test_includes_accepts_symbols() {
     let tx = cx.tx().await;
     let hotel = Hotel::new().create(&tx).await.unwrap();
     let department = Department::new()
-        .hotel_id(hotel.id)
+        .set(Department::hotel_id, hotel.id)
         .create(&tx)
         .await
         .unwrap();
     Chef::new()
-        .employable(Employable::from(
-            CakeDesigner::new().create(&tx).await.unwrap().id,
-        ))
-        .department_id(department.id)
+        .set_morph(
+            Chef::employable,
+            Employable::from(CakeDesigner::new().create(&tx).await.unwrap().id),
+        )
+        .set(Chef::department_id, department.id)
         .create(&tx)
         .await
         .unwrap();
@@ -312,7 +313,11 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     use loco_orm_conformance::ar::dt::{DtAuthor, DtHardback};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = DtAuthor::new().name("John Doe").create(&tx).await.unwrap();
+    let author = DtAuthor::new()
+        .set(DtAuthor::name, "John Doe")
+        .create(&tx)
+        .await
+        .unwrap();
     let hardback = DtHardback::new().create(&tx).await.unwrap();
     author
         .assoc(DtAuthor::best_hardbacks)

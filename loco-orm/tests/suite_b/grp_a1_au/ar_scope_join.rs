@@ -91,27 +91,39 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("ann").active(true).create(db).await?;
-    let bob = Author::new().name("bob").active(false).create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "ann")
+        .set(Author::active, true)
+        .create(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "bob")
+        .set(Author::active, false)
+        .create(db)
+        .await?;
     let one = Post::new()
-        .author_id(ann.id)
-        .title("one")
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "one")
         .create(db)
         .await?;
     Post::new()
-        .author_id(ann.id)
-        .title("two")
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "two")
         .create(db)
         .await?;
     let three = Post::new()
-        .author_id(bob.id)
-        .title("three")
+        .set(Post::author_id, bob.id)
+        .set(Post::title, "three")
         .create(db)
         .await?;
-    Comment::new().post_id(one.id).body("a").create(db).await?;
     Comment::new()
-        .post_id(three.id)
-        .body("b")
+        .set(Comment::post_id, one.id)
+        .set(Comment::body, "a")
+        .create(db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, three.id)
+        .set(Comment::body, "b")
         .create(db)
         .await?;
     let seen = capture(db);
@@ -180,7 +192,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // (a) Writes: a joined scope is a key subselect (delete_all) or an UPDATE .. FROM (update_all).
     let tx = db.begin().await?;
-    assert_eq!(Post::query().change().title("x").update_all(&tx).await?, 2);
+    assert_eq!(
+        Post::query()
+            .change()
+            .set(Post::title, "x")
+            .update_all(&tx)
+            .await?,
+        2
+    );
     let update = last(&seen);
     assert!(update.starts_with(r#"UPDATE "sj_posts" "#), "{update}");
     assert!(
@@ -229,7 +248,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(hidden.reload_unscoped(db).await?.title, "three");
     assert!(!last(&seen).contains("sj_authors"));
     assert!(matches!(
-        hidden.clone().change().title("z").update(db).await,
+        hidden
+            .clone()
+            .change()
+            .set(Entry::title, "z")
+            .update(db)
+            .await,
         Err(Error::NotFound { .. })
     ));
     assert!(last(&seen).contains(&format!(
@@ -241,7 +265,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     ));
     take(&seen);
     let shown = Entry::unscoped().find(*one.id.get(), db).await?;
-    assert_eq!(shown.change().title("one!").update(db).await?.title, "one!");
+    assert_eq!(
+        shown
+            .change()
+            .set(Entry::title, "one!")
+            .update(db)
+            .await?
+            .title,
+        "one!"
+    );
     assert_eq!(
         Post::unscoped().find(*three.id.get(), db).await?.title,
         "three"

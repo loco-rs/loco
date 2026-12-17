@@ -170,9 +170,9 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         ("cocoa", 1, Some("hot".to_owned())),
     ] {
         Draft::new()
-            .name(name)
-            .qty(qty)
-            .note(note)
+            .set(Draft::name, name)
+            .set(Draft::qty, qty)
+            .set(Draft::note, note)
             .create(db)
             .await?;
     }
@@ -261,8 +261,8 @@ async fn json_contains_checks(db: &Db) -> Result<()> {
         ("c", json!({"kind": "tea", "tags": []})),
     ] {
         DocRow::new()
-            .label(label)
-            .body(Json(body))
+            .set(DocRow::label, label)
+            .set(DocRow::body, Json(body))
             .create(db)
             .await?;
     }

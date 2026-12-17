@@ -178,16 +178,6 @@ pub(crate) enum FieldKind {
     Morph(Box<MorphInfo>),
 }
 
-/// The pairs a morph write sets for its key: every key column, less the ones an ordinary field
-/// of the model writes itself (D447).
-pub(crate) fn morph_split(p: &Tokens, id_columns: &[String], mask: &[bool]) -> Tokens {
-    if mask.iter().any(|shared| *shared) {
-        quote!(#p::split_key_owned(&[#(#id_columns),*], &[#(#mask),*], id))
-    } else {
-        quote!(#p::split_key(&[#(#id_columns),*], id))
-    }
-}
-
 /// `Model::__bind_at`: the bind of the column at one position of `COLUMNS`, each arm the same
 /// expression `__binds` writes for that column, so reading one column clones one value.
 pub(crate) fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
@@ -247,6 +237,8 @@ pub(crate) struct FieldInfo {
     pub(crate) soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     pub(crate) readonly: bool,
+    /// `#[param(skip)]`: never read from request params (the `NewPost` field is `serde(skip)`).
+    pub(crate) param_skip: bool,
     /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
     /// setter, no INSERT or UPDATE column; the row still reads it.
     pub(crate) generated: bool,

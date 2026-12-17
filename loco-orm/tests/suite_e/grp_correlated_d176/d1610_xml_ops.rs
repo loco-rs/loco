@@ -65,15 +65,15 @@ async fn xml_ops() -> Result<()> {
     .run(&db)
     .await?;
     Doc::new()
-        .name("a")
-        .body(Xml::new("<a><b>one</b><b>two</b></a>"))
-        .raw("<a/>".to_owned())
+        .set(Doc::name, "a")
+        .set(Doc::body, Xml::new("<a><b>one</b><b>two</b></a>"))
+        .set(Doc::raw, "<a/>".to_owned())
         .create(&db)
         .await?;
     Doc::new()
-        .name("c")
-        .body(Xml::new("<c><d/></c>"))
-        .raw("<a>".to_owned())
+        .set(Doc::name, "c")
+        .set(Doc::body, Xml::new("<c><d/></c>"))
+        .set(Doc::raw, "<a>".to_owned())
         .create(&db)
         .await?;
 

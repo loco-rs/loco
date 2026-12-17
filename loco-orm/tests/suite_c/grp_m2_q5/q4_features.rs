@@ -60,7 +60,11 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let none: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
     assert_eq!(none, None);
     for (qty, price) in [(1, "1.50"), (2, "2.50"), (4, "3.00"), (5, "4.00")] {
-        Line::new().qty(qty).price(dec(price)).create(db).await?;
+        Line::new()
+            .set(Line::qty, qty)
+            .set(Line::price, dec(price))
+            .create(db)
+            .await?;
     }
     let price: Option<Decimal> = Line::query()
         .select(avg_decimal(Line::price))

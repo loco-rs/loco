@@ -29,7 +29,7 @@ const POSTGRES_DDL: [&str; 2] = [
 async fn guide_no_touch_expr(db: &Db) -> Result<()> {
     Visitor::filter(Visitor::id.eq(Id::new(1)))
         .change()
-        .sign_in_count(Visitor::sign_in_count + 1)
+        .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
         .update_all(db)
         .await?;
     Ok(())
@@ -43,8 +43,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .and_then(|d| d.and_hms_opt(8, 0, 0))
         .unwrap();
     Visitor::new()
-        .sign_in_count(1)
-        .updated_at(old)
+        .set(Visitor::sign_in_count, 1)
+        .set(Visitor::updated_at, old)
         .create(db)
         .await?;
     let id = Visitor::query().sole(db).await?.id;
@@ -55,7 +55,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `update_all` never stamps, however often it runs.
     Visitor::filter(Visitor::id.eq(id))
         .change()
-        .sign_in_count(Visitor::sign_in_count + 1)
+        .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
         .update_all(db)
         .await?;
     let still = Visitor::find(id, db).await?;

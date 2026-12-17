@@ -61,15 +61,23 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
         for statement in ddl(db.dialect()) {
             raw::execute(statement).run(&db).await.unwrap();
         }
-        let welcome = Post::new().title("welcome").create(&db).await.unwrap();
-        let dvd = Item::new().name("dvd").create(&db).await.unwrap();
-        Tagging::new()
-            .taggable(Some(Taggable::from(welcome.id)))
+        let welcome = Post::new()
+            .set(Post::title, "welcome")
+            .create(&db)
+            .await
+            .unwrap();
+        let dvd = Item::new()
+            .set(Item::name, "dvd")
             .create(&db)
             .await
             .unwrap();
         Tagging::new()
-            .taggable(Some(Taggable::from(dvd.id)))
+            .set_morph(Tagging::taggable, Some(Taggable::from(welcome.id)))
+            .create(&db)
+            .await
+            .unwrap();
+        Tagging::new()
+            .set_morph(Tagging::taggable, Some(Taggable::from(dvd.id)))
             .create(&db)
             .await
             .unwrap();

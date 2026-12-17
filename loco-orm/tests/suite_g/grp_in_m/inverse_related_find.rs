@@ -68,13 +68,13 @@ where
 
 async fn check(db: &Db) -> Result<()> {
     schema(db).await?;
-    let human = Human::new().name("Ada").create(db).await?;
+    let human = Human::new().set(Human::name, "Ada").create(db).await?;
     let mut ids = Vec::new();
     for topic in ["a", "b"] {
         ids.push(
             Interest::new()
-                .human_id(human.id)
-                .topic(topic)
+                .set(Interest::human_id, human.id)
+                .set(Interest::topic, topic)
                 .create(db)
                 .await?
                 .id,

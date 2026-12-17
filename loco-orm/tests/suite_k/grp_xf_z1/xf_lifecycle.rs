@@ -65,7 +65,12 @@ async fn update_columns_writes_only_the_assigned_columns() {
     let _gate = GATE.lock().await;
     for db in dbs("xf_lifecycle_columns").await {
         schema(&db).await;
-        let item = Item::new().title("a").views(1).create(&db).await.unwrap();
+        let item = Item::new()
+            .set(Item::title, "a")
+            .set(Item::views, 1)
+            .create(&db)
+            .await
+            .unwrap();
         LOG.lock().unwrap().clear();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
@@ -74,8 +79,8 @@ async fn update_columns_writes_only_the_assigned_columns() {
         // A blank title would fail the validation; `update_columns` skips it, and every callback.
         let stored = item
             .change()
-            .title("")
-            .views(5)
+            .set(Item::title, "")
+            .set(Item::views, 5)
             .update_columns(&db)
             .await
             .unwrap();
@@ -104,7 +109,11 @@ async fn update_columns_writes_only_the_assigned_columns() {
         );
 
         // An unchanged value is still written (Rails sends the assigned attributes as given).
-        item.change().views(1).update_columns(&db).await.unwrap();
+        item.change()
+            .set(Item::views, 1)
+            .update_columns(&db)
+            .await
+            .unwrap();
         assert_eq!(
             seen.lock()
                 .unwrap()
@@ -157,13 +166,18 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
     let _gate = GATE.lock().await;
     for db in frozen("xf_lifecycle_stamp").await {
         schema(&db).await;
-        let item = Item::new().title("a").views(1).create(&db).await.unwrap();
+        let item = Item::new()
+            .set(Item::title, "a")
+            .set(Item::views, 1)
+            .create(&db)
+            .await
+            .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
         // The clock has not moved since the create: the stamp equals the stored `updated_at`, which
         // Rails does not see as a change.
-        item.change().views(2).update(&db).await.unwrap();
+        item.change().set(Item::views, 2).update(&db).await.unwrap();
         let updates: Vec<String> = seen
             .lock()
             .unwrap()
@@ -192,7 +206,11 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
         let mut escaped: Option<Item> = None;
         let outcome: Result<Item, loco_orm::Error> = db
             .transaction(async |tx| {
-                let made = Item::new().title("ghost").views(1).create(tx).await?;
+                let made = Item::new()
+                    .set(Item::title, "ghost")
+                    .set(Item::views, 1)
+                    .create(tx)
+                    .await?;
                 escaped = Some(made.clone());
                 // The closure ends in an error after producing an `Item`: the commit never happens.
                 let _kept = made;
@@ -216,8 +234,8 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
 
         // A delete inside a rolled-back transaction: the row is back.
         let stays = Item::new()
-            .title("stays")
-            .views(1)
+            .set(Item::title, "stays")
+            .set(Item::views, 1)
             .create(&db)
             .await
             .unwrap();

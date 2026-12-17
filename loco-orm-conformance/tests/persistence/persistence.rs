@@ -51,7 +51,10 @@ async fn persistence__test_create() {
     let tx = cx.tx().await;
     // `Topic.new; topic.title = ...; topic.save`: there is no unsaved record, so
     // the create shape takes the title and `create` is the save.
-    let created = Topic::new().title("New Topic").create(&tx).await;
+    let created = Topic::new()
+        .set(Topic::title, "New Topic")
+        .create(&tx)
+        .await;
     let reloaded = match created {
         Ok(topic) => topic.reload(&tx).await.map(|t| t.title),
         Err(e) => Err(e),
@@ -64,7 +67,11 @@ async fn persistence__test_save_valid_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert topic.save!`: `create` returning a row is the `true`.
-    let saved = Topic::new().title("New Topic").create(&tx).await.is_ok();
+    let saved = Topic::new()
+        .set(Topic::title, "New Topic")
+        .create(&tx)
+        .await
+        .is_ok();
     check("L672", &saved);
 }
 
@@ -73,8 +80,8 @@ async fn persistence__test_create_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.create([{..}, {..}])` is two creates.
-    let first = Topic::new().title("first").create(&tx).await;
-    let second = Topic::new().title("second").create(&tx).await;
+    let first = Topic::new().set(Topic::title, "first").create(&tx).await;
+    let second = Topic::new().set(Topic::title, "second").create(&tx).await;
     let topics: Result<Vec<Topic>> = first.and_then(|a| second.map(|b| vec![a, b]));
     let topics = topics.unwrap();
     check("L728", &topics.len());
@@ -124,8 +131,8 @@ async fn persistence__test_update_all_with_hash() {
     let updated = Topic::query()
         .all_rows()
         .change()
-        .content("bulk updated with hash!")
-        .last_read(None)
+        .set(Topic::content, "bulk updated with hash!")
+        .set(Topic::last_read, None)
         .update_all(&tx)
         .await;
     check("L984", &updated);
@@ -146,7 +153,7 @@ async fn bump(tx: &Transaction<'_>, by: i32) -> Result<Account> {
     let account = Account::find(Id::new(accounts::SIGNALS37), tx).await?;
     account
         .change()
-        .credit_limit(Account::credit_limit + by)
+        .set(Account::credit_limit, Account::credit_limit + by)
         .update(tx)
         .await
 }
@@ -183,8 +190,8 @@ async fn persistence__test_update_columns() {
     let topic = match topic {
         Ok(t) => {
             t.change()
-                .approved(true)
-                .title("Sebastian Topic")
+                .set(Topic::approved, true)
+                .set(Topic::title, "Sebastian Topic")
                 .update(&tx)
                 .await
         }
@@ -203,12 +210,17 @@ async fn persistence__test_update_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
-    let topic = topic.change().approved(true).update(&tx).await;
+    let topic = topic.change().set(Topic::approved, true).update(&tx).await;
     let topic = topic.unwrap();
     check("L1160", &approved(&topic));
     let topic = topic.reload(&tx).await.unwrap();
     check("L1162", &approved(&topic));
-    let topic = topic.change().approved(false).update(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .set(Topic::approved, false)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L1165", &!approved(&topic));
     let topic = topic.reload(&tx).await.unwrap();
     check("L1167", &!approved(&topic));
@@ -220,7 +232,12 @@ async fn persistence__test_update_columns_returns_boolean() {
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
     // `update_columns` answers `true`; `update` answers the row, `Ok` is the truth.
-    let updated = topic.change().title("New title").update(&tx).await.is_ok();
+    let updated = topic
+        .change()
+        .set(Topic::title, "New title")
+        .update(&tx)
+        .await
+        .is_ok();
     check("L1418", &updated);
 }
 
@@ -230,7 +247,7 @@ async fn persistence__test_update_column_with_model_having_primary_key_other_tha
     let tx = cx.tx().await;
     let minivan = Minivan::find(minivans::COOL_FIRST.to_owned(), &tx).await;
     let minivan = match minivan {
-        Ok(m) => m.change().name("sebavan").update(&tx).await,
+        Ok(m) => m.change().set(Minivan::name, "sebavan").update(&tx).await,
         Err(e) => Err(e),
     };
     check("L1223", &minivan.map(|m| m.name));
@@ -246,8 +263,8 @@ async fn persistence__test_update() {
 
     let topic = topic
         .change()
-        .approved(true)
-        .title("The First Topic Updated")
+        .set(Topic::approved, true)
+        .set(Topic::title, "The First Topic Updated")
         .update(&tx)
         .await
         .unwrap();
@@ -257,8 +274,8 @@ async fn persistence__test_update() {
 
     let topic = topic
         .change()
-        .approved(false)
-        .title("The First Topic")
+        .set(Topic::approved, false)
+        .set(Topic::title, "The First Topic")
         .update(&tx)
         .await
         .unwrap();
@@ -275,8 +292,8 @@ async fn persistence__test_update_object() {
     let tx = cx.tx().await;
     let written_on: NaiveDateTime = "2003-12-12T23:23:00".parse().unwrap();
     let created = Topic::new()
-        .title("Another New Topic")
-        .written_on(written_on)
+        .set(Topic::title, "Another New Topic")
+        .set(Topic::written_on, written_on)
         .create(&tx)
         .await;
     let reloaded = match created {
@@ -287,7 +304,7 @@ async fn persistence__test_update_object() {
     check("L769", &reloaded.title);
     let updated = reloaded
         .change()
-        .title("Updated topic")
+        .set(Topic::title, "Updated topic")
         .update(&tx)
         .await
         .unwrap();
@@ -303,8 +320,8 @@ async fn persistence__test_save_null_string_attributes() {
     let topic = first_topic(&tx).await.unwrap();
     let topic = topic
         .change()
-        .title("null")
-        .author_name("null")
+        .set(Topic::title, "null")
+        .set(Topic::author_name, "null")
         .update(&tx)
         .await
         .unwrap();
@@ -398,7 +415,10 @@ async fn persistence__test_populates_non_primary_key_autoincremented_column() {
     let tx = cx.tx().await;
     // `TitlePrimaryKeyTopic` (`primary_key = :title`) only changes which column Rails calls
     // the key; the autoincremented `id` is still filled in by the database.
-    let created = Topic::new().title("title pk topic").create(&tx).await;
+    let created = Topic::new()
+        .set(Topic::title, "title pk topic")
+        .create(&tx)
+        .await;
     check("L39", &created.map(|t| t.id));
 }
 
@@ -475,7 +495,12 @@ async fn update_many(tx: &Transaction<'_>, ids: &[i64], contents: &[&str]) -> Re
     }
     let mut updated = Vec::new();
     for (row, content) in rows.into_iter().zip(contents) {
-        updated.push(row.change().content(*content).update(tx).await?);
+        updated.push(
+            row.change()
+                .set(Topic::content, *content)
+                .update(tx)
+                .await?,
+        );
     }
     Ok(updated)
 }
@@ -577,7 +602,14 @@ async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
     }
     let mut updated = Vec::new();
     for topic in topics {
-        updated.push(topic.change().content("updated").update(tx).await.unwrap());
+        updated.push(
+            topic
+                .change()
+                .set(Topic::content, "updated")
+                .update(tx)
+                .await
+                .unwrap(),
+        );
     }
     check(keys[2], &updated.len());
     for topic in &updated {
@@ -604,7 +636,11 @@ async fn persistence__test_raises_error_when_validations_failed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = ValidDeveloper::query().first(&tx).await.unwrap().unwrap();
-    let updated = dev.change().salary(1_000_000).update(&tx).await;
+    let updated = dev
+        .change()
+        .set(ValidDeveloper::salary, 1_000_000)
+        .update(&tx)
+        .await;
     check_err("L280", &updated);
 }
 
@@ -613,7 +649,10 @@ async fn persistence__test_save_invalid_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `reply.save!` on a `WrongReply` with a title and no content.
-    let saved = WrongReply::new().title("New reply").create(&tx).await;
+    let saved = WrongReply::new()
+        .set(WrongReply::title, "New reply")
+        .create(&tx)
+        .await;
     check_err("L677", &saved);
     // `error.message`: Rails' "Validation failed: " and the full messages.
     let message = match &saved {
@@ -637,7 +676,7 @@ async fn persistence__test_increment_nil_attribute() {
     let bumped = match topic {
         Ok(t) => {
             t.change()
-                .parent_id(coalesce(Topic::parent_id, 0) + 1)
+                .set(Topic::parent_id, coalesce(Topic::parent_id, 0) + 1)
                 .update(&tx)
                 .await
         }
@@ -686,7 +725,7 @@ async fn touched_count(tx: &Transaction<'_>, by: i32) -> Result<(Option<i32>, Op
     let before = topic.replies_count;
     let after = topic
         .change()
-        .replies_count(TouchTopic::replies_count + by)
+        .set(TouchTopic::replies_count, TouchTopic::replies_count + by)
         .update(tx)
         .await?
         .reload(tx)
@@ -759,8 +798,8 @@ async fn persistence__test_create_prefetched_pk() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = PrefetchedPost::new()
-        .title("New Message")
-        .body("New Body")
+        .set(PrefetchedPost::title, "New Message")
+        .set(PrefetchedPost::body, "New Body")
         .create(&tx)
         .await;
     check("L616", &post.map(|p| p.id));
@@ -775,7 +814,7 @@ async fn persistence__test_create_model_with_uuid_pk_populates_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let message = ChatMessage::new()
-        .content("New Message")
+        .set(ChatMessage::content, "New Message")
         .create(&tx)
         .await
         .unwrap();
@@ -792,7 +831,7 @@ async fn persistence__test_create_model_with_custom_named_uuid_pk_populates_id()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let message = ChatMessagesCustomPk::new()
-        .content("New Message")
+        .set(ChatMessagesCustomPk::content, "New Message")
         .create(&tx)
         .await
         .unwrap();
@@ -806,7 +845,12 @@ async fn persistence__test_save_nil_string_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
-    let saved = topic.change().title(None).update(&tx).await.unwrap();
+    let saved = topic
+        .change()
+        .set(Topic::title, None)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L705", &saved.reload(&tx).await.map(|t| t.title));
 }
 
@@ -814,7 +858,10 @@ async fn persistence__test_save_nil_string_attributes() {
 async fn persistence__test_save_for_record_with_only_primary_key_that_is_provided() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let created = Minimalistic::new().id(Id::new(2)).create(&tx).await;
+    let created = Minimalistic::new()
+        .set(Minimalistic::id, Id::new(2))
+        .create(&tx)
+        .await;
     check("L714", &created);
 }
 
@@ -823,8 +870,8 @@ async fn persistence__test_create_through_factory_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("New Topic")
-        .author_name("David")
+        .set(Topic::title, "New Topic")
+        .set(Topic::author_name, "David")
         .create(&tx)
         .await
         .unwrap();
@@ -839,8 +886,8 @@ async fn persistence__test_create_many_through_factory_with_block() {
     let mut topics = Vec::new();
     for title in ["first", "second"] {
         let created = Topic::new()
-            .title(title)
-            .author_name("David")
+            .set(Topic::title, title)
+            .set(Topic::author_name, "David")
             .create(&tx)
             .await
             .unwrap();
@@ -872,7 +919,7 @@ async fn persistence__test_update_raises_record_not_found_exception() {
     let tx = cx.tx().await;
     // `Topic.update(99999, approved: true)` finds, then updates; `find` raises.
     let updated = match Topic::find(Id::new(99999), &tx).await {
-        Ok(t) => t.change().approved(true).update(&tx).await,
+        Ok(t) => t.change().set(Topic::approved, true).update(&tx).await,
         Err(e) => Err(e),
     };
     check_err("L962", &updated);
@@ -907,12 +954,22 @@ async fn update_attribute_flow(keys: [&str; 4]) {
     let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
         .await
         .unwrap();
-    first.change().approved(true).update(&tx).await.unwrap();
+    first
+        .change()
+        .set(HookedTopic::approved, true)
+        .update(&tx)
+        .await
+        .unwrap();
     approved_now(&tx, keys[1], true).await;
     let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
         .await
         .unwrap();
-    first.change().approved(false).update(&tx).await.unwrap();
+    first
+        .change()
+        .set(HookedTopic::approved, false)
+        .update(&tx)
+        .await
+        .unwrap();
     approved_now(&tx, keys[2], false).await;
     // `update_attribute(:change_approved_before_save, true)`: the callback approves.
     let first = HookedTopic::find(Id::new(topics::FIRST), &tx)
@@ -920,7 +977,7 @@ async fn update_attribute_flow(keys: [&str; 4]) {
         .unwrap();
     first
         .change()
-        .important("approve")
+        .set(HookedTopic::important, "approve")
         .update(&tx)
         .await
         .unwrap();
@@ -946,7 +1003,7 @@ async fn update_attribute_with_one_updated(keys: [&str; 2]) {
         .await
         .unwrap()
         .change()
-        .title("super_title")
+        .set(Topic::title, "super_title")
         .update(&tx)
         .await
         .unwrap();
@@ -969,8 +1026,8 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let created = HookedTopic::new()
-        .title("New Topic")
-        .author_name("Not David")
+        .set(HookedTopic::title, "New Topic")
+        .set(HookedTopic::author_name, "Not David")
         .create(&tx)
         .await
         .unwrap();
@@ -978,7 +1035,7 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
     let aborted = created
         .clone()
         .change()
-        .important("abort")
+        .set(HookedTopic::important, "abort")
         .update(&tx)
         .await;
     check_err("L1150", &aborted);
@@ -1093,7 +1150,7 @@ async fn persistence__test_update_columns_with_model_having_primary_key_other_th
     let tx = cx.tx().await;
     let minivan = Minivan::find(minivans::COOL_FIRST.to_owned(), &tx).await;
     let minivan = match minivan {
-        Ok(m) => m.change().name("sebavan").update(&tx).await,
+        Ok(m) => m.change().set(Minivan::name, "sebavan").update(&tx).await,
         Err(e) => Err(e),
     };
     check("L1361", &minivan.map(|m| m.name));
@@ -1110,8 +1167,8 @@ async fn persistence__test_update_2() {
     check("L1470", &reply.content.as_deref().map(plain));
     let reply = reply
         .change()
-        .title("The Second Topic of the day updated")
-        .content("Have a nice evening")
+        .set(HookedTopic::title, "The Second Topic of the day updated")
+        .set(HookedTopic::content, "Have a nice evening")
         .update(&tx)
         .await
         .unwrap()
@@ -1122,8 +1179,8 @@ async fn persistence__test_update_2() {
     check("L1475", &reply.content.as_deref().map(plain));
     let reply = reply
         .change()
-        .title("The Second Topic of the day")
-        .content("Have a nice day")
+        .set(HookedTopic::title, "The Second Topic of the day")
+        .set(HookedTopic::content, "Have a nice day")
         .update(&tx)
         .await
         .unwrap()
@@ -1135,8 +1192,8 @@ async fn persistence__test_update_2() {
     // `validates_presence_of :title`: a blank title is refused.
     let blank = reply
         .change()
-        .title(None)
-        .content("Have a nice evening")
+        .set(HookedTopic::title, None)
+        .set(HookedTopic::content, "Have a nice evening")
         .update(&tx)
         .await;
     check_err("L1482", &blank);
@@ -1149,7 +1206,11 @@ async fn persistence__test_reload_via_querycache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     check("L1624", &cache.is_enabled());
-    let parrot = Parrot::new().name("Shane").create(&cache).await.unwrap();
+    let parrot = Parrot::new()
+        .set(Parrot::name, "Shane")
+        .create(&cache)
+        .await
+        .unwrap();
     // Populate the cache with the SELECT result.
     let found = Parrot::query().find(parrot.id, &cache).await.unwrap();
     check("L1629", &found.id);
@@ -1157,7 +1218,7 @@ async fn persistence__test_reload_via_querycache() {
     // The write goes through `uncached`, which still empties the cache, so the read after it
     // is the database's.
     cache
-        .uncached(async |c| found.change().name("Mary").update(c).await)
+        .uncached(async |c| found.change().set(Parrot::name, "Mary").update(c).await)
         .await
         .unwrap();
     let reloaded = Parrot::query().find(parrot.id, &cache).await.unwrap();
@@ -1173,12 +1234,18 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Another New Topic")
+        .set(Topic::title, "Another New Topic")
         .create(&tx)
         .await
         .unwrap();
     // `update_attribute(:title, same)`: the changeset has nothing to write.
-    let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
+    let (saved, sql) = capture(
+        topic
+            .change()
+            .set(Topic::title, "Another New Topic")
+            .update(&tx),
+    )
+    .await;
     saved.unwrap();
     check("L904", &sql.statements.len());
 }
@@ -1188,11 +1255,17 @@ async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Another New Topic")
+        .set(Topic::title, "Another New Topic")
         .create(&tx)
         .await
         .unwrap();
-    let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
+    let (saved, sql) = capture(
+        topic
+            .change()
+            .set(Topic::title, "Another New Topic")
+            .update(&tx),
+    )
+    .await;
     saved.unwrap();
     check("L911", &sql.statements.len());
 }
@@ -1259,7 +1332,7 @@ mod sti {
         // `original.dup.becomes(Reply).save!`: the copy is a new Reply row with the
         // original's title.
         let copy = Reply::new()
-            .title(original.title.clone().unwrap())
+            .set(Reply::title, original.title.clone().unwrap())
             .create(&tx)
             .await
             .unwrap();
@@ -1292,7 +1365,12 @@ mod sti {
         // `becomes!(Topic)`: the Topic view of the row, its type still "Reply" until saved.
         let topic: StiTopic = reply.becomes().unwrap();
         check("L800", &class(&Ok::<_, Error>(topic.clone())));
-        let topic = topic.change().type_(None).update(&tx).await.unwrap();
+        let topic = topic
+            .change()
+            .set(StiTopic::type_, None)
+            .update(&tx)
+            .await
+            .unwrap();
         check(
             "L802",
             &AnyTopic::find(Id::new(topic.id.into_inner()), &tx).await,
@@ -1322,7 +1400,7 @@ mod sti {
         // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
         first
             .change()
-            .type_(Some(WhichTopic::Reply))
+            .set(StiTopic::type_, Some(WhichTopic::Reply))
             .update(&tx)
             .await
             .unwrap();
@@ -1350,13 +1428,13 @@ mod sti {
         // `Class.new(Minimalistic) { self.table_name = "aircraft" }` is a model over `aircraft`.
         let before = Aircraft::query().count(&tx).await.unwrap();
         let plane = Aircraft::new()
-            .name("Wright Flyer")
+            .set(Aircraft::name, "Wright Flyer")
             .create(&tx)
             .await
             .unwrap();
         plane
             .change()
-            .name("Wright Glider")
+            .set(Aircraft::name, "Wright Glider")
             .update(&tx)
             .await
             .unwrap();
@@ -1379,7 +1457,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let saved = StiCompany::new()
-            .name("37signals")
+            .set(StiCompany::name, "37signals")
             .create_saved(&tx)
             .await
             .unwrap();
@@ -1471,8 +1549,8 @@ async fn persistence__test_update_attribute_in_before_validation_respects_callba
     // The write the callback makes is on the shape being created: one INSERT, and the
     // `after_create` callback runs once.
     D2Named::new()
-        .title("New Topic")
-        .author_name("Not David")
+        .set(D2Named::title, "New Topic")
+        .set(D2Named::author_name, "Not David")
         .create(&tx)
         .await
         .unwrap();
@@ -1485,9 +1563,18 @@ async fn rename_through_default_scope(keys: &str) {
     let tx = cx.tx().await;
     let developer = CalledDavid::query().first(&tx).await.unwrap().unwrap();
     // `developer.name = "John"; developer.save!`: the row now falls outside the default scope.
-    let developer = developer.change().name("John").update(&tx).await.unwrap();
+    let developer = developer
+        .change()
+        .set(CalledDavid::name, "John")
+        .update(&tx)
+        .await
+        .unwrap();
     // `update_column(:name, "Will")` / `update_columns(name: "Will")` still finds it by key.
-    let updated = developer.change().name("Will").update(&tx).await;
+    let updated = developer
+        .change()
+        .set(CalledDavid::name, "Will")
+        .update(&tx)
+        .await;
     check(keys, &updated.is_ok());
 }
 
@@ -1513,11 +1600,11 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
         .unwrap();
     // `t.author_name = "John"` stays pending on its changeset while `update_columns(title:)`
     // writes the other column straight away.
-    let pending = t.clone().change().author_name("John");
+    let pending = t.clone().change().set(Topic::author_name, "John");
     let written = t
         .clone()
         .change()
-        .title("super_title")
+        .set(Topic::title, "super_title")
         .update(&tx)
         .await
         .unwrap();
@@ -1624,7 +1711,11 @@ async fn persistence__test_persisted_returns_boolean() {
         .await
         .unwrap();
     check("L1501", &(drafts > 0));
-    let saved = Developer::new().name("Jose").create(&tx).await.unwrap();
+    let saved = Developer::new()
+        .set(Developer::name, "Jose")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L1503", &row_exists(&tx, saved.id).await);
 
     let developer = Developer::query().first(&tx).await.unwrap().unwrap();
@@ -1647,7 +1738,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
     let topic = first_topic(&tx).await.unwrap();
     let topic = topic
         .change()
-        .content("--- Have a nice day\n...\n")
+        .set(Topic::content, "--- Have a nice day\n...\n")
         .update(&tx)
         .await
         .unwrap();
@@ -1662,7 +1753,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
     let topic = topic.reload(&tx).await.unwrap();
     let topic = topic
         .change()
-        .content("--- You too\n...\n")
+        .set(Topic::content, "--- You too\n...\n")
         .update(&tx)
         .await
         .unwrap();
@@ -1708,7 +1799,7 @@ async fn persistence__test_update_all() {
     let updated = Topic::query()
         .all_rows()
         .change()
-        .content("bulk updated!")
+        .set(Topic::content, "bulk updated!")
         .update_all(&tx)
         .await;
     check("L970", &updated);
@@ -1719,7 +1810,7 @@ async fn persistence__test_update_all() {
     let updated = Topic::query()
         .all_rows()
         .change()
-        .content("bulk updated again!")
+        .set(Topic::content, "bulk updated again!")
         .update_all(&tx)
         .await;
     check("L974", &updated);
@@ -1730,7 +1821,7 @@ async fn persistence__test_update_all() {
     let updated = Topic::query()
         .all_rows()
         .change()
-        .content(None::<String>)
+        .set(Topic::content, None::<String>)
         .update_all(&tx)
         .await;
     check("L978", &updated);
@@ -1747,7 +1838,12 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
     let tx = cx.tx().await;
     // A column write goes straight to the column: there is no setter to double the value.
     let dev = Developer::find(Id::new(1), &tx).await.unwrap();
-    let dev = dev.change().salary(Some(80000)).update(&tx).await.unwrap();
+    let dev = dev
+        .change()
+        .set(Developer::salary, Some(80000))
+        .update(&tx)
+        .await
+        .unwrap();
     check("L1194", &dev.salary);
     let dev = dev.reload(&tx).await.unwrap();
     check("L1197", &dev.salary);
@@ -1758,7 +1854,12 @@ async fn persistence__test_update_columns_should_not_use_setter_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = Developer::find(Id::new(1), &tx).await.unwrap();
-    let dev = dev.change().salary(Some(80000)).update(&tx).await.unwrap();
+    let dev = dev
+        .change()
+        .set(Developer::salary, Some(80000))
+        .update(&tx)
+        .await
+        .unwrap();
     check("L1332", &dev.salary);
     let dev = dev.reload(&tx).await.unwrap();
     check("L1335", &dev.salary);

@@ -30,7 +30,7 @@ async fn bodies(db: &Db) -> Result<Vec<String>> {
 }
 
 async fn note(body: &str, db: &impl Writes<Note>) -> Result<()> {
-    Note::new().body(body).create(db).await?;
+    Note::new().set(Note::body, body).create(db).await?;
     Ok(())
 }
 

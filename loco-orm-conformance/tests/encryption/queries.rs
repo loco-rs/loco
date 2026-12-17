@@ -22,7 +22,7 @@ macro_rules! finds {
 
 async fn unencrypted_book(tx: &Transaction<'_>, name: &str) {
     BookDisk::new()
-        .name(Some(name.to_owned()))
+        .set(BookDisk::name, Some(name.to_owned()))
         .create(tx)
         .await
         .unwrap();
@@ -30,7 +30,7 @@ async fn unencrypted_book(tx: &Transaction<'_>, name: &str) {
 
 async fn encrypted_book(tx: &Transaction<'_>, name: &str) {
     EncBook::new()
-        .name(Some(Encrypted::new(name)))
+        .set(EncBook::name, Some(Encrypted::new(name)))
         .create(tx)
         .await
         .unwrap();
@@ -66,7 +66,7 @@ async fn encryption__extended_deterministic_queries__test_works_well_with_downca
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     DowncaseBook::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(DowncaseBook::name, Some(Encrypted::new("Dune")))
         .create(&tx)
         .await
         .unwrap();
@@ -90,7 +90,11 @@ async fn encryption__extended_deterministic_queries__test_find_or_create_by_work
     for line in ["L36", "L39"] {
         let cond = EncBook::name.in_list(Encrypted::<Det>::candidates("Dune"));
         EncBook::filter(EncBook::id.gt(Id::new(0)))
-            .find_or_create_by(cond, EncBook::new().name(Some(Encrypted::new("Dune"))), &tx)
+            .find_or_create_by(
+                cond,
+                EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
+                &tx,
+            )
             .await
             .unwrap();
         let (core, _) = finds!(EncBook, Det, &tx, "Dune");
@@ -106,7 +110,7 @@ async fn encryption__extended_deterministic_queries__test_does_not_mutate_argume
     let built = EncBook::filter(EncBook::id.gt(Id::new(0)))
         .find_or_initialize_by(
             EncBook::name.in_list(cands.clone()),
-            EncBook::new().name(Some(Encrypted::new("Dune"))),
+            EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
             &tx,
         )
         .await

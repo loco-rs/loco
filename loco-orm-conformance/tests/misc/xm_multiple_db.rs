@@ -100,8 +100,8 @@ async fn multiple_db__test_transactions_across_databases() {
     let mut seen = (String::new(), String::new());
     let _ = db
         .transaction::<_, (), loco_orm::Error>(async |ctx| {
-            let c1 = c1.change().name("Typo").update(ctx).await?;
-            let e1 = e1.change().name("Typo").update(ctx).await?;
+            let c1 = c1.change().set(XmCourse::name, "Typo").update(ctx).await?;
+            let e1 = e1.change().set(XmEntrant::name, "Typo").update(ctx).await?;
             seen = (c1.name, e1.name);
             Err(loco_orm::Error::Configuration("No I messed up.".to_owned()))
         })

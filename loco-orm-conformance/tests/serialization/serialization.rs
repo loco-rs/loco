@@ -76,7 +76,7 @@ async fn serialization__test_read_attribute_for_serialization_with_format_withou
 async fn serialization__test_read_attribute_for_serialization_with_format_after_init() {
     let cx = Cx::new(SER_FIXTURES).await;
     let _tx = cx.tx().await;
-    let book = Book::new().format("paperback");
+    let book = Book::new().set(Book::format, "paperback");
     check("L89", &book.attribute(Book::format));
 }
 
@@ -95,13 +95,13 @@ async fn serialization__test_find_records_by_serialized_attributes_through_join(
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = BmcAuthor::new()
-        .name("David")
+        .set(BmcAuthor::name, "David")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     BmcSerializedPost::new()
-        .author_id(author.id.into_inner())
-        .title("Hello")
+        .set(BmcSerializedPost::author_id, author.id.into_inner())
+        .set(BmcSerializedPost::title, "Hello")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -203,7 +203,10 @@ async fn coders__json__test_dump_does_not_html_escape() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let _created = AdminUser::new()
-        .json_options(Json(serde_json::json!({ "k": "<>&" })))
+        .set(
+            AdminUser::json_options,
+            Json(serde_json::json!({ "k": "<>&" })),
+        )
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -717,7 +720,7 @@ async fn first(m: &Mig) -> BmcJsonDataType {
 
 async fn create(m: &Mig, payload: Doc) -> BmcJsonDataType {
     BmcJsonDataType::new()
-        .payload(payload)
+        .set(BmcJsonDataType::payload, payload)
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"))
@@ -803,7 +806,10 @@ async fn json_shared_test_cases__test_rewrite() {
     let x = first(&m).await;
     let saved = x
         .change()
-        .payload(doc(serde_json::json!({ "\"a'": "b" })))
+        .set(
+            BmcJsonDataType::payload,
+            doc(serde_json::json!({ "\"a'": "b" })),
+        )
         .update(m.db())
         .await;
     check("L73", &saved.map(|_| true));
@@ -866,7 +872,7 @@ async fn json_shared_test_cases__test_select_nil_json_after_update() {
     let json = create(&m, doc(serde_json::json!("foo"))).await;
     check("L103", &nil_payload_record(&m).await);
     json.change()
-        .payload(None)
+        .set(BmcJsonDataType::payload, None)
         .update(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -887,7 +893,10 @@ async fn json_shared_test_cases__test_rewrite_array_json_value() {
     let x = first(&m).await;
     let saved = x
         .change()
-        .payload(doc(serde_json::json!(["v1", { "k2": "v2" }, "v3"])))
+        .set(
+            BmcJsonDataType::payload,
+            doc(serde_json::json!(["v1", { "k2": "v2" }, "v3"])),
+        )
         .update(m.db())
         .await;
     check("L120", &saved.map(|_| true));
@@ -900,8 +909,10 @@ async fn json_shared_test_cases__test_with_store_accessors() {
     let resolution = |d: Option<&Json<serde_json::Value>>| {
         d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
     };
-    let draft =
-        BmcJsonDataType::new().settings(doc(serde_json::json!({ "resolution": "320\u{d7}480" })));
+    let draft = BmcJsonDataType::new().set(
+        BmcJsonDataType::settings,
+        doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
+    );
     check(
         "L125",
         &resolution(draft.attribute(BmcJsonDataType::settings).as_ref()),
@@ -913,7 +924,10 @@ async fn json_shared_test_cases__test_with_store_accessors() {
     let x = first(&m).await;
     check("L129", &resolution(x.settings.as_ref()));
     x.change()
-        .settings(doc(serde_json::json!({ "resolution": "640\u{d7}1136" })))
+        .set(
+            BmcJsonDataType::settings,
+            doc(serde_json::json!({ "resolution": "640\u{d7}1136" })),
+        )
         .update(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -927,9 +941,10 @@ async fn json_shared_test_cases__test_changes_in_place() {
     let json = create(&m, doc(serde_json::json!({}))).await;
     // `klass.new` is not changed: a stored row starts a changeset that holds nothing.
     check("L157", &!json.clone().change().has_changes_to_save());
-    let change = json
-        .change()
-        .payload(doc(serde_json::json!({ "one": "two" })));
+    let change = json.change().set(
+        BmcJsonDataType::payload,
+        doc(serde_json::json!({ "one": "two" })),
+    );
     check("L160", &change.has_changes_to_save());
     check("L161", &changed_names!(change).contains(&"payload"));
     let saved = change
@@ -943,7 +958,7 @@ async fn json_shared_test_cases__test_changes_in_place() {
         .clone()
         .map_or(serde_json::Value::Null, |j| j.0);
     edited["three"] = serde_json::json!("four");
-    let change = saved.change().payload(doc(edited));
+    let change = saved.change().set(BmcJsonDataType::payload, doc(edited));
     check("L167", &changed_names!(change).contains(&"payload"));
     let saved = change
         .update(m.db())
@@ -965,22 +980,25 @@ async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
     )
     .await;
     let json = reload(&m, &json).await;
-    let again = json
-        .clone()
-        .change()
-        .payload(doc(serde_json::json!({ "three": "four", "one": "two" })));
+    let again = json.clone().change().set(
+        BmcJsonDataType::payload,
+        doc(serde_json::json!({ "three": "four", "one": "two" })),
+    );
     check("L185", &!again.has_changes_to_save());
     let list = || serde_json::json!([{ "three": "four", "one": "two" }, { "seven": "eight", "five": "six" }]);
     let saved = json
         .change()
-        .payload(doc(list()))
+        .set(BmcJsonDataType::payload, doc(list()))
         .update(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
     check(
         "L192",
-        &!json.change().payload(doc(list())).has_changes_to_save(),
+        &!json
+            .change()
+            .set(BmcJsonDataType::payload, doc(list()))
+            .has_changes_to_save(),
     );
 }
 
@@ -1016,7 +1034,7 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
         )))
     };
     BmcTypedJsonData::new()
-        .settings(settings("one", "two"))
+        .set(BmcTypedJsonData::settings, settings("one", "two"))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1035,7 +1053,7 @@ async fn json_shared_test_cases__test_json_with_serialized_attributes() {
     );
     let saved = record
         .change()
-        .settings(settings("three", "four"))
+        .set(BmcTypedJsonData::settings, settings("three", "four"))
         .update(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -1168,7 +1186,10 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
     check("L36", &payload.value.is_none());
     let model = model
         .change()
-        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .set(
+            BmcLenientJsonData::payload,
+            LenientJson::new(serde_json::json!("no longer invalid")),
+        )
         .update(m.db())
         .await
         .unwrap();
@@ -1191,7 +1212,10 @@ async fn json_attribute__test_invalid_json_can_be_updated() {
     check_held("L34", &["assert_nothing_raised"], payload.value.is_none());
     let model = model
         .change()
-        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .set(
+            BmcLenientJsonData::payload,
+            LenientJson::new(serde_json::json!("no longer invalid")),
+        )
         .update(m.db())
         .await
         .unwrap();
@@ -1233,7 +1257,7 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
     };
     let before = Some(objects());
     check("L35", &read(&before));
-    let draft = BmcJsonArrayData::new().objects(before);
+    let draft = BmcJsonArrayData::new().set(BmcJsonArrayData::objects, before);
     let saved = draft
         .create(m.db())
         .await
@@ -1446,8 +1470,10 @@ async fn serialization__test_include_root_in_json_is_false_by_default() {
 #[tokio::test]
 async fn json_shared_test_cases__test_cast_value_on_write() {
     let m = table().await;
-    let draft = BmcJsonDataType::new()
-        .payload(doc(serde_json::json!({ "string": "foo", "symbol": "bar" })));
+    let draft = BmcJsonDataType::new().set(
+        BmcJsonDataType::payload,
+        doc(serde_json::json!({ "string": "foo", "symbol": "bar" })),
+    );
     check("L51", &value(draft.attribute(BmcJsonDataType::payload)));
     let x = draft
         .create(m.db())
@@ -1464,7 +1490,10 @@ async fn json_shared_test_cases__test_duplication_with_store_accessors() {
         d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
     };
     let x = BmcJsonDataType::new()
-        .settings(doc(serde_json::json!({ "resolution": "320\u{d7}480" })))
+        .set(
+            BmcJsonDataType::settings,
+            doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
+        )
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1482,7 +1511,10 @@ async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
     let m = table().await;
     let resolution = |d: &serde_json::Value| d["resolution"].as_str().map(str::to_owned);
     let x = BmcJsonDataType::new()
-        .settings(doc(serde_json::json!({ "resolution": "320\u{d7}480" })))
+        .set(
+            BmcJsonDataType::settings,
+            doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
+        )
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -1504,7 +1536,10 @@ async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     check("L200", &!json.clone().change().has_changes_to_save());
     check(
         "L203",
-        &!json.change().payload(doc(time)).has_changes_to_save(),
+        &!json
+            .change()
+            .set(BmcJsonDataType::payload, doc(time))
+            .has_changes_to_save(),
     );
 }
 

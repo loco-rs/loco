@@ -88,27 +88,49 @@ async fn teardown(db: &Db) {
 
 /// `assert_cycle`: create with the store, reload; then create empty, assign, save, reload.
 async fn assert_cycle(db: &Db, hash: &Hstore) {
-    let x = Row::new().tags(hash.clone()).create(db).await.unwrap();
+    let x = Row::new()
+        .set(Row::tags, hash.clone())
+        .create(db)
+        .await
+        .unwrap();
     assert_eq!(Row::find(x.id, db).await.unwrap().tags.as_ref(), Some(hash));
-    let x = Row::new().tags(Hstore::new()).create(db).await.unwrap();
-    let x = x.change().tags(hash.clone()).update(db).await.unwrap();
+    let x = Row::new()
+        .set(Row::tags, Hstore::new())
+        .create(db)
+        .await
+        .unwrap();
+    let x = x
+        .change()
+        .set(Row::tags, hash.clone())
+        .update(db)
+        .await
+        .unwrap();
     assert_eq!(Row::find(x.id, db).await.unwrap().tags.as_ref(), Some(hash));
 }
 
 /// `assert_array_cycle`.
 async fn assert_array_cycle(db: &Db, array: &[Hstore]) {
     let want = HstoreArray::of(array.iter().cloned());
-    let x = Row::new().payload(want.clone()).create(db).await.unwrap();
+    let x = Row::new()
+        .set(Row::payload, want.clone())
+        .create(db)
+        .await
+        .unwrap();
     assert_eq!(
         Row::find(x.id, db).await.unwrap().payload.as_ref(),
         Some(&want)
     );
     let x = Row::new()
-        .payload(HstoreArray::default())
+        .set(Row::payload, HstoreArray::default())
         .create(db)
         .await
         .unwrap();
-    let x = x.change().payload(want.clone()).update(db).await.unwrap();
+    let x = x
+        .change()
+        .set(Row::payload, want.clone())
+        .update(db)
+        .await
+        .unwrap();
     assert_eq!(
         Row::find(x.id, db).await.unwrap().payload.as_ref(),
         Some(&want)
@@ -239,12 +261,20 @@ async fn type_cast_and_cycles() {
         .unwrap()
         .0;
     assert_eq!(one, r#""1"=>"2""#);
-    let r = Row::new().tags(h(&[("1", "2")])).create(&db).await.unwrap();
+    let r = Row::new()
+        .set(Row::tags, h(&[("1", "2")]))
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         Row::find(r.id, &db).await.unwrap().tags,
         Some(h(&[("1", "2")]))
     );
-    let empty = Row::new().tags(Hstore::new()).create(&db).await.unwrap();
+    let empty = Row::new()
+        .set(Row::tags, Hstore::new())
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         Row::find(empty.id, &db).await.unwrap().tags,
         Some(Hstore::new())
@@ -325,7 +355,11 @@ async fn arrays_and_selects() {
     let x = Row::query().sole(&db).await.unwrap();
     // test_select
     assert_eq!(x.tags, Some(h(&[("1", "2")])));
-    let saved = x.change().tags(h(&[("\"a'", "b")])).update(&db).await;
+    let saved = x
+        .change()
+        .set(Row::tags, h(&[("\"a'", "b")]))
+        .update(&db)
+        .await;
     assert!(saved.is_ok());
     // test_select_multikey
     raw::execute("DELETE FROM ea_hstores")
@@ -349,7 +383,7 @@ async fn store_accessors_and_dirty() {
     let settings = h(&[("language", "fr"), ("timezone", "GMT")]);
     // test_with_store_accessors.
     Row::new()
-        .settings(settings.clone())
+        .set(Row::settings, settings.clone())
         .create(&db)
         .await
         .unwrap();
@@ -360,7 +394,12 @@ async fn store_accessors_and_dirty() {
         (Some("fr"), Some("GMT"))
     );
     let doc = doc.with("language", "de");
-    let x = x.change().settings(doc).update(&db).await.unwrap();
+    let x = x
+        .change()
+        .set(Row::settings, doc)
+        .update(&db)
+        .await
+        .unwrap();
     let x = Row::find(x.id, &db).await.unwrap();
     let doc = x.settings.clone().unwrap();
     assert_eq!(
@@ -381,7 +420,7 @@ async fn store_accessors_and_dirty() {
         .await
         .unwrap()
         .change()
-        .settings(h(&[("language", "de")]));
+        .set(Row::settings, h(&[("language", "de")]));
     assert!(fresh.will_save_change_to_key(LANGUAGE));
     assert_eq!(fresh.attribute_was_key(LANGUAGE), Some(None));
     assert_eq!(
@@ -389,7 +428,7 @@ async fn store_accessors_and_dirty() {
         Some((None, Some("de".to_owned())))
     );
     let created = Row::new()
-        .settings(h(&[("language", "de")]))
+        .set(Row::settings, h(&[("language", "de")]))
         .create(&db)
         .await
         .unwrap();
@@ -397,7 +436,7 @@ async fn store_accessors_and_dirty() {
         .await
         .unwrap()
         .change()
-        .settings(Hstore::new());
+        .set(Row::settings, Hstore::new());
     assert!(cleared.will_save_change_to_key(LANGUAGE));
     assert_eq!(
         cleared.attribute_was_key(LANGUAGE),
@@ -412,33 +451,41 @@ async fn store_accessors_and_dirty() {
 
     // test_changes_in_place: edit the loaded store, save, reload; nothing is left changed.
     let row = Row::new()
-        .settings(h(&[("one", "two")]))
+        .set(Row::settings, h(&[("one", "two")]))
         .create(&db)
         .await
         .unwrap();
     let edited = row.settings.clone().unwrap().with("three", "four");
-    let row = row.change().settings(edited).update(&db).await.unwrap();
+    let row = row
+        .change()
+        .set(Row::settings, edited)
+        .update(&db)
+        .await
+        .unwrap();
     let row = Row::find(row.id, &db).await.unwrap();
     assert_eq!(row.settings.as_ref().unwrap().get("three"), Some("four"));
     assert!(!row.clone().change().has_changes_to_save());
 
     // test_dirty_from_user_equal: the same keys in another order is not a change.
     let row = Row::new()
-        .settings(h(&[("alongkey", "anything"), ("key", "value")]))
+        .set(
+            Row::settings,
+            h(&[("alongkey", "anything"), ("key", "value")]),
+        )
         .create(&db)
         .await
         .unwrap();
-    let same = row
-        .clone()
-        .change()
-        .settings(h(&[("key", "value"), ("alongkey", "anything")]));
+    let same = row.clone().change().set(
+        Row::settings,
+        h(&[("key", "value"), ("alongkey", "anything")]),
+    );
     assert!(!same.has_changes_to_save());
     // test_hstore_dirty_from_database_equal.
     let loaded = Row::find(row.id, &db).await.unwrap();
-    let same = loaded
-        .clone()
-        .change()
-        .settings(h(&[("alongkey", "anything"), ("key", "value")]));
+    let same = loaded.clone().change().set(
+        Row::settings,
+        h(&[("alongkey", "anything"), ("key", "value")]),
+    );
     assert!(!same.has_changes_to_save());
     teardown(&db).await;
 }
@@ -476,7 +523,11 @@ async fn cast_value_on_write() {
     // test_cast_value_on_write.
     let cast = Hstore::from_iter([("bool", true)]).merge(Hstore::from_iter([("number", 5)]));
     assert_eq!(cast, h(&[("bool", "true"), ("number", "5")]));
-    let x = Row::new().tags(cast.clone()).create(&db).await.unwrap();
+    let x = Row::new()
+        .set(Row::tags, cast.clone())
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(x.tags.as_ref(), Some(&cast));
     assert_eq!(Row::find(x.id, &db).await.unwrap().tags, Some(cast));
     teardown(&db).await;
@@ -497,7 +548,7 @@ async fn yaml_round_trip_with_store_accessors() {
     };
     // test_yaml_round_trip_with_store_accessors: dump the record, load it, read the accessors.
     let x = Row::new()
-        .settings(h(&[("language", "fr"), ("timezone", "GMT")]))
+        .set(Row::settings, h(&[("language", "fr"), ("timezone", "GMT")]))
         .create(&db)
         .await
         .unwrap();
@@ -515,7 +566,9 @@ async fn yaml_round_trip_with_store_accessors() {
     );
     // The accessors still track changes made through the restored store.
     let fresh = Row::find(x.id, &db).await.unwrap();
-    let changed = fresh.change().settings(doc.with("language", "de"));
+    let changed = fresh
+        .change()
+        .set(Row::settings, doc.with("language", "de"));
     assert!(changed.will_save_change_to_key(LANGUAGE));
     assert!(!changed.will_save_change_to_key(TIMEZONE));
     teardown(&db).await;
@@ -574,7 +627,7 @@ async fn hstore_with_serialized_attributes() {
     };
     // test_hstore_with_serialized_attributes.
     HstoreWithSerialize::new()
-        .tags(coded(&[("one", "two")]))
+        .set(HstoreWithSerialize::tags, coded(&[("one", "two")]))
         .create(&db)
         .await
         .unwrap();
@@ -585,7 +638,7 @@ async fn hstore_with_serialized_attributes() {
     );
     let x = x
         .change()
-        .tags(coded(&[("three", "four")]))
+        .set(HstoreWithSerialize::tags, coded(&[("three", "four")]))
         .update(&db)
         .await
         .unwrap();
@@ -604,7 +657,7 @@ async fn clone_hstore_with_serialized_attributes() {
     };
     // test_clone_hstore_with_serialized_attributes: `record.dup.tags.to_hash`.
     let x = HstoreWithSerialize::new()
-        .tags(coded(&[("one", "two")]))
+        .set(HstoreWithSerialize::tags, coded(&[("one", "two")]))
         .create(&db)
         .await
         .unwrap();
@@ -626,5 +679,9 @@ async fn sqlite_refuses() {
     .run(&db)
     .await
     .unwrap();
-    assert!(Row::new().tags(Hstore::new()).create(&db).await.is_err());
+    assert!(Row::new()
+        .set(Row::tags, Hstore::new())
+        .create(&db)
+        .await
+        .is_err());
 }

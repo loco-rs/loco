@@ -24,7 +24,7 @@ impl Callbacks for Note {
         if op == Op::Create {
             self.clone()
                 .change()
-                .tag("hooked")
+                .set(Note::tag, "hooked")
                 .update_in_hook(db)
                 .await?;
         }
@@ -45,17 +45,17 @@ async fn guide_draft_and_hook(db: &Db, dialect: Dialect) -> Result<()> {
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
 
     // A draft reads back what it holds; an unset column and a NULL read as `None`.
-    let draft = Note::new().title("first");
+    let draft = Note::new().set(Note::title, "first");
     assert_eq!(draft.attribute(Note::title).as_deref(), Some("first"));
     assert_eq!(draft.attribute(Note::tag), None);
-    let draft = Note::new().title("second").tag("t");
+    let draft = Note::new().set(Note::title, "second").set(Note::tag, "t");
     assert_eq!(draft.attribute(Note::title).as_deref(), Some("second"));
     assert_eq!(draft.attribute(Note::tag).as_deref(), Some("t"));
 
     // The hook's own write runs on the write's transaction, after the INSERT.
     log.lock().unwrap().clear();
     let created = db
-        .transaction(async |tx| Note::new().title("hooked note").create(tx).await)
+        .transaction(async |tx| Note::new().set(Note::title, "hooked note").create(tx).await)
         .await?;
     let stored = Note::find(created.id, db).await?;
     assert_eq!(stored.tag.as_deref(), Some("hooked"));

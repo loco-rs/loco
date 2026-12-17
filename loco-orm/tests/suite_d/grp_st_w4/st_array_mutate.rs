@@ -29,11 +29,14 @@ async fn copy_edit_set_marks_dirty_and_persists() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let x = ArrMut::new()
-        .tags(vec!["one".to_string(), "two".to_string()])
-        .hstores(HstoreArray::of([
-            Hstore::from_iter([("a", "a")]),
-            Hstore::from_iter([("b", "b")]),
-        ]))
+        .set(ArrMut::tags, vec!["one".to_string(), "two".to_string()])
+        .set(
+            ArrMut::hstores,
+            HstoreArray::of([
+                Hstore::from_iter([("a", "a")]),
+                Hstore::from_iter([("b", "b")]),
+            ]),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -41,7 +44,7 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     // push
     let mut tags = x.tags.clone();
     tags.push("three".into());
-    let change = x.clone().change().tags(tags);
+    let change = x.clone().change().set(ArrMut::tags, tags);
     assert!(change.has_changes_to_save());
     assert!(change.will_save_change_to(ArrMut::tags));
     let x = change.update(&db).await.unwrap();
@@ -52,7 +55,12 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     // set one element in place of the copy
     let mut tags = x.tags.clone();
     tags[0] = "uno".into();
-    let x = x.change().tags(tags).update(&db).await.unwrap();
+    let x = x
+        .change()
+        .set(ArrMut::tags, tags)
+        .update(&db)
+        .await
+        .unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();
     assert_eq!(x.tags, ["uno", "two", "three"]);
     assert!(!x.clone().change().has_changes_to_save());
@@ -60,7 +68,7 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     // test_mutate_value_in_array: change one key of the first store on a copy
     let mut stores = x.hstores.clone();
     stores.0[0] = stores.0[0].clone().map(|h| h.with("a", "c"));
-    let change = x.change().hstores(stores);
+    let change = x.change().set(ArrMut::hstores, stores);
     assert!(change.has_changes_to_save());
     let x = change.update(&db).await.unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();

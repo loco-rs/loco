@@ -84,11 +84,15 @@ async fn preload_is_not_n_plus_one() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
     for i in 0..30 {
-        let shop = Shop::new().name(format!("s{i}")).create(&db).await.unwrap();
+        let shop = Shop::new()
+            .set(Shop::name, format!("s{i}"))
+            .create(&db)
+            .await
+            .unwrap();
         for j in 0..3 {
             Item::new()
-                .shop_id(shop.id)
-                .name(format!("i{j}"))
+                .set(Item::shop_id, shop.id)
+                .set(Item::name, format!("i{j}"))
                 .create(&db)
                 .await
                 .unwrap();
@@ -127,8 +131,8 @@ async fn transfers_conserve_total_under_deadlocks() {
     let (_guard, db) = setup(&url).await;
     for id in 1..=4 {
         Wallet::new()
-            .id(id)
-            .balance(1000)
+            .set(Wallet::id, id)
+            .set(Wallet::balance, 1000)
             .create(&db)
             .await
             .unwrap();
@@ -149,8 +153,8 @@ async fn transfers_conserve_total_under_deadlocks() {
                     tokio::task::yield_now().await;
                     let b = Wallet::query().lock().find(to, tx).await?;
                     let (ab, bb) = (a.balance, b.balance);
-                    a.change().balance(ab - 10).update(tx).await?;
-                    b.change().balance(bb + 10).update(tx).await?;
+                    a.change().set(Wallet::balance, ab - 10).update(tx).await?;
+                    b.change().set(Wallet::balance, bb + 10).update(tx).await?;
                     Ok(())
                 },
             )
@@ -175,7 +179,12 @@ async fn transfers_conserve_total_under_deadlocks() {
 async fn with_lock_counter_loses_nothing() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    let w = Wallet::new().id(1).balance(0).create(&db).await.unwrap();
+    let w = Wallet::new()
+        .set(Wallet::id, 1)
+        .set(Wallet::balance, 0)
+        .create(&db)
+        .await
+        .unwrap();
     let jobs = (0..32).map(|_| {
         let (db, w) = (db.clone(), w.clone());
         async move {
@@ -184,7 +193,11 @@ async fn with_lock_counter_loses_nothing() {
                 TxOptions::new(),
                 async |tx, locked: Wallet| -> Result<()> {
                     let next = locked.balance + 1;
-                    locked.change().balance(next).update(tx).await?;
+                    locked
+                        .change()
+                        .set(Wallet::balance, next)
+                        .update(tx)
+                        .await?;
                     Ok(())
                 },
             )
@@ -236,7 +249,7 @@ async fn create_or_find_by_is_idempotent_under_race() {
         let db = db.clone();
         async move {
             Tag::query()
-                .create_or_find_by(Tag::slug.eq("rust"), Tag::new().slug("rust"), &db)
+                .create_or_find_by(Tag::slug.eq("rust"), Tag::new().set(Tag::slug, "rust"), &db)
                 .await
         }
     });
@@ -251,7 +264,12 @@ async fn create_or_find_by_is_idempotent_under_race() {
 async fn update_counters_loses_nothing() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    Doc::new().id(1).hits(0).create(&db).await.unwrap();
+    Doc::new()
+        .set(Doc::id, 1)
+        .set(Doc::hits, 0)
+        .create(&db)
+        .await
+        .unwrap();
     let jobs = (0..24).map(|_| {
         let db = db.clone();
         async move { Doc::counters([1_i64]).add(Doc::hits, 1).update(&db).await }
@@ -268,10 +286,15 @@ async fn update_counters_loses_nothing() {
 async fn lock_version_writers_are_stale_or_land() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    let doc = Doc::new().id(1).hits(0).create(&db).await.unwrap();
+    let doc = Doc::new()
+        .set(Doc::id, 1)
+        .set(Doc::hits, 0)
+        .create(&db)
+        .await
+        .unwrap();
     let jobs = (0..12).map(|_| {
         let (db, doc) = (db.clone(), doc.clone());
-        async move { doc.change().hits(7).update(&db).await }
+        async move { doc.change().set(Doc::hits, 7).update(&db).await }
     });
     let results = futures::future::join_all(jobs).await;
     let won = results.iter().filter(|r| r.is_ok()).count();
@@ -288,7 +311,12 @@ async fn lock_version_writers_are_stale_or_land() {
 async fn dropped_transaction_releases_locks() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    Wallet::new().id(1).balance(5).create(&db).await.unwrap();
+    Wallet::new()
+        .set(Wallet::id, 1)
+        .set(Wallet::balance, 5)
+        .create(&db)
+        .await
+        .unwrap();
     let held = tokio::time::timeout(std::time::Duration::from_millis(200), async {
         db.transaction(async |tx| -> Result<()> {
             Wallet::query().lock().find(1, tx).await?;
@@ -321,7 +349,11 @@ async fn small_pool_queues_transactions() {
         let db = db.clone();
         async move {
             db.transaction(async |tx| -> Result<()> {
-                Wallet::new().id(100 + n).balance(n).create(tx).await?;
+                Wallet::new()
+                    .set(Wallet::id, 100 + n)
+                    .set(Wallet::balance, n)
+                    .create(tx)
+                    .await?;
                 tokio::time::sleep(std::time::Duration::from_millis(20)).await;
                 Ok(())
             })
@@ -341,8 +373,18 @@ async fn small_pool_queues_transactions() {
 async fn serializable_prevents_write_skew() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
-    Wallet::new().id(1).balance(60).create(&db).await.unwrap();
-    Wallet::new().id(2).balance(60).create(&db).await.unwrap();
+    Wallet::new()
+        .set(Wallet::id, 1)
+        .set(Wallet::balance, 60)
+        .create(&db)
+        .await
+        .unwrap();
+    Wallet::new()
+        .set(Wallet::id, 2)
+        .set(Wallet::balance, 60)
+        .create(&db)
+        .await
+        .unwrap();
     let jobs = [1_i64, 2].map(|mine| {
         let db = db.clone();
         async move {
@@ -361,7 +403,7 @@ async fn serializable_prevents_write_skew() {
                     if all >= 100 {
                         Wallet::filter(Wallet::id.eq(mine))
                             .change()
-                            .balance(0)
+                            .set(Wallet::balance, 0)
                             .update_all(tx)
                             .await?;
                     }

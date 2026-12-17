@@ -13,5 +13,5 @@ pub struct Shop {
 }
 
 fn main() {
-    let _ = Book::upsert(Book::new().isbn("1")).on_conflict(Shop::name);
+    let _ = Book::upsert(Book::new().set(Book::isbn, "1")).on_conflict(Shop::name);
 }

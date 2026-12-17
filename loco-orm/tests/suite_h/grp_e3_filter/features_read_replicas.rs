@@ -25,16 +25,25 @@ async fn bodies(db: &impl Executor) -> Result<Vec<String>> {
 
 /// `primary` and `other` are two databases with a `frr_notes` table each.
 async fn every_check(primary: &Db, other_url: &str, primary_url: &str) -> Result<()> {
-    Note::new().body("primary row").create(primary).await?;
+    Note::new()
+        .set(Note::body, "primary row")
+        .create(primary)
+        .await?;
     let separate = Db::connect(other_url).await?;
-    Note::new().body("replica row").create(&separate).await?;
+    Note::new()
+        .set(Note::body, "replica row")
+        .create(&separate)
+        .await?;
     separate.close().await;
 
     let db = Db::connect_with(ConnectOptions::new(primary_url).replica_url(other_url)).await?;
     // The Db reads and writes the primary; the replica reads its own database.
     assert_eq!(bodies(&db).await?, ["primary row"]);
     assert_eq!(bodies(&db.replica()).await?, ["replica row"]);
-    Note::new().body("written later").create(&db).await?;
+    Note::new()
+        .set(Note::body, "written later")
+        .create(&db)
+        .await?;
     assert_eq!(bodies(&db).await?, ["primary row", "written later"]);
     assert_eq!(bodies(&db.replica()).await?, ["replica row"]);
     assert_eq!(Note::count(&db.replica()).await?, 1);

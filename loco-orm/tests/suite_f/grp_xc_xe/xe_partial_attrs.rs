@@ -28,7 +28,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    Account::new().name("Ada").age(Some(36)).create(db).await?;
+    Account::new()
+        .set(Account::name, "Ada")
+        .set(Account::age, Some(36))
+        .create(db)
+        .await?;
     let p = Account::query()
         .select_partial(Account::name)
         .first(db)

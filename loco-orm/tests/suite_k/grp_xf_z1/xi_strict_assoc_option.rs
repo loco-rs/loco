@@ -34,13 +34,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
     Book::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
         .create(db)
         .await?;
-    Note::new().author_id(ann.id).create(db).await?;
+    Note::new().set(Note::author_id, ann.id).create(db).await?;
 
     let plain = Author::find(ann.id, db).await?;
     assert!(!plain.is_strict_loading());

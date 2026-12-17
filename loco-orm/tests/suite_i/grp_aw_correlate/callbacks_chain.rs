@@ -175,7 +175,7 @@ impl Seen {
 
 /// `Note.create(title: ..)`: every callback of a create, then the commit ones, last first.
 async fn guide_example(db: &Db) -> Result<Note> {
-    Note::new().title("hello").create(db).await
+    Note::new().set(Note::title, "hello").create(db).await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -214,7 +214,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Update runs the update chain; a change that differs sends one UPDATE.
     let found = Note::find(note.id, db).await?;
     assert_eq!(history(), ["after_find", "after_initialize(found)"]);
-    found.change().title("renamed").update(db).await?;
+    found
+        .change()
+        .set(Note::title, "renamed")
+        .update(db)
+        .await?;
     assert_eq!(
         history(),
         [
@@ -240,7 +244,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Note::find(note.id, db).await?.destroy(db).await?;
     history();
     assert_eq!(Note::query().count(db).await?, 0);
-    let again = Note::new().title("again").create(db).await?;
+    let again = Note::new().set(Note::title, "again").create(db).await?;
     history();
     again.destroy(db).await?;
     assert_eq!(
@@ -260,7 +264,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Halting: `before_save` returning `Error::aborted` sends no statement and runs nothing after.
     seen.take();
-    let halted = Note::new().title("halt").create(db).await;
+    let halted = Note::new().set(Note::title, "halt").create(db).await;
     assert!(matches!(halted, Err(Error::Aborted { .. })));
     assert!(seen.take().is_empty());
     assert!(!history()
@@ -270,7 +274,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `valid?` is one thing: the sync check runs the validation callbacks too.
     history();
-    Note::new().title("valid").validate().unwrap();
+    Note::new().set(Note::title, "valid").validate().unwrap();
     assert_eq!(
         history(),
         [
@@ -283,7 +287,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // `run_after_transaction_callbacks_in_order_defined`.
-    Ordered::new().title("x").create(db).await?;
+    Ordered::new().set(Ordered::title, "x").create(db).await?;
     assert_eq!(history(), ["first", "second"]);
     Ok(())
 }

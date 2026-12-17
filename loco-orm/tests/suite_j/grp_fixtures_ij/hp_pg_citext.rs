@@ -127,7 +127,7 @@ async fn adapters__postgresql__citext__test_write() {
         return;
     };
     CitextRow::new()
-        .cival(Citext::new("Some CI Text"))
+        .set(CitextRow::cival, Citext::new("Some CI Text"))
         .create(&db)
         .await
         .unwrap();
@@ -135,7 +135,7 @@ async fn adapters__postgresql__citext__test_write() {
     assert_eq!(x.cival.as_ref().unwrap().0, "Some CI Text");
     let x = x
         .change()
-        .cival(Citext::new("Some NEW CI Text"))
+        .set(CitextRow::cival, Citext::new("Some NEW CI Text"))
         .update(&db)
         .await
         .unwrap();

@@ -82,11 +82,11 @@ async fn run(db: &Db, ddl: &[&str]) {
     for sql in ddl {
         raw::execute(sql).run(db).await.unwrap();
     }
-    let nest = Nest::new().name("n").create(db).await.unwrap();
+    let nest = Nest::new().set(Nest::name, "n").create(db).await.unwrap();
     for w in [1, 2, 3] {
         Bird::new()
-            .nest_id(nest.id)
-            .weight(w)
+            .set(Bird::nest_id, nest.id)
+            .set(Bird::weight, w)
             .create(db)
             .await
             .unwrap();

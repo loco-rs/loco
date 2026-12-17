@@ -94,9 +94,9 @@ The `Array` trait gives an array expression three operators:
 # }
 # async fn guide_arrays(db: &Db) -> Result<()> {
 let mug = Tagged::new()
-    .name("mug")
-    .tags(["kitchen", "gift"])
-    .scores([4, 5])
+    .set(Tagged::name, "mug")
+    .set(Tagged::tags, ["kitchen", "gift"])
+    .set(Tagged::scores, [4, 5])
     .create(db)
     .await?;
 // Every one of these tags.
@@ -110,7 +110,7 @@ let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
 // One value among the elements.
 let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
 // The whole array is one value: it is compared and replaced as such.
-let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
+let mug = mug.change().set(Tagged::scores, vec![5, 5, 5]).update(db).await?;
 let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
 # assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
 # mug.destroy(db).await?;
@@ -199,7 +199,7 @@ s.create_table("things", |t| {
     t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
 });
 
-Thing::new().label(Citext::new("Cased Text")).create(db).await?;
+Thing::new().set(Thing::label, Citext::new("Cased Text")).create(db).await?;
 Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(db).await?; // matches; no lower()
 BitString::parse("0101");                                  // None unless every char is 0 or 1
 # Ok(()) }
@@ -374,7 +374,7 @@ pub struct Span {
     pub len: Option<PgInterval>,           // interval
 }
 # async fn run(db: &Db) -> Result<()> {
-Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(db).await?;
+Span::new().set(Span::len, PgInterval::new(14, 3, 5_500_000)).create(db).await?;
 Span::query().filter(Span::len.gt(PgInterval::days(1))).all(db).await?;
 # Ok(()) }
 ```
@@ -416,7 +416,7 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
 # async fn run(db: &Db) -> Result<()> {
 Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
-Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(db).await?;
+Thing::query().filter(Thing::name.eq("a")).change().set(Thing::day, Infinitable::Infinity).update_all(db).await?;
 # Ok(()) }
 ```
 
@@ -484,7 +484,7 @@ list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `
 # async fn run(db: &Db) -> Result<()> {
 Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(db).await?;
 Store::filter(Store::name.eq("a")).change()
-    .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
+    .set(Store::attrs, Store::attrs.merge(Hstore::new().with("z", "9")))
     .update_all(db).await?;
 # Ok(()) }
 ```
@@ -589,7 +589,7 @@ if let Some(p) = &item.payload {
     # let _ = (&p.raw, &p.value);
 }
 item.change()
-    .payload(LenientJson::new(serde_json::json!("fixed")))
+    .set(Item::payload, LenientJson::new(serde_json::json!("fixed")))
     .update(db)
     .await?;
 # Ok(()) }
@@ -614,7 +614,7 @@ use loco_orm::pg::{Ltree, LtreeOps};
 
 // s.enable_extension("ltree"); t.ltree("path").null();
 let path = |t: &str| Ltree::parse(t).unwrap();
-Tree::new().path(path("1.2.3.4")).create(db).await?;
+Tree::new().set(Tree::path, path("1.2.3.4")).create(db).await?;
 
 Tree::query().filter(Tree::path.descendant_of(path("1.2"))); // path <@ '1.2'
 Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3.4'
@@ -683,7 +683,7 @@ Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here 
 #     pub objects: Option<Vec<Json<serde_json::Value>>>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(db).await?;
+Event::new().set(Event::objects, Some(vec![Json(json!({"foo": "bar"}))])).create(db).await?;
 # Ok(()) }
 ```
 
@@ -923,7 +923,7 @@ selects a bare multirange column still fails, so use the typed form. PostgreSQL 
 # let a: PgMultirange<i32> = any();
 # let b: PgMultirange<i32> = any();
 let hours: PgMultirange<i32> = [1..3, 2..5, 10..12].into_iter().collect();   // reads back 1..5, 10..12
-Shift::new().name("a").hours(hours).create(db).await?;
+Shift::new().set(Shift::name, "a").set(Shift::hours, hours).create(db).await?;
 Shift::query().filter(Shift::hours.contains_value(11));
 Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
 Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
@@ -962,7 +962,7 @@ an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong va
 # let d: Timestamp = any();
 # let start: Timestamp = any();
 # let end: Timestamp = any();
-Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(db).await?;
+Span::new().set(Span::tzs, vec![PgRange::from(a..b), PgRange::from(c..d)]).create(db).await?;
 Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
 Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 # Ok(()) }
@@ -1087,7 +1087,7 @@ Rails' `store_accessor :settings, :language` over an `hstore` is a typed key pro
 # let doc: Hstore = any();
 const LANGUAGE: Key<Row, Hstore, Option<String>> =
     Key::hstore(Row::settings, |h| h.get("language").map(str::to_owned));
-let change = row.change().settings(doc);
+let change = row.change().set(Row::settings, doc);
 change.will_save_change_to_key(LANGUAGE);        // Rails will_save_change_to_language?
 change.attribute_change_key(LANGUAGE);           // Rails language_change
 # Ok(()) }
@@ -1390,7 +1390,7 @@ impl Ticket {
             return Err(Error::Validation(errors));
         }
         let closed_at = (to == Stage::Closed).then(|| db.now());
-        self.change().stage(to).closed_at(closed_at).update(db).await
+        self.change().set(Ticket::stage, to).set(Ticket::closed_at, closed_at).update(db).await
     }
 }
 ```
@@ -1429,7 +1429,7 @@ let x = change.update(&db).await?;
 use loco_orm::pg::Tsvector;
 
 // A `tsvector` column is a typed field; migration spelling is `t.tsvector("body_tsv")`.
-Doc::new().body_tsv(Tsvector::new("'a':1A,3 'b':2")).create(db).await?;
+Doc::new().set(Doc::body_tsv, Tsvector::new("'a':1A,3 'b':2")).create(db).await?;
 # Ok(()) }
 ```
 

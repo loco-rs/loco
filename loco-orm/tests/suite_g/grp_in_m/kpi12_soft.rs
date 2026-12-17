@@ -126,8 +126,14 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let stem = unique("n");
     let keep = format!("{stem}-keep");
     let gone = format!("{stem}-gone");
-    let live = Note::new().title(keep.as_str()).create(ex).await?;
-    let doomed = Note::new().title(gone.as_str()).create(ex).await?;
+    let live = Note::new()
+        .set(Note::title, keep.as_str())
+        .create(ex)
+        .await?;
+    let doomed = Note::new()
+        .set(Note::title, gone.as_str())
+        .create(ex)
+        .await?;
     let mine = |q: Query<Note>| q.filter(Note::title.starts_with(stem.as_str()));
 
     // soft.delete: the row is marked, not removed, and reads leave it out.
@@ -172,8 +178,8 @@ async fn hook_battery(
 ) -> Result<()> {
     let keep = unique(&format!("{kind}keep"));
     let gone = unique(&format!("{kind}gone"));
-    let live = Doc::new().title(keep.as_str()).create(tx).await?;
-    let doomed = Doc::new().title(gone.as_str()).create(tx).await?;
+    let live = Doc::new().set(Doc::title, keep.as_str()).create(tx).await?;
+    let doomed = Doc::new().set(Doc::title, gone.as_str()).create(tx).await?;
     assert_eq!(
         hooks(&keep),
         [("before_write", Op::Create), ("after_write", Op::Create)]
@@ -181,7 +187,11 @@ async fn hook_battery(
 
     // On update.
     let renamed = format!("{keep}-renamed");
-    let live = live.change().title(renamed.as_str()).update(tx).await?;
+    let live = live
+        .change()
+        .set(Doc::title, renamed.as_str())
+        .update(tx)
+        .await?;
     assert_eq!(live.title, renamed);
     assert_eq!(
         hooks(&renamed),
@@ -191,7 +201,7 @@ async fn hook_battery(
     // before_write may abort: no row, no after_write.
     let halted = unique("halt");
     let err = Doc::new()
-        .title(halted.as_str())
+        .set(Doc::title, halted.as_str())
         .create(tx)
         .await
         .unwrap_err();
@@ -244,7 +254,10 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
     let attempt: Result<()> = ex
         .transaction(async |t| -> Result<()> {
             hook_battery(t, "rb").await?;
-            Doc::new().title(rolled.as_str()).create(t).await?;
+            Doc::new()
+                .set(Doc::title, rolled.as_str())
+                .create(t)
+                .await?;
             Err(Error::aborted::<Doc>(Op::Create))
         })
         .await;

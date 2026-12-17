@@ -337,7 +337,7 @@ async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
-    let out = Bird::new().name("Bluejay").create(&g).await;
+    let out = Bird::new().set(Bird::name, "Bluejay").create(&g).await;
     // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
     // error is checked.
     check_err("L10", &out);
@@ -351,9 +351,13 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     clean(cx.db()).await;
-    let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let bird = Bird::new()
+        .set(Bird::name, "Bluejay")
+        .create(cx.db())
+        .await
+        .unwrap();
     let g = cx.db().preventing_writes();
-    let out = bird.change().name("Robin").update(&g).await;
+    let out = bird.change().set(Bird::name, "Robin").update(&g).await;
     // L26 matches the UPDATE text; only the error is checked here.
     check_err("L22", &out);
 }
@@ -366,7 +370,11 @@ async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     clean(cx.db()).await;
-    let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let bird = Bird::new()
+        .set(Bird::name, "Bluejay")
+        .create(cx.db())
+        .await
+        .unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.destroy(&g).await;
     check_err("L34", &out);
@@ -402,7 +410,7 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
-    let first = Bird::new().name("Bluejay").create(&g).await;
+    let first = Bird::new().set(Bird::name, "Bluejay").create(&g).await;
     // `assert_raises ActiveRecord::ReadOnlyError` (an exception recorded as opaque), then the message's start.
     check_held(
         "L70",
@@ -419,7 +427,10 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
         r"\AWrite query attempted while in readonly mode: INSERT ",
     );
     let second = loco_orm_conformance::models::Professor::new()
-        .name("Professor Bluejay")
+        .set(
+            loco_orm_conformance::models::Professor::name,
+            "Professor Bluejay",
+        )
         .create(&g)
         .await;
     check_held(
@@ -537,7 +548,11 @@ async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     clean(cx.db()).await;
-    Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    Bird::new()
+        .set(Bird::name, "Bluejay")
+        .create(cx.db())
+        .await
+        .unwrap();
     let g = cx.db().preventing_writes();
     let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
         Bird::query()

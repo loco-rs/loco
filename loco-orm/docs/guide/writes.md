@@ -35,14 +35,14 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
 let (tag, created): (Tag, bool) = Tag::query()
-    .find_or_create_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
+    .find_or_create_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust"), db)
     .await?;
 
 // INSERT, and SELECT if a unique index refused it. Safe under concurrency;
 // needs a unique index on `name`. Inside a transaction the insert runs in a
 // savepoint, so the refused insert leaves the transaction usable.
 let (tag, created): (Tag, bool) = Tag::query()
-    .create_or_find_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
+    .create_or_find_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust"), db)
     .await?;
 # let _ = (tag, created);
 # Ok(()) }
@@ -64,10 +64,10 @@ not needed there are two cheaper forms, and both return the number of rows inser
 # async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
 // One row, without reading it back.
 let one = Item::new()
-    .shop_id(shop.id)
-    .name("Saucer")
-    .price(30)
-    .flags(0)
+    .set(Item::shop_id, shop.id)
+    .set(Item::name, "Saucer")
+    .set(Item::price, 30)
+    .set(Item::flags, 0)
     .insert(db)
     .await?;
 // Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
@@ -75,10 +75,10 @@ let many = db
     .transaction(async |tx| {
         let rows = ["Spoon", "Fork", "Knife"].map(|name| {
             Item::new()
-                .shop_id(shop.id)
-                .name(name)
-                .price(15)
-                .flags(0)
+                .set(Item::shop_id, shop.id)
+                .set(Item::name, name)
+                .set(Item::price, 15)
+                .set(Item::flags, 0)
         });
         Item::insert_all(rows).run(tx).await
     })
@@ -194,7 +194,7 @@ already has is not a change.
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 # let bird: Bird = any();
-let change = bird.clone().change().name("cock").legs(2);   // legs already 2
+let change = bird.clone().change().set(Bird::name, "cock").set(Bird::legs, 2);   // legs already 2
 change.has_changes_to_save();                          // true
 change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
 change.will_save_change_to(Bird::name);       // true
@@ -202,7 +202,7 @@ change.attribute_was(Bird::name);             // Some("hen")
 change.attribute_change(Bird::name);          // Some((Some("hen"), Some("cock")))
 let change = change.restore(Bird::name);      // take it back: nothing left to write
 
-let saved = bird.change().name("cock").color("grey").update_saved(db).await?;
+let saved = bird.change().set(Bird::name, "cock").set(Bird::color, "grey").update_saved(db).await?;
 saved.has_saved_changes();                    // true
 saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
 saved.attribute_before_last_save(Bird::name); // Some("hen")
@@ -473,7 +473,7 @@ answers the rows created; the first error stops the loop, rows already inserted 
 # let nest: Nest = any();
 nest.related(Nest::birds)
     .filter(Bird::color.eq("blue"))
-    .create_all([Bird::new().name("first"), Bird::new().name("second")], db)
+    .create_all([Bird::new().set(Bird::name, "first"), Bird::new().set(Bird::name, "second")], db)
     .await?;
 # Ok(()) }
 ```
@@ -533,7 +533,7 @@ let topic = Topic::find(Id::new(1), db).await?;
 topic.clone().destroy(db).await?;                                          // `Topic.destroy(1)`
 Topic::filter(Topic::id.eq(Id::new(1))).delete_all(db).await?;    // `Topic.delete(1)`
 let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).first(db).await.required(); // `where("1=0")`
-let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
+let topic = topic.change().set(Topic::updated_at, at).set(Topic::title, "super_title").update(db).await?;
 # Ok(()) }
 ```
 
@@ -620,7 +620,7 @@ row back, not an error. `Grouped::records()` reads a grouped query as whole reco
 # let id: Id<Post> = any();
 // `Bird.where(color: "green").new([{ name: "parrot" }, { name: "canary" }])`
 let birds = Bird::filter(Bird::color.eq("green"))
-    .build_many([Bird::new().name("parrot"), Bird::new().name("canary")]);
+    .build_many([Bird::new().set(Bird::name, "parrot"), Bird::new().set(Bird::name, "canary")]);
 assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
 // `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
 let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
@@ -654,14 +654,14 @@ updates its own model is called again for that update, so guard it the way Rails
 # #[model(table_name = "notes", callbacks)]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub tag: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
-let draft = Note::new().title("first");
+let draft = Note::new().set(Note::title, "first");
 assert_eq!(draft.attribute(Note::title).as_deref(), Some("first"));
 assert_eq!(draft.attribute(Note::tag), None);
 
 impl Callbacks for Note {
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create {
-            self.clone().change().tag("hooked").update_in_hook(db).await?;
+            self.clone().change().set(Note::tag, "hooked").update_in_hook(db).await?;
         }
         Ok(())
     }
@@ -873,7 +873,7 @@ is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `
 // #[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
 // #[column(normalize = shout)]     pub code: String,            // fn(String) -> String
 
-Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High", "AB1"
+Widget::new().set(Widget::name, "fly HIGH").set(Widget::code, "  ab1 ").create(db).await?;   // "Fly High", "AB1"
 Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).sole(db).await?;
 # Ok(()) }
 ```
@@ -1065,8 +1065,8 @@ let last_event = || {
 };
 Visit::filter(Visit::ended_at.is_null())
     .change()
-    .ended_at(last_event())
-    .duration_s(seconds_between(last_event(), Visit::started_at))
+    .set(Visit::ended_at, last_event())
+    .set(Visit::duration_s, seconds_between(last_event(), Visit::started_at))
     .update_all(db)
     .await?;
 # Ok(()) }
@@ -1098,7 +1098,7 @@ it is the one statement Rails sends. What the owner collects before its save is 
 # pub struct Client { pub id: Id<Client>, pub firm_id: Option<Id<Firm>>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let client: Client = any();
-let graph = Graph::create(Firm::new()).has_many(Firm::clients_of_firm, Client::new().name("New"));
+let graph = Graph::create(Firm::new()).has_many(Firm::clients_of_firm, Client::new().set(Client::name, "New"));
 graph.includes(Firm::clients_of_firm, &client); // checked in memory, no statement
 # Ok(()) }
 ```

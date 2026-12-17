@@ -224,8 +224,8 @@ fn an_empty_secret_is_a_configuration_error() {
 // ---- signed ids ----------------------------------------------------------------------------
 
 async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
-    let ada = SgUser::new().name("ada").create(db).await?;
-    let bob = SgUser::new().name("bob").create(db).await?;
+    let ada = SgUser::new().set(SgUser::name, "ada").create(db).await?;
+    let bob = SgUser::new().set(SgUser::name, "bob").create(db).await?;
 
     // round trip; the token names its record
     let token = ada.signed_id(db)?;
@@ -306,15 +306,20 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
 
     // string and composite keys
     let slug = SgSlug::new()
-        .slug("hello")
-        .title("Hello")
+        .set(SgSlug::slug, "hello")
+        .set(SgSlug::title, "Hello")
         .create(db)
         .await?;
     assert_eq!(
         SgSlug::find_signed(&slug.signed_id(db)?, db).await?,
         Some(slug)
     );
-    let pair = SgPair::new().shop_id(2).id(3).label("x").create(db).await?;
+    let pair = SgPair::new()
+        .set(SgPair::shop_id, 2)
+        .set(SgPair::id, 3)
+        .set(SgPair::label, "x")
+        .create(db)
+        .await?;
     assert_eq!(
         SgPair::find_signed(&pair.signed_id(db)?, db).await?,
         Some(pair.clone())
@@ -338,7 +343,7 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
 }
 
 async fn verifier_config_checks(db: &Db) -> Result<()> {
-    let bob = SgUser::new().name("bob").create(db).await?;
+    let bob = SgUser::new().set(SgUser::name, "bob").create(db).await?;
     let token = bob.signed_id(db)?;
 
     // per model: that model's own verifier signs, other models keep the pool's
@@ -346,7 +351,11 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
     let custom = bob.signed_id(db)?;
     assert_eq!(SgUser::find_signed(&custom, db).await?, Some(bob.clone()));
     assert_eq!(SgUser::find_signed(&token, db).await?, None);
-    let slug = SgSlug::new().slug("a-slug").title("T").create(db).await?;
+    let slug = SgSlug::new()
+        .set(SgSlug::slug, "a-slug")
+        .set(SgSlug::title, "T")
+        .create(db)
+        .await?;
     assert_eq!(
         SgSlug::find_signed(&slug.signed_id(db)?, db).await?,
         Some(slug)
@@ -384,8 +393,8 @@ async fn verifier_config_checks(db: &Db) -> Result<()> {
 
 async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     let user = SgUser::new()
-        .name("eve")
-        .digest("salt-1")
+        .set(SgUser::name, "eve")
+        .set(SgUser::digest, "salt-1")
         .create(db)
         .await?;
     let login = user.generate_token_for::<Login, _>(db)?;
@@ -414,7 +423,11 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     );
 
     // a token for another model's purpose of the same name does not open here
-    let slug = SgSlug::new().slug("s").title("T").create(db).await?;
+    let slug = SgSlug::new()
+        .set(SgSlug::slug, "s")
+        .set(SgSlug::title, "T")
+        .create(db)
+        .await?;
     let slug_token = slug.generate_token_for::<Slugged, _>(db)?;
     assert_eq!(
         SgSlug::find_by_token_for::<Slugged, _>(&slug_token, db).await?,
@@ -442,7 +455,12 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     );
 
     // composite key
-    let pair = SgPair::new().shop_id(1).id(1).label("p").create(db).await?;
+    let pair = SgPair::new()
+        .set(SgPair::shop_id, 1)
+        .set(SgPair::id, 1)
+        .set(SgPair::label, "p")
+        .create(db)
+        .await?;
     let pair_token = pair.generate_token_for::<PairLogin, _>(db)?;
     assert_eq!(
         SgPair::find_by_token_for::<PairLogin, _>(&pair_token, db).await?,
@@ -450,7 +468,11 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     );
 
     // the embedded data: a changed digest ends the reset token, the login token is unaffected
-    let changed = user.change().digest("salt-2").update(db).await?;
+    let changed = user
+        .change()
+        .set(SgUser::digest, "salt-2")
+        .update(db)
+        .await?;
     assert_eq!(
         SgUser::find_by_token_for::<PasswordReset, _>(&reset, db).await?,
         None
@@ -499,7 +521,11 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
 
 /// The guide's examples (§132).
 async fn guide_checks(db: &Db) -> Result<()> {
-    let user = SgUser::new().name("guide").digest("d1").create(db).await?;
+    let user = SgUser::new()
+        .set(SgUser::name, "guide")
+        .set(SgUser::digest, "d1")
+        .create(db)
+        .await?;
     let token = user.signed_id(db)?;
     assert_eq!(SgUser::find_signed(&token, db).await?, Some(user.clone()));
     let invite = user.signed_id_with(

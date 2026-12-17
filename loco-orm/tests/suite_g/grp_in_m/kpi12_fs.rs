@@ -96,7 +96,7 @@ macro_rules! shape {
                     let v: [$ty; 4] = $vals;
                     // write.create, in a shuffled order
                     for i in [2usize, 0, 3, 1] {
-                        let made = $M::new().v(v[i].clone()).create(&db).await?;
+                        let made = $M::new().set($M::v, v[i].clone()).create(&db).await?;
                         assert_eq!(made.v, v[i], "{d}: create returns the stored row");
                     }
                     // find.by / filter.eq: each value finds exactly itself
@@ -198,7 +198,7 @@ macro_rules! shape {
                     );
                     // write.update and write.update_all
                     let row = $M::find_by($M::v.eq(v[1].clone()), &db).await?.unwrap();
-                    let up = row.change().v(v[3].clone()).update(&db).await?;
+                    let up = row.change().set($M::v, v[3].clone()).update(&db).await?;
                     assert_eq!(up.v, v[3], "{d}: update returns the row");
                     assert_eq!(
                         $M::filter($M::v.eq(v[3].clone())).count(&db).await?,
@@ -212,7 +212,7 @@ macro_rules! shape {
                     );
                     let n = $M::filter($M::v.eq(v[3].clone()))
                         .change()
-                        .v(v[1].clone())
+                        .set($M::v, v[1].clone())
                         .update_all(&db)
                         .await?;
                     assert_eq!(n, 2, "{d}: update_all");
@@ -223,7 +223,7 @@ macro_rules! shape {
                     );
                     // bulk.insert_all on an emptied table
                     $M::filter($M::v.in_list(v.clone())).delete_all(&db).await?;
-                    let rows = [3usize, 1, 0, 2].map(|i| $M::new().v(v[i].clone()));
+                    let rows = [3usize, 1, 0, 2].map(|i| $M::new().set($M::v, v[i].clone()));
                     let wrote = $M::insert_all(rows).run(&db).await?;
                     assert_eq!(wrote, 4, "{d}: insert_many");
                     let all: Vec<$ty> = $M::query()
@@ -237,11 +237,19 @@ macro_rules! shape {
                     // find.or_create: an existing value is found, a new one created once
                     $M::filter($M::v.eq(v[0].clone())).delete_all(&db).await?;
                     let (_, made) = $M::query()
-                        .find_or_create_by($M::v.eq(v[0].clone()), $M::new().v(v[0].clone()), &db)
+                        .find_or_create_by(
+                            $M::v.eq(v[0].clone()),
+                            $M::new().set($M::v, v[0].clone()),
+                            &db,
+                        )
                         .await?;
                     assert!(made, "{d}: or_create creates");
                     let (_, made) = $M::query()
-                        .find_or_create_by($M::v.eq(v[0].clone()), $M::new().v(v[0].clone()), &db)
+                        .find_or_create_by(
+                            $M::v.eq(v[0].clone()),
+                            $M::new().set($M::v, v[0].clone()),
+                            &db,
+                        )
                         .await?;
                     assert!(!made, "{d}: or_create finds");
                     assert_eq!(

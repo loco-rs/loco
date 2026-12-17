@@ -323,18 +323,24 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
     let tx = cx.tx().await;
     let with = tx_err(
         "create",
-        Topic::new().title("with timestamp").create(&tx).await,
+        Topic::new()
+            .set(Topic::title, "with timestamp")
+            .create(&tx)
+            .await,
     );
     let without = tx_err(
         "create",
-        Topic::new().title("without timestamp").create(&tx).await,
+        Topic::new()
+            .set(Topic::title, "without timestamp")
+            .create(&tx)
+            .await,
     );
     tx_err(
         "update_columns",
         without
             .clone()
             .change()
-            .updated_at(None::<NaiveDateTime>)
+            .set(Topic::updated_at, None::<NaiveDateTime>)
             .no_touch()
             .update(&tx)
             .await,
@@ -391,9 +397,12 @@ async fn collection_cache_key__test_insert_all_will_update_cache_key() {
     let before = tx_err("cache_key", Developer::query().cache_key(&tx).await);
     tx_err(
         "insert_all",
-        Developer::insert_all([Developer::new().name("Alice"), Developer::new().name("Bob")])
-            .run(&tx)
-            .await,
+        Developer::insert_all([
+            Developer::new().set(Developer::name, "Alice"),
+            Developer::new().set(Developer::name, "Bob"),
+        ])
+        .run(&tx)
+        .await,
     );
     let after = tx_err("cache_key", Developer::query().cache_key(&tx).await);
     check_instants(
@@ -412,8 +421,12 @@ async fn collection_cache_key__test_upsert_all_will_update_cache_key() {
     tx_err(
         "upsert_all",
         Developer::upsert_all([
-            Developer::new().id(Id::new(1)).name("Alice"),
-            Developer::new().id(Id::new(2)).name("Bob"),
+            Developer::new()
+                .set(Developer::id, Id::new(1))
+                .set(Developer::name, "Alice"),
+            Developer::new()
+                .set(Developer::id, Id::new(2))
+                .set(Developer::name, "Bob"),
         ])
         .on_conflict(Developer::id)
         .update_all_columns()
@@ -451,7 +464,7 @@ async fn collection_cache_key__test_update_all_will_update_cache_key() {
         "update_all",
         david()
             .change()
-            .legacy_updated_at(now)
+            .set(Developer::legacy_updated_at, now)
             .update_all(&tx)
             .await,
     );
@@ -476,7 +489,7 @@ async fn collection_cache_key__test_update_all_with_includes_will_update_cache_k
         "update_all",
         active_record()
             .change()
-            .legacy_updated_at(now)
+            .set(Developer::legacy_updated_at, now)
             .update_all(&tx)
             .await,
     );
@@ -767,7 +780,7 @@ async fn collection_cache_key__test_reset_will_reset_cache_version() {
         CollectionVersionedDeveloper::query()
             .all_rows()
             .change()
-            .legacy_updated_at(later)
+            .set(CollectionVersionedDeveloper::legacy_updated_at, later)
             .update_all(&tx)
             .await,
     );
@@ -883,7 +896,7 @@ async fn integration__test_to_param_returns_nil_if_not_persisted() {
 async fn integration__test_to_param_returns_id_if_not_persisted_but_id_is_set() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let _tx = cx.tx().await;
-    let client = Client::query().build(Client::new().id(Id::new(1)));
+    let client = Client::query().build(Client::new().set(Client::id, Id::new(1)));
     check("L26", &client.to_param());
 }
 
@@ -986,7 +999,7 @@ async fn integration__test_to_param_class_method_uses_default_if_blank() {
 async fn integration__test_to_param_class_method_uses_default_if_not_persisted() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let _tx = cx.tx().await;
-    let firm = Firm::query().build(Firm::new().name("Fancy Shirts"));
+    let firm = Firm::query().build(Firm::new().set(Firm::name, "Fancy Shirts"));
     check("L94", &firm.to_param());
 }
 
@@ -1001,7 +1014,11 @@ async fn integration__test_to_param_with_no_arguments() {
 async fn integration__test_to_param_for_a_composite_primary_key_model() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let _tx = cx.tx().await;
-    let order = CpkOrder::query().build(CpkOrder::new().shop_id(1).id(123));
+    let order = CpkOrder::query().build(
+        CpkOrder::new()
+            .set(CpkOrder::shop_id, 1)
+            .set(CpkOrder::id, 123),
+    );
     check("L102", &order.to_param());
 }
 
@@ -1010,7 +1027,11 @@ async fn integration__test_param_delimiter_changes_delimiter_used_in_to_param() 
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let _tx = cx.tx().await;
     // `Cpk::Order.stub(:param_delimiter, ",")`: a model's delimiter is declared on it.
-    let order = CpkOrderComma::query().build(CpkOrderComma::new().shop_id(1).id(123));
+    let order = CpkOrderComma::query().build(
+        CpkOrderComma::new()
+            .set(CpkOrderComma::shop_id, 1)
+            .set(CpkOrderComma::id, 123),
+    );
     check("L107", &order.to_param());
 }
 
@@ -1018,9 +1039,17 @@ async fn integration__test_param_delimiter_changes_delimiter_used_in_to_param() 
 async fn integration__test_param_delimiter_is_defined_per_class() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let _tx = cx.tx().await;
-    let order = CpkOrderComma::query().build(CpkOrderComma::new().shop_id(1).id(123));
+    let order = CpkOrderComma::query().build(
+        CpkOrderComma::new()
+            .set(CpkOrderComma::shop_id, 1)
+            .set(CpkOrderComma::id, 123),
+    );
     check("L114", &order.to_param());
-    let book = CpkBookSemi::query().build(CpkBookSemi::new().author_id(1).id(123));
+    let book = CpkBookSemi::query().build(
+        CpkBookSemi::new()
+            .set(CpkBookSemi::author_id, 1)
+            .set(CpkBookSemi::id, 123),
+    );
     check("L115", &book.to_param());
 }
 
@@ -1097,8 +1126,8 @@ async fn integration__test_cache_key_format_for_existing_record_with_nil_updated
     let dev = tx_err(
         "update_columns",
         dev.change()
-            .legacy_updated_at(None::<NaiveDateTime>)
-            .legacy_updated_on(None::<NaiveDateTime>)
+            .set(Developer::legacy_updated_at, None::<NaiveDateTime>)
+            .set(Developer::legacy_updated_on, None::<NaiveDateTime>)
             .no_touch()
             .update(&tx)
             .await,
@@ -1266,12 +1295,14 @@ async fn secure_user(tx: &Transaction<'_>) -> User {
     tx_err(
         "create",
         User::new()
-            .password_digest(
+            .set(
+                User::password_digest,
                 User::password_digest
                     .digest("abc123")
                     .unwrap_or_else(|e| panic!("digest: {e:?}")),
             )
-            .recovery_password_digest(
+            .set(
+                User::recovery_password_digest,
                 User::recovery_password_digest
                     .digest("123abc")
                     .unwrap_or_else(|e| panic!("digest: {e:?}")),

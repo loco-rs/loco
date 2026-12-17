@@ -291,13 +291,17 @@ async fn scoping__relation_scoping__test_nested_scoped_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let outer = Comment::query()
-        .create_with(Comment::new().post_id(Id::new(1)))
+        .create_with(Comment::new().set(Comment::post_id, Id::new(1)))
         .scoping();
-    let inner = outer.scoping(Comment::query().create_with(Comment::new().post_id(Id::new(2))));
+    let inner = outer
+        .scoping(Comment::query().create_with(Comment::new().set(Comment::post_id, Id::new(2))));
     let comment = inner
         .all()
         .create(
-            Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()),
+            Comment::new().set(
+                Comment::body,
+                "Hey guys, nested scopes are broken. Please fix!".to_owned(),
+            ),
             &tx,
         )
         .await
@@ -311,21 +315,25 @@ async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let outer = Comment::query()
-        .create_with(
-            Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()),
-        )
+        .create_with(Comment::new().set(
+            Comment::body,
+            "Hey guys, nested scopes are broken. Please fix!".to_owned(),
+        ))
         .scoping();
     // `Comment.unscoped.create_with(post_id: 1).scoping { .. }`
     let exclusive = outer
         .unscoped()
-        .create_with(Comment::new().post_id(Id::new(1)))
+        .create_with(Comment::new().set(Comment::post_id, Id::new(1)))
         .scoping();
     // `Comment.new.body.blank?`: the body the exclusive scope starts a row with.
     let starts_with_body = exclusive.all().scope_for_create().has(Comment::body);
     check("L512", &!starts_with_body);
     let comment = exclusive
         .all()
-        .create(Comment::new().body("Hey guys".to_owned()), &tx)
+        .create(
+            Comment::new().set(Comment::body, "Hey guys".to_owned()),
+            &tx,
+        )
         .await
         .unwrap();
     check("L517", &comment.post_id.get());
@@ -598,7 +606,10 @@ mod ds {
         let comment = scope
             .scoping()
             .all()
-            .create(Comment::new().body("Wonderful world".to_owned()), tx)
+            .create(
+                Comment::new().set(Comment::body, "Wonderful world".to_owned()),
+                tx,
+            )
             .await
             .unwrap();
         // `Post.find(1).comments`: the comments of post 1.
@@ -661,7 +672,7 @@ mod ds {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let (comment, sql, included) = created(
-            Comment::query().create_with(Comment::new().post_id(Id::new(1))),
+            Comment::query().create_with(Comment::new().set(Comment::post_id, Id::new(1))),
             &tx,
         )
         .await;
@@ -676,7 +687,7 @@ mod ds {
         let tx = cx.tx().await;
         let (comment, sql, included) = created(
             Comment::filter(Comment::post_id.eq(Id::new(2)))
-                .create_with(Comment::new().post_id(Id::new(1))),
+                .create_with(Comment::new().set(Comment::post_id, Id::new(1))),
             &tx,
         )
         .await;

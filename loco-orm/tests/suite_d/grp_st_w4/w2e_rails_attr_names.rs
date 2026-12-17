@@ -48,7 +48,11 @@ async fn rails_attribute_names() {
         raw::execute(ddl).run(&db).await.unwrap();
     }
 
-    let ok = Code::new().slug("ab-cd").create(&db).await.unwrap();
+    let ok = Code::new()
+        .set(Code::slug, "ab-cd")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         Code::find(ok.code_id, &db).await.unwrap().slug.as_deref(),
         Some("ab-cd")
@@ -56,17 +60,34 @@ async fn rails_attribute_names() {
     // NULL passes a format rule.
     Code::new().create(&db).await.unwrap();
 
-    let bad = Code::new().slug("Ab").create(&db).await.unwrap_err();
+    let bad = Code::new()
+        .set(Code::slug, "Ab")
+        .create(&db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&bad), vec![ErrorKind::Invalid]);
-    let short = Code::new().slug("a").create(&db).await.unwrap_err();
+    let short = Code::new()
+        .set(Code::slug, "a")
+        .create(&db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&short), vec![ErrorKind::TooShort { count: 2 }]);
-    let Error::Validation(errors) = Code::new().slug("xy").create(&db).await.unwrap_err() else {
+    let Error::Validation(errors) = Code::new()
+        .set(Code::slug, "xy")
+        .create(&db)
+        .await
+        .unwrap_err()
+    else {
         panic!("not a validation error");
     };
     assert_eq!(errors.full_messages(), vec!["Slug has an x"]);
 
     // `#[morph_to]` is the same attribute as `#[polymorphic]`.
     let post = Post::new().create(&db).await.unwrap();
-    let pin = Pin::new().target(post.id).create(&db).await.unwrap();
+    let pin = Pin::new()
+        .set_morph(Pin::target, post.id)
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(pin.target, PinTarget::Post(post.id));
 }

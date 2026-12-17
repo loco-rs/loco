@@ -13,6 +13,9 @@ async fn validations__absence_validation__test_non_association() {
     check("L16", &AbsentNameHuman::new().validate().is_ok());
     check(
         "L17",
-        &AbsentNameHuman::new().name("Alex").validate().is_err(),
+        &AbsentNameHuman::new()
+            .set(AbsentNameHuman::name, "Alex")
+            .validate()
+            .is_err(),
     );
 }

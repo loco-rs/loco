@@ -71,13 +71,25 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("ann").active(true).create(db).await?;
-    let bob = Author::new().name("bob").active(false).create(db).await?;
-    Author::new().name("cy").active(true).create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "ann")
+        .set(Author::active, true)
+        .create(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "bob")
+        .set(Author::active, false)
+        .create(db)
+        .await?;
+    Author::new()
+        .set(Author::name, "cy")
+        .set(Author::active, true)
+        .create(db)
+        .await?;
     for (author, title) in [(&ann, "one"), (&ann, "two"), (&bob, "three")] {
         Post::new()
-            .author_id(author.id)
-            .title(title)
+            .set(Post::author_id, author.id)
+            .set(Post::title, title)
             .create(db)
             .await?;
     }

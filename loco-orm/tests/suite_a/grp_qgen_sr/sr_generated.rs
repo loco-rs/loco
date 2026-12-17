@@ -55,11 +55,16 @@ impl Change for Create {
 /// A generated column: `Line.create!(price: 3, qty: 4).total` is 12, an update of `qty`
 /// moves it, and `total` is not a setter.
 async fn guide_generated(db: &Db) -> Result<()> {
-    let line = Line::new().id(1).price(3).qty(4).create(db).await?;
+    let line = Line::new()
+        .set(Line::id, 1)
+        .set(Line::price, 3)
+        .set(Line::qty, 4)
+        .create(db)
+        .await?;
     assert_eq!(line.total, 12);
     Line::filter(Line::id.eq(1))
         .change()
-        .qty(10)
+        .set(Line::qty, 10)
         .update_all(db)
         .await?;
     assert_eq!(Line::find(1, db).await?.total, 30);
@@ -70,7 +75,11 @@ async fn guide_generated(db: &Db) -> Result<()> {
 /// `NOCASE` collation, so the same query there is an error that names the collation.
 async fn guide_collate(db: &Db) -> Result<()> {
     for (id, word) in [(1, "b"), (2, "A"), (3, "c")] {
-        Name::new().id(id).word(word).create(db).await?;
+        Name::new()
+            .set(Name::id, id)
+            .set(Name::word, word)
+            .create(db)
+            .await?;
     }
     let by_binary: Vec<String> = Name::query()
         .order(sql::collate(Name::word, Collation::Binary).asc())

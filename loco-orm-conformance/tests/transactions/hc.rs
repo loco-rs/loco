@@ -19,10 +19,15 @@ async fn transactions__test_update_should_rollback_on_failure() {
     let author = hc::Author::find(1, &tx).await.unwrap();
     let posts_count = author.related(hc::Author::posts).count(&tx).await.unwrap();
     check("L657", &(posts_count > 0));
-    let saved = Graph::update(author.clone().change().name(None::<String>))
-        .set_ids(hc::Author::posts, Vec::<Id<hc::Post>>::new())
-        .save(&tx)
-        .await;
+    let saved = Graph::update(
+        author
+            .clone()
+            .change()
+            .set(hc::Author::name, None::<String>),
+    )
+    .set_ids(hc::Author::posts, Vec::<Id<hc::Post>>::new())
+    .save(&tx)
+    .await;
     // `status = author.update(..)`: the return value of the update.
     let status = saved.is_ok();
     check("L659", &status);
@@ -39,10 +44,15 @@ async fn transactions__test_update_should_rollback_on_failure_2() {
     let author = hc::Author::find(1, &tx).await.unwrap();
     let posts_count = author.related(hc::Author::posts).count(&tx).await.unwrap();
     check("L666", &(posts_count > 0));
-    let saved = Graph::update(author.clone().change().name(None::<String>))
-        .set_ids(hc::Author::posts, Vec::<Id<hc::Post>>::new())
-        .save(&tx)
-        .await;
+    let saved = Graph::update(
+        author
+            .clone()
+            .change()
+            .set(hc::Author::name, None::<String>),
+    )
+    .set_ids(hc::Author::posts, Vec::<Id<hc::Post>>::new())
+    .save(&tx)
+    .await;
     check_err("L667", &saved);
     check(
         "L670",
@@ -57,9 +67,17 @@ async fn transactions__test_update_should_rollback_on_failure_2() {
 async fn transactions__test_transaction_state_is_cleared_when_record_is_persisted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = hc::Author::new().name("foo").create(&tx).await.unwrap();
+    let author = hc::Author::new()
+        .set(hc::Author::name, "foo")
+        .create(&tx)
+        .await
+        .unwrap();
     let id = author.id;
-    let saved = author.change().name(None::<String>).update(&tx).await;
+    let saved = author
+        .change()
+        .set(hc::Author::name, None::<String>)
+        .update(&tx)
+        .await;
     check("L650", &saved.is_ok());
     let found = hc::Author::find(id, &tx).await;
     check("L651", &found.is_ok());

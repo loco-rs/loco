@@ -22,7 +22,7 @@ async fn setup(cx: &Cx) {
 async fn ratings(cx: &Cx, n: i32) -> String {
     setup(cx).await;
     let record = XqPgArray::new()
-        .ratings(Some((1..=n).collect()))
+        .set(XqPgArray::ratings, Some((1..=n).collect()))
         .unsaved(cx.db())
         .await
         .unwrap();

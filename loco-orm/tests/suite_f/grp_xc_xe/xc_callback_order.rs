@@ -116,7 +116,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let note = Note::new().title("a").create(db).await.unwrap();
+    let note = Note::new().set(Note::title, "a").create(db).await.unwrap();
     assert_eq!(
         take(),
         [
@@ -152,14 +152,18 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
 
     // a halt in before_validation is `RecordInvalid`, not `RecordNotSaved`
-    let halted = Note::new().title("abort").create(db).await.unwrap_err();
+    let halted = Note::new()
+        .set(Note::title, "abort")
+        .create(db)
+        .await
+        .unwrap_err();
     assert!(matches!(halted, Error::Validation(_)), "{halted:?}");
     assert_eq!(halted.to_string(), "Validation failed: ");
     take();
 
     // a `before_*` that halts after an `around_save` began: that around's after half still runs, innermost
     // first, with no stored row (Rails: the code after `yield` goes on)
-    let stopped = Note::new().title("stop").create(db).await;
+    let stopped = Note::new().set(Note::title, "stop").create(db).await;
     assert!(stopped.is_err());
     assert_eq!(
         take(),

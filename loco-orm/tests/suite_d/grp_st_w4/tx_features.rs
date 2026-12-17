@@ -101,7 +101,11 @@ async fn count(db: &Db) -> i64 {
 async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     // A `before_commit` that raises takes the transaction back: the row is not stored.
     set_boom(1);
-    let saved = Note::new().body("one").create(db).await.unwrap_err();
+    let saved = Note::new()
+        .set(Note::body, "one")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(message(&saved), "before_commit raised");
     assert_eq!(count(db).await, 0);
     assert_eq!(take(), ["before_commit", "after_rollback"]);
@@ -109,7 +113,11 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     // An `after_commit` that raises is the error of the write, after the commit: the row
     // is stored, and the callbacks registered after it (they run in reverse) do not run.
     set_boom(2);
-    let saved = Note::new().body("two").create(db).await.unwrap_err();
+    let saved = Note::new()
+        .set(Note::body, "two")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(message(&saved), "after_commit raised");
     assert_eq!(count(db).await, 1);
     assert_eq!(
@@ -127,7 +135,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     take();
     let block = db
         .transaction::<_, _, Error>(async |tx| {
-            Note::new().body("three").create(tx).await?;
+            Note::new().set(Note::body, "three").create(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })
@@ -137,7 +145,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     assert_eq!(count(db).await, 1);
     let own = db
         .transaction::<_, _, Error>(async |tx| {
-            Note::new().body("four").create(tx).await?;
+            Note::new().set(Note::body, "four").create(tx).await?;
             Err::<(), _>(Error::Configuration("the block's own".into()))
         })
         .await
@@ -151,7 +159,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
         .transaction::<_, _, Error>(async |tx| {
             let inner = tx
                 .transaction::<_, (), Error>(async |sp| {
-                    Note::new().body("five").create(sp).await?;
+                    Note::new().set(Note::body, "five").create(sp).await?;
                     Err(Error::Configuration("the savepoint's own".into()))
                 })
                 .await

@@ -53,7 +53,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     for name in ["Tea", "Coffee", "Mug"] {
-        Thing::new().name(name).create(db).await?;
+        Thing::new().set(Thing::name, name).create(db).await?;
     }
     guide_relation_state(db).await?;
     // `update_all` with nothing to set is Rails' "Empty list of attributes to change".

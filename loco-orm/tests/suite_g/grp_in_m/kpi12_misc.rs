@@ -141,31 +141,31 @@ async fn battery(
           + Writes<Staff>),
 ) -> Result<()> {
     clear(ex).await?;
-    let ann = Owner::new().name("ann").create(ex).await?;
-    let bob = Owner::new().name("bob").create(ex).await?;
-    let _cara = Owner::new().name("cara").create(ex).await?;
+    let ann = Owner::new().set(Owner::name, "ann").create(ex).await?;
+    let bob = Owner::new().set(Owner::name, "bob").create(ex).await?;
+    let _cara = Owner::new().set(Owner::name, "cara").create(ex).await?;
     let n1 = Note::new()
-        .owner_id(ann.id)
-        .body("a")
-        .qty(5)
-        .min_qty(3)
-        .meta(Json(json!({"k": "x", "n": 1})))
+        .set(Note::owner_id, ann.id)
+        .set(Note::body, "a")
+        .set(Note::qty, 5)
+        .set(Note::min_qty, 3)
+        .set(Note::meta, Json(json!({"k": "x", "n": 1})))
         .create(ex)
         .await?;
     let n2 = Note::new()
-        .owner_id(ann.id)
-        .body("b")
-        .qty(2)
-        .min_qty(4)
-        .meta(Json(json!({"k": "y"})))
+        .set(Note::owner_id, ann.id)
+        .set(Note::body, "b")
+        .set(Note::qty, 2)
+        .set(Note::min_qty, 4)
+        .set(Note::meta, Json(json!({"k": "y"})))
         .create(ex)
         .await?;
     let _n3 = Note::new()
-        .owner_id(bob.id)
-        .body("c")
-        .qty(7)
-        .min_qty(7)
-        .meta(Json(json!({"k": "x"})))
+        .set(Note::owner_id, bob.id)
+        .set(Note::body, "c")
+        .set(Note::qty, 7)
+        .set(Note::min_qty, 7)
+        .set(Note::meta, Json(json!({"k": "x"})))
         .create(ex)
         .await?;
 
@@ -241,18 +241,18 @@ async fn battery(
 
     // rel.poly_has_many: comments on an owner and on a note, from the owning side.
     Comment::new()
-        .body("c1")
-        .commentable(ann.id)
+        .set(Comment::body, "c1")
+        .set_morph(Comment::commentable, ann.id)
         .create(ex)
         .await?;
     Comment::new()
-        .body("c2")
-        .commentable(n1.id)
+        .set(Comment::body, "c2")
+        .set_morph(Comment::commentable, n1.id)
         .create(ex)
         .await?;
     Comment::new()
-        .body("c3")
-        .commentable(Commentable::Note(n2.id))
+        .set(Comment::body, "c3")
+        .set_morph(Comment::commentable, Commentable::Note(n2.id))
         .create(ex)
         .await?;
     let on_ann = ann.related(Owner::comments).all(ex).await?;
@@ -294,8 +294,8 @@ async fn battery(
 
     // rel.poly_has_one
     Badge::new()
-        .label("gold")
-        .badgeable(ann.id)
+        .set(Badge::label, "gold")
+        .set_morph(Badge::badgeable, ann.id)
         .create(ex)
         .await?;
     let badge = ann.related(Owner::badge).first(ex).await?;
@@ -303,15 +303,15 @@ async fn battery(
     assert!(bob.related(Owner::badge).first(ex).await?.is_none());
 
     // rel.self_ref: a model joined to itself under an alias, and the has_many side.
-    let ceo = Staff::new().name("ceo").create(ex).await?;
+    let ceo = Staff::new().set(Staff::name, "ceo").create(ex).await?;
     let lead = Staff::new()
-        .name("lead")
-        .manager_id(Some(ceo.id))
+        .set(Staff::name, "lead")
+        .set(Staff::manager_id, Some(ceo.id))
         .create(ex)
         .await?;
     Staff::new()
-        .name("dev")
-        .manager_id(Some(lead.id))
+        .set(Staff::name, "dev")
+        .set(Staff::manager_id, Some(lead.id))
         .create(ex)
         .await?;
     let pairs: Vec<(String, String)> = Staff::query()
@@ -333,7 +333,7 @@ async fn battery(
     // tx.rollback: an Err from the block undoes its writes; an Ok keeps them.
     let undone: Result<()> = ex
         .transaction(async |t| -> Result<()> {
-            Owner::new().name("tmp").create(t).await?;
+            Owner::new().set(Owner::name, "tmp").create(t).await?;
             assert_eq!(Owner::filter(Owner::name.eq("tmp")).count(t).await?, 1);
             Err(Error::aborted::<Owner>(Op::Create))
         })
@@ -342,7 +342,7 @@ async fn battery(
     assert_eq!(Owner::filter(Owner::name.eq("tmp")).count(ex).await?, 0);
     let kept: Result<()> = ex
         .transaction(async |t| -> Result<()> {
-            Owner::new().name("kept").create(t).await?;
+            Owner::new().set(Owner::name, "kept").create(t).await?;
             Ok(())
         })
         .await;
@@ -358,20 +358,20 @@ async fn db_only(db: &Db) -> Result<()> {
 
     // rel.touch: a write on the child moves the parent's updated_at, not another parent's.
     // (Inside a transaction the touch is flushed at its commit, so this runs on the pool.)
-    let t_ann = Owner::new().name("t-ann").create(db).await?;
-    let t_bob = Owner::new().name("t-bob").create(db).await?;
+    let t_ann = Owner::new().set(Owner::name, "t-ann").create(db).await?;
+    let t_bob = Owner::new().set(Owner::name, "t-bob").create(db).await?;
     let note = Note::new()
-        .owner_id(t_ann.id)
-        .body("t")
-        .qty(1)
-        .min_qty(1)
-        .meta(Json(json!({})))
+        .set(Note::owner_id, t_ann.id)
+        .set(Note::body, "t")
+        .set(Note::qty, 1)
+        .set(Note::min_qty, 1)
+        .set(Note::meta, Json(json!({})))
         .create(db)
         .await?;
     let ann_before = Owner::find(t_ann.id, db).await?.updated_at;
     let bob_before = Owner::find(t_bob.id, db).await?.updated_at;
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    note.clone().change().qty(2).update(db).await?;
+    note.clone().change().set(Note::qty, 2).update(db).await?;
     let ann_after = Owner::find(t_ann.id, db).await?.updated_at;
     assert!(ann_after > ann_before);
     assert_eq!(Owner::find(t_bob.id, db).await?.updated_at, bob_before);
@@ -382,36 +382,42 @@ async fn db_only(db: &Db) -> Result<()> {
 
     // tx.rollback with an explicit guard: rollback, then a dropped guard.
     let tx = db.begin().await?;
-    Owner::new().name("guarded").create(&tx).await?;
+    Owner::new().set(Owner::name, "guarded").create(&tx).await?;
     tx.rollback().await?;
     assert_eq!(Owner::filter(Owner::name.eq("guarded")).count(db).await?, 0);
     {
         let tx = db.begin().await?;
-        Owner::new().name("dropped").create(&tx).await?;
+        Owner::new().set(Owner::name, "dropped").create(&tx).await?;
     }
     assert_eq!(Owner::filter(Owner::name.eq("dropped")).count(db).await?, 0);
 
     // tx.savepoint: an inner block that fails undoes only itself.
     let kept: Result<()> = db
         .transaction(async |tx| -> Result<()> {
-            Owner::new().name("outer").create(tx).await?;
+            Owner::new().set(Owner::name, "outer").create(tx).await?;
             let inner: Result<()> = tx
                 .transaction(async |sp| -> Result<()> {
-                    Owner::new().name("inner-lost").create(sp).await?;
+                    Owner::new()
+                        .set(Owner::name, "inner-lost")
+                        .create(sp)
+                        .await?;
                     Err(Error::aborted::<Owner>(Op::Create))
                 })
                 .await;
             assert!(inner.is_err());
             tx.transaction(async |sp| -> Result<()> {
-                Owner::new().name("inner-kept").create(sp).await?;
+                Owner::new()
+                    .set(Owner::name, "inner-kept")
+                    .create(sp)
+                    .await?;
                 Ok(())
             })
             .await?;
             // A named savepoint: roll back to it, keep it open, write again, release it.
             let sp = tx.savepoint("first").await?;
-            Owner::new().name("tried").create(&sp).await?;
+            Owner::new().set(Owner::name, "tried").create(&sp).await?;
             sp.rollback_to().await?;
-            Owner::new().name("retried").create(&sp).await?;
+            Owner::new().set(Owner::name, "retried").create(&sp).await?;
             sp.release().await?;
             Ok(())
         })
@@ -444,7 +450,10 @@ async fn db_only(db: &Db) -> Result<()> {
     {
         let conn = db.acquire().await?;
         assert_eq!(Owner::query().count(&conn).await?, 3);
-        Owner::new().name("on-conn").create(&conn).await?;
+        Owner::new()
+            .set(Owner::name, "on-conn")
+            .create(&conn)
+            .await?;
         let n = raw::execute("DELETE FROM km_owners WHERE name = 'on-conn'")
             .run(&conn)
             .await?;
@@ -470,13 +479,13 @@ async fn db_only(db: &Db) -> Result<()> {
 async fn pg_array(db: &Db) -> Result<()> {
     Tagged::query().all_rows().delete_all(db).await?;
     Tagged::new()
-        .name("mug")
-        .tags(["kitchen", "gift"])
+        .set(Tagged::name, "mug")
+        .set(Tagged::tags, ["kitchen", "gift"])
         .create(db)
         .await?;
     Tagged::new()
-        .name("rake")
-        .tags(["garden"])
+        .set(Tagged::name, "rake")
+        .set(Tagged::tags, ["garden"])
         .create(db)
         .await?;
     let both = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))

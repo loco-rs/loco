@@ -34,7 +34,7 @@ async fn callbacks__test_before_create_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = HaltedDeveloper::new()
-        .first_name("cancel")
+        .set(HaltedDeveloper::first_name, "cancel")
         .create(&tx)
         .await;
     check("L398", &saved.is_ok());
@@ -55,7 +55,11 @@ async fn callbacks__test_before_save_throwing_abort() {
     check("L407", &david);
 
     let someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
-    let saved = someone.change().first_name("cancel").update(&tx).await;
+    let saved = someone
+        .change()
+        .set(HaltedDeveloper::first_name, "cancel")
+        .update(&tx)
+        .await;
     check("L418", &saved.is_ok());
     assert_save_callbacks_not_called();
 }
@@ -66,7 +70,11 @@ async fn callbacks__test_before_update_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
-    let saved = someone.change().first_name("cancel").update(&tx).await;
+    let saved = someone
+        .change()
+        .set(HaltedDeveloper::first_name, "cancel")
+        .update(&tx)
+        .await;
     check("L426", &saved.is_ok());
     assert_save_callbacks_not_called();
 }
@@ -157,8 +165,8 @@ async fn callbacks__test_create() {
     let cx = Cx::isolated(FIXTURES).await;
     take_history();
     CallbackDeveloper::new()
-        .name("David")
-        .salary(1_000_000)
+        .set(CallbackDeveloper::name, "David")
+        .set(CallbackDeveloper::salary, 1_000_000)
         .create(cx.db())
         .await
         .unwrap();
@@ -171,8 +179,8 @@ async fn callbacks__test_validate_on_create() {
     let tx = cx.tx().await;
     take_log();
     OnCallbacksDeveloper::new()
-        .name("David")
-        .salary(1_000_000)
+        .set(OnCallbacksDeveloper::name, "David")
+        .set(OnCallbacksDeveloper::salary, 1_000_000)
         .create(&tx)
         .await
         .unwrap();
@@ -185,8 +193,8 @@ async fn callbacks__test_validate_on_contextual_create() {
     let tx = cx.tx().await;
     take_log();
     ContextualDeveloper::new()
-        .name("David")
-        .salary(1_000_000)
+        .set(ContextualDeveloper::name, "David")
+        .set(ContextualDeveloper::salary, 1_000_000)
         .create(&tx)
         .await
         .unwrap();
@@ -286,6 +294,9 @@ async fn dirty__test_changed_in_around_callbacks_after_yield_returns_false() {
     use loco_orm_conformance::ar::assoc::a3::AroundPerson;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let person = AroundPerson::new().first_name("Sean").create(&tx).await;
+    let person = AroundPerson::new()
+        .set(AroundPerson::first_name, "Sean")
+        .create(&tx)
+        .await;
     check("L938", &person.is_ok());
 }

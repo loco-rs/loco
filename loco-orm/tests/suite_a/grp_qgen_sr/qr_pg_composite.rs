@@ -131,7 +131,10 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
     PlainAddress::query()
         .all_rows()
         .change()
-        .address(Composite(String::from("(Paris,Rue Basse)")))
+        .set(
+            PlainAddress::address,
+            Composite(String::from("(Paris,Rue Basse)")),
+        )
         .update_all(&db)
         .await
         .unwrap();
@@ -176,10 +179,13 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     TypedAddress::query()
         .all_rows()
         .change()
-        .address(Composite(FullAddress {
-            city: "Paris".into(),
-            street: "Rue Basse".into(),
-        }))
+        .set(
+            TypedAddress::address,
+            Composite(FullAddress {
+                city: "Paris".into(),
+                street: "Rue Basse".into(),
+            }),
+        )
         .update_all(&db)
         .await
         .unwrap();

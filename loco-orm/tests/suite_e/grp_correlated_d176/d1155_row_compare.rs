@@ -34,7 +34,12 @@ async fn seed(db: &Db) {
     Migrator::new(db, migrations()).up().await.unwrap();
     // (day, seq): (1,1) (1,2) (2,1) (2,2) (3,1)
     for (day, seq) in [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1)] {
-        Event::new().day(day).seq(seq).create(db).await.unwrap();
+        Event::new()
+            .set(Event::day, day)
+            .set(Event::seq, seq)
+            .create(db)
+            .await
+            .unwrap();
     }
 }
 

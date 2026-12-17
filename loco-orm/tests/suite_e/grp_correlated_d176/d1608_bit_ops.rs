@@ -70,7 +70,11 @@ async fn bit_ops() -> Result<()> {
     .run(&db)
     .await?;
     for (n, m) in [("a", "1100"), ("b", "0110"), ("c", "1111")] {
-        Flag::new().name(n).mask(b(m)).create(&db).await?;
+        Flag::new()
+            .set(Flag::name, n)
+            .set(Flag::mask, b(m))
+            .create(&db)
+            .await?;
     }
     let one = |n: &str| Flag::query().filter(Flag::name.eq(n.to_owned()));
 

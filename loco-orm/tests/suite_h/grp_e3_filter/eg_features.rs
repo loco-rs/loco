@@ -97,11 +97,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let david = Author::new().name("David").create(db).await?;
+    let david = Author::new().set(Author::name, "David").create(db).await?;
     for title in ["Beta", "Alpha", "Gamma"] {
         Post::new()
-            .author_id(david.id)
-            .title(title)
+            .set(Post::author_id, david.id)
+            .set(Post::title, title)
             .create(db)
             .await?;
     }

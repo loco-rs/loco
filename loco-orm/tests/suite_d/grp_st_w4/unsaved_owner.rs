@@ -62,14 +62,24 @@ where
 }
 
 async fn every_check(db: &Db) -> Result<()> {
-    Essay::new().writer_name("David").create(db).await?;
-    Essay::new().writer_name("Mary").create(db).await?;
-    let stored = Client::new().label("Persisted").create(db).await?;
+    Essay::new()
+        .set(Essay::writer_name, "David")
+        .create(db)
+        .await?;
+    Essay::new()
+        .set(Essay::writer_name, "Mary")
+        .create(db)
+        .await?;
+    let stored = Client::new()
+        .set(Client::label, "Persisted")
+        .create(db)
+        .await?;
 
     // `test_push_does_not_lose_additions_to_new_record` / `test_append_behaves_like_push`:
     // the new owner's collection holds what was pushed, with no statement.
     let (graph, sql) = statements(db, || async {
-        Graph::create(Firm::new().name("Josh")).has_many(Firm::clients, Client::new().label("a"))
+        Graph::create(Firm::new().set(Firm::name, "Josh"))
+            .has_many(Firm::clients, Client::new().set(Client::label, "a"))
     })
     .await;
     assert_eq!(graph.attached(Firm::clients), 1);
@@ -79,8 +89,8 @@ async fn every_check(db: &Db) -> Result<()> {
     // `concat` and `=` on a new owner write nothing.
     let (replaced, sql) = statements(db, || async {
         Graph::create(Firm::new())
-            .has_many(Firm::clients, Client::new().label("x"))
-            .has_many(Firm::clients, Client::new().label("y"))
+            .has_many(Firm::clients, Client::new().set(Client::label, "x"))
+            .has_many(Firm::clients, Client::new().set(Client::label, "y"))
     })
     .await;
     assert_eq!(replaced.attached(Firm::clients), 2);
@@ -89,8 +99,14 @@ async fn every_check(db: &Db) -> Result<()> {
     // `test_transaction_when_deleting_new_record`: add a built record then destroy it.
     let (after, sql) = statements(db, || async {
         Graph::create(Firm::new())
-            .has_many(Firm::clients, Client::new().label("New Client"))
-            .detach(Firm::clients, Client::new().label("New Client"))
+            .has_many(
+                Firm::clients,
+                Client::new().set(Client::label, "New Client"),
+            )
+            .detach(
+                Firm::clients,
+                Client::new().set(Client::label, "New Client"),
+            )
     })
     .await;
     assert_eq!(after.attached(Firm::clients), 0);
@@ -114,7 +130,7 @@ async fn every_check(db: &Db) -> Result<()> {
     // key the relation links by reads with one statement.
     let (n, sql) = statements(db, || async {
         Firm::new()
-            .name("David")
+            .set(Firm::name, "David")
             .related(Firm::essays)
             .count(db)
             .await

@@ -61,14 +61,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
     Book::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
         .create(db)
         .await?;
-    Note::new().author_id(ann.id).create(db).await?;
-    Tag::new().label("a").create(db).await?;
+    Note::new().set(Note::author_id, ann.id).create(db).await?;
+    Tag::new().set(Tag::label, "a").create(db).await?;
     let seen = capture(db);
 
     // Relation-level (Rails `Association#violates_strict_loading?`: `reflection.strict_loading?`
@@ -109,7 +109,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(seen.lock().unwrap().len(), 1);
 
     // `strict_loading = false` on the association wins over the model's default (D2807).
-    let memo = Memo::new().author_id(ann.id).create(db).await?;
+    let memo = Memo::new().set(Memo::author_id, ann.id).create(db).await?;
     assert!(memo.is_strict_loading());
     assert!(memo.related(Memo::author).sole(db).await.is_ok());
     // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record (D2807).

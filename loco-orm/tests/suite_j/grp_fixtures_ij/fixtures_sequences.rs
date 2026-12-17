@@ -51,7 +51,7 @@ async fn run(db: &Db, dialect: Dialect) -> Result<()> {
     let fx = Fixtures::new().table::<Thing>(THINGS).unwrap();
     assert_eq!(fx.load(db).await?, 2);
     let big = identify("first").max(identify("second"));
-    let next = Thing::new().name("three").create(db).await?;
+    let next = Thing::new().set(Thing::name, "three").create(db).await?;
     assert!(
         next.id.into_inner() > big || dialect == Dialect::Sqlite,
         "the next serial id {} is past the fixture ids",

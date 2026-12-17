@@ -119,10 +119,10 @@ fn relation_scope_over_default_scope_sql() {
 
 async fn guide_through_keys(db: &Db) -> Result<()> {
     // A through writer stores the column the source `belongs_to` references.
-    let writer = Writer::new().name("w").create(db).await?;
+    let writer = Writer::new().set(Writer::name, "w").create(db).await?;
     let made = writer
         .assoc(Writer::topics)
-        .create(Topic::new().name("Primary"), db)
+        .create(Topic::new().set(Topic::name, "Primary"), db)
         .await?;
     let link = Mark::query()
         .filter(Mark::writer_id.eq(writer.id))
@@ -134,7 +134,7 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
             .collect::<Vec<_>>(),
         vec!["Primary".to_owned()]
     );
-    let general = Topic::new().name("General").create(db).await?;
+    let general = Topic::new().set(Topic::name, "General").create(db).await?;
     writer.assoc(Writer::topics).push(&general, db).await?;
     let mut names: Vec<String> = writer
         .related(Writer::topics)
@@ -159,15 +159,15 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     assert_eq!(after, vec!["Primary".to_owned()]);
 
     // A relation scope replaces the default scope's condition on the same column.
-    let board = Board::new().name("b").create(db).await?;
+    let board = Board::new().set(Board::name, "b").create(db).await?;
     Entry::new()
-        .board_id(*board.id.get())
-        .skimmer(true)
+        .set(Entry::board_id, *board.id.get())
+        .set(Entry::skimmer, true)
         .create(db)
         .await?;
     Entry::new()
-        .board_id(*board.id.get())
-        .skimmer(false)
+        .set(Entry::board_id, *board.id.get())
+        .set(Entry::skimmer, false)
         .create(db)
         .await?;
     assert_eq!(board.related(Board::entries).count(db).await?, 1);

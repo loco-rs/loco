@@ -11,7 +11,6 @@ impl<'a> Generator<'a> {
         let table = &self.table;
         let loaded = &self.loaded;
         let changes = &self.changes_trait;
-        let new_shape = &self.new_shape;
         let within = &self.sti_within;
 
         let spike_fields: Vec<_> = self.fields.iter().filter(|f| f.spike_plain()).collect();
@@ -831,6 +830,53 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        // The hooks the generic create builder (`Build<M>`) reads.
+        let build_hooks = self.writable.then(|| {
+            let generated = self.generated_values();
+            let required = self.fields.iter().filter(|f| f.required()).map(|f| match &f.kind {
+                FieldKind::Morph(morph) => morph.columns(&f.column).0,
+                FieldKind::Plain => f.column.clone(),
+            });
+            let context_mask = self.has_rules().then(|| {
+                let ctx_enum = self.context_enum_name();
+                quote! {
+                    fn __context_mask(__name: #p::ContextName) -> u64 {
+                        #ctx_enum::__mask_of(__name)
+                    }
+                }
+            });
+            let decimal_arms: Vec<Tokens> = self
+                .transients
+                .iter()
+                .filter_map(|f| {
+                    let (precision, scale) = f.decimal_cast?;
+                    let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                    let (column, ty) = (format!("~{}", f.ident.unraw()), &f.ty);
+                    Some(quote! {
+                        #column => match #krate::validate::DecimalCast::new(#precision, #scale).cast(__input) {
+                            ::core::option::Option::Some(__cast) => #p::SqlType::to_bind(&__cast),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        },
+                    })
+                })
+                .collect();
+            let cast_decimal = (!decimal_arms.is_empty()).then(|| {
+                quote! {
+                    fn __cast_decimal(__column: &str, __input: #krate::validate::DecimalInput) -> #p::Bind {
+                        match __column {
+                            #(#decimal_arms)*
+                            _ => #p::Bind::Null(#p::LogicalType::Text),
+                        }
+                    }
+                }
+            });
+            quote! {
+                const REQUIRED: &'static [&'static str] = &[#(#required),*];
+                #generated
+                #context_mask
+                #cast_decimal
+            }
+        });
         let normalizers: Vec<&FieldInfo> = self
             .fields
             .iter()
@@ -1186,12 +1232,6 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let state = self
-            .required()
-            .iter()
-            .map(|_| quote!(#p::Unset))
-            .collect::<Vec<_>>();
-        let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
             quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
@@ -1217,7 +1257,7 @@ impl<'a> Generator<'a> {
         let writable = self.writable.then(|| {
             quote! {
                 impl #p::Writable for #model {
-                    type New = #new_shape<#state>;
+                    type New = #krate::Build<#model>;
                 }
 
                 impl #p::Joined for #model {
@@ -1292,6 +1332,7 @@ impl<'a> Generator<'a> {
                 #validated
                 #defaults
                 #generated_check
+                #build_hooks
                 #normalized
                 #with_binds
                 #key_bind

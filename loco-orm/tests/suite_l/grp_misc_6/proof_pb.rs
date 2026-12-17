@@ -74,28 +74,50 @@ async fn setup() -> Result<Db> {
     ] {
         raw::execute(ddl).run(&db).await?;
     }
-    let alice = User::new().email("alice@x.test").create(&db).await?;
-    let bob = User::new().email("bob@x.test").create(&db).await?;
+    let alice = User::new()
+        .set(User::email, "alice@x.test")
+        .create(&db)
+        .await?;
+    let bob = User::new()
+        .set(User::email, "bob@x.test")
+        .create(&db)
+        .await?;
     Profile::new()
-        .user_id(alice.id)
-        .bio("writes")
+        .set(Profile::user_id, alice.id)
+        .set(Profile::bio, "writes")
         .create(&db)
         .await?;
     let a1 = Post::new()
-        .user_id(alice.id)
-        .title("A1")
-        .editor_id(bob.id)
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A1")
+        .set(Post::editor_id, bob.id)
         .create(&db)
         .await?;
     let a2 = Post::new()
-        .user_id(alice.id)
-        .title("A2")
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A2")
         .create(&db)
         .await?;
-    Post::new().user_id(bob.id).title("B1").create(&db).await?;
-    Comment::new().post_id(a1.id).body("c1").create(&db).await?;
-    Comment::new().post_id(a1.id).body("c2").create(&db).await?;
-    Comment::new().post_id(a2.id).body("c3").create(&db).await?;
+    Post::new()
+        .set(Post::user_id, bob.id)
+        .set(Post::title, "B1")
+        .create(&db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, a1.id)
+        .set(Comment::body, "c1")
+        .create(&db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, a1.id)
+        .set(Comment::body, "c2")
+        .create(&db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, a2.id)
+        .set(Comment::body, "c3")
+        .create(&db)
+        .await?;
     Ok(db)
 }
 

@@ -79,20 +79,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let base = Product::new().name("Gift card").create(db).await?;
-    let media = Media::new().name("Mixtape").create(db).await?;
-    let book = Book::new().name("Dune").create(db).await?;
+    let base = Product::new()
+        .set(Product::name, "Gift card")
+        .create(db)
+        .await?;
+    let media = Media::new().set(Media::name, "Mixtape").create(db).await?;
+    let book = Book::new().set(Book::name, "Dune").create(db).await?;
     // The notes reference the base class, whatever the row's kind: `noteable_type = 'Product'`.
     for (product, body) in [
         (base.id, "on base"),
         (Id::new(media.id.into_inner()), "on media"),
     ] {
-        Note::new().noteable(product).body(body).create(db).await?;
+        Note::new()
+            .set_morph(Note::noteable, product)
+            .set(Note::body, body)
+            .create(db)
+            .await?;
     }
     for body in ["first", "second"] {
         Note::new()
-            .noteable(Id::<Product>::new(book.id.into_inner()))
-            .body(body)
+            .set_morph(Note::noteable, Id::<Product>::new(book.id.into_inner()))
+            .set(Note::body, body)
             .create(db)
             .await?;
     }

@@ -119,9 +119,14 @@ async fn names(db: &Db) -> Result<(i64, i64, i64)> {
 /// `captain.build_ship(..); captain.birds.build(..); captain.save`: the parent first, then
 /// the children with its key, in one transaction.
 async fn guide_example(db: &Db) -> Result<Captain> {
-    Graph::create(Captain::new().name("Hook"))
-        .has_one(Captain::ship, Ship::new().name("Jolly Roger"))
-        .has_many(Captain::birds, Bird::new().name("Polly").color("green"))
+    Graph::create(Captain::new().set(Captain::name, "Hook"))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, "Jolly Roger"))
+        .has_many(
+            Captain::birds,
+            Bird::new()
+                .set(Bird::name, "Polly")
+                .set(Bird::color, "green"),
+        )
         .save(db)
         .await
 }
@@ -149,8 +154,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A belongs_to target is saved first and its key lands on the child.
     seen.take();
-    let ship = Graph::create(Ship::new().name("Revenge"))
-        .belongs_to(Ship::captain, Captain::new().name("Teach"))
+    let ship = Graph::create(Ship::new().set(Ship::name, "Revenge"))
+        .belongs_to(Ship::captain, Captain::new().set(Captain::name, "Teach"))
         .save(db)
         .await?;
     assert_eq!(
@@ -166,10 +171,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Validation: the failure is filed on the parent under the relation, nothing is sent.
     let before = names(db).await?;
     seen.take();
-    let invalid = Graph::create(Captain::new().name("Smee"))
-        .has_one(Captain::ship, Ship::new().name(""))
-        .has_many(Captain::birds, Bird::new().name("ok").color("red"))
-        .has_many(Captain::birds, Bird::new().name("").color("red"))
+    let invalid = Graph::create(Captain::new().set(Captain::name, "Smee"))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, ""))
+        .has_many(
+            Captain::birds,
+            Bird::new().set(Bird::name, "ok").set(Bird::color, "red"),
+        )
+        .has_many(
+            Captain::birds,
+            Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+        )
         .index_errors();
     let Err(errors) = invalid.validate() else {
         panic!("a blank ship name is invalid");
@@ -186,8 +197,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names(db).await?, before);
 
     // Without `autosave` the failure is the relation's own `is invalid`.
-    let invalid = Graph::create(Captain::new().name("Smee"))
-        .has_many(Captain::plain_birds, Bird::new().name("").color("red"));
+    let invalid = Graph::create(Captain::new().set(Captain::name, "Smee")).has_many(
+        Captain::plain_birds,
+        Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+    );
     let Err(errors) = invalid.validate() else {
         panic!("a blank bird name is invalid");
     };
@@ -196,13 +209,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ["is invalid"]
     );
     // `validate = false` skips the child's rules; the write then reaches the database.
-    let unchecked = Graph::create(Captain::new().name("Smee"))
-        .has_many(Captain::unchecked_birds, Bird::new().name("").color("red"));
+    let unchecked = Graph::create(Captain::new().set(Captain::name, "Smee")).has_many(
+        Captain::unchecked_birds,
+        Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+    );
     assert!(unchecked.validate().is_ok());
 
     // `skip_validation` saves the invalid graph (Rails `save(validate: false)`).
-    let smee = Graph::create(Captain::new().name(""))
-        .has_one(Captain::ship, Ship::new().name(""))
+    let smee = Graph::create(Captain::new().set(Captain::name, ""))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, ""))
         .skip_validation()
         .save(db)
         .await?;
@@ -214,7 +229,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Graph::of(&hook)
         .has_one(
             Captain::plain_ship,
-            Graph::update(ship.clone().change().name("Ignored")),
+            Graph::update(ship.clone().change().set(Ship::name, "Ignored")),
         )
         .save(db)
         .await?;
@@ -225,7 +240,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Graph::of(&hook)
         .has_one(
             Captain::ship,
-            Graph::update(ship.clone().change().name("Black Pearl")),
+            Graph::update(ship.clone().change().set(Ship::name, "Black Pearl")),
         )
         .save(db)
         .await?;
@@ -254,17 +269,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `autosave = false`: nothing attached is written.
     let before = names(db).await?;
-    Graph::create(Captain::new().name("Flint"))
-        .has_one(Captain::manual_ship, Ship::new().name("Walrus"))
+    Graph::create(Captain::new().set(Captain::name, "Flint"))
+        .has_one(Captain::manual_ship, Ship::new().set(Ship::name, "Walrus"))
         .save(db)
         .await?;
     assert_eq!(names(db).await?, (before.0 + 1, before.1, before.2));
 
     // One transaction: a child the database refuses takes the parent back out.
     let before = names(db).await?;
-    let refused = Graph::create(Captain::new().name("Bones"))
-        .has_one(Captain::ship, Ship::new().name("Hispaniola"))
-        .has_many(Captain::birds, Bird::new().name("Mute"))
+    let refused = Graph::create(Captain::new().set(Captain::name, "Bones"))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, "Hispaniola"))
+        .has_many(Captain::birds, Bird::new().set(Bird::name, "Mute"))
         .save(db)
         .await;
     assert!(matches!(refused, Err(Error::NotNullViolation(_))));
@@ -272,8 +287,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // An update of the parent with an attached new child.
     let flint = Captain::find(hook.id, db).await?;
-    Graph::update(flint.clone().change().name("Hook II"))
-        .has_many(Captain::birds, Bird::new().name("Kiwi").color("brown"))
+    Graph::update(flint.clone().change().set(Captain::name, "Hook II"))
+        .has_many(
+            Captain::birds,
+            Bird::new()
+                .set(Bird::name, "Kiwi")
+                .set(Bird::color, "brown"),
+        )
         .save(db)
         .await?;
     assert_eq!(

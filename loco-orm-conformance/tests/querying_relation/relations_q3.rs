@@ -19,14 +19,14 @@ async fn relations__test_default_reverse_order_on_table_without_primary_key_with
         .await
         .unwrap();
     OrderedEdge::new()
-        .source_id(1)
-        .sink_id(2)
+        .set(OrderedEdge::source_id, 1)
+        .set(OrderedEdge::sink_id, 2)
         .create(&tx)
         .await
         .unwrap();
     OrderedEdge::new()
-        .source_id(2)
-        .sink_id(3)
+        .set(OrderedEdge::source_id, 2)
+        .set(OrderedEdge::sink_id, 3)
         .create(&tx)
         .await
         .unwrap();

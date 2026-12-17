@@ -161,19 +161,19 @@ fn a_subtype_filters_on_its_integer_kind() {
 
 async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     let unread = Book::new()
-        .title("A")
-        .last_read(LastRead::Unread)
+        .set(Book::title, "A")
+        .set(Book::last_read, LastRead::Unread)
         .create(db)
         .await?;
     let reading = Book::new()
-        .title("B")
-        .last_read(LastRead::Reading)
-        .before(LastRead::Read)
+        .set(Book::title, "B")
+        .set(Book::last_read, LastRead::Reading)
+        .set(Book::before, LastRead::Read)
         .create(db)
         .await?;
     let read = Book::new()
-        .title("C")
-        .last_read(LastRead::Read)
+        .set(Book::title, "C")
+        .set(Book::last_read, LastRead::Read)
         .create(db)
         .await?;
 
@@ -227,7 +227,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     Book::find(unread.id, db)
         .await?
         .change()
-        .last_read(LastRead::Read)
+        .set(Book::last_read, LastRead::Read)
         .update(db)
         .await?;
     assert_eq!(read_back(unread.id).await?, 3);
@@ -288,9 +288,13 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
 /// An integer discriminator: the subtype writes it and selects by it; a stored integer
 /// outside the enum is a decode error.
 async fn guide_int_sti(db: &Db) -> Result<()> {
-    let special = Special::new().name("S").create(db).await?;
+    let special = Special::new().set(Special::name, "S").create(db).await?;
     assert_eq!(special.kind, Kind::Special);
-    Member::new().name("P").kind(Kind::Plain).create(db).await?;
+    Member::new()
+        .set(Member::name, "P")
+        .set(Member::kind, Kind::Plain)
+        .create(db)
+        .await?;
     assert_eq!(Special::query().count(db).await?, 1);
     assert_eq!(Member::query().count(db).await?, 2);
     let kinds: Vec<Option<Kind>> = Member::query()
@@ -320,8 +324,11 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
 
 /// A negative discriminant is stored as a negative integer and read back.
 async fn guide_negative(db: &Db) -> Result<()> {
-    let below = Tally::new().sign(Sign::Below).create(db).await?;
-    Tally::new().sign(Sign::Zero).create(db).await?;
+    let below = Tally::new()
+        .set(Tally::sign, Sign::Below)
+        .create(db)
+        .await?;
+    Tally::new().set(Tally::sign, Sign::Zero).create(db).await?;
     assert_eq!(RawTally::find(Id::new(*below.id.get()), db).await?.sign, -1);
     assert_eq!(Tally::find(below.id, db).await?.sign, Sign::Below);
     let signs: Vec<Sign> = Tally::filter(Tally::sign.eq(Sign::Below))

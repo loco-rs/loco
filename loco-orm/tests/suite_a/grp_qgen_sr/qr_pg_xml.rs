@@ -82,7 +82,7 @@ async fn adapters__postgresql__xml__test_round_trip() {
         return;
     };
     let data = XmlDataType::new()
-        .payload(Xml::new("<foo>bar</foo>"))
+        .set(XmlDataType::payload, Xml::new("<foo>bar</foo>"))
         .create(&db)
         .await
         .unwrap();
@@ -100,7 +100,7 @@ async fn adapters__postgresql__xml__test_update_all() {
     XmlDataType::query()
         .all_rows()
         .change()
-        .payload(Xml::new("<bar>baz</bar>"))
+        .set(XmlDataType::payload, Xml::new("<bar>baz</bar>"))
         .update_all(&db)
         .await
         .unwrap();

@@ -33,10 +33,26 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let locked = Yard::new().name("locked").create(db).await.unwrap();
-    Lock::new().yard_id(locked.id).create(db).await.unwrap();
-    let docked = Yard::new().name("docked").create(db).await.unwrap();
-    Dock::new().yard_id(docked.id).create(db).await.unwrap();
+    let locked = Yard::new()
+        .set(Yard::name, "locked")
+        .create(db)
+        .await
+        .unwrap();
+    Lock::new()
+        .set(Lock::yard_id, locked.id)
+        .create(db)
+        .await
+        .unwrap();
+    let docked = Yard::new()
+        .set(Yard::name, "docked")
+        .create(db)
+        .await
+        .unwrap();
+    Dock::new()
+        .set(Dock::yard_id, docked.id)
+        .create(db)
+        .await
+        .unwrap();
 
     // restrict_with_error: `destroy` is false, the base error names the relation, the row stays.
     assert!(!locked.try_destroy(db).await.unwrap());

@@ -27,8 +27,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    Graph::create(Captain::new().name("a"))
-        .has_many(Captain::lax_birds, Bird::new().name(""))
+    Graph::create(Captain::new().set(Captain::name, "a"))
+        .has_many(Captain::lax_birds, Bird::new().set(Bird::name, ""))
         .save(db)
         .await
         .unwrap();
@@ -37,8 +37,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         1,
         "autosave + validate: false writes the invalid child"
     );
-    Graph::create(Captain::new().name("b"))
-        .has_many(Captain::quiet_birds, Bird::new().name(""))
+    Graph::create(Captain::new().set(Captain::name, "b"))
+        .has_many(Captain::quiet_birds, Bird::new().set(Bird::name, ""))
         .save(db)
         .await
         .unwrap();

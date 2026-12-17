@@ -56,9 +56,11 @@ async fn run(db: &Db, ddl: &[&str]) {
     let c = User::new().create(db).await.unwrap();
     let fam = Family::new().create(db).await.unwrap();
     for (u, token) in [(&a, None), (&b, None), (&c, Some("x"))] {
-        let mut t = FamilyTree::new().family_id(fam.id).member_id(u.id);
+        let mut t = FamilyTree::new()
+            .set(FamilyTree::family_id, fam.id)
+            .set(FamilyTree::member_id, u.id);
         if let Some(token) = token {
-            t = t.token(token);
+            t = t.set(FamilyTree::token, token);
         }
         t.create(db).await.unwrap();
     }

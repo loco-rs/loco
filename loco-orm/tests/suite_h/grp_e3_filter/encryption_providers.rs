@@ -254,7 +254,7 @@ async fn without_encryption_stores_and_reads_plaintext() {
     let db = db().await;
     without_encryption(async {
         Note::new()
-            .body(Some(Encrypted::new("clear")))
+            .set(Note::body, Some(Encrypted::new("clear")))
             .create(&db)
             .await
             .unwrap();
@@ -268,7 +268,7 @@ async fn without_encryption_stores_and_reads_plaintext() {
 async fn protected_mode_returns_ciphertext_and_refuses_writes() {
     let db = db().await;
     Note::new()
-        .body(Some(Encrypted::new("clear")))
+        .set(Note::body, Some(Encrypted::new("clear")))
         .create(&db)
         .await
         .unwrap();
@@ -315,7 +315,10 @@ async fn without_encryption_passes_binary_data_through() {
     let db = db().await;
     without_encryption(async {
         Note::new()
-            .logo(Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])))
+            .set(
+                Note::logo,
+                Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -331,7 +334,7 @@ async fn without_encryption_passes_binary_data_through() {
 async fn protected_mode_still_queries_deterministic_columns() {
     let db = db().await;
     Det::new()
-        .name(Some(Encrypted::new("ann")))
+        .set(Det::name, Some(Encrypted::new("ann")))
         .create(&db)
         .await
         .unwrap();
@@ -359,7 +362,7 @@ async fn swapping_key_providers_via_a_context() {
     let swap = || EncryptionContext::new().key_provider(StaticKeyProvider::new(vec![key("ctx")]));
     with_encryption_context(swap(), async {
         Note::new()
-            .body(Some(Encrypted::new("clear")))
+            .set(Note::body, Some(Encrypted::new("clear")))
             .create(&db)
             .await
             .unwrap();
@@ -376,7 +379,7 @@ async fn swapping_key_providers_via_a_context() {
 async fn a_scheme_with_its_own_key_provider_ignores_the_default_keys() {
     let db = db().await;
     Note::new()
-        .own(Some(Encrypted::new("mine")))
+        .set(Note::own, Some(Encrypted::new("mine")))
         .create(&db)
         .await
         .unwrap();
@@ -434,7 +437,7 @@ async fn binary_column_round_trips_all_byte_values() {
             .await
             .unwrap();
         Note::new()
-            .logo(Some(EncryptedBinary::new(data.clone())))
+            .set(Note::logo, Some(EncryptedBinary::new(data.clone())))
             .create(&db)
             .await
             .unwrap();
@@ -449,7 +452,7 @@ async fn binary_column_round_trips_all_byte_values() {
 async fn binary_column_is_a_msgpack_message_on_disk() {
     let db = db().await;
     Note::new()
-        .logo(Some(EncryptedBinary::new(b"png".to_vec())))
+        .set(Note::logo, Some(EncryptedBinary::new(b"png".to_vec())))
         .create(&db)
         .await
         .unwrap();
@@ -477,9 +480,9 @@ async fn postgres() {
     .unwrap();
     let all: Vec<u8> = (0..=255).collect();
     Note::new()
-        .body(Some(Encrypted::new("clear")))
-        .own(Some(Encrypted::new("mine")))
-        .logo(Some(EncryptedBinary::new(all.clone())))
+        .set(Note::body, Some(Encrypted::new("clear")))
+        .set(Note::own, Some(Encrypted::new("mine")))
+        .set(Note::logo, Some(EncryptedBinary::new(all.clone())))
         .create(&db)
         .await
         .unwrap();

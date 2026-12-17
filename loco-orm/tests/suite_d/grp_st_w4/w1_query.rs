@@ -340,8 +340,8 @@ async fn seed(db: &Db) -> Result<(Vec<Author>, Vec<Book>)> {
     for (name, country) in [("Le Guin", Some("US")), ("Lem", Some("PL")), ("Anon", None)] {
         authors.push(
             Author::new()
-                .name(name)
-                .country(country.map(str::to_string))
+                .set(Author::name, name)
+                .set(Author::country, country.map(str::to_string))
                 .create(db)
                 .await?,
         );
@@ -357,28 +357,31 @@ async fn seed(db: &Db) -> Result<(Vec<Author>, Vec<Book>)> {
     for (author, title, year, views) in rows {
         books.push(
             Book::new()
-                .author_id(authors[author].id)
-                .title(title)
-                .year(year)
-                .views(views)
+                .set(Book::author_id, authors[author].id)
+                .set(Book::title, title)
+                .set(Book::year, year)
+                .set(Book::views, views)
                 .create(db)
                 .await?,
         );
     }
-    let root = TreeNode::new().name("root").create(db).await?;
+    let root = TreeNode::new()
+        .set(TreeNode::name, "root")
+        .create(db)
+        .await?;
     let a = TreeNode::new()
-        .name("a")
-        .parent_id(Some(root.id))
+        .set(TreeNode::name, "a")
+        .set(TreeNode::parent_id, Some(root.id))
         .create(db)
         .await?;
     TreeNode::new()
-        .name("a1")
-        .parent_id(Some(a.id))
+        .set(TreeNode::name, "a1")
+        .set(TreeNode::parent_id, Some(a.id))
         .create(db)
         .await?;
     TreeNode::new()
-        .name("b")
-        .parent_id(Some(root.id))
+        .set(TreeNode::name, "b")
+        .set(TreeNode::parent_id, Some(root.id))
         .create(db)
         .await?;
     Ok((authors, books))

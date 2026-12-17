@@ -728,7 +728,7 @@ async fn associations__eager__test_eager_loaded_has_one_association_with_referen
     f1::Post::query()
         .all_rows()
         .change()
-        .author_id(None)
+        .set(f1::Post::author_id, None)
         .update_all(&tx)
         .await
         .unwrap();
@@ -796,10 +796,10 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
         .await
         .unwrap();
     let child = JsComment::new()
-        .post_id(parent.post_id)
-        .body("hi")
-        .label(Some(WhichLabel::Child))
-        .parent_id(Some(parent.id))
+        .set(JsComment::post_id, parent.post_id)
+        .set(JsComment::body, "hi")
+        .set(JsComment::label, Some(WhichLabel::Child))
+        .set(JsComment::parent_id, Some(parent.id))
         .create(&tx)
         .await
         .unwrap();
@@ -873,26 +873,26 @@ async fn associations__eager__test_including_duplicate_objects_from_belongs_to()
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let popular = f1::Post::new()
-        .title("foo")
-        .body("I like cars!")
+        .set(f1::Post::title, "foo")
+        .set(f1::Post::body, "I like cars!")
         .create(&tx)
         .await
         .unwrap();
     f1::Comment::new()
-        .post_id(popular.id)
-        .body("lol")
+        .set(f1::Comment::post_id, popular.id)
+        .set(f1::Comment::body, "lol")
         .create(&tx)
         .await
         .unwrap();
     f1::Reader::new()
-        .post_id(popular.id)
-        .person_id(Id::new(people::MICHAEL))
+        .set(f1::Reader::post_id, popular.id)
+        .set(f1::Reader::person_id, Id::new(people::MICHAEL))
         .create(&tx)
         .await
         .unwrap();
     f1::Reader::new()
-        .post_id(popular.id)
-        .person_id(Id::new(people::DAVID))
+        .set(f1::Reader::post_id, popular.id)
+        .set(f1::Reader::person_id, Id::new(people::DAVID))
         .create(&tx)
         .await
         .unwrap();
@@ -980,7 +980,12 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = j1::Post::find(Id::new(posts::WELCOME), &tx).await.unwrap();
-    welcome.change().author_id(None).update(&tx).await.unwrap();
+    welcome
+        .change()
+        .set(j1::Post::author_id, None)
+        .update(&tx)
+        .await
+        .unwrap();
     let (post, sql) = capture(
         j1::Post::query()
             .includes(j1::Post::author.includes(j1::Author::author_address))
@@ -1002,8 +1007,8 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     // `book.update_columns(shop_id: nil, order_id: nil)`.
     let book = book
         .change()
-        .shop_id(None)
-        .order_id(None)
+        .set(CrBook::shop_id, None)
+        .set(CrBook::order_id, None)
         .update(&tx)
         .await
         .unwrap();
@@ -1302,14 +1307,18 @@ async fn associations__eager__test_eager_load_has_many_with_string_keys() {
 async fn associations__eager__test_string_id_column_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let s = Subscriber::new().nick("PL").create(&tx).await.unwrap();
+    let s = Subscriber::new()
+        .set(Subscriber::nick, "PL")
+        .create(&tx)
+        .await
+        .unwrap();
     let b = loco_orm_conformance::ar::assoc::i2::Book::new()
         .create(&tx)
         .await
         .unwrap();
     Subscription::new()
-        .subscriber_id("PL")
-        .book_id(b.id)
+        .set(Subscription::subscriber_id, "PL")
+        .set(Subscription::book_id, b.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1468,16 +1477,16 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
     let tx = cx.tx().await;
     let author = NqAuthor::find(2, &tx).await.unwrap();
     NqPost::new()
-        .author_id(author.id)
-        .title("TITLE")
-        .body("BODY")
+        .set(NqPost::author_id, author.id)
+        .set(NqPost::title, "TITLE")
+        .set(NqPost::body, "BODY")
         .create(&tx)
         .await
         .unwrap();
     for favorite in [1, 2] {
         NqAuthorFavorite::new()
-            .author_id(author.id)
-            .favorite_author_id(favorite)
+            .set(NqAuthorFavorite::author_id, author.id)
+            .set(NqAuthorFavorite::favorite_author_id, favorite)
             .create(&tx)
             .await
             .unwrap();
@@ -1781,23 +1790,27 @@ async fn associations__eager__test_eager_has_many_through_with_order() {
     // through it come in that order, preloaded or not.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let tag = k::OrderedTag::new().name("Foo").create(&tx).await.unwrap();
+    let tag = k::OrderedTag::new()
+        .set(k::OrderedTag::name, "Foo")
+        .create(&tx)
+        .await
+        .unwrap();
     let post1 = k::Post::new()
-        .title("Beaches")
-        .body("I like beaches!")
+        .set(k::Post::title, "Beaches")
+        .set(k::Post::body, "I like beaches!")
         .create(&tx)
         .await
         .unwrap();
     let post2 = k::Post::new()
-        .title("Pools")
-        .body("I like pools!")
+        .set(k::Post::title, "Pools")
+        .set(k::Post::body, "I like pools!")
         .create(&tx)
         .await
         .unwrap();
     for post in [&post1, &post2] {
         k::PostTagging::new()
-            .tag_id(tag.id)
-            .taggable(k::PostTaggable::Post(post.id))
+            .set(k::PostTagging::tag_id, tag.id)
+            .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1821,17 +1834,25 @@ async fn associations__eager__test_eager_has_many_through_with_order() {
 async fn associations__eager__test_eager_has_many_through_multiple_with_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let tag1 = k::OrderedTag::new().name("Bar").create(&tx).await.unwrap();
-    let tag2 = k::OrderedTag::new().name("Foo").create(&tx).await.unwrap();
+    let tag1 = k::OrderedTag::new()
+        .set(k::OrderedTag::name, "Bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let tag2 = k::OrderedTag::new()
+        .set(k::OrderedTag::name, "Foo")
+        .create(&tx)
+        .await
+        .unwrap();
     let post1 = k::Post::new()
-        .title("Beaches")
-        .body("I like beaches!")
+        .set(k::Post::title, "Beaches")
+        .set(k::Post::body, "I like beaches!")
         .create(&tx)
         .await
         .unwrap();
     let post2 = k::Post::new()
-        .title("Pools")
-        .body("I like pools!")
+        .set(k::Post::title, "Pools")
+        .set(k::Post::body, "I like pools!")
         .create(&tx)
         .await
         .unwrap();
@@ -1842,8 +1863,8 @@ async fn associations__eager__test_eager_has_many_through_multiple_with_order() 
         (&tag2, &post1),
     ] {
         k::PostTagging::new()
-            .tag_id(tag.id)
-            .taggable(k::PostTaggable::Post(post.id))
+            .set(k::PostTagging::tag_id, tag.id)
+            .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
             .create(&tx)
             .await
             .unwrap();
@@ -2374,8 +2395,8 @@ async fn associations__eager__test_preloading_empty_belongs_to() {
         .unwrap()
         .unwrap();
     let c = Client::new()
-        .name("Foo")
-        .client_of(Id::<Company>::new(*max.get() + 1))
+        .set(Client::name, "Foo")
+        .set(Client::client_of, Id::<Company>::new(*max.get() + 1))
         .create(&tx)
         .await
         .unwrap();
@@ -2390,7 +2411,7 @@ async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let tag = k::OrderedTag::new()
-        .name("General")
+        .set(k::OrderedTag::name, "General")
         .create(&tx)
         .await
         .unwrap();
@@ -2403,8 +2424,8 @@ async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
         .id;
     let dangling = Id::<k::Post>::new(*max.get() + 1);
     let t = k::PostTagging::new()
-        .tag_id(tag.id)
-        .taggable(k::PostTaggable::Post(dangling))
+        .set(k::PostTagging::tag_id, tag.id)
+        .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(dangling))
         .create(&tx)
         .await
         .unwrap();
@@ -2434,8 +2455,8 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
         .unwrap()
         .unwrap();
     let c = F3Client::new()
-        .name("Foo")
-        .client_of(Id::<Company>::new(*max.id.get() + 1))
+        .set(F3Client::name, "Foo")
+        .set(F3Client::client_of, Id::<Company>::new(*max.id.get() + 1))
         .create(&tx)
         .await
         .unwrap();
@@ -2538,24 +2559,24 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
     let cx = Cx::new(&["developers", "projects"]).await;
     let tx = cx.tx().await;
     let mentor = EpMentor::new()
-        .name("Barış Can DAYLIK")
+        .set(EpMentor::name, "Barış Can DAYLIK")
         .create(&tx)
         .await
         .unwrap();
     let developer = EpDeveloper::new()
-        .name("Mehmet Emin İNAÇ")
-        .mentor_id(mentor.id)
+        .set(EpDeveloper::name, "Mehmet Emin İNAÇ")
+        .set(EpDeveloper::mentor_id, mentor.id)
         .create(&tx)
         .await
         .unwrap();
     EpContract::new()
-        .developer_id(developer.id)
+        .set(EpContract::developer_id, developer.id)
         .create(&tx)
         .await
         .unwrap();
     let project = EpProject::new()
-        .name("VNGRS")
-        .mentor_id(mentor.id)
+        .set(EpProject::name, "VNGRS")
+        .set(EpProject::mentor_id, mentor.id)
         .create(&tx)
         .await
         .unwrap();
@@ -3025,15 +3046,15 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
     let mut posts = Vec::new();
     for title in ["post1", "post2"] {
         let post = CrCpkPost::new()
-            .title(title)
-            .author("the_same_author")
+            .set(CrCpkPost::title, title)
+            .set(CrCpkPost::author, "the_same_author")
             .create(&tx)
             .await
             .unwrap();
         CrCpkComment::new()
-            .commentable_title(Some(post.title.clone()))
-            .commentable_author(Some(post.author.clone()))
-            .text(format!("great {title}!"))
+            .set(CrCpkComment::commentable_title, Some(post.title.clone()))
+            .set(CrCpkComment::commentable_author, Some(post.author.clone()))
+            .set(CrCpkComment::text, format!("great {title}!"))
             .create(&tx)
             .await
             .unwrap();
@@ -3056,9 +3077,13 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
 async fn associations__eager__test_preloading_belongs_to_with_cpk() {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    let order = CrOrder::new()
+        .set(CrOrder::shop_id, 2)
+        .create(&tx)
+        .await
+        .unwrap();
     let agreement = CrOrderAgreement::new()
-        .order_id(Some(order.id))
+        .set(CrOrderAgreement::order_id, Some(order.id))
         .create(&tx)
         .await
         .unwrap();
@@ -3076,8 +3101,16 @@ async fn associations__eager__test_preloading_belongs_to_with_cpk() {
 async fn associations__eager__test_preloading_has_many_with_cpk() {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order_1 = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
-    let order_2 = CrOrder::new().shop_id(300).create(&tx).await.unwrap();
+    let order_1 = CrOrder::new()
+        .set(CrOrder::shop_id, 200)
+        .create(&tx)
+        .await
+        .unwrap();
+    let order_2 = CrOrder::new()
+        .set(CrOrder::shop_id, 300)
+        .create(&tx)
+        .await
+        .unwrap();
     for (order, signature) in [
         (&order_1, "A"),
         (&order_1, "Z"),
@@ -3086,7 +3119,10 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
     ] {
         order
             .assoc(CrOrder::order_agreements)
-            .create(CrOrderAgreement::new().signature(signature), &tx)
+            .create(
+                CrOrderAgreement::new().set(CrOrderAgreement::signature, signature),
+                &tx,
+            )
             .await
             .unwrap();
     }
@@ -3116,10 +3152,17 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
 async fn associations__eager__test_preloading_has_many_with_cpk_and_explicit_select() {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
+    let order = CrOrder::new()
+        .set(CrOrder::shop_id, 200)
+        .create(&tx)
+        .await
+        .unwrap();
     let agreement = order
         .assoc(CrOrder::order_agreements)
-        .create(CrOrderAgreement::new().signature("A"), &tx)
+        .create(
+            CrOrderAgreement::new().set(CrOrderAgreement::signature, "A"),
+            &tx,
+        )
         .await
         .unwrap();
     // `.eager_load(:order_agreements).select("cpk_orders.status")`: the explicit projection
@@ -3152,12 +3195,16 @@ async fn associations__eager__test_preloading_has_many_with_cpk_and_explicit_sel
 async fn associations__eager__test_preloading_has_one_with_cpk() {
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    let order = CrOrder::new()
+        .set(CrOrder::shop_id, 2)
+        .create(&tx)
+        .await
+        .unwrap();
     CrBook::new()
-        .author_id(Id::new(1))
-        .id(3)
-        .order_id(Some(order.id))
-        .shop_id(Some(order.shop_id))
+        .set(CrBook::author_id, Id::new(1))
+        .set(CrBook::id, 3)
+        .set(CrBook::order_id, Some(order.id))
+        .set(CrBook::shop_id, Some(order.shop_id))
         .create(&tx)
         .await
         .unwrap();
@@ -3232,31 +3279,39 @@ mod sti {
     ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let author_a = Author::new().name("A").create(&tx).await.unwrap();
-        let author_b = Author::new().name("B").create(&tx).await.unwrap();
+        let author_a = Author::new()
+            .set(Author::name, "A")
+            .create(&tx)
+            .await
+            .unwrap();
+        let author_b = Author::new()
+            .set(Author::name, "B")
+            .create(&tx)
+            .await
+            .unwrap();
         let post_a = StiPost::new()
-            .author_id(author_a.id)
-            .title("TITLE")
-            .body("BODY")
+            .set(StiPost::author_id, author_a.id)
+            .set(StiPost::title, "TITLE")
+            .set(StiPost::body, "BODY")
             .create(&tx)
             .await
             .unwrap();
         let post_b = SpecialPost::new()
-            .author_id(author_b.id)
-            .title("TITLE")
-            .body("BODY")
+            .set(SpecialPost::author_id, author_b.id)
+            .set(SpecialPost::title, "TITLE")
+            .set(SpecialPost::body, "BODY")
             .create(&tx)
             .await
             .unwrap();
         let comment_a = SpecialComment::new()
-            .post_id(Id::new(post_a.id.into_inner()))
-            .body("TEST")
+            .set(SpecialComment::post_id, Id::new(post_a.id.into_inner()))
+            .set(SpecialComment::body, "TEST")
             .create(&tx)
             .await
             .unwrap();
         let comment_b = SpecialComment::new()
-            .post_id(Id::new(post_b.id.into_inner()))
-            .body("TEST")
+            .set(SpecialComment::post_id, Id::new(post_b.id.into_inner()))
+            .set(SpecialComment::body, "TEST")
             .create(&tx)
             .await
             .unwrap();
@@ -3676,21 +3731,25 @@ async fn associations__eager__test_associations_loaded_for_all_records() {
     let cx = Cx::new(&[FIXTURES, &["categories_posts"]].concat()).await;
     let tx = cx.tx().await;
     let post = N1Post::new()
-        .title("foo")
-        .body("I like cars!")
+        .set(N1Post::title, "foo")
+        .set(N1Post::body, "I like cars!")
         .create(&tx)
         .await
         .unwrap();
     F1Comment::new()
-        .body("Come on!")
-        .type_("SpecialComment")
-        .post_id(Id::new(*post.id.get()))
+        .set(F1Comment::body, "Come on!")
+        .set(F1Comment::type_, "SpecialComment")
+        .set(F1Comment::post_id, Id::new(*post.id.get()))
         .create(&tx)
         .await
         .unwrap();
     let mut ids = Vec::new();
     for name in ["First!", "Second!"] {
-        let category = Category::new().name(name).create(&tx).await.unwrap();
+        let category = Category::new()
+            .set(Category::name, name)
+            .create(&tx)
+            .await
+            .unwrap();
         category
             .assoc(Category::posts)
             .push(&post, &tx)

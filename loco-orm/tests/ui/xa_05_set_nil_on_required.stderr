@@ -1,8 +1,8 @@
 error[E0277]: column `post::__names::title` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
- --> tests/ui/xa_05_set_nil_on_required.rs:6:31
+ --> tests/ui/xa_05_set_nil_on_required.rs:6:29
   |
-6 |     let _ = Post::new().title(None::<String>);
-  |                         ----- ^^^^^^^^^^^^^^ expected a `std::string::String` value
+6 |     let _ = Post::new().set(Post::title, None::<String>);
+  |                         --- ^^^^^^^^^^^ expected a `std::string::String` value
   |                         |
   |                         required by a bound introduced by this call
   |
@@ -17,12 +17,13 @@ error[E0277]: column `post::__names::title` is `std::string::String` and NOT NUL
             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
           and $N others
-note: required by a bound in `NewPost::<__State>::title`
- --> tests/ui/support/models.rs
+  = note: required for `Option<std::string::String>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Post, post::__names::title, 0, 2>, NotNull, ()>`
+  = note: required for `loco_orm::col::Col<Post, post::__names::title, 0, 2>` to implement `loco_orm::write::SetKey<Post, Option<std::string::String>, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+ --> src/write/build.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<__State>::title`
-...
-  |     pub title: String,
-  |         ----- required by a bound in this associated function
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

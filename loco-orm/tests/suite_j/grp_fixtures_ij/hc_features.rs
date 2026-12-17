@@ -250,7 +250,7 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let crew = Crew::new().name("Deck").create(db).await?;
+    let crew = Crew::new().set(Crew::name, "Deck").create(db).await?;
 
     // New records: the target row, then its join row.
     seen.take();
@@ -300,10 +300,10 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Member::query().count(db).await?, 2);
 
     // A member linked to another crew is not this crew's: a typed error, nothing written.
-    let other = Crew::new().name("Galley").create(db).await?;
+    let other = Crew::new().set(Crew::name, "Galley").create(db).await?;
     let stranger = other
         .assoc(Crew::members)
-        .create(Member::new().name("Cy"), db)
+        .create(Member::new().set(Member::name, "Cy"), db)
         .await?;
     let missing = Graph::of(&crew)
         .nested(
@@ -367,19 +367,22 @@ async fn post_count(author: &HcAuthor, db: &Db) -> Result<i64> {
 /// `author.update(name: nil, post_ids: [])`, `author.update(name: "Dave", post_ids: [..])`.
 async fn guide_set_ids(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
-    let david = HcAuthor::new().name("David").create(db).await?;
+    let david = HcAuthor::new()
+        .set(HcAuthor::name, "David")
+        .create(db)
+        .await?;
     let mut posts = Vec::new();
     for title in ["Welcome", "So I was thinking"] {
         posts.push(
             david
                 .assoc(HcAuthor::posts)
-                .create(HcPost::new().title(title), db)
+                .create(HcPost::new().set(HcPost::title, title), db)
                 .await?,
         );
     }
 
     // The update fails its own validation: the collection is not touched.
-    let refused = Graph::update(david.clone().change().name(None::<String>))
+    let refused = Graph::update(david.clone().change().set(HcAuthor::name, None::<String>))
         .set_ids(HcAuthor::posts, Vec::<Id<HcPost>>::new())
         .save(db)
         .await;
@@ -387,7 +390,7 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     assert_eq!(post_count(&david, db).await?, 2);
 
     // A key with no row fails the collection after the row was written: both are undone.
-    let unknown = Graph::update(david.clone().change().name("Dave"))
+    let unknown = Graph::update(david.clone().change().set(HcAuthor::name, "Dave"))
         .set_ids(HcAuthor::posts, [posts[0].id, Id::new(9_999)])
         .save(db)
         .await;
@@ -400,7 +403,7 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
 
     // Both land together.
     seen.take();
-    let saved = Graph::update(david.clone().change().name("Dave"))
+    let saved = Graph::update(david.clone().change().set(HcAuthor::name, "Dave"))
         .set_ids(HcAuthor::posts, [posts[0].id])
         .save(db)
         .await?;
@@ -438,7 +441,7 @@ async fn guide_foreign_type(db: &Db) -> Result<()> {
         Some("imageable_identifier")
     );
     let seen = Seen::on(db);
-    let doc = Doc::new().title("Spec").create(db).await?;
+    let doc = Doc::new().set(Doc::title, "Spec").create(db).await?;
     seen.take();
     let image = doc.assoc(Doc::images).create(Image::new(), db).await?;
     assert_eq!(

@@ -30,7 +30,7 @@ async fn autosave_association__test_assignment_before_parent_saved() {
     let tx = cx.tx().await;
     // `firm = Firm.new("name" => "GlobalMegaCorp"); firm.account = a = Account.find(1)`.
     let a = Account::find(1, &tx).await.unwrap();
-    let graph = Graph::create(Firm::new().name("GlobalMegaCorp"))
+    let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
         .has_one(Firm::account, Graph::update(a.clone().change()));
     check_held(
         "L251",
@@ -57,8 +57,10 @@ async fn autosave_association__test_assignment_before_either_saved() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `firm.account = a = Account.new("credit_limit" => 1000)`.
-    let graph = Graph::create(Firm::new().name("GlobalMegaCorp"))
-        .has_one(Firm::account, Account::new().credit_limit(1000));
+    let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp")).has_one(
+        Firm::account,
+        Account::new().set(Account::credit_limit, 1000),
+    );
     let accounts = || Account::query().filter(Account::credit_limit.eq(1000));
     check_held(
         "L262",
@@ -99,7 +101,7 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
         .await
         .unwrap()
         .unwrap();
-    let graph = Graph::of(&client).belongs_to(Client::firm, Firm::new().name("Apple"));
+    let graph = Graph::of(&client).belongs_to(Client::firm, Firm::new().set(Firm::name, "Apple"));
     check_held("L425", &["assert_equal"], graph.attached(Client::firm) == 1);
     check_held(
         "L426",
@@ -136,8 +138,8 @@ async fn autosave_association__test_assignment_before_either_saved_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `final_cut = Client.new("name" => "Final Cut"); final_cut.firm = Firm.new("name" => "Apple")`.
-    let graph = Graph::create(Client::new().name("Final Cut"))
-        .belongs_to(Client::firm, Firm::new().name("Apple"));
+    let graph = Graph::create(Client::new().set(Client::name, "Final Cut"))
+        .belongs_to(Client::firm, Firm::new().set(Firm::name, "Apple"));
     check_held(
         "L439",
         &["refute_predicate"],
@@ -185,7 +187,7 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_h
     let _cx = Cx::new(FIXTURES).await;
     // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_ship`: a `has_one`
     // without `validate: true` does not validate its record, so an invalid one is let through.
-    let graph = Graph::create(Firm::new().name("GlobalMegaCorp"))
+    let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
         .has_one(Firm::unautosaved_account, Account::new());
     check_held("L2367", &["refute_respond_to"], graph.validate().is_ok());
 }
@@ -195,7 +197,7 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_b
 ) {
     let _cx = Cx::new(FIXTURES).await;
     // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_parrot`.
-    let graph = Graph::create(Account::new().credit_limit(1))
+    let graph = Graph::create(Account::new().set(Account::credit_limit, 1))
         .belongs_to(Account::unautosaved_firm, Firm::new());
     check_held("L2375", &["refute_respond_to"], graph.validate().is_ok());
 }
@@ -211,8 +213,8 @@ async fn autosave_association__test_should_not_has_one_through_model() {
     let org = Xf3Organization::new().create(&tx).await.unwrap();
     let member = Xf3Member::new().create(&tx).await.unwrap();
     Xf3MemberDetail::new()
-        .organization_id(Some(org.id))
-        .member_id(Some(member.id))
+        .set(Xf3MemberDetail::organization_id, Some(org.id))
+        .set(Xf3MemberDetail::member_id, Some(member.id))
         .create(&tx)
         .await
         .unwrap();
@@ -241,14 +243,20 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let pirate = XfCycPirate::new()
-        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .set(
+            XfCycPirate::catchphrase,
+            "Don' botharrr talkin' like one, savvy?",
+        )
         .create(&tx)
         .await
         .unwrap();
     for i in 0..2 {
         pirate
             .assoc(XfCycPirate::parrots)
-            .create(XfParrot::new().name(format!("parrots_{i}")), &tx)
+            .create(
+                XfParrot::new().set(XfParrot::name, format!("parrots_{i}")),
+                &tx,
+            )
             .await
             .unwrap();
     }
@@ -280,13 +288,16 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let pirate = XfCycPirate::new()
-        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .set(
+            XfCycPirate::catchphrase,
+            "Don' botharrr talkin' like one, savvy?",
+        )
         .create(&tx)
         .await
         .unwrap();
     let ship = XfCycShip::new()
-        .name("Nights Dirty Lightning")
-        .pirate_id(pirate.id)
+        .set(XfCycShip::name, "Nights Dirty Lightning")
+        .set(XfCycShip::pirate_id, pirate.id)
         .create(&tx)
         .await
         .unwrap();
@@ -328,7 +339,7 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
     // `@parrot = @pirate.parrots.create(name: ..); @parrot.name = "changed_name"`
     let parrot = pirate
         .assoc(XfCycPirate::parrots)
-        .create(XfParrot::new().name("some_name"), &tx)
+        .create(XfParrot::new().set(XfParrot::name, "some_name"), &tx)
         .await
         .unwrap();
     let (saved, sql, control) = capture_counted(
@@ -338,7 +349,7 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
                 Graph::of(&pirate)
                     .habtm_loaded(
                         XfCycPirate::parrots,
-                        Graph::update(parrot.clone().change().name("changed_name")),
+                        Graph::update(parrot.clone().change().set(XfParrot::name, "changed_name")),
                     )
                     .has_one(XfCycPirate::ship, Graph::of(&ship)),
             )
@@ -370,13 +381,13 @@ async fn autosave_association__test_should_not_saved_for_unchanged_sti_type_on_p
     let tx = cx.tx().await;
     XF_FACE_SAVES.store(0, std::sync::atomic::Ordering::SeqCst);
     let face = XfFace::new().create(&tx).await.unwrap();
-    let human = Graph::create(XfHuman::new().name("S. Human"))
+    let human = Graph::create(XfHuman::new().set(XfHuman::name, "S. Human"))
         .has_one(XfHuman::polymorphic_face, Graph::of(&face))
         .save(&tx)
         .await
         .unwrap();
     let face = XfFace::find(face.id, &tx).await.unwrap();
-    Graph::update(human.clone().change().name("Super Human"))
+    Graph::update(human.clone().change().set(XfHuman::name, "Super Human"))
         .has_one(XfHuman::polymorphic_face, Graph::of(&face))
         .save(&tx)
         .await
@@ -401,7 +412,11 @@ async fn autosave_association__test_should_not_reversed_has_one_through_model() 
         .run(&tx)
         .await
         .unwrap();
-    let author = Xf3Author::new().name("Sergiy").create(&tx).await.unwrap();
+    let author = Xf3Author::new()
+        .set(Xf3Author::name, "Sergiy")
+        .create(&tx)
+        .await
+        .unwrap();
     let outcome = Graph::of(&author).save(&tx).await;
     check_held("L1910", &["assert_nothing_raised"], outcome.is_ok());
 }

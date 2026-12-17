@@ -239,7 +239,7 @@ fn messages(error: &Error, column: impl loco_orm::error::ErrorKey) -> Vec<String
 
 /// `#[model(callbacks)]` and `impl Callbacks`: the rename only.
 async fn callbacks_trait_runs(db: &Db) -> Result<()> {
-    let note = Note::new().title("hello").create(db).await?;
+    let note = Note::new().set(Note::title, "hello").create(db).await?;
     assert_eq!(note.title, "HELLO");
     Ok(())
 }
@@ -268,7 +268,7 @@ async fn guide_patch(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<(
 
 /// basics.md "Generated columns".
 async fn guide_generated_columns(db: &Db) -> Result<()> {
-    let document = Doc::new().title("Plan").create(db).await?;
+    let document = Doc::new().set(Doc::title, "Plan").create(db).await?;
     assert_ne!(document.pid, Uuid::nil());
     Ok(())
 }
@@ -276,9 +276,9 @@ async fn guide_generated_columns(db: &Db) -> Result<()> {
 /// basics.md "Built-in formats and rule messages".
 fn guide_rule_messages() {
     let errors = Ticket::new()
-        .contact("x")
-        .title("ab")
-        .code("x")
+        .set(Ticket::contact, "x")
+        .set(Ticket::title, "ab")
+        .set(Ticket::code, "x")
         .validate()
         .unwrap_err();
     assert_eq!(
@@ -301,19 +301,25 @@ fn guide_rule_messages() {
 
 /// `generate = path`: unset gets a value, a given value wins, `insert_all` fills too.
 async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
-    let first = Doc::new().title("a").create(db).await?;
-    let second = Doc::new().title("b").create(db).await?;
+    let first = Doc::new().set(Doc::title, "a").create(db).await?;
+    let second = Doc::new().set(Doc::title, "b").create(db).await?;
     assert_ne!(first.pid, second.pid);
     assert_ne!(first.pid, Uuid::nil());
     let given = Uuid::from_u128(7);
-    let kept = Doc::new().title("c").pid(given).create(db).await?;
+    let kept = Doc::new()
+        .set(Doc::title, "c")
+        .set(Doc::pid, given)
+        .create(db)
+        .await?;
     assert_eq!(kept.pid, given);
     assert_eq!(Doc::find(kept.id, db).await?.pid, given);
     let many = db
         .transaction(async |tx| {
             Doc::insert_all([
-                Doc::new().title("d"),
-                Doc::new().title("e").pid(Uuid::from_u128(8)),
+                Doc::new().set(Doc::title, "d"),
+                Doc::new()
+                    .set(Doc::title, "e")
+                    .set(Doc::pid, Uuid::from_u128(8)),
             ])
             .returning(tx)
             .await
@@ -327,7 +333,7 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
 
 /// Upsert and association builders fill a generated column too.
 async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
-    Doc::upsert(Doc::new().title("up"))
+    Doc::upsert(Doc::new().set(Doc::title, "up"))
         .on_conflict(Doc::title)
         .ignore()
         .run(db)
@@ -336,10 +342,10 @@ async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
         .await?
         .expect("the upserted row");
     assert_ne!(stored.pid, Uuid::nil());
-    let shelf = Shelf::new().name("S").create(db).await?;
+    let shelf = Shelf::new().set(Shelf::name, "S").create(db).await?;
     let built = shelf
         .assoc(Shelf::books)
-        .build(Book::new().title("B"))
+        .build(Book::new().set(Book::title, "B"))
         .create(db)
         .await?;
     assert_ne!(built.pid, Uuid::nil());
@@ -349,17 +355,23 @@ async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
 
 /// `generate` alone: a callback fills it; unset at the INSERT is `Blank` and no statement runs.
 async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
-    let filled = Slugged::new().title("Hello World").create(db).await?;
+    let filled = Slugged::new()
+        .set(Slugged::title, "Hello World")
+        .create(db)
+        .await?;
     assert_eq!(filled.slug, "hello-world");
     let given = Slugged::new()
-        .title("Other")
-        .slug("mine")
+        .set(Slugged::title, "Other")
+        .set(Slugged::slug, "mine")
         .create(db)
         .await?;
     assert_eq!(given.slug, "mine");
 
     let (outcome, seen) = statements(db, || async {
-        Ok(Unslugged::new().title("nope").create(db).await)
+        Ok(Unslugged::new()
+            .set(Unslugged::title, "nope")
+            .create(db)
+            .await)
     })
     .await?;
     let error = outcome.unwrap_err();
@@ -368,7 +380,7 @@ async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     // `skip_validation()` skips the rules, not this check: still `Blank`, still no statement.
     let (outcome, seen) = statements(db, || async {
         Ok(Unslugged::new()
-            .title("nope")
+            .set(Unslugged::title, "nope")
             .skip_validation()
             .create(db)
             .await)
@@ -379,14 +391,22 @@ async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
         vec![ErrorKind::Blank]
     );
     assert!(seen.is_empty(), "no statement runs: {seen:?}");
-    let still = Unslugged::new().title("fine").slug("x").create(db).await?;
+    let still = Unslugged::new()
+        .set(Unslugged::title, "fine")
+        .set(Unslugged::slug, "x")
+        .create(db)
+        .await?;
     assert_eq!(still.slug, "x");
     Ok(())
 }
 
 /// `set_some(column, None)` leaves the column out of the statement.
 async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
-    let profile = Profile::new().name("Ann").age(30).create(db).await?;
+    let profile = Profile::new()
+        .set(Profile::name, "Ann")
+        .set(Profile::age, 30)
+        .create(db)
+        .await?;
     let (updated, seen) = statements(db, || {
         profile
             .clone()
@@ -437,8 +457,16 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
 
 /// `find_many([1, 2], db)`: raw keys.
 async fn find_many_takes_raw_keys(db: &Db) -> Result<()> {
-    let a = Profile::new().name("a").age(1).create(db).await?;
-    let b = Profile::new().name("b").age(2).create(db).await?;
+    let a = Profile::new()
+        .set(Profile::name, "a")
+        .set(Profile::age, 1)
+        .create(db)
+        .await?;
+    let b = Profile::new()
+        .set(Profile::name, "b")
+        .set(Profile::age, 2)
+        .create(db)
+        .await?;
     let names: Vec<String> = Profile::find_many([b.id.into_inner(), a.id.into_inner()], db)
         .await?
         .into_iter()
@@ -457,15 +485,15 @@ async fn find_many_takes_raw_keys(db: &Db) -> Result<()> {
 
 async fn validate_email_url_uuid(db: &Db) -> Result<()> {
     let ok = Contact::new()
-        .email("ann@example.com")
-        .site("https://example.com/a?b=1")
-        .ref_id("67e55044-10b1-426f-9247-bb680e5fe0c8")
+        .set(Contact::email, "ann@example.com")
+        .set(Contact::site, "https://example.com/a?b=1")
+        .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
         .create(db)
         .await?;
     assert_eq!(ok.email, "ann@example.com");
     let no_site = Contact::new()
-        .email("a.b+c@sub.example.org")
-        .ref_id("67e55044-10b1-426f-9247-bb680e5fe0c8")
+        .set(Contact::email, "a.b+c@sub.example.org")
+        .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
         .create(db)
         .await?;
     assert_eq!(no_site.site, None);
@@ -481,8 +509,8 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         "ann@exa mple.com",
     ] {
         let error = Contact::new()
-            .email(bad)
-            .ref_id("67e55044-10b1-426f-9247-bb680e5fe0c8")
+            .set(Contact::email, bad)
+            .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
             .create(db)
             .await
             .unwrap_err();
@@ -500,9 +528,9 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         "http://a b.com",
     ] {
         let error = Contact::new()
-            .email("a@b.co")
-            .site(bad)
-            .ref_id("67e55044-10b1-426f-9247-bb680e5fe0c8")
+            .set(Contact::email, "a@b.co")
+            .set(Contact::site, bad)
+            .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
             .create(db)
             .await
             .unwrap_err();
@@ -519,8 +547,8 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         "67e55044-10b1-426f-9247-bb680e5fe0cz",
     ] {
         let error = Contact::new()
-            .email("a@b.co")
-            .ref_id(bad)
+            .set(Contact::email, "a@b.co")
+            .set(Contact::ref_id, bad)
             .create(db)
             .await
             .unwrap_err();
@@ -536,11 +564,11 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
 /// `message = ".."` changes the text; the kind stays typed.
 async fn message_on_length_and_format(db: &Db) -> Result<()> {
     let error = Rules::new()
-        .title("ab")
-        .code("x")
-        .tag("x")
-        .kind("z")
-        .stars(9)
+        .set(Rules::title, "ab")
+        .set(Rules::code, "x")
+        .set(Rules::tag, "x")
+        .set(Rules::kind, "z")
+        .set(Rules::stars, 9)
         .create(db)
         .await
         .unwrap_err();
@@ -561,11 +589,11 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
     );
     assert_eq!(messages(&error, Rules::stars), ["out of range"]);
     let ok = Rules::new()
-        .title("abc")
-        .code("c-1")
-        .tag("c-2")
-        .kind("a")
-        .stars(3)
+        .set(Rules::title, "abc")
+        .set(Rules::code, "c-1")
+        .set(Rules::tag, "c-2")
+        .set(Rules::kind, "a")
+        .set(Rules::stars, 3)
         .create(db)
         .await?;
     assert_eq!(ok.stars, 3);
@@ -574,15 +602,15 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
 
 /// The loaded wrapper serializes as the model's fields, then each relation by name.
 async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
-    let ann = Author::new().name("Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
     let one = Article::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Article::author_id, ann.id)
+        .set(Article::title, "One")
         .create(db)
         .await?;
     let two = Article::new()
-        .author_id(ann.id)
-        .title("Two")
+        .set(Article::author_id, ann.id)
+        .set(Article::title, "Two")
         .create(db)
         .await?;
     let articles = [one, two];
@@ -628,7 +656,11 @@ async fn every_check(db: &Db, ddl: &[&str], update_snapshot: &str) -> Result<()>
     find_many_takes_raw_keys(db).await?;
     guide_generated_columns(db).await?;
     guide_rule_messages();
-    let patched = Profile::new().name("Q").age(1).create(db).await?;
+    let patched = Profile::new()
+        .set(Profile::name, "Q")
+        .set(Profile::age, 1)
+        .create(db)
+        .await?;
     guide_patch(
         db,
         patched,

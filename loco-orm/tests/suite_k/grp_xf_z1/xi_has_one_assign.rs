@@ -35,19 +35,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let owner = Owner::new().name("Nova").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "Nova").create(db).await?;
     let tin = owner
         .assoc(Owner::badge)
-        .create(Badge::new().title("Tin"), db)
+        .create(Badge::new().set(Badge::title, "Tin"), db)
         .await?;
     tin.assoc(Badge::crest)
-        .create(Crest::new().motto("Dust"), db)
+        .create(Crest::new().set(Crest::motto, "Dust"), db)
         .await?;
 
     // Save first: the unique index on owner_id refuses the second badge, and nothing changes.
     let refused = owner
         .assoc(Owner::badge)
-        .create(Badge::new().title("Lead"), db)
+        .create(Badge::new().set(Badge::title, "Lead"), db)
         .await;
     assert!(
         matches!(refused, Err(Error::UniqueViolation(_))),
@@ -58,7 +58,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Remove first: the old badge and (dependent) its crest go, the new one takes the key.
     let tungsten = owner
         .assoc(Owner::badge)
-        .set_new(Badge::new().title("Tungsten"), db)
+        .set_new(Badge::new().set(Badge::title, "Tungsten"), db)
         .await?;
     assert_eq!(tungsten.owner_id, owner.id);
     assert_eq!(Badge::query().count(db).await?, 1);
@@ -68,10 +68,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_ne!(held.id, tin.id);
 
     // With no current target it is a plain insert.
-    let other = Owner::new().name("Orla").create(db).await?;
+    let other = Owner::new().set(Owner::name, "Orla").create(db).await?;
     let first = other
         .assoc(Owner::badge)
-        .set_new(Badge::new().title("Iron"), db)
+        .set_new(Badge::new().set(Badge::title, "Iron"), db)
         .await?;
     assert_eq!(first.title, "Iron");
     assert_eq!(Badge::query().count(db).await?, 2);
@@ -81,7 +81,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .transaction(async |tx| {
             owner
                 .assoc(Owner::badge)
-                .set_new(Badge::new().title("Gold"), tx)
+                .set_new(Badge::new().set(Badge::title, "Gold"), tx)
                 .await?;
             Err(Error::aborted::<Owner>(Op::Update))
         })

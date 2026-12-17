@@ -145,7 +145,7 @@ async fn timestamp__test_touching_a_record_updates_its_timestamp() {
     let pending = developer
         .clone()
         .change()
-        .salary(Some(previous_salary + 10_000));
+        .set(DyDeveloper::salary, Some(previous_salary + 10_000));
     // `touch` writes the stamps and leaves the assigned salary pending.
     let touched = pending.touch_saved(&tx).await.unwrap();
     check_instants(
@@ -200,18 +200,23 @@ async fn locking__test_lock_column_is_mass_assignable() {
     // through the typed builder like any other attribute; it is not protected.
     let copy = |p: &DyPerson| {
         DyPerson::new()
-            .first_name(p.first_name.clone())
-            .lock_version(p.lock_version)
+            .set(DyPerson::first_name, p.first_name.clone())
+            .set(DyPerson::lock_version, p.lock_version)
     };
     let p1 = DyPerson::new()
-        .first_name("bianca")
+        .set(DyPerson::first_name, "bianca")
         .create(&tx)
         .await
         .unwrap();
     check("L271", &p1.lock_version);
     let fresh = copy(&p1).new_record(&tx).await.unwrap();
     check("L272", &fresh.get(DyPerson::lock_version));
-    let p1 = p1.change().first_name("bianca2").update(&tx).await.unwrap();
+    let p1 = p1
+        .change()
+        .set(DyPerson::first_name, "bianca2")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L276", &p1.lock_version);
     let fresh = copy(&p1).new_record(&tx).await.unwrap();
     check("L277", &fresh.get(DyPerson::lock_version));

@@ -35,11 +35,11 @@ fn s(v: &[&str]) -> Vec<String> {
 
 async fn round(db: &Db, tags: Vec<String>) {
     let row = ArrRow::new()
-        .tags(tags.clone())
-        .ratings(vec![])
-        .nils(Vec::<Option<String>>::new())
-        .inils(Vec::<Option<i32>>::new())
-        .maybe(None)
+        .set(ArrRow::tags, tags.clone())
+        .set(ArrRow::ratings, vec![])
+        .set(ArrRow::nils, Vec::<Option<String>>::new())
+        .set(ArrRow::inils, Vec::<Option<i32>>::new())
+        .set(ArrRow::maybe, None)
         .create(db)
         .await
         .unwrap();
@@ -64,16 +64,19 @@ async fn strings_and_integers_round_trip() {
         round(&db, tags).await;
     }
     let row = ArrRow::new()
-        .tags(Vec::<String>::new())
-        .ratings(vec![1, -2, 3])
-        .nils(vec![
-            Some("a".into()),
-            None,
-            Some("NULL".into()),
-            Some(String::new()),
-        ])
-        .inils(vec![Some(1), None, Some(3)])
-        .maybe(Some(s(&["x"])))
+        .set(ArrRow::tags, Vec::<String>::new())
+        .set(ArrRow::ratings, vec![1, -2, 3])
+        .set(
+            ArrRow::nils,
+            vec![
+                Some("a".into()),
+                None,
+                Some("NULL".into()),
+                Some(String::new()),
+            ],
+        )
+        .set(ArrRow::inils, vec![Some(1), None, Some(3)])
+        .set(ArrRow::maybe, Some(s(&["x"])))
         .create(&db)
         .await
         .unwrap();
@@ -108,11 +111,11 @@ async fn strings_and_integers_round_trip() {
 
 async fn update_and_where(db: &Db) {
     let row = ArrRow::new()
-        .tags(s(&["a", "b"]))
-        .ratings(vec![1])
-        .nils(Vec::<Option<String>>::new())
-        .inils(Vec::<Option<i32>>::new())
-        .maybe(None)
+        .set(ArrRow::tags, s(&["a", "b"]))
+        .set(ArrRow::ratings, vec![1])
+        .set(ArrRow::nils, Vec::<Option<String>>::new())
+        .set(ArrRow::inils, Vec::<Option<i32>>::new())
+        .set(ArrRow::maybe, None)
         .create(db)
         .await
         .unwrap();
@@ -120,7 +123,12 @@ async fn update_and_where(db: &Db) {
     let mut tags = row.tags.clone();
     tags.push("c".into());
     tags[0] = "z".into();
-    let row = row.change().tags(tags).update(db).await.unwrap();
+    let row = row
+        .change()
+        .set(ArrRow::tags, tags)
+        .update(db)
+        .await
+        .unwrap();
     assert_eq!(
         ArrRow::find(row.id, db).await.unwrap().tags,
         s(&["z", "b", "c"])

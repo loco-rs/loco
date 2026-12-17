@@ -60,7 +60,12 @@ async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
 
 async fn seed(ex: &impl Writes<Note>, owner: &str) {
     for q in 1..=5 {
-        Note::new().owner(owner).qty(q).create(ex).await.unwrap();
+        Note::new()
+            .set(Note::owner, owner)
+            .set(Note::qty, q)
+            .create(ex)
+            .await
+            .unwrap();
     }
 }
 
@@ -84,7 +89,7 @@ async fn interleave(
                 mine()
                     .filter(Note::id.eq(row.id))
                     .change()
-                    .qty(row.qty)
+                    .set(Note::qty, row.qty)
                     .update_all(inner)
                     .await?;
             }
@@ -103,7 +108,11 @@ async fn interleave(
         .batch_size(3)
         .find_in_batches(outer, async |_b: Vec<Note>| {
             if writes {
-                let extra = Note::new().owner(owner).qty(99).create(inner).await?;
+                let extra = Note::new()
+                    .set(Note::owner, owner)
+                    .set(Note::qty, 99)
+                    .create(inner)
+                    .await?;
                 extra.destroy(inner).await?;
             }
             Ok(())
@@ -169,7 +178,11 @@ async fn interleave_cursor(
         assert_eq!(mine().all(inner).await?.len(), 5);
         assert_eq!(mine().count(inner).await?, 5);
         if writes {
-            let extra = Note::new().owner("other").qty(0).create(inner).await?;
+            let extra = Note::new()
+                .set(Note::owner, "other")
+                .set(Note::qty, 0)
+                .create(inner)
+                .await?;
             extra.destroy(inner).await?;
         }
         let (one,) = raw::query::<(i64,)>("SELECT 1")
@@ -227,7 +240,12 @@ async fn stream_cursor_pool_size_1() {
         seed(&db, d).await;
         // more rows than the cursor reads ahead, so the open cursor really holds the connection
         for q in 6..=60 {
-            Note::new().owner(d).qty(q).create(&db).await.unwrap();
+            Note::new()
+                .set(Note::owner, d)
+                .set(Note::qty, q)
+                .create(&db)
+                .await
+                .unwrap();
         }
         let mine = || Note::filter(Note::owner.eq(d)).order(Note::qty);
         // the open cursor holds the only connection: another pool call fails typed

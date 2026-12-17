@@ -116,8 +116,11 @@ async fn room_there(db: &Db, id: Id<Room>) -> Result<bool> {
 /// dependent` would remove the landlord again: it is left to the outer delete. Both are gone,
 /// each hook ran once, a second delete is `NotFound`.
 async fn guide_cascade_page(db: &Db) -> Result<()> {
-    let landlord = User::new().name("Ada").create(db).await?;
-    let room = Room::new().landlord_id(landlord.id).create(db).await?;
+    let landlord = User::new().set(User::name, "Ada").create(db).await?;
+    let room = Room::new()
+        .set(Room::landlord_id, landlord.id)
+        .create(db)
+        .await?;
     let (users, rooms) = (
         USER_HOOKS.load(Ordering::SeqCst),
         ROOM_HOOKS.load(Ordering::SeqCst),
@@ -140,9 +143,12 @@ async fn guide_cascade_page(db: &Db) -> Result<()> {
 
 /// A cascade that fails rolls the whole delete back: the owner and the room remain.
 async fn rollback_check(db: &Db) -> Result<()> {
-    let landlord = User::new().name("Grace").create(db).await?;
-    let room = Room::new().landlord_id(landlord.id).create(db).await?;
-    Note::new().room_id(room.id).create(db).await?;
+    let landlord = User::new().set(User::name, "Grace").create(db).await?;
+    let room = Room::new()
+        .set(Room::landlord_id, landlord.id)
+        .create(db)
+        .await?;
+    Note::new().set(Note::room_id, room.id).create(db).await?;
     assert!(landlord.clone().destroy(db).await.is_err());
     assert!(user_there(db, landlord.id).await?);
     assert!(room_there(db, room.id).await?);
@@ -152,8 +158,12 @@ async fn rollback_check(db: &Db) -> Result<()> {
 /// Two rows that each `has_one` the other with `dependent`: the walk ends, both are deleted.
 async fn twins_check(db: &Db) -> Result<()> {
     let first = Twin::new().create(db).await?;
-    let second = Twin::new().other_id(first.id).create(db).await?;
-    let first = first.change().other_id(Some(second.id)).update(db).await?;
+    let second = Twin::new().set(Twin::other_id, first.id).create(db).await?;
+    let first = first
+        .change()
+        .set(Twin::other_id, Some(second.id))
+        .update(db)
+        .await?;
     first.clone().destroy(db).await?;
     let left = Twin::query()
         .filter(Cond::any_of([
@@ -170,7 +180,12 @@ async fn twins_check(db: &Db) -> Result<()> {
 /// reads its keys as `(a = ? AND b = ?) OR ..` (no row-value `IN` list on SQLite).
 async fn batches_check(db: &Db) -> Result<()> {
     for (a, b) in [(1, 2), (1, 1), (2, 1)] {
-        Pair::new().a(a).b(b).label("x").create(db).await?;
+        Pair::new()
+            .set(Pair::a, a)
+            .set(Pair::b, b)
+            .set(Pair::label, "x")
+            .create(db)
+            .await?;
     }
     let mut seen = Vec::new();
     Pair::query()

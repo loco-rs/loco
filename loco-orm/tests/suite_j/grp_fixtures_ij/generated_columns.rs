@@ -72,8 +72,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
 
     // A full insert that names no generated column works, and the database fills them.
     let rec = VirtualColumn::new()
-        .name("Rails")
-        .column1(10)
+        .set(VirtualColumn::name, "Rails")
+        .set(VirtualColumn::column1, 10)
         .create(db)
         .await?;
     let read = VirtualColumn::find(rec.id, db).await?;

@@ -1,10 +1,13 @@
 //! Writes (SPEC §6): create, update and delete. Every statement is built from the
 //! model's metadata; values are always binds.
 
+mod build;
+pub use build::{put_morph, Build, BuildValue, SetKey};
 mod changeset;
 pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
 mod assoc;
 pub(crate) mod counters;
+pub(crate) mod fields;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
@@ -93,15 +96,6 @@ use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
-
-/// Create-shape state: the required column has a value.
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct Set;
-/// Create-shape state: the required column has no value yet.
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct Unset;
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
     if M::SELECT_STAR {
@@ -2393,8 +2387,41 @@ fn column_slots<M: Model>(
 }
 
 /// A finished create shape — every required column set — as one row of
-/// [`InsertMany`]. `#[model]` implements it for `NewPost<..>`; it is what
-/// `Post::insert_all` takes.
+/// [`InsertMany`]. `#[model]` implements it for `NewPost`; it is what
+/// `Post::create` and `Post::insert_all` take.
+/// The `NewPost` struct `#[model]` generates: the columns it was given are what
+/// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.
+pub trait NewRecord<M: Model>: NewRow<M> + crate::write::assoc::PartialRow<M> {
+    #[doc(hidden)]
+    fn __given(&self) -> Vec<(&'static str, Bind)>;
+}
+
+/// The `PostChanges` struct `#[model]` generates: the columns an update sets, for
+/// [`Model::update`](crate::Model::update).
+pub trait ChangeRow<M: Model> {
+    #[doc(hidden)]
+    fn __sets(self) -> Vec<(&'static str, Bind)>;
+}
+
+/// `column = value AND ..` (`IS NULL` for a NULL) over the given columns of `M`'s table, the
+/// values as the write normalizes them.
+pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
+    given
+        .iter()
+        .filter(|(name, _)| M::COLUMNS.iter().any(|c| c.name == *name))
+        .map(|(column, bind)| {
+            let col = Node::Column {
+                table: M::TABLE,
+                column,
+            };
+            match M::__normalize(column, bind.clone()) {
+                Bind::Null(_) => Node::IsNull(Box::new(col)),
+                bind => Node::Binary(Box::new(col), BinOp::Eq, Box::new(Node::Bind(bind))),
+            }
+        })
+        .reduce(|a, b| Node::Binary(Box::new(a), BinOp::And, Box::new(b)))
+}
+
 pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
@@ -2664,10 +2691,10 @@ impl<M: Writable + Keyed> InsertMany<M> {
     }
 }
 
-/// Changeset target: one stored record. `PostChanges<OneRow>` is what
+/// Changeset target: one stored record. `PostChangeset<OneRow>` is what
 /// `post.change()` returns.
 pub struct OneRow(());
-/// Changeset target: every row matching a query. `PostChanges<ManyRows>` is what
+/// Changeset target: every row matching a query. `PostChangeset<ManyRows>` is what
 /// `query.change()` returns.
 pub struct ManyRows(());
 
@@ -2678,7 +2705,7 @@ enum Target<M> {
     Query(Box<SelectAst>),
 }
 
-/// The changeset behind the type `#[model]` generates (`PostChanges<T>`), which is
+/// The changeset behind the type `#[model]` generates (`PostChangeset<T>`), which is
 /// the one to name: the columns to write and what to write them on (SPEC §6.3).
 #[doc(hidden)]
 pub struct Changes<M, T> {
@@ -2774,7 +2801,7 @@ impl<M: Model, T> Changes<M, T> {
     }
 
     /// Record `column = node`; a later call for the same column replaces the earlier.
-    fn set(mut self, column: &'static str, node: Node) -> Self {
+    fn put_node(mut self, column: &'static str, node: Node) -> Self {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
         self
@@ -2783,7 +2810,7 @@ impl<M: Model, T> Changes<M, T> {
     /// Set a column by name to a bound value (`becomes_as_changes`, which knows the discriminator
     /// column only as a name).
     pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
-        self.set(column, Node::Bind(bind))
+        self.put_node(column, Node::Bind(bind))
     }
 
     /// Mark `column` as stored with `was` although the record in hand holds another value (a
@@ -2800,7 +2827,7 @@ impl<M: Model, T> Changes<M, T> {
     #[doc(hidden)]
     #[must_use]
     pub fn __set_bind<C: Column<Model = M>>(self, bind: crate::types::Bind) -> Self {
-        self.set(C::NAME, Node::Bind(bind))
+        self.put_node(C::NAME, Node::Bind(bind))
     }
 
     /// Set a NOT NULL column of this model to a value or an expression that cannot
@@ -2812,7 +2839,7 @@ impl<M: Model, T> Changes<M, T> {
         V: Operand<C, C::Type, Null = NotNull>,
         V::Out: Within<M, I>,
     {
-        self.set(C::NAME, value.operand_node().0)
+        self.put_node(C::NAME, value.operand_node().0)
     }
 
     /// Set a nullable column of this model.
@@ -2823,7 +2850,7 @@ impl<M: Model, T> Changes<M, T> {
         V: AssignExpr<C, W>,
         V::Out: Within<M, I>,
     {
-        self.set(C::NAME, value.assign_node())
+        self.put_node(C::NAME, value.assign_node())
     }
 
     /// Write the columns of an aggregate's decomposition (`composed_of` assignment, D254).
@@ -2831,7 +2858,7 @@ impl<M: Model, T> Changes<M, T> {
     #[must_use]
     pub fn __parts(mut self, parts: Vec<crate::query::Part<M>>) -> Self {
         for part in parts {
-            self = self.set(part.column, Node::Bind(part.bind));
+            self = self.put_node(part.column, Node::Bind(part.bind));
         }
         self
     }
@@ -2873,23 +2900,69 @@ impl<M: Model, T> Changes<M, T> {
     /// Set a polymorphic reference: its kind and its key.
     #[doc(hidden)]
     pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
-        let changes = self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())));
+        let changes = self.put_node(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())));
         crate::expr::morph_id_columns::<P>(id)
             .into_iter()
             .fold(changes, |changes, (column, part)| {
-                changes.set(column, Node::Bind(part))
+                changes.put_node(column, Node::Bind(part))
             })
+    }
+
+    /// Set a column of this model (Rails `post.title = ..` before `save`): a NOT NULL column
+    /// takes a value or an expression that cannot be NULL, a nullable one also `Some(..)` and
+    /// `None`. The key, the lock version and a readonly column cannot be set.
+    #[must_use]
+    pub fn set<C, V, W, I>(self, column: C, value: V) -> Self
+    where
+        C: Column<Model = M> + crate::col::Settable,
+        V: crate::upsert::SetValue<C, C::Null, W>,
+        V::Out: Within<M, I>,
+    {
+        let _ = column;
+        self.put_node(C::NAME, value.set_node())
+    }
+
+    /// Set a polymorphic reference (Rails `comment.commentable = post`): its kind and its key;
+    /// an optional one also takes `None`, which clears both.
+    #[must_use]
+    pub fn set_morph<P, V, W>(self, field: P, value: V) -> Self
+    where
+        P: Morph<Model = M>,
+        V: crate::expr::MorphAssign<P::Key, W>,
+    {
+        let _ = field;
+        match value.into_morph() {
+            Some(key) => {
+                let (stored, id) = P::__parts(key);
+                self.__morph::<P>(stored, id)
+            }
+            None => self.__morph_none::<P>(P::NULL_ID),
+        }
+    }
+
+    /// Set a `#[transient(decimal(..))]` attribute, cast as Rails' decimal attribute.
+    #[must_use]
+    pub fn set_decimal<C: Column<Model = M>>(
+        self,
+        column: C,
+        value: impl Into<crate::validate::DecimalInput>,
+    ) -> Self {
+        let _ = column;
+        self.put_node(
+            C::NAME,
+            Node::Bind(M::__cast_decimal(C::NAME, value.into())),
+        )
     }
 
     /// Clear an optional polymorphic reference: kind and key both NULL (`id` is the key's type).
     #[doc(hidden)]
     pub fn __morph_none<P: Morph<Model = M>>(self, id: crate::types::LogicalType) -> Self {
-        let changes = self.set(
+        let changes = self.put_node(
             P::TYPE_COLUMN,
             Node::Bind(Bind::Null(crate::types::LogicalType::Text)),
         );
         P::ID_COLUMNS.iter().fold(changes, |changes, column| {
-            changes.set(column, Node::Bind(Bind::Null(id)))
+            changes.put_node(column, Node::Bind(Bind::Null(id)))
         })
     }
 }
@@ -3740,7 +3813,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         let (Some(column), None) = (keys.next(), keys.next()) else {
             panic!("rekey_with takes a single-column key"); // reason: documented misuse (`# Panics`); the model is fixed at compile time, not by runtime input
         };
-        self.set(column.name, expr.into_node())
+        self.put_node(column.name, expr.into_node())
     }
 
     /// Leave the `#[lock_version]` column alone in this `update_all`: Rails' string form

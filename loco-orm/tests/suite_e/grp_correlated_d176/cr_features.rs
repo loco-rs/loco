@@ -146,38 +146,50 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let log = record(db);
 
     let o1 = Purchase::new()
-        .shop_id(1)
-        .id(10)
-        .status("open")
+        .set(Purchase::shop_id, 1)
+        .set(Purchase::id, 10)
+        .set(Purchase::status, "open")
         .create(db)
         .await?;
-    let o2 = Purchase::new().shop_id(1).id(11).create(db).await?;
-    let o3 = Purchase::new().shop_id(2).id(10).create(db).await?;
+    let o2 = Purchase::new()
+        .set(Purchase::shop_id, 1)
+        .set(Purchase::id, 11)
+        .create(db)
+        .await?;
+    let o3 = Purchase::new()
+        .set(Purchase::shop_id, 2)
+        .set(Purchase::id, 10)
+        .create(db)
+        .await?;
     let a = Item::new()
-        .shop_id(1)
-        .order_id(10)
-        .name("a")
+        .set(Item::shop_id, 1)
+        .set(Item::order_id, 10)
+        .set(Item::name, "a")
         .create(db)
         .await?;
     let b = Item::new()
-        .shop_id(1)
-        .order_id(10)
-        .name("b")
+        .set(Item::shop_id, 1)
+        .set(Item::order_id, 10)
+        .set(Item::name, "b")
         .create(db)
         .await?;
     // Same order id, other shop: not o1's.
     let c = Item::new()
-        .shop_id(2)
-        .order_id(10)
-        .name("c")
+        .set(Item::shop_id, 2)
+        .set(Item::order_id, 10)
+        .set(Item::name, "c")
         .create(db)
         .await?;
     // A null component: reaches no order.
-    let orphan = Item::new().shop_id(1).name("orphan").create(db).await?;
+    let orphan = Item::new()
+        .set(Item::shop_id, 1)
+        .set(Item::name, "orphan")
+        .create(db)
+        .await?;
     Receipt::new()
-        .shop_id(1)
-        .order_id(11)
-        .total(5)
+        .set(Receipt::shop_id, 1)
+        .set(Receipt::order_id, 11)
+        .set(Receipt::total, 5)
         .create(db)
         .await?;
     take(&log);
@@ -397,7 +409,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // has_many create / push / delete.
     let made = o3
         .assoc(Purchase::items)
-        .create(Item::new().name("made"), db)
+        .create(Item::new().set(Item::name, "made"), db)
         .await?;
     assert_eq!((made.shop_id, made.order_id), (Some(2), Some(10)));
     let c = Item::find(c.id, db).await?;
@@ -417,24 +429,32 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!((b_after.shop_id, b_after.order_id), (None, None));
 
     // primary_key = (shop, code): the owner's own columns.
-    let n1 = Note::new().shop(7).code("x").create(db).await?;
-    let n2 = Note::new().shop(7).code("y").create(db).await?;
-    Tag::new()
-        .note_shop(7)
-        .note_code("x")
-        .label("t1")
+    let n1 = Note::new()
+        .set(Note::shop, 7)
+        .set(Note::code, "x")
+        .create(db)
+        .await?;
+    let n2 = Note::new()
+        .set(Note::shop, 7)
+        .set(Note::code, "y")
         .create(db)
         .await?;
     Tag::new()
-        .note_shop(7)
-        .note_code("x")
-        .label("t2")
+        .set(Tag::note_shop, 7)
+        .set(Tag::note_code, "x")
+        .set(Tag::label, "t1")
         .create(db)
         .await?;
     Tag::new()
-        .note_shop(8)
-        .note_code("x")
-        .label("other")
+        .set(Tag::note_shop, 7)
+        .set(Tag::note_code, "x")
+        .set(Tag::label, "t2")
+        .create(db)
+        .await?;
+    Tag::new()
+        .set(Tag::note_shop, 8)
+        .set(Tag::note_code, "x")
+        .set(Tag::label, "other")
         .create(db)
         .await?;
     let notes = Note::query()
@@ -449,16 +469,24 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let _ = (n1, n2);
 
     // A key component the database generates: `create` leaves it out and reads it back.
-    let first = Ticket::new().shop_id(1).create(db).await?;
-    let second = Ticket::new().shop_id(1).note("two").create(db).await?;
+    let first = Ticket::new().set(Ticket::shop_id, 1).create(db).await?;
+    let second = Ticket::new()
+        .set(Ticket::shop_id, 1)
+        .set(Ticket::note, "two")
+        .create(db)
+        .await?;
     assert_eq!((first.shop_id, first.id), (1, 1));
     assert_eq!((second.shop_id, second.id), (1, 2));
     assert_eq!(Ticket::find((1, 2), db).await?.note.as_deref(), Some("two"));
 
     // `insert_all` and `upsert` with the generated component: the rows get distinct ids back.
     let many = Ticket::insert_all([
-        Ticket::new().shop_id(3).note("m1"),
-        Ticket::new().shop_id(3).note("m2"),
+        Ticket::new()
+            .set(Ticket::shop_id, 3)
+            .set(Ticket::note, "m1"),
+        Ticket::new()
+            .set(Ticket::shop_id, 3)
+            .set(Ticket::note, "m2"),
     ])
     .returning(db)
     .await?;
@@ -466,11 +494,16 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert!(many[0].id > 2 && many[1].id > many[0].id);
     {
         use loco_orm::excluded;
-        Ticket::upsert(Ticket::new().shop_id(3).id(many[0].id).note("changed"))
-            .on_conflict(Ticket::id)
-            .set(Ticket::note, excluded(Ticket::note))
-            .run(db)
-            .await?;
+        Ticket::upsert(
+            Ticket::new()
+                .set(Ticket::shop_id, 3)
+                .set(Ticket::id, many[0].id)
+                .set(Ticket::note, "changed"),
+        )
+        .on_conflict(Ticket::id)
+        .set(Ticket::note, excluded(Ticket::note))
+        .run(db)
+        .await?;
     }
     assert_eq!(
         Ticket::find((3, many[0].id), db).await?.note.as_deref(),
@@ -480,7 +513,11 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 
     // Nested attributes over a composite link with `inverse_of`: both columns of the link count
     // as present before `valid?`, and both are written from the owner's key.
-    let nested_owner = Purchase::new().shop_id(5).id(50).create(db).await?;
+    let nested_owner = Purchase::new()
+        .set(Purchase::shop_id, 5)
+        .set(Purchase::id, 50)
+        .create(db)
+        .await?;
     Graph::of(&nested_owner)
         .nested(Purchase::nitems, NItemParams::new().name("n1"))
         .save(db)
@@ -495,18 +532,22 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // More owners than one statement takes: SQLite refuses an expression nested deeper than
     // 1000, so the preload reads the keys in chunks (D206).
     for n in 0..1200 {
-        let owner = Purchase::new().shop_id(9).id(n).create(db).await?;
+        let owner = Purchase::new()
+            .set(Purchase::shop_id, 9)
+            .set(Purchase::id, n)
+            .create(db)
+            .await?;
         Item::new()
-            .shop_id(9)
-            .order_id(n)
-            .name("bulk")
+            .set(Item::shop_id, 9)
+            .set(Item::order_id, n)
+            .set(Item::name, "bulk")
             .create(db)
             .await?;
         if n % 400 == 0 {
             Item::new()
-                .shop_id(9)
-                .order_id(n)
-                .name("bulk 2")
+                .set(Item::shop_id, 9)
+                .set(Item::order_id, n)
+                .set(Item::name, "bulk 2")
                 .create(db)
                 .await?;
         }

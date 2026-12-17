@@ -59,7 +59,10 @@ async fn adapters__postgresql__datatype__test_update_large_time_in_seconds() {
     // `70.years.to_f` seconds is the interval Rails reads back as `70.years`
     let saved = first
         .change()
-        .scaled_time_interval(Some(PgInterval::years(70)))
+        .set(
+            PostgresqlTimeRow::scaled_time_interval,
+            Some(PgInterval::years(70)),
+        )
         .update(m.db())
         .await;
     check("L49", &saved.is_ok());

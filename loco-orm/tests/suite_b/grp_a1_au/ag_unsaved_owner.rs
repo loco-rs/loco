@@ -92,11 +92,20 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(take(&sent), 0);
 
     // Holding records: attach, detach and replace send nothing.
-    let graph = Graph::create(UoCompany::new().name("Acme"))
-        .has_many(UoCompany::clients, UoClient::new().name("one"))
-        .has_many(UoCompany::clients, UoClient::new().name("two"));
+    let graph = Graph::create(UoCompany::new().set(UoCompany::name, "Acme"))
+        .has_many(
+            UoCompany::clients,
+            UoClient::new().set(UoClient::name, "one"),
+        )
+        .has_many(
+            UoCompany::clients,
+            UoClient::new().set(UoClient::name, "two"),
+        );
     assert_eq!(graph.attached(UoCompany::clients), 2);
-    let graph = graph.detach(UoCompany::clients, UoClient::new().name("one"));
+    let graph = graph.detach(
+        UoCompany::clients,
+        UoClient::new().set(UoClient::name, "one"),
+    );
     assert_eq!(graph.attached(UoCompany::clients), 1);
     assert_eq!(graph.targets(UoCompany::clients).len(), 1);
     assert_eq!(take(&sent), 0, "an unsaved owner holds records in memory");
@@ -107,7 +116,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     let b = UoContract::new().create(db).await?;
     let c = UoContract::new().create(db).await?;
     take(&sent);
-    let graph = Graph::create(UoCompany::new().name("Some Company"))
+    let graph = Graph::create(UoCompany::new().set(UoCompany::name, "Some Company"))
         .set_ids(UoCompany::contracts, [b.id, a.id]);
     assert_eq!(graph.ids(UoCompany::contracts), vec![b.id, a.id]);
     assert_eq!(
@@ -136,7 +145,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     // A shape whose key is set reads the database: one statement.
     take(&sent);
     let held = UoContract::new()
-        .company_id(company.id)
+        .set(UoContract::company_id, company.id)
         .related(UoContract::company)
         .first(db)
         .await?;

@@ -25,7 +25,11 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         ("missing", json!({})),
         ("deep", json!({"a": {"on": true}})),
     ] {
-        Flag::new().label(label).doc(Json(doc)).create(db).await?;
+        Flag::new()
+            .set(Flag::label, label)
+            .set(Flag::doc, Json(doc))
+            .create(db)
+            .await?;
     }
     let on = Flag::filter(Flag::doc.bool_at(&["on"]).eq(true))
         .order(Flag::id)

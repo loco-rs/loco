@@ -36,9 +36,24 @@ fn mine(owner: &str) -> Query<Note, Note> {
 /// rows of this run apart from any other run on the same table.
 async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) -> Result<()> {
     // write.create
-    let a = Note::new().owner(owner).body("a").qty(1).create(ex).await?;
-    let b = Note::new().owner(owner).body("b").qty(2).create(ex).await?;
-    let c = Note::new().owner(owner).body("c").qty(3).create(ex).await?;
+    let a = Note::new()
+        .set(Note::owner, owner)
+        .set(Note::body, "a")
+        .set(Note::qty, 1)
+        .create(ex)
+        .await?;
+    let b = Note::new()
+        .set(Note::owner, owner)
+        .set(Note::body, "b")
+        .set(Note::qty, 2)
+        .create(ex)
+        .await?;
+    let c = Note::new()
+        .set(Note::owner, owner)
+        .set(Note::body, "c")
+        .set(Note::qty, 3)
+        .create(ex)
+        .await?;
 
     // find.by_key, find.many_by_keys, find.ids
     assert_eq!(Note::find(a.id, ex).await?.body, "a");
@@ -89,7 +104,10 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let (made, created) = mine(owner)
         .find_or_create_by(
             Note::body.eq("d"),
-            Note::new().owner(owner).body("d").qty(4),
+            Note::new()
+                .set(Note::owner, owner)
+                .set(Note::body, "d")
+                .set(Note::qty, 4),
             ex,
         )
         .await?;
@@ -97,7 +115,10 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let (found, created) = mine(owner)
         .find_or_create_by(
             Note::body.eq("d"),
-            Note::new().owner(owner).body("d").qty(9),
+            Note::new()
+                .set(Note::owner, owner)
+                .set(Note::body, "d")
+                .set(Note::qty, 9),
             ex,
         )
         .await?;
@@ -105,7 +126,10 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let (_, created) = mine(owner)
         .create_or_find_by(
             Note::body.eq("e"),
-            Note::new().owner(owner).body("e").qty(5),
+            Note::new()
+                .set(Note::owner, owner)
+                .set(Note::body, "e")
+                .set(Note::qty, 5),
             ex,
         )
         .await?;
@@ -113,14 +137,17 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let (again, created) = mine(owner)
         .create_or_find_by(
             Note::body.eq("e"),
-            Note::new().owner(owner).body("e").qty(6),
+            Note::new()
+                .set(Note::owner, owner)
+                .set(Note::body, "e")
+                .set(Note::qty, 6),
             ex,
         )
         .await?;
     assert!(!created && again.qty == 5);
 
     // write.update, find.reload
-    let updated = b.clone().change().qty(20).update(ex).await?;
+    let updated = b.clone().change().set(Note::qty, 20).update(ex).await?;
     assert_eq!(updated.qty, 20);
     assert_eq!(b.reload(ex).await?.qty, 20);
 
@@ -128,7 +155,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let n = mine(owner)
         .filter(Note::qty.ge(4))
         .change()
-        .qty(7)
+        .set(Note::qty, 7)
         .update_all(ex)
         .await?;
     assert_eq!(n, 3);
@@ -154,8 +181,12 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     let own = format!("{owner}-more");
     let mine = || Note::filter(Note::owner.eq(&own));
     // bulk.insert_all
-    let rows = [("p", 2), ("q", 4), ("r", 4), ("s", 10)]
-        .map(|(b, q)| Note::new().owner(&own).body(b).qty(q));
+    let rows = [("p", 2), ("q", 4), ("r", 4), ("s", 10)].map(|(b, q)| {
+        Note::new()
+            .set(Note::owner, &own)
+            .set(Note::body, b)
+            .set(Note::qty, q)
+    });
     assert_eq!(Note::insert_all(rows).run(ex).await?, 4);
     // agg.count, sum, avg, min, max, count_distinct
     assert_eq!(mine().count(ex).await?, 4);
@@ -239,9 +270,9 @@ async fn reads(ex: &impl Executor, owner: &str) -> Result<()> {
 async fn seed(db: &Db, owner: &str) {
     for (body, qty) in [("a", 1), ("b", 2), ("c", 3)] {
         Note::new()
-            .owner(owner)
-            .body(body)
-            .qty(qty)
+            .set(Note::owner, owner)
+            .set(Note::body, body)
+            .set(Note::qty, qty)
             .create(db)
             .await
             .unwrap();
@@ -494,9 +525,9 @@ async fn tx_failed() {
     for (d, db) in each_db("txf", |o| o).await {
         let owner = d.to_owned();
         Note::new()
-            .owner(&owner)
-            .body("dup")
-            .qty(1)
+            .set(Note::owner, &owner)
+            .set(Note::body, "dup")
+            .set(Note::qty, 1)
             .create(&db)
             .await
             .unwrap();
@@ -504,18 +535,18 @@ async fn tx_failed() {
             .transaction(async |tx| {
                 // unique (owner, body) violated
                 let dup = Note::new()
-                    .owner(&owner)
-                    .body("dup")
-                    .qty(2)
+                    .set(Note::owner, &owner)
+                    .set(Note::body, "dup")
+                    .set(Note::qty, 2)
                     .create(tx)
                     .await;
                 assert!(dup.is_err());
                 let after = Note::all(tx).await;
                 let found = Note::find_by(Note::body.eq("dup"), tx).await;
                 let made = Note::new()
-                    .owner(&owner)
-                    .body("later")
-                    .qty(3)
+                    .set(Note::owner, &owner)
+                    .set(Note::body, "later")
+                    .set(Note::qty, 3)
                     .create(tx)
                     .await;
                 if d == "postgres" {
@@ -538,9 +569,9 @@ async fn tx_failed() {
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     Note::new()
-                        .owner(&owner)
-                        .body("dup")
-                        .qty(9)
+                        .set(Note::owner, &owner)
+                        .set(Note::body, "dup")
+                        .set(Note::qty, 9)
                         .create(sp)
                         .await?;
                     Ok(())
@@ -566,15 +597,15 @@ async fn cancel() {
         for k in 0..30u32 {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
                 Note::new()
-                    .owner(&owner)
-                    .body("x")
-                    .qty(1)
+                    .set(Note::owner, &owner)
+                    .set(Note::body, "x")
+                    .set(Note::qty, 1)
                     .create(tx)
                     .await?;
                 Note::find_by(Note::body.eq("x"), tx).await?;
                 Note::filter(Note::owner.eq(&owner))
                     .change()
-                    .qty(2)
+                    .set(Note::qty, 2)
                     .update_all(tx)
                     .await?;
                 Note::filter(Note::owner.eq(&owner)).delete_all(tx).await?;
@@ -620,9 +651,9 @@ async fn stmt_cache_evict() {
     for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
         let owner = d.to_owned();
         Note::new()
-            .owner(&owner)
-            .body("seed")
-            .qty(1)
+            .set(Note::owner, &owner)
+            .set(Note::body, "seed")
+            .set(Note::qty, 1)
             .create(&db)
             .await
             .unwrap();

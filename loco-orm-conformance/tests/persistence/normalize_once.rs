@@ -24,10 +24,19 @@ pub struct CountApplied {
 async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_applied() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let aircraft = CountApplied::new().name("0").create(&tx).await.unwrap();
+    let aircraft = CountApplied::new()
+        .set(CountApplied::name, "0")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L69", &aircraft.name);
     // `aircraft.name = "0"`, then `save`: the written value is normalized once.
-    let aircraft = aircraft.change().name("0").update(&tx).await.unwrap();
+    let aircraft = aircraft
+        .change()
+        .set(CountApplied::name, "0")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L72", &aircraft.name);
     // The recorder reads `aircraft.name` after the later `replace("0")` mutated that very string, so
     // the recorded value is "0"; the assertion itself (expected "1") held.
@@ -41,7 +50,12 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
     aircraft.name = Some("0".to_owned());
     check("L77", &aircraft.name);
     // `aircraft.save` writes the in-place change, normalized.
-    let saved = aircraft.change().name("0").update(&tx).await.unwrap();
+    let saved = aircraft
+        .change()
+        .set(CountApplied::name, "0")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L79", &saved.name);
 }
 
@@ -72,9 +86,10 @@ async fn normalized_attribute__test_normalizes_json_attribute_changed_in_place_a
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let created = NormalizedAdminUser::new()
-        .json_options(Some(loco_orm::types::Json(
-            serde_json::json!({ "FOO": "bar" }),
-        )))
+        .set(
+            NormalizedAdminUser::json_options,
+            Some(loco_orm::types::Json(serde_json::json!({ "FOO": "bar" }))),
+        )
         .create(&tx)
         .await
         .unwrap();

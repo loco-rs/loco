@@ -135,7 +135,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // autosave first: the entries are saved before the parent's own after_create (Rails: `has_many` declared first).
     take();
-    let first = Graph::create(First::new().name("a"))
+    let first = Graph::create(First::new().set(First::name, "a"))
         .nested(First::kids, kids(&["x", "y"]))
         .save(db)
         .await?;
@@ -152,7 +152,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // autosave last: after the callbacks registered before it, still before after_save.
-    let last = Graph::create(Last::new().name("b"))
+    let last = Graph::create(Last::new().set(Last::name, "b"))
         .nested(Last::kids, kids(&["z"]))
         .save(db)
         .await?;

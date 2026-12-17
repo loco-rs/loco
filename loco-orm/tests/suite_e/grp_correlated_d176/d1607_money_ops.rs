@@ -81,9 +81,13 @@ async fn money_ops() -> Result<()> {
     .run(&db)
     .await?;
     for (n, c) in [("a", "10.00"), ("b", "2.50"), ("c", "7.25")] {
-        Price::new().name(n).cost(m(c)).create(&db).await?;
+        Price::new()
+            .set(Price::name, n)
+            .set(Price::cost, m(c))
+            .create(&db)
+            .await?;
     }
-    Price::new().name("none").create(&db).await?;
+    Price::new().set(Price::name, "none").create(&db).await?;
 
     let one = |n: &str| Price::query().filter(Price::name.eq(n.to_owned()));
     let sum: (Option<Money>,) = one("a")

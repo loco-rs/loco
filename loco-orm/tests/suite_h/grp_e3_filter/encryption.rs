@@ -121,11 +121,15 @@ async fn stored_encrypted_read_back_and_queried() -> Result<()> {
     .run(&db)
     .await?;
     let ann = Person::new()
-        .email(Some(Encrypted::new("ann@example.com")))
-        .note(Some(Encrypted::new("likes tea")))
+        .set(Person::email, Some(Encrypted::new("ann@example.com")))
+        .set(Person::note, Some(Encrypted::new("likes tea")))
         .create(&db)
         .await?;
-    Person::new().email(None).note(None).create(&db).await?;
+    Person::new()
+        .set(Person::email, None)
+        .set(Person::note, None)
+        .create(&db)
+        .await?;
 
     // The column holds ciphertext, not the plaintext.
     let stored = OnDisk::all(&db).await?;

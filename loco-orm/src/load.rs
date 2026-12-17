@@ -10,6 +10,7 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
 use std::marker::PhantomData;
+use std::pin::Pin;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
@@ -3637,7 +3638,7 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            let heads = self.0.load(parents, db).await?;
+            let heads = erased(self.0.load(parents, db)).await?;
             let tails = self.1.load(parents, db).await?;
             Ok(heads.into_iter().zip(tails).collect())
         }
@@ -3678,9 +3679,9 @@ where
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
             let heads = if self.0.groups() {
-                self.0.load_planned(parents, fetched, db).await?
+                erased(self.0.load_planned(parents, fetched, db)).await?
             } else {
-                self.0.load(parents, db).await?
+                erased(self.0.load(parents, db)).await?
             };
             let tails = self.1.load_grouped(parents, fetched, db).await?;
             Ok(heads.into_iter().zip(tails).collect())
@@ -3693,7 +3694,7 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            let heads = self.0.load_planned(parents, fetched, db).await?;
+            let heads = erased(self.0.load_planned(parents, fetched, db)).await?;
             let tails = self.1.load_planned(parents, fetched, db).await?;
             Ok(heads.into_iter().zip(tails).collect())
         }
@@ -3720,7 +3721,7 @@ where
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
             let skip = self.0.eager_columns().len();
-            let heads = self.0.load_rows(parents, groups, rows, offset, db).await?;
+            let heads = erased(self.0.load_rows(parents, groups, rows, offset, db)).await?;
             let tails = self
                 .1
                 .load_rows(parents, groups, rows, offset + skip, db)
@@ -6568,7 +6569,7 @@ where
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
         async move {
             let records = self.base.load(parents, db).await?;
-            let nested = self.nested.load(&records, db).await?;
+            let nested = erased(self.nested.load(&records, db)).await?;
             Ok(records
                 .into_iter()
                 .zip(nested)
@@ -7380,4 +7381,15 @@ type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
 #[doc(hidden)]
 pub fn database_of<M: Model, E: Executor>(db: &E) -> Option<crate::exec::Db> {
     db.__pool()?.routed_database(M::DATABASE)
+}
+
+/// A load's future behind a box. Without it every level of `includes(a.includes(b))` nests its
+/// loads' futures inside the level above, and the `async fn` that awaits the read lays all of them
+/// out: three levels overflow the compiler's query depth (`recursion_limit`). Behind the box the
+/// depth no longer grows with the nesting. One allocation per include per read, next to the
+/// statement the include sends; a read with no includes allocates none.
+fn erased<'a, T>(
+    load: impl Future<Output = Result<T>> + Send + 'a,
+) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>> {
+    Box::pin(load)
 }

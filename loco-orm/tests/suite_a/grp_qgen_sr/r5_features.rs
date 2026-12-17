@@ -42,7 +42,7 @@ const POSTGRES_DDL: [&str; 4] = [
 /// Rails `Sub.where(nick: "alice").create_or_find_by(nick: "bob")` when `bob` exists: the read
 /// back is `rewhere(nick: "bob")`, so the scope's own `nick` condition does not hide the row.
 async fn guide_create_or_find_by_scope(db: &Db) -> Result<()> {
-    Sub::new().nick("bob").create(db).await?;
+    Sub::new().set(Sub::nick, "bob").create(db).await?;
     let scoped = Sub::query().filter(Sub::nick.eq("alice"));
     let (found, created) = scoped
         .create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)
@@ -101,7 +101,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     for (name, kind) in [("Tea", "drink"), ("Coffee", "drink"), ("Mug", "ware")] {
-        Thing::new().name(name).kind(kind).create(db).await?;
+        Thing::new()
+            .set(Thing::name, name)
+            .set(Thing::kind, kind)
+            .create(db)
+            .await?;
     }
     guide_select_state(db).await?;
     guide_from_query(db).await?;

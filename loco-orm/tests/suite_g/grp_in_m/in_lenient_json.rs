@@ -27,7 +27,7 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
     }
     // A valid document reads as itself, with its text.
     let item = Item::new()
-        .payload(LenientJson::new(json!({"a": [1, 2]})))
+        .set(Item::payload, LenientJson::new(json!({"a": [1, 2]})))
         .create(db)
         .await?;
     let found = Item::find(item.id, db).await?;
@@ -56,7 +56,7 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
         // An update replaces the invalid text.
         let updated = found
             .change()
-            .payload(LenientJson::new(json!("no longer invalid")))
+            .set(Item::payload, LenientJson::new(json!("no longer invalid")))
             .update(db)
             .await?;
         assert_eq!(

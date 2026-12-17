@@ -51,13 +51,13 @@ const POSTGRES_DDL: [&str; 6] = [
 
 async fn every_check(db: &Db) -> Result<()> {
     let ann = Owner::new()
-        .id(Uuid::new_v4())
-        .name("ann")
+        .set(Owner::id, Uuid::new_v4())
+        .set(Owner::name, "ann")
         .create(db)
         .await?;
     let bob = Owner::new()
-        .id(Uuid::new_v4())
-        .name("bob")
+        .set(Owner::id, Uuid::new_v4())
+        .set(Owner::name, "bob")
         .create(db)
         .await?;
     // The keys are real uuids and differ per row.
@@ -66,21 +66,21 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_eq!(Owner::find(ann.id, db).await?.name, "ann");
 
     let rex = Pet::new()
-        .id(Uuid::new_v4())
-        .owner_id(ann.id)
-        .name("rex")
+        .set(Pet::id, Uuid::new_v4())
+        .set(Pet::owner_id, ann.id)
+        .set(Pet::name, "rex")
         .create(db)
         .await?;
     Pet::new()
-        .id(Uuid::new_v4())
-        .owner_id(ann.id)
-        .name("tom")
+        .set(Pet::id, Uuid::new_v4())
+        .set(Pet::owner_id, ann.id)
+        .set(Pet::name, "tom")
         .create(db)
         .await?;
     Pet::new()
-        .id(Uuid::new_v4())
-        .owner_id(bob.id)
-        .name("fifi")
+        .set(Pet::id, Uuid::new_v4())
+        .set(Pet::owner_id, bob.id)
+        .set(Pet::name, "fifi")
         .create(db)
         .await?;
     assert_ne!(rex.id, Uuid::nil());
@@ -100,7 +100,11 @@ async fn every_check(db: &Db) -> Result<()> {
 
     // A key the caller chooses is stored as given.
     let chosen = Uuid::from_u128(0x1234_5678_9abc_def0_1234_5678_9abc_def0);
-    let cy = Owner::new().id(chosen).name("cy").create(db).await?;
+    let cy = Owner::new()
+        .set(Owner::id, chosen)
+        .set(Owner::name, "cy")
+        .create(db)
+        .await?;
     assert_eq!(cy.id, chosen);
     assert_eq!(Owner::find(chosen, db).await?.name, "cy");
 
@@ -108,7 +112,7 @@ async fn every_check(db: &Db) -> Result<()> {
     let renamed = Owner::find(chosen, db)
         .await?
         .change()
-        .name("cyrus")
+        .set(Owner::name, "cyrus")
         .update(db)
         .await?;
     assert_eq!(renamed.name, "cyrus");
@@ -130,8 +134,8 @@ async fn uuid_keys_generate_find_and_relate() -> Result<()> {
             raw::execute(statement).run(&db).await?;
         }
         every_check(&db).await?;
-        let one = Token::new().label("one").create(&db).await?;
-        let two = Token::new().label("two").create(&db).await?;
+        let one = Token::new().set(Token::label, "one").create(&db).await?;
+        let two = Token::new().set(Token::label, "two").create(&db).await?;
         assert_ne!(one.id, Uuid::nil());
         assert_ne!(one.id, two.id);
         assert_eq!(Token::find(two.id, &db).await?.label, "two");

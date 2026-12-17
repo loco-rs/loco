@@ -105,24 +105,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let a = Note::new()
-        .title("b")
-        .author("x")
-        .street("Hickory")
-        .city("Oslo")
+        .set(Note::title, "b")
+        .set(Note::author, "x")
+        .set(Note::street, "Hickory")
+        .set(Note::city, "Oslo")
         .create(db)
         .await?;
     let b = Note::new()
-        .title("a")
-        .author("y")
-        .street("Elm")
-        .city("Oslo")
+        .set(Note::title, "a")
+        .set(Note::author, "y")
+        .set(Note::street, "Elm")
+        .set(Note::city, "Oslo")
         .create(db)
         .await?;
     let c = Note::new()
-        .title("a")
-        .author("z")
-        .street(None)
-        .city(None)
+        .set(Note::title, "a")
+        .set(Note::author, "z")
+        .set(Note::street, None)
+        .set(Note::city, None)
         .create(db)
         .await?;
     // `first` is `ORDER BY title, author, id`; `last` is that read backwards.
@@ -170,8 +170,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Address::compose(&a), Some(home));
     assert_eq!(Address::compose(&c), None);
 
-    Plain::new().title("m").create(db).await?;
-    Plain::new().title("a").create(db).await?;
+    Plain::new().set(Plain::title, "m").create(db).await?;
+    Plain::new().set(Plain::title, "a").create(db).await?;
     assert_eq!(
         Plain::query().first(db).await?.map(|n| n.title),
         Some("a".to_owned())

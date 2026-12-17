@@ -63,34 +63,43 @@ async fn setup() -> Result<Db> {
     )
     .run(&db)
     .await?;
-    let alice = User::new().email("alice@x.test").create(&db).await?;
-    let bob = User::new().email("bob@x.test").create(&db).await?;
-    User::new().email("carol@x.test").create(&db).await?;
-    Post::new()
-        .user_id(alice.id)
-        .title("A1")
-        .body("b")
-        .votes(5)
+    let alice = User::new()
+        .set(User::email, "alice@x.test")
+        .create(&db)
+        .await?;
+    let bob = User::new()
+        .set(User::email, "bob@x.test")
+        .create(&db)
+        .await?;
+    User::new()
+        .set(User::email, "carol@x.test")
         .create(&db)
         .await?;
     Post::new()
-        .user_id(alice.id)
-        .title("A2")
-        .votes(20)
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A1")
+        .set(Post::body, "b")
+        .set(Post::votes, 5)
         .create(&db)
         .await?;
     Post::new()
-        .user_id(alice.id)
-        .title("A3")
-        .body("b")
-        .votes(30)
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A2")
+        .set(Post::votes, 20)
         .create(&db)
         .await?;
     Post::new()
-        .user_id(bob.id)
-        .title("B1")
-        .body(None)
-        .votes(15)
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A3")
+        .set(Post::body, "b")
+        .set(Post::votes, 30)
+        .create(&db)
+        .await?;
+    Post::new()
+        .set(Post::user_id, bob.id)
+        .set(Post::title, "B1")
+        .set(Post::body, None)
+        .set(Post::votes, 15)
         .create(&db)
         .await?;
     Ok(db)

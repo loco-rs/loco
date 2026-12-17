@@ -60,13 +60,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
     let book = Book::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
         .create(db)
         .await?;
-    Review::new().book_id(book.id).create(db).await?;
+    Review::new()
+        .set(Review::book_id, book.id)
+        .create(db)
+        .await?;
     let seen = capture(db);
 
     // A plain row is not strict, and reads lazily as ever.

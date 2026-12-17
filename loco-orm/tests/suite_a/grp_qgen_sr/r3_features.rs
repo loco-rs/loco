@@ -92,7 +92,11 @@ fn abs_and_merge_unscope_sql() {
 
 async fn guide_composition(db: &Db) -> Result<()> {
     for (name, delta) in [("a", 5), ("b", -5), ("c", 3), ("a", 1)] {
-        Item::new().name(name).delta(delta).create(db).await?;
+        Item::new()
+            .set(Item::name, name)
+            .set(Item::delta, delta)
+            .create(db)
+            .await?;
     }
     // `round` to zero digits keeps whole numbers: every row matches its own value.
     assert_eq!(

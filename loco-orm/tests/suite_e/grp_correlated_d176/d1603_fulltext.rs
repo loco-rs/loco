@@ -90,7 +90,11 @@ async fn full_text_search() -> Result<()> {
         ("dogs", "Dogs chase cats; a dog never rests"),
         ("birds", "Birds sing at dawn"),
     ] {
-        Article::new().title(title).body(body).create(&db).await?;
+        Article::new()
+            .set(Article::title, title)
+            .set(Article::body, body)
+            .create(&db)
+            .await?;
     }
 
     // Matching over an expression, with stemming: "cats" finds "cat", "dogs" finds "dog".
@@ -228,7 +232,7 @@ async fn full_text_search() -> Result<()> {
         let saved = cat
             .clone()
             .change()
-            .saved(TsQuery::new(text))
+            .set(Article::saved, TsQuery::new(text))
             .update(&db)
             .await?;
         let back = Article::find(saved.id, &db).await?.saved.unwrap();

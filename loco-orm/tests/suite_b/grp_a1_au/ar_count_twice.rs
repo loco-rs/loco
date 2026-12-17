@@ -49,29 +49,29 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
     let mut first = None;
     for (title, published) in [("One", true), ("Two", false), ("Three", true)] {
         let book = Book::new()
-            .author_id(ann.id)
-            .title(title)
-            .published(published)
+            .set(Book::author_id, ann.id)
+            .set(Book::title, title)
+            .set(Book::published, published)
             .create(db)
             .await?;
         first.get_or_insert(book);
     }
     Book::new()
-        .author_id(bob.id)
-        .title("Four")
-        .published(false)
+        .set(Book::author_id, bob.id)
+        .set(Book::title, "Four")
+        .set(Book::published, false)
         .create(db)
         .await?;
     let first = first.unwrap();
     for pinned in [true, false, true] {
         Note::new()
-            .book_id(first.id)
-            .pinned(pinned)
+            .set(Note::book_id, first.id)
+            .set(Note::pinned, pinned)
             .create(db)
             .await?;
     }

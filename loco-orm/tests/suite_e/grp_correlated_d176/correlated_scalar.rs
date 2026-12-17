@@ -46,8 +46,11 @@ async fn guide_close_visits(db: &Db) -> Result<u64> {
     };
     Vis::filter(Vis::ended_at.is_null())
         .change()
-        .ended_at(last_event())
-        .duration_s(seconds_between(last_event(), Vis::started_at))
+        .set(Vis::ended_at, last_event())
+        .set(
+            Vis::duration_s,
+            seconds_between(last_event(), Vis::started_at),
+        )
         .update_all(db)
         .await
 }

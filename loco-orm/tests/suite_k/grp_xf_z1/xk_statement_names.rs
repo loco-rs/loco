@@ -28,21 +28,24 @@ fn seen(db: &Db) -> Arc<Mutex<Vec<String>>> {
 async fn names(db: &Db) {
     let seen = seen(db);
     db.transaction(async |tx| {
-        Book::insert_all([Book::new().name("a")])
+        Book::insert_all([Book::new().set(Book::name, "a")])
             .insert()
             .run(tx)
             .await?;
-        Book::insert_all([Book::new().name("b"), Book::new().name("c")])
-            .run(tx)
-            .await?;
-        Book::upsert(Book::new().id(Id::new(1)).name("d"))
+        Book::insert_all([
+            Book::new().set(Book::name, "b"),
+            Book::new().set(Book::name, "c"),
+        ])
+        .run(tx)
+        .await?;
+        Book::upsert(Book::new().set(Book::id, Id::new(1)).set(Book::name, "d"))
             .on_conflict(Book::id)
             .update_all_columns()
             .run(tx)
             .await?;
         Book::upsert_all([
-            Book::new().id(Id::new(2)).name("e"),
-            Book::new().id(Id::new(3)).name("f"),
+            Book::new().set(Book::id, Id::new(2)).set(Book::name, "e"),
+            Book::new().set(Book::id, Id::new(3)).set(Book::name, "f"),
         ])
         .on_conflict(Book::id)
         .update_all_columns()

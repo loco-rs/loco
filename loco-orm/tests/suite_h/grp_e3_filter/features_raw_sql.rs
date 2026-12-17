@@ -44,9 +44,9 @@ async fn every_check(db: &Db) -> Result<()> {
         ("Ubik", 1969, Some("sf")),
     ] {
         Book::new()
-            .title(title)
-            .year(year)
-            .note(note.map(str::to_owned))
+            .set(Book::title, title)
+            .set(Book::year, year)
+            .set(Book::note, note.map(str::to_owned))
             .create(db)
             .await?;
     }

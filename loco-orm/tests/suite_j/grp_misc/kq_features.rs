@@ -136,8 +136,8 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
         )
     };
     let shirt = Clothing::new()
-        .clothing_type("shirt")
-        .color("green")
+        .set(Clothing::clothing_type, "shirt")
+        .set(Clothing::color, "green")
         .create(db)
         .await?;
     assert_eq!(
@@ -168,7 +168,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
         shirt
             .clone()
             .change()
-            .description("Lovely green t-shirt")
+            .set(Clothing::description, "Lovely green t-shirt")
             .update(db),
     )
     .await?;
@@ -182,7 +182,15 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     );
 
     // A constraint column changes: SET names the new value, WHERE the one the record was read with.
-    let (blue, moved) = sent(&log, lovely.clone().change().color("blue").update(db)).await?;
+    let (blue, moved) = sent(
+        &log,
+        lovely
+            .clone()
+            .change()
+            .set(Clothing::color, "blue")
+            .update(db),
+    )
+    .await?;
     assert_eq!(blue.color, "blue");
     assert_eq!(
         moved,
@@ -210,14 +218,22 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
     let comment = Comment::new()
-        .blog_id(Some(7))
-        .body("Great")
+        .set(Comment::blog_id, Some(7))
+        .set(Comment::body, "Great")
         .create(db)
         .await?;
     assert_eq!(comment.blog_id, Some(7));
 
     // Taken off its blog: the write addresses the row by the blog it had.
-    let (orphan, off) = sent(&log, comment.clone().change().blog_id(None).update(db)).await?;
+    let (orphan, off) = sent(
+        &log,
+        comment
+            .clone()
+            .change()
+            .set(Comment::blog_id, None)
+            .update(db),
+    )
+    .await?;
     assert_eq!(orphan.blog_id, None);
     assert!(off[0].contains(r#""kq_comments"."blog_id" = "#), "{off:?}");
 
@@ -228,7 +244,11 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
         reload[0].contains(r#""kq_comments"."blog_id" IS NULL AND "kq_comments"."id" = "#),
         "{reload:?}"
     );
-    let (renamed, update) = sent(&log, orphan.change().body("Still great").update(db)).await?;
+    let (renamed, update) = sent(
+        &log,
+        orphan.change().set(Comment::body, "Still great").update(db),
+    )
+    .await?;
     assert_eq!(renamed.body.as_deref(), Some("Still great"));
     assert!(
         update[0].contains(r#"WHERE "kq_comments"."blog_id" IS NULL AND "kq_comments"."id" = "#),
@@ -353,7 +373,7 @@ pub struct Mark {
     pub owner: Owner,
 }
 
-/// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
+/// A belongs_to over a composite key whose foreign key is nullable, for `.set(belongs_to, &record)`.
 #[model(table_name = "kq_posts2", primary_key = (blog_id, id))]
 pub struct Post2 {
     pub blog_id: i32,
@@ -375,9 +395,13 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let orphan = Post::new().body("Alone").create(db).await?;
+    let orphan = Post::new().set(Post::body, "Alone").create(db).await?;
     assert_eq!(orphan.blog_id, None);
-    let homed = Post::new().blog_id(Some(3)).body("Home").create(db).await?;
+    let homed = Post::new()
+        .set(Post::blog_id, Some(3))
+        .set(Post::body, "Home")
+        .create(db)
+        .await?;
     assert_eq!(orphan.key().0, (None, orphan.id));
     assert_eq!(homed.key().0, (Some(3), homed.id));
 
@@ -393,8 +417,15 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
     assert_eq!(many, [orphan.clone(), homed.clone()]);
     assert!(Post::query().contains((None, orphan.id), db).await?);
 
-    let (moved, update) =
-        sent(&log, orphan.clone().change().body("Still alone").update(db)).await?;
+    let (moved, update) = sent(
+        &log,
+        orphan
+            .clone()
+            .change()
+            .set(Post::body, "Still alone")
+            .update(db),
+    )
+    .await?;
     assert_eq!(moved.body.as_deref(), Some("Still alone"));
     assert!(
         update[0].contains(r#"WHERE "kq_posts"."blog_id" IS NULL AND "kq_posts"."id" = "#),
@@ -410,14 +441,14 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
 /// saving anything; without the id it reaches nothing, and a note's draft reads its author by the
 /// foreign key it holds.
 async fn guide_draft_reads(db: &Db) -> Result<()> {
-    let author = Author::new().name("Ada").create(db).await?;
+    let author = Author::new().set(Author::name, "Ada").create(db).await?;
     let note = Note::new()
-        .author_id(author.id)
-        .body("hello")
+        .set(Note::author_id, author.id)
+        .set(Note::body, "hello")
         .create(db)
         .await?;
     let by_key = Author::new()
-        .id(author.id)
+        .set(Author::id, author.id)
         .related(Author::notes)
         .all(db)
         .await?;
@@ -427,7 +458,7 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
     let wrote = Author::query().count(db).await?;
     assert_eq!(wrote, 1);
     let owner = Note::new()
-        .author_id(author.id)
+        .set(Note::author_id, author.id)
         .related(Note::author)
         .first(db)
         .await?;
@@ -440,14 +471,32 @@ async fn guide_draft_reads(db: &Db) -> Result<()> {
 async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     let writer = Writer::new().create(db).await?;
     let bare = Writer::new().create(db).await?;
-    let article = Article::new().writer_id(writer.id).create(db).await?;
-    let first = Remark::new().article_id(article.id).create(db).await?;
-    Remark::new().article_id(article.id).create(db).await?;
+    let article = Article::new()
+        .set(Article::writer_id, writer.id)
+        .create(db)
+        .await?;
+    let first = Remark::new()
+        .set(Remark::article_id, article.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, article.id)
+        .create(db)
+        .await?;
     // A second article of the same writer: `newest_article` is one row and its remark is the
     // first of that article, so a plain read of every remark would answer another row.
-    let newer = Article::new().writer_id(writer.id).create(db).await?;
-    let newest_first = Remark::new().article_id(newer.id).create(db).await?;
-    Remark::new().article_id(newer.id).create(db).await?;
+    let newer = Article::new()
+        .set(Article::writer_id, writer.id)
+        .create(db)
+        .await?;
+    let newest_first = Remark::new()
+        .set(Remark::article_id, newer.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, newer.id)
+        .create(db)
+        .await?;
     let read = writer.related(Writer::first_remark).first(db).await?;
     assert_eq!(read, Some(newest_first.clone()));
     assert_ne!(read, Some(first.clone()));
@@ -456,24 +505,66 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
     // first (key order agrees with `newest_article`), the second one's oldest article first (key order
     // disagrees), so neither a plain key-ordered read nor a read of every article's remarks answers both.
     let fwd = Writer::new().create(db).await?;
-    let fwd_old = Article::new().writer_id(fwd.id).create(db).await?;
-    let fwd_new = Article::new().writer_id(fwd.id).create(db).await?;
+    let fwd_old = Article::new()
+        .set(Article::writer_id, fwd.id)
+        .create(db)
+        .await?;
+    let fwd_new = Article::new()
+        .set(Article::writer_id, fwd.id)
+        .create(db)
+        .await?;
     let rev = Writer::new().create(db).await?;
-    let rev_old = Article::new().writer_id(rev.id).create(db).await?;
-    let rev_new = Article::new().writer_id(rev.id).create(db).await?;
-    let fwd_first = Remark::new().article_id(fwd_new.id).create(db).await?;
-    Remark::new().article_id(fwd_new.id).create(db).await?;
-    Remark::new().article_id(fwd_old.id).create(db).await?;
-    Remark::new().article_id(rev_old.id).create(db).await?;
-    Remark::new().article_id(rev_old.id).create(db).await?;
-    let rev_first = Remark::new().article_id(rev_new.id).create(db).await?;
-    Remark::new().article_id(rev_new.id).create(db).await?;
+    let rev_old = Article::new()
+        .set(Article::writer_id, rev.id)
+        .create(db)
+        .await?;
+    let rev_new = Article::new()
+        .set(Article::writer_id, rev.id)
+        .create(db)
+        .await?;
+    let fwd_first = Remark::new()
+        .set(Remark::article_id, fwd_new.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, fwd_new.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, fwd_old.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, rev_old.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, rev_old.id)
+        .create(db)
+        .await?;
+    let rev_first = Remark::new()
+        .set(Remark::article_id, rev_new.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, rev_new.id)
+        .create(db)
+        .await?;
     // The newest article has no remark at all: a preload goes link by link (Rails' preloader), so the
     // older article's remarks are not an answer (a single read joins every article and does reach them).
     let hollow = Writer::new().create(db).await?;
-    let hollow_old = Article::new().writer_id(hollow.id).create(db).await?;
-    Article::new().writer_id(hollow.id).create(db).await?;
-    Remark::new().article_id(hollow_old.id).create(db).await?;
+    let hollow_old = Article::new()
+        .set(Article::writer_id, hollow.id)
+        .create(db)
+        .await?;
+    Article::new()
+        .set(Article::writer_id, hollow.id)
+        .create(db)
+        .await?;
+    Remark::new()
+        .set(Remark::article_id, hollow_old.id)
+        .create(db)
+        .await?;
     assert_eq!(
         fwd.related(Writer::first_remark).first(db).await?,
         Some(fwd_first.clone())
@@ -507,10 +598,16 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
 /// A draft reads a `disable_joins` relation as a record does.
 async fn guide_draft_disable_joins(db: &Db) -> Result<()> {
     let writer = Writer::new().create(db).await?;
-    let article = Article::new().writer_id(writer.id).create(db).await?;
-    let remark = Remark::new().article_id(article.id).create(db).await?;
+    let article = Article::new()
+        .set(Article::writer_id, writer.id)
+        .create(db)
+        .await?;
+    let remark = Remark::new()
+        .set(Remark::article_id, article.id)
+        .create(db)
+        .await?;
     let held = Writer::new()
-        .id(writer.id)
+        .set(Writer::id, writer.id)
         .related(Writer::remarks)
         .all(db)
         .await?;
@@ -526,21 +623,21 @@ async fn guide_derived_fk(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let thread = Thread::new().blog_id(1).create(db).await?;
-    let other = Thread::new().blog_id(2).create(db).await?;
+    let thread = Thread::new().set(Thread::blog_id, 1).create(db).await?;
+    let other = Thread::new().set(Thread::blog_id, 2).create(db).await?;
     let mine = Reply::new()
-        .blog_id(1)
-        .thread_id(thread.id)
+        .set(Reply::blog_id, 1)
+        .set(Reply::thread_id, thread.id)
         .create(db)
         .await?;
     Reply::new()
-        .blog_id(2)
-        .thread_id(thread.id)
+        .set(Reply::blog_id, 2)
+        .set(Reply::thread_id, thread.id)
         .create(db)
         .await?;
     let theirs = Reply::new()
-        .blog_id(2)
-        .thread_id(other.id)
+        .set(Reply::blog_id, 2)
+        .set(Reply::thread_id, other.id)
         .create(db)
         .await?;
     let (held, sql) = sent(&log, thread.related(Thread::replies).all(db)).await?;
@@ -560,21 +657,21 @@ async fn guide_derived_fk_named_key(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let folder = Folder::new().shop_id(1).create(db).await?;
-    let other = Folder::new().shop_id(2).create(db).await?;
+    let folder = Folder::new().set(Folder::shop_id, 1).create(db).await?;
+    let other = Folder::new().set(Folder::shop_id, 2).create(db).await?;
     let mine = FolderItem::new()
-        .shop_id(1)
-        .folder_id(folder.folder_no)
+        .set(FolderItem::shop_id, 1)
+        .set(FolderItem::folder_id, folder.folder_no)
         .create(db)
         .await?;
     FolderItem::new()
-        .shop_id(2)
-        .folder_id(folder.folder_no)
+        .set(FolderItem::shop_id, 2)
+        .set(FolderItem::folder_id, folder.folder_no)
         .create(db)
         .await?;
     let theirs = FolderItem::new()
-        .shop_id(2)
-        .folder_id(other.folder_no)
+        .set(FolderItem::shop_id, 2)
+        .set(FolderItem::folder_id, other.folder_no)
         .create(db)
         .await?;
     let (held, sql) = sent(&log, folder.related(Folder::items).all(db)).await?;
@@ -595,16 +692,16 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
-    let folder = Folder::new().shop_id(1).create(db).await?;
+    let folder = Folder::new().set(Folder::shop_id, 1).create(db).await?;
     let item = FolderItem::new()
-        .shop_id(1)
-        .folder_id(folder.folder_no)
+        .set(FolderItem::shop_id, 1)
+        .set(FolderItem::folder_id, folder.folder_no)
         .create(db)
         .await?;
-    let other = Folder::new().shop_id(1).create(db).await?;
+    let other = Folder::new().set(Folder::shop_id, 1).create(db).await?;
     let stranger = FolderItem::new()
-        .shop_id(1)
-        .folder_id(other.folder_no)
+        .set(FolderItem::shop_id, 1)
+        .set(FolderItem::folder_id, other.folder_no)
         .create(db)
         .await?;
     // A column outside the link: no statement for the child.
@@ -613,7 +710,7 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
         folder
             .clone()
             .change()
-            .shop_id(1)
+            .set(Folder::shop_id, 1)
             .cascade(Folder::items)
             .update(db),
     )
@@ -624,7 +721,7 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
         &log,
         renamed
             .change()
-            .shop_id(3)
+            .set(Folder::shop_id, 3)
             .cascade(Folder::items)
             .update(db),
     )
@@ -655,21 +752,37 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
     // NULL old key: the orphan (bin_code IS NULL) is not carried to the new code.
     let nameless = Bin::new().create(db).await?;
-    let orphan = Part::new().kind("keep").create(db).await?;
+    let orphan = Part::new().set(Part::kind, "keep").create(db).await?;
     let (coded, sql) = sent(
         &log,
-        nameless.change().code("A").cascade(Bin::parts).update(db),
+        nameless
+            .change()
+            .set(Bin::code, "A")
+            .cascade(Bin::parts)
+            .update(db),
     )
     .await?;
     assert_eq!(sql.len(), 1, "{sql:?}");
     assert_eq!(coded.code, Some("A".to_owned()));
     assert_eq!(Part::find(orphan.id, db).await?.bin_code, None);
     // Scoped link: only the `keep` child follows the code.
-    let kept = Part::new().bin_code("A").kind("keep").create(db).await?;
-    let dropped = Part::new().bin_code("A").kind("drop").create(db).await?;
+    let kept = Part::new()
+        .set(Part::bin_code, "A")
+        .set(Part::kind, "keep")
+        .create(db)
+        .await?;
+    let dropped = Part::new()
+        .set(Part::bin_code, "A")
+        .set(Part::kind, "drop")
+        .create(db)
+        .await?;
     let (moved, _) = sent(
         &log,
-        coded.change().code("B").cascade(Bin::kept_parts).update(db),
+        coded
+            .change()
+            .set(Bin::code, "B")
+            .cascade(Bin::kept_parts)
+            .update(db),
     )
     .await?;
     assert_eq!(moved.code, Some("B".to_owned()));
@@ -682,11 +795,20 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
         Some("A".to_owned())
     );
     // Polymorphic link: a pallet's mark with the same id stays.
-    let bin = Bin::new().code("P").create(db).await?;
-    let pallet = Pallet::new().id(Id::new(*bin.id.get())).create(db).await?;
+    let bin = Bin::new().set(Bin::code, "P").create(db).await?;
+    let pallet = Pallet::new()
+        .set(Pallet::id, Id::new(*bin.id.get()))
+        .create(db)
+        .await?;
     assert_eq!(bin.id.get(), pallet.id.get());
-    let own = Mark::new().owner(Owner::from(bin.id)).create(db).await?;
-    let foreign = Mark::new().owner(Owner::from(pallet.id)).create(db).await?;
+    let own = Mark::new()
+        .set_morph(Mark::owner, Owner::from(bin.id))
+        .create(db)
+        .await?;
+    let foreign = Mark::new()
+        .set_morph(Mark::owner, Owner::from(pallet.id))
+        .create(db)
+        .await?;
     let (rekeyed, _) = sent(
         &log,
         bin.change()
@@ -704,14 +826,19 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `PartialRow::set` on a composite, nullable foreign key; a held column is overwritten.
+/// `.set(belongs_to, &record)` on a composite, nullable foreign key; a held column is overwritten.
 async fn guide_draft_set(db: &Db) -> Result<()> {
-    let post = Post2::new().blog_id(4).id(9).create(db).await?;
-    let draft = Remark2::new()
-        .blog_id(Some(1))
-        .body("x")
-        .set(Remark2::post, &post);
-    let remark = draft.create(db).await?;
+    let post = Post2::new()
+        .set(Post2::blog_id, 4)
+        .set(Post2::id, 9)
+        .create(db)
+        .await?;
+    let remark = Remark2::new()
+        .set(Remark2::blog_id, Some(1))
+        .set(Remark2::body, "x")
+        .set(Remark2::post, &post)
+        .create(db)
+        .await?;
     assert_eq!((remark.blog_id, remark.post_id), (Some(4), Some(9)));
     assert_eq!(remark.related(Remark2::post).first(db).await?, Some(post));
     Ok(())

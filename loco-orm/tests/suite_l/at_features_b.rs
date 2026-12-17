@@ -116,11 +116,14 @@ fn doc(color: Option<&str>) -> Json<Settings> {
 
 async fn john(db: &Db) -> Member {
     Member::new()
-        .name("John")
-        .settings(doc(Some("black")))
-        .spouse(Json(Spouse {
-            name: Some("Dallas".into()),
-        }))
+        .set(Member::name, "John")
+        .set(Member::settings, doc(Some("black")))
+        .set(
+            Member::spouse,
+            Json(Spouse {
+                name: Some("Dallas".into()),
+            }),
+        )
         .create(db)
         .await
         .unwrap()
@@ -133,12 +136,15 @@ async fn guide_store_key_changes() {
     for db in databases("at_key_changes").await {
         let john = john(&db).await;
         // `@john.color = "red"`: the column and the key change; the sibling key does not.
-        let change = john.clone().change().settings(doc(Some("red")));
+        let change = john
+            .clone()
+            .change()
+            .set(Member::settings, doc(Some("red")));
         // `into_change` takes the record by value: the same changeset, no clone.
         assert_eq!(
             john.clone()
                 .into_change()
-                .settings(doc(Some("red")))
+                .set(Member::settings, doc(Some("red")))
                 .changed(),
             change.changed()
         );
@@ -159,21 +165,24 @@ async fn guide_store_key_changes() {
         assert_eq!(change.attribute_was_key(Member::HOMEPAGE), Some(None));
 
         // Changing it back: neither the column nor the key is changed.
-        let back = change.settings(doc(Some("black")));
+        let back = change.set(Member::settings, doc(Some("black")));
         assert!(!back.will_save_change_to(Member::settings));
         assert!(!back.will_save_change_to_key(Member::COLOR));
 
         // A whole new document that reads the same color: the column changes, the key does not.
-        let whole = john.clone().change().settings(Json(Settings {
-            color: Some("black".into()),
-            homepage: Some("37signals.com".into()),
-        }));
+        let whole = john.clone().change().set(
+            Member::settings,
+            Json(Settings {
+                color: Some("black".into()),
+                homepage: Some("37signals.com".into()),
+            }),
+        );
         assert!(whole.will_save_change_to(Member::settings));
         assert!(!whole.will_save_change_to_key(Member::COLOR));
         assert!(whole.will_save_change_to_key(Member::HOMEPAGE));
 
         // Nullifying the store.
-        let none = john.change().settings(None::<Json<Settings>>);
+        let none = john.change().set(Member::settings, None::<Json<Settings>>);
         assert_eq!(
             none.attribute_change_key(Member::COLOR),
             Some((Some("black".to_owned()), None))
@@ -187,7 +196,7 @@ async fn a_new_record_has_no_key_changes_until_the_document_is_set() {
     assert!(!new.will_save_change_to_key(Member::COLOR));
     assert_eq!(new.attribute_was_key(Member::COLOR), None);
     assert_eq!(new.attribute_change_key(Member::COLOR), None);
-    let new = new.settings(doc(Some("red")));
+    let new = new.set(Member::settings, doc(Some("red")));
     assert!(new.will_save_change_to_key(Member::COLOR));
     // The column is now set, from NULL: the previous document is the empty one.
     assert_eq!(new.attribute_was_key(Member::COLOR), Some(None));
@@ -207,19 +216,25 @@ async fn guide_store_saved_key_changes() {
         // Write the sibling first, then the key under test.
         let john = john
             .change()
-            .settings(Json(Settings {
-                color: Some("black".into()),
-                homepage: Some("http://www.example.com".into()),
-            }))
+            .set(
+                Member::settings,
+                Json(Settings {
+                    color: Some("black".into()),
+                    homepage: Some("http://www.example.com".into()),
+                }),
+            )
             .update(&db)
             .await
             .unwrap();
         let saved = john
             .change()
-            .settings(Json(Settings {
-                color: Some("red".into()),
-                homepage: Some("http://www.example.com".into()),
-            }))
+            .set(
+                Member::settings,
+                Json(Settings {
+                    color: Some("red".into()),
+                    homepage: Some("http://www.example.com".into()),
+                }),
+            )
             .update_saved(&db)
             .await
             .unwrap();
@@ -251,9 +266,12 @@ async fn guide_store_saved_key_changes() {
         // A prefixed key (`partner_name`) through the same API.
         let saved = john
             .change()
-            .spouse(Json(Spouse {
-                name: Some("Lena".into()),
-            }))
+            .set(
+                Member::spouse,
+                Json(Spouse {
+                    name: Some("Lena".into()),
+                }),
+            )
             .update_saved(&db)
             .await
             .unwrap();
@@ -275,9 +293,9 @@ async fn guide_store_saved_key_changes() {
 async fn guide_model_filter_attributes() {
     for db in databases("at_model_filter").await {
         let login = Login::new()
-            .name("David")
-            .password("secret")
-            .auth_token("abc")
+            .set(Login::name, "David")
+            .set(Login::password, "secret")
+            .set(Login::auth_token, "abc")
             .create(&db)
             .await
             .unwrap();
@@ -404,7 +422,7 @@ async fn key_was_is_none_when_the_store_column_is_unchanged() {
     for db in databases("at_key_was_none").await {
         let john = john(&db).await;
         // Changing another column leaves `settings` alone.
-        let change = john.change().name("Jane");
+        let change = john.change().set(Member::name, "Jane");
         assert_eq!(change.attribute_was_key(Member::COLOR), None);
         let saved = change.update_saved(&db).await.unwrap();
         assert_eq!(saved.key_before_last_save(Member::COLOR), None);
@@ -412,7 +430,7 @@ async fn key_was_is_none_when_the_store_column_is_unchanged() {
         let saved = saved
             .into_record()
             .change()
-            .settings(doc(Some("red")))
+            .set(Member::settings, doc(Some("red")))
             .update_saved(&db)
             .await
             .unwrap();

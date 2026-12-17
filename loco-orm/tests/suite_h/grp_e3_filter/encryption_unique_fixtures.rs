@@ -95,12 +95,12 @@ async fn db() -> Db {
 async fn uniqueness_holds_on_a_deterministic_encrypted_column() {
     let db = db().await;
     Book::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(Book::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap();
     let again = Book::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(Book::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap_err();
@@ -109,7 +109,7 @@ async fn uniqueness_holds_on_a_deterministic_encrypted_column() {
         .is_some_and(|v| v.has_kind(Book::name, &ErrorKind::Taken)));
     // `downcase: true` folds case before encrypting, so DUNE is the same value.
     let upper = Book::new()
-        .name(Some(Encrypted::new("DUNE")))
+        .set(Book::name, Some(Encrypted::new("DUNE")))
         .create(&db)
         .await
         .unwrap_err();
@@ -120,12 +120,12 @@ async fn uniqueness_holds_on_a_deterministic_encrypted_column() {
 async fn a_duplicate_reports_one_error_not_one_per_scheme() {
     let db = db().await;
     Book::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(Book::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap();
     let e = Book::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(Book::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap_err();
@@ -136,7 +136,7 @@ async fn a_duplicate_reports_one_error_not_one_per_scheme() {
 async fn an_attribute_can_opt_out_of_unencrypted_data() {
     let db = db().await;
     PlainBook::new()
-        .name(Some("dune".into()))
+        .set(PlainBook::name, Some("dune".into()))
         .create(&db)
         .await
         .unwrap();
@@ -146,7 +146,7 @@ async fn an_attribute_can_opt_out_of_unencrypted_data() {
     // Writing "dune" through the strict attribute does not collide with the plaintext row
     // (Rails: `assert_nothing_raised`).
     StrictBook::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(StrictBook::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap();
@@ -212,12 +212,12 @@ async fn postgres() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     Book::new()
-        .name(Some(Encrypted::new("dune")))
+        .set(Book::name, Some(Encrypted::new("dune")))
         .create(&db)
         .await
         .unwrap();
     let dup = Book::new()
-        .name(Some(Encrypted::new("DUNE")))
+        .set(Book::name, Some(Encrypted::new("DUNE")))
         .create(&db)
         .await
         .unwrap_err();

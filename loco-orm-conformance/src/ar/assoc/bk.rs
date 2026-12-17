@@ -60,7 +60,7 @@ impl Callbacks for BkDeveloper {
         chain.before_create_with_children(|_, pending| {
             pending.build(
                 BkDeveloper::audit_logs,
-                BkAuditLog::new().message("Computer created"),
+                BkAuditLog::new().set(BkAuditLog::message, "Computer created"),
             );
             Ok(())
         });
@@ -89,7 +89,10 @@ crate::ser_model!(BkStrictLog);
 impl Callbacks for BkFailing {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save_with_children(|_, pending| {
-            pending.build(BkFailing::audit_logs, BkStrictLog::new().message("short"));
+            pending.build(
+                BkFailing::audit_logs,
+                BkStrictLog::new().set(BkStrictLog::message, "short"),
+            );
             Ok(())
         });
     }

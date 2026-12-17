@@ -137,11 +137,14 @@ async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> R
     for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;
     }
-    let owner = NotedPost::new().title("t").create(&db).await?;
+    let owner = NotedPost::new()
+        .set(NotedPost::title, "t")
+        .create(&db)
+        .await?;
     APPLIED.store(0, Ordering::SeqCst);
     NotedPost::new()
-        .id(owner.id)
-        .title("t")
+        .set(NotedPost::id, owner.id)
+        .set(NotedPost::title, "t")
         .related(NotedPost::notes)
         .all(&db)
         .await?;
@@ -174,21 +177,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let first = Post::new().title("first").create(db).await?;
-    let second = Post::new().title("second").create(db).await?;
+    let first = Post::new().set(Post::title, "first").create(db).await?;
+    let second = Post::new().set(Post::title, "second").create(db).await?;
     Comment::new()
-        .post_id(first.id)
-        .body("ok")
+        .set(Comment::post_id, first.id)
+        .set(Comment::body, "ok")
         .create(db)
         .await?;
     Comment::new()
-        .post_id(first.id)
-        .body("no")
+        .set(Comment::post_id, first.id)
+        .set(Comment::body, "no")
         .create(db)
         .await?;
     Comment::new()
-        .post_id(second.id)
-        .body("no")
+        .set(Comment::post_id, second.id)
+        .set(Comment::body, "no")
         .create(db)
         .await?;
 

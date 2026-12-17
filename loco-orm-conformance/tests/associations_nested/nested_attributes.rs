@@ -22,10 +22,14 @@ const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
 
 /// `Pirate.create!(catchphrase: ..)`, `@pirate.create_ship(name: ..)`.
 async fn pirate_with_ship(tx: &Transaction<'_>) -> (Pirate, Ship) {
-    let pirate = Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(tx)
+        .await
+        .unwrap();
     let ship = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().name("Nights Dirty Lightning"), tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), tx)
         .await
         .unwrap();
     (pirate, ship)
@@ -33,8 +37,8 @@ async fn pirate_with_ship(tx: &Transaction<'_>) -> (Pirate, Ship) {
 
 /// `Ship.new(..)`, `@ship.build_pirate(catchphrase: "Aye")`, `@ship.save!`.
 async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
-    let ship = Graph::create(Ship::new().name("Nights Dirty Lightning"))
-        .belongs_to(Ship::pirate, Pirate::new().catchphrase("Aye"))
+    let ship = Graph::create(Ship::new().set(Ship::name, "Nights Dirty Lightning"))
+        .belongs_to(Ship::pirate, Pirate::new().set(Pirate::catchphrase, "Aye"))
         .save(tx)
         .await
         .unwrap();
@@ -44,15 +48,19 @@ async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
 
 /// The two birds of the has_many setup.
 async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
-    let pirate = Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(tx)
+        .await
+        .unwrap();
     let one = pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().name("Posideons Killer"), tx)
+        .create(Bird::new().set(Bird::name, "Posideons Killer"), tx)
         .await
         .unwrap();
     let two = pirate
         .assoc(Pirate::birds)
-        .create(Bird::new().name("Killer bandita Dionne"), tx)
+        .create(Bird::new().set(Bird::name, "Killer bandita Dionne"), tx)
         .await
         .unwrap();
     (pirate, one, two)
@@ -105,7 +113,11 @@ async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     Graph::of(&pirate)
         .nested(
             Pirate::birds_all_blank,
@@ -128,7 +140,11 @@ async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_
 async fn nested_attributes__test_should_not_build_a_new_record_if_reject_all_blank_returns_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     Graph::of(&pirate)
         .nested(
             Pirate::birds_all_blank,
@@ -151,7 +167,11 @@ async fn nested_attributes__test_should_build_a_new_record_if_reject_all_blank_d
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     let params: BirdParams = serde_json::from_str(r#"{"name": "Tweetie", "color": ""}"#).unwrap();
     Graph::of(&pirate)
         .nested(Pirate::birds_all_blank, params)
@@ -186,7 +206,7 @@ async fn nested_attributes__test_reject_if_with_indifferent_keys() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = Ship::query().count(&tx).await.unwrap();
-    let pirate = Graph::create(Pirate::new().catchphrase("Stop wastin' me time"))
+    let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Stop wastin' me time"))
         .nested(Pirate::ship_named, ship(r#"{"name": "Hello Pearl"}"#))
         .save(&tx)
         .await
@@ -200,13 +220,13 @@ async fn nested_attributes__test_reject_if_with_a_proc_which_returns_true_always
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
-        .catchphrase("Stop wastin' me time")
+        .set(Pirate::catchphrase, "Stop wastin' me time")
         .create(&tx)
         .await
         .unwrap();
     let ship_ = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().name("s1"), &tx)
+        .create(Ship::new().set(Ship::name, "s1"), &tx)
         .await
         .unwrap();
     Graph::of(&pirate)
@@ -224,10 +244,14 @@ async fn nested_attributes__test_reject_if_with_a_proc_which_returns_true_always
 async fn nested_attributes__test_reject_if_with_a_proc_which_returns_true_always_for_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().name("John").create(&tx).await.unwrap();
+    let human = Human::new()
+        .set(Human::name, "John")
+        .create(&tx)
+        .await
+        .unwrap();
     let interest = human
         .assoc(Human::interests)
-        .create(Interest::new().topic("photography"), &tx)
+        .create(Interest::new().set(Interest::topic, "photography"), &tx)
         .await
         .unwrap();
     let params: InterestParams = serde_json::from_str(&format!(
@@ -250,10 +274,17 @@ async fn nested_attributes__test_reject_if_with_a_proc_which_returns_true_always
 async fn nested_attributes__test_destroy_works_independent_of_reject_if() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = na::Human::new().name("Jon").create(&tx).await.unwrap();
+    let human = na::Human::new()
+        .set(na::Human::name, "Jon")
+        .create(&tx)
+        .await
+        .unwrap();
     let interest = human
         .assoc(na::Human::interests)
-        .create(na::Interest::new().topic("the ladies"), &tx)
+        .create(
+            na::Interest::new().set(na::Interest::topic, "the ladies"),
+            &tx,
+        )
         .await
         .unwrap();
     let params: na::InterestParams = serde_json::from_str(&format!(
@@ -279,7 +310,7 @@ async fn nested_attributes__test_destroy_works_independent_of_reject_if() {
 async fn nested_attributes__test_reject_if_is_not_short_circuited_if_allow_destroy_is_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Graph::create(Pirate::new().catchphrase("Stop wastin' me time"))
+    let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Stop wastin' me time"))
         .nested(
             Pirate::ship_golden,
             ship(r#"{"name": "White Pearl", "_destroy": "1"}"#),
@@ -319,10 +350,14 @@ async fn nested_attributes__test_reject_if_is_not_short_circuited_if_allow_destr
 async fn nested_attributes__test_has_many_association_updating_a_single_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().name("John").create(&tx).await.unwrap();
+    let human = Human::new()
+        .set(Human::name, "John")
+        .create(&tx)
+        .await
+        .unwrap();
     let interest = human
         .assoc(Human::interests)
-        .create(Interest::new().topic("photography"), &tx)
+        .create(Interest::new().set(Interest::topic, "photography"), &tx)
         .await
         .unwrap();
     // A single record's attributes (with an `id`) instead of a list.
@@ -346,7 +381,7 @@ async fn nested_attributes__test_has_many_association_updating_a_single_record()
 async fn nested_attributes__test_reject_if_with_blank_nested_attributes_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let saved = Graph::create(Pirate::new().catchphrase("Stop wastin' me time"))
+    let saved = Graph::create(Pirate::new().set(Pirate::catchphrase, "Stop wastin' me time"))
         .nested(Pirate::ship_with_id, ship(r#"{"id": ""}"#))
         .save(&tx)
         .await;
@@ -358,10 +393,14 @@ async fn nested_attributes__test_first_and_array_index_zero_methods_return_the_s
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().name("John").create(&tx).await.unwrap();
+    let human = Human::new()
+        .set(Human::name, "John")
+        .create(&tx)
+        .await
+        .unwrap();
     let interest = human
         .assoc(Human::interests)
-        .create(Interest::new().topic("gardening"), &tx)
+        .create(Interest::new().set(Interest::topic, "gardening"), &tx)
         .await
         .unwrap();
     let human = Human::find(human.id, &tx).await.unwrap();
@@ -525,7 +564,7 @@ async fn nested_attributes__test_should_destroy_an_existing_record_if_there_is_a
     for (i, truth) in TRUTHY.iter().enumerate() {
         let made = pirate
             .assoc(Pirate::ship)
-            .create(Ship::new().name("Mister Pablo"), &tx)
+            .create(Ship::new().set(Ship::name, "Mister Pablo"), &tx)
             .await
             .unwrap();
         let params = ship(format!(
@@ -586,7 +625,7 @@ async fn nested_attributes__test_should_work_with_update_as_well() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    Graph::update(pirate.clone().change().catchphrase("Arr"))
+    Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
         .nested(
             Pirate::ship,
             ship(format!(
@@ -664,7 +703,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship)
-        .create(Ship::new().name("Nights Dirty Lightning"), &tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), &tx)
         .await
         .unwrap();
     Graph::of(&pirate)
@@ -683,7 +722,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship)
-        .create(Ship::new().name("Nights Dirty Lightning"), &tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), &tx)
         .await
         .unwrap();
     Graph::of(&pirate)
@@ -893,8 +932,12 @@ async fn nested_attributes__test_should_destroy_an_existing_record_if_there_is_a
     pirate.destroy(&tx).await.unwrap();
     let mut ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     for (i, truth) in TRUTHY.iter().enumerate() {
-        let made = Pirate::new().catchphrase("Arr").create(&tx).await.unwrap();
-        ship_ = Graph::update(ship_.change().pirate_id(made.id))
+        let made = Pirate::new()
+            .set(Pirate::catchphrase, "Arr")
+            .create(&tx)
+            .await
+            .unwrap();
+        ship_ = Graph::update(ship_.change().set(Ship::pirate_id, made.id))
             .save(&tx)
             .await
             .unwrap();
@@ -983,7 +1026,7 @@ async fn nested_attributes__test_should_work_with_update_as_well_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, _) = ship_with_pirate(&tx).await;
-    Graph::update(ship_.clone().change().name("Mister Pablo"))
+    Graph::update(ship_.clone().change().set(Ship::name, "Mister Pablo"))
         .nested(Ship::pirate, pirate_p(r#"{"catchphrase": "Arr"}"#))
         .save(&tx)
         .await
@@ -1133,7 +1176,7 @@ async fn nested_attributes__test_should_destroy_existing_when_update_only_is_tru
 async fn nested_attributes__test_should_save_only_one_association_on_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Graph::create(Pirate::new().catchphrase("Arr"))
+    let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
         .nested(
             Pirate::birds,
             birds(r#"{"foo": {"name": "Grace OMalley"}}"#),
@@ -1262,13 +1305,13 @@ async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_belonging_
     let tx = cx.tx().await;
     let (pirate, _, _) = pirate_with_birds(&tx).await;
     let other = Pirate::new()
-        .catchphrase("Ahoy!")
+        .set(Pirate::catchphrase, "Ahoy!")
         .create(&tx)
         .await
         .unwrap();
     let child = other
         .assoc(Pirate::birds)
-        .create(Bird::new().name("Buccaneers Servant"), &tx)
+        .create(Bird::new().set(Bird::name, "Buccaneers Servant"), &tx)
         .await
         .unwrap();
     let saved = Graph::of(&pirate)
@@ -1324,7 +1367,7 @@ async fn nested_attributes__test_should_work_with_update_as_well_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, one, _) = pirate_with_birds(&tx).await;
-    Graph::update(pirate.clone().change().catchphrase("Arr"))
+    Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
         .nested(
             Pirate::birds,
             birds(format!(
@@ -1361,7 +1404,7 @@ async fn nested_attributes__test_should_be_possible_to_destroy_a_record() {
     for (i, truth) in ["\"1\"", "1", "\"true\"", "true"].iter().enumerate() {
         let record = pirate
             .assoc(Pirate::birds)
-            .create(Bird::new().name("Grace OMalley"), &tx)
+            .create(Bird::new().set(Bird::name, "Grace OMalley"), &tx)
             .await
             .unwrap();
         let json = alternate_plus(
@@ -1455,7 +1498,7 @@ async fn nested_attributes__test_should_destroy_existing_when_update_only_is_tru
     ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship_destroy)
-        .create(Ship::new().name("Nights Dirty Lightning"), &tx)
+        .create(Ship::new().set(Ship::name, "Nights Dirty Lightning"), &tx)
         .await
         .unwrap();
     Graph::of(&pirate)
@@ -1544,7 +1587,7 @@ async fn nested_attributes__test_should_not_create_duplicates_with_create_with()
         .create_with_nested(na::Human::interests, params)
         .find_or_create_by(
             na::Human::name.eq("Monkey D. Luffy"),
-            na::Human::new().name("Monkey D. Luffy"),
+            na::Human::new().set(na::Human::name, "Monkey D. Luffy"),
             &tx,
         )
         .await
@@ -1565,15 +1608,18 @@ async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() 
     // chapter by its composite key, and its one update.
     let (book, sql) = capture(async {
         let book = CrBook::new()
-            .author_id(Id::new(1))
-            .id(2)
-            .shop_id(3)
+            .set(CrBook::author_id, Id::new(1))
+            .set(CrBook::id, 2)
+            .set(CrBook::shop_id, 3)
             .create(&tx)
             .await
             .unwrap();
         book.assoc(CrBook::chapters)
             .create(
-                CrChapter::new().author_id(Id::new(1)).id(3).title("Title"),
+                CrChapter::new()
+                    .set(CrChapter::author_id, Id::new(1))
+                    .set(CrChapter::id, 3)
+                    .set(CrChapter::title, "Title"),
                 &tx,
             )
             .await
@@ -1608,7 +1654,7 @@ async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_
     let interests = na::Interest::query().count(&tx).await.unwrap();
     let params: NestedMany<na::InterestParams> =
         serde_json::from_str(r#"[{"topic": "Cars"}, {"topic": "Sports"}]"#).unwrap();
-    let human = Graph::create(na::Human::new().name("John"))
+    let human = Graph::create(na::Human::new().set(na::Human::name, "John"))
         .nested(na::Human::interests, params)
         .save(&tx)
         .await
@@ -1635,14 +1681,14 @@ async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_
 /// `TestNestedAttributesOnAHasAndBelongsToManyAssociation`).
 async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
     let pirate = hc::Pirate::new()
-        .catchphrase(CATCH)
+        .set(hc::Pirate::catchphrase, CATCH)
         .create(tx)
         .await
         .unwrap();
     for name in ["Posideons Killer", "Killer bandita Dionne"] {
         pirate
             .assoc(hc::Pirate::parrots)
-            .create(hc::Parrot::new().name(name), tx)
+            .create(hc::Parrot::new().set(hc::Parrot::name, name), tx)
             .await
             .unwrap();
     }
@@ -1676,7 +1722,7 @@ async fn nested_attributes__test_limit_with_less_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = hc::Pirate::new()
-        .catchphrase(CATCH)
+        .set(hc::Pirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -1700,7 +1746,7 @@ async fn nested_attributes__test_limit_with_number_exact_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = hc::Pirate::new()
-        .catchphrase(CATCH)
+        .set(hc::Pirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -1724,7 +1770,7 @@ async fn nested_attributes__test_limit_with_exceeding_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = hc::Pirate::new()
-        .catchphrase(CATCH)
+        .set(hc::Pirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -1746,13 +1792,13 @@ async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = hc::Pirate::new()
-        .catchphrase(CATCH)
+        .set(hc::Pirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
     let parrot = pirate
         .assoc(hc::Pirate::parrots_limited)
-        .create(hc::Parrot::new().name("Polly"), &tx)
+        .create(hc::Parrot::new().set(hc::Parrot::name, "Polly"), &tx)
         .await
         .unwrap();
     // One record's attributes (`id`, `name`, and the `color` and `breed` the params do not
@@ -1796,12 +1842,12 @@ async fn nested_attributes__test_index_in_nested_attributes_order_order() {
     let guitar = na::Guitar::new().create(&tx).await.unwrap();
     guitar
         .assoc(na::Guitar::tuning_pegs)
-        .create(na::TuningPeg::new().pitch(1.0), &tx)
+        .create(na::TuningPeg::new().set(na::TuningPeg::pitch, 1.0), &tx)
         .await
         .unwrap();
     let peg2 = guitar
         .assoc(na::Guitar::tuning_pegs)
-        .create(na::TuningPeg::new().pitch(2.0), &tx)
+        .create(na::TuningPeg::new().set(na::TuningPeg::pitch, 2.0), &tx)
         .await
         .unwrap();
     let pegs =
@@ -1854,7 +1900,7 @@ async fn nested_attributes__test_extend_affects_nested_attributes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let super_pirate = SuperPirate::new()
-        .catchphrase(CATCH)
+        .set(SuperPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
@@ -1879,7 +1925,11 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new()
+        .set(Pirate::catchphrase, CATCH)
+        .create(&tx)
+        .await
+        .unwrap();
     Graph::of(&pirate)
         .nested(Pirate::ship, ship(r#"{"name": "Ship 1"}"#))
         .save(&tx)

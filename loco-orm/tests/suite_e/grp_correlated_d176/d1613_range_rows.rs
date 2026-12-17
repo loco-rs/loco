@@ -103,16 +103,19 @@ async fn range_rows() -> Result<()> {
 
     // Every range type round-trips; discrete ranges normalise to [lower, upper).
     let row = Span::new()
-        .name("values")
-        .r4(PgRange::new(Bound::Excluded(1), Bound::Included(5)))
-        .r8(PgRange::from(10..=20))
-        .num(PgRange::new(
-            Bound::Included(dec("0.5")),
-            Bound::Excluded(dec("9.25")),
-        ))
-        .dr(PgRange::from(d(2024, 1, 1)..=d(2024, 1, 31)))
-        .ts(PgRange::from(ndt(1, 0)..ndt(2, 0)))
-        .tz(PgRange::from(at(1, 0)..at(2, 0)))
+        .set(Span::name, "values")
+        .set(
+            Span::r4,
+            PgRange::new(Bound::Excluded(1), Bound::Included(5)),
+        )
+        .set(Span::r8, PgRange::from(10..=20))
+        .set(
+            Span::num,
+            PgRange::new(Bound::Included(dec("0.5")), Bound::Excluded(dec("9.25"))),
+        )
+        .set(Span::dr, PgRange::from(d(2024, 1, 1)..=d(2024, 1, 31)))
+        .set(Span::ts, PgRange::from(ndt(1, 0)..ndt(2, 0)))
+        .set(Span::tz, PgRange::from(at(1, 0)..at(2, 0)))
         .create(&db)
         .await?;
     assert_eq!(row.r4, Some(PgRange::from(2..6)));
@@ -130,11 +133,11 @@ async fn range_rows() -> Result<()> {
 
     // Endless, beginless, unbounded and empty ranges.
     let row = Span::new()
-        .name("open")
-        .r4(PgRange::from(5..))
-        .dr(PgRange::from(..d(2024, 1, 1)))
-        .ts(PgRange::from(..))
-        .tz(PgRange::empty())
+        .set(Span::name, "open")
+        .set(Span::r4, PgRange::from(5..))
+        .set(Span::dr, PgRange::from(..d(2024, 1, 1)))
+        .set(Span::ts, PgRange::from(..))
+        .set(Span::tz, PgRange::empty())
         .create(&db)
         .await?;
     let row = Span::find(row.id, &db).await?;
@@ -152,9 +155,9 @@ async fn range_rows() -> Result<()> {
         .with_timezone(&chrono::Utc);
     assert_eq!(local, at(1, 0));
     let row = Span::new()
-        .name("usec")
-        .tz(PgRange::from(local..at(2, 123_456)))
-        .ts(PgRange::from(ndt(1, 987_654)..ndt(2, 1)))
+        .set(Span::name, "usec")
+        .set(Span::tz, PgRange::from(local..at(2, 123_456)))
+        .set(Span::ts, PgRange::from(ndt(1, 987_654)..ndt(2, 1)))
         .create(&db)
         .await?;
     let row = Span::find(row.id, &db).await?;
@@ -168,9 +171,9 @@ async fn range_rows() -> Result<()> {
     ];
     let tss = vec![PgRange::from(ndt(1, 0)..), PgRange::from(..ndt(0, 0))];
     let row = Span::new()
-        .name("arrays")
-        .tzs(tzs.clone())
-        .tss(tss.clone())
+        .set(Span::name, "arrays")
+        .set(Span::tzs, tzs.clone())
+        .set(Span::tss, tss.clone())
         .create(&db)
         .await?;
     let row = Span::find(row.id, &db).await?;
@@ -200,7 +203,7 @@ async fn range_rows() -> Result<()> {
     Span::query()
         .filter(Span::name.eq("values"))
         .change()
-        .r4(PgRange::from(100..200))
+        .set(Span::r4, PgRange::from(100..200))
         .update_all(&db)
         .await?;
     let row = Span::query()
@@ -228,12 +231,15 @@ async fn range_rows() -> Result<()> {
         Bound::Excluded(Infinitable::Infinity),
     );
     let row = Span::new()
-        .name("infinite")
-        .inf(half.clone())
-        .infd(PgRange::new(
-            Bound::Included(Infinitable::Finite(d(2024, 1, 1))),
-            Bound::Excluded(Infinitable::Infinity),
-        ))
+        .set(Span::name, "infinite")
+        .set(Span::inf, half.clone())
+        .set(
+            Span::infd,
+            PgRange::new(
+                Bound::Included(Infinitable::Finite(d(2024, 1, 1))),
+                Bound::Excluded(Infinitable::Infinity),
+            ),
+        )
         .create(&db)
         .await?;
     let row = Span::find(row.id, &db).await?;
@@ -242,7 +248,11 @@ async fn range_rows() -> Result<()> {
         row.infd.as_ref().and_then(|r| r.upper()),
         Some(&Bound::Excluded(Infinitable::Infinity))
     );
-    let row = Span::new().name("neg").inf(all.clone()).create(&db).await?;
+    let row = Span::new()
+        .set(Span::name, "neg")
+        .set(Span::inf, all.clone())
+        .create(&db)
+        .await?;
     assert_eq!(Span::find(row.id, &db).await?.inf, Some(all));
     let hit = Span::query().filter(Span::inf.eq(half)).all(&db).await?;
     assert_eq!(hit.len(), 1);

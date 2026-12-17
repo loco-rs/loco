@@ -1,10 +1,10 @@
 error[E0277]: the trait bound `&str: loco_orm::expr::IntoExpr` is not satisfied
-  --> tests/ui/w2a_upsert_expr_target_not_expression.rs:10:66
+  --> tests/ui/w2a_upsert_expr_target_not_expression.rs:10:77
    |
-10 |     let _ = Book::upsert(Book::new().isbn("1")).on_conflict_expr("lower(isbn)");
-   |                                                 ---------------- ^^^^^^^^^^^^^ the trait `Column` is not implemented for `&str`
-   |                                                 |
-   |                                                 required by a bound introduced by this call
+10 |     let _ = Book::upsert(Book::new().set(Book::isbn, "1")).on_conflict_expr("lower(isbn)");
+   |                                                            ---------------- ^^^^^^^^^^^^^ the trait `Column` is not implemented for `&str`
+   |                                                            |
+   |                                                            required by a bound introduced by this call
    |
 help: the following other types implement trait `loco_orm::expr::IntoExpr`
   --> src/expr.rs

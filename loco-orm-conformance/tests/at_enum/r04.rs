@@ -171,7 +171,11 @@ async fn enum__test_find_via_where_should_be_type_casted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Book.enabled.create!`: the `enabled` boolean status.
-    let book = EBook::new().boolean_status(true).create(&tx).await.unwrap();
+    let book = EBook::new()
+        .set(EBook::boolean_status, true)
+        .create(&tx)
+        .await
+        .unwrap();
     check("L148", &(book.boolean_status == Some(true)));
     // `where(boolean_status: "true")`: the text is cast to the boolean.
     let enabled = cast::boolean(&true.to_string()).unwrap();

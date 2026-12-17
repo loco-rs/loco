@@ -221,9 +221,9 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
-    Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
-    InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
-    Owner, Shared, Sibling,
+    Attached, Build, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry,
+    Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
+    NewRow, NewValues, OneRow, Owner, Shared, Sibling,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -312,9 +312,7 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
-    pub use crate::col::{
-        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Willable, Yes,
-    };
+    pub use crate::col::{Col, ColOrdered, ColSpec, No, Nth, Ro, Rw, Settable, Spec, Virtual, Yes};
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
@@ -384,9 +382,10 @@ pub mod __private {
     pub use crate::write::delete_target;
     pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
-    pub use crate::write::normalize_binds;
+    pub use crate::write::fields::{put, put_null, DeMap};
     pub use crate::write::touch_parent_cols;
     pub use crate::write::Assignable;
+    pub use crate::write::BuildValue;
     pub use crate::write::StampColumns;
     pub use crate::write::{__validate_entries, NestedMany};
     pub use crate::write::{
@@ -395,15 +394,16 @@ pub mod __private {
         retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_async_ensuring,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
-        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeSet, Changes,
-        Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
-        InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,
-        NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
-        ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
+        Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeRow, ChangeSet,
+        Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf,
+        HasOneOf, InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia,
+        NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf,
+        Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };
+    pub use crate::write::{normalize_binds, put_morph};
     pub use regex::Regex;
     pub use serde;
     pub use std::future::Future;

@@ -55,9 +55,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ("Emma", "classic", 400, None),
         ("Solaris", "scifi", 250, None),
     ] {
-        let mut draft = Book::new().title(title).genre(genre).pages(pages);
+        let mut draft = Book::new()
+            .set(Book::title, title)
+            .set(Book::genre, genre)
+            .set(Book::pages, pages);
         if let Some(subtitle) = subtitle {
-            draft = draft.subtitle(subtitle);
+            draft = draft.set(Book::subtitle, subtitle);
         }
         draft.create(db).await?;
     }
