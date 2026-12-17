@@ -41,3 +41,19 @@ Reading it:
 - c12 is 1.90. Not a client cost: `eager_load` on a has_many under a limit runs two statements the way Rails does, first `SELECT DISTINCT posts.id .. LEFT OUTER JOIN comments ORDER BY posts.id LIMIT 20` (the join scans every comment row), then the joined load of those 20 ids. The raw contender fetches 20 posts and then their comments, with no join in the first step. Dropping the join from the id query when nothing filters on the child would remove most of the gap; not done (query.rs `all` is being edited by another unit).
 
 Comparison is raw sqlx with hand-written SQL; no other ORM is in this table.
+
+## c12 after dropping the unused child join from the id select
+
+The limited `SELECT DISTINCT` id statement no longer carries `LEFT OUTER JOIN comments` when no
+where/order/having reads the child table (kept when one does). Three interleaved passes, c12 alone:
+
+| backend | loco-orm (µs) | raw sqlx (µs) | ratio |
+|---|---|---|---|
+| PostgreSQL | 1367, 1267, 1411 | 1001, 1023, 1102 | 1.3 (was 1.9) |
+| SQLite, pinned | 104, 99, 108 | 178, 186, 183 | 0.57 |
+
+The remaining PostgreSQL gap is the second statement: the joined load returns 60 wide rows
+(posts columns repeated beside each comment) where raw reads 20 posts and 60 comments separately.
+
+b5 on PostgreSQL, 10 interleaved loco/raw pairs (5 runs each): ratios 1.23 0.98 0.99 0.88 1.02
+0.92 1.07 1.10 1.03 1.08, median 1.02. The earlier 1.18 was noise.
