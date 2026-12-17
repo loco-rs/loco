@@ -1,8 +1,8 @@
 error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, author::specials>`, but its trait bounds were not satisfied
   --> tests/ui/sa_through_has_one_source_delete.rs:29:44
    |
-14 | #[model(table = "sa_posts")]
-   | ---------------------------- doesn't satisfy `post::special: loco_orm::write::ThroughSource`
+14 | #[model(table_name = "sa_posts")]
+   | --------------------------------- doesn't satisfy `post::special: loco_orm::write::ThroughSource`
 ...
 29 |     let _ = author.assoc(Author::specials).delete(special, db).await;
    |                                            ^^^^^^ method cannot be called on `ThroughManyOf<'_, author::specials>` due to unsatisfied trait bounds

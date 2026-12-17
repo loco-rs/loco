@@ -1,8 +1,8 @@
-error[E0599]: the method `delete` exists for struct `Readonly<Widget>`, but its trait bounds were not satisfied
+error[E0599]: the method `destroy` exists for struct `Readonly<Widget>`, but its trait bounds were not satisfied
   --> tests/ui/rr_readonly_delete.rs:12:9
    |
-12 |     row.delete(db).await?;
-   |         ^^^^^^ method cannot be called on `Readonly<Widget>` due to unsatisfied trait bounds
+12 |     row.destroy(db).await?;
+   |         ^^^^^^^ method cannot be called on `Readonly<Widget>` due to unsatisfied trait bounds
    |
   ::: src/query/readonly.rs
    |

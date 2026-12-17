@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::user_id, 0, 1>` is `loco_orm::Id<User>` and NOT NULL; it cannot take `Option<_>`
+error[E0277]: column `post::__names::user_id` is `loco_orm::Id<User>` and NOT NULL; it cannot take `Option<_>`
  --> tests/ui/p6_create_key_none.rs:5:33
   |
 5 |     let _ = Post::new().user_id(None);
@@ -6,7 +6,7 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::user_id, 0, 1>` is
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::user_id, 0, 1>, loco_orm::Id<User>>` is not implemented for `Option<_>`
+  = help: the trait `loco_orm::expr::Value<post::__names::user_id, loco_orm::Id<User>>` is not implemented for `Option<_>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`

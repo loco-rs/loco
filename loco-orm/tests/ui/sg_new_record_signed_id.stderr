@@ -1,8 +1,8 @@
 error[E0599]: the method `signed_id` exists for struct `NewUser<(loco_orm::write::Set,)>`, but its trait bounds were not satisfied
   --> tests/ui/sg_new_record_signed_id.rs:12:29
    |
- 5 | #[model(table = "sg_users")]
-   | ---------------------------- method `signed_id` not found for this struct because it doesn't satisfy `NewUser<(loco_orm::write::Set,)>: Keyed` or `NewUser<(loco_orm::write::Set,)>: SignedId`
+ 5 | #[model(table_name = "sg_users")]
+   | --------------------------------- method `signed_id` not found for this struct because it doesn't satisfy `NewUser<(loco_orm::write::Set,)>: Keyed` or `NewUser<(loco_orm::write::Set,)>: SignedId`
 ...
 12 |     User::new().name("ada").signed_id(db)
    |                             ^^^^^^^^^ method cannot be called on `NewUser<(loco_orm::write::Set,)>` due to unsatisfied trait bounds

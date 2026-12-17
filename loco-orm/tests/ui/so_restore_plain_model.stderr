@@ -1,14 +1,33 @@
-error[E0599]: no method named `restore` found for struct `Post` in the current scope
+error[E0599]: the method `restore` exists for struct `Post`, but its trait bounds were not satisfied
  --> tests/ui/so_restore_plain_model.rs:6:18
   |
 6 |     let _ = post.restore(db).await;
-  |                  ^^^^^^^ method not found in `Post`
+  |                  ^^^^^^^ method cannot be called on `Post` due to unsatisfied trait bounds
   |
  ::: tests/ui/support/models.rs
   |
   | pub struct Post {
-  | --------------- method `restore` not found for this struct
+  | --------------- method `restore` not found for this struct because it doesn't satisfy `<Post as ChangeSet>::Rows = OneRow`, `Post: ChangeSetOne` or `Post: ChangeSet`
   |
+  = note: the following trait bounds were not satisfied:
+          `<Post as ChangeSet>::Rows = OneRow`
+          which is required by `Post: ChangeSetOne`
+          `Post: ChangeSet`
+          which is required by `Post: ChangeSetOne`
+          `<&Post as ChangeSet>::Rows = OneRow`
+          which is required by `&Post: ChangeSetOne`
+          `&Post: ChangeSet`
+          which is required by `&Post: ChangeSetOne`
+          `<&mut Post as ChangeSet>::Rows = OneRow`
+          which is required by `&mut Post: ChangeSetOne`
+          `&mut Post: ChangeSet`
+          which is required by `&mut Post: ChangeSetOne`
+note: the trait `ChangeSet` must be implemented
+ --> src/write/changeset.rs
+  |
+  | pub trait ChangeSet: Sized + Send + Sync {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = help: items from traits can only be used if the trait is implemented and in scope
-  = note: the following trait defines an item `restore`, perhaps you need to implement it:
-          candidate #1: `SoftDelete`
+  = note: the following traits define an item `restore`, perhaps you need to implement one of them:
+          candidate #1: `ChangeSetOne`
+          candidate #2: `SoftDelete`
