@@ -16,27 +16,27 @@ impl Change for CreateAuditlog {
         });
         s.create_table("events", |t| {
             t.id();
-            t.big_integer("stream_id");
+            t.bigint("stream_id");
             t.integer("seq");
             t.string("kind").limit(16);
             t.jsonb("payload");
-            t.big_integer("caused_by").null();
+            t.bigint("caused_by").null();
             t.string("actor").limit(32);
             t.timestamp("occurred_at");
             t.unique(&["stream_id", "seq"][..])
                 .name("ux_events_stream_seq");
             t.index("occurred_at");
             t.index("caused_by");
-            t.foreign_key("stream_id", "streams", "id");
-            t.foreign_key("caused_by", "events", "id");
+            t.foreign_key("streams").column("stream_id");
+            t.foreign_key("events").column("caused_by");
         });
         s.create_table("snapshots", |t| {
-            t.big_integer("stream_id");
-            t.big_integer("balance");
+            t.bigint("stream_id");
+            t.bigint("balance");
             t.integer("version");
             t.timestamp("updated_at");
             t.primary_key("stream_id");
-            t.foreign_key("stream_id", "streams", "id");
+            t.foreign_key("streams").column("stream_id");
         });
         // The log is append-only: the database refuses UPDATE and DELETE on events.
         s.on(Dialect::Sqlite, |s| {

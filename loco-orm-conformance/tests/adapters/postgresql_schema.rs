@@ -817,7 +817,7 @@ async fn adapters__postgresql__schema__test_create_foreign_key_same_schema() {
             t.id();
             t.integer("train_id").null();
         });
-        s.add_foreign_key_to("my_schema.wagons", "my_schema.trains");
+        s.add_foreign_key("my_schema.wagons", "my_schema.trains");
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
@@ -849,7 +849,7 @@ async fn adapters__postgresql__schema__test_create_foreign_key_different_schemas
             t.id();
             t.integer("train_id").null();
         });
-        s.add_foreign_key_to("my_other_schema.wagons", "my_schema.trains");
+        s.add_foreign_key("my_other_schema.wagons", "my_schema.trains");
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
@@ -1852,12 +1852,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_all() 
     check_match(
         "L1055",
         &output,
-        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+        r#"add_foreign_key\("test_schema.test_table2", "test_schema.test_table""#,
     );
     check_match(
         "L1056",
         &output,
-        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+        r#"add_foreign_key\("public.authors", "public.author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1882,12 +1882,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_string
     check_match(
         "L1070",
         &output,
-        r#"add_foreign_key\("test_table2", "[^"]*", "test_table""#,
+        r#"add_foreign_key\("test_table2", "test_table""#,
     );
     check_match(
         "L1071",
         &output,
-        r#"add_foreign_key\("authors", "[^"]*", "author_addresses""#,
+        r#"add_foreign_key\("authors", "author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1922,12 +1922,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_schema
     check_match(
         "L1087",
         &output,
-        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+        r#"add_foreign_key\("test_schema.test_table2", "test_schema.test_table""#,
     );
     check_match(
         "L1088",
         &output,
-        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+        r#"add_foreign_key\("public.authors", "public.author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1942,12 +1942,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_cross_schema_foreig
     check_match(
         "L1097",
         &output,
-        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema2.referenced_table""#,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "test_schema2.referenced_table""#,
     );
     check_match(
         "L1098",
         &output,
-        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema.test_schema2.referenced_table""#,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "test_schema.test_schema2.referenced_table""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1976,7 +1976,7 @@ async fn adapters__postgresql__schema__test_dump_foreign_key_targeting_different
     check_match(
         "L642",
         &output,
-        r#"add_foreign_key\("wagons", "[^"]*", "my_schema\.trains""#,
+        r#"add_foreign_key\("wagons", "my_schema\.trains""#,
     );
     m.execute("DROP TABLE IF EXISTS wagons").await.unwrap();
     m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")

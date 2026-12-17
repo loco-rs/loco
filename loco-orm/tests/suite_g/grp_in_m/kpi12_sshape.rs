@@ -4036,7 +4036,7 @@ fn dp_add_score(s: &mut Schema) {
 
 fn dp_widen_qty(s: &mut Schema) {
     s.change_column("kh_dp_parents", "qty", |c| {
-        c.big_integer();
+        c.bigint();
     })
     .from(|c| {
         c.integer();
@@ -4044,7 +4044,7 @@ fn dp_widen_qty(s: &mut Schema) {
 }
 
 fn dp_note_required(s: &mut Schema) {
-    s.change_null("kh_dp_parents", "note", false)
+    s.change_column_null("kh_dp_parents", "note", false)
         .backfill("none".to_string());
 }
 
@@ -4072,7 +4072,7 @@ fn dp_full(sqlite: bool) -> Migrations {
 
 fn dp_widen_score(s: &mut Schema) {
     s.change_column("kh_dp_parents", "score", |c| {
-        c.big_integer().default(5);
+        c.bigint().default(5);
     })
     .from(|c| {
         c.integer().default(5);

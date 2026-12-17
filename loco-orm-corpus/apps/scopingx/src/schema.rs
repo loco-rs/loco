@@ -21,7 +21,7 @@ impl Change for CreateTables {
         });
         s.create_table("tickets", |t| {
             t.id();
-            t.big_integer("owner_id");
+            t.bigint("owner_id");
             t.string("title").limit(20);
             t.boolean("open");
         });

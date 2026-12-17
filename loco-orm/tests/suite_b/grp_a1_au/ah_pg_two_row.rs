@@ -38,7 +38,7 @@ async fn add_and_validate_constraints_are_invertible() {
                     });
                     s.create_table("bars", |t| {
                         t.id();
-                        t.big_integer("foo_id").null();
+                        t.bigint("foo_id").null();
                     });
                 }),
             )
@@ -46,16 +46,16 @@ async fn add_and_validate_constraints_are_invertible() {
                 2,
                 "add_not_valid",
                 F(|s| {
-                    s.add_check_not_valid("settings", "positive_value", "value >= 0");
-                    s.add_foreign_key_to("bars", "foos").validate(false);
+                    s.add_check_constraint_not_valid("settings", "positive_value", "value >= 0");
+                    s.add_foreign_key("bars", "foos").validate(false);
                 }),
             )
             .add(
                 3,
                 "validate",
                 F(|s| {
-                    s.validate_check("settings", "positive_value");
-                    s.validate_foreign_key_to("bars", "foos");
+                    s.validate_check_constraint("settings", "positive_value");
+                    s.validate_foreign_key("bars", "foos");
                 }),
             ),
     );

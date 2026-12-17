@@ -71,7 +71,7 @@ fn singular(word: &str) -> String {
     }
 }
 
-/// The name given to `add_check`: the recorded one is `ck_<table>_<name>`.
+/// The name given to `add_check_constraint`: the recorded one is `ck_<table>_<name>`.
 fn check_name<'a>(table: &str, name: &'a str) -> &'a str {
     name.strip_prefix(&format!("ck_{table}_")).unwrap_or(name)
 }

@@ -502,7 +502,7 @@ pub(crate) fn parse_validate(
         let rule = match (name.as_str(), &meta) {
             ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
             ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
-            ("uniqueness" | "unique", Meta::Path(_) | Meta::List(_)) => {
+            ("uniqueness", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);

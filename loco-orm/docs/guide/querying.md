@@ -1032,6 +1032,49 @@ Condition scopes compose with `&` and `|` (Rails `merge` and `or`), take argumen
 like any function, and work inside relation conditions:
 `Author::books.any(Book::in_print())`.
 
+To chain query scopes the Rails way (`Book.available.newest.limit(5)`), mark them
+`#[scope]` inside a `#[scopes]` block. Each becomes a static that starts from
+`Book::query()` and a method of the generated `BookScopes` trait on the query, so they
+chain in any order and mix with the builder:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model]
+# pub struct Book {
+#     pub id: Id<Book>,
+#     #[column(default)]
+#     pub out_of_print: bool,
+#     pub year_published: i32,
+#     pub created_at: Timestamp,
+# }
+#[scopes]
+impl Book {
+    #[scope]
+    pub fn available(q: Query<Book>) -> Query<Book> {
+        q.filter(Book::out_of_print.eq(false))
+    }
+    #[scope]
+    pub fn newest(q: Query<Book>) -> Query<Book> {
+        q.order(Book::created_at.desc())
+    }
+    #[scope]
+    pub fn published_before(q: Query<Book>, year: i32) -> Query<Book> {
+        q.filter(Book::year_published.lt(year))
+    }
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::available().newest().limit(5).all(db).await?;
+let old = Book::query().published_before(1975).available().count(db).await?;
+# let _ = (books, old);
+# Ok(()) }
+```
+
+The scope's name is still an associated item, so it cannot share a column's name. Code in
+another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
+Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
+
 `default_scope` and `unscoped`: see §48.
 
 ## 16. Dynamic finders

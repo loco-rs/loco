@@ -21,30 +21,30 @@ impl Change for CreateArchive {
         });
         s.create_table("documents", |t| {
             t.id();
-            t.big_integer("collection_id");
-            t.big_integer("author_id").null();
+            t.bigint("collection_id");
+            t.bigint("author_id").null();
             t.string("title").limit(30);
             t.integer("year");
             t.boolean("published").default(false);
             t.index(&["collection_id"][..]);
             t.index(&["author_id"][..]);
-            t.foreign_key("collection_id", "collections", "id");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("collections").column("collection_id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("reviews", |t| {
             t.id();
-            t.big_integer("document_id");
+            t.bigint("document_id");
             t.integer("score");
             t.boolean("flagged").default(false);
             t.index(&["document_id"][..]);
-            t.foreign_key("document_id", "documents", "id");
+            t.foreign_key("documents").column("document_id");
         });
         s.create_table("labels", |t| {
             t.id();
-            t.big_integer("document_id");
+            t.bigint("document_id");
             t.string("name").limit(20);
             t.index(&["document_id"][..]);
-            t.foreign_key("document_id", "documents", "id");
+            t.foreign_key("documents").column("document_id");
         });
     }
 }

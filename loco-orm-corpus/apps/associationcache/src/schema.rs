@@ -14,9 +14,9 @@ impl Change for CreateAssociationcache {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(16);
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
     }
 }

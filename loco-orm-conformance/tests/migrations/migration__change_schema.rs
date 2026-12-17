@@ -95,7 +95,7 @@ async fn migration__change_schema__test_change_column_null() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
-        s.change_null("testings", "foo", false);
+        s.change_column_null("testings", "foo", false);
     })
     .await
     .unwrap_or_else(|e| panic!("migrate(:up): {e}"));
@@ -134,7 +134,7 @@ async fn migration__change_schema__test_add_column_with_primary_key_attribute() 
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.add_column("testings", "id", |c| {
-            c.big_integer().primary_key();
+            c.bigint().primary_key();
         });
     })
     .await
@@ -206,7 +206,7 @@ async fn migration__change_schema__test_create_table_with_force_cascade_drops_de
             t.id();
             t.references("train_id", "trains").null().foreign_key(false);
         });
-        s.add_foreign_key_to("wagons", "trains");
+        s.add_foreign_key("wagons", "trains");
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
@@ -239,7 +239,7 @@ async fn migration__change_schema__test_create_table_with_bigint() {
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
-            t.big_integer("eight_int").null();
+            t.bigint("eight_int").null();
         });
     })
     .await
@@ -273,7 +273,7 @@ async fn migration__change_schema__test_create_table_with_limits() {
             t.integer("default_int").null();
             t.small_integer("one_int").null();
             t.integer("four_int").null();
-            t.big_integer("eight_int").null();
+            t.bigint("eight_int").null();
         });
     })
     .await
@@ -495,7 +495,7 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
         .unwrap_or_else(|e| panic!("insert: {e}"));
 
     // Change the default and keep NOT NULL.
-    m.apply(|s| s.change_default("testings", "wealth", 99, 100))
+    m.apply(|s| s.change_column_default("testings", "wealth", 99, 100))
         .await
         .unwrap_or_else(|e| panic!("change_default: {e}"));
     let wealth = m.catalog().column("testings", "wealth").await;
@@ -540,7 +540,8 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     m.apply(|s| {
-        s.change_null("testings", "money", false).backfill(2000);
+        s.change_column_null("testings", "money", false)
+            .backfill(2000);
     })
     .await
     .unwrap_or_else(|e| panic!("change_null: {e}"));
@@ -577,7 +578,7 @@ async fn migration__change_schema__test_create_table_raises_when_redefining_cust
     let r = m
         .apply(|s| {
             s.create_table("testings", |t| {
-                t.big_integer("testing_id").primary_key();
+                t.bigint("testing_id").primary_key();
                 t.string("testing_id");
             });
         })

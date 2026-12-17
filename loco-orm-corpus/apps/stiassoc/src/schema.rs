@@ -18,20 +18,20 @@ impl Change for CreateStiassoc {
             t.id();
             t.string("kind").limit(16).null();
             t.string("name").limit(32);
-            t.big_integer("keeper_id").null();
-            t.foreign_key("keeper_id", "keepers", "id");
+            t.bigint("keeper_id").null();
+            t.foreign_key("keepers").column("keeper_id");
         });
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(32);
             t.string("owner_type").limit(32);
-            t.big_integer("owner_id");
+            t.bigint("owner_id");
         });
         s.create_table("bones", |t| {
             t.id();
-            t.big_integer("dog_id");
+            t.bigint("dog_id");
             t.string("label").limit(32);
-            t.foreign_key("dog_id", "animals", "id");
+            t.foreign_key("animals").column("dog_id");
         });
     }
 }

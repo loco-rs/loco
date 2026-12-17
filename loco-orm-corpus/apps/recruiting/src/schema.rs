@@ -39,14 +39,14 @@ impl Change for CreateRecruiting {
         });
         s.create_table("applications", |t| {
             t.id();
-            t.big_integer("candidate_id");
-            t.big_integer("job_id");
+            t.bigint("candidate_id");
+            t.bigint("job_id");
             t.string("status").limit(12);
             t.integer("rating").null();
             t.timestamp("applied_at");
             t.index(&["job_id"][..]);
-            t.foreign_key("candidate_id", "candidates", "id");
-            t.foreign_key("job_id", "jobs", "id");
+            t.foreign_key("candidates").column("candidate_id");
+            t.foreign_key("jobs").column("job_id");
         });
         s.create_table("skills", |t| {
             t.id();
@@ -58,10 +58,10 @@ impl Change for CreateRecruiting {
         });
         s.create_table("interviews", |t| {
             t.id();
-            t.big_integer("application_id");
+            t.bigint("application_id");
             t.integer("round");
             t.integer("points");
-            t.foreign_key("application_id", "applications", "id");
+            t.foreign_key("applications").column("application_id");
         });
     }
 }

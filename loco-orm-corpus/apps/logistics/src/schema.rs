@@ -22,20 +22,20 @@ impl Change for CreateLogistics {
         });
         s.create_table("legs", |t| {
             t.id();
-            t.big_integer("from_id");
-            t.big_integer("to_id");
+            t.bigint("from_id");
+            t.bigint("to_id");
             t.string("mode").limit(10);
             t.integer("hours");
             t.integer("km");
             t.index(&["from_id"][..]);
-            t.foreign_key("from_id", "locations", "id");
-            t.foreign_key("to_id", "locations", "id");
+            t.foreign_key("locations").column("from_id");
+            t.foreign_key("locations").column("to_id");
         });
         s.create_table("shipments", |t| {
             t.id();
             t.string("tracking").limit(12);
-            t.big_integer("origin_id");
-            t.big_integer("destination_id");
+            t.bigint("origin_id");
+            t.bigint("destination_id");
             t.enum_text(
                 "status",
                 [
@@ -52,8 +52,8 @@ impl Change for CreateLogistics {
             t.timestamp("created_at");
             t.timestamp("updated_at");
             t.unique("tracking");
-            t.foreign_key("origin_id", "locations", "id");
-            t.foreign_key("destination_id", "locations", "id");
+            t.foreign_key("locations").column("origin_id");
+            t.foreign_key("locations").column("destination_id");
         });
         s.create_table("events", |t| {
             t.id();

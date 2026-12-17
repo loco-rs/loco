@@ -24,8 +24,8 @@ async fn setup() -> Mig {
         s.create_table("astronauts", |t| {
             t.id();
             t.string("name").null();
-            t.big_integer("rocket_id").null().index();
-            t.big_integer("favorite_rocket_id").null().index();
+            t.bigint("rocket_id").null().index();
+            t.bigint("favorite_rocket_id").null().index();
         });
     })
     .await
@@ -85,13 +85,15 @@ async fn fk_test_setup() -> Mig {
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("fk_test_has_pk", |t| {
-            t.big_integer("pk_id");
+            t.bigint("pk_id");
             t.primary_key("pk_id");
         });
         s.create_table("fk_test_has_fk", |t| {
             t.id();
-            t.big_integer("fk_id");
-            t.foreign_key("fk_id", "fk_test_has_pk", "pk_id")
+            t.bigint("fk_id");
+            t.foreign_key("fk_test_has_pk")
+                .column("fk_id")
+                .primary_key("pk_id")
                 .name("fk_name");
         });
     })
@@ -133,7 +135,7 @@ async fn migration__foreign_key__test_foreign_keys_2() {
 async fn migration__foreign_key__test_change_column_of_parent_table() {
     let mut m = setup_change().await;
     m.apply(|s| {
-        s.change_null("rockets", "name", false);
+        s.change_column_null("rockets", "name", false);
     })
     .await
     .unwrap_or_else(|e| panic!("change_null: {e}"));
@@ -187,7 +189,8 @@ async fn migration__foreign_key__test_remove_reference_column_of_child_table() {
 async fn migration__foreign_key__test_remove_foreign_key_by_column() {
     let mut m = setup_change().await;
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -198,7 +201,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column() {
 async fn migration__foreign_key__test_add_foreign_key_inferes_column() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -217,7 +220,8 @@ async fn migration__foreign_key__test_add_foreign_key_inferes_column() {
 async fn migration__foreign_key__test_add_foreign_key_with_column() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -236,21 +240,24 @@ async fn migration__foreign_key__test_remove_foreign_key_with_multiple_keys_betw
     let mut m = setup().await;
     m.apply(|s| {
         s.add_column("astronauts", "backup_rocket_id", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
-        s.add_foreign_key("astronauts", "backup_rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("backup_rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     // `remove_foreign_key :astronauts, :rockets` finds the key by its default
     // column, `rocket_id`.
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -258,7 +265,8 @@ async fn migration__foreign_key__test_remove_foreign_key_with_multiple_keys_betw
     check("L272", &fks.len());
     check("L273", &fks.first().map(|f| f.2.clone()));
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "backup_rocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("backup_rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -270,14 +278,16 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_standard_primary_
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("space_shuttles", |t| {
-            t.big_integer("pk");
+            t.bigint("pk");
             t.primary_key("pk");
         });
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "space_shuttles", "pk")
+        s.add_foreign_key("astronauts", "space_shuttles")
+            .column("rocket_id")
+            .primary_key("pk")
             .name("custom_pk");
     })
     .await
@@ -293,7 +303,9 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_standard_primary_
 /// `add_foreign_key :astronauts, :rockets, column: "rocket_id", <action>`.
 async fn add_with_action(m: &mut Mig, on_delete: Option<OnDelete>, on_update: Option<OnDelete>) {
     m.apply(move |s| {
-        let fk = s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        let fk = s
+            .add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
         if let Some(a) = on_delete {
             fk.on_delete(a);
         }
@@ -369,7 +381,8 @@ async fn migration__foreign_key__test_remove_constraint() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk");
     })
     .await
@@ -379,7 +392,8 @@ async fn migration__foreign_key__test_remove_constraint() {
         &catx::foreign_keys(&mut m, "astronauts").await.len(),
     );
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk");
     })
     .await
@@ -391,13 +405,15 @@ async fn migration__foreign_key__test_remove_constraint() {
 async fn migration__foreign_key__test_remove_foreign_key_by_column_2() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L436", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -408,13 +424,15 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_2() {
 async fn migration__foreign_key__test_remove_foreign_key_by_symbol_column() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L444", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -428,14 +446,16 @@ async fn migration__foreign_key__test_remove_foreign_key_by_name() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L454", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk");
     })
     .await
@@ -447,7 +467,8 @@ async fn migration__foreign_key__test_remove_foreign_key_by_name() {
 async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_the_same_table() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -460,7 +481,8 @@ async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_th
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
     check("L479", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "myrocket_id", "rockets", "id");
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("myrocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -471,14 +493,16 @@ async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_th
 async fn migration__foreign_key__test_remove_foreign_key_with_restrict_action() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .on_delete(OnDelete::Restrict);
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L489", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.remove_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .on_delete(OnDelete::Restrict);
     })
     .await
@@ -501,7 +525,8 @@ async fn migration__foreign_key__test_not_deferrable_foreign_key() {
 async fn migration__foreign_key__test_deferrable_initially_deferred_foreign_key() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .deferrable();
     })
     .await
@@ -521,11 +546,12 @@ async fn migration__foreign_key__test_add_foreign_key_is_reversible() {
         });
         s.create_table("houses", |t| {
             t.id();
-            t.big_integer("city_id").null().index();
+            t.bigint("city_id").null().index();
         });
-        s.add_foreign_key("houses", "city_id", "cities", "id");
-        s.remove_foreign_key("houses", "city_id", "cities", "id");
-        s.add_foreign_key("houses", "city_id", "cities", "id")
+        s.add_foreign_key("houses", "cities").column("city_id");
+        s.remove_foreign_key("houses", "cities").column("city_id");
+        s.add_foreign_key("houses", "cities")
+            .column("city_id")
             .on_delete(OnDelete::Cascade);
     })
     .await
@@ -540,7 +566,8 @@ async fn migration__foreign_key__test_add_foreign_key_is_reversible() {
 async fn migration__foreign_key__test_add_foreign_key_preserves_existing_column_types() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -558,7 +585,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_existent_from_tab
     let mut m = setup().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key("missions", "rocket_id", "rockets", "id");
+            s.add_foreign_key("missions", "rockets").column("rocket_id");
         })
         .await;
     check_err("L355", &r);
@@ -570,7 +597,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_existent_to_table
     let mut m = setup().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key("missions", "rocket_id", "rockets", "id");
+            s.add_foreign_key("missions", "rockets").column("rocket_id");
         })
         .await;
     check_err("L362", &r);
@@ -583,7 +610,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_tab
     // table and key too.
     m.apply(|s| {
         s.change_table("astronauts", |t| {
-            t.remove_foreign_key("rocket_id", "rockets", "id");
+            t.remove_foreign_key("rockets").column("rocket_id");
         });
     })
     .await
@@ -595,13 +622,13 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_tab
 async fn migration__foreign_key__test_remove_foreign_key_inferes_column() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L428", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets");
+        s.remove_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -613,7 +640,7 @@ async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_ra
     let mut m = setup().await;
     let r = m
         .apply(|s| {
-            s.remove_foreign_key_to("astronauts", "rockets");
+            s.remove_foreign_key("astronauts", "rockets");
         })
         .await;
     // L472 compares Rails' message text.
@@ -624,7 +651,8 @@ async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_ra
 /// then `[foreign_keys.size, foreign_keys.first.deferrable]`.
 async fn deferrable_immediate(m: &mut Mig) -> (usize, Option<Sym>) {
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .deferrable_immediate();
     })
     .await
@@ -657,20 +685,20 @@ async fn migration__foreign_key__test_deferrable_initially_immediate_foreign_key
 async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L843", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets");
+        s.remove_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
     check("L846", &triples(&mut m, "astronauts").await);
     let r = m
         .apply(|s| {
-            s.remove_foreign_key_to("astronauts", "rockets");
+            s.remove_foreign_key("astronauts", "rockets");
         })
         .await;
     // L852 compares Rails' message text.
@@ -681,14 +709,14 @@ async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set(
 async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_not_set() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L869", &triples(&mut m, "astronauts").await.len());
     let r = m
         .apply(|s| {
-            s.add_foreign_key_to("astronauts", "rockets");
+            s.add_foreign_key("astronauts", "rockets");
         })
         .await;
     // `if current_adapter?(:SQLite3Adapter)`: nothing raised (L872 records the
@@ -727,7 +755,7 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_without_o
     let mut m = setup_composite().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key_to("astronauts", "rockets");
+            s.add_foreign_key("astronauts", "rockets");
         })
         .await;
     // L942 / L944 match the database's message text.
@@ -738,7 +766,7 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_without_o
 async fn migration__foreign_key__test_add_composite_foreign_key_infers_column() {
     let mut m = setup_composite().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
+        s.add_foreign_key("astronauts", "rockets")
             .primary_key(["tenant_id", "id"]);
     })
     .await
@@ -754,7 +782,7 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column
     let mut m = setup_composite().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key_to("astronauts", "rockets")
+            s.add_foreign_key("astronauts", "rockets")
                 .column("rocket_id")
                 .primary_key(["tenant_id", "id"]);
         })
@@ -766,7 +794,7 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column
 async fn migration__foreign_key__test_remove_foreign_key() {
     let mut m = setup_composite().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
+        s.add_foreign_key("astronauts", "rockets")
             .primary_key(["tenant_id", "id"]);
     })
     .await
@@ -776,7 +804,7 @@ async fn migration__foreign_key__test_remove_foreign_key() {
         &catx::foreign_key_columns(&mut m, "astronauts").await.len(),
     );
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets");
+        s.remove_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -796,7 +824,7 @@ async fn dump_astronauts(m: &Mig) -> String {
         .render()
 }
 
-const AFK: &str = r#"s\.add_foreign_key\("astronauts", "rocket_id", "rockets", "id"\)"#;
+const AFK: &str = r#"s\.add_foreign_key\("astronauts", "rockets"\)\.column\("rocket_id"\)"#;
 
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_validate_false() {
@@ -805,7 +833,8 @@ async fn migration__foreign_key__test_schema_dumping_with_validate_false() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .validate(false);
     })
     .await
@@ -821,7 +850,8 @@ async fn migration__foreign_key__test_schema_dumping_with_validate_true() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .validate(true);
     })
     .await
@@ -844,7 +874,8 @@ async fn dump_with_fk(
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .deferrable_immediate();
     })
     .await;
@@ -855,7 +886,8 @@ async fn migration__foreign_key__test_schema_dumping_with_defferable() {
 async fn migration__foreign_key__test_schema_dumping_with_disabled_defferable() {
     // `deferrable: false` is the default: nothing is added to the key.
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await;
     check_match("L634", &out, &format!(r"{AFK};$"));
@@ -864,7 +896,8 @@ async fn migration__foreign_key__test_schema_dumping_with_disabled_defferable() 
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_deferred() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .deferrable();
     })
     .await;
@@ -874,7 +907,8 @@ async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_d
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_immediate() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .deferrable_immediate();
     })
     .await;
@@ -885,16 +919,17 @@ async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_i
 async fn migration__foreign_key__test_schema_dumping_with_special_chars_deferrable() {
     let (_m, out) = dump_with_fk(|s| {
         s.add_column("astronauts", "røcket_id", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
-        s.add_foreign_key("astronauts", "røcket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("røcket_id")
             .deferrable();
     })
     .await;
     check_match(
         "L658",
         &out,
-        r#"s\.add_foreign_key\("astronauts", "røcket_id", "rockets", "id"\)\.deferrable\(\);$"#,
+        r#"s\.add_foreign_key\("astronauts", "rockets"\)\.column\("røcket_id"\)\.deferrable\(\);$"#,
     );
 }
 
@@ -903,7 +938,7 @@ async fn migration__foreign_key__test_schema_dumping() {
     // L706 (`add_foreign_key :astronauts, :rockets`) and the composite key at L1002 share
     // this name; the oracle serves the one on this line.
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await;
     check_match("L706", &out, &format!(r"{AFK};$"));
@@ -918,7 +953,7 @@ async fn migration__foreign_key__test_schema_dumping_with_options() {
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
-    let plain = r#"s\.add_foreign_key\("fk_test_has_fk", "fk_id", "fk_test_has_pk", "pk_id"\)"#;
+    let plain = r#"s\.add_foreign_key\("fk_test_has_fk", "fk_test_has_pk"\)\.column\("fk_id"\)\.primary_key\("pk_id"\)"#;
     if cx.dialect() == Dialect::Sqlite {
         // SQLite reports no constraint names to Rails; loco-orm reads the one the
         // `CREATE TABLE` text gives, so the name is optional here.
@@ -936,7 +971,8 @@ async fn migration__foreign_key__test_schema_dumping_with_options() {
 async fn migration__foreign_key__test_schema_dumping_with_custom_fk_ignore_pattern() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("ignored_fk_astronauts_rockets");
     })
     .await
@@ -957,7 +993,8 @@ async fn migration__foreign_key__test_schema_dumping_with_custom_fk_ignore_patte
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_on_delete_and_on_update_options() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .on_delete(OnDelete::SetNull)
             .on_update(OnDelete::Cascade);
     })
@@ -979,11 +1016,12 @@ async fn migration__foreign_key__test_foreign_key_constraint_is_not_cached_incor
         });
         s.create_table("houses", |t| {
             t.id();
-            t.big_integer("city_id").null().index();
+            t.bigint("city_id").null().index();
         });
-        s.add_foreign_key("houses", "city_id", "cities", "id");
-        s.remove_foreign_key_to("houses", "cities");
-        s.add_foreign_key("houses", "city_id", "cities", "id")
+        s.add_foreign_key("houses", "cities").column("city_id");
+        s.remove_foreign_key("houses", "cities");
+        s.add_foreign_key("houses", "cities")
+            .column("city_id")
             .on_delete(OnDelete::Cascade);
     })
     .await
@@ -997,7 +1035,7 @@ async fn migration__foreign_key__test_foreign_key_constraint_is_not_cached_incor
     check_match(
         "L771",
         &out,
-        r#"s\.add_foreign_key\("houses", "city_id", "cities", "id"\)\.on_delete\(OnDelete::Cascade\);$"#,
+        r#"s\.add_foreign_key\("houses", "cities"\)\.column\("city_id"\)\.on_delete\(OnDelete::Cascade\);$"#,
     );
 }
 
@@ -1005,7 +1043,7 @@ async fn migration__foreign_key__test_foreign_key_constraint_is_not_cached_incor
 async fn migration__foreign_key__test_schema_dumping_2() {
     let mut m = setup_composite().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
+        s.add_foreign_key("astronauts", "rockets")
             .primary_key(["tenant_id", "id"]);
     })
     .await
@@ -1014,7 +1052,7 @@ async fn migration__foreign_key__test_schema_dumping_2() {
     check_match(
         "L1002",
         &out,
-        r#"s\.add_foreign_key\("astronauts", \["rocket_tenant_id", "rocket_id"\], "rockets", \["tenant_id", "id"\]\);$"#,
+        r#"s\.add_foreign_key\("astronauts", "rockets"\)\.column\(\["rocket_tenant_id", "rocket_id"\]\)\.primary_key\(\["tenant_id", "id"\]\);$"#,
     );
 }
 
@@ -1070,7 +1108,7 @@ async fn migration__foreign_key__test_foreign_key_to_table_in_quoted_schema() {
 async fn migration__foreign_key__test_foreign_key_exists() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -1097,9 +1135,9 @@ async fn migration__foreign_key__test_foreign_key_exists_referencing_table_havin
             t.id();
         });
         s.add_column("rockets", "user_id", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
-        s.add_foreign_key_to("rockets", "user");
+        s.add_foreign_key("rockets", "user");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -1114,7 +1152,8 @@ async fn migration__foreign_key__test_foreign_key_exists_referencing_table_havin
 async fn migration__foreign_key__test_foreign_key_exists_by_column() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -1139,7 +1178,8 @@ async fn migration__foreign_key__test_foreign_key_exists_by_name() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk");
     })
     .await
@@ -1163,7 +1203,8 @@ async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
     let mut m = setup().await;
     m.apply(|s| {
         s.change_table("astronauts", |t| {
-            t.foreign_key("rocket_id", "rockets", "id")
+            t.foreign_key("rockets")
+                .column("rocket_id")
                 .name("fancy_named_fk");
         });
     })
@@ -1202,7 +1243,7 @@ async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
 async fn migration__foreign_key__test_foreign_key_exists_2() {
     let mut m = setup_composite().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
+        s.add_foreign_key("astronauts", "rockets")
             .primary_key(["tenant_id", "id"]);
     })
     .await
@@ -1225,7 +1266,7 @@ async fn migration__foreign_key__test_foreign_key_exists_2() {
 async fn migration__foreign_key__test_foreign_key_exists_by_options() {
     let mut m = setup_composite().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
+        s.add_foreign_key("astronauts", "rockets")
             .primary_key(["tenant_id", "id"]);
     })
     .await
@@ -1274,13 +1315,13 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_to_alre
 ) {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "favorite_rocket_id", "rockets", "id");
+        s.add_foreign_key("astronauts", "rockets")
+            .column("favorite_rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
-            .if_not_exists();
+        s.add_foreign_key("astronauts", "rockets").if_not_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key if_not_exists: {e}"));
@@ -1297,7 +1338,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_conside
     let mut m = setup().await;
     m.apply(|s| {
         s.add_column("rockets", "id_for_type_change", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
         // Is needed to be able to reference by foreign key.
         s.add_index("rockets", "id_for_type_change").unique();
@@ -1305,13 +1346,15 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_conside
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     // Rails infers the column `rocket_id` for a single `primary_key:` too.
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id_for_type_change")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
+            .primary_key("id_for_type_change")
             .name("custom_pk")
             .if_not_exists();
     })
@@ -1330,19 +1373,19 @@ async fn migration__foreign_key__test_remove_foreign_key_if_exists_and_custom_co
     let mut m = setup().await;
     m.apply(|s| {
         s.add_column("astronauts", "myrocket_id", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L462", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets")
+        s.remove_foreign_key("astronauts", "rockets")
             .column("myrocket_id")
             .if_exists();
     })
@@ -1355,19 +1398,19 @@ async fn migration__foreign_key__test_remove_foreign_key_if_exists_and_custom_co
 async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_set() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L857", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets").if_exists();
+        s.remove_foreign_key("astronauts", "rockets").if_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key if_exists: {e}"));
     check("L860", &triples(&mut m, "astronauts").await);
     m.apply(|s| {
-        s.remove_foreign_key_to("astronauts", "rockets").if_exists();
+        s.remove_foreign_key("astronauts", "rockets").if_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key if_exists again: {e}"));
@@ -1379,14 +1422,13 @@ async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_set() {
 async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_set() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L897", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
-            .if_not_exists();
+        s.add_foreign_key("astronauts", "rockets").if_not_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key if_not_exists: {e}"));
@@ -1420,7 +1462,8 @@ async fn migration__foreign_key__test_add_invalid_foreign_key() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .validate(false);
     })
     .await
@@ -1439,8 +1482,7 @@ async fn migration__foreign_key__test_validate_foreign_key_infers_column() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key_to("astronauts", "rockets")
-            .validate(false);
+        s.add_foreign_key("astronauts", "rockets").validate(false);
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -1448,7 +1490,7 @@ async fn migration__foreign_key__test_validate_foreign_key_infers_column() {
     check("L507", &fk.as_ref().map(|f| !f.validated));
     check("L507/1:refute", &fk.map(|f| f.validated));
     m.apply(|s| {
-        s.validate_foreign_key_to("astronauts", "rockets");
+        s.validate_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("validate_foreign_key: {e}"));
@@ -1468,7 +1510,8 @@ async fn validate_by(
     let mut m = setup().await;
     m.apply(move |s| {
         let fk = s
-            .add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .validate(false);
         if let Some(name) = name {
             fk.name(name);
@@ -1495,7 +1538,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key_to("astronauts", "rockets")
+            s.validate_foreign_key("astronauts", "rockets")
                 .column("rocket_id");
         },
         ["L515", "L518"],
@@ -1512,7 +1555,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_symbol_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key_to("astronauts", "rockets")
+            s.validate_foreign_key("astronauts", "rockets")
                 .column("rocket_id");
         },
         ["L523", "L526"],
@@ -1542,7 +1585,7 @@ async fn migration__foreign_key__test_validate_foreign_non_existing_foreign_key_
     // L538 also matches Rails' message text, which is not loco-orm's.
     let r = m
         .apply(|s| {
-            s.validate_foreign_key_to("astronauts", "rockets");
+            s.validate_foreign_key("astronauts", "rockets");
         })
         .await;
     check_err("L538", &r);
@@ -1555,7 +1598,8 @@ async fn migration__foreign_key__test_validate_constraint_by_name() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .name("fancy_named_fk")
             .validate(false);
     })
@@ -1577,7 +1621,8 @@ async fn migration__foreign_key__test_add_invalid_foreign_key_2() {
     // SQLite has no `NOT VALID`: `validate: false` is ignored and the key is validated.
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+        s.add_foreign_key("astronauts", "rockets")
+            .column("rocket_id")
             .validate(false);
     })
     .await
@@ -1603,7 +1648,7 @@ fn schools_and_classes() -> Step {
             t.id();
             t.references("school_id", "schools").foreign_key(false);
         });
-        s.add_foreign_key_to("classes", "schools");
+        s.add_foreign_key("classes", "schools");
     })
 }
 
@@ -1667,7 +1712,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_prefix() {
             2,
             "remove",
             Step::new(|s| {
-                s.remove_foreign_key_to("classes", "schools");
+                s.remove_foreign_key("classes", "schools");
             }),
         );
     Migrator::new(m.db(), remove)
@@ -1699,7 +1744,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_suffix() {
             2,
             "remove",
             Step::new(|s| {
-                s.remove_foreign_key_to("classes", "schools");
+                s.remove_foreign_key("classes", "schools");
             }),
         );
     Migrator::new(m.db(), remove)
@@ -1745,7 +1790,7 @@ async fn migration__foreign_key__test_does_not_create_foreign_keys_when_bypassed
                     t.string("name").null();
                     t.references("rocket_id", "rockets");
                 });
-                s.add_foreign_key_to("astronauts", "rockets");
+                s.add_foreign_key("astronauts", "rockets");
             }),
         ),
     )

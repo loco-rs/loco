@@ -37,12 +37,12 @@ impl Change for Create {
     fn change(&self, s: &mut Schema) {
         s.create_table("srg_lines", |t| {
             t.integer("id").primary_key();
-            t.big_integer("price");
-            t.big_integer("qty");
+            t.bigint("price");
+            t.bigint("qty");
             if self.virtual_total {
-                t.big_integer("total").virtual_as("price * qty");
+                t.bigint("total").virtual_as("price * qty");
             } else {
-                t.big_integer("total").generated("price * qty");
+                t.bigint("total").generated("price * qty");
             }
         });
         s.create_table("srg_names", |t| {

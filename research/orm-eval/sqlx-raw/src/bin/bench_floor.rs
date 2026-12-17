@@ -390,6 +390,50 @@ unsafe fn extra(d: &mut Db) -> serde_json::Value {
         "c10_pluck_100": c10, "c11_find_by_indexed": c11, "c12_eager_load_has_many_limit": c12})
 }
 
+/// c11 on BENCH_THREADS threads (default 4), each with its own connection, for BENCH_CONC_SECS seconds; returns ops/s.
+unsafe fn conc_find_by(d: &mut Db, path: &str) -> serde_json::Value {
+    d.exec(include_str!("../../migrations/0001_init.sql"));
+    seed(d);
+    let threads: usize = std::env::var("BENCH_THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let secs: u64 = std::env::var("BENCH_CONC_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+    let mut out = serde_json::Map::new();
+    for round in 0..2 {
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let total = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let start = Instant::now();
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                let (stop, total, path) = (stop.clone(), total.clone(), path.to_string());
+                std::thread::spawn(move || unsafe {
+                    let mut db = std::ptr::null_mut();
+                    let c = CString::new(path).unwrap();
+                    assert_eq!(ffi::sqlite3_open_v2(c.as_ptr(), &mut db, if std::env::var("BENCH_RO").is_ok() { ffi::SQLITE_OPEN_READONLY } else { ffi::SQLITE_OPEN_READWRITE } | ffi::SQLITE_OPEN_NOMUTEX, std::ptr::null()), 0);
+                    let mut d = Db { db, cache: HashMap::new() };
+                    let (mut k, mut n) = (t * 37, 0u64);
+                    while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        let u = d.rows("SELECT * FROM users WHERE email = ? LIMIT 1", &[P::T(&format!("u{}@x.test", k % 100))], |s| user(s));
+                        assert_eq!(u.len(), 1);
+                        k += 1;
+                        n += 1;
+                    }
+                    total.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+                })
+            })
+            .collect();
+        std::thread::sleep(Duration::from_secs(if round == 0 { 1 } else { secs }));
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        for h in handles {
+            h.join().unwrap();
+        }
+        if round == 1 {
+            let ops = total.load(std::sync::atomic::Ordering::Relaxed) as f64 / start.elapsed().as_secs_f64();
+            out.insert("c11_find_by_ops_per_s".into(), json!(ops));
+            out.insert("threads".into(), json!(threads));
+        }
+    }
+    serde_json::Value::Object(out)
+}
+
 fn main() {
     let path = std::env::var("BENCH_SQLITE").unwrap_or_else(|_| "data/bench.db".into());
     if let Some(p) = std::path::Path::new(&path).parent() {
@@ -397,7 +441,11 @@ fn main() {
     }
     let out = unsafe {
         let mut d = Db::open(&path);
-        if std::env::var("BENCH_MODE").as_deref() == Ok("extra") { extra(&mut d) } else { serial(&mut d) }
+        match std::env::var("BENCH_MODE").as_deref() {
+            Ok("extra") => extra(&mut d),
+            Ok("conc_find_by") => conc_find_by(&mut d, &path),
+            _ => serial(&mut d),
+        }
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap());
 }

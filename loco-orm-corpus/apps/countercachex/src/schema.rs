@@ -21,10 +21,10 @@ impl Change for CreateCountercachex {
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
-            t.foreign_key("post_id", "posts", "id");
-            t.foreign_key("tag_id", "tags", "id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
+            t.foreign_key("posts").column("post_id");
+            t.foreign_key("tags").column("tag_id");
         });
     }
 }

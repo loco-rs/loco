@@ -144,7 +144,9 @@ pub mod warnings {
 }
 pub mod write;
 
-pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
+pub use loco_orm_macros::{
+    cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, Row,
+};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
 #[cfg(feature = "yaml")]
@@ -256,7 +258,7 @@ pub mod prelude {
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};
-    pub use crate::{alias, cte, db_enum, model, projection, sti_enum, Row};
+    pub use crate::{alias, cte, db_enum, model, projection, scope, scopes, sti_enum, Row};
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;

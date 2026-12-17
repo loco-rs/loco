@@ -19,7 +19,7 @@ impl Change for CreateFleet {
             t.string("name").limit(32);
             t.string("tier").limit(8);
             t.unique("name");
-            t.check("chk_customers_tier", "tier IN ('standard','gold')");
+            t.check_constraint("chk_customers_tier", "tier IN ('standard','gold')");
         });
         s.create_table("vehicles", |t| {
             t.id();
@@ -27,12 +27,12 @@ impl Change for CreateFleet {
             t.string("model").limit(32);
             t.string("category").limit(16);
             t.integer("seats");
-            t.big_integer("daily_cents");
+            t.bigint("daily_cents");
             t.string("status").limit(16);
             t.jsonb("specs");
             t.timestamp("created_at");
             t.unique("plate");
-            t.check(
+            t.check_constraint(
                 "chk_vehicles_status",
                 "status IN ('active','maintenance','retired')",
             );
@@ -40,15 +40,15 @@ impl Change for CreateFleet {
         });
         s.create_table("reservations", |t| {
             t.id();
-            t.big_integer("vehicle_id");
-            t.big_integer("customer_id");
+            t.bigint("vehicle_id");
+            t.bigint("customer_id");
             t.timestamp("starts_at");
             t.timestamp("ends_at");
             t.string("status").limit(16);
-            t.big_integer("total_cents");
-            t.foreign_key("vehicle_id", "vehicles", "id");
-            t.foreign_key("customer_id", "customers", "id");
-            t.check(
+            t.bigint("total_cents");
+            t.foreign_key("vehicles").column("vehicle_id");
+            t.foreign_key("customers").column("customer_id");
+            t.check_constraint(
                 "chk_reservations_status",
                 "status IN ('held','confirmed','cancelled')",
             );
@@ -64,31 +64,31 @@ impl Change for CreateFleetPg {
         s.enable_extension("btree_gist");
         s.create_range_type("floatrange", ColType::Double, Some("float8mi"), None);
         s.create_table("vehicle_windows", |t| {
-            t.big_integer("vehicle_id");
+            t.bigint("vehicle_id");
             t.tstzmultirange("open");
             t.primary_key(["vehicle_id"]);
-            t.foreign_key("vehicle_id", "vehicles", "id");
+            t.foreign_key("vehicles").column("vehicle_id");
         });
         s.create_table("bookings", |t| {
             t.id();
-            t.big_integer("vehicle_id");
-            t.big_integer("customer_id");
+            t.bigint("vehicle_id");
+            t.bigint("customer_id");
             t.tstzrange("period");
-            t.foreign_key("vehicle_id", "vehicles", "id");
-            t.foreign_key("customer_id", "customers", "id");
+            t.foreign_key("vehicles").column("vehicle_id");
+            t.foreign_key("customers").column("customer_id");
         });
         s.add_exclusion_constraint("bookings", "vehicle_id WITH =, period WITH &&")
             .using("gist")
             .name("ex_bookings_overlap");
         s.create_table("vehicle_profiles", |t| {
-            t.big_integer("vehicle_id");
+            t.bigint("vehicle_id");
             t.array("tags", |e| {
                 e.string();
             });
             t.composite("km_band", "floatrange");
             t.jsonb("attrs");
             t.primary_key(["vehicle_id"]);
-            t.foreign_key("vehicle_id", "vehicles", "id");
+            t.foreign_key("vehicles").column("vehicle_id");
         });
     }
 }

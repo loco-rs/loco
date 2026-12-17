@@ -14,7 +14,7 @@ impl Change for CreateOrdering {
         });
         s.create_table("books", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(20);
             t.string("format").limit(20).null();
             t.integer("rating").null();

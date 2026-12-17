@@ -94,7 +94,7 @@ async fn migration__compatibility__test_change_column_null_with_boolean_argument
         s.add_column("testings", "name", |c| {
             c.string().null();
         });
-        s.change_null("testings", "name", false);
+        s.change_column_null("testings", "name", false);
     })
     .await
     .unwrap_or_else(|e| panic!("change_null: {e}"));
@@ -118,8 +118,10 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_1() {
     // `change_table` has no `remove_foreign_key` (GAPS-PP), so the schema-level call
     // removes both keys.
     m.apply(|s| {
-        s.remove_foreign_key("sub_testings", "testing_id", "testings", "id");
-        s.remove_foreign_key("sub_testings", "experiment_id", "testings", "id");
+        s.remove_foreign_key("sub_testings", "testings")
+            .column("testing_id");
+        s.remove_foreign_key("sub_testings", "testings")
+            .column("experiment_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -1016,15 +1018,15 @@ async fn migration__compatibility__test_legacy_join_table_column_options_should_
         s.compat(Compat::V5_0);
         s.join_table("apples", "bananas")
             .columns(|c| {
-                c.big_integer();
+                c.bigint();
             })
             .create(|_| {});
     })
     .await
     .unwrap_or_else(|e| panic!("create_join_table: {e}"));
     let dump = dump_of(&m, "apples_bananas").await;
-    check_match("L1278", &dump, r#"t\.big_integer\("apple_id"\)"#);
-    check_match("L1279", &dump, r#"t\.big_integer\("banana_id"\)"#);
+    check_match("L1278", &dump, r#"t\.bigint\("apple_id"\)"#);
+    check_match("L1279", &dump, r#"t\.bigint\("banana_id"\)"#);
 }
 
 #[tokio::test]
@@ -1312,7 +1314,7 @@ async fn migration__compatibility__test_change_column_null_with_non_boolean_argu
             s.add_column("testings", "name", |c| {
                 c.string().null();
             });
-            s.change_null("testings", "name", true);
+            s.change_column_null("testings", "name", true);
         })
         .await;
     check_holds("L591", r.is_ok());
@@ -1333,7 +1335,8 @@ async fn migration__compatibility__test_remove_foreign_key_on_7_0() {
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.compat(Compat::V7_0);
-        s.remove_foreign_key("sub_testings", "testing_id", "testings", "id");
+        s.remove_foreign_key("sub_testings", "testings")
+            .column("testing_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -1351,9 +1354,10 @@ async fn migration__compatibility__test_legacy_add_foreign_key_with_deferrable_t
     m.apply(|s| {
         s.compat(Compat::V7_0);
         s.create_table("sub_testings", |t| {
-            t.big_integer("testing_id").null();
+            t.bigint("testing_id").null();
         });
-        s.add_foreign_key("sub_testings", "testing_id", "testings", "id")
+        s.add_foreign_key("sub_testings", "testings")
+            .column("testing_id")
             .name("deferrable_foreign_key")
             .deferrable();
     })
@@ -1388,8 +1392,8 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_0() {
         .apply(|s| {
             s.compat(Compat::V8_0);
             s.change_table("sub_testings", |t| {
-                t.remove_foreign_key_to("testings");
-                t.remove_foreign_key("experiment_id", "testings", "id");
+                t.remove_foreign_key("testings");
+                t.remove_foreign_key("testings").column("experiment_id");
             });
         })
         .await;
@@ -1405,7 +1409,7 @@ async fn migration__compatibility__test_legacy_bigint_primary_key_should_not_be_
     m.apply(|s| {
         s.compat(Compat::V5_0);
         s.create_table("legacy_primary_keys", |t| {
-            t.big_integer("id").primary_key();
+            t.bigint("id").primary_key();
         });
     })
     .await
@@ -1418,7 +1422,7 @@ async fn migration__compatibility__test_legacy_bigint_primary_key_should_not_be_
     check_match(
         "L1315",
         &dump,
-        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.big_integer\("id"\)\.primary_key\(\)"#,
+        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.bigint\("id"\)\.primary_key\(\)"#,
     );
 }
 

@@ -120,7 +120,8 @@ async fn tables_indexes_and_keys_across_schemas() {
     .await
     .unwrap();
     up(&db, |s| {
-        s.add_foreign_key("ah_x2.kids", "parent_id", "ah_x1.parents", "id");
+        s.add_foreign_key("ah_x2.kids", "ah_x1.parents")
+            .column("parent_id");
         s.add_index("ah_x1.parents", "name").name("ah_Upper_idx");
     })
     .await

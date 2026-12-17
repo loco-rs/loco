@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `sti_enum`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`
 
 ## `loco_rs::orm`
 
@@ -1257,8 +1257,8 @@ since they restate the trait's own API.
 - `fn` **candidates**`(plaintext: &str) -> Vec<Self>` — Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a filter
 - `fn` **ciphertext_for**`(plaintext: &str) -> Res<String>` — The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with `FIXED` the…
 - `fn` **decrypt_text**`(stored: &str) -> Res<String>` — The plaintext of `stored`: the current scheme first, then each previous one, then (with unencrypted…
-- `fn` **from_utf8_lossy**`(bytes: &[u8]) -> Self` — Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust form of…
 - `fn` **encrypted**`(stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value)
+- `fn` **from_utf8_lossy**`(bytes: &[u8]) -> Self` — Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust form of…
 - `fn` **new**`(plaintext: impl Trait) -> Self` — Wrap plaintext for a write or an equality filter
 - `fn` **previous_scheme_count**`() -> usize` — How many previous schemes a read tries (Rails `previous_types.count`): the declared ones, plus…
 - `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous deterministic…
@@ -1357,8 +1357,8 @@ since they restate the trait's own API.
 ### `EncryptionContext`
 
 - `fn` **current_mode**`(self: &Self) -> Mode` — The mode in effect
-- `fn` **frozen_encryption**`(self: Self, frozen: bool) -> Self` — `frozen_encryption: true`: a record that changes an encrypted attribute is invalid ("can't be…
 - `fn` **frozen**`(self: &Self) -> bool` — Whether encrypted attributes may not be modified (Rails `frozen_encryption?`)
+- `fn` **frozen_encryption**`(self: Self, frozen: bool) -> Self` — `frozen_encryption: true`: a record that changes an encrypted attribute is invalid ("can't be…
 - `fn` **key_provider**`(self: Self, provider: impl Trait) -> Self` — Override the key provider of attributes that set none themselves and are not deterministic (Rails…
 - `fn` **mode**`(self: Self, mode: Mode) -> Self` — Override the encryptor (`encryptor: NullEncryptor.new` is [`Mode::Null`])
 - `fn` **new**`() -> Self` — A context that overrides nothing
@@ -1924,6 +1924,7 @@ since they restate the trait's own API.
 - **transaction**`(self: &Self, f: F) -> Result<T, Er>`
 - **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>`
 - **with_executor**`(self: &Self, app: impl Trait) -> Result<T, Er>`
+- **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>`
 - **with_query_context**`(self: &Self, context: QueryContext) -> Db`
 - **with_raw_connection**`(self: &Self, retry: Option<Retry>, f: F) -> Result<T>`
 
@@ -1992,7 +1993,6 @@ since they restate the trait's own API.
 - **unprepared_statement**`(self: &Self, future: F) -> F::Output`
 - **warnings**`(self: &Self, policy: impl Trait) -> WarningPolicy`
 - **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Db>`
-- **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>`
 
 ### `DefaultTimezone`
 
@@ -2701,8 +2701,8 @@ since they restate the trait's own API.
 ### `FixtureCache`
 
 - `fn` **invalidate**`(self: &Self)` — Forget every loaded set; the next [`load`](Self::load) writes again
-- `fn` **loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
 - `fn` **load**`(self: &Self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>>` — Load `fixtures` unless this cache has already loaded this exact set
+- `fn` **loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
 - `fn` **new**`() -> Self` — An empty cache
 
 ### `FixtureSets`
@@ -3209,7 +3209,7 @@ since they restate the trait's own API.
 #### `impl`
 
 - **array**`(self: &mut Self, element: impl Trait) -> &mut Self`
-- **big_integer**`(self: &mut Self) -> &mut Self`
+- **bigint**`(self: &mut Self) -> &mut Self`
 - **bigserial**`(self: &mut Self) -> &mut Self`
 - **binary**`(self: &mut Self) -> &mut Self`
 - **bit_unsized**`(self: &mut Self) -> &mut Self`
@@ -3641,7 +3641,7 @@ since they restate the trait's own API.
 
 ### `RecordedOp`
 
-- `variant` **AddCheck** — `add_check` (Rails `add_check_constraint`): a named `CHECK`; the inverse is `remove_check`
+- `variant` **AddCheck** — `add_check_constraint`: a named `CHECK`; the inverse is `remove_check_constraint`
 - `variant` **AddColumn** — `add_column`, with the index the column's `index()` asks for
 - `variant` **AddEnumValue** — `add_enum_value` (PostgreSQL `ALTER TYPE .. ADD VALUE`): irreversible
 - `variant` **AddExclusionConstraint** — `add_exclusion_constraint` (PostgreSQL): an `EXCLUDE USING ..` constraint
@@ -3653,8 +3653,8 @@ since they restate the trait's own API.
 - `variant` **AddUniqueConstraint** — `add_unique_constraint` (PostgreSQL): a named `UNIQUE` constraint rather than an index
 - `variant` **ChangeColumn** — `from` is the previous definition, when given
 - `variant` **ChangeColumnComment** — `change_column_comment`
-- `variant` **ChangeDefault** — `from` is the previous default, when given (`change_default_to` does not)
-- `variant` **ChangeNull** — `change_null` (Rails `change_column_null`): add or drop `NOT NULL`; the inverse flips `null`
+- `variant` **ChangeDefault** — `from` is the previous default, when given (`change_column_default_to` does not)
+- `variant` **ChangeNull** — `change_column_null`: add or drop `NOT NULL`; the inverse flips `null`
 - `variant` **ChangeTable** — `change_table(table, bulk: true) { .. }`: the operations of the block, which run as one statement…
 - `variant` **ChangeTableComment** — `change_table_comment`: `from` and `to` (`None` is no comment)
 - `variant` **CreateDomain** — `create_domain` (PostgreSQL `CREATE DOMAIN name AS base`); inverse `drop_domain`
@@ -3681,7 +3681,7 @@ since they restate the trait's own API.
 - `variant` **EnableExtension** — `enable_extension`; the inverse is `disable_extension`
 - `variant` **Execute** — `down` is given by `execute_with_down`
 - `variant` **Irreversible** — The inverse of an operation that has none; running it fails with `Error::Irreversible` before any…
-- `variant` **RemoveCheck** — `remove_check` (Rails `remove_check_constraint`); the inverse is `add_check`
+- `variant` **RemoveCheck** — `remove_check_constraint`; the inverse is `add_check_constraint`
 - `variant` **RemoveColumn** — `column` is given by `remove_column_with` (or by inverting `add_column`)
 - `variant` **RemoveExclusionConstraint** — `remove_exclusion_constraint`: the exclusion constraint it drops
 - `variant` **RemoveForeignKey** — `remove_foreign_key`: the foreign key constraint it drops
@@ -3699,7 +3699,7 @@ since they restate the trait's own API.
 - `variant` **Reversible** — `reversible(|dir| …)`: the operations `dir.up` recorded run up, those `dir.down` recorded run down…
 - `variant` **UpOnly** — What the default `Change::change` records: a migration that defines only `up`
 - `variant` **UpOnlyBlock** — `up_only(|s| …)`: runs going up and records nothing to run going down
-- `variant` **ValidateCheck** — `validate_check`: no inverse
+- `variant` **ValidateCheck** — `validate_check_constraint`: no inverse
 - `variant` **ValidateConstraint** — `validate_constraint`: no inverse
 - `variant` **ValidateForeignKey** — `validate_foreign_key`: no inverse
 - `fn` **is_irreversible**`(self: &Self) -> bool` — True for the inverse of an operation that has none
@@ -3727,7 +3727,7 @@ since they restate the trait's own API.
 
 ### `Schema`
 
-- **change_default**`(self: &mut Self, table: &str, name: &str, from: impl Trait, to: impl Trait)`
+- **change_column_default**`(self: &mut Self, table: &str, name: &str, from: impl Trait, to: impl Trait)`
 - **column_exists**`(self: &Self, table: &str, column: &str) -> bool`
 - **compat**`(self: &mut Self, compat: Compat) -> &mut Self`
 - **create_table_as_query**`(self: &mut Self, name: &str, query: &impl Trait)`
@@ -3737,15 +3737,14 @@ since they restate the trait's own API.
 
 #### `impl`
 
-- **add_check**`(self: &mut Self, table: &str, name: &str, sql: &str)`
-- **add_check_if_not_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
-- **add_check_not_valid**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_check_constraint**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_check_constraint_if_not_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_check_constraint_not_valid**`(self: &mut Self, table: &str, name: &str, sql: &str)`
 - **add_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **add_column_if_not_exists**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **add_enum_value**`(self: &mut Self, name: &str, value: &str)`
 - **add_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
-- **add_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
-- **add_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **add_foreign_key**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **add_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder`
 - **add_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **add_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder`
@@ -3755,8 +3754,8 @@ since they restate the trait's own API.
 - **add_unique_constraint_using_index**`(self: &mut Self, table: &str, index: &str) -> &mut UniqueBuilder`
 - **change_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait) -> &mut ChangeColumnBuilder`
 - **change_column_comment**`(self: &mut Self, table: &str, column: &str, from: Option<&str>, to: Option<&str>)`
-- **change_default_to**`(self: &mut Self, table: &str, name: &str, to: impl Trait)`
-- **change_null**`(self: &mut Self, table: &str, name: &str, nullable: bool) -> &mut ChangeNullBuilder`
+- **change_column_default_to**`(self: &mut Self, table: &str, name: &str, to: impl Trait)`
+- **change_column_null**`(self: &mut Self, table: &str, name: &str, nullable: bool) -> &mut ChangeNullBuilder`
 - **change_table**`(self: &mut Self, name: &str, f: impl Trait)`
 - **change_table_bulk**`(self: &mut Self, name: &str, f: impl Trait)`
 - **change_table_comment**`(self: &mut Self, table: &str, from: Option<&str>, to: Option<&str>)`
@@ -3805,15 +3804,14 @@ since they restate the trait's own API.
 - **on**`(self: &mut Self, dialect: Dialect, f: impl Trait)`
 - **operations**`(self: &Self) -> Vec<String>`
 - **recorded**`(self: &Self) -> Vec<RecordedOp>`
-- **remove_check**`(self: &mut Self, table: &str, name: &str, sql: &str)`
-- **remove_check_if_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **remove_check_constraint**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **remove_check_constraint_if_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
 - **remove_column**`(self: &mut Self, table: &str, name: &str)`
 - **remove_column_if_exists**`(self: &mut Self, table: &str, name: &str)`
 - **remove_column_with**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **remove_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
 - **remove_exclusion_constraint_named**`(self: &mut Self, table: &str, name: &str)`
-- **remove_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
-- **remove_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **remove_foreign_key**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **remove_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder`
 - **remove_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **remove_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder`
@@ -3835,10 +3833,10 @@ since they restate the trait's own API.
 - **set_schema_search_path**`(self: &mut Self, schemas: &[&str])`
 - **transaction**`(self: &mut Self, f: impl Trait)`
 - **up_only**`(self: &mut Self, f: impl Trait)`
-- **validate_check**`(self: &mut Self, table: &str, name: &str)`
+- **validate_check_constraint**`(self: &mut Self, table: &str, name: &str)`
 - **validate_constraint**`(self: &mut Self, table: &str, name: &str)`
+- **validate_foreign_key**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **validate_foreign_key_named**`(self: &mut Self, table: &str, name: &str)`
-- **validate_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 
 ### `SchemaCache`
 
@@ -3901,7 +3899,7 @@ since they restate the trait's own API.
 #### `impl`
 
 - **array**`(self: &mut Self, name: &str, element: impl Trait) -> &mut ColumnBuilder`
-- **big_integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **bigint**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **bigserial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **binary**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **bit**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder`
@@ -3915,9 +3913,9 @@ since they restate the trait's own API.
 - **change_default_to**`(self: &mut Self, name: &str, to: impl Trait)`
 - **change_null**`(self: &mut Self, name: &str, nullable: bool) -> &mut ChangeNullBuilder`
 - **char**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder`
-- **check**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **check_constraint**`(self: &mut Self, name: &str, sql: impl Trait)`
 - **check_constraint_exists**`(self: &Self, name: &str) -> bool`
-- **check_not_valid**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **check_constraint_not_valid**`(self: &mut Self, name: &str, sql: impl Trait)`
 - **cidr**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **circle**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **citext**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
@@ -3935,10 +3933,9 @@ since they restate the trait's own API.
 - **enum_text**`(self: &mut Self, name: &str, values: I) -> &mut ColumnBuilder`
 - **exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder`
 - **float**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
-- **foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
+- **foreign_key**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **foreign_key_exists**`(self: &Self, to_table: &str) -> bool`
 - **foreign_key_exists_on**`(self: &Self, column: &str) -> bool`
-- **foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **hstore**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **hstore_array**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder`
@@ -3970,11 +3967,10 @@ since they restate the trait's own API.
 - **real**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **references**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder`
 - **remove**`(self: &mut Self, name: &str)`
-- **remove_check**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **remove_check_constraint**`(self: &mut Self, name: &str, sql: impl Trait)`
 - **remove_exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder`
 - **remove_exclusion_constraint_named**`(self: &mut Self, name: &str)`
-- **remove_foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
-- **remove_foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **remove_foreign_key**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **remove_index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder`
 - **remove_morph**`(self: &mut Self, name: &str) -> &mut MorphBuilder`
 - **remove_reference**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder`
@@ -4006,7 +4002,7 @@ since they restate the trait's own API.
 - **unlogged**`(self: &mut Self) -> &mut Self`
 - **uuid**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 - **uuid_id**`(self: &mut Self) -> &mut ColumnBuilder`
-- **validate_check**`(self: &mut Self, name: &str)`
+- **validate_check_constraint**`(self: &mut Self, name: &str)`
 - **validate_constraint**`(self: &mut Self, name: &str)`
 - **xml**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 
@@ -4265,9 +4261,9 @@ since they restate the trait's own API.
 
 ### `AbstractModel`
 
-- `fn` **base_class_name**`() -> &str` — Rails `base_class`: an abstract class is its own base
 - `fn` **abstract_class**`() -> bool` — Rails `abstract_class?`
 - `fn` **base_class**`() -> bool` — Rails `base_class?`
+- `fn` **base_class_name**`() -> &str` — Rails `base_class`: an abstract class is its own base
 
 ### `Base`
 
@@ -4283,9 +4279,9 @@ since they restate the trait's own API.
 - `fn` **before_commit_in**`(self: &Self, _op: Op, _tx: &Transaction) -> impl Trait` — Just before the outermost transaction commits, inside it, once per row (Rails…
 - `fn` **before_create**`(_new: &mut Draft<Self>) -> Result<()>` — Normalise or reject a row about to be inserted
 - `fn` **before_destroy**`(self: &Self) -> Result<()>` — Stop or allow a delete
-- `fn` **before_destroy_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_destroy`](Self::before_destroy) that may read: it receives the executor the delete runs on…
-- `fn` **before_update**`(_changes: &mut Draft<Self>) -> Result<()>` — Normalise or reject the changes about to be written; `Draft::record` is the row they apply to
+- `fn` **before_destroy_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_destroy`](Self::before_destroy) that may read: it receives the executor the delete runs…
 - `fn` **before_save_in**`(_draft: &mut Draft<Self>, _op: Op, _db: &E) -> impl Trait` — [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may read and…
+- `fn` **before_update**`(_changes: &mut Draft<Self>) -> Result<()>` — Normalise or reject the changes about to be written; `Draft::record` is the row they apply to
 - `fn` **callbacks**`(_chain: &mut Chain<Self>)` — Register callbacks: any number per point (`before_validation`, `before_save`, `around_save`…
 
 ### `Draft`
@@ -4344,6 +4340,7 @@ since they restate the trait's own API.
 - **attribute_inspect**`(self: &Self, _column: C) -> String`
 - **attributes_for_inspect**`() -> Option<Vec<ColumnRef<Self>>>`
 - **count_for**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
+- **destroy_all**`(db: &E) -> impl Trait`
 - **left_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
 - **pretty_print**`(self: &Self) -> String`
 - **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
@@ -4351,9 +4348,11 @@ since they restate the trait's own API.
 
 #### `trait Model`
 
+- **abstract_class**`() -> bool`
 - **all**`(db: &E) -> impl Trait`
 - **attribute_for_inspect**`(self: &Self, column: C) -> String`
 - **average**`(expr: X, db: &E) -> impl Trait`
+- **base_class**`() -> bool`
 - **base_class_name**`() -> &str`
 - **becomes**`(self: &Self) -> Result<T>`
 - **becomes_as**`(self: &Self) -> Result<T>`
@@ -4363,21 +4362,23 @@ since they restate the trait's own API.
 - **count_for_keyed**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
 - **counter_cache_columns**`() -> Vec<&str>`
 - **declared_query_constraints**`() -> Option<&[&str]>`
+- **delete_by**`(condition: C, db: &E) -> impl Trait`
 - **descends_from_base**`() -> bool`
+- **destroy_by**`(condition: C, db: &E) -> impl Trait`
 - **deterministic_encrypted_attributes**`() -> Vec<&str>`
 - **encrypted_attributes**`() -> Vec<&str>`
 - **exists**`(db: &E) -> impl Trait`
+- **fifth**`(db: &E) -> impl Trait`
 - **filter**`(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
 - **filter_attributes**`() -> Vec<String>`
 - **find_by**`(condition: C, db: &E) -> impl Trait`
 - **first**`(db: &E) -> impl Trait`
+- **fourth**`(db: &E) -> impl Trait`
 - **full_inspect**`(self: &Self) -> String`
 - **group**`(keys: G) -> Grouped<Self::QueryScope, Self>`
 - **has_attribute**`(name: &str) -> bool`
 - **inspect**`(self: &Self) -> String`
 - **inspect_class**`(db: &E) -> impl Trait`
-- **abstract_class**`() -> bool`
-- **base_class**`() -> bool`
 - **joins**`(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>`
 - **last**`(db: &E) -> impl Trait`
 - **left_outer_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
@@ -4386,10 +4387,15 @@ since they restate the trait's own API.
 - **none**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
 - **paginate**`(page: u64, page_size: u64, db: &E) -> impl Trait`
 - **routed**`(registry: &Registry, scope: &Scope) -> Result<Routed>`
+- **second**`(db: &E) -> impl Trait`
+- **second_to_last**`(db: &E) -> impl Trait`
 - **set_attributes_for_inspect_all**`() -> InspectList<Self>`
 - **sole**`(db: &E) -> impl Trait`
 - **sti_name**`() -> String`
 - **sum**`(expr: X, db: &E) -> impl Trait`
+- **take_n**`(n: u64, db: &E) -> impl Trait`
+- **third**`(db: &E) -> impl Trait`
+- **third_to_last**`(db: &E) -> impl Trait`
 - **unscoped**`() -> Query<Self>`
 - **validators**`() -> &[RuleInfo]`
 - **validators_on**`(_column: C) -> Vec<&RuleInfo>`
@@ -4405,10 +4411,13 @@ since they restate the trait's own API.
 ### `Record`
 
 - **change**`(self: &Self) -> Self::Changes`
-- **delete**`(self: Self, db: &E) -> impl Trait`
 - **destroy**`(self: Self, db: &E) -> impl Trait`
+- **increment**`(self: &Self, column: C, by: i64) -> Result<Self::Changes>`
+- **increment_now**`(self: &Self, column: C, by: i64, db: &E) -> impl Trait`
+- **lock**`(self: &Self, db: &E) -> impl Trait`
 - **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait`
 - **related**`(self: &Self, relation: R) -> R::Card::RowsIn`
+- **toggle**`(self: &Self, column: C) -> Self::Changes`
 - **touch**`(self: &Self, db: &E) -> impl Trait`
 - **touch_columns**`(self: &Self, columns: C, db: &E) -> impl Trait`
 - **valid**`(self: &Self) -> Result<(), ValidationErrors>`
@@ -4417,6 +4426,9 @@ since they restate the trait's own API.
 #### `trait Record`
 
 - **assoc**`(self: &Self, _relation: R) -> R::Proxy`
+- **decrement**`(self: &Self, column: C, by: i64) -> Result<Self::Changes>`
+- **decrement_now**`(self: &Self, column: C, by: i64, db: &E) -> impl Trait`
+- **delete**`(self: Self, db: &E) -> impl Trait`
 - **destroy_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
 - **into_change**`(self: Self) -> Self::Changes`
 - **is_strict_loading**`(self: &Self) -> bool`
@@ -4430,6 +4442,7 @@ since they restate the trait's own API.
 - **strict_loading**`(self: Self) -> Self::Loaded`
 - **strict_loading_n_plus_one**`(self: Self) -> NPlusOneRecord<Self::Loaded>`
 - **strict_loading_off**`(self: Self) -> Self::Loaded`
+- **toggle_now**`(self: &Self, column: C, db: &E) -> impl Trait`
 - **touch_at**`(self: &Self, time: Timestamp, db: &E) -> impl Trait`
 - **touch_columns_at**`(self: &Self, columns: C, time: Timestamp, db: &E) -> impl Trait`
 - **touch_columns_later**`(self: &Self, columns: C, db: &E) -> impl Trait`
@@ -4438,6 +4451,7 @@ since they restate the trait's own API.
 - **try_destroy**`(self: &Self, db: &E) -> impl Trait`
 - **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
+- **with_lock**`(self: &Self, db: &Db, f: F) -> impl Trait`
 
 ### `Required`
 
@@ -4454,7 +4468,7 @@ since they restate the trait's own API.
 
 ### `SoftDelete`
 
-- `fn` **force_destroy**`(self: Self, db: &E) -> impl Trait` — Really delete the row: `delete` on a plain model (hooks, dependents, lock check)
+- `fn` **force_destroy**`(self: Self, db: &E) -> impl Trait` — Really delete the row (paranoia's `really_destroy!`): `destroy` on a plain model (hooks…
 - `fn` **restore**`(self: Self, db: &E) -> impl Trait` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no validation does
 
 ### `TokenFor`
@@ -4694,8 +4708,8 @@ since they restate the trait's own API.
 - `fn` **all**`(self: Self, db: &E) -> Result<Vec<M>>` — The batch's rows: the loaded ones with no query, else one `SELECT`
 - `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether the batch holds no rows (never true for a yielded batch)
-- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
 - `fn` **len**`(self: &Self) -> u64` — How many rows the batch holds
+- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
 - `fn` **relation**`(self: &Self) -> Query<M>` — The relation of this batch: `key IN (..)`, or the key range, over the batched query's own conditions
 - `fn` **rows**`(self: &Self) -> Option<&[M]>` — The loaded rows, when the batch was loaded
 
@@ -4870,8 +4884,8 @@ since they restate the trait's own API.
 - `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`)
 - `fn` **is_async**`(self: &Self) -> bool` — Whether the query was started with `load_async` rather than loaded in the foreground with…
 - `fn` **is_background**`(self: &Self) -> bool` — Whether the query runs in the background rather than on first read
-- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`, false after…
 - `fn` **is_scheduled**`(self: &Self) -> bool` — Whether the rows have not been read yet (Rails `scheduled?`): true from the call to `load_async`…
+- `fn` **loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`, false after…
 - `fn` **reset**`(self: &mut Self)` — Forget the query and any rows (Rails `reset`): a running query is cancelled
 - `fn` **then**`(self: Self, f: impl Trait) -> Loading<U>` — Rails `Promise#then`: a handle for `f` applied to the result once it is there
 - `fn` **wait**`(self: Self) -> Result<T>` — The rows, consuming the handle
@@ -4898,11 +4912,13 @@ since they restate the trait's own API.
 
 - `variant` **Found** — A row matched
 - `variant` **New** — Nothing matched; the row starts as the query would create it
+- `fn` **new_record**`(self: &Self) -> bool` — Whether nothing matched (Rails `new_record?`)
 
 ### `OrNew<M>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the row holds for the column; `None` when it holds NULL or the unsaved row sets none
 - `fn` **new_record**`(self: &Self) -> bool` — Whether nothing matched (Rails `new_record?`)
+- `fn` **persisted**`(self: &Self) -> bool` — Whether a row matched (Rails `persisted?`): the opposite of [`new_record`](Self::new_record)
 - `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: a found row passes without being checked (it was written, and its rules are not run…
 
 ### `Page<T>`
@@ -4940,12 +4956,14 @@ since they restate the trait's own API.
 - **cte**`(select: Select<S, R>) -> Self`
 - **derived**`(select: Select<S, R>) -> Self`
 - **descendants_of**`(key: K, parent: P, root: V) -> Self`
+- **destroy_all**`(self: Self, db: &E) -> Result<Vec<M>>`
 - **explain**`(self: Self, db: &E) -> Result<String>`
 - **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
 - **extending**`(self: Self) -> Self`
 - **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
 - **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
 - **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
+- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
 - **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>>`
 - **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
 - **from_raw**`(self: Self, source: &str) -> Self`
@@ -4966,6 +4984,8 @@ since they restate the trait's own API.
 - **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>>`
 - **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
 - **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
+- **nth**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
+- **nth_last**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
 - **or**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
 - **scope_for_create**`(self: &Self) -> ScopeForCreate<M>`
@@ -5082,6 +5102,7 @@ since they restate the trait's own API.
 - **average**`(self: Self, expr: X, db: &E) -> Result<Option<f64>>`
 - **average_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<f64>>>`
 - **bare_select**`(self: Self) -> Self`
+- **calculate**`(self: Self, aggregate: Expr<Agg<Sc>, T, N>, db: &E) -> Result<Option<T>>`
 - **correlate**`(self: Self) -> Correlated<O, S::Plus>`
 - **count**`(self: Self, db: &E) -> Result<i64>`
 - **count_async**`(self: Self, db: &E) -> Result<Loading<i64>>`
@@ -5091,12 +5112,14 @@ since they restate the trait's own API.
 - **distinct_on**`(self: Self, cols: P) -> Self`
 - **eager_load**`(self: Self, spec: E) -> Query<M, E::Inner, E::Out>`
 - **eager_load_as**`(self: Self, _relation: R) -> Query<M, S::Plus, (Include<R, ()>, L)>`
+- **eager_loading**`(self: &Self) -> bool`
 - **exactly_one**`(self: Self, db: &E) -> Result<bool>`
 - **except**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
 - **exists**`(self: Self, db: &E) -> Result<bool>`
 - **exists_async**`(self: Self, db: &E) -> Result<Loading<bool>>`
 - **explain**`(self: Self, db: &E) -> Result<String>`
 - **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **fifth**`(self: Self, db: &E) -> Result<Option<L::Output>>`
 - **filter**`(self: Self, condition: C) -> Self`
 - **filter_link**`(self: Self, condition: Cond<K>) -> Self`
 - **find_by**`(self: Self, condition: C, db: &E) -> Result<Option<L::Output>>`
@@ -5107,6 +5130,7 @@ since they restate the trait's own API.
 - **for_key_share**`(self: Self) -> Locked<M, S, L>`
 - **for_no_key_update**`(self: Self) -> Locked<M, S, L>`
 - **for_share**`(self: Self) -> Locked<M, S, L>`
+- **fourth**`(self: Self, db: &E) -> Result<Option<L::Output>>`
 - **from_alias**`(self: Self) -> Self`
 - **from_cte**`(self: Self, cte: &Query<N, S2, L2>) -> Self`
 - **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
@@ -5125,7 +5149,6 @@ since they restate the trait's own API.
 - **insert_dot**`(self: &Self) -> String`
 - **intersect**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
 - **invert_where**`(self: Self) -> Self`
-- **eager_loading**`(self: &Self) -> bool`
 - **is_empty**`(self: Self, db: &E) -> Result<bool>`
 - **is_empty_scope**`(self: &Self) -> bool`
 - **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
@@ -5181,6 +5204,8 @@ since they restate the trait's own API.
 - **order**`(self: Self, order: O) -> Self`
 - **order_values**`(self: &Self, dialect: Dialect) -> Result<Vec<String>>`
 - **paginate**`(self: Self, page: u64, page_size: u64, db: &E) -> Result<Page<L::Output>>`
+- **pick**`(self: Self, projection: P, db: &E) -> Result<Option<P::Output>>`
+- **pluck**`(self: Self, projection: P, db: &E) -> Result<Vec<P::Output>>`
 - **preload**`(self: Self, preload: P) -> Query<M, S, P::Out>`
 - **preload_onto**`(self: Self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>`
 - **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
@@ -5195,6 +5220,8 @@ since they restate the trait's own API.
 - **right_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
 - **scope**`(self: Self, scope: impl Trait) -> Self`
 - **scope_opt**`(self: Self, scope: impl Trait) -> Self`
+- **second**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **second_to_last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
 - **select**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **select_as**`(self: Self) -> Select<S, T>`
 - **size**`(self: Self, db: &E) -> Result<usize>`
@@ -5207,6 +5234,9 @@ since they restate the trait's own API.
 - **sum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type::Sum>>`
 - **sum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type::Sum>>>`
 - **take**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **take_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
+- **third**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **third_to_last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
 - **to_dot**`(self: &Self) -> String`
 - **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
 - **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String>`
@@ -5234,6 +5264,11 @@ since they restate the trait's own API.
 - **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>`
 - **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>`
 
+#### `impl where M: Record + Writable`
+
+- **destroy_all**`(self: Self, db: &E) -> Result<Vec<M>>`
+- **destroy_by**`(self: Self, condition: C, db: &E) -> Result<Vec<M>>`
+
 #### `impl where M: SoftDelete`
 
 - **only_deleted**`(self: Self) -> Self`
@@ -5248,6 +5283,7 @@ since they restate the trait's own API.
 - **all_rows**`(self: Self) -> Self`
 - **change**`(self: Self) -> M::Changes`
 - **delete_all**`(self: Self, db: &E) -> Result<u64>`
+- **delete_by**`(self: Self, condition: C, db: &E) -> Result<u64>`
 
 #### `impl where M: Writable + Keyed`
 
@@ -5813,7 +5849,7 @@ since they restate the trait's own API.
 - `struct` **Attr** — A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`…
 - `enum` **AttributeInput** — What an assignment hands to an attribute's type before it is cast (Rails passes any object)
 - `trait` **AttributeType** — The type of an attribute: how an assigned value is cast, how the column's value becomes the model's…
-- `struct` **CompositeKey** — The key of a composite-key model (`#[model(primary_key = (a, b))]`, §2.2): the tuple of the key fields'…
+- `struct` **CompositeKey** — The key of a composite-key model (`#[model(primary_key = (a, b))]`, §2.2): the tuple of the key…
 - `type` **Date** — A calendar date
 - `struct` **DateTimeAttr** — `attribute :x, :datetime, precision: P, limit: L, scale: S`
 - `trait` **DbEnum** — An enum stored as text (`#[db_enum]`)
@@ -6143,6 +6179,7 @@ since they restate the trait's own API.
 - `fn` **error_kind**`(self: &Self, column: C, kind: ErrorKind)` — `errors.add(:column, :kind)` with the kind's default message (`ErrorKind::Taken`, ..)
 - `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column after this write: the value the write sets, else the stored one
 - `fn` **new_record**`(self: &Self) -> bool` — Whether the record is being created
+- `fn` **persisted**`(self: &Self) -> bool` — Whether the record has a row (Rails `persisted?`): an update, not a create
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
 ## `write`
 
@@ -6150,6 +6187,9 @@ since they restate the trait's own API.
 - `struct` **BelongsToOf** — What `record.assoc(Rel)` answers for a `belongs_to`
 - `struct` **Built** — A create shape with the association's key already set: `.create(&db)` inserts it
 - `trait` **BulkWrite** — A bulk write [`Collection::write`] can send: `insert_all(..)` and `upsert_all(..).on_conflict(..)..`
+- `trait` **ChangeSet** — A model's changeset type: a [`Changes`] behind a newtype that carries the column setters
+- `trait` **ChangeSetMany** — The changeset of every row a query matches (`PostChanges<ManyRows>`)
+- `trait` **ChangeSetOne** — The changeset of one stored record (`PostChanges<OneRow>`)
 - `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`
 - `trait` **CounterCache** — `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which Rails…
 - `trait` **CounterReset** — The counters to reset from a count of related rows: `()` (none), a has-many relation that names its…
@@ -6163,7 +6203,7 @@ since they restate the trait's own API.
 - `struct` **HasOneOf** — What `record.assoc(Rel)` answers for a `has_one` over one link
 - `struct` **InnerError**` { attribute: &str, kind: &ErrorKind, message: &str }` — A child's own failure, as the child filed it (Rails `NestedError#inner_error`)
 - `struct` **InsertMany** — A bulk insert, from `Post::insert_all(rows)`: the rows go out in as few statements as the bind…
-- `trait` **JoinHooks** — Hooks of a join model that has no primary key (`#[model(primary_key = none, join_hooks)]`), whose rows an…
+- `trait` **JoinHooks** — Hooks of a join model that has no primary key (`#[model(primary_key = none, join_hooks)]`), whose…
 - `struct` **LoadedTarget**` { stored: Vec<(T, bool)>, built: Vec<Attached<T>>, held: usize }` — What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for…
 - `struct` **ManyRows** — Changeset target: every row matching a query
 - `enum` **Member** — The record an association callback (`before_add`, `after_add`, `before_remove`, `after_remove`…
@@ -6192,13 +6232,15 @@ since they restate the trait's own API.
 ### `Attached`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
+- `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
 
 ### `Attached<T>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
-- `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
 - `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or when the…
 - `fn` **marked_for_destruction**`(self: &Self) -> bool` — Whether the record is queued for destruction (Rails `marked_for_destruction?`)
+- `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
+- `fn` **persisted**`(self: &Self) -> bool` — Whether the entry names a stored row (Rails `persisted?`): the opposite of…
 
 ### `BelongsToOf`
 
@@ -6228,6 +6270,54 @@ since they restate the trait's own API.
 
 - `fn` **method**`(self: &Self) -> BulkMethod` — Rails' name of the method (`insert_all`, `insert_all!`, `upsert_all`)
 - `fn` **run_on**`(self: Self, db: &E) -> impl Trait` — Send it
+
+### `ChangeSet`
+
+- `fn` **no_touch**`(self: Self) -> Self` — Do not move `updated_at` (nor touch the parents) with this write (Rails `save(touch: false)`)
+- `fn` **within**`(self: Self, scoped: &Scoped<Self::Model, S, L>) -> Self` — Add the scope of a `Scoped` made with `scoping_all_queries` to this write's `WHERE` (Rails…
+
+### `ChangeSetMany`
+
+- `fn` **keep_version**`(self: Self) -> Self` — Leave the lock version where it is in this `update_all`: Rails' string form (…
+- `fn` **rekey_with**`(self: Self, expr: X) -> Self` — `SET key = <expr>` on every row of the query (Rails `update_all("id = id + 1")`): a single-column…
+- `fn` **touch**`(self: Self) -> Self` — Also stamp every `#[timestamp(updated)]` column in this `update_all` (Rails…
+- `fn` **touch_all**`(self: Self, time: Option<Timestamp>, db: &E) -> impl Trait` — `touch_all`: the managed `updated_at` columns to `time` or the clock, in one `UPDATE … WHERE`
+- `fn` **touch_all_columns**`(self: Self, columns: C, time: Option<Timestamp>, db: &E) -> impl Trait` — `touch_all(:created_at, time:)`: the named timestamp columns too
+- `fn` **update_all**`(self: Self, db: &E) -> impl Trait` — One `UPDATE … WHERE`; returns the number of rows written
+
+### `ChangeSetOne`
+
+- **association_changed**`(self: &Self, relation: R) -> bool`
+
+#### `trait ChangeSetOne`
+
+- **association_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool>`
+- **attribute**`(self: &Self, column: C) -> Option<C::Type>`
+- **attribute_change**`(self: &Self, column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_change_key**`(self: &Self, key: Key<Self::Model, T, V>) -> Option<(V, V)>`
+- **attribute_was**`(self: &Self, column: C) -> Option<C::Type>`
+- **attribute_was_key**`(self: &Self, key: Key<Self::Model, T, V>) -> Option<V>`
+- **cascade**`(self: Self, relation: R) -> Self`
+- **changed**`(self: &Self) -> Vec<ColumnRef<Self::Model>>`
+- **changes**`(self: &Self) -> Vec<AttributeChange<Self::Model>>`
+- **clear_change**`(self: Self, column: C) -> Self`
+- **clear_changes**`(self: Self) -> Self`
+- **composed**`(self: &Self) -> Option<V>`
+- **has_changes_to_save**`(self: &Self) -> bool`
+- **morph_changed**`(self: &Self, field: P) -> bool`
+- **rekey**`(self: Self, key: impl Trait) -> Self`
+- **restore**`(self: Self, column: C) -> Self`
+- **restore_all**`(self: Self) -> Self`
+- **skip_validation**`(self: Self) -> Self`
+- **touch_saved**`(self: &Self, db: &E) -> impl Trait`
+- **update**`(self: Self, db: &E) -> impl Trait`
+- **update_columns**`(self: Self, db: &E) -> impl Trait`
+- **update_in_hook**`(self: Self, db: &E) -> impl Trait`
+- **update_saved**`(self: Self, db: &E) -> impl Trait`
+- **validate**`(self: &Self) -> Result<(), ValidationErrors>`
+- **will_change**`(self: Self, column: C) -> Self`
+- **will_save_change_to**`(self: &Self, column: C) -> bool`
+- **will_save_change_to_key**`(self: &Self, key: Key<Self::Model, T, V>) -> bool`
 
 ### `Collection`
 
@@ -6261,12 +6351,12 @@ since they restate the trait's own API.
 - **ids_with_built**`(self: &Self, db: &E) -> Result<Vec<Option<R::Target::Key>>>`
 - **into_vec**`(self: Self) -> Vec<R::Target>`
 - **is_empty**`(self: &Self) -> bool`
-- **loaded**`(self: &Self) -> bool`
 - **iter**`(self: &Self) -> Iter<R::Target>`
 - **last**`(self: &Self) -> Option<&R::Target>`
 - **last_entry**`(self: &mut Self, db: &E) -> Result<Option<Entry<R::Target>>>`
 - **len**`(self: &Self) -> usize`
 - **load**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
+- **loaded**`(self: &Self) -> bool`
 - **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>`
 - **reload**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
 - **remove**`(self: &mut Self, child: &R::Target)`

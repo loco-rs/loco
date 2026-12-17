@@ -78,8 +78,8 @@ fn valid() -> Migrations {
             "innocent_jointable",
             Step::new(|s| {
                 s.create_table("people_reminders", |t| {
-                    t.big_integer("reminder_id").null();
-                    t.big_integer("person_id").null();
+                    t.bigint("reminder_id").null();
+                    t.bigint("person_id").null();
                 });
             }),
         )

@@ -169,7 +169,7 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
         let compat = self.schema.compat;
         inner.create_table(&name, |t| {
             for table in [a, b] {
-                let key = t.big_integer(&format!(
+                let key = t.bigint(&format!(
                     "{}_id",
                     singular(table.rsplit('.').next().unwrap_or(table).trim_matches('"'))
                 ));
@@ -287,7 +287,7 @@ impl MorphBuilder {
         };
         let id_column = |c: &mut ColumnBuilder| {
             match self.key {
-                Key::BigInt => c.big_integer(),
+                Key::BigInt => c.bigint(),
                 Key::Uuid => c.uuid(),
                 Key::String => c.string(),
             };

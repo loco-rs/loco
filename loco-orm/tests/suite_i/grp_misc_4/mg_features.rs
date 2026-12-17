@@ -459,10 +459,9 @@ async fn guide_validate_foreign_key() {
             });
             s.create_table("astronauts", |t| {
                 t.id();
-                t.big_integer("rocket_id").null().index();
+                t.bigint("rocket_id").null().index();
             });
-            s.add_foreign_key_to("astronauts", "rockets")
-                .validate(false);
+            s.add_foreign_key("astronauts", "rockets").validate(false);
         })
     };
     for db in dbs("mg_validate_fk").await {
@@ -480,7 +479,7 @@ async fn guide_validate_foreign_key() {
                 2,
                 "validate",
                 F(|s| {
-                    s.validate_foreign_key_to("astronauts", "rockets");
+                    s.validate_foreign_key("astronauts", "rockets");
                 }),
             ),
         );
@@ -499,7 +498,7 @@ async fn guide_validate_foreign_key() {
                 9,
                 "none",
                 F(|s| {
-                    s.validate_foreign_key_to("rockets", "astronauts");
+                    s.validate_foreign_key("rockets", "astronauts");
                 }),
             ),
         )

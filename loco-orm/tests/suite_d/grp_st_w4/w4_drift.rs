@@ -59,7 +59,7 @@ fn schema(s: &mut Schema) {
         t.string("spare").null();
     });
     s.create_table("w4d_nokey", |t| {
-        t.big_integer("id");
+        t.bigint("id");
         t.string("label");
     });
 }

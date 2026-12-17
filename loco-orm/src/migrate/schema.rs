@@ -390,7 +390,7 @@ column_types! {
     /// `integer` (`i32`).
     integer => ColType::Integer;
     /// `bigint` (`i64`).
-    big_integer => ColType::BigInt;
+    bigint => ColType::BigInt;
     /// `real` (`f32`).
     float => ColType::Float;
     /// `real` (`f32`), the name PostgreSQL gives the same type.
@@ -934,8 +934,7 @@ impl IndexBuilder {
 }
 
 /// A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`,
-/// `validate`, `if_not_exists` / `if_exists`, `name`, and for the `_to` forms
-/// `column` and `primary_key`.
+/// `validate`, `if_not_exists` / `if_exists`, `name`, `column` and `primary_key`.
 #[derive(Clone, Debug)]
 pub struct ForeignKeyBuilder {
     def: ForeignKeyDef,
@@ -944,6 +943,8 @@ pub struct ForeignKeyBuilder {
     inferred: bool,
     /// `Migration[7.0]` and older: `deferrable: true` is `:immediate`, not `:deferred`.
     legacy_deferrable: bool,
+    /// `Migration[8.0]` `t.remove_foreign_key(to_table)` with no `column`: finds no key.
+    skip_column_match: bool,
 }
 
 impl ForeignKeyBuilder {
@@ -967,6 +968,7 @@ impl ForeignKeyBuilder {
             named: false,
             inferred: false,
             legacy_deferrable: false,
+            skip_column_match: false,
         }
     }
 
@@ -1050,6 +1052,12 @@ impl ForeignKeyBuilder {
     fn finish(&self, errors: &mut Vec<String>) -> ForeignKeyDef {
         let mut def = self.def.clone();
         def.any_column = self.inferred;
+        if self.skip_column_match && self.inferred {
+            errors.push(format!(
+                "Table '{}' has no foreign key for {}",
+                def.table, def.ref_table
+            ));
+        }
         if self.inferred {
             // PostgreSQL's `foreign_key_column_for` names the column after the table part
             // alone (`Utils.extract_schema_qualified_name(..).identifier`).
@@ -1912,7 +1920,7 @@ impl TableBuilder {
     }
 
     /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
-    /// one given to `t.check(..)`, verbatim (an unnamed check is `chk_rails_<hash>`).
+    /// one given to `t.check_constraint(..)`, verbatim (an unnamed check is `chk_rails_<hash>`).
     #[must_use]
     pub fn check_constraint_exists(&self, name: &str) -> bool {
         let wanted = check_name(&self.name, name, None);
@@ -2257,66 +2265,29 @@ impl TableBuilder {
         self.push_index(columns.__columns(), false).unique()
     }
 
-    /// A named table check (`ck_<table>_<name>`).
-    pub fn check(&mut self, name: &str, sql: impl Into<String>) {
+    /// A named table check (`ck_<table>_<name>`; Rails `t.check_constraint`).
+    pub fn check_constraint(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::Check(name.to_owned(), sql.into()));
     }
 
-    /// A foreign key from `columns` to `ref_table(ref_columns)`.
-    pub fn foreign_key(
-        &mut self,
-        columns: impl Columns,
-        ref_table: &str,
-        ref_columns: impl Columns,
-    ) -> &mut ForeignKeyBuilder {
-        let mut fk = ForeignKeyBuilder::new(
-            &self.name,
-            columns.__columns(),
-            ref_table,
-            ref_columns.__columns(),
-        );
-        fk.legacy_deferrable = self.compat <= Compat::V7_0;
-        self.push_foreign_key(fk, false)
-    }
-
     /// A foreign key to `ref_table(id)` from `<ref_table, singular>_id` (Rails
     /// `t.foreign_key :authors`); `column(..)` and `primary_key(..)` override.
-    pub fn foreign_key_to(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
-        let fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
-        self.push_foreign_key(fk, false)
-    }
-
-    /// `change_table` only: remove a foreign key (give the same definition).
-    pub fn remove_foreign_key(
-        &mut self,
-        columns: impl Columns,
-        ref_table: &str,
-        ref_columns: impl Columns,
-    ) -> &mut ForeignKeyBuilder {
-        let mut fk = ForeignKeyBuilder::new(
-            &self.name,
-            columns.__columns(),
-            ref_table,
-            ref_columns.__columns(),
-        );
+    pub fn foreign_key(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let mut fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
-        self.push_foreign_key(fk, true)
+        self.push_foreign_key(fk, false)
     }
 
     /// `change_table` only: remove the foreign key to `ref_table`, columns inferred
-    /// as in `foreign_key_to`.
-    pub fn remove_foreign_key_to(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+    /// as in `foreign_key`; `column(..)` names them.
+    pub fn remove_foreign_key(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let mut fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
         // `Migration[8.0]`: the table definition's `remove_foreign_key(to_table)` passes
         // `_skip_column_match`, which `defined_for?` compares as an option of the key, so no
         // key is found (`compatibility.rb` V8_0, `test_remove_foreign_key_on_8_0`).
-        if self.compat <= Compat::V8_0 {
-            self.errors.push(format!(
-                "Table '{}' has no foreign key for {ref_table}",
-                self.name
-            ));
-        }
-        let fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
+        fk.skip_column_match = self.compat <= Compat::V8_0;
         self.push_foreign_key(fk, true)
     }
 
@@ -2396,21 +2367,21 @@ impl TableBuilder {
 
     /// `change_table` only: remove a named check (give its SQL, so the removal can
     /// be reverted).
-    pub fn remove_check(&mut self, name: &str, sql: impl Into<String>) {
+    pub fn remove_check_constraint(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::RemoveCheck(name.to_owned(), sql.into()));
     }
 
     /// `change_table` only: a check added `NOT VALID` (Rails `t.check_constraint .., validate:
-    /// false`), as `Schema::add_check_not_valid`.
-    pub fn check_not_valid(&mut self, name: &str, sql: impl Into<String>) {
+    /// false`), as `Schema::add_check_constraint_not_valid`.
+    pub fn check_constraint_not_valid(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::CheckNotValid(name.to_owned(), sql.into()));
     }
 
     /// `change_table` only: validate a check added `NOT VALID` (Rails
-    /// `t.validate_check_constraint`), as `Schema::validate_check`.
-    pub fn validate_check(&mut self, name: &str) {
+    /// `t.validate_check_constraint`), as `Schema::validate_check_constraint`.
+    pub fn validate_check_constraint(&mut self, name: &str) {
         self.items.push(TableItem::ValidateCheck(name.to_owned()));
     }
 
@@ -2459,7 +2430,7 @@ impl TableBuilder {
     }
 
     /// `change_table` only: make a column nullable (`true`) or NOT NULL (`false`), as
-    /// `Schema::change_null`; inverse the opposite.
+    /// `Schema::change_column_null`; inverse the opposite.
     pub fn change_null(&mut self, name: &str, nullable: bool) -> &mut ChangeNullBuilder {
         let at = self.nulls.len();
         self.nulls
@@ -2469,7 +2440,7 @@ impl TableBuilder {
     }
 
     /// `change_table` only: change a column's default from `from` to `to`, as
-    /// `Schema::change_default`; reversible because both are given.
+    /// `Schema::change_column_default`; reversible because both are given.
     pub fn change_default(
         &mut self,
         name: &str,
@@ -2484,7 +2455,7 @@ impl TableBuilder {
     }
 
     /// `change_table` only: set a column's default without the old one, as
-    /// `Schema::change_default_to`; irreversible.
+    /// `Schema::change_column_default_to`; irreversible.
     pub fn change_default_to(&mut self, name: &str, to: impl Into<DefaultValue>) {
         self.items
             .push(TableItem::Default(name.to_owned(), None, to.into()));
@@ -2560,7 +2531,7 @@ impl TableBuilder {
                 | TableItem::Default(..) => {
                     errors.push(format!(
                         "create_table {}: remove, rename, remove_index, remove_foreign_key, \
-                         remove_check, remove_morph, remove_reference, remove_timestamps, change, change_null, change_default, \
+                         remove_check_constraint, remove_morph, remove_reference, remove_timestamps, change, change_null, change_default, \
                          unique_constraint and exclusion_constraint are for change_table",
                         self.name
                     ));
@@ -4214,7 +4185,7 @@ impl Schema {
     }
 
     /// Make a column nullable (`true`) or NOT NULL (`false`); inverse the opposite.
-    pub fn change_null(
+    pub fn change_column_null(
         &mut self,
         table: &str,
         name: &str,
@@ -4228,7 +4199,7 @@ impl Schema {
     }
 
     /// Change a column's default from `from` to `to`; inverse swapped.
-    pub fn change_default(
+    pub fn change_column_default(
         &mut self,
         table: &str,
         name: &str,
@@ -4246,8 +4217,13 @@ impl Schema {
     /// Set a column's default without saying what it was (Rails'
     /// `change_column_default(table, column, value)`): irreversible, so reverting it
     /// fails with `Error::Irreversible`. Give the old default to
-    /// [`change_default`](Self::change_default) to be able to revert.
-    pub fn change_default_to(&mut self, table: &str, name: &str, to: impl Into<DefaultValue>) {
+    /// [`change_column_default`](Self::change_column_default) to be able to revert.
+    pub fn change_column_default_to(
+        &mut self,
+        table: &str,
+        name: &str,
+        to: impl Into<DefaultValue>,
+    ) {
         self.push(change_default_op(table, name, None, &to.into()));
     }
 
@@ -4270,64 +4246,25 @@ impl Schema {
         &mut self.indexes[at]
     }
 
-    /// A foreign key; inverse `remove_foreign_key`.
-    pub fn add_foreign_key(
-        &mut self,
-        table: &str,
-        columns: impl Columns,
-        ref_table: &str,
-        ref_columns: impl Columns,
-    ) -> &mut ForeignKeyBuilder {
-        self.fk_item(table, columns, ref_table, ref_columns, true)
-    }
-
     /// A foreign key to `ref_table(id)` from the column Rails infers,
     /// `<ref_table, singular>_id` (`add_foreign_key :articles, :authors`);
-    /// `column(..)` and `primary_key(..)` override.
-    pub fn add_foreign_key_to(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
-        self.push_foreign_key(ForeignKeyBuilder::inferred(table, ref_table), true)
+    /// `column(..)` and `primary_key(..)` override. Inverse `remove_foreign_key`.
+    pub fn add_foreign_key(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let mut fk = ForeignKeyBuilder::inferred(table, ref_table);
+        fk.legacy_deferrable = self.compat <= Compat::V7_0;
+        self.push_foreign_key(fk, true)
     }
 
     /// Remove the foreign key to `ref_table`, columns inferred as in
-    /// `add_foreign_key_to`; inverse `add_foreign_key_to`. When the migrations gave
-    /// the table no key on the inferred columns, its first key to `ref_table` is
-    /// removed (Rails `remove_foreign_key :astronauts, :rockets`).
-    pub fn remove_foreign_key_to(
-        &mut self,
-        table: &str,
-        ref_table: &str,
-    ) -> &mut ForeignKeyBuilder {
-        self.push_foreign_key(ForeignKeyBuilder::inferred(table, ref_table), false)
-    }
-
-    /// Remove a foreign key (give the same definition); inverse `add_foreign_key`.
-    /// One the table does not have is `Error::Configuration` unless `if_exists()`.
-    pub fn remove_foreign_key(
-        &mut self,
-        table: &str,
-        columns: impl Columns,
-        ref_table: &str,
-        ref_columns: impl Columns,
-    ) -> &mut ForeignKeyBuilder {
-        self.fk_item(table, columns, ref_table, ref_columns, false)
-    }
-
-    fn fk_item(
-        &mut self,
-        table: &str,
-        columns: impl Columns,
-        ref_table: &str,
-        ref_columns: impl Columns,
-        add: bool,
-    ) -> &mut ForeignKeyBuilder {
-        let mut fk = ForeignKeyBuilder::new(
-            table,
-            columns.__columns(),
-            ref_table,
-            ref_columns.__columns(),
-        );
+    /// `add_foreign_key` (or given with `column(..)`); inverse `add_foreign_key`. When
+    /// the columns are inferred and the migrations gave the table no key on them, its
+    /// first key to `ref_table` is removed (Rails `remove_foreign_key :astronauts,
+    /// :rockets`). One the table does not have is `Error::Configuration` unless
+    /// `if_exists()`.
+    pub fn remove_foreign_key(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let mut fk = ForeignKeyBuilder::inferred(table, ref_table);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
-        self.push_foreign_key(fk, add)
+        self.push_foreign_key(fk, false)
     }
 
     fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, add: bool) -> &mut ForeignKeyBuilder {
@@ -4392,14 +4329,10 @@ impl Schema {
     }
 
     /// Rails' `validate_foreign_key table, ref_table` (PostgreSQL): validate a key added
-    /// with `validate(false)`. Columns are inferred as for `add_foreign_key_to`;
+    /// with `validate(false)`. Columns are inferred as for `add_foreign_key`;
     /// `.column(..)` and `.name(..)` pick another key. One the table does not have is
     /// `Error::Configuration`. Nothing on SQLite, which has no unvalidated keys.
-    pub fn validate_foreign_key_to(
-        &mut self,
-        table: &str,
-        ref_table: &str,
-    ) -> &mut ForeignKeyBuilder {
+    pub fn validate_foreign_key(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
         let at = self.foreign_keys.len();
         self.foreign_keys
             .push(ForeignKeyBuilder::inferred(table, ref_table));
@@ -4564,40 +4497,40 @@ impl Schema {
         &mut self.references[at]
     }
 
-    /// A named check (`ck_<table>_<name>`); inverse `remove_check`.
-    pub fn add_check(&mut self, table: &str, name: &str, sql: &str) {
+    /// A named check (`ck_<table>_<name>`); inverse `remove_check_constraint`.
+    pub fn add_check_constraint(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, true, false, true));
     }
 
-    /// `add_check` with `validate: false`: PostgreSQL adds it `NOT VALID` (existing rows
-    /// are not checked until `validate_check`); SQLite has no such thing and adds it
-    /// validated. Inverse `remove_check`.
-    pub fn add_check_not_valid(&mut self, table: &str, name: &str, sql: &str) {
+    /// `add_check_constraint` with `validate: false`: PostgreSQL adds it `NOT VALID`
+    /// (existing rows are not checked until `validate_check_constraint`); SQLite has no
+    /// such thing and adds it validated. Inverse `remove_check_constraint`.
+    pub fn add_check_constraint_not_valid(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, true, false, false));
     }
 
     /// Rails' `validate_check_constraint`: validate a check added `NOT VALID`
     /// (PostgreSQL). A check the table does not have is `Error::Configuration`; it has no
     /// inverse.
-    pub fn validate_check(&mut self, table: &str, name: &str) {
+    pub fn validate_check_constraint(&mut self, table: &str, name: &str) {
         self.push(validate_check_op(table, name));
     }
 
-    /// `add_check`, or nothing when the table already has the check (Rails
+    /// `add_check_constraint`, or nothing when the table already has the check (Rails
     /// `if_not_exists: true`); its inverse removes it only when this added it.
-    pub fn add_check_if_not_exists(&mut self, table: &str, name: &str, sql: &str) {
+    pub fn add_check_constraint_if_not_exists(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, true, true, true));
     }
 
-    /// Remove a named check (give its SQL); inverse `add_check`. One the table does
-    /// not have is `Error::Configuration`.
-    pub fn remove_check(&mut self, table: &str, name: &str, sql: &str) {
+    /// Remove a named check (give its SQL); inverse `add_check_constraint`. One the
+    /// table does not have is `Error::Configuration`.
+    pub fn remove_check_constraint(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, false, false, true));
     }
 
-    /// `remove_check`, or nothing when the table has no such check (Rails
+    /// `remove_check_constraint`, or nothing when the table has no such check (Rails
     /// `if_exists: true`).
-    pub fn remove_check_if_exists(&mut self, table: &str, name: &str, sql: &str) {
+    pub fn remove_check_constraint_if_exists(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, false, true, true));
     }
 

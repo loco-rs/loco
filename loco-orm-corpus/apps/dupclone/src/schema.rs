@@ -22,7 +22,7 @@ impl Change for CreateArticles {
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("article_id");
+            t.bigint("article_id");
             t.string("body").limit(30);
             t.index("article_id");
         });

@@ -597,7 +597,7 @@ impl Column {
     pub fn orm_call(&self) -> (String, String) {
         let call = |m: &str, a: &str| (m.to_string(), a.to_string());
         match &self.kind {
-            ColumnKind::Reference { .. } => call("big_integer", ""),
+            ColumnKind::Reference { .. } => call("bigint", ""),
             ColumnKind::Array(inner) => call(
                 "array",
                 &format!("|e| {{ e.{}(); }}", orm_scalar_method(inner)),
@@ -670,7 +670,7 @@ impl Column {
         }
     }
 
-    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `unique`.
+    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `uniqueness`.
     #[must_use]
     pub fn orm_validate(&self) -> Option<String> {
         let mut rules = Vec::new();
@@ -682,7 +682,7 @@ impl Column {
             rules.push("presence");
         }
         if self.unique {
-            rules.push("unique");
+            rules.push("uniqueness");
         }
         if rules.is_empty() {
             None
@@ -714,7 +714,7 @@ const fn orm_scalar_method(scalar: &ScalarType) -> &'static str {
         ScalarType::Uuid => "uuid",
         ScalarType::SmallInt | ScalarType::SmallUnsigned => "small_integer",
         ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
-            "big_integer"
+            "bigint"
         }
         ScalarType::Float => "float",
         ScalarType::Double => "double",
@@ -1011,7 +1011,7 @@ mod tests {
     }
 
     #[test]
-    fn references_always_reduces_to_big_integer_col_type() {
+    fn references_always_reduces_to_bigint_col_type() {
         assert_eq!(col("user", "references").col_type(), "BigInteger");
         assert_eq!(col("user", "references?").col_type(), "BigInteger");
     }

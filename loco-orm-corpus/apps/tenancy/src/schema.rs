@@ -11,7 +11,7 @@ impl Change for CreateTenancy {
     fn change(&self, s: &mut Schema) {
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("tenant_id").null();
+            t.bigint("tenant_id").null();
             t.string("email").limit(30);
             t.string("name").limit(30);
             t.index("tenant_id");

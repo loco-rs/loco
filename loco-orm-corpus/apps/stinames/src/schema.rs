@@ -19,8 +19,8 @@ impl Change for CreateStinames {
             t.string("kind").limit(20).null();
             t.string("name").limit(10);
             t.integer("wheels");
-            t.big_integer("owner_id").null();
-            t.foreign_key("owner_id", "owners", "id");
+            t.bigint("owner_id").null();
+            t.foreign_key("owners").column("owner_id");
         });
     }
 }

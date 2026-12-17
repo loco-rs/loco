@@ -16,33 +16,33 @@ impl Change for CreateNested {
             t.id();
             t.string("name").limit(30).null();
             t.string("color").limit(20);
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("parts", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("bird_id").null();
+            t.bigint("bird_id").null();
             t.index("bird_id");
         });
         for table in ["charms", "amulets"] {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30).null();
-                t.big_integer("captain_id").null();
+                t.bigint("captain_id").null();
                 t.index("captain_id");
             });
         }
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("ships", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("yards", |t| {
@@ -53,7 +53,7 @@ impl Change for CreateNested {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30);
-                t.big_integer("yard_id").null();
+                t.bigint("yard_id").null();
                 t.index("yard_id");
             });
         }

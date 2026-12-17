@@ -134,14 +134,15 @@ fn every_inverse_carries_arguments() {
                 c.text().null();
             });
             s.change_column("t", "n", |c| {
-                c.big_integer();
+                c.bigint();
             })
             .from(|c| {
                 c.integer();
             });
-            s.change_null("t", "x", true).backfill("none".to_owned());
-            s.change_default("t", "n", 3, 4);
-            s.add_check("t", "pos", "n > 0");
+            s.change_column_null("t", "x", true)
+                .backfill("none".to_owned());
+            s.change_column_default("t", "n", 3, 4);
+            s.add_check_constraint("t", "pos", "n > 0");
             s.create_enum("mood", ["a", "b"]);
             s.create_view("v", "SELECT 1");
             s.execute_with_down("UP", "DOWN");
@@ -284,7 +285,7 @@ fn change_table_change_without_from_is_irreversible() {
         F(|s| {
             s.change_table("posts", |t| {
                 t.change("votes", |c| {
-                    c.big_integer();
+                    c.bigint();
                 });
             });
         }),
@@ -338,7 +339,7 @@ async fn change_table_change_round_trips() {
             F(|s| {
                 s.change_table("posts", |t| {
                     t.change("votes", |c| {
-                        c.big_integer().default(0);
+                        c.bigint().default(0);
                     })
                     .from(|c| {
                         c.integer().default(0);

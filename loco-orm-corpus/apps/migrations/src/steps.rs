@@ -146,7 +146,7 @@ impl Change for M01 {
             t.string("email").null();
             t.text("bio").null();
             t.integer("age").default(0).null();
-            t.big_integer("big").null();
+            t.bigint("big").null();
             t.float("ratio").null();
             t.decimal("balance", 10, 2).default(0).null();
             t.boolean("active").default(true);
@@ -171,7 +171,7 @@ impl Change for M02 {
             t.string("title");
             t.text("body").null();
             t.integer("views").default(0);
-            t.check("posts_views_nonneg", "views >= 0");
+            t.check_constraint("posts_views_nonneg", "views >= 0");
             t.timestamps();
         });
     }
@@ -186,8 +186,8 @@ impl Change for M03 {
             t.unique("name");
         });
         s.create_table("posts_tags", |t| {
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
             t.unique(["post_id", "tag_id"]);
         });
     }
@@ -247,9 +247,11 @@ impl Change for M08 {
 struct M09;
 impl Change for M09 {
     fn change(&self, s: &mut Schema) {
-        s.add_foreign_key("posts_tags", "post_id", "posts", "id")
+        s.add_foreign_key("posts_tags", "posts")
+            .column("post_id")
             .on_delete(OnDelete::Cascade);
-        s.add_foreign_key("posts_tags", "tag_id", "labels", "id")
+        s.add_foreign_key("posts_tags", "labels")
+            .column("tag_id")
             .on_delete(OnDelete::Restrict);
     }
 }
@@ -257,16 +259,16 @@ impl Change for M09 {
 struct M10;
 impl Change for M10 {
     fn change(&self, s: &mut Schema) {
-        s.add_check("accounts", "accounts_age_nonneg", "age >= 0");
+        s.add_check_constraint("accounts", "accounts_age_nonneg", "age >= 0");
     }
 }
 
 struct M11;
 impl Change for M11 {
     fn change(&self, s: &mut Schema) {
-        s.change_default("accounts", "score", 5, 7);
-        s.change_null("accounts", "name", true);
-        s.change_default("posts", "views", 0, DefaultValue::none());
+        s.change_column_default("accounts", "score", 5, 7);
+        s.change_column_null("accounts", "name", true);
+        s.change_column_default("posts", "views", 0, DefaultValue::none());
     }
 }
 
@@ -279,7 +281,7 @@ impl Change for M12 {
         .from(|c| {
             c.string().limit(20).null();
         });
-        s.change_null("posts", "body", false)
+        s.change_column_null("posts", "body", false)
             .backfill("".to_owned());
     }
 }
@@ -287,10 +289,12 @@ impl Change for M12 {
 struct M13;
 impl Change for M13 {
     fn change(&self, s: &mut Schema) {
-        s.change_null("posts", "account_id", true);
-        s.remove_foreign_key("posts", "account_id", "accounts", "id")
+        s.change_column_null("posts", "account_id", true);
+        s.remove_foreign_key("posts", "accounts")
+            .column("account_id")
             .on_delete(OnDelete::Cascade);
-        s.add_foreign_key("posts", "account_id", "accounts", "id")
+        s.add_foreign_key("posts", "accounts")
+            .column("account_id")
             .on_delete(OnDelete::SetNull);
     }
 }
@@ -312,8 +316,8 @@ struct M15;
 impl Change for M15 {
     fn change(&self, s: &mut Schema) {
         s.drop_table_with("posts_tags", |t| {
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
             t.unique(["post_id", "tag_id"]);
         });
         s.create_table_if_not_exists("audits", |t| {

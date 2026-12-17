@@ -22,7 +22,7 @@ impl Change for CreateTelemetry {
         });
         s.create_table("readings", |t| {
             t.id();
-            t.big_integer("device_id");
+            t.bigint("device_id");
             t.string("metric").limit(30);
             t.decimal("value", 12, 3);
             t.timestamp("recorded_at");
@@ -30,18 +30,20 @@ impl Change for CreateTelemetry {
             t.timestamp("created_at");
             t.unique(&["device_id", "metric", "recorded_at"][..]);
             t.index(&["device_id", "recorded_at"][..]);
-            t.foreign_key("device_id", "devices", "id")
+            t.foreign_key("devices")
+                .column("device_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("device_states", |t| {
             t.id();
-            t.big_integer("device_id");
+            t.bigint("device_id");
             t.decimal("last_value", 12, 3).null();
             t.timestamp("last_seen_at");
             t.integer("readings_count").default(0);
             t.timestamp("updated_at");
             t.unique("device_id");
-            t.foreign_key("device_id", "devices", "id")
+            t.foreign_key("devices")
+                .column("device_id")
                 .on_delete(OnDelete::Cascade);
         });
     }

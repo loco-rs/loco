@@ -15,14 +15,14 @@ impl Change for CreateAdvquery {
         });
         s.create_table("employees", |t| {
             t.id();
-            t.big_integer("dept_id");
+            t.bigint("dept_id");
             t.string("name").limit(20);
             t.string("role").limit(10);
             t.integer("salary");
-            t.big_integer("manager_id").null();
+            t.bigint("manager_id").null();
             t.boolean("active");
-            t.foreign_key("dept_id", "depts", "id");
-            t.foreign_key("manager_id", "employees", "id");
+            t.foreign_key("depts").column("dept_id");
+            t.foreign_key("employees").column("manager_id");
         });
     }
 }

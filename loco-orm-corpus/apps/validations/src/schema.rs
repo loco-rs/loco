@@ -31,7 +31,7 @@ impl Change for CreateValidations {
         });
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("org_id").null();
+            t.bigint("org_id").null();
             t.string("name").limit(20);
         });
         s.create_table("teams", |t| {
@@ -40,9 +40,9 @@ impl Change for CreateValidations {
         });
         s.create_table("players", |t| {
             t.id();
-            t.big_integer("team_id");
+            t.bigint("team_id");
             t.string("name").limit(20);
-            t.foreign_key("team_id", "teams", "id");
+            t.foreign_key("teams").column("team_id");
         });
     }
 }

@@ -25,7 +25,7 @@ fn base(s: &mut Schema) {
     });
     s.create_table("posts", |t| {
         t.id();
-        t.big_integer("author_id").null();
+        t.bigint("author_id").null();
         t.string("title");
         t.integer("votes").default(0);
     });
@@ -248,7 +248,7 @@ async fn a_column_defined_twice_is_refused() {
 #[tokio::test]
 async fn foreign_key_options_sql() {
     fn op(s: &mut Schema) {
-        s.add_foreign_key_to("posts", "authors")
+        s.add_foreign_key("posts", "authors")
             .deferrable_immediate()
             .validate(false);
     }
@@ -276,7 +276,8 @@ async fn foreign_key_options_sql() {
 #[tokio::test]
 async fn deferrable_foreign_keys_defer_on_both_dialects() {
     fn op(s: &mut Schema) {
-        s.add_foreign_key("posts", "author_id", "authors", "id")
+        s.add_foreign_key("posts", "authors")
+            .column("author_id")
             .deferrable();
     }
     for db in dbs("r1_fk_deferred").await {
@@ -298,7 +299,7 @@ async fn deferrable_foreign_keys_defer_on_both_dialects() {
 #[tokio::test]
 async fn inferred_foreign_key_round_trips_and_removes() {
     fn add(s: &mut Schema) {
-        s.add_foreign_key_to("posts", "authors");
+        s.add_foreign_key("posts", "authors");
     }
     for db in dbs("r1_fk_inferred").await {
         round_trip(&db, F(base), F(add)).await;
@@ -310,7 +311,7 @@ async fn inferred_foreign_key_round_trips_and_removes() {
                 "remove",
                 F(|s| {
                     s.change_table("posts", |t| {
-                        t.remove_foreign_key_to("authors");
+                        t.remove_foreign_key("authors");
                     });
                 }),
             );
@@ -328,12 +329,12 @@ async fn inferred_foreign_key_round_trips_and_removes() {
 #[tokio::test]
 async fn if_not_exists_and_if_exists_skip() {
     fn op(s: &mut Schema) {
-        s.add_foreign_key_to("posts", "authors");
-        s.add_foreign_key_to("posts", "authors").if_not_exists();
-        s.remove_foreign_key_to("posts", "authors");
-        s.remove_foreign_key_to("posts", "authors").if_exists();
+        s.add_foreign_key("posts", "authors");
+        s.add_foreign_key("posts", "authors").if_not_exists();
+        s.remove_foreign_key("posts", "authors");
+        s.remove_foreign_key("posts", "authors").if_exists();
         s.remove_index("posts", "title").if_exists();
-        s.remove_check_if_exists("posts", "votes_positive", "votes >= 0");
+        s.remove_check_constraint_if_exists("posts", "votes_positive", "votes >= 0");
     }
     for db in dbs("r1_if_exists").await {
         let migrator = Migrator::new(&db, two(F(base), F(op)));
@@ -348,12 +349,12 @@ async fn if_not_exists_and_if_exists_skip() {
 async fn removing_a_missing_object_is_a_configuration_error() {
     let cases: [fn(&mut Schema); 3] = [
         |s| {
-            s.remove_foreign_key_to("posts", "authors");
+            s.remove_foreign_key("posts", "authors");
         },
         |s| {
             s.remove_index("posts", "title");
         },
-        |s| s.remove_check("posts", "votes_positive", "votes >= 0"),
+        |s| s.remove_check_constraint("posts", "votes_positive", "votes >= 0"),
     ];
     for (n, op) in cases.into_iter().enumerate() {
         for db in dbs(&format!("r1_missing_{n}")).await {
@@ -366,7 +367,7 @@ async fn removing_a_missing_object_is_a_configuration_error() {
 #[tokio::test]
 async fn a_missing_table_is_a_database_error() {
     fn op(s: &mut Schema) {
-        s.add_check("nowhere", "positive", "n > 0");
+        s.add_check_constraint("nowhere", "positive", "n > 0");
     }
     for db in dbs("r1_missing_table").await {
         let e = failure(&db, op).await;
@@ -377,7 +378,7 @@ async fn a_missing_table_is_a_database_error() {
 #[tokio::test]
 async fn mismatched_key_sizes_are_refused() {
     fn op(s: &mut Schema) {
-        s.add_foreign_key_to("posts", "authors")
+        s.add_foreign_key("posts", "authors")
             .column("author_id")
             .primary_key(["id", "name"]);
     }
@@ -393,13 +394,13 @@ async fn mismatched_key_sizes_are_refused() {
 async fn change_table_removes_checks_and_foreign_keys() {
     fn with(s: &mut Schema) {
         base(s);
-        s.add_check("posts", "votes_positive", "votes >= 0");
-        s.add_foreign_key("posts", "author_id", "authors", "id");
+        s.add_check_constraint("posts", "votes_positive", "votes >= 0");
+        s.add_foreign_key("posts", "authors").column("author_id");
     }
     fn op(s: &mut Schema) {
         s.change_table("posts", |t| {
-            t.remove_check("votes_positive", "votes >= 0");
-            t.remove_foreign_key("author_id", "authors", "id");
+            t.remove_check_constraint("votes_positive", "votes >= 0");
+            t.remove_foreign_key("authors").column("author_id");
         });
     }
     for db in dbs("r1_change_table_remove").await {
@@ -474,17 +475,18 @@ async fn skipped_conditional_operations_reverse_to_nothing() {
         s.create_table("posts", |t| {
             t.id();
             t.integer("votes");
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.index("votes");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
     }
     fn op(s: &mut Schema) {
         s.add_index("posts", "votes").if_not_exists();
-        s.add_foreign_key("posts", "author_id", "authors", "id")
+        s.add_foreign_key("posts", "authors")
+            .column("author_id")
             .if_not_exists();
         s.remove_index("posts", "author_id").if_exists();
-        s.remove_check_if_exists("posts", "votes_positive", "votes >= 0");
+        s.remove_check_constraint_if_exists("posts", "votes_positive", "votes >= 0");
         // The one operation that does something.
         s.add_index("posts", ["votes", "author_id"]);
     }
@@ -507,10 +509,10 @@ async fn guide_example_runs() {
         });
         s.create_table("books", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.integer("pages");
             t.references("publisher_id", "publishers").foreign_key(true);
-            t.check("pages_positive", "pages > 0");
+            t.check_constraint("pages_positive", "pages > 0");
         });
     }
     fn guide(s: &mut Schema) {
@@ -523,13 +525,13 @@ async fn guide_example_runs() {
             });
             t.timestamps().null().precision(3);
         });
-        s.add_foreign_key_to("books", "authors")
+        s.add_foreign_key("books", "authors")
             .deferrable_immediate()
             .validate(false)
             .if_not_exists();
         s.change_table("books", |t| {
-            t.remove_check("pages_positive", "pages > 0");
-            t.remove_foreign_key_to("publishers");
+            t.remove_check_constraint("pages_positive", "pages > 0");
+            t.remove_foreign_key("publishers");
         });
     }
     for db in dbs("r1_guide").await {

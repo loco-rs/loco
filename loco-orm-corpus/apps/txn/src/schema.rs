@@ -20,10 +20,10 @@ impl Change for CreateTxn {
         });
         s.create_table("journal", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.integer("delta");
             t.string("memo").limit(32);
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
     }
 }

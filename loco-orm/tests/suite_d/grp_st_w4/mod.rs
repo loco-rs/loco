@@ -53,5 +53,7 @@ mod w2c_locking;
 mod w2c_touch;
 mod w2e_rails_attr_names;
 mod w2e_validations;
+mod w2f_rails_migration_names;
+mod w2g_scopes;
 mod w4_drift;
 mod w4_macro;

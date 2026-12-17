@@ -397,7 +397,7 @@ async fn adapters__postgresql__array__test_change_column_cant_make_non_array_col
 #[tokio::test]
 async fn adapters__postgresql__array__test_change_column_default_with_array() {
     let Some(db) = arrays("qr_cc_r4", |s| {
-        s.change_default(
+        s.change_column_default(
             "pg_arrays",
             "tags",
             DefaultValue::none(),

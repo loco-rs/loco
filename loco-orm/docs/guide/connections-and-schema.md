@@ -130,8 +130,8 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
-check's `validated`; a check added with `add_check_not_valid` is validated later by
-`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+check's `validated`; a check added with `add_check_constraint_not_valid` is validated later by
+`validate_check_constraint` (PostgreSQL). A binary column's default reads back as the bytes' text.
 
 `table(name)` reads everything about one table in one value, a `DbTable { name, comment,
 columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
@@ -420,7 +420,7 @@ s.drop_table_if_exists("tags");
 s.drop_tables_if_exists(["tags", "taggings"]);
 s.add_column_if_not_exists("posts", "slug", |c| { c.string().null(); });
 s.remove_column_if_exists("posts", "slug");
-s.add_check_if_not_exists("posts", "positive", "votes >= 0");
+s.add_check_constraint_if_not_exists("posts", "positive", "votes >= 0");
 s.add_reference("posts", "author_id", "users").if_not_exists();
 s.join_table("artists", "musics").if_exists().drop(|_| {});
 ```
@@ -455,9 +455,9 @@ value (`deferrable: true` does not compile), and `using_index` is its own call (
 reverse; Rails' one-value form has no inverse and does not exist. `c.no_comment()` in `change_column`
 removes a column's comment. The dump writes them back (`t.comment(..)`, `.comment(..)` on columns and
 indexes, a primary key's comment on `t.id()`), and writes a check added `NOT VALID` as
-`s.add_check_not_valid(..)` after the table.
+`s.add_check_constraint_not_valid(..)` after the table.
 
-**Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key_to("astronauts",
+**Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key("astronauts",
 "rockets")` (columns inferred; `.column(..)` / `.name(..)` pick another),
 `s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
 the table does not have is `Error::Configuration`; SQLite has no unvalidated keys and sends nothing.
@@ -574,7 +574,7 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 **Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
 `s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
-named `my_schema.values`, and so is a constraint added to it (`s.add_check("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
+named `my_schema.values`, and so is a constraint added to it (`s.add_check_constraint("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
 ```rust,ignore
 s.enable_extension("citext");
@@ -583,8 +583,8 @@ s.create_table("my_schema.values", |t| { t.id(); t.integer("value").null(); });
 s.add_index("my_schema.values", "value");
 ```
 
-**Checks added `NOT VALID`** in `change_table`: `t.check_not_valid("quantity_check", "quantity > 0")`,
-then `t.validate_check("quantity_check")` or `t.validate_constraint("name")`.
+**Checks added `NOT VALID`** in `change_table`: `t.check_constraint_not_valid("quantity_check", "quantity > 0")`,
+then `t.validate_check_constraint("quantity_check")` or `t.validate_constraint("name")`.
 
 **Virtual tables** (SQLite): `s.create_virtual_table("searchables", "fts5", ["content", "meta UNINDEXED"])`;
 `s.drop_virtual_table_with("searchables", "fts5", [..])` reverses it. A bare `s.drop_virtual_table("t")` has
@@ -938,8 +938,8 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
-t.big_integer("total").generated("price * qty");        // STORED, both dialects
-t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
+t.bigint("total").generated("price * qty");        // STORED, both dialects
+t.bigint("total").virtual_as("price * qty"); // VIRTUAL, SQLite
 # }
 
 #[model(table_name = "lines")]

@@ -10,7 +10,7 @@ pub fn schema(s: &mut Schema) {
         t.string("name").limit(40).null();
         t.string("email").null();
         t.integer("age").null().default(0);
-        t.big_integer("big").null();
+        t.bigint("big").null();
         t.float("ratio").null();
         t.decimal("balance", 10, 2).null().default_sql("0.0");
         t.boolean("active").default(true);
@@ -24,7 +24,7 @@ pub fn schema(s: &mut Schema) {
         t.string("handle").limit(60).null();
         t.integer("score").default(7);
         t.index(Vec::<&str>::new()).expression("lower(email::text)").name("idx_accounts_lower_email");
-        t.check("accounts_age_nonneg", "age >= 0");
+        t.check_constraint("accounts_age_nonneg", "age >= 0");
     });
 
     s.create_table("audits", |t| {
@@ -35,9 +35,9 @@ pub fn schema(s: &mut Schema) {
 
     s.create_table("comments", |t| {
         t.id();
-        t.big_integer("post_id");
+        t.bigint("post_id");
         t.string("author_type").null();
-        t.big_integer("author_id").null();
+        t.bigint("author_id").null();
         t.text("body").null();
         t.datetime("created_at");
         t.datetime("updated_at");
@@ -53,7 +53,7 @@ pub fn schema(s: &mut Schema) {
 
     s.create_table("posts", |t| {
         t.id();
-        t.big_integer("account_id").null();
+        t.bigint("account_id").null();
         t.string("headline");
         t.text("body");
         t.integer("views");
@@ -61,9 +61,9 @@ pub fn schema(s: &mut Schema) {
         t.datetime("updated_at");
         t.index("account_id").name("index_posts_on_account_id");
         t.index(["account_id", "headline"]).name("index_posts_on_account_id_and_headline").unique();
-        t.check("posts_views_nonneg", "views >= 0");
+        t.check_constraint("posts_views_nonneg", "views >= 0");
     });
 
-    s.add_foreign_key("comments", "post_id", "posts", "id");
-    s.add_foreign_key("posts", "account_id", "accounts", "id").on_delete(OnDelete::SetNull);
+    s.add_foreign_key("comments", "posts").column("post_id");
+    s.add_foreign_key("posts", "accounts").column("account_id").on_delete(OnDelete::SetNull);
 }

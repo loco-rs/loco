@@ -14,7 +14,7 @@ impl Change for CreatePluckx {
         });
         s.create_table("items", |t| {
             t.id();
-            t.big_integer("category_id");
+            t.bigint("category_id");
             t.string("name").limit(32);
             t.string("kind").limit(16);
             t.integer("level");
@@ -24,7 +24,7 @@ impl Change for CreatePluckx {
             t.decimal("price", 8, 2);
             t.date("made_on");
             t.timestamp("stocked_at").null();
-            t.foreign_key("category_id", "categories", "id");
+            t.foreign_key("categories").column("category_id");
         });
     }
 }

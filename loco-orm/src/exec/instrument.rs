@@ -242,7 +242,7 @@ pub struct Hooks {
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
     /// `@statements`, D250); bounded by `statement_cache_capacity`.
-    prepared: std::sync::Mutex<Vec<String>>,
+    prepared: std::sync::RwLock<Vec<String>>,
     prepared_capacity: Capacity,
     /// The pool's dialect, to write values into a statement when it is not prepared.
     dialect: std::sync::OnceLock<super::Dialect>,
@@ -492,12 +492,22 @@ impl Hooks {
         if cap == 0 {
             return;
         }
+        // The same statement again and again (a hot loop, or many tasks on one query) changes nothing: it is
+        // already the most recently used, so no entry moves and nothing is allocated. Readers share the lock,
+        // so threads sending the same statement do not queue behind each other.
+        if self
+            .prepared
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .last()
+            .is_some_and(|last| last == sql)
+        {
+            return;
+        }
         let mut list = self
             .prepared
-            .lock()
+            .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // The same statement again and again (a hot loop, or many tasks on one query) changes nothing: it is
-        // already the most recently used, so no entry moves and nothing is allocated.
         if list.last().is_some_and(|last| last == sql) {
             return;
         }
@@ -514,14 +524,14 @@ impl Hooks {
 
     /// The registry, least recently used first.
     pub fn prepared(&self) -> Vec<String> {
-        match self.prepared.lock() {
+        match self.prepared.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         }
     }
 
     pub fn clear_prepared(&self) {
-        match self.prepared.lock() {
+        match self.prepared.write() {
             Ok(mut list) => list.clear(),
             Err(poisoned) => poisoned.into_inner().clear(),
         }

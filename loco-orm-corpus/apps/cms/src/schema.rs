@@ -21,20 +21,21 @@ impl Change for CreateCms {
         });
         s.create_table("authors", |t| {
             t.id();
-            t.big_integer("site_id");
+            t.bigint("site_id");
             t.string("email").limit(255);
             t.string("display_name").limit(100);
             t.enum_int("role", [0, 1, 2]).default(0);
             t.text("bio").null();
             t.timestamps();
             t.unique(&["site_id", "email"][..]);
-            t.foreign_key("site_id", "sites", "id")
+            t.foreign_key("sites")
+                .column("site_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("pages", |t| {
             t.id();
-            t.big_integer("site_id");
-            t.big_integer("parent_id").null();
+            t.bigint("site_id");
+            t.bigint("parent_id").null();
             t.string("slug").limit(200);
             t.string("path").limit(2000);
             t.string("path_digest").limit(64);
@@ -45,8 +46,8 @@ impl Change for CreateCms {
                 .default("draft");
             t.timestamp("publish_at").null();
             t.timestamp("published_at").null();
-            t.big_integer("author_id").null();
-            t.big_integer("current_version_id").null();
+            t.bigint("author_id").null();
+            t.bigint("current_version_id").null();
             t.string("template").limit(50).default("default");
             t.jsonb("metadata");
             t.integer("lock_version").default(0);
@@ -55,37 +56,43 @@ impl Change for CreateCms {
             t.unique(&["site_id", "path_digest"][..]);
             t.index(&["site_id", "status", "publish_at"][..]);
             t.index(&["parent_id", "position", "id"][..]);
-            t.foreign_key("site_id", "sites", "id")
+            t.foreign_key("sites")
+                .column("site_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("parent_id", "pages", "id")
+            t.foreign_key("pages")
+                .column("parent_id")
                 .on_delete(OnDelete::Restrict);
-            t.foreign_key("author_id", "authors", "id")
+            t.foreign_key("authors")
+                .column("author_id")
                 .on_delete(OnDelete::SetNull);
         });
         s.create_table("page_versions", |t| {
             t.id();
-            t.big_integer("page_id");
+            t.bigint("page_id");
             t.integer("version_number");
             t.string("title").limit(255);
             t.text("body");
             t.enum_text("body_format", ["markdown", "html"])
                 .default("markdown");
-            t.big_integer("author_id").null();
+            t.bigint("author_id").null();
             t.string("change_note").limit(500).null();
             t.timestamp("created_at");
             t.unique(&["page_id", "version_number"][..]);
-            t.foreign_key("page_id", "pages", "id")
+            t.foreign_key("pages")
+                .column("page_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("author_id", "authors", "id")
+            t.foreign_key("authors")
+                .column("author_id")
                 .on_delete(OnDelete::SetNull);
         });
         // The circular foreign key, once both tables exist.
-        s.add_foreign_key("pages", "current_version_id", "page_versions", "id")
+        s.add_foreign_key("pages", "page_versions")
+            .column("current_version_id")
             .on_delete(OnDelete::SetNull);
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("site_id");
-            t.big_integer("author_id").null();
+            t.bigint("site_id");
+            t.bigint("author_id").null();
             t.string("slug").limit(200);
             t.string("title").limit(255);
             t.string("excerpt").limit(500).null();
@@ -95,22 +102,24 @@ impl Change for CreateCms {
             t.timestamp("publish_at").null();
             t.timestamp("published_at").null();
             t.integer("comments_count").default(0);
-            t.big_integer("view_count").default(0);
+            t.bigint("view_count").default(0);
             t.jsonb("metadata").null();
             t.integer("lock_version").default(0);
             t.timestamps();
             t.unique(&["site_id", "slug"][..]);
             t.index(&["site_id", "status", "published_at"][..]);
-            t.foreign_key("site_id", "sites", "id")
+            t.foreign_key("sites")
+                .column("site_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("author_id", "authors", "id")
+            t.foreign_key("authors")
+                .column("author_id")
                 .on_delete(OnDelete::SetNull);
         });
         s.create_table("comments", |t| {
             t.id();
             t.enum_text("commentable_type", ["Post", "Page"]);
-            t.big_integer("commentable_id");
-            t.big_integer("parent_id").null();
+            t.bigint("commentable_id");
+            t.bigint("parent_id").null();
             t.string("author_name").limit(100);
             t.string("author_email").limit(255).null();
             t.text("body");
@@ -118,65 +127,69 @@ impl Change for CreateCms {
             t.string("ip_address").limit(45).null();
             t.timestamps();
             t.index(&["commentable_type", "commentable_id", "created_at", "id"][..]);
-            t.foreign_key("parent_id", "comments", "id")
+            t.foreign_key("comments")
+                .column("parent_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("tags", |t| {
             t.id();
-            t.big_integer("site_id");
+            t.bigint("site_id");
             t.string("name").limit(100);
             t.string("slug").limit(100);
             t.integer("taggings_count").default(0);
             t.timestamps();
             t.unique(&["site_id", "slug"][..]);
-            t.foreign_key("site_id", "sites", "id")
+            t.foreign_key("sites")
+                .column("site_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("tag_id");
+            t.bigint("tag_id");
             t.enum_text("taggable_type", ["Post", "Page", "Attachment"]);
-            t.big_integer("taggable_id");
+            t.bigint("taggable_id");
             t.string("context").limit(32).default("tags");
             t.timestamp("created_at");
             t.unique(&["tag_id", "taggable_type", "taggable_id", "context"][..]);
             t.index(&["taggable_type", "taggable_id"][..]);
-            t.foreign_key("tag_id", "tags", "id")
+            t.foreign_key("tags")
+                .column("tag_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("attachments", |t| {
             t.id();
-            t.big_integer("site_id");
+            t.bigint("site_id");
             t.enum_text("attachable_type", ["Post", "Page"]).null();
-            t.big_integer("attachable_id").null();
+            t.bigint("attachable_id").null();
             t.string("filename").limit(255);
             t.string("content_type").limit(100);
-            t.big_integer("byte_size");
+            t.bigint("byte_size");
             t.string("checksum").limit(64);
             t.binary("thumbnail").null();
             t.string("alt_text").limit(500).null();
             t.timestamps();
-            t.foreign_key("site_id", "sites", "id").on_delete(OnDelete::Cascade);
-            t.check("chk_attachments_size", "byte_size >= 0");
-            t.check(
+            t.foreign_key("sites").column("site_id").on_delete(OnDelete::Cascade);
+            t.check_constraint("chk_attachments_size", "byte_size >= 0");
+            t.check_constraint(
                 "chk_attachments_owner",
                 "(attachable_type IS NULL AND attachable_id IS NULL) OR (attachable_type IS NOT NULL AND attachable_id IS NOT NULL)",
             );
         });
         s.create_table("redirects", |t| {
             t.id();
-            t.big_integer("site_id");
+            t.bigint("site_id");
             t.string("from_path").limit(2000);
             t.string("from_path_digest").limit(64);
             t.string("to_path").limit(2000);
             t.small_integer("status_code").default(301);
-            t.big_integer("hits").default(0);
+            t.bigint("hits").default(0);
             t.timestamp("last_hit_at").null();
             t.timestamps();
             t.unique(&["site_id", "from_path_digest"][..]);
-            t.foreign_key("site_id", "sites", "id")
+            t.foreign_key("sites")
+                .column("site_id")
                 .on_delete(OnDelete::Cascade);
-            t.check(
+            t.check_constraint(
                 "chk_redirects_status",
                 "status_code IN (301, 302, 307, 308)",
             );

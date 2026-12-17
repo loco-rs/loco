@@ -12,7 +12,7 @@ impl Change for Migration {
             c.string().null();
         });
         s.add_column("users", "age", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
     }
 }

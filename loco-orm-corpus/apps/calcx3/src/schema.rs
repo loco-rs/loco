@@ -15,7 +15,7 @@ impl Change for CreateCalcs {
             t.decimal("price", 10, 2).null();
             t.integer("qty").null();
             t.double("weight").null();
-            t.big_integer("big").null();
+            t.bigint("big").null();
             t.date("shipped_on").null();
             t.timestamp("seen_at").null();
             t.boolean("active").default(false);
@@ -27,8 +27,8 @@ impl Change for CreateCalcs {
         });
         s.create_table("line_items", |t| {
             t.id();
-            t.big_integer("order_id");
-            t.big_integer("product_id");
+            t.bigint("order_id");
+            t.bigint("product_id");
             t.integer("qty");
             t.index("order_id");
             t.index("product_id");

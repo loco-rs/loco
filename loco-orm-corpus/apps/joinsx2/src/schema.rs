@@ -15,10 +15,10 @@ impl Change for CreateJoinsx2 {
         s.create_table("employees", |t| {
             t.id();
             t.string("name").limit(10);
-            t.big_integer("manager_id").null();
-            t.big_integer("dept_id");
-            t.foreign_key("manager_id", "employees", "id");
-            t.foreign_key("dept_id", "depts", "id");
+            t.bigint("manager_id").null();
+            t.bigint("dept_id");
+            t.foreign_key("employees").column("manager_id");
+            t.foreign_key("depts").column("dept_id");
         });
         s.create_table("projects", |t| {
             t.id();
@@ -27,11 +27,11 @@ impl Change for CreateJoinsx2 {
         });
         s.create_table("assignments", |t| {
             t.id();
-            t.big_integer("employee_id");
-            t.big_integer("project_id");
+            t.bigint("employee_id");
+            t.bigint("project_id");
             t.string("role").limit(10);
-            t.foreign_key("employee_id", "employees", "id");
-            t.foreign_key("project_id", "projects", "id");
+            t.foreign_key("employees").column("employee_id");
+            t.foreign_key("projects").column("project_id");
         });
     }
 }

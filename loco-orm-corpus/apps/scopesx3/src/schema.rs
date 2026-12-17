@@ -14,7 +14,7 @@ impl Change for CreateTables {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(20);
             t.string("status").limit(10);
             t.integer("views");
@@ -22,7 +22,7 @@ impl Change for CreateTables {
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id");
+            t.bigint("post_id");
             t.string("body").limit(20);
             t.boolean("approved");
         });

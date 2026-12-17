@@ -496,15 +496,6 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
     })
 }
 
-/// [`normalise`] for an owned bind: only arrays and `Unencodable` need the borrowed path.
-pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
-    if needs_normalise(&b) {
-        normalise(&b, dialect)
-    } else {
-        Ok((b, None))
-    }
-}
-
 /// The binds [`normalise`] rewrites (arrays, Postgres kinds, enums, held and unencodable
 /// values); every other bind is written as it is.
 fn needs_normalise(b: &Bind) -> bool {
@@ -1087,9 +1078,6 @@ mod tests {
         ));
         let plain = normalise(&Bind::I64(1), Dialect::Sqlite).unwrap();
         assert!(matches!(plain, (Bind::I64(1), None)));
-        let (owned, cast) = normalise_owned(Bind::Text("t".into()), Dialect::Sqlite).unwrap();
-        assert!(matches!(owned, Bind::Text(t) if t == "t") && cast.is_none());
-        assert!(normalise_owned(Bind::Held(held("h")), Dialect::Postgres).is_err());
     }
 
     #[test]

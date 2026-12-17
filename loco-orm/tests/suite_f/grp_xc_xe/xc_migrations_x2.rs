@@ -25,11 +25,12 @@ impl Change for Make {
 struct Retype;
 impl Change for Retype {
     fn change(&self, s: &mut Schema) {
-        s.change_default("xc_x2_items", "n", DefaultValue::none(), true);
+        s.change_column_default("xc_x2_items", "n", DefaultValue::none(), true);
         s.add_column("xc_x2_items", "seen", |c| {
             c.boolean().default(true);
         });
-        s.change_null("xc_x2_items", "n", false).backfill(false);
+        s.change_column_null("xc_x2_items", "n", false)
+            .backfill(false);
     }
 }
 

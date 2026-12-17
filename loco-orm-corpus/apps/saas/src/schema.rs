@@ -22,7 +22,7 @@ impl Change for CreateSaas {
             t.timestamp("deleted_at").null();
             t.timestamps();
             t.unique("subdomain");
-            t.check("subdomain_lower", "subdomain = lower(subdomain)");
+            t.check_constraint("subdomain_lower", "subdomain = lower(subdomain)");
         });
         s.create_table("users", |t| {
             t.id();
@@ -40,19 +40,22 @@ impl Change for CreateSaas {
         });
         s.create_table("memberships", |t| {
             t.id();
-            t.big_integer("account_id");
-            t.big_integer("user_id");
+            t.bigint("account_id");
+            t.bigint("user_id");
             t.enum_text("role", ["owner", "admin", "member", "guest"])
                 .default("member");
-            t.big_integer("invited_by_id").null();
+            t.bigint("invited_by_id").null();
             t.timestamp("accepted_at").null();
             t.timestamp("deleted_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("invited_by_id", "users", "id")
+            t.foreign_key("users")
+                .column("invited_by_id")
                 .on_delete(OnDelete::SetNull);
             t.index("user_id");
             t.unique(["account_id", "user_id"])
@@ -61,31 +64,33 @@ impl Change for CreateSaas {
         });
         s.create_table("projects", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.string("key").limit(10);
             t.string("name").limit(255);
             t.text("description").null();
-            t.big_integer("lead_id").null();
+            t.bigint("lead_id").null();
             t.integer("position").default(0);
             t.integer("issues_count").default(0);
             t.integer("next_issue_number").default(1);
             t.timestamp("archived_at").null();
             t.timestamp("deleted_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("lead_id", "users", "id")
+            t.foreign_key("users")
+                .column("lead_id")
                 .on_delete(OnDelete::SetNull);
             t.index(["account_id", "position"]);
             t.unique(["account_id", "key"])
                 .where_("deleted_at IS NULL")
                 .name("index_projects_on_account_id_and_key");
-            t.check("key_upper", "key = upper(key)");
+            t.check_constraint("key_upper", "key = upper(key)");
         });
         s.create_table("issues", |t| {
             t.id();
-            t.big_integer("account_id");
-            t.big_integer("project_id");
+            t.bigint("account_id");
+            t.bigint("project_id");
             t.integer("number");
             t.string("title").limit(500);
             t.text("body").null();
@@ -95,96 +100,108 @@ impl Change for CreateSaas {
             )
             .default("open");
             t.small_integer("priority").default(2);
-            t.big_integer("assignee_id").null();
-            t.big_integer("reporter_id");
+            t.bigint("assignee_id").null();
+            t.bigint("reporter_id");
             t.date("due_on").null();
             t.decimal("estimate_points", 5, 1).null();
             t.timestamp("closed_at").null();
             t.integer("lock_version").default(0);
             t.timestamp("deleted_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("project_id", "projects", "id")
+            t.foreign_key("projects")
+                .column("project_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("assignee_id", "users", "id")
+            t.foreign_key("users")
+                .column("assignee_id")
                 .on_delete(OnDelete::SetNull);
-            t.foreign_key("reporter_id", "users", "id")
+            t.foreign_key("users")
+                .column("reporter_id")
                 .on_delete(OnDelete::Restrict);
             t.index(["account_id", "status"]);
             t.index(["project_id", "created_at"]);
             t.index("assignee_id");
             t.unique(["project_id", "number"]);
-            t.check("priority_range", "priority BETWEEN 0 AND 4");
-            t.check("estimate_nonneg", "estimate_points >= 0");
+            t.check_constraint("priority_range", "priority BETWEEN 0 AND 4");
+            t.check_constraint("estimate_nonneg", "estimate_points >= 0");
         });
         s.create_table("labels", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.string("name").limit(50);
             t.string("color").limit(7).default("#cccccc");
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
             t.unique("account_id")
                 .expression("account_id, lower(name)")
                 .name("index_labels_on_account_id_and_lower_name");
         });
         s.create_table("issue_labels", |t| {
-            t.big_integer("issue_id");
-            t.big_integer("label_id");
+            t.bigint("issue_id");
+            t.bigint("label_id");
             t.timestamp("created_at");
             t.primary_key(["issue_id", "label_id"]);
-            t.foreign_key("issue_id", "issues", "id")
+            t.foreign_key("issues")
+                .column("issue_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("label_id", "labels", "id")
+            t.foreign_key("labels")
+                .column("label_id")
                 .on_delete(OnDelete::Cascade);
             t.index("label_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("account_id");
-            t.big_integer("issue_id");
-            t.big_integer("author_id").null();
+            t.bigint("account_id");
+            t.bigint("issue_id");
+            t.bigint("author_id").null();
             t.text("body");
             t.timestamp("edited_at").null();
             t.timestamp("deleted_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("issue_id", "issues", "id")
+            t.foreign_key("issues")
+                .column("issue_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("author_id", "users", "id")
+            t.foreign_key("users")
+                .column("author_id")
                 .on_delete(OnDelete::SetNull);
             t.index(["issue_id", "created_at"]);
         });
         s.create_table("api_keys", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.string("name").limit(100);
             t.string("token_digest").limit(64);
             t.string("prefix").limit(8);
             t.string("scopes").limit(255).default("read");
-            t.big_integer("created_by_id").null();
+            t.bigint("created_by_id").null();
             t.timestamp("last_used_at").null();
             t.timestamp("expires_at").null();
             t.timestamp("revoked_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("created_by_id", "users", "id")
+            t.foreign_key("users")
+                .column("created_by_id")
                 .on_delete(OnDelete::SetNull);
             t.index("account_id");
             t.unique("token_digest");
         });
         s.create_table("audit_events", |t| {
             t.id();
-            t.big_integer("account_id").null();
+            t.bigint("account_id").null();
             t.enum_text("actor_type", ["User", "ApiKey", "System"]);
-            t.big_integer("actor_id").null();
+            t.bigint("actor_id").null();
             t.string("action").limit(100);
             t.string("auditable_type").limit(50).null();
-            t.big_integer("auditable_id").null();
+            t.bigint("auditable_id").null();
             t.jsonb("audited_changes").null();
             t.string("ip_address").limit(45).null();
             t.char("request_id", 36).null();
@@ -194,17 +211,19 @@ impl Change for CreateSaas {
         });
         s.create_table("invitations", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.string("email").limit(255);
             t.enum_text("role", ["admin", "member", "guest"]);
             t.string("token").limit(32);
-            t.big_integer("invited_by_id");
+            t.bigint("invited_by_id");
             t.timestamp("expires_at");
             t.timestamp("accepted_at").null();
             t.timestamps();
-            t.foreign_key("account_id", "accounts", "id")
+            t.foreign_key("accounts")
+                .column("account_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("invited_by_id", "users", "id")
+            t.foreign_key("users")
+                .column("invited_by_id")
                 .on_delete(OnDelete::Cascade);
             t.index(["account_id", "email"]);
             t.unique("token");

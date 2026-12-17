@@ -23,22 +23,22 @@ impl Change for CreateTouch {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
-            t.big_integer("editor_id");
+            t.bigint("author_id");
+            t.bigint("editor_id");
             t.string("title").limit(20);
             t.timestamp("seen_at").null();
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("author_id", "authors", "id");
-            t.foreign_key("editor_id", "editors", "id");
+            t.foreign_key("authors").column("author_id");
+            t.foreign_key("editors").column("editor_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id");
+            t.bigint("post_id");
             t.string("body").limit(20);
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("post_id", "posts", "id");
+            t.foreign_key("posts").column("post_id");
         });
         s.create_table("stamps", |t| {
             t.id();

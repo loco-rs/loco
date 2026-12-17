@@ -14,7 +14,7 @@ impl Change for CreateSchemadumpx {
             t.string("s_free").null();
             t.text("t").null();
             t.integer("i").default(5);
-            t.big_integer("b").null();
+            t.bigint("b").null();
             t.small_integer("sm").null();
             t.float("f").null();
             t.double("d").null();
@@ -36,11 +36,12 @@ impl Change for CreateSchemadumpx {
             .where_("b IS NOT NULL");
         s.create_table("sink_parts", |t| {
             t.id();
-            t.big_integer("sink_id");
+            t.bigint("sink_id");
             t.integer("qty").default(1);
-            t.foreign_key("sink_id", "sink", "id")
+            t.foreign_key("sink")
+                .column("sink_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("qty_positive", "qty > 0");
+            t.check_constraint("qty_positive", "qty > 0");
         });
     }
 }

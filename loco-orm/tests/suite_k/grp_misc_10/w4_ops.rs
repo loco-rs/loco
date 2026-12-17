@@ -27,10 +27,10 @@ fn base(s: &mut Schema) {
         t.string("title");
         t.text("body").null();
         t.integer("votes").default(0);
-        t.big_integer("editor_id").null();
+        t.bigint("editor_id").null();
         t.timestamps();
         t.index(["title", "created_at"]);
-        t.check("title_present", "length(title) > 0");
+        t.check_constraint("title_present", "length(title) > 0");
     });
     s.create_table("notes", |t| {
         t.id();
@@ -92,7 +92,7 @@ inversion!(create_table, |s| {
         t.lock_version();
         t.timestamps();
         t.unique(["post_id", "state"]);
-        t.check("body_len", "length(body) > 0");
+        t.check_constraint("body_len", "length(body) > 0");
     });
 });
 
@@ -148,7 +148,7 @@ inversion!(rename_column, |s| s
 
 inversion!(change_column_with_from, |s| {
     s.change_column("posts", "votes", |c| {
-        c.big_integer().default(0);
+        c.bigint().default(0);
     })
     .from(|c| {
         c.integer().default(0);
@@ -156,18 +156,19 @@ inversion!(change_column_with_from, |s| {
 });
 
 inversion!(change_null_to_not_null, |s| {
-    s.change_null("posts", "body", false)
+    s.change_column_null("posts", "body", false)
         .backfill(String::new());
 });
 
 inversion!(change_null_to_nullable, |s| {
-    s.change_null("posts", "title", true);
+    s.change_column_null("posts", "title", true);
 });
 
-inversion!(change_default, |s| s.change_default("posts", "votes", 0, 1));
+inversion!(change_default, |s| s
+    .change_column_default("posts", "votes", 0, 1));
 
 inversion!(change_default_to_none, |s| {
-    s.change_default("posts", "votes", 0, DefaultValue::none());
+    s.change_column_default("posts", "votes", 0, DefaultValue::none());
 });
 
 inversion!(add_index_partial_unique, |s| {
@@ -187,12 +188,13 @@ inversion!(remove_index, |s| {
 });
 
 inversion!(add_foreign_key, |s| {
-    s.add_foreign_key("posts", "editor_id", "authors", "id")
+    s.add_foreign_key("posts", "authors")
+        .column("editor_id")
         .on_delete(OnDelete::SetNull);
 });
 
 inversion!(remove_foreign_key, |s| {
-    s.remove_foreign_key("posts", "author_id", "authors", "id");
+    s.remove_foreign_key("posts", "authors").column("author_id");
 });
 
 inversion!(add_reference, |s| {
@@ -204,14 +206,14 @@ inversion!(remove_reference, |s| {
         .foreign_key(true);
 });
 
-inversion!(add_check, |s| s.add_check(
+inversion!(add_check, |s| s.add_check_constraint(
     "posts",
     "votes_positive",
     "votes >= 0"
 ));
 
 inversion!(remove_check, |s| {
-    s.remove_check("posts", "title_present", "length(title) > 0");
+    s.remove_check_constraint("posts", "title_present", "length(title) > 0");
 });
 
 inversion!(create_enum_and_column, |s| {
@@ -241,7 +243,7 @@ inversion!(change_table, |s| {
         t.string("summary").null();
         t.index("summary");
         t.rename("body", "content");
-        t.check("summary_len", "length(summary) < 500");
+        t.check_constraint("summary_len", "length(summary) < 500");
         t.references("reviewer_id", "authors").null();
     });
 });
@@ -273,7 +275,7 @@ inversion!(on_dialect, |s| {
 inversion!(rename_then_rebuild, |s| {
     // SQLite rebuilds the renamed table from the replayed definition.
     s.rename_column("posts", "title", "headline");
-    s.change_null("posts", "headline", true);
+    s.change_column_null("posts", "headline", true);
 });
 
 #[tokio::test]

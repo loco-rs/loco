@@ -4988,7 +4988,55 @@ impl TxRef<'_> {
 }
 
 impl sealed::Sealed for Transaction<'_> {}
+/// The `Executor` methods a transaction and a savepoint answer alike, from their shared core.
+macro_rules! core_executor {
+    () => {
+        fn transaction_isolation(&self) -> Option<Isolation> {
+            self.isolation()
+        }
+        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+            async { self.begin_savepoint().await.map(Some) }
+        }
+        fn __in_transaction(&self) -> bool {
+            true
+        }
+        fn dialect(&self) -> Dialect {
+            self.core.dialect
+        }
+        fn now(&self) -> Timestamp {
+            truncate_micros(self.core.clock.now())
+        }
+        fn __hooks(&self) -> Option<&Arc<Hooks>> {
+            Some(&self.core.open.hooks)
+        }
+        fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+            async move { self.core.fetch(statement).await }
+        }
+        fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+            async move { self.core.execute(statement).await }
+        }
+        fn __defer(&self, deferred: Deferred) -> Result<()> {
+            self.core.defer(deferred);
+            Ok(())
+        }
+        fn __deleting(&self) -> Option<&DeletingRows> {
+            Some(&self.core.deleting)
+        }
+        fn __destroyed(&self) -> Option<&DeletingRows> {
+            Some(&self.core.destroyed)
+        }
+        fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+            self.core.queue_later(key, columns, statement);
+            true
+        }
+        fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+            self.core.take_later(key)
+        }
+    };
+}
+
 impl Executor for Transaction<'_> {
+    core_executor!();
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
     }
@@ -5001,49 +5049,8 @@ impl Executor for Transaction<'_> {
     fn transaction_uuid(&self) -> Option<String> {
         Some(self.uuid().to_owned())
     }
-    fn transaction_isolation(&self) -> Option<Isolation> {
-        self.isolation()
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        async { self.begin_savepoint().await.map(Some) }
-    }
-    fn __in_transaction(&self) -> bool {
-        true
-    }
     fn __in_block(&self) -> bool {
         !self.core.fixture.load(Ordering::Relaxed) || !lock(&self.core.blocks).stack.is_empty()
-    }
-    fn dialect(&self) -> Dialect {
-        self.core.dialect
-    }
-    fn now(&self) -> Timestamp {
-        truncate_micros(self.core.clock.now())
-    }
-    fn __hooks(&self) -> Option<&Arc<Hooks>> {
-        Some(&self.core.open.hooks)
-    }
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        async move { self.core.fetch(statement).await }
-    }
-    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        async move { self.core.execute(statement).await }
-    }
-    fn __defer(&self, deferred: Deferred) -> Result<()> {
-        self.core.defer(deferred);
-        Ok(())
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        Some(&self.core.deleting)
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        Some(&self.core.destroyed)
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.core.queue_later(key, columns, statement);
-        true
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.core.take_later(key)
     }
 }
 impl InTransaction for Transaction<'_> {}
@@ -5346,6 +5353,7 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    core_executor!();
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))
     }
@@ -5356,49 +5364,8 @@ impl Executor for Savepoint<'_> {
                 .clone(),
         )
     }
-    fn transaction_isolation(&self) -> Option<Isolation> {
-        self.isolation()
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        async { self.begin_savepoint().await.map(Some) }
-    }
-    fn __in_transaction(&self) -> bool {
-        true
-    }
     fn __in_block(&self) -> bool {
         true
-    }
-    fn dialect(&self) -> Dialect {
-        self.core.dialect
-    }
-    fn now(&self) -> Timestamp {
-        truncate_micros(self.core.clock.now())
-    }
-    fn __hooks(&self) -> Option<&Arc<Hooks>> {
-        Some(&self.core.open.hooks)
-    }
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        async move { self.core.fetch(statement).await }
-    }
-    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        async move { self.core.execute(statement).await }
-    }
-    fn __defer(&self, deferred: Deferred) -> Result<()> {
-        self.core.defer(deferred);
-        Ok(())
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        Some(&self.core.deleting)
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        Some(&self.core.destroyed)
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.core.queue_later(key, columns, statement);
-        true
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.core.take_later(key)
     }
 }
 impl InTransaction for Savepoint<'_> {}

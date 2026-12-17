@@ -31,7 +31,7 @@ async fn serials(big: bool) -> Mig {
             t.id();
             if big {
                 t.bigserial("seq");
-                t.big_integer("serials_id").null().default_sql(seq);
+                t.bigint("serials_id").null().default_sql(seq);
             } else {
                 t.serial("seq");
                 t.integer("serials_id").null().default_sql(seq);
@@ -209,7 +209,7 @@ async fn adapters__postgresql__serial__test_schema_dump_with_not_bigserial() {
     check_match(
         "L86",
         &dump_table(&m, "postgresql_big_serials").await,
-        r#"t\.big_integer\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_big_serials_id_seq'::regclass\)"\)"#,
+        r#"t\.bigint\("serials_id"\)\.null\(\)\.default_sql\("nextval\('postgresql_big_serials_id_seq'::regclass\)"\)"#,
     );
 }
 

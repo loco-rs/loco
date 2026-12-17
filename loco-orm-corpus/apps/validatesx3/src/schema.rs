@@ -21,7 +21,7 @@ impl Change for CreateMembers {
             t.integer("age").null();
             t.string("role").limit(10).null();
             t.string("bio").limit(40).null();
-            t.big_integer("team_id").null();
+            t.bigint("team_id").null();
         });
     }
 }
