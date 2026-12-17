@@ -73,7 +73,7 @@ Create through a scoped query, the way Rails' `where(..).create` works. The quer
 ```rust
 let document = Document::query()
     .in_tenant(tenant_id)
-    .create(Document::new().title(params.title), &ctx.db)
+    .create(Document::new().set(Document::title, params.title), &ctx.db)
     .await?;
 ```
 
@@ -87,7 +87,7 @@ Use scoped bulk writes when changing or deleting an existing tenant-owned row. L
 let updated = Document::filter(Document::id.eq(Id::new(document_id)))
     .in_tenant(tenant_id)
     .change()
-    .title(params.title)
+    .set(Document::title, params.title)
     .update_all(&ctx.db)
     .await?;
 

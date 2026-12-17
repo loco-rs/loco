@@ -150,8 +150,8 @@ async fn create(
     let _current_user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
 
     let item = Note::new()
-        .title(params.title)
-        .content(params.content)
+        .set(Note::title, params.title)
+        .set(Note::content, params.content)
         .create(&ctx.db)
         .await?;
 
