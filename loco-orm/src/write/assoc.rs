@@ -812,14 +812,7 @@ where
         let built = self.build(new);
         let mut values = built.values.clone();
         super::scope_defaults::<R::Target>(&mut values);
-        super::graph::before_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
-        super::graph::after_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
+        super::graph::added_new::<R>(self.owner, &values)?;
         Ok(built)
     }
 
@@ -2148,14 +2141,7 @@ where
     /// `after_add` callbacks run on it as a new record; nothing is written (D460).
     pub fn build_added<N: PartialRow<R::Target>>(&self, new: N) -> Result<Built<R::Target>> {
         let values = new.__partial();
-        super::graph::before_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
-        super::graph::after_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
+        super::graph::added_new::<R>(self.owner, &values)?;
         Ok(Built::new(values))
     }
 
@@ -2163,14 +2149,7 @@ where
     /// an unsaved member): the relation's `before_remove` / `after_remove` run on it as a new
     /// record; nothing is written (D460).
     pub fn discard_built(&self, built: &Built<R::Target>) -> Result<()> {
-        super::graph::before_remove::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(built.values())),
-        )?;
-        super::graph::after_remove::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(built.values())),
-        )
+        super::graph::removed_new::<R>(self.owner, built.values())
     }
 
     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
@@ -3593,14 +3572,7 @@ where
                 .scope_for_create()
                 .into_values(),
         );
-        super::graph::before_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
-        super::graph::after_add::<R>(
-            self.owner,
-            super::graph::Member::New(super::graph::NewValues::of(&values)),
-        )?;
+        super::graph::added_new::<R>(self.owner, &values)?;
         Ok(Built::new(values))
     }
 
