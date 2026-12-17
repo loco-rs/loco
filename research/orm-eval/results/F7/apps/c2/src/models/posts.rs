@@ -17,7 +17,7 @@ pub struct Post {
     #[validate(presence, length(maximum = 200))]
     pub title: String,
     #[column(generate)]
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub slug: String,
     #[validate(presence)]
     pub content: String,

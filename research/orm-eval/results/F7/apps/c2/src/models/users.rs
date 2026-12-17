@@ -34,7 +34,7 @@ pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
     pub pid: Uuid,
-    #[validate(email, unique)]
+    #[validate(email, uniqueness)]
     pub email: String,
     pub password: String,
     #[column(generate = new_api_key)]
@@ -166,7 +166,7 @@ impl User {
     pub async fn create_with_password(params: &RegisterParams, db: &Db) -> ModelResult<Self> {
         let password_hash =
             hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
-        // `#[validate(unique)]` on `email` is the existence check; its `Taken` is the starter's
+        // `#[validate(uniqueness)]` on `email` is the existence check; its `Taken` is the starter's
         // `EntityAlreadyExists`. `transaction` lets the block fail with `ModelError`.
         db.transaction(async |tx| {
             Self::new()
