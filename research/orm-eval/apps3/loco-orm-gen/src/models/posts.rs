@@ -14,10 +14,10 @@ use super::{
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<User>,
-    #[validate(presence, length(max = 200))]
+    #[validate(presence, length(maximum = 200))]
     pub title: String,
     #[column(generate)]
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub slug: String,
     #[validate(presence)]
     pub content: String,
@@ -71,8 +71,8 @@ impl Post {
     }
 
     pub fn recent(q: orm::Query<Post>) -> orm::Query<Post> {
-        q.order_by(Post::published_at.desc())
-            .order_by(Post::id.desc())
+        q.order(Post::published_at.desc())
+            .order(Post::id.desc())
     }
 
     pub fn tagged(name: &str) -> Cond<Post> {
@@ -93,17 +93,17 @@ impl Post {
         Post::filter(Post::only_published())
             .filter(tag.map(Post::tagged))
             .scope(Post::recent)
-            .with(Post::author)
-            .with(Post::tags)
+            .includes(Post::author)
+            .includes(Post::tags)
             .paginate(page, per_page, db)
             .await
     }
 
     pub async fn find_detailed(id: i64, db: &Db) -> orm::Result<Detailed> {
         Post::filter(Post::id.eq(Id::new(id)))
-            .with(Post::author)
-            .with(Post::tags)
-            .with(Post::comments.order_by(Comment::id).with(Comment::author))
+            .includes(Post::author)
+            .includes(Post::tags)
+            .includes(Post::comments.order(Comment::id).includes(Comment::author))
             .first(db)
             .await
             .required()

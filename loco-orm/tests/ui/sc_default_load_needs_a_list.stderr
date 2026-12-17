@@ -1,5 +1,5 @@
 error: `default_load` takes a list of relations of this model: `default_load = [projects]`
- --> tests/ui/sc_default_load_needs_a_list.rs:4:42
+ --> tests/ui/sc_default_load_needs_a_list.rs:4:47
   |
-4 | #[model(table = "things", default_load = "comments")]
-  |                                          ^^^^^^^^^^
+4 | #[model(table_name = "things", default_load = "comments")]
+  |                                               ^^^^^^^^^^

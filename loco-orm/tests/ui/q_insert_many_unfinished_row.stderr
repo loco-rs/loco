@@ -1,4 +1,4 @@
-error[E0277]: cannot create the record: required column `user::__names::name` is not set
+error[E0277]: cannot create `User`: required column `user::__names::name` (`std::string::String`) is not set
  --> tests/ui/q_insert_many_unfinished_row.rs:5:30
   |
 5 |     let _ = User::insert_all([User::new().email("a@x.test")]);
@@ -6,12 +6,12 @@ error[E0277]: cannot create the record: required column `user::__names::name` is
   |             |
   |             required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::col::IsSet<user::__names::name>` is not implemented for `loco_orm::write::Unset`
-help: the trait `NewRow<User>` is conditionally implemented for `NewUser<(S0, S1)>`
+  = help: the trait `loco_orm::col::IsSet<User, user::__names::name, std::string::String>` is not implemented for `loco_orm::write::Unset`
+help: the trait `NewRow<User>` is implemented for `NewUser<(S0, S1)>`
  --> tests/ui/support/models.rs
   |
   | #[model]
-  | ^^^^^^^^ unsatisfied requirement introduced here: `loco_orm::write::Unset: loco_orm::col::IsSet<user::__names::name>`
+  | ^^^^^^^^
 note: required for `NewUser<(loco_orm::write::Set, loco_orm::write::Unset)>` to implement `NewRow<User>`
  --> tests/ui/support/models.rs
   |

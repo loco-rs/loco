@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
  --> tests/ui/p7_create_integer.rs:5:36
   |
 5 |     let _ = Post::new().created_at(5);
@@ -6,7 +6,7 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>`
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the trait `loco_orm::expr::Value<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `f32` implements `loco_orm::expr::Value<X, f32>`
             `f64` implements `loco_orm::expr::Value<X, f64>`

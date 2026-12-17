@@ -35,6 +35,12 @@ no!(
     "write `Post::filter(..).change().votes(0).update_all(db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set"
 );
 
+no!(
+    NoAttribute,
+    "a model has no `attribute(..)` declaration: its fields are the struct's",
+    "a field is a struct field, so `Model::attribute(..)` adds nothing at run time; to ask whether a column exists write `Model::has_attribute(\"title\")` (Rails `has_attribute?`)"
+);
+
 /// The Rails methods of a record or a model that Loco answers with a message.
 #[doc(hidden)]
 pub trait RailsMethods: Sized {
@@ -51,6 +57,13 @@ pub trait RailsMethods: Sized {
         Self: NoUpdateOnRecord,
     {
         unreachable!("NoUpdateOnRecord has no implementations")
+    }
+    /// Rails `klass.attribute :name, type`.
+    fn attribute<A>(_name: A)
+    where
+        Self: NoAttribute,
+    {
+        unreachable!("NoAttribute has no implementations")
     }
 }
 impl<M: Model> RailsMethods for M {}

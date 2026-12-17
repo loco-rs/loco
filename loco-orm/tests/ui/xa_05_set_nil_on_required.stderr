@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
+error[E0277]: column `post::__names::title` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
  --> tests/ui/xa_05_set_nil_on_required.rs:6:31
   |
 6 |     let _ = Post::new().title(None::<String>);
@@ -6,7 +6,7 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<std::string::String>`
+  = help: the trait `loco_orm::expr::Value<post::__names::title, std::string::String>` is not implemented for `Option<std::string::String>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`

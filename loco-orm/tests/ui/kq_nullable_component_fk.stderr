@@ -16,6 +16,6 @@ help: the following other types implement trait `loco_orm::load::KeyField<K>`
 note: required for `i32` to implement `<comment::post as Relation>::source_key::{closure#0}::__Component<Option<i32>>`
   --> tests/ui/kq_nullable_component_fk.rs:11:1
    |
-11 | #[model(table = "ui_comments")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+11 | #[model(table_name = "ui_comments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
