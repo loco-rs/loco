@@ -152,6 +152,7 @@ export default defineConfig({
               items: [
                 { slug: 'docs/how-to/jwt-auth' },
                 { slug: 'docs/how-to/api-key-auth' },
+                { slug: 'docs/how-to/basic-auth' },
                 { slug: 'docs/how-to/jwt-locations' },
                 { slug: 'docs/how-to/hash-passwords' },
               ],

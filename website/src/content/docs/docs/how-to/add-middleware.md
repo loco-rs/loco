@@ -106,7 +106,7 @@ pub async fn list(ip: RemoteIP, State(ctx): State<AppContext>) -> Result<Respons
 
 ## 4. Apply a middleware to a single route instead of globally
 
-Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, use `Routes::layer` — see [Add a controller § 7](/docs/how-to/add-controller#7-apply-a-tower-layer-to-just-one-controller-or-route).
+Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, use `Routes::layer` — see [Add a controller § 7](/docs/how-to/add-controller#7-apply-a-tower-layer-to-just-one-controller-or-route). To put a username and password in front of a few routes, use the built-in [`BasicAuth` layer](/docs/how-to/basic-auth).
 
 ## 5. Write a custom middleware
 
