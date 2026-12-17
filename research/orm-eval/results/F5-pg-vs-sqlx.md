@@ -67,6 +67,15 @@ two statements loco-orm is 1.09x on PostgreSQL (the cost is the second statement
 each comment, decoded into models) and 0.34x on SQLite. The PostgreSQL gap to the 1-query contender is the
 statement shape, which matches Rails, not client cost.
 
+Paired check at `2173fce5c`, loco-orm vs the raw same-2-statements contender (`c12b`), 10 interleaved pairs
+(order alternated each pair, 5 runs per op, fresh schema before every run). The machine was busier than for the
+table above, so absolutes are higher (loco-orm median 1469 µs, raw 1422 µs); compare the ratios.
+Per-pair loco / raw: 1.04 1.01 1.00 1.05 1.02 1.01 1.02 1.14 1.19 0.98. Median 1.02, range 0.98-1.19; loco-orm is
+slower in 8 of 10 pairs, by 5% or less in 7 of them, and 14-19% in the two pairs where the raw run was fastest.
+Ratio of the medians 1.03. So against the same two statements loco-orm is about 2-3% slower on PostgreSQL, inside
+the 25% target; the earlier 0.96 (five passes, join dropped) and the 1.09 above (five passes) are the two ends of
+the same noise.
+
 ## b5
 
 b5 on PostgreSQL, 10 interleaved loco/raw pairs (5 runs each): ratios 1.23 0.98 0.99 0.88 1.02
