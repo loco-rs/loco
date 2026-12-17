@@ -40,6 +40,7 @@ mod sc_features;
 mod sc_none_features;
 mod sc_scope_assoc_features;
 mod sg_features;
+mod short_columns;
 mod so_features;
 mod sr_char;
 mod sr_char_bpchar;
