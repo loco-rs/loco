@@ -106,9 +106,17 @@ async fn kind(db: &Db, column: &str) -> (bool, bool) {
     (c.generated.is_some(), c.generated_virtual)
 }
 
+/// A Postgres schema of its own per call: the postgresql and sqlite3 wrappers share each body and
+/// run in parallel, so a fixed name would let one drop the other's schema mid-test.
+async fn pg(name: &str) -> Option<Db> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    common::pg(&format!("{name}_{n}")).await
+}
+
 async fn dbs(name: &str) -> Vec<Db> {
     let mut out = vec![common::sqlite().await];
-    if let Some(pg) = common::pg(name).await {
+    if let Some(pg) = pg(name).await {
         out.push(pg);
     }
     out
@@ -195,7 +203,7 @@ async fn adapters__virtual_column_test__test_change_table_with_stored_generated_
 /// computes on read); `test_non_persisted_column` (before 18 the migration is refused).
 #[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_as_stored_false() {
-    let Some(db) = common::pg("qrv_stored_false").await else {
+    let Some(db) = pg("qrv_stored_false").await else {
         return;
     };
     let version = pg_version(&db).await;
@@ -219,7 +227,7 @@ async fn adapters__virtual_column_test__test_change_table_as_stored_false() {
 
 #[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_without_stored_option() {
-    let Some(db) = common::pg("qrv_no_stored").await else {
+    let Some(db) = pg("qrv_no_stored").await else {
         return;
     };
     let version = pg_version(&db).await;
@@ -243,7 +251,7 @@ async fn adapters__virtual_column_test__test_change_table_without_stored_option(
 
 #[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_non_persisted_column() {
-    let Some(db) = common::pg("qrv_non_persisted").await else {
+    let Some(db) = pg("qrv_non_persisted").await else {
         return;
     };
     if pg_version(&db).await >= 180_000 {

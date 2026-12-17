@@ -120,6 +120,30 @@ fn unscope_sql() {
     );
 }
 
+/// Rails `unscope(:from)`, and `only` dropping the source it was not given (`values.slice`).
+#[test]
+fn unscope_from_sql() {
+    let plain = r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items""#;
+    let from = |d| Item::query().from_raw("sc_items /* src */").to_sql(d);
+    let raw =
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM sc_items /* src */"#;
+    snap("from_raw", from, raw, raw);
+    let unscoped = |d| {
+        Item::query()
+            .from_raw("sc_items /* src */")
+            .unscope(Clause::From)
+            .to_sql(d)
+    };
+    snap("unscope from", unscoped, plain, plain);
+    let only = |d| {
+        Item::query()
+            .from_raw("sc_items /* src */")
+            .only([Clause::Where])
+            .to_sql(d)
+    };
+    snap("only drops from", only, plain, plain);
+}
+
 #[test]
 fn unscope_keeps_the_rest_sql() {
     snap(

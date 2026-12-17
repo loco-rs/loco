@@ -345,6 +345,15 @@ pub enum Node {
 }
 
 impl Node {
+    /// `expr IN (list)`, or `NOT IN` when `negated`.
+    pub(crate) fn within(expr: Self, list: Vec<Self>, negated: bool) -> Self {
+        Self::In {
+            expr: Box::new(expr),
+            list,
+            negated,
+        }
+    }
+
     /// An aggregate call (not a window function), possibly cast, named or filtered.
     #[must_use]
     pub fn is_aggregate(&self) -> bool {
@@ -968,6 +977,9 @@ pub enum Clause {
     With,
     /// The `optimizer_hints` comment.
     OptimizerHints,
+    /// The row source `from_raw` or `from_table` set (Rails `unscope(:from)`): the model's
+    /// table again.
+    From,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.

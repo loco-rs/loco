@@ -1,7 +1,7 @@
 //! loco-orm models for the b1-b5 harness: `users` and `posts`, same columns as every other stack.
 use loco_orm::prelude::*;
 
-#[model(table = "users")]
+#[model(table_name = "users")]
 #[has_many(posts: Post)]
 #[has_many(images: Image, as = imageable)]
 pub struct User {
@@ -11,7 +11,7 @@ pub struct User {
     pub created_at: Timestamp,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment)]
 #[has_many(taggings: Tagging)]
@@ -30,7 +30,7 @@ pub struct Post {
 }
 
 /// Hooked variant for b3/b4 "with hooks": before_create/before_update only (P9 may skip BEGIN/COMMIT).
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct HookedPost {
     pub id: Id<HookedPost>,
     pub user_id: Id<User>,
@@ -53,7 +53,7 @@ impl Callbacks for HookedPost {
 }
 
 /// Same hooks plus a no-op `after_write`: keeps the transaction (control, no P9 skip).
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct TxPost {
     pub id: Id<TxPost>,
     pub user_id: Id<User>,
@@ -103,7 +103,7 @@ impl Post {
     }
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -112,13 +112,13 @@ pub struct Comment {
     pub created_at: Timestamp,
 }
 
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -127,7 +127,7 @@ pub struct Tagging {
     pub tag_id: Id<Tag>,
 }
 
-#[model(table = "images")]
+#[model(table_name = "images")]
 pub struct Image {
     pub id: Id<Image>,
     pub url: String,

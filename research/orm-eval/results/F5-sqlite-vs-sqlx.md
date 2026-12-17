@@ -74,3 +74,29 @@ not scale either: its 4-thread number moved between 0.84x and 1.3x of 1 thread a
 pthread mutex inside `sqlite3PagerSharedLock`/`pager_unlock` (the WAL shared-memory lock taken at the
 start and end of every read transaction). The only lock of ours that appeared was the prepared-statement
 registry, now read under a shared lock (`3ae315292`). The remaining 4-thread limit is SQLite's.
+
+## Re-run at `1d04d362e`
+
+Same commands and machine, median of 3 passes (ns per operation). The machine was busier than for the first run, so raw sqlx is 10-25% slower in absolute terms than above; compare the ratio column. The bench harness's `#[model(table = ..)]` attributes were renamed to `table_name` so it builds.
+
+| op | loco-orm | raw sqlx | loco / sqlx |
+|---|---:|---:|---:|
+| b1 find by pk | 2,212 | 20,807 | 0.11 |
+| b2 list 100 | 56,391 | 204,070 | 0.28 |
+| b3 insert | 29,293 | 66,124 | 0.44 |
+| b4 update one column | 12,142 | 34,180 | 0.36 |
+| b5 eager load 100 users + posts | 662,835 | 2,233,168 | 0.30 |
+| c1 nested includes, 3 levels | 546,908 | 1,644,122 | 0.33 |
+| c2 has-many-through includes | 283,796 | 523,093 | 0.54 |
+| c3 polymorphic includes | 123,309 | 356,171 | 0.35 |
+| c4 scope + join | 114,680 | 175,091 | 0.65 |
+| c5 insert_all 1k | 1,850,112 | 2,108,186 | 0.88 |
+| c6 update_all | 6,059 | 21,112 | 0.29 |
+| c7 delete_all 100 | 169,010 | 162,446 | 1.04 |
+| c8 count | 27,614 | 41,911 | 0.66 |
+| c9 exists | 1,989 | 16,091 | 0.12 |
+| c10 pluck 100 | 17,795 | 67,226 | 0.26 |
+| c11 find by indexed column | 2,951 | 17,592 | 0.17 |
+| c12 (extra op) | 98,583 | 176,968 | 0.56 |
+
+Ratios match the first run within noise (b3 0.40 to 0.44; c7 1.00 to 1.04, samples vary 145-194 µs). loco-orm is not slower than raw sqlx in any case except that c7 is a tie.

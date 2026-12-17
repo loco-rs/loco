@@ -119,7 +119,6 @@ pub mod guide {
 pub mod scope;
 pub mod serializable;
 pub mod serialized;
-mod ser;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
@@ -350,7 +349,6 @@ pub mod __private {
         Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
-    pub use crate::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::model::StiWithin;
     pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
     pub use crate::model::{
@@ -370,6 +368,7 @@ pub mod __private {
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
     pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::serializable::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::types::Timestamp;
     pub use crate::types::{
         decode_key_at, decode_nullable, decode_nullable_lenient, decode_nullable_strict,

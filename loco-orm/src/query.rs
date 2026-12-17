@@ -733,6 +733,7 @@ impl Unscope for Clause {
             Self::Annotate => ast.annotations.clear(),
             Self::With => ast.ctes.clear(),
             Self::OptimizerHints => ast.optimizer_hints.clear(),
+            Self::From => (ast.from, ast.from_table, ast.from_raw) = (None, None, None),
         }
     }
 }
@@ -1552,7 +1553,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// is `Author::query().join_derived::<Counts, _, _, _>(Comment::query().select((Comment::author_id,
     /// count())).group(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
     pub fn join_derived<N, S2, T, I>(
-        mut self,
+        self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<N>, L>
@@ -1561,10 +1562,25 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
+        self.join_select(select.ast, N::TABLE, condition.node(), false, false)
+    }
+
+    /// Join `select` read as `alias` on `on`, `LEFT` and `LATERAL` as asked.
+    fn join_select<S2>(
+        mut self,
+        select: SelectAst,
+        alias: &'static str,
+        on: Node,
+        left: bool,
+        lateral: bool,
+    ) -> Query<M, S2, L> {
+        let source = Some(Box::new(select));
         self.ast.joins.push(JoinAst {
-            source: Some(Box::new(select.ast)),
-            alias: Some(N::TABLE),
-            ..plain_join(N::TABLE, condition.node())
+            source,
+            left,
+            lateral,
+            alias: Some(alias),
+            ..plain_join(alias, on)
         });
         self.rescope()
     }
@@ -1572,7 +1588,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `LEFT OUTER JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
     /// and the derived table's columns are nullable in a projection.
     pub fn left_join_derived<N, S2, T, I>(
-        mut self,
+        self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<Opt<N>>, L>
@@ -1581,13 +1597,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<Opt<N>>, I>,
     {
-        self.ast.joins.push(JoinAst {
-            source: Some(Box::new(select.ast)),
-            left: true,
-            alias: Some(N::TABLE),
-            ..plain_join(N::TABLE, condition.node())
-        });
-        self.rescope()
+        self.join_select(select.ast, N::TABLE, condition.node(), true, false)
     }
 
     /// `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
@@ -1595,7 +1605,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Arel writes `LATERAL (..)` on every dialect; PostgreSQL runs it and SQLite rejects it when
     /// the statement runs, as in Rails.
     pub fn join_lateral<N, S2, T, I>(
-        mut self,
+        self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<N>, L>
@@ -1604,19 +1614,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
-        self.ast.joins.push(JoinAst {
-            lateral: true,
-            source: Some(Box::new(select.ast)),
-            alias: Some(N::TABLE),
-            ..plain_join(N::TABLE, condition.node())
-        });
-        self.rescope()
+        self.join_select(select.ast, N::TABLE, condition.node(), false, true)
     }
 
     /// `LEFT OUTER JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
     /// [`join_lateral`](Self::join_lateral), and the derived table's columns are nullable.
     pub fn left_join_lateral<N, S2, T, I>(
-        mut self,
+        self,
         select: Select<S2, N::Row>,
         condition: Cond<T>,
     ) -> Query<M, S::Plus<Opt<N>>, L>
@@ -1625,14 +1629,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<Opt<N>>, I>,
     {
-        self.ast.joins.push(JoinAst {
-            lateral: true,
-            source: Some(Box::new(select.ast)),
-            left: true,
-            alias: Some(N::TABLE),
-            ..plain_join(N::TABLE, condition.node())
-        });
-        self.rescope()
+        self.join_select(select.ast, N::TABLE, condition.node(), true, true)
     }
 
     /// Join written as SQL text (Rails `joins("LEFT JOIN developers_projects ON developers.id = developers_projects.developer_id")`
