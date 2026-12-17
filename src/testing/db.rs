@@ -298,7 +298,7 @@ mod tests {
     #[cfg(feature = "postgres")]
     #[tokio::test]
     async fn postgres_test_support() {
-        let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_container().await;
+        let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
         let pg: PostgresTest = PostgresTest::new(&conn).expect("create Postgres test support");
 
         pg.init_db().await;

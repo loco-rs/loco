@@ -447,7 +447,7 @@ fn millis(ttl: Duration) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_cfg::{config::get_sqlite_test_config, postgres::setup_postgres_container};
+    use crate::tests_cfg::{config::get_sqlite_test_config, postgres::setup_postgres_database};
 
     async fn connect(config: &crate::config::Database) -> Db {
         crate::db::connect(config, &Clock::system()).await.unwrap()
@@ -596,7 +596,7 @@ mod tests {
 
     #[tokio::test]
     async fn postgres_behaves_like_a_cache() {
-        let (url, _container) = setup_postgres_container().await;
+        let (url, _container) = setup_postgres_database().await;
         let mut config = crate::tests_cfg::config::get_database_config();
         config.uri = url;
         let db = connect(&config).await;
