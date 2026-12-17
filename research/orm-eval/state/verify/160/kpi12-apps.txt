@@ -1,0 +1,329 @@
+warning: unused imports: `avg_decimal`, `avg_distinct_decimal`, `avg`, `coalesce`, `length`, `max`, `min`, and `upper`
+ --> loco-orm-corpus/apps/calcx3/src/steps.rs:8:5
+  |
+8 |     avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
+  |     ^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^                                   ^^^^^^  ^^^
+9 |     min, sum, upper,
+  |     ^^^       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `grouped` is never used
+  --> loco-orm-corpus/apps/calcx3/src/steps.rs:82:4
+   |
+82 | fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `key` is never used
+   --> loco-orm-corpus/apps/calcx3/src/steps.rs:100:4
+    |
+100 | fn key<T: serde::Serialize>(v: &T) -> Value {
+    |    ^^^
+
+warning: function `na` is never used
+  --> loco-orm-corpus/apps/storex/src/steps.rs:28:4
+   |
+28 | fn na(why: &str) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `c`
+   --> loco-orm-corpus/apps/dirtyx2/src/steps.rs:463:15
+    |
+463 |         .map(|c| json!([Value::Null, 1]));
+    |               ^ help: if this is intentional, prefix it with an underscore: `_c`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `WidgetKind`
+  --> loco-orm-corpus/apps/callbackscope/src/steps.rs:10:57
+   |
+10 | use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+   |                                                         ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `price_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:86:4
+   |
+86 | fn price_of(price: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rate_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:96:4
+   |
+96 | fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^
+
+warning: function `dd` is never used
+  --> loco-orm-corpus/apps/attrtypes2/src/steps.rs:36:4
+   |
+36 | fn dd(v: Decimal) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> loco-orm-corpus/apps/schemadumpx/src/../gen.rs:7:9
+  |
+7 |     let mut tx = conn.begin().await?;
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Csv`, `Options`, and `Yaml`
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:12:21
+   |
+12 | use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+   |                     ^^^       ^^^^^^^                          ^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `COLOR` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:28:7
+   |
+28 | const COLOR: Key<Profile, Settings, Option<String>> =
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `parsed` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:49:4
+   |
+49 | fn parsed(text: &Option<String>) -> Value {
+   |    ^^^^^^
+
+warning: unused import: `loco_orm::sql::*`
+ --> loco-orm-corpus/apps/polymorphicx3/src/steps.rs:7:5
+  |
+7 | use loco_orm::sql::*;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling futures-util v0.3.34
+   Compiling chrono v0.4.46
+   Compiling chrono-tz v0.10.4
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-core v0.9.1
+   Compiling futures v0.3.34
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `test` profile [unoptimized] target(s) in 47.62s
+     Running tests/suite_l/main.rs (target/debug/deps/suite_l-559fb2457e99ef9e)
+
+running 54 tests
+warning: unused imports: `Csv`, `Options`, and `Yaml`
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:12:21
+   |
+12 | use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+   |                     ^^^       ^^^^^^^                          ^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `COLOR` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:28:7
+   |
+28 | const COLOR: Key<Profile, Settings, Option<String>> =
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `parsed` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:49:4
+   |
+49 | fn parsed(text: &Option<String>) -> Value {
+   |    ^^^^^^
+
+warning: unused import: `WidgetKind`
+  --> loco-orm-corpus/apps/callbackscope/src/steps.rs:10:57
+   |
+10 | use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+   |                                                         ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> loco-orm-corpus/apps/schemadumpx/src/../gen.rs:7:9
+  |
+7 |     let mut tx = conn.begin().await?;
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `avg_decimal`, `avg_distinct_decimal`, `avg`, `coalesce`, `length`, `max`, `min`, and `upper`
+ --> loco-orm-corpus/apps/calcx3/src/steps.rs:8:5
+  |
+8 |     avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
+  |     ^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^                                   ^^^^^^  ^^^
+9 |     min, sum, upper,
+  |     ^^^       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `grouped` is never used
+  --> loco-orm-corpus/apps/calcx3/src/steps.rs:82:4
+   |
+82 | fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `key` is never used
+   --> loco-orm-corpus/apps/calcx3/src/steps.rs:100:4
+    |
+100 | fn key<T: serde::Serialize>(v: &T) -> Value {
+    |    ^^^
+
+warning: function `na` is never used
+  --> loco-orm-corpus/apps/storex/src/steps.rs:28:4
+   |
+28 | fn na(why: &str) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `dd` is never used
+  --> loco-orm-corpus/apps/attrtypes2/src/steps.rs:36:4
+   |
+36 | fn dd(v: Decimal) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `price_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:86:4
+   |
+86 | fn price_of(price: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rate_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:96:4
+   |
+96 | fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^
+
+warning: unused import: `loco_orm::sql::*`
+ --> loco-orm-corpus/apps/polymorphicx3/src/steps.rs:7:5
+  |
+7 | use loco_orm::sql::*;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `c`
+   --> loco-orm-corpus/apps/dirtyx2/src/steps.rs:463:15
+    |
+463 |         .map(|c| json!([Value::Null, 1]));
+    |               ^ help: if this is intentional, prefix it with an underscore: `_c`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+test kpi12_apps::app_attrassign ... ok
+test kpi12_apps::app_auction ... ok
+test kpi12_apps::app_auditlog ... ok
+test kpi12_apps::app_billing ... ok
+test kpi12_apps::app_analytics ... ok
+test kpi12_apps::app_catalog ... ok
+test kpi12_apps::app_clinic ... ok
+test kpi12_apps::app_cms ... ok
+test kpi12_apps::app_booking has been running for over 60 seconds
+test kpi12_apps::app_commerce ... ok
+test kpi12_apps::app_conference ... ok
+test kpi12_apps::app_datetimex ... ok
+test kpi12_apps::app_findcreate ... ok
+test kpi12_apps::app_fleet ... ok
+test kpi12_apps::app_franchise ... ok
+test kpi12_apps::app_booking ... ok
+test kpi12_apps::app_inventory ... ok
+test kpi12_apps::app_ledger ... ok
+test kpi12_apps::app_jobs has been running for over 60 seconds
+test kpi12_apps::app_legacy has been running for over 60 seconds
+test kpi12_apps::app_library has been running for over 60 seconds
+test kpi12_apps::app_legacy ... ok
+test kpi12_apps::app_library ... ok
+test kpi12_apps::app_listings ... ok
+test kpi12_apps::app_lms ... ok
+test kpi12_apps::app_logistics ... ok
+test kpi12_apps::app_medrecords ... ok
+test kpi12_apps::app_messaging has been running for over 60 seconds
+test kpi12_apps::app_migrations has been running for over 60 seconds
+test kpi12_apps::app_newsdesk has been running for over 60 seconds
+test kpi12_apps::app_messaging ... ok
+test kpi12_apps::app_migrations ... ok
+test kpi12_apps::app_newsdesk ... ok
+test kpi12_apps::app_newsroom ... ok
+test kpi12_apps::app_nullrel ... ok
+test kpi12_apps::app_observatory ... ok
+test kpi12_apps::app_payments ... ok
+test kpi12_apps::app_payroll ... ok
+test kpi12_apps::app_querylogs ... ok
+test kpi12_apps::app_recruiting ... ok
+test kpi12_apps::app_rentals ... ok
+test kpi12_apps::app_reporting ... ok
+test kpi12_apps::app_saas ... ok
+test kpi12_apps::app_school ... ok
+test kpi12_apps::app_secrets ... ok
+test kpi12_apps::app_shapes ... ok
+test kpi12_apps::app_social has been running for over 60 seconds
+test kpi12_apps::app_statements has been running for over 60 seconds
+test kpi12_apps::app_sti has been running for over 60 seconds
+test kpi12_apps::app_jobs ... ok
+test kpi12_apps::app_statements ... FAILED
+test kpi12_apps::app_sti ... ok
+test kpi12_apps::app_stockroom ... ok
+test kpi12_apps::app_telemetry ... ok
+test kpi12_apps::app_throughx ... ok
+test kpi12_apps::app_ticketing ... ok
+test kpi12_apps::app_timekeeper ... ok
+test kpi12_apps::app_touch ... ok
+test kpi12_apps::app_validations ... ok
+test kpi12_apps::app_vault ... ok
+test kpi12_apps::app_warehouse ... ok
+test kpi12_apps::app_whereassoc ... ok
+test kpi12_apps::app_workflow ... ok
+test kpi12_apps::app_social ... ok
+
+failures:
+
+---- kpi12_apps::app_statements stdout ----
+
+thread 'kpi12_apps::app_statements' (17455) panicked at loco-orm/tests/suite_l/kpi12_apps.rs:67:5:
+statements Some("postgres://orm:orm@localhost/orm_verify_160_509?options=-c%20search_path%3Dorm_iso_12684%2Cpublic"): DIFF ST01
+  loco: {"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"found":5,"pg":1,"registry":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":1}}
+  ar:   {"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"found":5,"pg":1,"registry":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":1}}
+ok   ST02
+DIFF ST03
+  loco: {"after_five":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2"," FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1"," FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1"],"len":3},"after_three":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2"],"len":3},"again":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1"," FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":3},"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2"," FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1"," FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"pg":3}
+  ar:   {"after_five":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1"],"len":3},"after_three":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2"],"len":3},"again":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":3},"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1 AND \"widgets\".\"qty\" = $2"," FROM \"widgets\" WHERE \"widgets\".\"qty\" >= $1"," FROM \"widgets\" ORDER BY \"widgets\".\"id\" ASC LIMIT $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"pg":3}
+ok   ST04
+ok   ST05
+DIFF ST06
+  loco: {"before":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"],"len":2},"cleared":{"entries":[],"len":0},"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"pg":1,"reused":{"entries":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":1}}
+  ar:   {"before":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1","orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"],"len":2},"cleared":{"entries":[],"len":0},"executed":[" FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"qty\" = $1"," FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"pg":1,"reused":{"entries":["orm_iso_12684,public-SELECT \"widgets\".* FROM \"widgets\" WHERE \"widgets\".\"name\" = $1"],"len":1}}
+ok   ST07
+statements: 7 steps, 3 differences
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    kpi12_apps::app_statements
+
+test result: FAILED. 53 passed; 1 failed; 0 ignored; 0 measured; 100 filtered out; finished in 609.12s
+
+error: test failed, to rerun pass `-p loco-orm --test suite_l`
