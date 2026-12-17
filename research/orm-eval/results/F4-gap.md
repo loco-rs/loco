@@ -1,5 +1,7 @@
 # F4 gap: how far is each scenario from 10x SeaORM, and from raw sqlx
 
+> **Under re-measurement.** Earlier ratios against SeaORM used unequal SeaORM settings (default `synchronous=FULL`, a pool ping on every acquire). Treat every SeaORM ratio below as provisional until the equal-settings table replaces it.
+
 No new runs. Every number below is taken from an earlier measurement on the same 4 vCPU Xeon 2.30 GHz VM
 (15 GB RAM, Rust 1.98.1, release builds); the source of each column is given first. Scenarios: b1-b5, c1-c11,
 plus c12 as an extra row. "Where the time goes" is split two ways only, because those are the splits that were measured:
