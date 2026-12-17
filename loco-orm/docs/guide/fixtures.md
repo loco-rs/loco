@@ -67,7 +67,7 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
-```rust,no_run
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
@@ -259,7 +259,7 @@ assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().fir
 
 `Fixtures::table::<M>(yaml)` rejects a file whose `_fixture: model_class:` names another model. `Fixtures::table_as::<M>(yaml)` loads the file as `M` whatever it names, the way Rails' `set_fixture_class bad_posts: Post` prevails over the file's own `model_class`. An unquoted all-zero scalar (`000`, which Psych reads as the octal integer 0) is the integer 0 in an integer column.
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # fn main() {}

@@ -62,7 +62,7 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 `upsert_all` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
 `ignore()`), `counters(..).add`, `touch_all` and `batch_size(n).in_batches().update_all`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -103,7 +103,7 @@ normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across di
 must equal a model kept by the test, then `down(1)` must give back the previous schema and data
 (minus what the step destroyed) and `up()` the new ones again.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;

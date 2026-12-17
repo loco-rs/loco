@@ -106,7 +106,7 @@ table (`migrations.md` §7).
 The bookstore used throughout the guide:
 
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -720,7 +720,7 @@ Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_all` and `upsert_all`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -754,7 +754,7 @@ pub struct Article {
 A failed validation is `Error::Validation`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -1954,7 +1954,7 @@ does nothing). `Db::supports_concurrent_connections` says whether statements can
 `deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
 `ConnectOptions::query_logs` writes query-log comments from the first statement.
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 # async fn f() -> Result<()> {
 let url = "postgres://localhost/app_test";
