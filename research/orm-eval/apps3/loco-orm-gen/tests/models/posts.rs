@@ -136,7 +136,7 @@ async fn comment_counter_cache_follows_create_and_destroy() {
     comment(db, &post, &ann, "one").await;
     let second = comment(db, &post, &ann, "two").await;
     assert_eq!(Post::find(post.id, db).await.unwrap().comments_count, 2);
-    second.delete(db).await.unwrap();
+    second.destroy(db).await.unwrap();
     assert_eq!(Post::find(post.id, db).await.unwrap().comments_count, 1);
 }
 
@@ -217,7 +217,7 @@ async fn destroying_a_post_destroys_its_comments() {
     let post = draft(db, &ann, "Post").await;
     comment(db, &post, &ann, "one").await;
     comment(db, &post, &ann, "two").await;
-    post.delete(db).await.unwrap();
+    post.destroy(db).await.unwrap();
     assert_eq!(Comment::query().count(db).await.unwrap(), 0);
 }
 
