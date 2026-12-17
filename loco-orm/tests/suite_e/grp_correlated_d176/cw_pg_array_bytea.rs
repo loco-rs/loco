@@ -99,8 +99,8 @@ async fn quoting_non_standard_delimiters() {
         ],
     ] {
         let row = PgArray::new()
-            .tags(strings.clone())
-            .timestamps(vec![])
+            .set(PgArray::tags, strings.clone())
+            .set(PgArray::timestamps, vec![])
             .create(&db)
             .await
             .unwrap();
@@ -133,7 +133,7 @@ async fn quoting_non_standard_delimiters() {
         },
     ];
     let row = Boxes::new()
-        .shapes(boxes.clone())
+        .set(Boxes::shapes, boxes.clone())
         .create(&db)
         .await
         .unwrap();
@@ -150,14 +150,14 @@ async fn uniqueness_validation() {
     arrays(&db).await;
     let tags = vec!["black".to_owned(), "blue".to_owned()];
     PgArray::new()
-        .tags(tags.clone())
-        .timestamps(vec![])
+        .set(PgArray::tags, tags.clone())
+        .set(PgArray::timestamps, vec![])
         .create(&db)
         .await
         .expect("e1 is persisted");
     let e2 = PgArray::new()
-        .tags(tags)
-        .timestamps(vec![])
+        .set(PgArray::tags, tags)
+        .set(PgArray::timestamps, vec![])
         .create(&db)
         .await
         .expect_err("e2 shouldn't be valid");
@@ -171,8 +171,8 @@ async fn uniqueness_validation() {
     assert_eq!(PgArray::query().count(&db).await.unwrap(), 1);
     // A different array is fine (element order matters, as `=` on arrays does).
     PgArray::new()
-        .tags(vec!["blue".to_owned(), "black".to_owned()])
-        .timestamps(vec![])
+        .set(PgArray::tags, vec!["blue".to_owned(), "black".to_owned()])
+        .set(PgArray::timestamps, vec![])
         .create(&db)
         .await
         .expect("reordered array is distinct");
@@ -190,8 +190,8 @@ async fn precision_is_respected_on_timestamp_columns() {
         .and_hms_micro_opt(7, 8, 9, 123)
         .unwrap();
     let record = PgArray::new()
-        .tags(Vec::<String>::new())
-        .timestamps(vec![time])
+        .set(PgArray::tags, Vec::<String>::new())
+        .set(PgArray::timestamps, vec![time])
         .create(&db)
         .await
         .unwrap();
@@ -277,7 +277,7 @@ async fn limitless_1gb() {
     let big: Vec<u8> = (0..4 * 1024 * 1024_u32).map(|i| (i % 251) as u8).collect();
     bytes_table(&db, Dialect::Sqlite).await;
     let row = Bin::new()
-        .payload(Some(big.clone()))
+        .set(Bin::payload, Some(big.clone()))
         .create(&db)
         .await
         .unwrap();
@@ -288,7 +288,7 @@ async fn limitless_1gb() {
     if let Some(pgdb) = pg().await {
         bytes_table(&pgdb, Dialect::Postgres).await;
         let row = Bin::new()
-            .payload(Some(big.clone()))
+            .set(Bin::payload, Some(big.clone()))
             .create(&pgdb)
             .await
             .unwrap();
@@ -321,7 +321,7 @@ async fn type_cast_binary_converts_the_encoding() {
         let Some(db) = db else { continue };
         for data in [&utf8, &invalid] {
             let row = Bin::new()
-                .payload(Some(data.clone()))
+                .set(Bin::payload, Some(data.clone()))
                 .create(db)
                 .await
                 .unwrap();
@@ -351,11 +351,11 @@ async fn explicit_nil() {
         bytes_table(p, Dialect::Postgres).await;
     }
     for db in [Some(&db), pgdb.as_ref()].into_iter().flatten() {
-        let nil = Bin::new().payload(None).create(db).await.unwrap();
+        let nil = Bin::new().set(Bin::payload, None).create(db).await.unwrap();
         assert_eq!(nil.payload, None);
         assert_eq!(Bin::find(nil.id, db).await.unwrap().payload, None);
         let empty = Bin::new()
-            .payload(Some(Vec::new()))
+            .set(Bin::payload, Some(Vec::new()))
             .create(db)
             .await
             .unwrap();

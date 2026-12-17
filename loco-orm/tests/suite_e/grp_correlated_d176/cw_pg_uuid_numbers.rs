@@ -70,7 +70,7 @@ async fn data_type_of_uuid_types() {
         assert_eq!(col.sql_type, "uuid");
         assert!(!col.array);
         let row = UuidType::new()
-            .guid(Uuid::new_v4())
+            .set(UuidType::guid, Uuid::new_v4())
             .create(&db)
             .await
             .unwrap();
@@ -142,7 +142,7 @@ async fn uuid_change_format_does_not_mark_dirty() {
     async fn check(db: &Db) {
         let id = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
         let model = UuidType::new()
-            .guid(id.parse::<Uuid>().unwrap())
+            .set(UuidType::guid, id.parse::<Uuid>().unwrap())
             .create(db)
             .await
             .unwrap();
@@ -152,12 +152,16 @@ async fn uuid_change_format_does_not_mark_dirty() {
         let braced: Uuid = format!("{{{id}}}").parse().unwrap();
         let simple: Uuid = id.replace('-', "").parse().unwrap();
         for spelling in [upper, braced, simple] {
-            assert!(!model.clone().change().guid(spelling).has_changes_to_save());
+            assert!(!model
+                .clone()
+                .change()
+                .set(UuidType::guid, spelling)
+                .has_changes_to_save());
         }
         assert!(model
             .clone()
             .change()
-            .guid(Uuid::new_v4())
+            .set(UuidType::guid, Uuid::new_v4())
             .has_changes_to_save());
     }
     let db = sqlite().await;
@@ -186,10 +190,14 @@ async fn uniqueness_validation_ignores_uuid() {
     let _turn = PG_LOCK.lock().await;
     async fn check(db: &Db) {
         let guid: Uuid = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11".parse().unwrap();
-        let record = UuidUniq::new().guid(guid).create(db).await.unwrap();
+        let record = UuidUniq::new()
+            .set(UuidUniq::guid, guid)
+            .create(db)
+            .await
+            .unwrap();
         assert_ne!(record.guid, Uuid::nil()); // a real uuid is under test
         let err = UuidUniq::new()
-            .guid(record.guid)
+            .set(UuidUniq::guid, record.guid)
             .validate_with(db)
             .await
             .unwrap_err();
@@ -200,7 +208,10 @@ async fn uniqueness_validation_ignores_uuid() {
             errors.kinds_on(UuidUniq::guid).cloned().collect::<Vec<_>>(),
             [ErrorKind::Taken]
         );
-        let other = UuidUniq::new().guid(Uuid::new_v4()).validate_with(db).await;
+        let other = UuidUniq::new()
+            .set(UuidUniq::guid, Uuid::new_v4())
+            .validate_with(db)
+            .await;
         assert!(other.is_ok(), "{other:?}");
     }
     let db = sqlite().await;
@@ -266,12 +277,16 @@ async fn id_allows_default_override_via_nil() {
     .unwrap();
     assert_eq!(default, None);
     // No key and no default: the insert is refused.
-    assert!(NoDefault::new().name("x").create(&db).await.is_err());
+    assert!(NoDefault::new()
+        .set(NoDefault::name, "x")
+        .create(&db)
+        .await
+        .is_err());
     let id = Uuid::new_v4();
     assert_eq!(
         NoDefault::new()
-            .id(id)
-            .name("x")
+            .set(NoDefault::id, id)
+            .set(NoDefault::name, "x")
             .create(&db)
             .await
             .unwrap()
@@ -318,19 +333,23 @@ pub struct Comment {
 async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
     let _turn = PG_LOCK.lock().await;
     async fn check(db: &Db) {
-        let forum = Forum::new().id(Uuid::new_v4()).create(db).await.unwrap();
+        let forum = Forum::new()
+            .set(Forum::id, Uuid::new_v4())
+            .create(db)
+            .await
+            .unwrap();
         let mut expected = Vec::new();
         for n in [2, 3] {
             let post = Post::new()
-                .id(Uuid::new_v4())
-                .forum_id(forum.id)
+                .set(Post::id, Uuid::new_v4())
+                .set(Post::forum_id, forum.id)
                 .create(db)
                 .await
                 .unwrap();
             for _ in 0..n {
                 let c = Comment::new()
-                    .id(Uuid::new_v4())
-                    .post_id(post.id)
+                    .set(Comment::id, Uuid::new_v4())
+                    .set(Comment::post_id, post.id)
                     .create(db)
                     .await
                     .unwrap();
@@ -338,10 +357,14 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
             }
         }
         // A comment on another forum's post must not leak in.
-        let stray = Post::new().id(Uuid::new_v4()).create(db).await.unwrap();
+        let stray = Post::new()
+            .set(Post::id, Uuid::new_v4())
+            .create(db)
+            .await
+            .unwrap();
         Comment::new()
-            .id(Uuid::new_v4())
-            .post_id(stray.id)
+            .set(Comment::id, Uuid::new_v4())
+            .set(Comment::post_id, stray.id)
             .create(db)
             .await
             .unwrap();
@@ -422,8 +445,8 @@ async fn reassigning_infinity() {
     let _turn = PG_LOCK.lock().await;
     async fn check(db: &Db) {
         let rec = Number::new()
-            .single(f32::INFINITY)
-            .double(f64::NEG_INFINITY)
+            .set(Number::single, f32::INFINITY)
+            .set(Number::double, f64::NEG_INFINITY)
             .create(db)
             .await
             .unwrap();
@@ -433,11 +456,11 @@ async fn reassigning_infinity() {
         let same = rec
             .clone()
             .change()
-            .single(f32::INFINITY)
-            .double(f64::NEG_INFINITY);
+            .set(Number::single, f32::INFINITY)
+            .set(Number::double, f64::NEG_INFINITY);
         assert!(!same.has_changes_to_save());
         // Control: it does see a real change.
-        assert!(rec.change().single(1.0).has_changes_to_save());
+        assert!(rec.change().set(Number::single, 1.0).has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[NUM_SQLITE]).await;
@@ -455,16 +478,20 @@ async fn reassigning_nan_not_marked_changed() {
     let _turn = PG_LOCK.lock().await;
     async fn check(db: &Db) {
         let rec = Number::new()
-            .single(f32::NAN)
-            .double(f64::NAN)
+            .set(Number::single, f32::NAN)
+            .set(Number::double, f64::NAN)
             .create(db)
             .await
             .unwrap();
         let rec = Number::find(rec.id, db).await.unwrap();
         assert!(rec.single.is_nan() && rec.double.is_nan());
-        let same = rec.clone().change().single(f32::NAN).double(f64::NAN);
+        let same = rec
+            .clone()
+            .change()
+            .set(Number::single, f32::NAN)
+            .set(Number::double, f64::NAN);
         assert!(!same.has_changes_to_save());
-        assert!(rec.change().double(1.0).has_changes_to_save());
+        assert!(rec.change().set(Number::double, 1.0).has_changes_to_save());
     }
     // SQLite has no NaN (it stores NaN as NULL, which `NOT NULL` refuses), so the
     // load-then-reassign premise exists on PostgreSQL only.

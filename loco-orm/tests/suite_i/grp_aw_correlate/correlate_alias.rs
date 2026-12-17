@@ -46,7 +46,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Pst::query()
         .all_rows()
         .change()
-        .replies(cast::<i32, _>(coalesce(replies, 0i64)))
+        .set(Pst::replies, cast::<i32, _>(coalesce(replies, 0i64)))
         .update_all(db)
         .await?;
     let got: Vec<i32> = Pst::query()

@@ -92,10 +92,10 @@ async fn lazy(db: &Db) -> Result<()> {
     // (`test_nested_transactions_skip_excess_savepoints`).
     db.transaction::<_, _, Error>(async |tx| {
         tx.transaction::<_, _, Error>(async |a| {
-            Item::new().name("a").create(a).await?;
+            Item::new().set(Item::name, "a").create(a).await?;
             a.transaction::<_, _, Error>(async |b| {
                 b.transaction::<_, _, Error>(async |c| {
-                    Item::new().name("b").create(c).await?;
+                    Item::new().set(Item::name, "b").create(c).await?;
                     Ok(())
                 })
                 .await
@@ -103,7 +103,7 @@ async fn lazy(db: &Db) -> Result<()> {
             .await
         })
         .await?;
-        Item::new().name("c").create(tx).await?;
+        Item::new().set(Item::name, "c").create(tx).await?;
         Ok(())
     })
     .await?;
@@ -131,12 +131,12 @@ async fn lazy(db: &Db) -> Result<()> {
         .transaction(async |tx| {
             let inner: Result<(), Error> = tx
                 .transaction(async |a| {
-                    Item::new().name("lost").create(a).await?;
+                    Item::new().set(Item::name, "lost").create(a).await?;
                     Err(Error::Configuration("expected".into()))
                 })
                 .await;
             assert!(inner.is_err());
-            Item::new().name("kept").create(tx).await?;
+            Item::new().set(Item::name, "kept").create(tx).await?;
             Ok(())
         })
         .await;
@@ -156,14 +156,14 @@ async fn lazy(db: &Db) -> Result<()> {
     // sends its SAVEPOINT even with nothing in it, a restart block still sends none.
     db.transaction_with(TxOptions::new().eager(), async |tx| {
         tx.transaction::<_, _, Error>(async |a| {
-            Item::new().name("e1").create(a).await?;
+            Item::new().set(Item::name, "e1").create(a).await?;
             a.transaction::<_, _, Error>(async |b| {
                 b.transaction::<_, _, Error>(async |_| Ok(())).await
             })
             .await
         })
         .await?;
-        Item::new().name("e2").create(tx).await?;
+        Item::new().set(Item::name, "e2").create(tx).await?;
         Ok::<_, Error>(())
     })
     .await?;
@@ -190,9 +190,15 @@ async fn lazy(db: &Db) -> Result<()> {
     take(&log);
     db.transaction::<_, _, Error>(async |tx| {
         tx.transaction::<_, _, Error>(async |outer| {
-            Item::new().name("joined-a").create(outer).await?;
+            Item::new()
+                .set(Item::name, "joined-a")
+                .create(outer)
+                .await?;
             let inner: Result<(), Error> = async {
-                Item::new().name("joined-b").create(outer).await?;
+                Item::new()
+                    .set(Item::name, "joined-b")
+                    .create(outer)
+                    .await?;
                 Err(Error::Configuration("expected".into()))
             }
             .await;
@@ -232,7 +238,7 @@ async fn retry(db: &Db) -> Result<()> {
             TxOptions::new()
                 .retry(Retry::times(3).backoff(Duration::from_millis(1), Duration::from_millis(2))),
             async |tx| {
-                Item::new().name("r").create(tx).await?;
+                Item::new().set(Item::name, "r").create(tx).await?;
                 let n = calls.fetch_add(1, Ordering::SeqCst) + 1;
                 if n < 3 {
                     return Err(Error::SerializationFailure);
@@ -412,7 +418,7 @@ async fn postgres() -> Result<()> {
     // A write in a read-only transaction.
     let refused: Result<(), Error> = db
         .transaction_with(TxOptions::new().read_only(), async |tx| {
-            Item::new().name("ro").create(tx).await?;
+            Item::new().set(Item::name, "ro").create(tx).await?;
             Ok(())
         })
         .await;
@@ -429,7 +435,7 @@ async fn postgres() -> Result<()> {
                 TxOptions::new().isolation(Isolation::ReadCommitted),
                 async |sp| {
                     assert_eq!(sp.isolation(), Some(Isolation::ReadCommitted));
-                    Item::new().name("same").create(sp).await?;
+                    Item::new().set(Item::name, "same").create(sp).await?;
                     Ok(())
                 },
             )
@@ -505,7 +511,10 @@ async fn postgres() -> Result<()> {
     // An implicit write on a handle with a default runs in a transaction at that level
     // (Rails wraps `create!`); a read does not; a handle without a default sends no BEGIN.
     take(&log);
-    let made = Item::new().name("implicit").create(&scoped).await?;
+    let made = Item::new()
+        .set(Item::name, "implicit")
+        .create(&scoped)
+        .await?;
     Item::find(made.id, &scoped).await?;
     let sent = take(&log);
     assert_eq!(
@@ -516,7 +525,7 @@ async fn postgres() -> Result<()> {
         "{sent:?}"
     );
     assert_eq!(starts(&sent, "COMMIT"), 1, "{sent:?}");
-    Item::new().name("plain").create(&db).await?;
+    Item::new().set(Item::name, "plain").create(&db).await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // The classifier sees a write behind a comment, in a CTE and as a MERGE-less statement
     // alike; a read behind a comment is not wrapped.
@@ -596,7 +605,7 @@ async fn postgres() -> Result<()> {
     .await?;
 
     // A lock wait that runs out is `LockTimeout`; the statement timeout is `StatementTimeout`.
-    let held = Item::new().name("held").create(&db).await?;
+    let held = Item::new().set(Item::name, "held").create(&db).await?;
     let blocker = db.begin().await?;
     Item::query()
         .filter(Item::id.eq(held.id))

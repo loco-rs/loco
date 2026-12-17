@@ -110,11 +110,11 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let car_id = db
         .transaction(async |tx| {
             // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
-            let car = Car::new().name("honda").create(tx).await?;
+            let car = Car::new().set(Car::name, "honda").create(tx).await?;
             let stale = car
                 .clone()
                 .change()
-                .name("zyke")
+                .set(Car::name, "zyke")
                 .expect_lock_version(42)
                 .update(tx)
                 .await
@@ -123,7 +123,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             // The version the row does hold writes, and moves it up by one.
             let written = car
                 .change()
-                .name("zyke")
+                .set(Car::name, "zyke")
                 .expect_lock_version(0)
                 .update(tx)
                 .await?;
@@ -133,7 +133,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             let wide = written
                 .clone()
                 .change()
-                .name("zyke")
+                .set(Car::name, "zyke")
                 .expect_lock_version(i64::from(i32::MAX) + 1)
                 .update(tx)
                 .await
@@ -166,7 +166,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let wheel = db
         .transaction(async |tx| {
             Wheel::new()
-                .wheelable(WheelWheelable::from(car_id))
+                .set_morph(Wheel::wheelable, WheelWheelable::from(car_id))
                 .create(tx)
                 .await
         })
@@ -181,7 +181,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             wheel
                 .clone()
                 .change()
-                .wheelable(WheelWheelable::from(toy.id))
+                .set_morph(Wheel::wheelable, WheelWheelable::from(toy.id))
                 .update(tx)
                 .await
         })
@@ -199,7 +199,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         // A counter cache moves the parent's lock version up and down.
         let shelf = Shelf::new().create(tx).await?;
-        let item = Item::new().shelf_id(shelf.id).create(tx).await?;
+        let item = Item::new().set(Item::shelf_id, shelf.id).create(tx).await?;
         let shelf = shelf.reload(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
         item.destroy(tx).await?;
@@ -208,7 +208,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 
         // A parent deleted with its dependents is not stale for their counts down.
         let owner = Shelf::new().create(tx).await?;
-        Item::new().shelf_id(owner.id).create(tx).await?;
+        Item::new().set(Item::shelf_id, owner.id).create(tx).await?;
         let owner = owner.reload(tx).await?;
         assert_eq!(owner.lock_version, 1);
         owner.destroy(tx).await?;

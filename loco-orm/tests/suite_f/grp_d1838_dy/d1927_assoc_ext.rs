@@ -43,7 +43,11 @@ async fn size_counts_and_the_proxy_knows_its_owner() {
         .run(&db)
         .await
         .unwrap();
-    let ann = Author::new().name("ann").create(&db).await.unwrap();
+    let ann = Author::new()
+        .set(Author::name, "ann")
+        .create(&db)
+        .await
+        .unwrap();
     for _ in 0..3 {
         ann.assoc(Author::posts)
             .create(Post::new(), &db)

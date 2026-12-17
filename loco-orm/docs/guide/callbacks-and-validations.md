@@ -65,7 +65,7 @@ update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)
 # }
 # macro_rules! user {
 #     ($email:expr) => {
-#         User::new().email($email).org(1).handle($email).nick($email).password("secret")
+#         User::new().set(User::email, $email).set(User::org, 1).set(User::handle, $email).set(User::nick, $email).set(User::password, "secret")
 #     };
 # }
 # async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
@@ -74,9 +74,9 @@ let ann = user!("ann@example.com").create(db).await?;
 let dup = user!("ann@example.com").create(db).await.unwrap_err();
 assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
 // Updating the record itself does not count its own row.
-ann.clone().change().email("ann@example.com").update(db).await?;
+ann.clone().change().set(User::email, "ann@example.com").update(db).await?;
 // `on = update` runs only on an update.
-let no_note = ann.clone().change().note(" ").update(db).await;
+let no_note = ann.clone().change().set(User::note, " ").update(db).await;
 assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
@@ -242,13 +242,13 @@ the join row that links the two is written in the same save with both keys:
 # async fn run(db: &Db) -> Result<()> {
 # let sean: Person = any();
 // post.people = [person]; post.save
-let post = Graph::create(Post::new().title("Hello"))
-    .through(Post::people, Person::new().name("Sean"))
+let post = Graph::create(Post::new().set(Post::title, "Hello"))
+    .through(Post::people, Person::new().set(Person::name, "Sean"))
     .save(db)
     .await?;                      // INSERT posts, INSERT people, INSERT readers (post_id, person_id)
 
 Graph::of(&post).through(Post::people, Graph::of(&sean)).save(db).await?;   // linked once, however often it is saved
-Graph::of(&post).through_with(Post::people, Person::new().name("Bob"), Reader::new().skimmer(true)).save(db).await?;
+Graph::of(&post).through_with(Post::people, Person::new().set(Person::name, "Bob"), Reader::new().set(Reader::skimmer, true)).save(db).await?;
 Graph::of(&post).through(Post::people, Destroy(sean)).save(db).await?;     // the join rows go, the person stays
 # Ok(()) }
 ```
@@ -382,9 +382,9 @@ owner.assoc(Owner::tags).delete(&red, db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
-Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
-// Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
+// Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
 # Ok(()) }
 ```
 
@@ -429,8 +429,8 @@ let shop = Shop::query().includes(Shop::items).sole(db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
-Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
 # Ok(()) }
 ```
 
@@ -655,7 +655,7 @@ that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressibl
 # pub struct Post { pub id: Id<Post> }
 # async fn run(db: &Db) -> Result<()> {
 # let post: Post = any();
-let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
+let built = post.assoc(Post::people).build_added(Person::new().set(Person::first_name, "Ted"))?;  // callbacks, no write
 post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
 
 impl Callbacks for Bulb {

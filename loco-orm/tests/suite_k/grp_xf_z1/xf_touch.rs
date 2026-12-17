@@ -73,14 +73,18 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
     for db in dbs("xf_touch_guard").await {
         schema(&db).await;
         let owner = Owner::new().create(&db).await.unwrap();
-        let board = Board::new().owner_id(owner.id).create(&db).await.unwrap();
+        let board = Board::new()
+            .set(Board::owner_id, owner.id)
+            .create(&db)
+            .await
+            .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
 
         let guarded = db.no_touching::<Board>();
         Card::new()
-            .board_id(board.id)
+            .set(Card::board_id, board.id)
             .create(&guarded)
             .await
             .unwrap();
@@ -88,11 +92,19 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         assert_eq!(updates(&seen, "xft_owners"), 0, "no touch, so no cascade");
 
         let all = db.no_touching_all();
-        Card::new().board_id(board.id).create(&all).await.unwrap();
+        Card::new()
+            .set(Card::board_id, board.id)
+            .create(&all)
+            .await
+            .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 0, "the global guard holds");
 
         // Without the guard the same create touches both levels.
-        Card::new().board_id(board.id).create(&db).await.unwrap();
+        Card::new()
+            .set(Card::board_id, board.id)
+            .create(&db)
+            .await
+            .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 1);
         assert_eq!(updates(&seen, "xft_owners"), 1);
     }
@@ -105,7 +117,11 @@ async fn repeated_touch_laters_are_one_update_and_touch_the_parents() {
     for db in dbs("xf_touch_later").await {
         schema(&db).await;
         let owner = Owner::new().create(&db).await.unwrap();
-        let board = Board::new().owner_id(owner.id).create(&db).await.unwrap();
+        let board = Board::new()
+            .set(Board::owner_id, owner.id)
+            .create(&db)
+            .await
+            .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));

@@ -2,7 +2,7 @@
 //! attribute holds after `Post.new(views: "12abc")`, for text that arrives as request parameters.
 //!
 //! A typed setter takes a typed value, so the cast is a step before it: `cast::integer("12abc")`
-//! is `Some(12)` and `Post::new().views(cast::integer(s))` is the typed assignment. [`Casted`] keeps
+//! is `Some(12)` and `Post::new().set(Post::views, cast::integer(s))` is the typed assignment. [`Casted`] keeps
 //! the text with the value (Rails `views_before_type_cast`, `views_came_from_user?`).
 //!
 //! The rules are Rails': a blank string is `nil` for the numeric types; an integer is Ruby's

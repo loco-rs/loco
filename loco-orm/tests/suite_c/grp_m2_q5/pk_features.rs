@@ -84,25 +84,25 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let boss = Person::new().name("Boss").create(db).await?;
+    let boss = Person::new().set(Person::name, "Boss").create(db).await?;
     let mid = Person::new()
-        .name("Mid")
-        .manager_id(boss.id)
+        .set(Person::name, "Mid")
+        .set(Person::manager_id, boss.id)
         .create(db)
         .await?;
     let low = Person::new()
-        .name("Low")
-        .manager_id(mid.id)
+        .set(Person::name, "Low")
+        .set(Person::manager_id, mid.id)
         .create(db)
         .await?;
     Post::new()
-        .person_id(mid.id)
-        .title("mid post")
+        .set(Post::person_id, mid.id)
+        .set(Post::title, "mid post")
         .create(db)
         .await?;
     Post::new()
-        .person_id(low.id)
-        .title("low post")
+        .set(Post::person_id, low.id)
+        .set(Post::title, "low post")
         .create(db)
         .await?;
     Ok(())

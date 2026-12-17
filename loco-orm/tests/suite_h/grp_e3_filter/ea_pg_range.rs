@@ -247,7 +247,11 @@ async fn range_values_of_every_subtype() {
 macro_rules! round_trips {
     ($db:expr, $col:ident, $value:expr) => {{
         let value = $value;
-        let made = Rng::new().$col(value.clone()).create($db).await.unwrap();
+        let made = Rng::new()
+            .set(Rng::$col, value.clone())
+            .create($db)
+            .await
+            .unwrap();
         assert_eq!(made.$col, Some(value.clone()));
         assert_eq!(
             Rng::find(made.id, $db).await.unwrap().$col,
@@ -256,7 +260,7 @@ macro_rules! round_trips {
         let first = row($db, 101).await;
         let first = first
             .change()
-            .$col(value.clone())
+            .set(Rng::$col, value.clone())
             .update($db)
             .await
             .unwrap();
@@ -277,7 +281,7 @@ async fn create_and_update_discrete_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .int4_range(half(3, 3))
+        .set(Rng::int4_range, half(3, 3))
         .update(&db)
         .await
         .unwrap();
@@ -289,7 +293,7 @@ async fn create_and_update_discrete_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .int8_range(half(39_999, 39_999))
+        .set(Rng::int8_range, half(39_999, 39_999))
         .update(&db)
         .await
         .unwrap();
@@ -300,7 +304,7 @@ async fn create_and_update_discrete_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .date_range(half(date(2012, 2, 3), date(2012, 2, 3)))
+        .set(Rng::date_range, half(date(2012, 2, 3), date(2012, 2, 3)))
         .update(&db)
         .await
         .unwrap();
@@ -310,7 +314,7 @@ async fn create_and_update_discrete_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .num_range(half(dec("0.5"), dec("0.5")))
+        .set(Rng::num_range, half(dec("0.5"), dec("0.5")))
         .update(&db)
         .await
         .unwrap();
@@ -337,7 +341,7 @@ async fn create_and_update_timestamp_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .ts_range(half(same, same))
+        .set(Rng::ts_range, half(same, same))
         .update(&db)
         .await
         .unwrap();
@@ -368,7 +372,7 @@ async fn create_and_update_timestamp_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .ts_range(half(usec, usec))
+        .set(Rng::ts_range, half(usec, usec))
         .update(&db)
         .await
         .unwrap();
@@ -389,7 +393,7 @@ async fn create_and_update_timestamptz_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .tstz_range(half(same, same))
+        .set(Rng::tstz_range, half(same, same))
         .update(&db)
         .await
         .unwrap();
@@ -420,7 +424,7 @@ async fn create_and_update_timestamptz_ranges() {
     let first = row(&db, 101)
         .await
         .change()
-        .tstz_range(half(usec, usec))
+        .set(Rng::tstz_range, half(usec, usec))
         .update(&db)
         .await
         .unwrap();
@@ -435,7 +439,7 @@ async fn where_and_update_all_with_ranges() {
     };
     // test_where_by_attribute_with_range: `1..100` is `[1,101)` once stored.
     let made = Rng::new()
-        .int4_range(incl(1, 100))
+        .set(Rng::int4_range, incl(1, 100))
         .create(&db)
         .await
         .unwrap();
@@ -461,7 +465,7 @@ async fn where_and_update_all_with_ranges() {
     Rng::query()
         .all_rows()
         .change()
-        .int8_range(incl(1_i64, 100))
+        .set(Rng::int8_range, incl(1_i64, 100))
         .update_all(&db)
         .await
         .unwrap();

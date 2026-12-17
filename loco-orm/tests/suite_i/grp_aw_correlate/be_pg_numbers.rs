@@ -51,14 +51,14 @@ async fn numbers() -> Result<()> {
 
     // test_update
     let rec = Number::new()
-        .single(Some(123.456))
-        .double(Some(123_456.789))
+        .set(Number::single, Some(123.456))
+        .set(Number::double, Some(123_456.789))
         .create(&db)
         .await?;
     let rec = rec
         .change()
-        .single(Some(789.012))
-        .double(Some(789_012.345))
+        .set(Number::single, Some(789.012))
+        .set(Number::double, Some(789_012.345))
         .update(&db)
         .await?;
     let rec = Number::find(rec.id, &db).await?;
@@ -66,23 +66,26 @@ async fn numbers() -> Result<()> {
 
     // reassigning infinity / NaN is not a change
     let inf = Number::new()
-        .single(Some(f32::INFINITY))
-        .double(Some(f64::NEG_INFINITY))
+        .set(Number::single, Some(f32::INFINITY))
+        .set(Number::double, Some(f64::NEG_INFINITY))
         .create(&db)
         .await?;
     let inf = Number::find(inf.id, &db).await?;
     let c = inf
         .change()
-        .single(Some(f32::INFINITY))
-        .double(Some(f64::NEG_INFINITY));
+        .set(Number::single, Some(f32::INFINITY))
+        .set(Number::double, Some(f64::NEG_INFINITY));
     assert!(!c.has_changes_to_save());
     let nan = Number::new()
-        .single(Some(f32::NAN))
-        .double(Some(f64::NAN))
+        .set(Number::single, Some(f32::NAN))
+        .set(Number::double, Some(f64::NAN))
         .create(&db)
         .await?;
     let nan = Number::find(nan.id, &db).await?;
-    let c = nan.change().single(Some(f32::NAN)).double(Some(f64::NAN));
+    let c = nan
+        .change()
+        .set(Number::single, Some(f32::NAN))
+        .set(Number::double, Some(f64::NAN));
     assert!(!c.has_changes_to_save(), "{:?}", c.changed().len());
     raw::execute("DROP TABLE bpn_numbers").run(&db).await?;
     Ok(())

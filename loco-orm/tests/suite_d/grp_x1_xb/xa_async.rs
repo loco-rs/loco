@@ -36,7 +36,12 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         .await
         .unwrap();
         for (v, n) in [(10, "a"), (20, "b"), (30, "c")] {
-            Item::new().views(v).name(n).create(&db).await.unwrap();
+            Item::new()
+                .set(Item::views, v)
+                .set(Item::name, n)
+                .create(&db)
+                .await
+                .unwrap();
         }
 
         assert_eq!(
@@ -140,7 +145,12 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
         .run(&db)
         .await
         .unwrap();
-        Item::new().views(10).name("a").create(&db).await.unwrap();
+        Item::new()
+            .set(Item::views, 10)
+            .set(Item::name, "a")
+            .create(&db)
+            .await
+            .unwrap();
 
         db.transaction(async |tx| {
             let is = |e: Error| matches!(e, Error::AsynchronousQueryInsideTransaction);

@@ -248,54 +248,54 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
     let p1 = Post::new()
-        .author_id(ann.id)
-        .title("p1")
-        .live(true)
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "p1")
+        .set(Post::live, true)
         .create(db)
         .await?;
     let p2 = Post::new()
-        .author_id(ann.id)
-        .title("p2")
-        .live(false)
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "p2")
+        .set(Post::live, false)
         .create(db)
         .await?;
     let p3 = Post::new()
-        .author_id(ann.id)
-        .title("p3")
-        .live(true)
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "p3")
+        .set(Post::live, true)
         .create(db)
         .await?;
     Post::new()
-        .author_id(bob.id)
-        .title("p4")
-        .live(false)
+        .set(Post::author_id, bob.id)
+        .set(Post::title, "p4")
+        .set(Post::live, false)
         .create(db)
         .await?;
     Comment::new()
-        .post_id(p1.id)
-        .body("c1")
-        .flagged(false)
+        .set(Comment::post_id, p1.id)
+        .set(Comment::body, "c1")
+        .set(Comment::flagged, false)
         .create(db)
         .await?;
     Comment::new()
-        .post_id(p1.id)
-        .body("c2")
-        .flagged(true)
+        .set(Comment::post_id, p1.id)
+        .set(Comment::body, "c2")
+        .set(Comment::flagged, true)
         .create(db)
         .await?;
     Comment::new()
-        .post_id(p2.id)
-        .body("c3")
-        .flagged(true)
+        .set(Comment::post_id, p2.id)
+        .set(Comment::body, "c3")
+        .set(Comment::flagged, true)
         .create(db)
         .await?;
     Comment::new()
-        .post_id(p3.id)
-        .body("c4")
-        .flagged(false)
+        .set(Comment::post_id, p3.id)
+        .set(Comment::body, "c4")
+        .set(Comment::flagged, false)
         .create(db)
         .await?;
     Ok(Seed { ann, bob })
@@ -416,10 +416,10 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run(db).await?;
     }
-    let ann = Student::new().name("Ann").create(db).await?;
-    let zed = Student::new().name("Zed").create(db).await?;
-    let math = Course::new().title("Math").create(db).await?;
-    let art = Course::new().title("Art").create(db).await?;
+    let ann = Student::new().set(Student::name, "Ann").create(db).await?;
+    let zed = Student::new().set(Student::name, "Zed").create(db).await?;
+    let math = Course::new().set(Course::title, "Math").create(db).await?;
+    let art = Course::new().set(Course::title, "Art").create(db).await?;
     // Link through either side; the join table has no model.
     ann.assoc(Student::courses).push(&math, db).await?;
     ann.assoc(Student::courses).push(&art, db).await?;
@@ -482,7 +482,7 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
         ["Math"]
     );
     assert!(by(Course::students.missing()).all(db).await?.is_empty());
-    Course::new().title("Empty").create(db).await?;
+    Course::new().set(Course::title, "Empty").create(db).await?;
     assert_eq!(
         titles(by(Course::students.missing()).all(db).await?),
         ["Empty"]
@@ -515,22 +515,28 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run(db).await?;
     }
-    let pat = Patient::new().name("Pat").create(db).await?;
-    let sam = Patient::new().name("Sam").create(db).await?;
+    let pat = Patient::new().set(Patient::name, "Pat").create(db).await?;
+    let sam = Patient::new().set(Patient::name, "Sam").create(db).await?;
 
     // delete_all: the join rows of the owner go, the targets stay, other owners keep theirs.
-    let doc = Physician::new().name("doc").create(db).await?;
-    let other = Physician::new().name("other").create(db).await?;
+    let doc = Physician::new()
+        .set(Physician::name, "doc")
+        .create(db)
+        .await?;
+    let other = Physician::new()
+        .set(Physician::name, "other")
+        .create(db)
+        .await?;
     for patient in [&pat, &sam] {
         Appointment::new()
-            .physician_id(doc.id)
-            .patient_id(patient.id)
+            .set(Appointment::physician_id, doc.id)
+            .set(Appointment::patient_id, patient.id)
             .create(db)
             .await?;
     }
     Appointment::new()
-        .physician_id(other.id)
-        .patient_id(pat.id)
+        .set(Appointment::physician_id, other.id)
+        .set(Appointment::patient_id, pat.id)
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 3);
@@ -539,10 +545,13 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(Patient::query().count(db).await?, 2);
 
     // delete: each join row is destroyed through its own delete.
-    let surgeon = Surgeon::new().name("surgeon").create(db).await?;
+    let surgeon = Surgeon::new()
+        .set(Surgeon::name, "surgeon")
+        .create(db)
+        .await?;
     Appointment::new()
-        .physician_id(Id::new(*surgeon.id.get()))
-        .patient_id(pat.id)
+        .set(Appointment::physician_id, Id::new(*surgeon.id.get()))
+        .set(Appointment::patient_id, pat.id)
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 2);
@@ -551,10 +560,10 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
 
     // nullify: the source key on the join row is cleared, the row stays. The
     // physician key is not nullable, so nullify is exercised on a nullable-source model.
-    let vet = Vet::new().name("vet").create(db).await?;
+    let vet = Vet::new().set(Vet::name, "vet").create(db).await?;
     Appointment::new()
-        .physician_id(Id::new(*vet.id.get()))
-        .patient_id(sam.id)
+        .set(Appointment::physician_id, Id::new(*vet.id.get()))
+        .set(Appointment::patient_id, sam.id)
         .create(db)
         .await?;
     // restrict: refused while a patient is reached through the join rows.
@@ -569,14 +578,14 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         let posts = s.ann.related(Author::posts).order(Post::id).all(db).await?;
         (posts[0].id, posts[1].id, posts[2].id)
     };
-    let general = Tag::new().name("general").create(db).await?;
-    let cooking = Tag::new().name("cooking").create(db).await?;
+    let general = Tag::new().set(Tag::name, "general").create(db).await?;
+    let cooking = Tag::new().set(Tag::name, "cooking").create(db).await?;
     // Two taggings of `general` on Ann's posts (a duplicate in the result), one of `cooking`,
     // and one on a *comment* with a colliding id that the polymorphic type must exclude.
     for (tag, post) in [(&general, p1), (&general, p2), (&cooking, p3)] {
         Tagging::new()
-            .tag_id(tag.id)
-            .taggable(Taggable::from(post))
+            .set(Tagging::tag_id, tag.id)
+            .set_morph(Tagging::taggable, Taggable::from(post))
             .create(db)
             .await?;
     }
@@ -586,8 +595,8 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .await?
         .unwrap();
     Tagging::new()
-        .tag_id(cooking.id)
-        .taggable(Taggable::from(comment.id))
+        .set(Tagging::tag_id, cooking.id)
+        .set_morph(Tagging::taggable, Taggable::from(comment.id))
         .create(db)
         .await?;
 

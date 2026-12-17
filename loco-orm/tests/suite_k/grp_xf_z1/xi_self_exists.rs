@@ -38,26 +38,34 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = seen.clone();
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    let ann = Person::new().name("Ann").level(3).create(db).await?;
+    let ann = Person::new()
+        .set(Person::name, "Ann")
+        .set(Person::level, 3)
+        .create(db)
+        .await?;
     let bob = Person::new()
-        .name("Bob")
-        .level(2)
-        .boss_id(ann.id)
+        .set(Person::name, "Bob")
+        .set(Person::level, 2)
+        .set(Person::boss_id, ann.id)
         .create(db)
         .await?;
     Person::new()
-        .name("Cy")
-        .level(1)
-        .boss_id(bob.id)
+        .set(Person::name, "Cy")
+        .set(Person::level, 1)
+        .set(Person::boss_id, bob.id)
         .create(db)
         .await?;
     Person::new()
-        .name("Di")
-        .level(1)
-        .boss_id(ann.id)
+        .set(Person::name, "Di")
+        .set(Person::level, 1)
+        .set(Person::boss_id, ann.id)
         .create(db)
         .await?;
-    Person::new().name("Ed").level(1).create(db).await?;
+    Person::new()
+        .set(Person::name, "Ed")
+        .set(Person::level, 1)
+        .create(db)
+        .await?;
 
     // Rails `Person.where.associated(:reports)` joins: a boss with two reports is two rows, `.distinct` makes it one (D1891).
     assert_eq!(

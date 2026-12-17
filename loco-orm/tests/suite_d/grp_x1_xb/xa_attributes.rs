@@ -66,16 +66,16 @@ async fn normalized_assignment_equal_to_the_stored_value_is_not_a_change() {
     for db in common::dbs("xa_attrs_norm").await {
         setup(&db).await;
         let item = Item::new()
-            .name("  Anvil  ")
-            .price(Attr::<Cents>::cast(100).unwrap().unwrap())
+            .set(Item::name, "  Anvil  ")
+            .set(Item::price, Attr::<Cents>::cast(100).unwrap().unwrap())
             .create(&db)
             .await
             .unwrap();
         assert_eq!(item.name, "Anvil");
-        let same = item.change().name("  Anvil   ");
+        let same = item.change().set(Item::name, "  Anvil   ");
         assert!(!same.has_changes_to_save());
         assert!(!same.will_save_change_to(Item::name));
-        let other = item.change().name(" Anvil  Pro ");
+        let other = item.change().set(Item::name, " Anvil  Pro ");
         assert!(other.will_save_change_to(Item::name));
         let saved = other.update_saved(&db).await.unwrap();
         assert_eq!(
@@ -90,14 +90,14 @@ async fn a_not_null_attribute_column_takes_an_attr_value() {
     for db in common::dbs("xa_attrs_attr").await {
         setup(&db).await;
         let item = Item::new()
-            .name("a")
-            .price(Attr::<Cents>::cast("1.50").unwrap().unwrap())
+            .set(Item::name, "a")
+            .set(Item::price, Attr::<Cents>::cast("1.50").unwrap().unwrap())
             .create(&db)
             .await
             .unwrap();
         let moved = item
             .change()
-            .price(Attr::<Cents>::cast(7).unwrap().unwrap())
+            .set(Item::price, Attr::<Cents>::cast(7).unwrap().unwrap())
             .update(&db)
             .await
             .unwrap();

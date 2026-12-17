@@ -3,7 +3,7 @@
 Measurement notes only; no code. Medians over 10 passes; paired ratios are the median of per-pass ratios with [min-max].
 
 ## Method
-- Tree: integration 834f0dea5 merged with c699bf03e (identical to b5b2a820a: `git diff 650f423d4 b5b2a820a` is empty). All contender binaries rebuilt clean from it (release, rust 1.98.1).
+- Tree: integration 834f0dea5 merged with c699bf03e (identical to b5b2a820a: `git diff 650f423d4 b5b2a820a` is empty; `git rev-parse 650f423d4^{tree} b5b2a820a^{tree}` gives `d4b33c90469f08c89ed6caaf879fc4673468f214` for both; b5b2a820a is on the remote). All contender binaries rebuilt clean from it (release, rust 1.98.1).
 - 4 vCPU VM, Postgres 16 local. Every run `taskset -c 0`; contenders interleaved per pass with rotating order; 10 passes; engine floor re-measured in every pass on the same box.
 - Harnesses: research/orm-eval/{loco-orm,sea-orm,sqlx-raw} (b1-b5 serial and c1-c11 extra) and the loco-orm-bench crate (b1-b5, adds diesel on SQLite, "crate harness only").
 - Engine: SQLite = `bench_floor` (C API, one connection, cached statements, hand decode); PG = raw sqlx on one held connection.
@@ -181,7 +181,7 @@ Cells with loco / engine above 1.5 (SQLite only; no PG cell is above 1.5): b2, c
 | c10 | 1.48 | per-row allocation (about +25 M) and row copies; step equal |
 | c5 | see above | step +19 M, allocator about 30 M, per-row ORM code about 24 M |
 | c7 | 1.07-1.2 adjacent in time | artifact: `delete_all` is 99% `sqlite3_step`; see c7 note above |
-| b2 | not profiled | median ratio 1.52, min 1.00; PG b2 is 0.93 |
+| b2 | 1.37 | SQLite, 1000 `limit 100` queries per run. `sqlite3VdbeExec` equal (106.7 M vs 108.6 M). Extra is row hand-off: `ReadConn::query` 43 M, `DirectRow::cell` 33 M, `sqlite3_column_value` 32 M, `SRow::str_at` 19 M, `__from_row` 15.5 M, malloc/free +25 M, memcpy 15 M; the floor spends 47 M in `parse_ts` and 41 M in `from_utf8` where loco's `parse_naive_fast` is 38 M. Wall-clock ratio is a median 1.52 with min 1.00, so the pass-to-pass drift is larger than the 1.37 instruction gap; PG b2 is 0.93 |
 In every profiled cell `sqlite3_step` instruction counts are equal to the floor's: the extra is allocation, row decode and per-call render/cache work in the ORM, not SQLite work. (Whole-binary callgrind counts include start-up and seeding; only the per-run differences above are used.)
 
 ## Crate harness b5 is a different workload

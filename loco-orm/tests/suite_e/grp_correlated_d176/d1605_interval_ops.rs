@@ -74,12 +74,12 @@ async fn interval_ops() -> Result<()> {
     .await?;
     let base: Timestamp = "2024-01-31T00:00:00Z".parse().unwrap();
     Span::new()
-        .label("a")
-        .len(PgInterval::new(0, 1, 36 * HOUR))
-        .at(base)
+        .set(Span::label, "a")
+        .set(Span::len, PgInterval::new(0, 1, 36 * HOUR))
+        .set(Span::at, base)
         .create(&db)
         .await?;
-    Span::new().label("none").create(&db).await?;
+    Span::new().set(Span::label, "none").create(&db).await?;
 
     let one = |q: Query<Span>| q.filter(Span::label.eq("a"));
     let sum: (Option<PgInterval>,) = one(Span::query())

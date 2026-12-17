@@ -161,13 +161,17 @@ async fn guide_record_page(db: &Db) -> Result<()> {
 async fn normalizes(db: &Db) -> Result<Widget> {
     // `normalizes`: create and update write the normalized value; the finder normalizes too.
     let widget = Widget::new()
-        .name("fly HIGH")
-        .code("  ab1 ")
+        .set(Widget::name, "fly HIGH")
+        .set(Widget::code, "  ab1 ")
         .create(db)
         .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly High"));
     assert_eq!(widget.code, "AB1");
-    let widget = widget.change().name("fly HIGHER").update(db).await?;
+    let widget = widget
+        .change()
+        .set(Widget::name, "fly HIGHER")
+        .update(db)
+        .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly Higher"));
     assert_eq!(Widget::normalize_name(""), None);
     assert_eq!(Widget::normalize_code(" x "), "X");
@@ -248,7 +252,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     // Bulk writes normalize too.
     let n = Widget::filter(Widget::id.eq(widget.id))
         .change()
-        .name(" bulk NAME ")
+        .set(Widget::name, " bulk NAME ")
         .update_all(db)
         .await?;
     assert_eq!(n, 1);
@@ -257,10 +261,10 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         .reload(db)
         .await?
         .change()
-        .name("fly HIGHER")
+        .set(Widget::name, "fly HIGHER")
         .update(db)
         .await?;
-    Widget::insert_all([Widget::new().code(" bulk ")])
+    Widget::insert_all([Widget::new().set(Widget::code, " bulk ")])
         .run(db)
         .await?;
     let bulk = Widget::query()
@@ -277,8 +281,8 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     assert_eq!(widget.token.len(), 24);
     assert_eq!(widget.auth_token.len(), 36);
     let custom = Widget::new()
-        .code("c")
-        .token("custom-secure-token")
+        .set(Widget::code, "c")
+        .set(Widget::token, "custom-secure-token")
         .create(db)
         .await?;
     assert_eq!(custom.token, "custom-secure-token");
@@ -353,7 +357,7 @@ async fn touch_later_marks(db: &Db, stored: &Widget) -> Result<Widget> {
     let then = at("2015-02-16T00:00:00Z");
     // A savepoint that rolls back drops what it queued, even after an earlier entry was taken by
     // an immediate touch (the marks are sequence numbers, not positions).
-    let make = |code: &'static str| Widget::new().code(code).create(db);
+    let make = |code: &'static str| Widget::new().set(Widget::code, code).create(db);
     let (a, b, c) = (make("a").await?, make("b").await?, make("c").await?);
     let (a, b, c) = (
         a.touch_at(then, db).await?,
@@ -404,13 +408,17 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     // `#[transient]`: validated, never stored.
     assert_eq!(<Pet as loco_orm::Model>::COLUMNS.len(), 2);
     let pet = Pet::new()
-        .name("Fancy Pants")
-        .nickname("Fancy")
+        .set(Pet::name, "Fancy Pants")
+        .set(Pet::nickname, "Fancy")
         .create(db)
         .await?;
     assert_eq!(pet.name, "Fancy Pants");
     assert_eq!(pet.nickname, "");
-    Toy::new().pet_id(pet.id).name("bone").create(db).await?;
+    Toy::new()
+        .set(Toy::pet_id, pet.id)
+        .set(Toy::name, "bone")
+        .create(db)
+        .await?;
     // `has_many :frozen_toys, -> { readonly }`: the loaded rows cannot be written.
     let loaded = Pet::query()
         .includes(Pet::frozen_toys)
@@ -433,13 +441,18 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     assert_eq!(frozen[0].attribute(Toy::name).as_deref(), Some("bone"));
     assert_eq!(pet.related(Pet::toys).all(db).await?[0].name, "bone");
     assert!(Pet::new()
-        .name("Fancy Pants")
-        .nickname("")
+        .set(Pet::name, "Fancy Pants")
+        .set(Pet::nickname, "")
         .create(db)
         .await
         .is_err());
-    assert!(pet.clone().change().nickname("").validate().is_err());
-    assert!(pet.change().nickname("Fancy").validate().is_ok());
+    assert!(pet
+        .clone()
+        .change()
+        .set(Pet::nickname, "")
+        .validate()
+        .is_err());
+    assert!(pet.change().set(Pet::nickname, "Fancy").validate().is_ok());
     // `no_touching`: a guard value, not a block over class state.
     let quiet = db.no_touching::<Widget>();
     assert!(quiet.no_touching_for::<Widget>());
@@ -458,16 +471,23 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     let before = Widget::query().count(db).await?;
     let silent = db.suppress::<Widget>();
     assert!(matches!(
-        Widget::new().code("silent").create(&silent).await,
+        Widget::new()
+            .set(Widget::code, "silent")
+            .create(&silent)
+            .await,
         Err(Error::Suppressed { .. })
     ));
     assert!(matches!(
-        held.clone().change().code("silent").update(&silent).await,
+        held.clone()
+            .change()
+            .set(Widget::code, "silent")
+            .update(&silent)
+            .await,
         Err(Error::Suppressed { .. })
     ));
     assert_eq!(Widget::query().count(db).await?, before);
     assert_ne!(held.reload(db).await?.code, "SILENT");
-    Widget::new().code("loud").create(db).await?;
+    Widget::new().set(Widget::code, "loud").create(db).await?;
     assert_eq!(Widget::query().count(db).await?, before + 1);
     // Outside a transaction it is `touch`.
     stored.touch_later(db).await?;

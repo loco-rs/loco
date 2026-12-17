@@ -174,13 +174,13 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Writer::new().name("Ann").create(db).await?;
-    let bob = Writer::new().name("Bob").create(db).await?;
+    let ann = Writer::new().set(Writer::name, "Ann").create(db).await?;
+    let bob = Writer::new().set(Writer::name, "Bob").create(db).await?;
     for (w, title, score) in [(ann.id, "a", 1), (ann.id, "b", 2), (bob.id, "c", 3)] {
         Note::new()
-            .writer_id(w)
-            .title(title)
-            .score(score)
+            .set(Note::writer_id, w)
+            .set(Note::title, title)
+            .set(Note::score, score)
             .create(db)
             .await?;
     }

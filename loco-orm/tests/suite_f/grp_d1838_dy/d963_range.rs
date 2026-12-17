@@ -71,7 +71,11 @@ async fn range_functions_and_set_operators() -> Result<()> {
         ("c", PgRange::empty()),
         ("d", PgRange::from(20..)),
     ] {
-        Span::new().name(name).r(r).create(&db).await?;
+        Span::new()
+            .set(Span::name, name)
+            .set(Span::r, r)
+            .create(&db)
+            .await?;
     }
     let names = |q: Query<Span>| async {
         let mut v: Vec<String> = q.all(&db).await?.into_iter().map(|s| s.name).collect();

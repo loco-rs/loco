@@ -127,12 +127,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let car = Car::new().create(db).await?;
     let one = Bulb::new()
-        .car_id(car.id)
-        .name("defaulty")
+        .set(Bulb::car_id, car.id)
+        .set(Bulb::name, "defaulty")
         .create(db)
         .await?;
-    let two = Bulb::new().car_id(car.id).name("other").create(db).await?;
-    let three = Bulb::new().car_id(car.id).name("old").create(db).await?;
+    let two = Bulb::new()
+        .set(Bulb::car_id, car.id)
+        .set(Bulb::name, "other")
+        .create(db)
+        .await?;
+    let three = Bulb::new()
+        .set(Bulb::car_id, car.id)
+        .set(Bulb::name, "old")
+        .create(db)
+        .await?;
     let ids = |rows: Vec<Bulb>| rows.into_iter().map(|l| l.id).collect::<Vec<_>>();
     assert_eq!(
         ids(car

@@ -74,7 +74,10 @@ async fn setup() -> Result<(Db, User)> {
     ] {
         raw::execute(ddl).run(&db).await?;
     }
-    let user = User::new().email("alice@x.test").create(&db).await?;
+    let user = User::new()
+        .set(User::email, "alice@x.test")
+        .create(&db)
+        .await?;
     Ok((db, user))
 }
 
@@ -83,24 +86,24 @@ async fn required_columns_in_any_order() -> Result<()> {
     let (db, user) = setup().await?;
 
     let a = Post::new()
-        .user_id(user.id)
-        .title("a")
-        .status(Status::Draft)
+        .set(Post::user_id, user.id)
+        .set(Post::title, "a")
+        .set(Post::status, Status::Draft)
         .create(&db)
         .await?;
     let b = Post::new()
-        .status(Status::Published)
-        .title("b")
-        .user_id(user.id)
+        .set(Post::status, Status::Published)
+        .set(Post::title, "b")
+        .set(Post::user_id, user.id)
         .create(&db)
         .await?;
     // Optional setters may come before, between or after the required ones.
     let c = Post::new()
-        .votes(3)
-        .title(String::from("c"))
-        .body("text")
-        .user_id(user.id)
-        .status(Status::InReview)
+        .set(Post::votes, 3)
+        .set(Post::title, String::from("c"))
+        .set(Post::body, "text")
+        .set(Post::user_id, user.id)
+        .set(Post::status, Status::InReview)
         .create(&db)
         .await?;
 
@@ -128,18 +131,24 @@ async fn nullable_columns_take_a_value_some_or_none() -> Result<()> {
     let (db, user) = setup().await?;
     let base = || {
         Post::new()
-            .user_id(user.id)
-            .title("t")
-            .status(Status::Draft)
+            .set(Post::user_id, user.id)
+            .set(Post::title, "t")
+            .set(Post::status, Status::Draft)
     };
 
     let omitted = base().create(&db).await?;
-    let from_str = base().body("b").create(&db).await?;
-    let from_string = base().body(String::from("b")).create(&db).await?;
-    let from_some = base().body(Some(String::from("b"))).create(&db).await?;
-    let from_none = base().body(None).create(&db).await?;
+    let from_str = base().set(Post::body, "b").create(&db).await?;
+    let from_string = base()
+        .set(Post::body, String::from("b"))
+        .create(&db)
+        .await?;
+    let from_some = base()
+        .set(Post::body, Some(String::from("b")))
+        .create(&db)
+        .await?;
+    let from_none = base().set(Post::body, None).create(&db).await?;
     let optional: Option<String> = None;
-    let from_option = base().body(optional).create(&db).await?;
+    let from_option = base().set(Post::body, optional).create(&db).await?;
 
     assert_eq!(omitted.body, None);
     assert_eq!(from_str.body.as_deref(), Some("b"));
@@ -156,9 +165,9 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
 
     // `votes` has a database default; the timestamps come from the clock.
     let post = Post::new()
-        .user_id(user.id)
-        .title("t")
-        .status(Status::Draft)
+        .set(Post::user_id, user.id)
+        .set(Post::title, "t")
+        .set(Post::status, Status::Draft)
         .create(&db)
         .await?;
     assert_eq!(post.votes, 0);
@@ -171,10 +180,10 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
         Err(error) => panic!("bad timestamp literal: {error}"),
     };
     let post = Post::new()
-        .user_id(user.id)
-        .title("old")
-        .status(Status::Draft)
-        .created_at(earlier)
+        .set(Post::user_id, user.id)
+        .set(Post::title, "old")
+        .set(Post::status, Status::Draft)
+        .set(Post::created_at, earlier)
         .create(&db)
         .await?;
     assert_eq!(post.created_at, earlier);
@@ -191,9 +200,9 @@ async fn no_required_columns_and_an_explicit_key() -> Result<()> {
     assert_eq!(counter.note, None);
 
     let counter = Counter::new()
-        .id(Id::new(100))
-        .hits(1)
-        .note("n")
+        .set(Counter::id, Id::new(100))
+        .set(Counter::hits, 1)
+        .set(Counter::note, "n")
         .create(&db)
         .await?;
     assert_eq!(counter.id, Id::new(100));
@@ -212,11 +221,11 @@ async fn the_shape_is_an_ordinary_value() -> Result<()> {
 
     // Optional setters do not change the type, so a shape can be built in steps.
     let mut shape = Post::new()
-        .user_id(user.id)
-        .title("steps")
-        .status(Status::Draft);
+        .set(Post::user_id, user.id)
+        .set(Post::title, "steps")
+        .set(Post::status, Status::Draft);
     for extra in [1, 2, 3] {
-        shape = shape.votes(extra);
+        shape = shape.set(Post::votes, extra);
     }
     let post = shape.create(&db).await?;
     assert_eq!(post.votes, 3);

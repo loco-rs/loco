@@ -53,7 +53,11 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         ("noon", "12:30:45"),
         ("early", "08:00:00"),
     ] {
-        Slot::new().name(n).at(Some(t(at))).create(db).await?;
+        Slot::new()
+            .set(Slot::name, n)
+            .set(Slot::at, Some(t(at)))
+            .create(db)
+            .await?;
     }
     // Round trip and order: the same on both dialects.
     let rows = Slot::query().order(Slot::id).all(db).await?;

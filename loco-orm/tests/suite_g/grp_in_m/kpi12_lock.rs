@@ -35,7 +35,11 @@ where
     E: Writes<Job> + Executor + loco_orm::Lockable,
 {
     for _ in 0..4 {
-        Job::new().owner(owner).state("new").create(ex).await?;
+        Job::new()
+            .set(Job::owner, owner)
+            .set(Job::state, "new")
+            .create(ex)
+            .await?;
     }
     let mine = || Job::filter(Job::owner.eq(owner)).order(Job::id);
     // lock.lock / for_share, plain and with skip_locked / nowait (nothing contends). SQLite
@@ -52,12 +56,17 @@ where
     // lock.optimistic: the loser of a race on the same row is Stale, update and delete alike
     let one = mine().first(ex).await?.expect("a row");
     let other = Job::find(one.id, ex).await?;
-    let one = one.change().state("run").update(ex).await?;
+    let one = one.change().set(Job::state, "run").update(ex).await?;
     assert_eq!(one.version, 1);
-    let stale = other.clone().change().state("lost").update(ex).await;
+    let stale = other
+        .clone()
+        .change()
+        .set(Job::state, "lost")
+        .update(ex)
+        .await;
     assert!(matches!(stale, Err(Error::Stale { .. })), "{stale:?}");
     assert!(matches!(other.destroy(ex).await, Err(Error::Stale { .. })));
-    let one = one.change().state("done").update(ex).await?;
+    let one = one.change().set(Job::state, "done").update(ex).await?;
     assert_eq!(one.version, 2);
     assert_eq!(mine().count(ex).await?, 4);
     Ok(())
@@ -156,7 +165,12 @@ async fn lock_contention_pg() {
             continue;
         }
         for _ in 0..4 {
-            Job::new().owner(d).state("new").create(&db).await.unwrap();
+            Job::new()
+                .set(Job::owner, d)
+                .set(Job::state, "new")
+                .create(&db)
+                .await
+                .unwrap();
         }
         let mine = || Job::filter(Job::owner.eq(d)).order(Job::id);
         let held = mine().first(&db).await.unwrap().unwrap();

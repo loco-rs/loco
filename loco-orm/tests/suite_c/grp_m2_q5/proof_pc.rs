@@ -59,26 +59,29 @@ async fn setup() -> Result<(Db, Article, Photo)> {
     ] {
         raw::execute(ddl).run(&db).await?;
     }
-    let ann = Author::new().name("ann").create(&db).await?;
-    let article = Article::new().title("On trains").create(&db).await?;
-    let photo = Photo::new().url("/p/1.jpg").create(&db).await?;
+    let ann = Author::new().set(Author::name, "ann").create(&db).await?;
+    let article = Article::new()
+        .set(Article::title, "On trains")
+        .create(&db)
+        .await?;
+    let photo = Photo::new().set(Photo::url, "/p/1.jpg").create(&db).await?;
     // The setter takes a key of any declared target: `Id<Article>` or `Id<Photo>`.
     Note::new()
-        .author_id(ann.id)
-        .body("n1")
-        .subject(article.id)
+        .set(Note::author_id, ann.id)
+        .set(Note::body, "n1")
+        .set_morph(Note::subject, article.id)
         .create(&db)
         .await?;
     Note::new()
-        .author_id(ann.id)
-        .body("n2")
-        .subject(photo.id)
+        .set(Note::author_id, ann.id)
+        .set(Note::body, "n2")
+        .set_morph(Note::subject, photo.id)
         .create(&db)
         .await?;
     Note::new()
-        .author_id(ann.id)
-        .body("n3")
-        .subject(Subject::Article(article.id))
+        .set(Note::author_id, ann.id)
+        .set(Note::body, "n3")
+        .set_morph(Note::subject, Subject::Article(article.id))
         .create(&db)
         .await?;
     Ok((db, article, photo))
@@ -178,7 +181,7 @@ async fn conditions_on_the_reference() -> Result<()> {
     let moved = photos[0]
         .clone()
         .change()
-        .subject(article.id)
+        .set_morph(Note::subject, article.id)
         .update(&db)
         .await?;
     assert_eq!(moved.subject, Subject::Article(article.id));

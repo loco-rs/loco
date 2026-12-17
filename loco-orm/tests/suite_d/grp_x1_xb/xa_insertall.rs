@@ -47,11 +47,11 @@ async fn partial_index_predicate_and_given_created_at() {
             .unwrap();
         let row = |sku: &str, qty: i32, active: bool, t: i64| {
             Item::new()
-                .sku(Some(sku.to_owned()))
-                .qty(qty)
-                .active(active)
-                .created_at(at(t))
-                .updated_at(at(t))
+                .set(Item::sku, Some(sku.to_owned()))
+                .set(Item::qty, qty)
+                .set(Item::active, active)
+                .set(Item::created_at, at(t))
+                .set(Item::updated_at, at(t))
         };
         Item::insert_all([row("a", 1, true, 100), row("a", 2, false, 100)])
             .run(&db)

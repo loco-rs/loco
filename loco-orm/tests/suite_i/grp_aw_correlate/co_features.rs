@@ -100,7 +100,11 @@ fn insert_select_ignore_sql() {
 
 async fn checks(db: &Db) -> Result<()> {
     for (owner, tag) in [(1, 1), (1, 2), (2, 1), (2, 3)] {
-        Src::new().owner(owner).tag(tag).create(db).await?;
+        Src::new()
+            .set(Src::owner, owner)
+            .set(Src::tag, tag)
+            .create(db)
+            .await?;
     }
     // The backfill runs twice: the second pass inserts nothing and does not fail.
     let copy = || {
@@ -112,7 +116,11 @@ async fn checks(db: &Db) -> Result<()> {
     };
     assert_eq!(copy().run(db).await?, 4);
     assert_eq!(copy().run(db).await?, 0);
-    Src::new().owner(3).tag(1).create(db).await?;
+    Src::new()
+        .set(Src::owner, 3)
+        .set(Src::tag, 1)
+        .create(db)
+        .await?;
     assert_eq!(copy().run(db).await?, 1);
     assert_eq!(Dst::query().count(db).await?, 5);
     // A join without a filter still parses ahead of `ON CONFLICT` on SQLite.

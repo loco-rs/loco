@@ -20,7 +20,7 @@ async fn invert_where_without_a_condition_is_refused() {
     .run(&db)
     .await
     .unwrap();
-    Item::new().name("a").create(&db).await.unwrap();
+    Item::new().set(Item::name, "a").create(&db).await.unwrap();
     assert!(Item::query().invert_where().all(&db).await.is_err());
     assert_eq!(Item::none().invert_where().count(&db).await.unwrap(), 0);
     assert_eq!(

@@ -54,8 +54,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             sink.lock().unwrap().push(sql.to_owned());
         }
     });
-    let thing = Thing::new().c("z").b(1).a("x").create(db).await?;
-    thing.change().c("w").a("y").update(db).await?;
+    let thing = Thing::new()
+        .set(Thing::c, "z")
+        .set(Thing::b, 1)
+        .set(Thing::a, "x")
+        .create(db)
+        .await?;
+    thing
+        .change()
+        .set(Thing::c, "w")
+        .set(Thing::a, "y")
+        .update(db)
+        .await?;
     let sql = seen.lock().unwrap().clone();
     assert_eq!(names(&sql[0]), ["a", "b", "c"], "INSERT {}", sql[0]);
     assert_eq!(names(&sql[1]), ["a", "c"], "UPDATE {}", sql[1]);

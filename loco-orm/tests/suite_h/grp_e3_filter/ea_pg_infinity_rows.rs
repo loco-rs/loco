@@ -36,13 +36,13 @@ async fn infinity_rows() -> Result<()> {
     .await?;
 
     // float: create/reload and update_all
-    let r = Inf::new().f(f64::INFINITY).create(&db).await?;
+    let r = Inf::new().set(Inf::f, f64::INFINITY).create(&db).await?;
     assert_eq!(Inf::find(r.id, &db).await?.f, Some(f64::INFINITY));
     let r = Inf::new().create(&db).await?;
     Inf::query()
         .filter(Inf::id.eq(r.id))
         .change()
-        .f(f64::INFINITY)
+        .set(Inf::f, f64::INFINITY)
         .update_all(&db)
         .await?;
     assert_eq!(Inf::find(r.id, &db).await?.f, Some(f64::INFINITY));
@@ -62,7 +62,12 @@ async fn infinity_rows() -> Result<()> {
                 Infinitable::NegInfinity,
             )
         };
-        let r = Inf::new().at(at).tz(tz).day(day).create(&db).await?;
+        let r = Inf::new()
+            .set(Inf::at, at)
+            .set(Inf::tz, tz)
+            .set(Inf::day, day)
+            .create(&db)
+            .await?;
         let back = Inf::find(r.id, &db).await?;
         assert_eq!(back.at, Some(at));
         assert_eq!(back.tz, Some(tz));
@@ -74,8 +79,8 @@ async fn infinity_rows() -> Result<()> {
     Inf::query()
         .filter(Inf::id.eq(r.id))
         .change()
-        .at(Infinitable::Infinity)
-        .tz(Infinitable::Infinity)
+        .set(Inf::at, Infinitable::Infinity)
+        .set(Inf::tz, Infinitable::Infinity)
         .update_all(&db)
         .await?;
     let back = Inf::find(r.id, &db).await?;
@@ -86,9 +91,9 @@ async fn infinity_rows() -> Result<()> {
     raw::execute("DELETE FROM ea22_infinities").run(&db).await?;
     let now = chrono::Utc::now();
     let rec = Inf::new()
-        .at(Infinitable::Finite(now.naive_utc()))
-        .tz(Infinitable::Finite(now))
-        .day(Infinitable::Finite(now.date_naive()))
+        .set(Inf::at, Infinitable::Finite(now.naive_utc()))
+        .set(Inf::tz, Infinitable::Finite(now))
+        .set(Inf::day, Infinitable::Finite(now.date_naive()))
         .create(&db)
         .await?;
     let at = Inf::query()

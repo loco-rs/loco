@@ -40,11 +40,11 @@ async fn owner_is_set_without_a_statement() {
     ] {
         raw::execute(ddl).run(&db).await.unwrap();
     }
-    let post = Post::new().title("P").create(&db).await.unwrap();
+    let post = Post::new().set(Post::title, "P").create(&db).await.unwrap();
     for body in ["a", "b"] {
         Note::new()
-            .subject(post.id)
-            .body(body)
+            .set_morph(Note::subject, post.id)
+            .set(Note::body, body)
             .create(&db)
             .await
             .unwrap();

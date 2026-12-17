@@ -195,31 +195,31 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    Author::new().name("Bob").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    Author::new().set(Author::name, "Bob").create(db).await?;
     let welcome = Post::new()
-        .author_id(ann.id)
-        .title("Welcome")
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "Welcome")
         .create(db)
         .await?;
     let draft = Post::new()
-        .author_id(ann.id)
-        .title("Draft")
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "Draft")
         .create(db)
         .await?;
     Comment::new()
-        .post_id(welcome.id)
-        .body("old")
+        .set(Comment::post_id, welcome.id)
+        .set(Comment::body, "old")
         .create(db)
         .await?;
     Comment::new()
-        .post_id(draft.id)
-        .body("new 1")
+        .set(Comment::post_id, draft.id)
+        .set(Comment::body, "new 1")
         .create(db)
         .await?;
     Comment::new()
-        .post_id(draft.id)
-        .body("new 2")
+        .set(Comment::post_id, draft.id)
+        .set(Comment::body, "new 2")
         .create(db)
         .await?;
     Ok(())

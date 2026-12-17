@@ -77,27 +77,35 @@ async fn setup(db: &Db, ddl: &[&str]) {
         (3, "e", 5),
     ] {
         Item::new()
-            .grp(grp)
-            .name(name)
-            .score(score)
+            .set(Item::grp, grp)
+            .set(Item::name, name)
+            .set(Item::score, score)
             .create(db)
             .await
             .unwrap();
     }
-    let root = Node::new().name("root").create(db).await.unwrap();
+    let root = Node::new()
+        .set(Node::name, "root")
+        .create(db)
+        .await
+        .unwrap();
     let kid = Node::new()
-        .parent_id(root.id)
-        .name("kid")
+        .set(Node::parent_id, root.id)
+        .set(Node::name, "kid")
         .create(db)
         .await
         .unwrap();
     Node::new()
-        .parent_id(kid.id)
-        .name("grandkid")
+        .set(Node::parent_id, kid.id)
+        .set(Node::name, "grandkid")
         .create(db)
         .await
         .unwrap();
-    Node::new().name("other").create(db).await.unwrap();
+    Node::new()
+        .set(Node::name, "other")
+        .create(db)
+        .await
+        .unwrap();
 }
 
 fn strs(v: &[&str]) -> Vec<String> {
@@ -111,21 +119,21 @@ async fn bulk(ex: &impl Transact) -> Result<()> {
         // bulk.insert_all / bulk.upsert / bulk.upsert_all.
         Part::filter(Part::code.like("p%")).delete_all(tx).await?;
         let n = Part::insert_all([
-            Part::new().code("p1").hits(1),
-            Part::new().code("p2").hits(2),
+            Part::new().set(Part::code, "p1").set(Part::hits, 1),
+            Part::new().set(Part::code, "p2").set(Part::hits, 2),
         ])
         .run(tx)
         .await?;
         assert_eq!(n, 2);
-        Part::upsert(Part::new().code("p1").hits(5))
+        Part::upsert(Part::new().set(Part::code, "p1").set(Part::hits, 5))
             .on_conflict(Part::code)
             .set(Part::hits, Part::hits + excluded(Part::hits))
             .run(tx)
             .await?;
         assert_eq!(Part::filter(Part::code.eq("p1")).sole(tx).await?.hits, 6);
         Part::upsert_all([
-            Part::new().code("p2").hits(20),
-            Part::new().code("p3").hits(30),
+            Part::new().set(Part::code, "p2").set(Part::hits, 20),
+            Part::new().set(Part::code, "p3").set(Part::hits, 30),
         ])
         .on_conflict(Part::code)
         .update_all_columns()

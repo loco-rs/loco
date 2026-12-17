@@ -67,7 +67,11 @@ async fn rig(name: &str, options: impl FnOnce(ConnectOptions) -> ConnectOptions)
     ] {
         raw::execute(sql).run(&direct).await.unwrap();
     }
-    Item::new().name("seed").create(&direct).await.unwrap();
+    Item::new()
+        .set(Item::name, "seed")
+        .create(&direct)
+        .await
+        .unwrap();
     let (proxy, via) = Proxy::start(&url).await;
     let through = Db::connect_with(options(with_path(&via))).await.unwrap();
     let rig = Rig {
@@ -100,8 +104,8 @@ async fn read_marked(db: &Db, mark: &str) -> Result<Vec<String>> {
 
 async fn tx_pair(db: &Db, a: &str, b: &str) -> Result<()> {
     db.transaction::<_, _, Error>(async |tx| {
-        Item::new().name(a).create(tx).await?;
-        Item::new().name(b).create(tx).await?;
+        Item::new().set(Item::name, a).create(tx).await?;
+        Item::new().set(Item::name, b).create(tx).await?;
         Ok(())
     })
     .await
@@ -110,7 +114,7 @@ async fn tx_pair(db: &Db, a: &str, b: &str) -> Result<()> {
 /// A bulk write of `n` rows named `<prefix>-<i>` in one transaction.
 async fn bulk(db: &Db, prefix: &str, n: usize) -> Result<()> {
     let rows: Vec<_> = (0..n)
-        .map(|i| Item::new().name(format!("{prefix}-{i}")))
+        .map(|i| Item::new().set(Item::name, format!("{prefix}-{i}")))
         .collect();
     Item::insert_all(rows).run(db).await.map(|_| ())
 }
@@ -148,9 +152,12 @@ async fn recovered(r: &Rig, kept: &mut Vec<String>) {
         }
     }
     assert!(last.is_none(), "the pool never recovered: {last:?}");
-    timed("recovery write", Item::new().name("ok").create(&r.through))
-        .await
-        .unwrap();
+    timed(
+        "recovery write",
+        Item::new().set(Item::name, "ok").create(&r.through),
+    )
+    .await
+    .unwrap();
     timed("recovery tx", tx_pair(&r.through, "ok-a", "ok-b"))
         .await
         .unwrap();
@@ -189,7 +196,7 @@ async fn e_conn_drop_before_stmt() {
         r.proxy.close_all();
         tokio::time::sleep(Duration::from_millis(150)).await;
         let w = format!("w{round}");
-        match timed("write", Item::new().name(&w).create(&r.through)).await {
+        match timed("write", Item::new().set(Item::name, &w).create(&r.through)).await {
             Ok(_) => kept.push(w),
             Err(e) => {
                 assert!(
@@ -243,7 +250,9 @@ async fn e_conn_drop_mid_stmt() {
     r.proxy.mode(cut(b"MIDSTMT-WRITE", true));
     let e = timed(
         "write",
-        Item::new().name("MIDSTMT-WRITE").create(&r.through),
+        Item::new()
+            .set(Item::name, "MIDSTMT-WRITE")
+            .create(&r.through),
     )
     .await
     .unwrap_err();
@@ -265,9 +274,15 @@ async fn e_conn_drop_mid_stmt() {
     let e = timed("tx", async {
         r.through
             .transaction::<_, _, Error>(async |tx| {
-                Item::new().name("MIDSTMT-TXA").create(tx).await?;
+                Item::new()
+                    .set(Item::name, "MIDSTMT-TXA")
+                    .create(tx)
+                    .await?;
                 r.proxy.mode(cut(b"MIDSTMT-TXB", true));
-                Item::new().name("MIDSTMT-TXB").create(tx).await?;
+                Item::new()
+                    .set(Item::name, "MIDSTMT-TXB")
+                    .create(tx)
+                    .await?;
                 Ok(())
             })
             .await
@@ -314,7 +329,7 @@ async fn e_conn_drop_mid_result() {
     };
     let mut kept = kept(&["seed"]);
     Item::new()
-        .name("big-read")
+        .set(Item::name, "big-read")
         .create(&r.direct)
         .await
         .unwrap();
@@ -348,10 +363,13 @@ async fn e_conn_drop_mid_result() {
     // Write with a big RETURNING row.
     r.proxy.mode(Mode::Delay(Duration::from_millis(50)));
     let started = Instant::now();
-    let (out, ()) = tokio::join!(Item::new().name("big-write").create(&r.through), async {
-        tokio::time::sleep(Duration::from_millis(600)).await;
-        r.proxy.close_all();
-    });
+    let (out, ()) = tokio::join!(
+        Item::new().set(Item::name, "big-write").create(&r.through),
+        async {
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            r.proxy.close_all();
+        }
+    );
     let e = out.unwrap_err();
     assert!(
         started.elapsed() < BOUND,
@@ -392,7 +410,7 @@ async fn e_conn_drop_mid_tx() {
                 .transaction::<_, _, Error>(async |tx| {
                     for s in 1..=3usize {
                         Item::new()
-                            .name(format!("midtx-{i}-{s}"))
+                            .set(Item::name, format!("midtx-{i}-{s}"))
                             .create(tx)
                             .await?;
                         if s == i {
@@ -423,11 +441,14 @@ async fn e_conn_drop_mid_tx() {
     let e = timed("bulk in tx", async {
         r.through
             .transaction::<_, _, Error>(async |tx| {
-                Item::new().name("midtx-bulk-first").create(tx).await?;
+                Item::new()
+                    .set(Item::name, "midtx-bulk-first")
+                    .create(tx)
+                    .await?;
                 r.proxy.close_all();
                 tokio::time::sleep(Duration::from_millis(150)).await;
                 let rows: Vec<_> = (0..40)
-                    .map(|i| Item::new().name(format!("midtx-bulk-{i}")))
+                    .map(|i| Item::new().set(Item::name, format!("midtx-bulk-{i}")))
                     .collect();
                 Item::insert_all(rows).run(tx).await?;
                 Ok(())
@@ -459,8 +480,8 @@ async fn e_conn_drop_during_commit() {
         let e = timed("tx", async {
             r.through
                 .transaction::<_, _, Error>(async |tx| {
-                    Item::new().name(&a).create(tx).await?;
-                    Item::new().name(&b).create(tx).await?;
+                    Item::new().set(Item::name, &a).create(tx).await?;
+                    Item::new().set(Item::name, &b).create(tx).await?;
                     r.proxy.mode(Mode::CutOn {
                         pattern: b"COMMIT",
                         forward,
@@ -490,7 +511,7 @@ async fn e_conn_drop_during_commit() {
             r.through
                 .transaction::<_, _, Error>(async |tx| {
                     let rows: Vec<_> = (0..30)
-                        .map(|i| Item::new().name(format!("cb-{tag}-{i}")))
+                        .map(|i| Item::new().set(Item::name, format!("cb-{tag}-{i}")))
                         .collect();
                     Item::insert_all(rows).run(tx).await?;
                     r.proxy.mode(Mode::CutOn {
@@ -560,9 +581,12 @@ async fn e_conn_blackhole() {
         lost(&e, &[Phase::BeforeSend]) || matches!(e, Error::PoolTimeout { .. }),
         "{e:?}"
     );
-    let e = timed("write", Item::new().name("bh-w").create(&r.through))
-        .await
-        .unwrap_err();
+    let e = timed(
+        "write",
+        Item::new().set(Item::name, "bh-w").create(&r.through),
+    )
+    .await
+    .unwrap_err();
     assert!(typed(&e), "{e:?}");
     let e = timed("tx", tx_pair(&r.through, "bh-a", "bh-b"))
         .await
@@ -582,9 +606,9 @@ async fn e_conn_blackhole() {
     let e = timed("tx mid", async {
         r.through
             .transaction::<_, _, Error>(async |tx| {
-                Item::new().name("bh-mid-a").create(tx).await?;
+                Item::new().set(Item::name, "bh-mid-a").create(tx).await?;
                 r.proxy.mode(Mode::Blackhole);
-                Item::new().name("bh-mid-b").create(tx).await?;
+                Item::new().set(Item::name, "bh-mid-b").create(tx).await?;
                 Ok(())
             })
             .await
@@ -621,7 +645,11 @@ async fn e_net_delay() {
         "the proxy added no delay: {:?}",
         started.elapsed()
     );
-    Item::new().name("d-w").create(&r.through).await.unwrap();
+    Item::new()
+        .set(Item::name, "d-w")
+        .create(&r.through)
+        .await
+        .unwrap();
     tx_pair(&r.through, "d-a", "d-b").await.unwrap();
     bulk(&r.through, "d-bulk", 20).await.unwrap();
     kept.extend(["d-w", "d-a", "d-b"].map(String::from));
@@ -683,9 +711,9 @@ async fn e_server_restart() {
     let e = timed("tx in flight", async {
         r.through
             .transaction::<_, _, Error>(async |tx| {
-                Item::new().name("rs-a").create(tx).await?;
+                Item::new().set(Item::name, "rs-a").create(tx).await?;
                 terminate_sessions(&r, app).await;
-                Item::new().name("rs-b").create(tx).await?;
+                Item::new().set(Item::name, "rs-b").create(tx).await?;
                 Ok(())
             })
             .await
@@ -719,9 +747,12 @@ async fn e_server_restart() {
     let down = Instant::now();
     let e = timed("read", names(&r.through)).await.unwrap_err();
     assert!(typed(&e), "read: {e:?}");
-    let e = timed("write", Item::new().name("rs-w").create(&r.through))
-        .await
-        .unwrap_err();
+    let e = timed(
+        "write",
+        Item::new().set(Item::name, "rs-w").create(&r.through),
+    )
+    .await
+    .unwrap_err();
     assert!(typed(&e), "write: {e:?}");
     let e = timed("tx", tx_pair(&r.through, "rs-ta", "rs-tb"))
         .await
@@ -761,9 +792,12 @@ async fn e_server_down() {
         matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "read: {e:?}"
     );
-    let e = timed("write", Item::new().name("dn-w").create(&r.through))
-        .await
-        .unwrap_err();
+    let e = timed(
+        "write",
+        Item::new().set(Item::name, "dn-w").create(&r.through),
+    )
+    .await
+    .unwrap_err();
     assert!(
         matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "write: {e:?}"

@@ -79,7 +79,7 @@ async fn xml_round_trips_on_postgres() {
 
     // test_round_trip
     let row = XmlDataType::new()
-        .payload(Some(Xml("<foo>bar</foo>".to_owned())))
+        .set(XmlDataType::payload, Some(Xml("<foo>bar</foo>".to_owned())))
         .create(&db)
         .await
         .unwrap();
@@ -92,7 +92,7 @@ async fn xml_round_trips_on_postgres() {
     XmlDataType::query()
         .all_rows()
         .change()
-        .payload(Some(Xml("<bar>baz</bar>".to_owned())))
+        .set(XmlDataType::payload, Some(Xml("<bar>baz</bar>".to_owned())))
         .update_all(&db)
         .await
         .unwrap();
@@ -103,7 +103,7 @@ async fn xml_round_trips_on_postgres() {
 
     // The server validates the document.
     let bad = XmlDataType::new()
-        .payload(Some(Xml("<foo>".to_owned())))
+        .set(XmlDataType::payload, Some(Xml("<foo>".to_owned())))
         .create(&db)
         .await;
     assert!(bad.is_err());

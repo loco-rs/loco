@@ -37,8 +37,8 @@ async fn model_over_a_pg_enum_column() {
     }
     // enum_mapping / enum_type_cast: write a variant, read it back.
     let row = BpeEnum::new()
-        .current_mood(Some(Mood::Sad))
-        .good_mood(Mood::Happy)
+        .set(BpeEnum::current_mood, Some(Mood::Sad))
+        .set(BpeEnum::good_mood, Mood::Happy)
         .create(&db)
         .await
         .unwrap();
@@ -48,7 +48,7 @@ async fn model_over_a_pg_enum_column() {
     // update, and assigning nil.
     let row = row
         .change()
-        .current_mood(Some(Mood::Happy))
+        .set(BpeEnum::current_mood, Some(Mood::Happy))
         .update(&db)
         .await
         .unwrap();
@@ -56,7 +56,12 @@ async fn model_over_a_pg_enum_column() {
         BpeEnum::find(row.id, &db).await.unwrap().current_mood,
         Some(Mood::Happy)
     );
-    let row = row.change().current_mood(None).update(&db).await.unwrap();
+    let row = row
+        .change()
+        .set(BpeEnum::current_mood, None)
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(BpeEnum::find(row.id, &db).await.unwrap().current_mood, None);
     raw::execute("DROP TABLE bpe_enums").run(&db).await.unwrap();
     raw::execute("DROP TYPE bpe_mood").run(&db).await.unwrap();

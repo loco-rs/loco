@@ -211,11 +211,23 @@ mod guide40 {
         ] {
             raw::execute(&ddl).run(db).await?;
         }
-        let north = Shop::new().name("North").create(db).await?;
-        let mug = Item::new().shop_id(north.id).name("mug").create(db).await?;
-        let tea = Item::new().shop_id(north.id).name("tea").create(db).await?;
+        let north = Shop::new().set(Shop::name, "North").create(db).await?;
+        let mug = Item::new()
+            .set(Item::shop_id, north.id)
+            .set(Item::name, "mug")
+            .create(db)
+            .await?;
+        let tea = Item::new()
+            .set(Item::shop_id, north.id)
+            .set(Item::name, "tea")
+            .create(db)
+            .await?;
         for (item, amount) in [(mug.id, 5), (mug.id, 7), (tea.id, 1)] {
-            Sale::new().item_id(item).amount(amount).create(db).await?;
+            Sale::new()
+                .set(Sale::item_id, item)
+                .set(Sale::amount, amount)
+                .create(db)
+                .await?;
         }
         guide_through(db).await?;
         for table in ["g40_sales", "g40_items", "g40_shops"] {
@@ -399,21 +411,33 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run(db).await?;
     }
-    let ann = Author::new().name("ann").create(db).await?;
-    let bob = Author::new().name("bob").create(db).await?;
-    let p1 = Post::new().author_id(ann.id).title("P1").create(db).await?;
-    let p2 = Post::new().author_id(ann.id).title("P2").create(db).await?;
-    let p3 = Post::new().author_id(ann.id).title("P3").create(db).await?;
-    let rust = Tag::new().name("rust").create(db).await?;
-    let orm = Tag::new().name("orm").create(db).await?;
+    let ann = Author::new().set(Author::name, "ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "bob").create(db).await?;
+    let p1 = Post::new()
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "P1")
+        .create(db)
+        .await?;
+    let p2 = Post::new()
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "P2")
+        .create(db)
+        .await?;
+    let p3 = Post::new()
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "P3")
+        .create(db)
+        .await?;
+    let rust = Tag::new().set(Tag::name, "rust").create(db).await?;
+    let orm = Tag::new().set(Tag::name, "orm").create(db).await?;
     for (post, tag) in [(&p1, &rust), (&p1, &orm), (&p2, &rust), (&p3, &orm)] {
         Tagging::new()
-            .post_id(post.id)
-            .tag_id(tag.id)
+            .set(Tagging::post_id, post.id)
+            .set(Tagging::tag_id, tag.id)
             .create(db)
             .await?;
     }
-    let photo = Photo::new().url("/1.jpg").create(db).await?;
+    let photo = Photo::new().set(Photo::url, "/1.jpg").create(db).await?;
     for (author, body, on) in [
         (bob.id, "c1", Commentable::from(p1.id)),
         (ann.id, "c2", Commentable::from(p1.id)),
@@ -421,20 +445,20 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
         (ann.id, "c4", Commentable::from(photo.id)),
     ] {
         Comment::new()
-            .author_id(author)
-            .body(body)
-            .commentable(on)
+            .set(Comment::author_id, author)
+            .set(Comment::body, body)
+            .set_morph(Comment::commentable, on)
             .create(db)
             .await?;
     }
     let profile = Profile::new()
-        .author_id(Some(ann.id))
-        .bio("hi")
+        .set(Profile::author_id, Some(ann.id))
+        .set(Profile::bio, "hi")
         .create(db)
         .await?;
     Badge::new()
-        .profile_id(profile.id)
-        .label("gold")
+        .set(Badge::profile_id, profile.id)
+        .set(Badge::label, "gold")
         .create(db)
         .await?;
     // The counter cache followed the three inserts.
@@ -735,11 +759,16 @@ async fn grouping(db: &Db) -> Result<()> {
 async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     // counter_cache: inserts counted; a move changes both parents; a delete uncounts.
     assert_eq!(s.ann.posts_count, 3);
-    let moved = s.p3.clone().change().author_id(s.bob.id).update(db).await?;
+    let moved =
+        s.p3.clone()
+            .change()
+            .set(Post::author_id, s.bob.id)
+            .update(db)
+            .await?;
     assert_eq!(Author::find(s.ann.id, db).await?.posts_count, 2);
     assert_eq!(Author::find(s.bob.id, db).await?.posts_count, 1);
     // An update that leaves the parent alone changes nothing.
-    moved.change().title("P3b").update(db).await?;
+    moved.change().set(Post::title, "P3b").update(db).await?;
     assert_eq!(Author::find(s.bob.id, db).await?.posts_count, 1);
 
     // restrict: a tag that is still used cannot be deleted, and nothing changed.
@@ -783,15 +812,18 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
 }
 
 async fn aliases(db: &Db) -> Result<()> {
-    let ceo = Employee::new().name("ceo").create(db).await?;
+    let ceo = Employee::new()
+        .set(Employee::name, "ceo")
+        .create(db)
+        .await?;
     let lead = Employee::new()
-        .name("lead")
-        .manager_id(Some(ceo.id))
+        .set(Employee::name, "lead")
+        .set(Employee::manager_id, Some(ceo.id))
         .create(db)
         .await?;
     Employee::new()
-        .name("dev")
-        .manager_id(Some(lead.id))
+        .set(Employee::name, "dev")
+        .set(Employee::manager_id, Some(lead.id))
         .create(db)
         .await?;
 

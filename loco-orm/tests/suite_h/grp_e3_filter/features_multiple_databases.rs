@@ -23,24 +23,30 @@ async fn bodies(db: &Db) -> Result<Vec<String>> {
 }
 
 async fn every_check(a: &Db, b: &Db) -> Result<()> {
-    Note::new().body("in a").create(a).await?;
+    Note::new().set(Note::body, "in a").create(a).await?;
     assert_eq!(bodies(a).await?, ["in a"]);
     assert!(bodies(b).await?.is_empty());
 
     // A model read from one database is written to the other by naming it.
     let moved = Note::find_by(Note::body.eq("in a"), a).await?.unwrap();
-    Note::new().body(moved.body.clone()).create(b).await?;
+    Note::new()
+        .set(Note::body, moved.body.clone())
+        .create(b)
+        .await?;
     assert_eq!(bodies(b).await?, ["in a"]);
 
     // Transactions are per database: commit one, roll the other back.
     a.transaction(async |tx| -> Result<()> {
-        Note::new().body("a committed").create(tx).await?;
+        Note::new()
+            .set(Note::body, "a committed")
+            .create(tx)
+            .await?;
         Ok(())
     })
     .await?;
     let undone: Result<()> = b
         .transaction(async |tx| -> Result<()> {
-            Note::new().body("b undone").create(tx).await?;
+            Note::new().set(Note::body, "b undone").create(tx).await?;
             Err(Error::aborted::<Note>(Op::Create))
         })
         .await;

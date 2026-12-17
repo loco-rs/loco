@@ -81,30 +81,50 @@ fn names<'a>(it: impl IntoIterator<Item = &'a Item>) -> Vec<&'a str> {
 async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     let mine = || Shop::query().filter(Shop::owner.eq(owner)).order(Shop::id);
 
-    let s1 = Shop::new().owner(owner).name("s1").create(ex).await?;
-    let s2 = Shop::new().owner(owner).name("s2").create(ex).await?; // no items, no card
-    let s3 = Shop::new().owner(owner).name("s3").create(ex).await?;
+    let s1 = Shop::new()
+        .set(Shop::owner, owner)
+        .set(Shop::name, "s1")
+        .create(ex)
+        .await?;
+    let s2 = Shop::new()
+        .set(Shop::owner, owner)
+        .set(Shop::name, "s2")
+        .create(ex)
+        .await?; // no items, no card
+    let s3 = Shop::new()
+        .set(Shop::owner, owner)
+        .set(Shop::name, "s3")
+        .create(ex)
+        .await?;
     let mut ids = Vec::new();
     for (n, p) in [("a", 30), ("b", 20), ("c", 10)] {
         ids.push(
             Item::new()
-                .shop_id(s1.id)
-                .name(n)
-                .price(p)
+                .set(Item::shop_id, s1.id)
+                .set(Item::name, n)
+                .set(Item::price, p)
                 .create(ex)
                 .await?,
         );
     }
     let d = Item::new()
-        .shop_id(s3.id)
-        .name("d")
-        .price(5)
+        .set(Item::shop_id, s3.id)
+        .set(Item::name, "d")
+        .set(Item::price, 5)
         .create(ex)
         .await?;
     for (i, body) in [(0, "n1"), (0, "n2"), (1, "n3")] {
-        Note::new().item_id(ids[i].id).body(body).create(ex).await?;
+        Note::new()
+            .set(Note::item_id, ids[i].id)
+            .set(Note::body, body)
+            .create(ex)
+            .await?;
     }
-    Card::new().shop_id(s1.id).label("gold").create(ex).await?;
+    Card::new()
+        .set(Card::shop_id, s1.id)
+        .set(Card::label, "gold")
+        .create(ex)
+        .await?;
     // preload.with soft: `c` is soft-deleted
     ids[2].clone().destroy(ex).await?;
 

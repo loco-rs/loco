@@ -89,23 +89,23 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         ("D", Some("hardcover")),
     ] {
         Book::new()
-            .title(title)
-            .format(format.map(str::to_owned))
+            .set(Book::title, title)
+            .set(Book::format, format.map(str::to_owned))
             .create(db)
             .await?;
     }
     for (shop, id, status) in [(1, 1, "open"), (1, 2, "open"), (2, 1, "shipped")] {
         Order::new()
-            .shop_id(shop)
-            .id(id)
-            .status(status)
+            .set(Order::shop_id, shop)
+            .set(Order::id, id)
+            .set(Order::status, status)
             .create(db)
             .await?;
     }
     for (order, signature) in [(1, "ada"), (2, "bob")] {
         Agreement::new()
-            .order_id(order)
-            .signature(signature)
+            .set(Agreement::order_id, order)
+            .set(Agreement::signature, signature)
             .create(db)
             .await?;
     }
@@ -240,7 +240,7 @@ async fn guide_grouped_and_composite_page(db: &Db) -> Result<()> {
         .join_on::<Agreement, _, _>(Agreement::order_id.eq(Order::id))
         .filter(Agreement::signature.eq("bob"))
         .change()
-        .status("shipped")
+        .set(Order::status, "shipped")
         .update_all(db)
         .await?;
     assert_eq!(updated, 1);

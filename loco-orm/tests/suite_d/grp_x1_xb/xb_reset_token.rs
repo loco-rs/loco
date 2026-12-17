@@ -48,8 +48,11 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         60
     );
     let m = Member::new()
-        .email("a@x")
-        .password_digest(Some(Member::password_digest.digest("one").unwrap()))
+        .set(Member::email, "a@x")
+        .set(
+            Member::password_digest,
+            Some(Member::password_digest.digest("one").unwrap()),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -69,7 +72,10 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .is_none());
     let m = m
         .change()
-        .password_digest(Some(Member::password_digest.digest("one").unwrap()))
+        .set(
+            Member::password_digest,
+            Some(Member::password_digest.digest("one").unwrap()),
+        )
         .update(&db)
         .await
         .unwrap();

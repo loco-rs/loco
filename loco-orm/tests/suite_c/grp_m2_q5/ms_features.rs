@@ -235,27 +235,35 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let one = Post::new().title("one").tags_count(0).create(db).await?;
+    let one = Post::new()
+        .set(Post::title, "one")
+        .set(Post::tags_count, 0)
+        .create(db)
+        .await?;
     let two = Post::new()
-        .title("two")
-        .tags_count(2)
-        .note("n")
+        .set(Post::title, "two")
+        .set(Post::tags_count, 2)
+        .set(Post::note, "n")
         .create(db)
         .await?;
-    let three = Post::new().title("three").tags_count(1).create(db).await?;
-    Comment::new()
-        .post_id(one.id)
-        .body("first")
-        .create(db)
-        .await?;
-    Comment::new()
-        .post_id(one.id)
-        .body("second")
+    let three = Post::new()
+        .set(Post::title, "three")
+        .set(Post::tags_count, 1)
         .create(db)
         .await?;
     Comment::new()
-        .post_id(two.id)
-        .body("third")
+        .set(Comment::post_id, one.id)
+        .set(Comment::body, "first")
+        .create(db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, one.id)
+        .set(Comment::body, "second")
+        .create(db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, two.id)
+        .set(Comment::body, "third")
         .create(db)
         .await?;
     let _ = three;

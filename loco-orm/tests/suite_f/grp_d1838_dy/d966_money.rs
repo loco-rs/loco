@@ -58,10 +58,18 @@ async fn money_features() -> Result<()> {
     .run(&db)
     .await?;
 
-    let defaulted = Price::new().name("d").create(&db).await?;
+    let defaulted = Price::new().set(Price::name, "d").create(&db).await?;
     assert_eq!(Price::find(defaulted.id, &db).await?.cost, Some(m("9.99")));
-    Price::new().name("a").cost(m("1.50")).create(&db).await?;
-    Price::new().name("b").cost(m("2.25")).create(&db).await?;
+    Price::new()
+        .set(Price::name, "a")
+        .set(Price::cost, m("1.50"))
+        .create(&db)
+        .await?;
+    Price::new()
+        .set(Price::name, "b")
+        .set(Price::cost, m("2.25"))
+        .create(&db)
+        .await?;
 
     // SUM(money) is money.
     let total = Price::query()
@@ -83,7 +91,7 @@ async fn money_features() -> Result<()> {
     let n = Price::query()
         .filter(Price::name.eq("a"))
         .change()
-        .cost(m("7.00"))
+        .set(Price::cost, m("7.00"))
         .update_all(&db)
         .await?;
     assert_eq!(n, 1);

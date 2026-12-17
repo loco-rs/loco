@@ -43,18 +43,27 @@ const POSTGRES_DDL: [&str; 4] = [
 ];
 
 async fn every_check(db: &Db) -> Result<()> {
-    let alice = User::new().email("alice@x.test").create(db).await?;
-    let bob = User::new().email("bob@x.test").create(db).await?;
-    User::new().email("carol@x.test").create(db).await?;
+    let alice = User::new()
+        .set(User::email, "alice@x.test")
+        .create(db)
+        .await?;
+    let bob = User::new()
+        .set(User::email, "bob@x.test")
+        .create(db)
+        .await?;
+    User::new()
+        .set(User::email, "carol@x.test")
+        .create(db)
+        .await?;
     for (user, title, votes) in [
         (alice.id, "A1", 5),
         (alice.id, "A2", 20),
         (bob.id, "B1", 15),
     ] {
         Post::new()
-            .user_id(user)
-            .title(title)
-            .votes(votes)
+            .set(Post::user_id, user)
+            .set(Post::title, title)
+            .set(Post::votes, votes)
             .create(db)
             .await?;
     }

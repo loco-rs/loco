@@ -44,7 +44,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let log = watch(db);
     for sink in [1, 4, 7] {
-        Edge::new().sink_id(sink).create(db).await?;
+        Edge::new().set(Edge::sink_id, sink).create(db).await?;
     }
     log.lock().unwrap().clear();
 

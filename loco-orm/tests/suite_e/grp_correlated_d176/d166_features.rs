@@ -162,14 +162,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let sink = std::sync::Arc::clone(&seen);
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    let nest = Nest::new().name("tree").create(db).await?;
-    let other = Nest::new().name("roof").create(db).await?;
+    let nest = Nest::new().set(Nest::name, "tree").create(db).await?;
+    let other = Nest::new().set(Nest::name, "roof").create(db).await?;
     // `create_all` creates through the relation: the owner key and the `filter` value fill
     // every row, the given shape wins.
     let made = nest
         .related(Nest::birds)
         .filter(Bird::color.eq("blue"))
-        .create_all([Bird::new().name("first"), Bird::new().name("second")], db)
+        .create_all(
+            [
+                Bird::new().set(Bird::name, "first"),
+                Bird::new().set(Bird::name, "second"),
+            ],
+            db,
+        )
         .await?;
     assert_eq!(made.len(), 2);
     assert!(made
@@ -194,13 +200,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An empty list creates nothing.
     assert!(nest
         .related(Nest::birds)
-        .create_all([Bird::new().name("x")].into_iter().take(0), db)
+        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0), db)
         .await?
         .is_empty());
     // The proxy form of `create_all`, over the owner key.
     let more = nest
         .assoc(Nest::birds)
-        .create_all([Bird::new().name("third"), Bird::new().name("fourth")], db)
+        .create_all(
+            [
+                Bird::new().set(Bird::name, "third"),
+                Bird::new().set(Bird::name, "fourth"),
+            ],
+            db,
+        )
         .await?;
     assert!(more.iter().all(|b| b.nest_id == Some(nest.id)));
     assert_eq!(nest.related(Nest::birds).count(db).await?, 4);

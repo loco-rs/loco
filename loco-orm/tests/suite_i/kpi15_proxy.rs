@@ -474,7 +474,7 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
     };
     serial_shops(&r.direct).await;
     for i in 1..=4 {
-        Shop::new().n(i).create(&r.direct).await.unwrap();
+        Shop::new().set(Shop::n, i).create(&r.direct).await.unwrap();
     }
     let started = Instant::now();
     let err = Shop::query()
@@ -519,10 +519,10 @@ async fn blackhole_preload_ends_by_the_deadline() {
     .run(&r.direct)
     .await
     .unwrap();
-    let shop = Shop::new().n(1).create(&r.direct).await.unwrap();
+    let shop = Shop::new().set(Shop::n, 1).create(&r.direct).await.unwrap();
     Item::new()
-        .shop_id(shop.id)
-        .n(1)
+        .set(Item::shop_id, shop.id)
+        .set(Item::n, 1)
         .create(&r.direct)
         .await
         .unwrap();

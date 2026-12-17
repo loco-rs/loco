@@ -92,8 +92,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create(db).await?;
     for (shop, name, note, price, flags) in [
         (&north, "Tea 100%", Some("green"), 40, 0b0101),
         (&north, "tea_pot", None, 250, 0b0011),
@@ -102,12 +102,12 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
         (&south, "Mug", None, 60, 0b0001),
     ] {
         let item = Item::new()
-            .shop_id(shop.id)
-            .name(name)
-            .price(price)
-            .flags(flags);
+            .set(Item::shop_id, shop.id)
+            .set(Item::name, name)
+            .set(Item::price, price)
+            .set(Item::flags, flags);
         match note {
-            Some(note) => item.note(note).create(db).await?,
+            Some(note) => item.set(Item::note, note).create(db).await?,
             None => item.create(db).await?,
         };
     }
@@ -896,7 +896,7 @@ async fn bits_checks(db: &Db) -> Result<()> {
     // Setting and clearing a bit in a bulk update.
     let changed = Item::filter(Item::name.eq("Mug"))
         .change()
-        .flags(Item::flags.bit_or(0b1000).bit_and(0b1110))
+        .set(Item::flags, Item::flags.bit_or(0b1000).bit_and(0b1110))
         .update_all(db)
         .await?;
     assert_eq!(changed, 1);
@@ -907,7 +907,7 @@ async fn bits_checks(db: &Db) -> Result<()> {
     assert_eq!(mug, 0b1000);
     Item::filter(Item::name.eq("Mug"))
         .change()
-        .flags(0b0001)
+        .set(Item::flags, 0b0001)
         .update_all(db)
         .await?;
     Ok(())
@@ -1027,10 +1027,10 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     let shop = north.id;
     // One row, no RETURNING; unset columns take the database default.
     let inserted = Item::new()
-        .shop_id(shop)
-        .name("Jar")
-        .price(5)
-        .flags(BULK)
+        .set(Item::shop_id, shop)
+        .set(Item::name, "Jar")
+        .set(Item::price, 5)
+        .set(Item::flags, BULK)
         .insert(db)
         .await?;
     assert_eq!(inserted, 1);
@@ -1045,10 +1045,10 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         .transaction(async |tx| {
             let rows = (0..3).map(|n| {
                 Item::new()
-                    .shop_id(shop)
-                    .name(format!("bulk {n}"))
-                    .price(n)
-                    .flags(BULK)
+                    .set(Item::shop_id, shop)
+                    .set(Item::name, format!("bulk {n}"))
+                    .set(Item::price, n)
+                    .set(Item::flags, BULK)
             });
             Item::insert_all(rows).run(tx).await
         })
@@ -1059,7 +1059,13 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     // No rows, no statement.
     let nothing = db
         .transaction(async |tx| {
-            let rows = (0..0).map(|n| Item::new().shop_id(shop).name("x").price(n).flags(BULK));
+            let rows = (0..0).map(|n| {
+                Item::new()
+                    .set(Item::shop_id, shop)
+                    .set(Item::name, "x")
+                    .set(Item::price, n)
+                    .set(Item::flags, BULK)
+            });
             Item::insert_all(rows).run(tx).await
         })
         .await?;
@@ -1068,10 +1074,19 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     // Rows that set different columns are refused, as Rails' `insert_all` does (D1838) ...
     let refused = db
         .transaction(async |tx| {
-            let row = |name: &str| Item::new().shop_id(shop).name(name).price(1).flags(BULK);
-            Item::insert_all([row("mixed a"), row("mixed b").note("b").stock(7)])
-                .run(tx)
-                .await
+            let row = |name: &str| {
+                Item::new()
+                    .set(Item::shop_id, shop)
+                    .set(Item::name, name)
+                    .set(Item::price, 1)
+                    .set(Item::flags, BULK)
+            };
+            Item::insert_all([
+                row("mixed a"),
+                row("mixed b").set(Item::note, "b").set(Item::stock, 7),
+            ])
+            .run(tx)
+            .await
         })
         .await;
     assert!(
@@ -1081,12 +1096,20 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     // ... rows that set the same columns each keep their own values.
     let stored = db
         .transaction(async |tx| {
-            let row = |name: &str| Item::new().shop_id(shop).name(name).price(1).flags(BULK);
+            let row = |name: &str| {
+                Item::new()
+                    .set(Item::shop_id, shop)
+                    .set(Item::name, name)
+                    .set(Item::price, 1)
+                    .set(Item::flags, BULK)
+            };
             Item::insert_all([
-                row("mixed a").note("a").stock(5),
-                row("mixed b").note("b").stock(7),
-                row("mixed c").stock(9).note("c"),
-                row("mixed d").stock(0).note(None::<String>),
+                row("mixed a").set(Item::note, "a").set(Item::stock, 5),
+                row("mixed b").set(Item::note, "b").set(Item::stock, 7),
+                row("mixed c").set(Item::stock, 9).set(Item::note, "c"),
+                row("mixed d")
+                    .set(Item::stock, 0)
+                    .set(Item::note, None::<String>),
             ])
             .returning(tx)
             .await
@@ -1114,17 +1137,17 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     let clash = |tx_name: &str| {
         [
             Item::new()
-                .id(taken)
-                .shop_id(shop)
-                .name(tx_name)
-                .price(1)
-                .flags(BULK),
+                .set(Item::id, taken)
+                .set(Item::shop_id, shop)
+                .set(Item::name, tx_name)
+                .set(Item::price, 1)
+                .set(Item::flags, BULK),
             Item::new()
-                .id(Id::new(*taken.get() + 1_000_000))
-                .shop_id(shop)
-                .name(tx_name)
-                .price(2)
-                .flags(BULK),
+                .set(Item::id, Id::new(*taken.get() + 1_000_000))
+                .set(Item::shop_id, shop)
+                .set(Item::name, tx_name)
+                .set(Item::price, 2)
+                .set(Item::flags, BULK),
         ]
     };
     let failed: Result<u64> = db
@@ -1148,8 +1171,13 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     let many = 17_000;
     let inserted = db
         .transaction(async |tx| {
-            let rows =
-                (0..many).map(|n| Item::new().shop_id(shop).name("many").price(n).flags(BULK));
+            let rows = (0..many).map(|n| {
+                Item::new()
+                    .set(Item::shop_id, shop)
+                    .set(Item::name, "many")
+                    .set(Item::price, n)
+                    .set(Item::flags, BULK)
+            });
             Item::insert_all(rows).run(tx).await
         })
         .await?;
@@ -1169,17 +1197,22 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
 async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
     // One row, without reading it back.
     let one = Item::new()
-        .shop_id(shop.id)
-        .name("Saucer")
-        .price(30)
-        .flags(0)
+        .set(Item::shop_id, shop.id)
+        .set(Item::name, "Saucer")
+        .set(Item::price, 30)
+        .set(Item::flags, 0)
         .insert(db)
         .await?;
     // Many rows: one statement, inside a transaction.
     let many = db
         .transaction(async |tx| {
-            let rows = ["Spoon", "Fork", "Knife"]
-                .map(|name| Item::new().shop_id(shop.id).name(name).price(15).flags(0));
+            let rows = ["Spoon", "Fork", "Knife"].map(|name| {
+                Item::new()
+                    .set(Item::shop_id, shop.id)
+                    .set(Item::name, name)
+                    .set(Item::price, 15)
+                    .set(Item::flags, 0)
+            });
             Item::insert_all(rows).run(tx).await
         })
         .await?;
@@ -1212,7 +1245,7 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .order(Item::price.desc())
         .limit(2)
         .change()
-        .stock(5)
+        .set(Item::stock, 5)
         .update_all(db)
         .await?;
     assert_eq!(changed, 2);
@@ -1223,7 +1256,7 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .limit(2)
         .offset(1)
         .change()
-        .stock(Item::stock + 9)
+        .set(Item::stock, Item::stock + 9)
         .update_all(db)
         .await?;
     assert_eq!(changed, 2);
@@ -1234,14 +1267,14 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .order(Item::id)
         .limit(100)
         .change()
-        .stock(0)
+        .set(Item::stock, 0)
         .update_all(db)
         .await?;
     assert_eq!(changed, 4);
     let changed = Item::filter(Item::stock.gt(0))
         .limit(3)
         .change()
-        .stock(1)
+        .set(Item::stock, 1)
         .update_all(db)
         .await?;
     assert_eq!(changed, 0);
@@ -1251,10 +1284,10 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
     db.transaction(async |tx| {
         let rows = [3, 1, 2].map(|price| {
             Item::new()
-                .shop_id(north.id)
-                .name("spare")
-                .price(price)
-                .flags(BULK)
+                .set(Item::shop_id, north.id)
+                .set(Item::name, "spare")
+                .set(Item::price, price)
+                .set(Item::flags, BULK)
         });
         Item::insert_all(rows).run(tx).await
     })
@@ -1294,7 +1327,7 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
         .order((Item::stock, Item::id))
         .limit(3)
         .change()
-        .stock(Item::stock + 10)
+        .set(Item::stock, Item::stock + 10)
         .update_all(db)
         .await?;
     // Delete the oldest sold-out item, if there is one.
@@ -1306,7 +1339,7 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
     assert_eq!((restocked, removed), (3, 0));
     Item::filter(Item::stock.gt(0))
         .change()
-        .stock(0)
+        .set(Item::stock, 0)
         .update_all(db)
         .await?;
     Ok(())
@@ -1415,9 +1448,9 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     ];
     let first = Uuid::from_u128(1);
     let plain = Tagged::new()
-        .name("plain")
-        .tags(["red", "blue"])
-        .scores(vec![1, 2, 3])
+        .set(Tagged::name, "plain")
+        .set(Tagged::tags, ["red", "blue"])
+        .set(Tagged::scores, vec![1, 2, 3])
         .create(db)
         .await?;
     assert_eq!(plain.tags, ["red", "blue"]);
@@ -1425,14 +1458,14 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     assert_eq!(plain.marks, None);
     assert!(plain.small.is_empty() && plain.ratios.is_empty() && plain.refs.is_empty());
     let full = Tagged::new()
-        .name("full")
-        .tags(awkward)
-        .scores(Vec::<i32>::new())
-        .marks(vec![i64::MAX, -1])
-        .small([i16::MIN, 7])
-        .ratios([1.5, -0.25, f64::INFINITY, 1e300])
-        .switches([true, false])
-        .refs([first, Uuid::nil()])
+        .set(Tagged::name, "full")
+        .set(Tagged::tags, awkward)
+        .set(Tagged::scores, Vec::<i32>::new())
+        .set(Tagged::marks, vec![i64::MAX, -1])
+        .set(Tagged::small, [i16::MIN, 7])
+        .set(Tagged::ratios, [1.5, -0.25, f64::INFINITY, 1e300])
+        .set(Tagged::switches, [true, false])
+        .set(Tagged::refs, [first, Uuid::nil()])
         .create(db)
         .await?;
     assert_eq!(full.tags, awkward);
@@ -1511,8 +1544,8 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     // Writes: a record update, a bulk update, NULL, a bulk insert.
     let plain = plain
         .change()
-        .tags(["green"])
-        .marks(vec![5_i64])
+        .set(Tagged::tags, ["green"])
+        .set(Tagged::marks, vec![5_i64])
         .update(db)
         .await?;
     assert_eq!(
@@ -1521,8 +1554,8 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     );
     let changed = Tagged::filter(Tagged::tags.any("green"))
         .change()
-        .scores([9])
-        .marks(None::<Vec<i64>>)
+        .set(Tagged::scores, [9])
+        .set(Tagged::marks, None::<Vec<i64>>)
         .update_all(db)
         .await?;
     assert_eq!(changed, 1);
@@ -1530,8 +1563,12 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     assert_eq!((plain.scores, plain.marks), (vec![9], None));
     let inserted = db
         .transaction(async |tx| {
-            let rows = [vec!["x"], vec![], vec!["y", "z"]]
-                .map(|tags| Tagged::new().name("bulk").tags(tags).scores([0]));
+            let rows = [vec!["x"], vec![], vec!["y", "z"]].map(|tags| {
+                Tagged::new()
+                    .set(Tagged::name, "bulk")
+                    .set(Tagged::tags, tags)
+                    .set(Tagged::scores, [0])
+            });
             Tagged::insert_all(rows).run(tx).await
         })
         .await?;
@@ -1569,9 +1606,9 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
     refused(
         "create",
         &Tagged::new()
-            .name("n")
-            .tags(["a"])
-            .scores([1])
+            .set(Tagged::name, "n")
+            .set(Tagged::tags, ["a"])
+            .set(Tagged::scores, [1])
             .create(db)
             .await,
     );
@@ -1585,7 +1622,7 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
         &Tagged::query()
             .all_rows()
             .change()
-            .scores([1])
+            .set(Tagged::scores, [1])
             .update_all(db)
             .await,
     );
@@ -1608,9 +1645,9 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
 /// docs/guide/querying.md §30.
 async fn guide_arrays(db: &Db) -> Result<()> {
     let mug = Tagged::new()
-        .name("mug")
-        .tags(["kitchen", "gift"])
-        .scores([4, 5])
+        .set(Tagged::name, "mug")
+        .set(Tagged::tags, ["kitchen", "gift"])
+        .set(Tagged::scores, [4, 5])
         .create(db)
         .await?;
     // Every one of these tags.
@@ -1624,7 +1661,11 @@ async fn guide_arrays(db: &Db) -> Result<()> {
     // One value among the elements.
     let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
     // The whole array is one value: it is compared and replaced as such.
-    let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
+    let mug = mug
+        .change()
+        .set(Tagged::scores, vec![5, 5, 5])
+        .update(db)
+        .await?;
     let same = Tagged::filter(Tagged::scores.eq([5, 5, 5]))
         .count(db)
         .await?;

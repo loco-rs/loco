@@ -146,15 +146,19 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create(db).await?;
     for (shop, name) in [
         (north.id, "North Tea"),
         (north.id, "Coffee"),
         (north.id, "Biscuit"),
         (south.id, "South Mug"),
     ] {
-        Item::new().shop_id(shop).name(name).create(db).await?;
+        Item::new()
+            .set(Item::shop_id, shop)
+            .set(Item::name, name)
+            .create(db)
+            .await?;
     }
     Ok(())
 }

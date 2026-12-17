@@ -35,7 +35,11 @@ async fn test_select_query_works_even_when_prepared_statements_are_disabled() {
     .unwrap();
     assert!(!db.prepared_statements_enabled());
 
-    let david = Developer::new().name("David").create(&db).await.unwrap();
+    let david = Developer::new()
+        .set(Developer::name, "David")
+        .create(&db)
+        .await
+        .unwrap();
     // With binds.
     let found = Developer::filter(Developer::name.eq("David"))
         .last(&db)

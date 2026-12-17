@@ -124,15 +124,15 @@ macro_rules! good {
         let spec = $spec;
         let now = $db.now();
         Event::new()
-            .title(spec.title)
-            .slug(spec.slug)
-            .seats(spec.seats)
-            .kind(spec.kind)
-            .room(spec.room.map(str::to_owned))
-            .contact(spec.contact)
-            .terms(spec.terms)
-            .starts_at(now)
-            .ends_at(now + chrono::TimeDelta::hours(spec.hours))
+            .set(Event::title, spec.title)
+            .set(Event::slug, spec.slug)
+            .set(Event::seats, spec.seats)
+            .set(Event::kind, spec.kind)
+            .set(Event::room, spec.room.map(str::to_owned))
+            .set(Event::contact, spec.contact)
+            .set(Event::terms, spec.terms)
+            .set(Event::starts_at, now)
+            .set(Event::ends_at, now + chrono::TimeDelta::hours(spec.hours))
     }};
 }
 
@@ -233,7 +233,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let cleared = first
         .clone()
         .change()
-        .note(None)
+        .set(Event::note, None)
         .update(db)
         .await
         .unwrap_err();
@@ -241,7 +241,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let reseated = first
         .clone()
         .change()
-        .seats(41)
+        .set(Event::seats, 41)
         .update(db)
         .await
         .unwrap_err();
@@ -249,15 +249,15 @@ async fn guide_page(db: &Db) -> Result<()> {
     let reseated = first
         .clone()
         .change()
-        .seats(41)
-        .note("room A")
+        .set(Event::seats, 41)
+        .set(Event::note, "room A")
         .update(db)
         .await?;
     assert_eq!(reseated.seats, 41);
     let noted = reseated
         .clone()
         .change()
-        .note("moved to room B")
+        .set(Event::note, "moved to room B")
         .update(db)
         .await?;
     assert_eq!(noted.note.as_deref(), Some("moved to room B"));

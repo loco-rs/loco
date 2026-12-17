@@ -4,6 +4,8 @@ use crate::scratch;
 
 use crate::common;
 
+mod changes_struct;
+mod new_struct;
 mod qgen_kpi14;
 mod qgen_kpi14b;
 mod qgen_kpi14c;
@@ -40,6 +42,7 @@ mod sc_features;
 mod sc_none_features;
 mod sc_scope_assoc_features;
 mod sg_features;
+mod short_columns;
 mod so_features;
 mod sr_char;
 mod sr_char_bpchar;

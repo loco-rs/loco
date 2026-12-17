@@ -140,8 +140,8 @@ async fn setup(name: &str) -> Option<Db> {
 
 async fn create_author(tx: &loco_orm::Transaction<'_>) -> Result<()> {
     Author::new()
-        .name("John Doe".to_owned())
-        .author_address_id(-1)
+        .set(Author::name, "John Doe".to_owned())
+        .set(Author::author_address_id, -1)
         .create(tx)
         .await
         .map(|_| ())

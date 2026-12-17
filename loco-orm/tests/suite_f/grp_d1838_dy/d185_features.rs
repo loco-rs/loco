@@ -59,11 +59,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create(db).await?;
     let mut items = Vec::new();
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
-        items.push(Item::new().shop_id(shop).name(name).create(db).await?);
+        items.push(
+            Item::new()
+                .set(Item::shop_id, shop)
+                .set(Item::name, name)
+                .create(db)
+                .await?,
+        );
     }
     let log = record(db);
     take(&log);

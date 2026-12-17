@@ -82,13 +82,13 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     .run(&db)
     .await?;
     let a = Car::new()
-        .tags(tags(&["city", "ev"]))
-        .band(band(0.0, 50.0))
+        .set(Car::tags, tags(&["city", "ev"]))
+        .set(Car::band, band(0.0, 50.0))
         .create(&db)
         .await?;
     let b = Car::new()
-        .tags(tags(&["tow"]))
-        .band(band(40.0, 90.0))
+        .set(Car::tags, tags(&["tow"]))
+        .set(Car::band, band(40.0, 90.0))
         .create(&db)
         .await?;
 

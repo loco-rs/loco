@@ -91,9 +91,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(changes[0].now(Thing::price).map(|a| a.0), Some(dec("1.24")));
 
     let t = Thing::new()
-        .flag(Attr::<BooleanAttr>::cast("t").unwrap())
-        .born(Attr::<DateAttr>::cast("2026-06-07").unwrap())
-        .cfg(Attr::<JsonAttr>::cast(json!([1, 2])).unwrap())
+        .set(Thing::flag, Attr::<BooleanAttr>::cast("t").unwrap())
+        .set(Thing::born, Attr::<DateAttr>::cast("2026-06-07").unwrap())
+        .set(Thing::cfg, Attr::<JsonAttr>::cast(json!([1, 2])).unwrap())
         .create(db)
         .await?;
     let r = Thing::find(t.id, db).await?;

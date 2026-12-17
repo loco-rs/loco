@@ -97,12 +97,24 @@ async fn cidr_changed_with_nil_values() {
     )
     .await;
     let row = Net::new().create(&db).await.unwrap();
-    assert!(!row.clone().change().net(None).has_changes_to_save());
+    assert!(!row
+        .clone()
+        .change()
+        .set(Net::net, None)
+        .has_changes_to_save());
     let net: Cidr = "192.168.0.0/24".parse().unwrap();
-    assert!(row.clone().change().net(net).has_changes_to_save());
-    let saved = row.change().net(net).update(&db).await.unwrap();
-    assert!(!saved.clone().change().net(net).has_changes_to_save());
-    assert!(saved.change().net(None).has_changes_to_save());
+    assert!(row
+        .clone()
+        .change()
+        .set(Net::net, net)
+        .has_changes_to_save());
+    let saved = row.change().set(Net::net, net).update(&db).await.unwrap();
+    assert!(!saved
+        .clone()
+        .change()
+        .set(Net::net, net)
+        .has_changes_to_save());
+    assert!(saved.change().set(Net::net, None).has_changes_to_save());
     ddl(&db, &["DROP TABLE cw_cidrs"]).await;
 }
 
@@ -223,9 +235,19 @@ async fn infinity_float_and_datetime() {
     let pos: f64 = "Infinity".parse().unwrap();
     let neg: f64 = "-Infinity".parse().unwrap();
     assert!(pos.is_infinite() && neg.is_infinite() && neg < 0.0);
-    let a = Inf::new().name("a").f(pos).create(&db).await.unwrap();
+    let a = Inf::new()
+        .set(Inf::name, "a")
+        .set(Inf::f, pos)
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(Inf::find(a.id, &db).await.unwrap().f, Some(f64::INFINITY));
-    let b = Inf::new().name("b").f(neg).create(&db).await.unwrap();
+    let b = Inf::new()
+        .set(Inf::name, "b")
+        .set(Inf::f, neg)
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         Inf::find(b.id, &db).await.unwrap().f,
         Some(f64::NEG_INFINITY)
@@ -235,7 +257,7 @@ async fn infinity_float_and_datetime() {
     let n = Inf::query()
         .filter(Inf::name.eq("a"))
         .change()
-        .f(f64::NEG_INFINITY)
+        .set(Inf::f, f64::NEG_INFINITY)
         .update_all(&db)
         .await
         .unwrap();
@@ -252,8 +274,8 @@ async fn infinity_float_and_datetime() {
     // test_update_all_with_infinity_on_a_datetime_column
     for (name, y) in [("c", 2000), ("d", 2020)] {
         Inf::new()
-            .name(name)
-            .at(Infinitable::Finite(naive(y)))
+            .set(Inf::name, name)
+            .set(Inf::at, Infinitable::Finite(naive(y)))
             .create(&db)
             .await
             .unwrap();
@@ -261,7 +283,7 @@ async fn infinity_float_and_datetime() {
     let n = Inf::query()
         .filter(Inf::name.eq("c"))
         .change()
-        .at(Infinitable::Infinity)
+        .set(Inf::at, Infinitable::Infinity)
         .update_all(&db)
         .await
         .unwrap();
@@ -269,7 +291,7 @@ async fn infinity_float_and_datetime() {
     Inf::query()
         .filter(Inf::name.eq("d"))
         .change()
-        .at(Infinitable::NegInfinity)
+        .set(Inf::at, Infinitable::NegInfinity)
         .update_all(&db)
         .await
         .unwrap();

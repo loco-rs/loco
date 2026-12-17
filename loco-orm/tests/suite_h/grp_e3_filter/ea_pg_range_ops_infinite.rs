@@ -55,9 +55,9 @@ async fn infinite_range_operators() {
         ("none", PgRange::Empty, PgRange::Empty),
     ] {
         Band::new()
-            .name(name)
-            .reading(reading)
-            .plain(plain)
+            .set(Band::name, name)
+            .set(Band::reading, reading)
+            .set(Band::plain, plain)
             .create(&db)
             .await
             .unwrap();

@@ -15,7 +15,11 @@ pub struct DoPost {
 
 async fn battery(ex: &impl Writes<DoPost>) -> Result<()> {
     for (a, s) in [(1, 5), (1, 9), (2, 3), (2, 1), (3, 7)] {
-        DoPost::new().author(a).score(s).create(ex).await?;
+        DoPost::new()
+            .set(DoPost::author, a)
+            .set(DoPost::score, s)
+            .create(ex)
+            .await?;
     }
     let rows = DoPost::query().distinct_on(DoPost::author).all(ex).await?;
     assert_eq!(rows.iter().map(|r| r.author).collect::<Vec<_>>(), [1, 2, 3]);

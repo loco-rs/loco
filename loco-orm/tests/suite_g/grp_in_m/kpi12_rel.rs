@@ -112,14 +112,34 @@ impl<E> Rel for E where
 async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     let mine = || Author::filter(Author::owner.eq(owner));
 
-    let ann = Author::new().owner(owner).name("ann").create(ex).await?;
-    let bob = Author::new().owner(owner).name("bob").create(ex).await?;
+    let ann = Author::new()
+        .set(Author::owner, owner)
+        .set(Author::name, "ann")
+        .create(ex)
+        .await?;
+    let bob = Author::new()
+        .set(Author::owner, owner)
+        .set(Author::name, "bob")
+        .create(ex)
+        .await?;
     assert_eq!(ann.posts_count, 0);
 
     // rel.create_child + rel.counter_cache
-    let p1 = Post::new().author_id(ann.id).title("p1").create(ex).await?;
-    let p2 = Post::new().author_id(ann.id).title("p2").create(ex).await?;
-    let p3 = Post::new().author_id(bob.id).title("p3").create(ex).await?;
+    let p1 = Post::new()
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "p1")
+        .create(ex)
+        .await?;
+    let p2 = Post::new()
+        .set(Post::author_id, ann.id)
+        .set(Post::title, "p2")
+        .create(ex)
+        .await?;
+    let p3 = Post::new()
+        .set(Post::author_id, bob.id)
+        .set(Post::title, "p3")
+        .create(ex)
+        .await?;
     assert_eq!(Author::find(ann.id, ex).await?.posts_count, 2);
     assert_eq!(Author::find(bob.id, ex).await?.posts_count, 1);
     assert_eq!(
@@ -131,26 +151,30 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     );
 
     // rel.attach (a join row) for the many-to-many and has_many through
-    let red = Tag::new().name("red").create(ex).await?;
-    let blue = Tag::new().name("blue").create(ex).await?;
+    let red = Tag::new().set(Tag::name, "red").create(ex).await?;
+    let blue = Tag::new().set(Tag::name, "blue").create(ex).await?;
     for (p, t) in [
         (p1.id, red.id),
         (p1.id, blue.id),
         (p2.id, red.id),
         (p3.id, blue.id),
     ] {
-        Tagging::new().post_id(p).tag_id(t).create(ex).await?;
+        Tagging::new()
+            .set(Tagging::post_id, p)
+            .set(Tagging::tag_id, t)
+            .create(ex)
+            .await?;
     }
 
     // rel.has_one + rel.has_one_through
     let profile = Profile::new()
-        .author_id(Some(ann.id))
-        .bio("hi")
+        .set(Profile::author_id, Some(ann.id))
+        .set(Profile::bio, "hi")
         .create(ex)
         .await?;
     Badge::new()
-        .profile_id(profile.id)
-        .label("gold")
+        .set(Badge::profile_id, profile.id)
+        .set(Badge::label, "gold")
         .create(ex)
         .await?;
 
@@ -518,7 +542,11 @@ async fn rel_tx_failed() {
         let before = Author::all(&db).await.unwrap().len();
         let outcome: Result<()> = db
             .transaction(async |tx| {
-                Author::new().owner("kr-gone").name("x").create(tx).await?;
+                Author::new()
+                    .set(Author::owner, "kr-gone")
+                    .set(Author::name, "x")
+                    .create(tx)
+                    .await?;
                 raw::execute("SELECT * FROM kr_no_such_table")
                     .run(tx)
                     .await?;

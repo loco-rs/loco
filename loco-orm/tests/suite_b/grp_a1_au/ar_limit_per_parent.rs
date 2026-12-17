@@ -43,23 +43,23 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
-    let _cy = Author::new().name("Cy").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
+    let _cy = Author::new().set(Author::name, "Cy").create(db).await?;
     let mut ann_books = Vec::new();
     for title in ["a1", "a2", "a3", "a4"] {
         ann_books.push(
             Book::new()
-                .author_id(ann.id)
-                .title(title)
+                .set(Book::author_id, ann.id)
+                .set(Book::title, title)
                 .create(db)
                 .await?,
         );
     }
     for title in ["b1", "b2"] {
         Book::new()
-            .author_id(bob.id)
-            .title(title)
+            .set(Book::author_id, bob.id)
+            .set(Book::title, title)
             .create(db)
             .await?;
     }
@@ -71,7 +71,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         &ann_books[0],
         &ann_books[0],
     ] {
-        Review::new().book_id(book.id).create(db).await?;
+        Review::new()
+            .set(Review::book_id, book.id)
+            .create(db)
+            .await?;
     }
 
     let seen = capture(db);

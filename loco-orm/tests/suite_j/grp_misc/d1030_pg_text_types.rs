@@ -51,14 +51,20 @@ async fn sqlite_refuses() -> Result<()> {
     .run(&db)
     .await?;
     for result in [
-        Thing::new().tags(Hstore::new()).create(&db).await,
         Thing::new()
-            .payload(HstoreArray::of([Hstore::new()]))
+            .set(Thing::tags, Hstore::new())
             .create(&db)
             .await,
-        Thing::new().label(Citext::new("a")).create(&db).await,
         Thing::new()
-            .a_bit(BitString::parse("01").unwrap())
+            .set(Thing::payload, HstoreArray::of([Hstore::new()]))
+            .create(&db)
+            .await,
+        Thing::new()
+            .set(Thing::label, Citext::new("a"))
+            .create(&db)
+            .await,
+        Thing::new()
+            .set(Thing::a_bit, BitString::parse("01").unwrap())
             .create(&db)
             .await,
     ] {
@@ -166,24 +172,33 @@ async fn hstore_cycles_arrays_and_defaults() -> Result<()> {
         Some(Hstore::new())
     );
     for store in cycles() {
-        let row = Thing::new().tags(store.clone()).create(&db).await?;
+        let row = Thing::new()
+            .set(Thing::tags, store.clone())
+            .create(&db)
+            .await?;
         assert_eq!(Thing::find(row.id, &db).await?.tags, Some(store));
     }
     // hstore[]: every cycle, a NULL element, and an empty array.
     let all = HstoreArray::of(cycles());
     let with_null = HstoreArray(vec![Some(Hstore::new().with("k", "v")), None]);
     for array in [all, with_null, HstoreArray::default()] {
-        let row = Thing::new().payload(array.clone()).create(&db).await?;
+        let row = Thing::new()
+            .set(Thing::payload, array.clone())
+            .create(&db)
+            .await?;
         assert_eq!(Thing::find(row.id, &db).await?.payload, Some(array));
     }
     // Dirty tracking: assigning an equal store changes nothing, a different one does.
     let row = Thing::new()
-        .tags(Hstore::new().with("a", "b"))
+        .set(Thing::tags, Hstore::new().with("a", "b"))
         .create(&db)
         .await?;
-    let same = row.clone().change().tags(Hstore::new().with("a", "b"));
+    let same = row
+        .clone()
+        .change()
+        .set(Thing::tags, Hstore::new().with("a", "b"));
     assert!(!same.has_changes_to_save());
-    let other = row.change().tags(Hstore::new().with("a", "c"));
+    let other = row.change().set(Thing::tags, Hstore::new().with("a", "c"));
     assert!(other.has_changes_to_save());
     finish(&db).await?;
     Ok(())
@@ -195,7 +210,7 @@ async fn citext_compares_case_insensitively() -> Result<()> {
         return Ok(());
     };
     let row = Thing::new()
-        .label(Citext::new("Cased Text"))
+        .set(Thing::label, Citext::new("Cased Text"))
         .create(&db)
         .await?;
     // Written case survives the round trip.
@@ -226,8 +241,8 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
     assert_eq!(blank.a_bit, BitString::parse("00000011"));
     assert_eq!(blank.a_bit_varying, None);
     let row = Thing::new()
-        .a_bit(BitString::parse("00001010").unwrap())
-        .a_bit_varying(BitString::parse("0101").unwrap())
+        .set(Thing::a_bit, BitString::parse("00001010").unwrap())
+        .set(Thing::a_bit_varying, BitString::parse("0101").unwrap())
         .create(&db)
         .await?;
     let found = Thing::find(row.id, &db).await?;
@@ -238,8 +253,8 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
     assert_eq!(found.a_bit_varying, BitString::parse("0101"));
     let updated = found
         .change()
-        .a_bit(BitString::parse("11111111").unwrap())
-        .a_bit_varying(BitString::parse("1111").unwrap())
+        .set(Thing::a_bit, BitString::parse("11111111").unwrap())
+        .set(Thing::a_bit_varying, BitString::parse("1111").unwrap())
         .update(&db)
         .await?;
     let reloaded = Thing::find(updated.id, &db).await?;
@@ -248,11 +263,11 @@ async fn bit_strings_round_trip_and_enforce_length() -> Result<()> {
     // Wrong lengths are the database's error, not a silent truncation.
     for result in [
         Thing::new()
-            .a_bit(BitString::parse("101").unwrap())
+            .set(Thing::a_bit, BitString::parse("101").unwrap())
             .create(&db)
             .await,
         Thing::new()
-            .a_bit_varying(BitString::parse("10101").unwrap())
+            .set(Thing::a_bit_varying, BitString::parse("10101").unwrap())
             .create(&db)
             .await,
     ] {

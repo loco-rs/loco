@@ -745,10 +745,13 @@ fn sqlite_key_and_generated(r: &Row, c: &mut DbColumn, hidden: i64) -> Result<()
     Ok(())
 }
 
-/// One PostgreSQL index row of `load_indexes_with`.
-fn pg_index(r: &Row) -> Result<DbIndex> {
-    let table = st(r, 0)?;
-    let parts = r.get_array_string(5)?.unwrap_or_default();
+/// One PostgreSQL index row; `None` when the index was dropped mid-statement (NULL definition).
+fn pg_index(r: &Row) -> Result<Option<DbIndex>> {
+    let Some(parts) =
+        (r.get_array_opt_string(5)?.unwrap_or_default().into_iter()).collect::<Option<Vec<_>>>()
+    else {
+        return Ok(None);
+    };
     let flags: Vec<i32> = st(r, 6)?
         .split_whitespace()
         .filter_map(|v| v.parse().ok())
@@ -768,9 +771,9 @@ fn pg_index(r: &Row) -> Result<DbIndex> {
         )
     };
     let method = st(r, 3)?;
-    Ok(DbIndex {
+    Ok(Some(DbIndex {
         name: st(r, 1)?,
-        table,
+        table: st(r, 0)?,
         columns: cols,
         expressions,
         unique: flag(r, 2)?,
@@ -781,14 +784,12 @@ fn pg_index(r: &Row) -> Result<DbIndex> {
         order,
         opclass: pg_index_opclass(r, all_columns, &key_names)?,
         nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
-        include: r
-            .get_array_string(10)?
-            .unwrap_or_default()
-            .iter()
+        include: (r.get_array_opt_string(10)?.unwrap_or_default().iter())
+            .flatten()
             .map(|p| unquote(p))
             .collect(),
         valid: r.get_i64(12)?.unwrap_or(1) != 0,
-    })
+    }))
 }
 
 /// The plain key columns of a PostgreSQL index, with their descending and `NULLS` placements.
@@ -1828,11 +1829,10 @@ impl<E: Executor> SchemaReader<'_, E> {
     ) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
         if self.postgres() {
-            let mut out = Vec::new();
-            for r in &rows {
-                out.push(pg_index(r)?);
-            }
-            return Ok(out);
+            return rows
+                .iter()
+                .filter_map(|r| pg_index(r).transpose())
+                .collect();
         }
         sqlite_indexes(&rows, automatic)
     }

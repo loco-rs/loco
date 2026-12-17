@@ -67,9 +67,9 @@ async fn seed(db: &Db) -> Result<()> {
     raw::execute("DELETE FROM rm_posts").run(db).await?;
     for (title, votes) in [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5), ("f", 6)] {
         Post::new()
-            .title(title)
-            .votes(votes)
-            .published(false)
+            .set(Post::title, title)
+            .set(Post::votes, votes)
+            .set(Post::published, false)
             .create(db)
             .await?;
     }
@@ -271,9 +271,9 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
 
     // A deleted row: the persisted forms fail.
     let gone = Post::new()
-        .title("gone")
-        .votes(0)
-        .published(false)
+        .set(Post::title, "gone")
+        .set(Post::votes, 0)
+        .set(Post::published, false)
         .create(db)
         .await?;
     let copy = gone.clone();
@@ -307,7 +307,7 @@ async fn locks(db: &Db, log: &Log) -> Result<()> {
     let votes = post
         .with_lock(db, async |tx, row: Post| -> Result<i32> {
             let next = row.votes + 100;
-            row.change().votes(next).update(tx).await?;
+            row.change().set(Post::votes, next).update(tx).await?;
             Ok(next)
         })
         .await?;
@@ -316,7 +316,7 @@ async fn locks(db: &Db, log: &Log) -> Result<()> {
     // `Err` rolls back.
     let failed: Result<()> = post
         .with_lock(db, async |tx, row: Post| -> Result<()> {
-            row.change().votes(0).update(tx).await?;
+            row.change().set(Post::votes, 0).update(tx).await?;
             Err(loco_orm::Error::Configuration("stop".into()))
         })
         .await;

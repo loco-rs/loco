@@ -72,7 +72,7 @@ async fn postgres_money_values_and_string_update() {
         Wealth::query()
             .filter(Wealth::wealth.is_not_null())
             .change()
-            .wealth(v)
+            .set(Wealth::wealth, v)
             .update_all(&db)
             .await
             .unwrap();

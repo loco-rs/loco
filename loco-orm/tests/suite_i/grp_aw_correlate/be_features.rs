@@ -74,7 +74,7 @@ impl Callbacks for Note {
         op: Op,
         db: &E,
     ) -> Result<()> {
-        Log::new().note("hook").create(db).await?;
+        Log::new().set(Log::note, "hook").create(db).await?;
         if op == Op::Update {
             return Err(Error::aborted::<Self>(op));
         }
@@ -95,7 +95,7 @@ impl Callbacks for Stamp {
         if op == Op::Create {
             self.clone()
                 .change()
-                .title("before".to_owned())
+                .set(Stamp::title, "before".to_owned())
                 .update(tx)
                 .await?;
         }
@@ -130,7 +130,7 @@ impl Callbacks for Probe {
         }
         if self.title == "parent" {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(Probe::new().title("child").create(tx));
+                Box::pin(Probe::new().set(Probe::title, "child").create(tx));
             write.await?;
         }
         Ok(())
@@ -186,29 +186,37 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     // A name-only table round trip, so the derived names are real tables.
-    let widget = Widget::new().name("w").create(db).await?;
+    let widget = Widget::new().set(Widget::name, "w").create(db).await?;
     assert_eq!(Widget::find(widget.id, db).await?.name, "w");
-    let gadget = Gadget::new().name("g").create(db).await?;
+    let gadget = Gadget::new().set(Gadget::name, "g").create(db).await?;
     assert_eq!(Gadget::find(gadget.id, db).await?.name, "g");
 
     // `new_from` copies every column but the key; a column equal to its initial value is not a change.
-    let part = Part::new().name("a").bolts(9).create(db).await?;
+    let part = Part::new()
+        .set(Part::name, "a")
+        .set(Part::bolts, 9)
+        .create(db)
+        .await?;
     let copy = Part::new_from(&part);
     assert!(copy.will_save_change_to(Part::name));
     assert!(copy.will_save_change_to(Part::bolts));
     let saved = copy.clone().create(db).await?;
     assert_ne!(saved.id, part.id);
     assert_eq!(Part::find(saved.id, db).await?.bolts, Some(9));
-    let fresh = Part::new().name("b");
+    let fresh = Part::new().set(Part::name, "b");
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
 
     // `before_save_in` gets a primary executor: a create keeps the hook's row; an update the
     // hook aborts inside a transaction takes it back (savepoint).
-    let note = Note::new().body("n").create(db).await?;
+    let note = Note::new().set(Note::body, "n").create(db).await?;
     assert_eq!(Log::query().count(db).await?, 1);
     let tx = db.begin().await?;
-    let refused = note.change().body("m".to_owned()).update(&tx).await;
+    let refused = note
+        .change()
+        .set(Note::body, "m".to_owned())
+        .update(&tx)
+        .await;
     assert!(refused.is_err());
     assert_eq!(Log::query().count(&tx).await?, 1);
     tx.rollback().await?;
@@ -272,11 +280,11 @@ async fn statement_transaction_ids(db: &Db) -> Result<()> {
 async fn text_document_compare(db: &Db) -> Result<()> {
     use loco_orm::{AsText, Json};
     NoteDoc::new()
-        .body(AsText(Json(vec![1, 2])))
+        .set(NoteDoc::body, AsText(Json(vec![1, 2])))
         .create(db)
         .await?;
     NoteDoc::new()
-        .body(AsText(Json(vec![3])))
+        .set(NoteDoc::body, AsText(Json(vec![3])))
         .create(db)
         .await?;
     let found = NoteDoc::query()
@@ -336,7 +344,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     probe_log();
     // (a) a rolled-back transaction fires neither hook and keeps no row.
     let tx = db.begin().await?;
-    Probe::new().title("a").create(&tx).await?;
+    Probe::new().set(Probe::title, "a").create(&tx).await?;
     tx.rollback().await?;
     assert_eq!(probe_log(), Vec::<String>::new());
     assert_eq!(Probe::query().count(db).await?, 0);
@@ -345,8 +353,8 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (`parent` writes `child`) and the transaction's own are undone, and no `after` runs.
     let aborted = db
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            Probe::new().title("parent").create(tx).await?;
-            Probe::new().title("boom").create(tx).await?;
+            Probe::new().set(Probe::title, "parent").create(tx).await?;
+            Probe::new().set(Probe::title, "boom").create(tx).await?;
             Ok(())
         })
         .await;
@@ -357,7 +365,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (c) a savepoint inside a transaction fires `after_commit_in` once, at the outermost commit.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-            Probe::new().title("n").create(sp).await?;
+            Probe::new().set(Probe::title, "n").create(sp).await?;
             Ok(())
         })
         .await?;
@@ -370,7 +378,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     let outer = db
         .transaction::<_, (), loco_orm::Error>(async |tx| {
             tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-                Probe::new().title("m").create(sp).await?;
+                Probe::new().set(Probe::title, "m").create(sp).await?;
                 Ok(())
             })
             .await?;
@@ -389,9 +397,16 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
 
     // (d) once per row: a create followed by two updates of the same row runs each hook once.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let row = Probe::new().title("d").create(tx).await?;
-        let row = row.change().title("d1".to_owned()).update(tx).await?;
-        row.change().title("d2".to_owned()).update(tx).await?;
+        let row = Probe::new().set(Probe::title, "d").create(tx).await?;
+        let row = row
+            .change()
+            .set(Probe::title, "d1".to_owned())
+            .update(tx)
+            .await?;
+        row.change()
+            .set(Probe::title, "d2".to_owned())
+            .update(tx)
+            .await?;
         Ok(())
     })
     .await?;
@@ -400,7 +415,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (e) what a hook writes is queued with its `before_commit_in` cleared: `child` is stored and
     // gets its `after_commit_in`, but its `before_commit_in` does not run.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Probe::new().title("parent").create(tx).await?;
+        Probe::new().set(Probe::title, "parent").create(tx).await?;
         Ok(())
     })
     .await?;

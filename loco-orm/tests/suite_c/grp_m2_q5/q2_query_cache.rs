@@ -68,8 +68,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    Note::new().title("a").create(db).await?;
-    Note::new().title("b").create(db).await?;
+    Note::new().set(Note::title, "a").create(db).await?;
+    Note::new().set(Note::title, "b").create(db).await?;
     guide_cache_block(db).await?;
     let log = recorder(db);
     let by = |t: &'static str| Note::query().filter(Note::title.eq(t));
@@ -83,7 +83,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(cache.stats(), stats(1, 2, 0, 2));
 
     // A write through the cache empties it; the next read goes to the database.
-    Note::new().title("c").create(&cache).await?;
+    Note::new().set(Note::title, "c").create(&cache).await?;
     assert_eq!(cache.stats().clears, 1);
     assert!(cache.is_empty());
     by("a").all(&cache).await?;
@@ -92,7 +92,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A write that does not go through it is not seen: the stale answer is the Rails one
     // for another connection, and `clear` is the remedy.
     assert_eq!(Note::query().count(&cache).await?, 3);
-    Note::new().title("d").create(db).await?;
+    Note::new().set(Note::title, "d").create(db).await?;
     assert_eq!(Note::query().count(&cache).await?, 3);
     cache.clear();
     assert_eq!(Note::query().count(&cache).await?, 4);
@@ -105,7 +105,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Note::query().count(db).await?;
             assert_eq!(db.stats().hits, before.hits);
             assert_eq!(db.stats().size, before.size);
-            Note::new().title("e").create(db).await?;
+            Note::new().set(Note::title, "e").create(db).await?;
             assert!(db.is_empty());
             Ok::<_, Error>(())
         })
@@ -114,14 +114,26 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Note::query().count(&cache).await?;
     assert_eq!(cache.len(), 1);
     cache
-        .uncached_clean(async |db| Note::new().title("f").create(db).await.map(|_| ()))
+        .uncached_clean(async |db| {
+            Note::new()
+                .set(Note::title, "f")
+                .create(db)
+                .await
+                .map(|_| ())
+        })
         .await?;
     assert_eq!(cache.len(), 1);
     // A nested `cached` inside an uncached block turns caching back on.
     cache
         .uncached_clean(async |db| {
-            db.cached(async |db| Note::new().title("g").create(db).await.map(|_| ()))
-                .await
+            db.cached(async |db| {
+                Note::new()
+                    .set(Note::title, "g")
+                    .create(db)
+                    .await
+                    .map(|_| ())
+            })
+            .await
         })
         .await?;
     assert!(cache.is_empty());
@@ -130,7 +142,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Note::query().count(&cache).await?;
     let rolled = cache
         .transaction(async |tx| {
-            Note::new().title("h").create(tx).await?;
+            Note::new().set(Note::title, "h").create(tx).await?;
             Note::query().count(tx).await?;
             Err::<(), _>(Error::Configuration("roll back".to_owned()))
         })
@@ -178,7 +190,7 @@ async fn stream(db: &Db, ddl: &[&str]) -> Result<Vec<String>> {
     let a = || Note::query().filter(Note::title.eq("a")).count(&cache);
     a().await?;
     a().await?;
-    Note::new().title("a").create(&cache).await?;
+    Note::new().set(Note::title, "a").create(&cache).await?;
     a().await?;
     let out = log.lock().unwrap().clone();
     Ok(out)

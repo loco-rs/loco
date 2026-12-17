@@ -279,12 +279,12 @@ fn elm() -> Address {
 
 async fn customer(db: &Db) -> Customer {
     Customer::new()
-        .name(Some("Barney Gumble".to_owned()))
-        .balance(Some(50))
-        .address_street(Some("Quiet Road".to_owned()))
-        .address_city(Some("Peaceful Town".to_owned()))
-        .address_country(Some("Tranquil Land".to_owned()))
-        .gps_location(Some("35x-105".to_owned()))
+        .set(Customer::name, Some("Barney Gumble".to_owned()))
+        .set(Customer::balance, Some(50))
+        .set(Customer::address_street, Some("Quiet Road".to_owned()))
+        .set(Customer::address_city, Some("Peaceful Town".to_owned()))
+        .set(Customer::address_country, Some("Tranquil Land".to_owned()))
+        .set(Customer::gps_location, Some("35x-105".to_owned()))
         .create(db)
         .await
         .unwrap()
@@ -295,22 +295,25 @@ async fn customer(db: &Db) -> Customer {
 #[tokio::test]
 async fn guide_present_on_a_create_shape() {
     let shape = Item::new()
-        .title("hello there!".to_owned())
-        .at(NaiveDate::from_ymd_opt(2020, 1, 2)
-            .unwrap()
-            .and_hms_opt(3, 4, 5)
-            .unwrap())
-        .qty(0);
+        .set(Item::title, "hello there!".to_owned())
+        .set(
+            Item::at,
+            NaiveDate::from_ymd_opt(2020, 1, 2)
+                .unwrap()
+                .and_hms_opt(3, 4, 5)
+                .unwrap(),
+        )
+        .set(Item::qty, 0);
     assert!(shape.present(Item::title));
     assert!(shape.present(Item::at));
     assert!(shape.present(Item::qty), "0 is present");
     assert!(!shape.present(Item::doc));
-    let blank = Item::new().title(String::new());
+    let blank = Item::new().set(Item::title, String::new());
     assert!(
         !blank.present(Item::title),
         "an empty string is not present"
     );
-    let spaces = Item::new().title("  ".to_owned());
+    let spaces = Item::new().set(Item::title, "  ".to_owned());
     assert!(
         spaces.present(Item::title),
         "attribute_present? does not strip"
@@ -321,10 +324,14 @@ async fn guide_present_on_a_create_shape() {
 #[tokio::test]
 async fn guide_present_with_booleans_and_after_a_round_trip() {
     for db in databases("at_bool").await {
-        assert!(Item::new().active(false).present(Item::active));
-        assert!(Item::new().active(true).present(Item::active));
+        assert!(Item::new().set(Item::active, false).present(Item::active));
+        assert!(Item::new().set(Item::active, true).present(Item::active));
         assert!(!Item::new().present(Item::active));
-        let stored = Item::new().active(false).create(&db).await.unwrap();
+        let stored = Item::new()
+            .set(Item::active, false)
+            .create(&db)
+            .await
+            .unwrap();
         let found = Item::find(stored.id, &db).await.unwrap();
         assert!(found.present(Item::active));
         assert!(
@@ -348,7 +355,7 @@ async fn guide_predicates_by_type() {
         ];
         for (value, expected) in strings {
             let row = Item::new()
-                .title(value.map(str::to_owned))
+                .set(Item::title, value.map(str::to_owned))
                 .create(&db)
                 .await
                 .unwrap();
@@ -363,24 +370,27 @@ async fn guide_predicates_by_type() {
         ];
         for (value, expected) in numbers {
             let shape = match value {
-                Some(n) => Item::new().qty(n),
+                Some(n) => Item::new().set(Item::qty, n),
                 None => Item::new(),
             };
             let row = shape.create(&db).await.unwrap();
             let row = Item::find(row.id, &db).await.unwrap();
             assert_eq!(row.predicate(Item::qty), expected, "{value:?}");
         }
-        let floats = Item::new().ratio(0.0).create(&db).await.unwrap();
+        let floats = Item::new().set(Item::ratio, 0.0).create(&db).await.unwrap();
         assert!(!Item::find(floats.id, &db)
             .await
             .unwrap()
             .predicate(Item::ratio));
         let moments = Item::new()
-            .born(NaiveDate::from_ymd_opt(2020, 1, 2).unwrap())
-            .at(NaiveDate::from_ymd_opt(2020, 1, 2)
-                .unwrap()
-                .and_hms_opt(3, 4, 5)
-                .unwrap())
+            .set(Item::born, NaiveDate::from_ymd_opt(2020, 1, 2).unwrap())
+            .set(
+                Item::at,
+                NaiveDate::from_ymd_opt(2020, 1, 2)
+                    .unwrap()
+                    .and_hms_opt(3, 4, 5)
+                    .unwrap(),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -394,7 +404,11 @@ async fn guide_predicates_by_type() {
             (serde_json::json!([1]), true),
         ];
         for (value, expected) in docs {
-            let row = Item::new().doc(value.clone()).create(&db).await.unwrap();
+            let row = Item::new()
+                .set(Item::doc, value.clone())
+                .create(&db)
+                .await
+                .unwrap();
             let row = Item::find(row.id, &db).await.unwrap();
             assert_eq!(row.predicate(Item::doc), expected, "{value}");
             assert_eq!(row.present(Item::doc), expected, "{value}");
@@ -406,7 +420,7 @@ async fn guide_predicates_by_type() {
 async fn guide_predicate_of_a_computed_column() {
     for db in databases("at_computed").await {
         Item::new()
-            .title("Budget".to_owned())
+            .set(Item::title, "Budget".to_owned())
             .create(&db)
             .await
             .unwrap();

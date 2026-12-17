@@ -57,12 +57,18 @@ async fn schema_qualified_rows() -> Result<()> {
     assert!(sql.contains(r#"FROM "ea23_q"."things.table""#), "{sql}");
 
     // test_Active_Record_basics: create, update, destroy through a qualified model.
-    let c = Capital::new().name("one").create(&admin).await?;
+    let c = Capital::new()
+        .set(Capital::name, "one")
+        .create(&admin)
+        .await?;
     assert_eq!(Capital::find(c.id, &admin).await?.name, "one");
     let id = c.id;
-    c.change().name("two").update(&admin).await?;
+    c.change().set(Capital::name, "two").update(&admin).await?;
     assert_eq!(Capital::find(id, &admin).await?.name, "two");
-    let d = Dotted::new().name("dot").create(&admin).await?;
+    let d = Dotted::new()
+        .set(Dotted::name, "dot")
+        .create(&admin)
+        .await?;
     assert_eq!(Dotted::find(d.id, &admin).await?.name, "dot");
     Capital::query()
         .filter(Capital::id.eq(id))
@@ -75,7 +81,10 @@ async fn schema_qualified_rows() -> Result<()> {
     for s in ["ea23_one", "ea23_two"] {
         let db =
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
-        Plain::new().name(format!("inside {s}")).create(&db).await?;
+        Plain::new()
+            .set(Plain::name, format!("inside {s}"))
+            .create(&db)
+            .await?;
     }
     for s in ["ea23_one", "ea23_two"] {
         let db =

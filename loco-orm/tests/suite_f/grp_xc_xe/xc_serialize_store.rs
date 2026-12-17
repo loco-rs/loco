@@ -35,10 +35,13 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let p = Profile::new().create(db).await.unwrap();
     // a NULL serialized Hash: was is {}, as Rails reads it
-    let change = p.clone().change().prefs(AsText(Serialized(BTreeMap::from([(
-        "a".to_owned(),
-        "1".to_owned(),
-    )]))));
+    let change = p.clone().change().set(
+        Profile::prefs,
+        AsText(Serialized(BTreeMap::from([(
+            "a".to_owned(),
+            "1".to_owned(),
+        )]))),
+    );
     assert!(change.has_changes_to_save());
     assert_eq!(
         change.attribute_was(Profile::prefs).map(|p| p.0 .0),
@@ -47,17 +50,23 @@ async fn run(db: &Db, ddl: &[&str]) {
     // per-key dirty tracking on a text store
     let first = p
         .change()
-        .settings(AsText(Json(Settings {
-            color: Some("red".to_owned()),
-        })))
+        .set(
+            Profile::settings,
+            AsText(Json(Settings {
+                color: Some("red".to_owned()),
+            })),
+        )
         .update_saved(db)
         .await
         .unwrap();
     assert!(first.saved_change_to_key(COLOR));
     let again = (*first).clone();
-    let c = again.change().settings(AsText(Json(Settings {
-        color: Some("blue".to_owned()),
-    })));
+    let c = again.change().set(
+        Profile::settings,
+        AsText(Json(Settings {
+            color: Some("blue".to_owned()),
+        })),
+    );
     assert!(c.will_save_change_to_key(COLOR));
     assert_eq!(c.attribute_was_key(COLOR), Some(Some("red".to_owned())));
     let saved = c.update_saved(db).await.unwrap();

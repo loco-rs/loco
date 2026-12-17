@@ -167,17 +167,21 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `keeper.hounds` through a join, a preload and `related` all read only the subtype.
 async fn guide_sti_associations(db: &Db) -> Result<()> {
-    let ann = Keeper::new().name("Ann").create(db).await?;
-    let bob = Keeper::new().name("Bob").create(db).await?;
+    let ann = Keeper::new().set(Keeper::name, "Ann").create(db).await?;
+    let bob = Keeper::new().set(Keeper::name, "Bob").create(db).await?;
     Hound::new()
-        .name("Rex")
-        .keeper_id(ann.id)
+        .set(Hound::name, "Rex")
+        .set(Hound::keeper_id, ann.id)
         .create(db)
         .await?;
-    Mutt::new().name("Mix").keeper_id(ann.id).create(db).await?;
+    Mutt::new()
+        .set(Mutt::name, "Mix")
+        .set(Mutt::keeper_id, ann.id)
+        .create(db)
+        .await?;
     Hound::new()
-        .name("Fido")
-        .keeper_id(bob.id)
+        .set(Hound::name, "Fido")
+        .set(Hound::keeper_id, bob.id)
         .create(db)
         .await?;
 
@@ -208,22 +212,28 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     let tx = pool.begin().await?;
     let db = &tx;
     let made = Hound::query()
-        .create(Hound::new().name("Via query"), db)
+        .create(Hound::new().set(Hound::name, "Via query"), db)
         .await?;
     assert_eq!(made.kind, Kind::Hound);
-    Mutt::insert_all([Mutt::new().name("Bulk")]).run(db).await?;
-    Hound::upsert(Hound::new().id(Id::new(900)).name("Upserted"))
-        .on_conflict(Hound::id)
-        .update_all_columns()
+    Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")])
         .run(db)
         .await?;
+    Hound::upsert(
+        Hound::new()
+            .set(Hound::id, Id::new(900))
+            .set(Hound::name, "Upserted"),
+    )
+    .on_conflict(Hound::id)
+    .update_all_columns()
+    .run(db)
+    .await?;
     let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).sole(db).await?;
     assert_eq!(bulk.kind, Kind::Mutt);
     let upserted = Hound::find(Id::new(900), db).await?;
     assert_eq!(upserted.kind, Kind::Hound);
 
     // `widen` keeps the target's default scope: `Loud` hides the hound named "Quiet".
-    Hound::new().name("Quiet").create(db).await?;
+    Hound::new().set(Hound::name, "Quiet").create(db).await?;
     assert_eq!(
         Hound::query()
             .filter(Hound::name.eq("Quiet"))
@@ -254,9 +264,16 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
 /// default scope (`name != 'Quiet'`).
 async fn unscoped_association(db: &Db) -> Result<()> {
     let tx = db.begin().await?;
-    let keeper = Keeper::query().create(Keeper::new().name("K"), &tx).await?;
+    let keeper = Keeper::query()
+        .create(Keeper::new().set(Keeper::name, "K"), &tx)
+        .await?;
     Loud::unscoped()
-        .create(Loud::new().name("Quiet").keeper_id(Some(keeper.id)), &tx)
+        .create(
+            Loud::new()
+                .set(Loud::name, "Quiet")
+                .set(Loud::keeper_id, Some(keeper.id)),
+            &tx,
+        )
         .await?;
     assert!(Keeper::filter(Keeper::id.eq(keeper.id))
         .joins(Keeper::louds)

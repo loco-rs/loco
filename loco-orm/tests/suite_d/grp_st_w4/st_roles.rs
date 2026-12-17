@@ -71,7 +71,11 @@ impl Backend {
             .run(&db)
             .await
             .unwrap();
-            Marker::new().name(mark).create(&db).await.unwrap();
+            Marker::new()
+                .set(Marker::name, mark)
+                .create(&db)
+                .await
+                .unwrap();
             db.close().await;
         }
         Db::connect_with(ConnectOptions::new(primary).replica_url(replica))
@@ -266,7 +270,7 @@ async fn every_check(r: &Registry) {
     // Reading routes to the replica pool and refuses writes; a prevented writing executor reads
     // the primary and refuses them too.
     let reading = r.route(PRIMARY, &Scope::new().role(Role::Reading)).unwrap();
-    let created = Marker::new().name("x").create(&reading).await;
+    let created = Marker::new().set(Marker::name, "x").create(&reading).await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
@@ -275,13 +279,20 @@ async fn every_check(r: &Registry) {
         .route(PRIMARY, &Scope::new().preventing_writes(true))
         .unwrap();
     assert_eq!(marker(&prevent_only).await, "primary");
-    let created = Marker::new().name("x").create(&prevent_only).await;
+    let created = Marker::new()
+        .set(Marker::name, "x")
+        .create(&prevent_only)
+        .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
     );
     let writer = r.route(PRIMARY, &Scope::new()).unwrap();
-    Marker::new().name("kept").create(&writer).await.unwrap();
+    Marker::new()
+        .set(Marker::name, "kept")
+        .create(&writer)
+        .await
+        .unwrap();
     assert_eq!(Marker::query().count(&writer).await.unwrap(), 2);
     assert_eq!(Marker::query().count(&reading).await.unwrap(), 1);
 

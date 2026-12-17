@@ -37,7 +37,7 @@ let shipped = Order::filter(Order::status.eq(OrderStatus::Shipped)).all(db).awai
 let open = Order::filter(Order::status.ne(OrderStatus::Complete) & Order::status.ne(OrderStatus::Cancelled)).all(db).await?;
 
 if let Some(order) = shipped.into_iter().next() {
-    let order = order.change().status(OrderStatus::Complete).update(db).await?;
+    let order = order.change().set(Order::status, OrderStatus::Complete).update(db).await?;
     assert!(matches!(order.status, OrderStatus::Complete));
 }
 # let _ = open;
@@ -111,7 +111,7 @@ pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
+let rex = Dog::new().set(Dog::name, "Rex").create(db).await?;          // kind = 'Dog'
 let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
 let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
 let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
@@ -315,7 +315,7 @@ Item::query().joins(Item::order).all(db).await?;            // ON orders.shop_id
 Order::query().filter(Order::items.missing()).all(db).await?;
 order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
 item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
-order.assoc(Order::items).create(Item::new().name("x"), db).await?;
+order.assoc(Order::items).create(Item::new().set(Item::name, "x"), db).await?;
 # Ok(()) }
 ```
 
@@ -354,7 +354,7 @@ pub struct Entry {
     pub entryable: EntryEntryable,
 }
 # async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
-let entry = Entry::new().entryable(message.id).create(db).await?;
+let entry = Entry::new().set_morph(Entry::entryable, message.id).create(db).await?;
 let class: EntryEntryableClass = entry.entryable_class();       // Rails `entryable_class`
 assert_eq!(class.singular(), "message");                        // `entryable_name`
 assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`
@@ -524,8 +524,8 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 // #[model(table_name = "clothing_items", query_constraints = (clothing_type, color))]
 let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
 shirt.clone().reload(db).await?;                                  // WHERE clothing_type = ? AND color = ?
-shirt.clone().change().description("Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
-shirt.clone().change().color("blue").update(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
+shirt.clone().change().set(Clothing::description, "Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
+shirt.clone().change().set(Clothing::color, "blue").update(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
 shirt.clone().destroy(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
 Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
 # Ok(()) }
@@ -585,9 +585,9 @@ holds the columns the relation's first link reads; a column it does not set reac
 # #[belongs_to(author: Author)]
 # pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub body: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
-let held = Book::new().author_id(1).id(Id::new(10)).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
-let none = Book::new().author_id(1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
-let owner = Note::new().author_id(Id::new(7)).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+let held = Book::new().set(Book::author_id, 1).set(Book::id, Id::new(10)).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
+let none = Book::new().set(Book::author_id, 1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
+let owner = Note::new().set(Note::author_id, Id::new(7)).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
 # Ok(()) }
 ```
 
@@ -622,7 +622,7 @@ column of the link moved.
 # pub struct CrBook { pub id: Id<CrBook>, pub shop_id: i32, pub cr_order_id: i64 }
 # async fn run(db: &Db) -> Result<()> {
 # let order: CrOrder = any();
-order.change().shop_id(3).cascade(CrOrder::book).update(db).await?;
+order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update(db).await?;
 # Ok(()) }
 ```
 
@@ -697,11 +697,11 @@ shape or any value. The column is its typed marker, never a string.
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::prelude::*;
 
-let shape = Item::new().title("hello there!".to_owned()).qty(0);
+let shape = Item::new().set(Item::title, "hello there!".to_owned()).set(Item::qty, 0);
 assert!(shape.present(Item::title));
 assert!(shape.present(Item::qty));                 // 0 is present
 assert!(!shape.present(Item::doc));                // never set
-let spaces = Item::new().title("  ".to_owned());
+let spaces = Item::new().set(Item::title, "  ".to_owned());
 assert!(spaces.present(Item::title));              // attribute_present? does not strip
 assert!(!spaces.predicate(Item::title));           // title? does
 # Ok(()) }
@@ -725,7 +725,7 @@ assert!(!spaces.predicate(Item::title));           // title? does
 #     pub doc: Option<serde_json::Value>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-let stored = Item::new().active(false).create(db).await?;
+let stored = Item::new().set(Item::active, false).create(db).await?;
 let found = Item::find(stored.id, db).await?;
 assert!(found.present(Item::active));              // false is a value
 assert!(!found.predicate(Item::active));           // and is not true
@@ -1017,7 +1017,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 # }
 # async fn run(db: &Db) -> Result<()> {
 # let john: Member = any();
-let change = john.change().settings(Json(Settings { color: Some("red".into()), homepage: None }));
+let change = john.change().set(Member::settings, Json(Settings { color: Some("red".into()), homepage: None }));
 assert!(change.will_save_change_to(Member::settings));            // the column
 assert!(change.will_save_change_to_key(Member::COLOR));           // the key
 assert!(!change.will_save_change_to_key(Member::HOMEPAGE));       // a sibling key is not changed
@@ -1068,7 +1068,7 @@ assigning the stored value back changes neither. A NULL document reads as `T::de
 # async fn run(db: &Db) -> Result<()> {
 # let john: Member = any();
 # let red = Settings { color: Some("red".into()), homepage: None };
-let saved = john.change().settings(Json(red)).update_saved(db).await?;
+let saved = john.change().set(Member::settings, Json(red)).update_saved(db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
 assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
 assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned())));
@@ -1161,7 +1161,7 @@ float is `Error::Decode`, and a value is found by exact equality as Rails' hash 
 # #[model(table_name = "at_rated_books")]
 # pub struct Book { pub id: Id<Book>, pub rating: Option<Rating> }
 # async fn run(db: &Db) -> Result<()> {
-let book = Book::new().rating(Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
+let book = Book::new().set(Book::rating, Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
 assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `rating_for_database`
 # Ok(()) }
 ```
@@ -1242,7 +1242,7 @@ characters on a hyphen, and a composite key joins its parts with `param_delimite
 # async fn run(db: &Db) -> Result<()> {
 # let firm: Firm = any();
 firm.to_param();                                      // "4-flamboyant-software"
-Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
+Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to_param();   // Some("1_123"); None until the key is set
 # Ok(()) }
 ```
 
@@ -1326,8 +1326,8 @@ in Rails, so `where(settings: nil)` finds both.
 #     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 # }
 # async fn run(db: &Db) -> Result<()> {
-let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(db).await?;
-let cleared = topic.change().settings(None::<Serialized<Hash>>).update(db).await?;
+let topic = Topic::new().set(Topic::settings, Serialized(hash(&[("color", "blue")]))).create(db).await?;
+let cleared = topic.change().set(Topic::settings, None::<Serialized<Hash>>).update(db).await?;
 assert_eq!(cleared.settings, Some(Serialized(Hash::new())));       // NULL in the table, `{}` when read
 let nulls = Topic::query().filter(Topic::settings.is_null()).all(db).await?;
 # Ok(()) }
@@ -1363,7 +1363,7 @@ rejects more than six digits with Rails' message.
 #     pub starts_at: Option<NaiveDateTime>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-let event = Event::new().starts_at(time_with_nanos(123_456_789));
+let event = Event::new().set(Event::starts_at, time_with_nanos(123_456_789));
 assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
 # Ok(()) }
 ```
@@ -1392,7 +1392,7 @@ is the user-input cast. A `#[transient]` field takes `initial` too and is not st
 # }
 # async fn run(db: &Db) -> Result<()> {
 assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
-let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap().unwrap());
+let event = Event::new().set(Event::score, Attr::<IntegerAttr<f64>>::cast("1.9").unwrap().unwrap());
 assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 # Ok(()) }
 ```

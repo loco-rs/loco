@@ -72,8 +72,8 @@ fn update_of(seen: &[String]) -> String {
 /// `pirate.catchphrase_will_change!` and `pirate.clear_catchphrase_change`, then a save.
 async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usize) -> Result<()> {
     let pirate = Pirate::new()
-        .catchphrase("arr")
-        .ship("Pearl")
+        .set(Pirate::catchphrase, "arr")
+        .set(Pirate::ship, "Pearl")
         .create(db)
         .await?;
     // The create shape sets the readonly column.
@@ -93,7 +93,7 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         Some((Some("arr".to_owned()), Some("arr".to_owned())))
     );
     // Assigning a value afterwards is an ordinary change.
-    let change = change.catchphrase("arr matey!");
+    let change = change.set(Pirate::catchphrase, "arr matey!");
     assert_eq!(
         change.attribute_change(Pirate::catchphrase),
         Some((Some("arr".to_owned()), Some("arr matey!".to_owned())))
@@ -116,7 +116,7 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
     assert_eq!(update_of(&take(log)), sql_of_update[dialect]);
 
     // `clear_change`: the value is still read, the write is gone.
-    let change = pirate.clone().change().catchphrase("Ahoy!");
+    let change = pirate.clone().change().set(Pirate::catchphrase, "Ahoy!");
     assert_eq!(
         change.attribute_change(Pirate::catchphrase),
         Some((Some("arr".to_owned()), Some("Ahoy!".to_owned())))
@@ -134,14 +134,19 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
 
     // `readonly`: set at create, read back, untouched by an update of the other columns.
     assert_eq!(pirate.ship.as_deref(), Some("Pearl"));
-    let moved = pirate.change().parrot_id(7).update(db).await?;
+    let moved = pirate.change().set(Pirate::parrot_id, 7).update(db).await?;
     assert_eq!(moved.ship.as_deref(), Some("Pearl"));
     // `upsert_all` skips readonly columns on conflict: `ship` stays, `parrot_id` moves.
-    Pirate::upsert(Pirate::new().catchphrase("arr").parrot_id(9).ship("Other"))
-        .on_conflict(Pirate::catchphrase)
-        .update_all_columns()
-        .run(db)
-        .await?;
+    Pirate::upsert(
+        Pirate::new()
+            .set(Pirate::catchphrase, "arr")
+            .set(Pirate::parrot_id, 9)
+            .set(Pirate::ship, "Other"),
+    )
+    .on_conflict(Pirate::catchphrase)
+    .update_all_columns()
+    .run(db)
+    .await?;
     let upserted = Pirate::find(moved.id, db).await?;
     assert_eq!(upserted.ship.as_deref(), Some("Pearl"));
     assert_eq!(upserted.parrot_id, Some(9));

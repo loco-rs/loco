@@ -49,8 +49,16 @@ fn watch(db: &Db) -> Arc<Mutex<Vec<String>>> {
 
 /// `bird.change().color("green")`: what the changeset reports before it is written.
 async fn guide_dirty(db: &Db) -> Result<()> {
-    let bird = Bird::new().name("hen").legs(2).create(db).await?;
-    let change = bird.clone().change().name("cock").legs(2);
+    let bird = Bird::new()
+        .set(Bird::name, "hen")
+        .set(Bird::legs, 2)
+        .create(db)
+        .await?;
+    let change = bird
+        .clone()
+        .change()
+        .set(Bird::name, "cock")
+        .set(Bird::legs, 2);
     assert!(change.has_changes_to_save());
     // `legs` is set to the value it already has: not a change.
     assert!(change.changed()[0].is(Bird::name));
@@ -72,8 +80,8 @@ async fn guide_dirty(db: &Db) -> Result<()> {
     let saved = bird
         .clone()
         .change()
-        .name("cock")
-        .color("grey")
+        .set(Bird::name, "cock")
+        .set(Bird::color, "grey")
         .update_saved(db)
         .await?;
     assert!(saved.has_saved_changes());
@@ -95,7 +103,7 @@ async fn guide_dirty(db: &Db) -> Result<()> {
     let again = saved
         .into_record()
         .change()
-        .name("cock")
+        .set(Bird::name, "cock")
         .update_saved(db)
         .await?;
     assert!(!again.has_saved_changes());
@@ -106,21 +114,23 @@ async fn guide_dirty(db: &Db) -> Result<()> {
 async fn guide_create_with(db: &Db) -> Result<()> {
     // The query's equality conditions are the new row's values.
     let green = || Bird::query().filter(Bird::color.eq("green"));
-    let parrot = green().create(Bird::new().name("parrot"), db).await?;
+    let parrot = green()
+        .create(Bird::new().set(Bird::name, "parrot"), db)
+        .await?;
     assert_eq!(parrot.color.as_deref(), Some("green"));
     assert_eq!(parrot.legs, 2);
 
     // `create_with` goes over them, and later calls over earlier ones.
     let scope = green()
-        .create_with(Bird::new().color("blue"))
-        .create_with(Bird::new().color("red"));
+        .create_with(Bird::new().set(Bird::color, "blue"))
+        .create_with(Bird::new().set(Bird::color, "red"));
     assert_eq!(
         scope.scope_for_create().get(Bird::color).as_deref(),
         Some("red")
     );
     let canary = scope
         .clone()
-        .create(Bird::new().name("canary").legs(4), db)
+        .create(Bird::new().set(Bird::name, "canary").set(Bird::legs, 4), db)
         .await?;
     assert_eq!(canary.color.as_deref(), Some("red"));
     assert_eq!(canary.legs, 4);
@@ -128,7 +138,10 @@ async fn guide_create_with(db: &Db) -> Result<()> {
     // What `create` is given wins; `without_create_with` forgets the defaults.
     let owl = scope
         .clone()
-        .create(Bird::new().name("owl").color("brown"), db)
+        .create(
+            Bird::new().set(Bird::name, "owl").set(Bird::color, "brown"),
+            db,
+        )
         .await?;
     assert_eq!(owl.color.as_deref(), Some("brown"));
     let back = scope.without_create_with();
@@ -139,20 +152,20 @@ async fn guide_create_with(db: &Db) -> Result<()> {
 
     // `first_or_create`: the existing row, or a new one made through the query.
     let (found, created) = green()
-        .first_or_create(Bird::new().name("other"), db)
+        .first_or_create(Bird::new().set(Bird::name, "other"), db)
         .await?;
     assert!(!created);
     assert_eq!(found.id, parrot.id);
     let (made, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
-        .create_with(Bird::new().color("teal"))
+        .create_with(Bird::new().set(Bird::color, "teal"))
         .first_or_create(Bird::new(), db)
         .await?;
     assert!(created);
     assert_eq!(made.color.as_deref(), Some("teal"));
     let (same, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
-        .create_with(Bird::new().color("pink"))
+        .create_with(Bird::new().set(Bird::color, "pink"))
         .first_or_create(Bird::new(), db)
         .await?;
     assert!(!created && same.id == made.id);

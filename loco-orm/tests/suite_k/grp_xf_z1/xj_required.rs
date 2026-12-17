@@ -32,15 +32,19 @@ async fn a_required_belongs_to_checks_the_derived_key() {
         .unwrap();
     let owner = Owner::new().create(&db).await.unwrap();
     // The key left out is NULL: no parent.
-    let error = Badge::new().label("a").create(&db).await.unwrap_err();
+    let error = Badge::new()
+        .set(Badge::label, "a")
+        .create(&db)
+        .await
+        .unwrap_err();
     let Error::Validation(errors) = &error else {
         panic!("{error}")
     };
     assert_eq!(errors.full_messages(), ["Owner must exist"]);
     // A key that names no row.
     let error = Badge::new()
-        .label("b")
-        .owner_id(Some(Id::new(99)))
+        .set(Badge::label, "b")
+        .set(Badge::owner_id, Some(Id::new(99)))
         .create(&db)
         .await
         .unwrap_err();
@@ -50,8 +54,8 @@ async fn a_required_belongs_to_checks_the_derived_key() {
     assert_eq!(errors.full_messages(), ["Owner must exist"]);
     // A parent that exists.
     Badge::new()
-        .label("c")
-        .owner_id(Some(owner.id))
+        .set(Badge::label, "c")
+        .set(Badge::owner_id, Some(owner.id))
         .create(&db)
         .await
         .unwrap();

@@ -24,7 +24,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
         raw::execute(s).run(db).await?;
     }
-    let item = Item::new().name("a").create(db).await?;
+    let item = Item::new().set(Item::name, "a").create(db).await?;
 
     // A plain transaction and block are joinable.
     db.transaction(async |tx| {
@@ -67,7 +67,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         // The locking block is its own savepoint: its error rolls only it back.
         let failed: Result<(), Error> = tx
             .with_lock(&item, TxOptions::new(), async |sp, locked| {
-                locked.change().name("b").update(sp).await?;
+                locked.change().set(Item::name, "b").update(sp).await?;
                 Err(Error::not_found("boom"))
             })
             .await;

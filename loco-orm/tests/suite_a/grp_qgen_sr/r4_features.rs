@@ -118,7 +118,7 @@ async fn guide_inline_and_grouped(
             .group(Item::id)
             .having(max(Item::score).ge(3))
             .change()
-            .name("kept")
+            .set(Item::name, "kept")
             .update_all(db)
             .await
     })
@@ -147,7 +147,7 @@ async fn guide_inline_and_grouped(
             .joins(Tag::item)
             .all_rows()
             .change()
-            .label(joined::<Tag, _>(Item::name))
+            .set(Tag::label, joined::<Tag, _>(Item::name))
             .update_all(db)
             .await
     })
@@ -181,12 +181,18 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     db.on_statement(move |event| hook.lock().unwrap().push(event.sql().to_owned()));
     let mut items = Vec::new();
     for (name, score) in [("Tea", 1), ("Coffee", 5), ("Mug", 9)] {
-        items.push(Item::new().name(name).score(score).create(db).await?);
+        items.push(
+            Item::new()
+                .set(Item::name, name)
+                .set(Item::score, score)
+                .create(db)
+                .await?,
+        );
     }
     for (item, label) in [(0, "a"), (1, "b"), (2, "c")] {
         Tag::new()
-            .item_id(items[item].id)
-            .label(label)
+            .set(Tag::item_id, items[item].id)
+            .set(Tag::label, label)
             .create(db)
             .await?;
     }

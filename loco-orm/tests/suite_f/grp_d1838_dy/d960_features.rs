@@ -66,15 +66,15 @@ async fn sqlite_refuses() -> Result<()> {
         .run(&db)
         .await?;
     let err = Thing::new()
-        .name("x")
-        .r4(PgRange::from(1..5))
+        .set(Thing::name, "x")
+        .set(Thing::r4, PgRange::from(1..5))
         .create(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err}");
     let err = Thing::new()
-        .name("x")
-        .pt(Point::new(1.0, 2.0))
+        .set(Thing::name, "x")
+        .set(Thing::pt, Point::new(1.0, 2.0))
         .create(&db)
         .await
         .unwrap_err();
@@ -88,10 +88,10 @@ async fn range_round_trip() -> Result<()> {
         return Ok(());
     };
     let t = Thing::new()
-        .name("r")
-        .r4(PgRange::from(1..5))
-        .r8(PgRange::from(10..=20))
-        .dr(PgRange::from(d(2024, 1, 1)..d(2024, 2, 1)))
+        .set(Thing::name, "r")
+        .set(Thing::r4, PgRange::from(1..5))
+        .set(Thing::r8, PgRange::from(10..=20))
+        .set(Thing::dr, PgRange::from(d(2024, 1, 1)..d(2024, 2, 1)))
         .create(&db)
         .await?;
     let t = Thing::find(t.id, &db).await?;
@@ -108,14 +108,14 @@ async fn range_edges() -> Result<()> {
         return Ok(());
     };
     let empty = Thing::new()
-        .name("e")
-        .r4(PgRange::empty())
+        .set(Thing::name, "e")
+        .set(Thing::r4, PgRange::empty())
         .create(&db)
         .await?;
     assert_eq!(Thing::find(empty.id, &db).await?.r4, Some(PgRange::Empty));
     let unbounded = Thing::new()
-        .name("u")
-        .r4(PgRange::from(..))
+        .set(Thing::name, "u")
+        .set(Thing::r4, PgRange::from(..))
         .create(&db)
         .await?;
     assert_eq!(
@@ -123,22 +123,22 @@ async fn range_edges() -> Result<()> {
         Some(PgRange::new(Bound::Unbounded, Bound::Unbounded))
     );
     let open_up = Thing::new()
-        .name("o")
-        .r4(PgRange::from(5..))
+        .set(Thing::name, "o")
+        .set(Thing::r4, PgRange::from(5..))
         .create(&db)
         .await?;
     assert_eq!(
         Thing::find(open_up.id, &db).await?.r4,
         Some(PgRange::new(Bound::Included(5), Bound::Unbounded))
     );
-    let null = Thing::new().name("n").create(&db).await?;
+    let null = Thing::new().set(Thing::name, "n").create(&db).await?;
     assert_eq!(Thing::find(null.id, &db).await?.r4, None);
     let big = Thing::new()
-        .name("big")
-        .r8(PgRange::new(
-            Bound::Included(i64::MIN + 1),
-            Bound::Excluded(i64::MAX),
-        ))
+        .set(Thing::name, "big")
+        .set(
+            Thing::r8,
+            PgRange::new(Bound::Included(i64::MIN + 1), Bound::Excluded(i64::MAX)),
+        )
         .create(&db)
         .await?;
     assert_eq!(
@@ -157,8 +157,8 @@ async fn geometric_round_trip() -> Result<()> {
         return Ok(());
     };
     let t = Thing::new()
-        .name("p")
-        .pt(Point::new(1.5, -2.25))
+        .set(Thing::name, "p")
+        .set(Thing::pt, Point::new(1.5, -2.25))
         .create(&db)
         .await?;
     assert_eq!(
@@ -166,8 +166,8 @@ async fn geometric_round_trip() -> Result<()> {
         Some(Point::new(1.5, -2.25))
     );
     let zero = Thing::new()
-        .name("z")
-        .pt(Point::new(0.0, 0.0))
+        .set(Thing::name, "z")
+        .set(Thing::pt, Point::new(0.0, 0.0))
         .create(&db)
         .await?;
     assert_eq!(
@@ -175,8 +175,8 @@ async fn geometric_round_trip() -> Result<()> {
         Some(Point::new(0.0, 0.0))
     );
     let big = Thing::new()
-        .name("b")
-        .pt(Point::new(1e300, -1e-300))
+        .set(Thing::name, "b")
+        .set(Thing::pt, Point::new(1e300, -1e-300))
         .create(&db)
         .await?;
     assert_eq!(
@@ -198,7 +198,11 @@ async fn money_round_trip() -> Result<()> {
         ("big", "92233720368547758.07"),
     ] {
         let value = Money(amount.parse().unwrap());
-        let t = Thing::new().name(name).cost(value).create(&db).await?;
+        let t = Thing::new()
+            .set(Thing::name, name)
+            .set(Thing::cost, value)
+            .create(&db)
+            .await?;
         assert_eq!(Thing::find(t.id, &db).await?.cost, Some(value), "{name}");
     }
     Ok(())
@@ -220,15 +224,19 @@ async fn network_round_trip() -> Result<()> {
     };
     let mac = MacAddr([0x08, 0x00, 0x2b, 0x01, 0x02, 0x03]);
     let a = Thing::new()
-        .name("a")
-        .ip(v4)
-        .net(net)
-        .mac(mac)
+        .set(Thing::name, "a")
+        .set(Thing::ip, v4)
+        .set(Thing::net, net)
+        .set(Thing::mac, mac)
         .create(&db)
         .await?;
     let a = Thing::find(a.id, &db).await?;
     assert_eq!((a.ip, a.net, a.mac), (Some(v4), Some(net), Some(mac)));
-    let b = Thing::new().name("b").ip(v6).create(&db).await?;
+    let b = Thing::new()
+        .set(Thing::name, "b")
+        .set(Thing::ip, v6)
+        .create(&db)
+        .await?;
     let b = Thing::find(b.id, &db).await?;
     assert_eq!((b.ip, b.net, b.mac), (Some(v6), None, None));
     Ok(())
@@ -246,7 +254,11 @@ async fn infinity_round_trip() -> Result<()> {
         ("epoch", Infinitable::Finite(d(2000, 1, 1))),
         ("old", Infinitable::Finite(d(1900, 1, 1))),
     ] {
-        let t = Thing::new().name(name).seen(value).create(&db).await?;
+        let t = Thing::new()
+            .set(Thing::name, name)
+            .set(Thing::seen, value)
+            .create(&db)
+            .await?;
         assert_eq!(Thing::find(t.id, &db).await?.seen, Some(value), "{name}");
     }
     Ok(())
@@ -310,10 +322,10 @@ async fn timestamp_and_numeric_ranges() -> Result<()> {
         Bound::Excluded("1234567.125".parse().unwrap()),
     );
     let s = Shape::new()
-        .name("r")
-        .tsr(tsr.clone())
-        .tzr(tzr.clone())
-        .num(num.clone())
+        .set(Shape::name, "r")
+        .set(Shape::tsr, tsr.clone())
+        .set(Shape::tzr, tzr.clone())
+        .set(Shape::num, num.clone())
         .create(&db)
         .await?;
     let s = Shape::find(s.id, &db).await?;
@@ -323,7 +335,11 @@ async fn timestamp_and_numeric_ranges() -> Result<()> {
         Bound::Excluded("-0.0001".parse::<Decimal>().unwrap()),
         Bound::Included("100000000.000000001".parse().unwrap()),
     );
-    let s = Shape::new().name("n").num(neg.clone()).create(&db).await?;
+    let s = Shape::new()
+        .set(Shape::name, "n")
+        .set(Shape::num, neg.clone())
+        .create(&db)
+        .await?;
     assert_eq!(Shape::find(s.id, &db).await?.num, Some(neg));
     Ok(())
 }
@@ -363,13 +379,13 @@ async fn every_geometric_type() -> Result<()> {
         radius: 2.5,
     };
     let a = Shape::new()
-        .name("a")
-        .line(line)
-        .seg(seg)
-        .bx(bx)
-        .path(open.clone())
-        .poly(poly.clone())
-        .circle(circle)
+        .set(Shape::name, "a")
+        .set(Shape::line, line)
+        .set(Shape::seg, seg)
+        .set(Shape::bx, bx)
+        .set(Shape::path, open.clone())
+        .set(Shape::poly, poly.clone())
+        .set(Shape::circle, circle)
         .create(&db)
         .await?;
     let a = Shape::find(a.id, &db).await?;
@@ -385,8 +401,8 @@ async fn every_geometric_type() -> Result<()> {
         )
     );
     let b = Shape::new()
-        .name("b")
-        .path(closed.clone())
+        .set(Shape::name, "b")
+        .set(Shape::path, closed.clone())
         .create(&db)
         .await?;
     assert_eq!(Shape::find(b.id, &db).await?.path, Some(closed));
@@ -395,13 +411,21 @@ async fn every_geometric_type() -> Result<()> {
         upper_right: p(1.0, 2.0),
         lower_left: p(4.0, 5.0),
     };
-    let c = Shape::new().name("c").bx(flipped).create(&db).await?;
+    let c = Shape::new()
+        .set(Shape::name, "c")
+        .set(Shape::bx, flipped)
+        .create(&db)
+        .await?;
     assert_eq!(Shape::find(c.id, &db).await?.bx, Some(bx));
     // The empty polygon is not a valid value; one point is.
     let one = Polygon {
         points: vec![p(1.0, 1.0)],
     };
-    let e = Shape::new().name("e").poly(one.clone()).create(&db).await?;
+    let e = Shape::new()
+        .set(Shape::name, "e")
+        .set(Shape::poly, one.clone())
+        .create(&db)
+        .await?;
     assert_eq!(Shape::find(e.id, &db).await?.poly, Some(one));
     Ok(())
 }
@@ -425,7 +449,12 @@ async fn timestamp_infinity() -> Result<()> {
             Infinitable::Infinity,
         ),
     ] {
-        let s = Shape::new().name(name).ts(ts).tz(tz).create(&db).await?;
+        let s = Shape::new()
+            .set(Shape::name, name)
+            .set(Shape::ts, ts)
+            .set(Shape::tz, tz)
+            .create(&db)
+            .await?;
         let s = Shape::find(s.id, &db).await?;
         assert_eq!((s.ts, s.tz), (Some(ts), Some(tz)), "{name}");
     }
@@ -450,8 +479,8 @@ async fn range_operators() -> Result<()> {
     };
     for (name, r) in [("a", 1..5), ("b", 3..8), ("c", 10..20)] {
         Thing::new()
-            .name(name)
-            .r4(PgRange::from(r))
+            .set(Thing::name, name)
+            .set(Thing::r4, PgRange::from(r))
             .create(&db)
             .await?;
     }
@@ -493,7 +522,7 @@ async fn range_operators() -> Result<()> {
         ["a"]
     );
     // NULL is in none of them.
-    Thing::new().name("null").create(&db).await?;
+    Thing::new().set(Thing::name, "null").create(&db).await?;
     assert_eq!(
         names(Thing::query().filter(Thing::r4.overlaps(PgRange::from(..)))).await?,
         ["a", "b", "c"]
@@ -519,9 +548,9 @@ async fn geometric_and_network_operators() -> Result<()> {
         radius: 1.0,
     };
     Shape::new()
-        .name("poly")
-        .poly(poly)
-        .circle(circle)
+        .set(Shape::name, "poly")
+        .set(Shape::poly, poly)
+        .set(Shape::circle, circle)
         .create(&db)
         .await?;
     assert_eq!(
@@ -575,13 +604,19 @@ async fn geometric_and_network_operators() -> Result<()> {
         prefix: 8,
     };
     Thing::new()
-        .name("in")
-        .ip(Inet::host(IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))))
+        .set(Thing::name, "in")
+        .set(
+            Thing::ip,
+            Inet::host(IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))),
+        )
         .create(&db)
         .await?;
     Thing::new()
-        .name("out")
-        .ip(Inet::host(IpAddr::V4(Ipv4Addr::new(11, 1, 2, 3))))
+        .set(Thing::name, "out")
+        .set(
+            Thing::ip,
+            Inet::host(IpAddr::V4(Ipv4Addr::new(11, 1, 2, 3))),
+        )
         .create(&db)
         .await?;
     let hits: Vec<String> = Thing::query()
@@ -690,17 +725,17 @@ async fn hstore_round_trip_and_operators() -> Result<()> {
         .with("é", "ü")
         .with("", "");
     let s = Store::new()
-        .name("a")
-        .attrs(tricky.clone())
+        .set(Store::name, "a")
+        .set(Store::attrs, tricky.clone())
         .create(&db)
         .await?;
     assert_eq!(Store::find(s.id, &db).await?.attrs, Some(tricky));
     Store::new()
-        .name("b")
-        .attrs(Hstore::new().with("color", "red"))
+        .set(Store::name, "b")
+        .set(Store::attrs, Hstore::new().with("color", "red"))
         .create(&db)
         .await?;
-    Store::new().name("none").create(&db).await?;
+    Store::new().set(Store::name, "none").create(&db).await?;
     assert_eq!(
         Store::query()
             .filter(Store::attrs.has_key("color"))

@@ -21,16 +21,16 @@ async fn taken_carries_the_refused_value() {
         .await
         .unwrap();
     User::new()
-        .email("a@x.io")
-        .handle("a")
-        .org(1)
+        .set(User::email, "a@x.io")
+        .set(User::handle, "a")
+        .set(User::org, 1)
         .create(&db)
         .await
         .unwrap();
     let err = User::new()
-        .email("a@x.io")
-        .handle("a")
-        .org(1)
+        .set(User::email, "a@x.io")
+        .set(User::handle, "a")
+        .set(User::org, 1)
         .create(&db)
         .await
         .unwrap_err();

@@ -84,9 +84,9 @@ async fn infinity_and_endless_values() {
     // (an endless range); a float range keeps real infinities.
     let both = PgRange::new(Included(f(f64::NEG_INFINITY)), Excluded(f(f64::INFINITY)));
     let row = Rng::new()
-        .int4_range(PgRange::new(Included(1), Unbounded))
-        .int8_range(PgRange::new(Unbounded, Excluded(1)))
-        .float_range(both.clone())
+        .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
+        .set(Rng::int8_range, PgRange::new(Unbounded, Excluded(1)))
+        .set(Rng::float_range, both.clone())
         .create(&db)
         .await
         .unwrap();
@@ -97,9 +97,9 @@ async fn infinity_and_endless_values() {
 
     // test_endless_range_values: 1.., 10.., 0.5..
     let row = Rng::new()
-        .int4_range(PgRange::new(Included(1), Unbounded))
-        .int8_range(PgRange::new(Included(10), Unbounded))
-        .float_range(PgRange::new(Included(f(0.5)), Unbounded))
+        .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
+        .set(Rng::int8_range, PgRange::new(Included(10), Unbounded))
+        .set(Rng::float_range, PgRange::new(Included(f(0.5)), Unbounded))
         .create(&db)
         .await
         .unwrap();

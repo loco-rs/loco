@@ -70,15 +70,15 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let sink = log.clone();
     db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
 
-    let first = Post::new().title("a").create(db).await?;
-    let second = Post::new().title("b").create(db).await?;
+    let first = Post::new().set(Post::title, "a").create(db).await?;
+    let second = Post::new().set(Post::title, "b").create(db).await?;
     let (born, other) = (first.updated_at, second.updated_at);
 
     // Create: the parent moves, in one transaction with the insert.
     log.lock().unwrap().clear();
     let comment = Comment::new()
-        .post_id(first.id)
-        .body("hi")
+        .set(Comment::post_id, first.id)
+        .set(Comment::body, "hi")
         .create(db)
         .await?;
     let statements = log.lock().unwrap().clone();
@@ -97,14 +97,23 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(updated(db, second.id).await?, other);
 
     // Update: the parent moves; a changeset with no change sends nothing and touches nothing.
-    let same = comment.clone().change().body("hi").update(db).await?;
+    let same = comment
+        .clone()
+        .change()
+        .set(Comment::body, "hi")
+        .update(db)
+        .await?;
     assert_eq!(updated(db, first.id).await?, after_create);
-    let comment = same.change().body("ho").update(db).await?;
+    let comment = same.change().set(Comment::body, "ho").update(db).await?;
     let after_update = updated(db, first.id).await?;
     assert!(after_update > after_create);
 
     // The key moves: both parents move.
-    let comment = comment.change().post_id(second.id).update(db).await?;
+    let comment = comment
+        .change()
+        .set(Comment::post_id, second.id)
+        .update(db)
+        .await?;
     assert!(updated(db, first.id).await? > after_update);
     assert!(updated(db, second.id).await? > other);
 

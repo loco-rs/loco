@@ -21,9 +21,9 @@ async fn routes(primary: &str, replica: &str, ddl: &[&str]) {
         for s in ddl {
             raw::execute(s).run(&db).await.unwrap();
         }
-        Note::new().body("a").create(&db).await.unwrap();
+        Note::new().set(Note::body, "a").create(&db).await.unwrap();
         if url == replica {
-            Note::new().body("b").create(&db).await.unwrap();
+            Note::new().set(Note::body, "b").create(&db).await.unwrap();
         }
         db.close().await;
     }
@@ -62,7 +62,7 @@ async fn reading_without_a_replica_uses_the_primary() {
     .run(&db)
     .await
     .unwrap();
-    Note::new().body("a").create(&db).await.unwrap();
+    Note::new().set(Note::body, "a").create(&db).await.unwrap();
     let reading = db.connected_to(Role::Reading);
     assert_eq!(Note::query().count(&reading).await.unwrap(), 1);
 }

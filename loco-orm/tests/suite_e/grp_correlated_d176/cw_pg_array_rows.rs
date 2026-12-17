@@ -34,9 +34,9 @@ async fn postgres_array_rows() {
 
     // test_multi_dimensional_with_strings / _with_integers
     let row = Rows::new()
-        .grid(vec![vec![s("a"), s("b")], vec![s("c"), s("d")]])
-        .nums(vec![vec![1, 2], vec![3, 4]])
-        .holes(vec![])
+        .set(Rows::grid, vec![vec![s("a"), s("b")], vec![s("c"), s("d")]])
+        .set(Rows::nums, vec![vec![1, 2], vec![3, 4]])
+        .set(Rows::holes, vec![])
         .create(&db)
         .await
         .unwrap();
@@ -46,9 +46,9 @@ async fn postgres_array_rows() {
 
     // test_with_multi_dimensional_empty_strings: "" is a value, not a NULL
     let row = Rows::new()
-        .grid(vec![vec![s(""), s("")], vec![s(""), s("x")]])
-        .nums(vec![])
-        .holes(vec![])
+        .set(Rows::grid, vec![vec![s(""), s("")], vec![s(""), s("x")]])
+        .set(Rows::nums, vec![])
+        .set(Rows::holes, vec![])
         .create(&db)
         .await
         .unwrap();
@@ -68,9 +68,9 @@ async fn postgres_array_rows() {
 
     // test_contains_nils: NULL elements survive, and "" stays distinct from NULL
     let row = Rows::new()
-        .grid(vec![])
-        .nums(vec![])
-        .holes(vec![Some(s("a")), None, Some(s("")), None])
+        .set(Rows::grid, vec![])
+        .set(Rows::nums, vec![])
+        .set(Rows::holes, vec![Some(s("a")), None, Some(s("")), None])
         .create(&db)
         .await
         .unwrap();

@@ -17,7 +17,7 @@ pub struct Sc {
 
 async fn upsert(db: &Db, code: &str, seen: &Arc<AtomicU64>) -> u64 {
     seen.store(0, Ordering::SeqCst);
-    Sc::upsert(Sc::new().code(code).qty(1))
+    Sc::upsert(Sc::new().set(Sc::code, code).set(Sc::qty, 1))
         .on_conflict(Sc::code)
         .update_all_columns()
         .run(db)

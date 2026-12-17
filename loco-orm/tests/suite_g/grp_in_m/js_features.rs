@@ -110,23 +110,23 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let root = Node::new().label("root").create(db).await?;
+    let root = Node::new().set(Node::label, "root").create(db).await?;
     Node::new()
-        .label("a")
-        .parent_id(Some(root.id))
+        .set(Node::label, "a")
+        .set(Node::parent_id, Some(root.id))
         .create(db)
         .await?;
     Node::new()
-        .label("b")
-        .parent_id(Some(root.id))
+        .set(Node::label, "b")
+        .set(Node::parent_id, Some(root.id))
         .create(db)
         .await?;
-    Node::new().label("leaf").create(db).await?;
-    let hot = Kind::new().name("hot").create(db).await?;
-    let cold = Kind::new().name("cold").create(db).await?;
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
-    Shop::new().name("Empty").create(db).await?;
+    Node::new().set(Node::label, "leaf").create(db).await?;
+    let hot = Kind::new().set(Kind::name, "hot").create(db).await?;
+    let cold = Kind::new().set(Kind::name, "cold").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    Shop::new().set(Shop::name, "Empty").create(db).await?;
     for (shop, kind, name) in [
         (north.id, Some(hot.id), "Tea"),
         (north.id, Some(cold.id), "Coffee"),
@@ -134,9 +134,9 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         (south.id, Some(hot.id), "Cup"),
     ] {
         Item::new()
-            .shop_id(shop)
-            .kind_id(kind)
-            .name(name)
+            .set(Item::shop_id, shop)
+            .set(Item::kind_id, kind)
+            .set(Item::name, name)
             .create(db)
             .await?;
     }
@@ -374,7 +374,7 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
     }
     let shop = Shop::query().order(Shop::id).first(&db).await?.unwrap();
     let kind = Kind::query().order(Kind::id).first(&db).await?.unwrap();
-    let tag = Tag::new().name("t").create(&db).await?;
+    let tag = Tag::new().set(Tag::name, "t").create(&db).await?;
     let refused = |what: &str, got: Result<()>| {
         assert!(
             matches!(&got, Err(Error::Unsupported { feature, .. }) if *feature == loco_orm::load::WRITE_SCOPE_JOINS),

@@ -84,9 +84,9 @@ table named `schema.t` is quoted one part at a time.
 # pub struct Ledger { pub id: Id<Ledger, i32>, pub name: String }
 # async fn guide_stamps(gadget: Gadget, tx: &Transaction<'_>) -> Result<()> {
 // Both `updated` stamps are left as they are.
-let quiet = gadget.change().name("fan").no_touch().update(tx).await?;
+let quiet = gadget.change().set(Gadget::name, "fan").no_touch().update(tx).await?;
 // The keys, and nothing else, come back: `INSERT … RETURNING "id"`.
-let keys = Gadget::insert_all([Gadget::new().name("a"), Gadget::new().name("b")])
+let keys = Gadget::insert_all([Gadget::new().set(Gadget::name, "a"), Gadget::new().set(Gadget::name, "b")])
     .returning_keys(tx)
     .await?;
 // `FROM "public"."g43_ledgers"`.
@@ -653,7 +653,7 @@ and the later `now`). A changeset and a create shape can also be cloned before t
 # let topic: Topic = any();
 # let db: Db = any();
 let saved = db.transaction(async |tx| {
-    let saved = topic.clone().change().title("Ruby on Rails").update_saved(tx).await?;
+    let saved = topic.clone().change().set(Topic::title, "Ruby on Rails").update_saved(tx).await?;
     tx.set_rollback_only();
     Ok::<_, Error>(saved)
 }).await?;
@@ -789,7 +789,7 @@ executor and a write through the wrapper is `Error::ReadOnly` before it reaches 
 let ro = db.preventing_writes();
 assert!(ro.is_preventing_writes());
 Subscriber::query().count(&ro).await?;                       // reads go through
-let err = Subscriber::new().nick("a").create(&ro).await;     // Err(Error::ReadOnly)
+let err = Subscriber::new().set(Subscriber::nick, "a").create(&ro).await;     // Err(Error::ReadOnly)
 # Ok(()) }
 ```
 
@@ -912,8 +912,8 @@ let n = Edge::query()
 # let to: Id<Stock> = any();
 let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
 db.transaction_with(TxOptions::new().retry(retry), async |tx| {
-    Stock::filter(Stock::id.eq(from)).change().qty(Stock::qty - 1).update_all(tx).await?;
-    Stock::filter(Stock::id.eq(to)).change().qty(Stock::qty + 1).update_all(tx).await?;
+    Stock::filter(Stock::id.eq(from)).change().set(Stock::qty, Stock::qty - 1).update_all(tx).await?;
+    Stock::filter(Stock::id.eq(to)).change().set(Stock::qty, Stock::qty + 1).update_all(tx).await?;
     Ok::<_, Error>(())
 })
 .await?;
@@ -951,9 +951,9 @@ pub struct Line {
     pub total: i64,
 }
 # async fn run(db: &Db) -> Result<()> {
-let line = Line::new().id(1).price(3).qty(4).create(db).await?;
+let line = Line::new().set(Line::id, 1).set(Line::price, 3).set(Line::qty, 4).create(db).await?;
 assert_eq!(line.total, 12);
-Line::filter(Line::id.eq(1)).change().qty(10).update_all(db).await?;
+Line::filter(Line::id.eq(1)).change().set(Line::qty, 10).update_all(db).await?;
 assert_eq!(Line::find(1, db).await?.total, 30);
 # Ok(()) }
 ```
@@ -1422,8 +1422,8 @@ Here the guard hands back the executor it wraps:
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn guide_prevent_nested(db: &Db) -> Result<()> {
 let guard = db.preventing_writes();
-let _ = Note::new().title("a").archived(false).score(1).body("a").create(&guard).await; // Err(Error::ReadOnly)
-Note::new().title("b").archived(false).score(1).body("b").create(guard.allowing_writes()).await?; // lands
+let _ = Note::new().set(Note::title, "a").set(Note::archived, false).set(Note::score, 1).set(Note::body, "a").create(&guard).await; // Err(Error::ReadOnly)
+Note::new().set(Note::title, "b").set(Note::archived, false).set(Note::score, 1).set(Note::body, "b").create(guard.allowing_writes()).await?; // lands
 # Ok(())
 # }
 ```

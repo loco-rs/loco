@@ -80,7 +80,9 @@ fn held_value_fails_when_rendered() {
 
 /// `note.body = "!first"; note.body = "!second"; note.body` — then the write fails.
 async fn guide_held_value(db: &Db) -> Result<()> {
-    let note = Note::new().body(picky("!first")).body(picky("!second"));
+    let note = Note::new()
+        .set(Note::body, picky("!first"))
+        .set(Note::body, picky("!second"));
     assert_eq!(
         note.attribute(Note::body).map(|a| a.0),
         Some("!second".to_owned())
@@ -97,8 +99,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Nothing was written, and a value the type accepts afterwards writes normally.
     assert_eq!(Note::query().count(db).await?, 0);
     let saved = Note::new()
-        .body(picky("!bad"))
-        .body(picky("good"))
+        .set(Note::body, picky("!bad"))
+        .set(Note::body, picky("good"))
         .create(db)
         .await?;
     assert_eq!(saved.body.map(|a| a.0), Some("good".to_owned()));

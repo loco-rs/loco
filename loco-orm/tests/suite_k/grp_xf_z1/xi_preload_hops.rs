@@ -45,23 +45,23 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let rust = Tag::new().name("rust").create(db).await?;
-    let sql = Tag::new().name("sql").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let rust = Tag::new().set(Tag::name, "rust").create(db).await?;
+    let sql = Tag::new().set(Tag::name, "sql").create(db).await?;
     for (title, tags) in [
         ("p1", vec![&rust, &sql]),
         ("p2", vec![]),
         ("p3", vec![&sql]),
     ] {
         let post = Post::new()
-            .author_id(ann.id)
-            .title(title)
+            .set(Post::author_id, ann.id)
+            .set(Post::title, title)
             .create(db)
             .await?;
         for t in tags {
             Tagging::new()
-                .post_id(post.id)
-                .tag_id(t.id)
+                .set(Tagging::post_id, post.id)
+                .set(Tagging::tag_id, t.id)
                 .create(db)
                 .await?;
         }

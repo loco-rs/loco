@@ -44,10 +44,13 @@ async fn ltree_round_trip_and_operators() -> Result<()> {
         .run(&db)
         .await?;
     let path = |t: &str| Ltree::parse(t).unwrap();
-    let t = Tree::new().path(path("1.2.3.4")).create(&db).await?;
+    let t = Tree::new()
+        .set(Tree::path, path("1.2.3.4"))
+        .create(&db)
+        .await?;
     assert_eq!(Tree::find(t.id, &db).await?.path, Some(path("1.2.3.4")));
-    Tree::new().path(path("1.2")).create(&db).await?;
-    Tree::new().path(path("9")).create(&db).await?;
+    Tree::new().set(Tree::path, path("1.2")).create(&db).await?;
+    Tree::new().set(Tree::path, path("9")).create(&db).await?;
     Tree::new().create(&db).await?;
     assert_eq!(
         Tree::query()

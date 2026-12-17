@@ -145,8 +145,8 @@ fn foreign_key_is_the_targets_database_column() {
 async fn guide_keyless_page(db: &Db) -> Result<()> {
     for (source, sink) in [(3, 1), (1, 2), (2, 3)] {
         Edge::new()
-            .source_id(source)
-            .sink_id(sink)
+            .set(Edge::source_id, source)
+            .set(Edge::sink_id, sink)
             .create(db)
             .await?;
     }
@@ -164,12 +164,12 @@ async fn guide_keyless_page(db: &Db) -> Result<()> {
 
 /// A through over a `belongs_to` source writes: `owner.tags << tag`.
 async fn guide_through_page(db: &Db) -> Result<()> {
-    let owner = Owner::new().name("o").create(db).await?;
-    let red = Tag::new().label("red").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "o").create(db).await?;
+    let red = Tag::new().set(Tag::label, "red").create(db).await?;
     owner.assoc(Owner::tags).push(&red, db).await?;
     let blue = owner
         .assoc(Owner::tags)
-        .create(Tag::new().label("blue"), db)
+        .create(Tag::new().set(Tag::label, "blue"), db)
         .await?;
     let mut labels: Vec<String> = Owner::query()
         .includes(Owner::tags)
@@ -188,7 +188,12 @@ async fn guide_through_page(db: &Db) -> Result<()> {
 
 /// An upsert copies the named columns or runs assignments, never both.
 async fn guide_upsert_page(db: &Db) -> Result<()> {
-    let row = |isbn: &str, name: &str, hits: i64| Book::new().isbn(isbn).name(name).hits(hits);
+    let row = |isbn: &str, name: &str, hits: i64| {
+        Book::new()
+            .set(Book::isbn, isbn)
+            .set(Book::name, name)
+            .set(Book::hits, hits)
+    };
     row("a", "first", 1).create(db).await?;
     // `update_only:`: only `name` follows the proposed row.
     Book::upsert(row("a", "second", 10))
@@ -242,8 +247,12 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
 
 /// The foreign key `shop_ref` is the column `shop_id`: the children are found by it.
 async fn guide_foreign_key_page(db: &Db) -> Result<()> {
-    let shop = Shop::new().name("s").create(db).await?;
-    Item::new().shop_ref(shop.id).name("i").create(db).await?;
+    let shop = Shop::new().set(Shop::name, "s").create(db).await?;
+    Item::new()
+        .set(Item::shop_ref, shop.id)
+        .set(Item::name, "i")
+        .create(db)
+        .await?;
     let found = Shop::query().includes(Shop::items).sole(db).await?;
     assert_eq!(found.items().len(), 1);
     assert_eq!(Shop::query().includes(Shop::items).all(db).await?.len(), 1);

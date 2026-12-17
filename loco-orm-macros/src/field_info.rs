@@ -247,6 +247,8 @@ pub(crate) struct FieldInfo {
     pub(crate) soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     pub(crate) readonly: bool,
+    /// `#[param(skip)]`: never read from request params (the `NewPost` field is `serde(skip)`).
+    pub(crate) param_skip: bool,
     /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
     /// setter, no INSERT or UPDATE column; the row still reads it.
     pub(crate) generated: bool,

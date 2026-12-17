@@ -46,11 +46,11 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     take();
     // The named savepoint: Rho is undone and still committed (unless its id was handed to Sigma).
     db.transaction::<_, _, Error>(async |tx| {
-        Item::new().name("Pi").create(tx).await?;
+        Item::new().set(Item::name, "Pi").create(tx).await?;
         let a = tx.savepoint("a").await?;
-        Item::new().name("Rho").create(&a).await?;
+        Item::new().set(Item::name, "Rho").create(&a).await?;
         a.rollback_to().await?;
-        Item::new().name("Sigma").create(&a).await?;
+        Item::new().set(Item::name, "Sigma").create(&a).await?;
         a.release().await?;
         Ok(())
     })
@@ -71,7 +71,7 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     // A requires_new block does track its writes: its commit callbacks are dropped and its rollback callbacks run.
     db.transaction::<_, _, Error>(async |tx| {
         tx.transaction::<_, _, Error>(async |sp| {
-            Item::new().name("Mu").create(sp).await?;
+            Item::new().set(Item::name, "Mu").create(sp).await?;
             sp.set_rollback_only();
             Ok(())
         })

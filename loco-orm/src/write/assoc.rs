@@ -546,7 +546,7 @@ where
 {
     let mut changes = Changes::<M, OneRow>::for_record(record.clone());
     for (column, bind) in sets {
-        changes = changes.set(column, Node::Bind(bind));
+        changes = changes.put_node(column, Node::Bind(bind));
     }
     if skip_validation {
         changes = changes.skip_validation();

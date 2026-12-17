@@ -68,12 +68,12 @@ async fn setup(up: fn(&mut Schema)) -> Db {
 async fn fixtures() -> (Db, Db) {
     let (cdb, edb) = (setup(up_courses).await, setup(up_entrants).await);
     let ruby = Course::new()
-        .name("Ruby Development")
+        .set(Course::name, "Ruby Development")
         .create(&cdb)
         .await
         .unwrap();
     let java = Course::new()
-        .name("Java Development")
+        .set(Course::name, "Java Development")
         .create(&cdb)
         .await
         .unwrap();
@@ -83,8 +83,8 @@ async fn fixtures() -> (Db, Db) {
         (&java, "Java Lover"),
     ] {
         Entrant::new()
-            .course_id(c.id)
-            .name(n)
+            .set(Entrant::course_id, c.id)
+            .set(Entrant::name, n)
             .create(&edb)
             .await
             .unwrap();
@@ -139,8 +139,16 @@ async fn multiple_db__test_transactions_across_databases() {
     let outcome = cdb
         .transaction(async |ctx| {
             edb.transaction(async |etx| {
-                c1.clone().change().name("Typo").update(ctx).await?;
-                e1.clone().change().name("Typo").update(etx).await?;
+                c1.clone()
+                    .change()
+                    .set(Course::name, "Typo")
+                    .update(ctx)
+                    .await?;
+                e1.clone()
+                    .change()
+                    .set(Entrant::name, "Typo")
+                    .update(etx)
+                    .await?;
                 Err::<(), _>(Error::RolledBack)
             })
             .await
@@ -162,7 +170,7 @@ async fn multiple_db__test_count_on_custom_connection() {
     let db = setup(up_colleges).await;
     let primary = common::sqlite().await;
     College::new()
-        .name("Ruby Academy")
+        .set(College::name, "Ruby Academy")
         .create(&db)
         .await
         .unwrap();

@@ -131,7 +131,10 @@ fn full(error: &Error) -> Vec<String> {
 
 macro_rules! booking {
     ($starts:expr, $ends:expr) => {
-        Booking::new().shop("open").starts($starts).ends($ends)
+        Booking::new()
+            .set(Booking::shop, "open")
+            .set(Booking::starts, $starts)
+            .set(Booking::ends, $ends)
     };
 }
 
@@ -141,9 +144,9 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
     assert_eq!(on(&bad, Booking::ends), vec!["must be after the start"]);
     assert_eq!(full(&bad), vec!["Ends must be after the start"]);
     let closed = Booking::new()
-        .shop("closed")
-        .starts(1)
-        .ends(2)
+        .set(Booking::shop, "closed")
+        .set(Booking::starts, 1)
+        .set(Booking::ends, 2)
         .create(db)
         .await
         .unwrap_err();
@@ -155,18 +158,25 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
 /// A generated `Uuid` key is filled before the INSERT (run with `ORM_PG_URL` for the Postgres `uuid` column) by `create`, `insert_all` and `upsert`;
 /// a key the caller gives is kept.
 async fn generated_uuid_key(db: &Db) -> Result<()> {
-    let a = Note::new().body("a").create(db).await?;
+    let a = Note::new().set(Note::body, "a").create(db).await?;
     assert_ne!(a.id, Uuid::nil());
     assert_eq!(Note::find(a.id, db).await?.body, "a");
     let given = Uuid::from_u128(7);
-    let b = Note::new().id(given).body("b").create(db).await?;
-    assert_eq!(b.id, given);
-    let many = Note::insert_all([Note::new().body("c"), Note::new().body("d")])
-        .returning(db)
+    let b = Note::new()
+        .set(Note::id, given)
+        .set(Note::body, "b")
+        .create(db)
         .await?;
+    assert_eq!(b.id, given);
+    let many = Note::insert_all([
+        Note::new().set(Note::body, "c"),
+        Note::new().set(Note::body, "d"),
+    ])
+    .returning(db)
+    .await?;
     assert_ne!(many[0].id, many[1].id);
     assert_ne!(many[0].id, Uuid::nil());
-    Note::upsert(Note::new().body("e"))
+    Note::upsert(Note::new().set(Note::body, "e"))
         .on_conflict(Note::id)
         .ignore()
         .run(db)
@@ -182,13 +192,18 @@ async fn associated_validation(db: &Db) -> Result<()> {
     assert!(ok.valid().is_ok());
     // Written around the rules, then read back: only a full check sees it.
     let bad = booking!(1, 9)
-        .note("x")
+        .set(Booking::note, "x")
         .skip_validation()
         .create(db)
         .await?;
     // Rails validates the whole record on every save (D1850): a changeset checks the stored values it leaves
     // alone too, so the short note fails an update of another column.
-    let changed = bad.clone().change().shop("s").validate().unwrap_err();
+    let changed = bad
+        .clone()
+        .change()
+        .set(Booking::shop, "s")
+        .validate()
+        .unwrap_err();
     assert_eq!(
         changed.on(Booking::note).collect::<Vec<_>>(),
         ["is too short (minimum is 2 characters)"]
@@ -200,9 +215,15 @@ async fn associated_validation(db: &Db) -> Result<()> {
     );
     // `validates_associated :items`: every item is validated, one `is invalid` on the owner.
     let items = [
-        Item::new().owner_id(Id::new(1)).label("fine"),
-        Item::new().owner_id(Id::new(1)).label(" "),
-        Item::new().owner_id(Id::new(1)).label(""),
+        Item::new()
+            .set(Item::owner_id, Id::new(1))
+            .set(Item::label, "fine"),
+        Item::new()
+            .set(Item::owner_id, Id::new(1))
+            .set(Item::label, " "),
+        Item::new()
+            .set(Item::owner_id, Id::new(1))
+            .set(Item::label, ""),
     ];
     let results: Vec<_> = items.iter().map(|i| i.validate()).collect();
     assert_eq!(
@@ -260,24 +281,28 @@ async fn associated_validation(db: &Db) -> Result<()> {
 /// `unique(conditions = f)`: the rows that count are those the condition selects.
 async fn unique_conditions(db: &Db) -> Result<()> {
     Topic::new()
-        .title("I'm a topic")
-        .approved(true)
+        .set(Topic::title, "I'm a topic")
+        .set(Topic::approved, true)
         .create(db)
         .await?;
     Topic::new()
-        .title("I'm an unapproved topic")
-        .approved(false)
+        .set(Topic::title, "I'm an unapproved topic")
+        .set(Topic::approved, false)
         .create(db)
         .await?;
-    let taken = Topic::new().title("I'm a topic").approved(true);
+    let taken = Topic::new()
+        .set(Topic::title, "I'm a topic")
+        .set(Topic::approved, true);
     assert!(taken.validate_with(db).await.is_err());
     let unapproved = Topic::new()
-        .title("I'm an unapproved topic")
-        .approved(false);
+        .set(Topic::title, "I'm an unapproved topic")
+        .set(Topic::approved, false);
     assert!(unapproved.validate_with(db).await.is_ok());
     // The condition is the rule's, not the new row's: an unapproved duplicate of an approved
     // title is still taken.
-    let dup = Topic::new().title("I'm a topic").approved(false);
+    let dup = Topic::new()
+        .set(Topic::title, "I'm a topic")
+        .set(Topic::approved, false);
     assert!(dup.validate_with(db).await.is_err());
     Ok(())
 }
@@ -291,7 +316,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     unique_conditions(db).await?;
     guide_model_validate(db).await?;
     // Field rules and the model-level validator both report, field rules first.
-    let both = booking!(3, 1).note("x").create(db).await.unwrap_err();
+    let both = booking!(3, 1)
+        .set(Booking::note, "x")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(
         full(&both),
         vec![
@@ -303,32 +332,47 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let past = booking!(-4, 1).create(db).await.unwrap_err();
     assert_eq!(on(&past, Booking::starts), vec!["is invalid"]);
     let ok = booking!(1, 9).create(db).await?;
-    let moved = ok.clone().change().starts(-4).update(db).await?;
+    let moved = ok
+        .clone()
+        .change()
+        .set(Booking::starts, -4)
+        .update(db)
+        .await?;
     assert_eq!(moved.starts, -4);
     // Update: the validator sees the stored row with the changeset applied, so changing
     // only `ends` is checked against the stored `starts`; unrelated updates run it too.
     let err = moved
         .clone()
         .change()
-        .ends(-10)
+        .set(Booking::ends, -10)
         .update(db)
         .await
         .unwrap_err();
     assert_eq!(on(&err, Booking::ends), vec!["must be after the start"]);
     assert_eq!(Booking::find(moved.id, db).await?.ends, 9);
-    assert!(moved.clone().change().note("ok").validate().is_ok());
-    assert!(moved.clone().change().ends(-9).validate().is_err());
     assert!(moved
         .clone()
         .change()
-        .ends(-9)
+        .set(Booking::note, "ok")
+        .validate()
+        .is_ok());
+    assert!(moved
+        .clone()
+        .change()
+        .set(Booking::ends, -9)
+        .validate()
+        .is_err());
+    assert!(moved
+        .clone()
+        .change()
+        .set(Booking::ends, -9)
         .validate_with(db)
         .await
         .is_err());
     // `skip_validation` skips the model-level validator too.
     let skipped = moved
         .change()
-        .ends(-10)
+        .set(Booking::ends, -10)
         .skip_validation()
         .update(db)
         .await?;
@@ -560,8 +604,12 @@ async fn declarative_children() -> Result<()> {
     )
     .run(&db)
     .await?;
-    let team = Team::new().name("red").create(&db).await?;
-    let member = |nick: &str| Member::new().team_id(team.id).nick(nick);
+    let team = Team::new().set(Team::name, "red").create(&db).await?;
+    let member = |nick: &str| {
+        Member::new()
+            .set(Member::team_id, team.id)
+            .set(Member::nick, nick)
+    };
     let kinds = |result: Result<(), ValidationErrors>| -> Vec<(String, ErrorKind)> {
         result
             .err()
@@ -596,7 +644,7 @@ async fn declarative_children() -> Result<()> {
         .valid_with(Team::guests.holding(&[member(" ")]))
         .is_ok());
     // A graph checks `size(..)` over what is attached, with the rest of its validation.
-    let graph = Graph::create(Team::new().name("blue"))
+    let graph = Graph::create(Team::new().set(Team::name, "blue"))
         .has_many(Team::members, member("a"))
         .has_many(Team::members, member("b"))
         .has_many(Team::members, member("c"));
@@ -612,13 +660,13 @@ async fn declarative_children() -> Result<()> {
     // A record marked for destruction does not count: two new plus one marked is two (within
     // `1..=2`), and the only child being marked leaves none (`min = 1`).
     let stored = member("zed").create(&db).await?;
-    let marked = Graph::create(Team::new().name("green"))
+    let marked = Graph::create(Team::new().set(Team::name, "green"))
         .has_many(Team::members, member("a"))
         .has_many(Team::members, member("b"))
         .has_many(Team::members, Destroy(stored.clone()));
     assert!(marked.validate().is_ok());
     let all_marked =
-        Graph::create(Team::new().name("grey")).has_many(Team::members, Destroy(stored));
+        Graph::create(Team::new().set(Team::name, "grey")).has_many(Team::members, Destroy(stored));
     assert_eq!(
         all_marked
             .validate()

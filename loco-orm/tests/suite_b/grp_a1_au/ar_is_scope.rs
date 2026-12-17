@@ -24,14 +24,18 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     Person::new()
-        .name("Ann")
-        .title(Some("Dr.".to_owned()))
+        .set(Person::name, "Ann")
+        .set(Person::title, Some("Dr.".to_owned()))
         .create(db)
         .await?;
-    Person::new().name("Bob").title(None).create(db).await?;
     Person::new()
-        .name("Cy")
-        .title(Some("Mr.".to_owned()))
+        .set(Person::name, "Bob")
+        .set(Person::title, None)
+        .create(db)
+        .await?;
+    Person::new()
+        .set(Person::name, "Cy")
+        .set(Person::title, Some("Mr.".to_owned()))
         .create(db)
         .await?;
 

@@ -70,8 +70,8 @@ async fn try_setup(db: &Db, more: Option<fn(&mut Schema)>) -> Result<()> {
     }
     Migrator::new(db, migrations).up().await?;
     VirtualColumn::new()
-        .name(Some("Rails".to_owned()))
-        .column1(Some(10))
+        .set(VirtualColumn::name, Some("Rails".to_owned()))
+        .set(VirtualColumn::column1, Some(10))
         .create(db)
         .await?;
     Ok(())
@@ -129,8 +129,8 @@ async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts(ta
     for db in dbs(&format!("qrv_full_{tag}")).await {
         setup(&db).await;
         VirtualColumn::new()
-            .name(Some("Rails".to_owned()))
-            .column1(Some(1))
+            .set(VirtualColumn::name, Some("Rails".to_owned()))
+            .set(VirtualColumn::column1, Some(1))
             .create(&db)
             .await
             .unwrap();
@@ -343,7 +343,7 @@ async fn adapters__virtual_column_test__test_virtual_column_does_not_deduplicate
         assert!(generated.generated.is_some());
         assert_ne!(regular.generated, generated.generated);
         let rec = RegularColumn::new()
-            .name(Some("hello".to_owned()))
+            .set(RegularColumn::name, Some("hello".to_owned()))
             .create(&db)
             .await
             .unwrap();

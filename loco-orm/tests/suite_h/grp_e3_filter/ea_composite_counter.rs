@@ -34,22 +34,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await?;
     let a = CcLine::new()
-        .shop_id(1)
-        .order_id(1)
-        .name("a")
+        .set(CcLine::shop_id, 1)
+        .set(CcLine::order_id, 1)
+        .set(CcLine::name, "a")
         .create(db)
         .await?;
     let _b = CcLine::new()
-        .shop_id(1)
-        .order_id(1)
-        .name("b")
+        .set(CcLine::shop_id, 1)
+        .set(CcLine::order_id, 1)
+        .set(CcLine::name, "b")
         .create(db)
         .await?;
     // The shop is part of the link: (2, 1) is another order.
     let _c = CcLine::new()
-        .shop_id(2)
-        .order_id(1)
-        .name("c")
+        .set(CcLine::shop_id, 2)
+        .set(CcLine::order_id, 1)
+        .set(CcLine::name, "c")
         .create(db)
         .await?;
     assert_eq!(
@@ -61,7 +61,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         (2, 0, 1)
     );
     // Re-parenting moves one off the old order and onto the new.
-    let a = a.change().order_id(2).update(db).await?;
+    let a = a.change().set(CcLine::order_id, 2).update(db).await?;
     assert_eq!(
         (
             count(db, 1, 1).await,

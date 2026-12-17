@@ -74,10 +74,10 @@ async fn setup(db: &Db) {
         (3, "Domain Driven Design", "hardcover", 1),
     ] {
         Book::new()
-            .id(Id::new(id))
-            .name(name)
-            .format(format)
-            .status(status)
+            .set(Book::id, Id::new(id))
+            .set(Book::name, name)
+            .set(Book::format, format)
+            .set(Book::status, status)
             .create(db)
             .await
             .unwrap();
@@ -131,16 +131,16 @@ async fn a_keyless_table_is_written_in_bulk() {
     for db in common::dbs("r2_views_keyless").await {
         setup(&db).await;
         let first = Event::new()
-            .name("signup")
-            .hits(1)
+            .set(Event::name, "signup")
+            .set(Event::hits, 1)
             .create(&db)
             .await
             .unwrap();
         assert_eq!(first.name, "signup");
         let tx = db.begin().await.unwrap();
         Event::insert_all([
-            Event::new().name("login").hits(1),
-            Event::new().name("login").hits(2),
+            Event::new().set(Event::name, "login").set(Event::hits, 1),
+            Event::new().set(Event::name, "login").set(Event::hits, 2),
         ])
         .run(&tx)
         .await
@@ -148,7 +148,7 @@ async fn a_keyless_table_is_written_in_bulk() {
         tx.commit().await.unwrap();
         let changed = Event::filter(Event::name.eq("login"))
             .change()
-            .hits(5)
+            .set(Event::hits, 5)
             .update_all(&db)
             .await
             .unwrap();

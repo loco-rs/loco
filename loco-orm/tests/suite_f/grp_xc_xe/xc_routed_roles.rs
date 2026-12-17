@@ -37,7 +37,7 @@ async fn run(url: &str, ddl: &[&str]) {
     let out: Result<i64> = reading
         .transaction(async |tx| {
             let n = Thing::query().count(tx).await?;
-            Thing::new().name("x").create(tx).await?;
+            Thing::new().set(Thing::name, "x").create(tx).await?;
             Ok(n)
         })
         .await;
@@ -46,7 +46,7 @@ async fn run(url: &str, ddl: &[&str]) {
     // A transaction on the writing role writes and commits; the reading role sees it.
     writing
         .transaction(async |tx| {
-            Thing::new().name("kept").create(tx).await?;
+            Thing::new().set(Thing::name, "kept").create(tx).await?;
             Ok::<_, Error>(())
         })
         .await
@@ -55,7 +55,13 @@ async fn run(url: &str, ddl: &[&str]) {
     // A writing role under `preventing_writes` refuses in its transaction too, and rolls back.
     let prevented = route(&Scope::new().role(Role::Writing).preventing_writes(true));
     let out: Result<()> = prevented
-        .transaction(async |tx| Thing::new().name("no").create(tx).await.map(|_| ()))
+        .transaction(async |tx| {
+            Thing::new()
+                .set(Thing::name, "no")
+                .create(tx)
+                .await
+                .map(|_| ())
+        })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     assert_eq!(Thing::query().count(&db).await.unwrap(), 1);

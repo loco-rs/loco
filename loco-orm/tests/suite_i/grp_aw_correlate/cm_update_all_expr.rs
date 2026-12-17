@@ -31,13 +31,21 @@ const POSTGRES_DDL: &str = "CREATE TABLE cm_counters (id bigserial PRIMARY KEY, 
 
 async fn checks(db: &Db, ddl: &str) -> Result<()> {
     raw::execute(ddl).run(db).await?;
-    let a = Counter::new().name("a").hits(1).create(db).await?;
-    Counter::new().name("b").hits(10).create(db).await?;
+    let a = Counter::new()
+        .set(Counter::name, "a")
+        .set(Counter::hits, 1)
+        .create(db)
+        .await?;
+    Counter::new()
+        .set(Counter::name, "b")
+        .set(Counter::hits, 10)
+        .create(db)
+        .await?;
 
     // `hits = hits + 1` on one row: the version moves up by one.
     let n = Counter::filter(Counter::name.eq("a"))
         .change()
-        .hits(Counter::hits + 1)
+        .set(Counter::hits, Counter::hits + 1)
         .update_all(db)
         .await?;
     assert_eq!(n, 1);
@@ -45,13 +53,13 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     assert_eq!((row.hits, row.revision), (2, 1));
 
     // A copy loaded before the bulk write is stale.
-    let stale = a.change().name("z").update(db).await;
+    let stale = a.change().set(Counter::name, "z").update(db).await;
     assert!(matches!(stale, Err(Error::Stale { .. })), "{stale:?}");
 
     // The lock column named in the SET: the bulk write leaves the version alone.
     let n = Counter::filter(Counter::name.eq("b"))
         .change()
-        .hits(Counter::hits + 5)
+        .set(Counter::hits, Counter::hits + 5)
         .keep_version()
         .update_all(db)
         .await?;

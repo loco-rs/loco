@@ -42,10 +42,10 @@ async fn postgres_round_trip() {
     }
     let zoned = vec![Utc.with_ymd_and_hms(2024, 5, 6, 7, 8, 9).unwrap()];
     let row = Elems::new()
-        .at(vec![naive(1), naive(2)])
-        .zoned(zoned.clone())
-        .prices(vec![dec("1.50"), dec("-0.25")])
-        .maybe(Some(vec![dec("3")]))
+        .set(Elems::at, vec![naive(1), naive(2)])
+        .set(Elems::zoned, zoned.clone())
+        .set(Elems::prices, vec![dec("1.50"), dec("-0.25")])
+        .set(Elems::maybe, Some(vec![dec("3")]))
         .create(&db)
         .await
         .unwrap();
@@ -70,10 +70,10 @@ async fn sqlite_has_no_arrays() {
     .await
     .unwrap();
     let made = Elems::new()
-        .at(vec![naive(1)])
-        .zoned(vec![])
-        .prices(vec![dec("1")])
-        .maybe(None)
+        .set(Elems::at, vec![naive(1)])
+        .set(Elems::zoned, vec![])
+        .set(Elems::prices, vec![dec("1")])
+        .set(Elems::maybe, None)
         .create(&db)
         .await;
     assert!(
@@ -105,9 +105,9 @@ async fn postgres_nullable_elements() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let row = Holes::new()
-        .ints(vec![Some(1), None, Some(3)])
-        .words(vec![None, Some("a".into())])
-        .prices(vec![Some(dec("2.5")), None])
+        .set(Holes::ints, vec![Some(1), None, Some(3)])
+        .set(Holes::words, vec![None, Some("a".into())])
+        .set(Holes::prices, vec![Some(dec("2.5")), None])
         .create(&db)
         .await
         .unwrap();

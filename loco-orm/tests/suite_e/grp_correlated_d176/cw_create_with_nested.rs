@@ -56,7 +56,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for expected in [2, 2] {
         let (_, _) = Crew::query()
             .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Bo")])
-            .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+            .find_or_create_by(
+                Crew::name.eq("Blue"),
+                Crew::new().set(Crew::name, "Blue"),
+                db,
+            )
             .await?;
         assert_eq!(Sailor::query().count(db).await?, expected);
     }

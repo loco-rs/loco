@@ -146,14 +146,17 @@ macro_rules! items {
     ($n:expr) => {
         (0..$n).map(|i: usize| {
             Item::new()
-                .name(match i % 4 {
-                    0 => format!("plain {i}"),
-                    1 => format!("tab\there\nnew\\line \"q\" {i}"),
-                    2 => format!("ünï {i} \u{1f980}"),
-                    _ => format!("null? \\N {i}"),
-                })
-                .qty(i32::try_from(i).unwrap() - 5)
-                .note((i % 3 == 0).then(|| format!("note {i}")))
+                .set(
+                    Item::name,
+                    match i % 4 {
+                        0 => format!("plain {i}"),
+                        1 => format!("tab\there\nnew\\line \"q\" {i}"),
+                        2 => format!("ünï {i} \u{1f980}"),
+                        _ => format!("null? \\N {i}"),
+                    },
+                )
+                .set(Item::qty, i32::try_from(i).unwrap() - 5)
+                .set(Item::note, (i % 3 == 0).then(|| format!("note {i}")))
         })
     };
 }
@@ -211,7 +214,10 @@ async fn copy_stores_what_insert_stores() {
     // The same errors. A duplicate of a unique column, a failed CHECK, a failed parse.
     for (db, label) in [(&copying, "copy"), (&inserting, "insert")] {
         let dup = items!(1200).chain(std::iter::once(
-            Item::new().name("plain 0").qty(1).note(None::<String>),
+            Item::new()
+                .set(Item::name, "plain 0")
+                .set(Item::qty, 1)
+                .set(Item::note, None::<String>),
         ));
         let err = db
             .transaction(async |tx| Item::insert_all(dup).run(tx).await)
@@ -221,9 +227,9 @@ async fn copy_stores_what_insert_stores() {
 
         let rows = (0..1100).map(|i| {
             Item::new()
-                .name(format!("check {i}"))
-                .qty(if i == 700 { 100_000 } else { 1 })
-                .note(None::<String>)
+                .set(Item::name, format!("check {i}"))
+                .set(Item::qty, if i == 700 { 100_000 } else { 1 })
+                .set(Item::note, None::<String>)
         });
         let err = db
             .transaction(async |tx| Item::insert_all(rows).run(tx).await)
@@ -559,7 +565,11 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
         .run(db)
         .await
         .unwrap();
-        let rows = (0..1200).map(|i| Mix::new().n(f64::from(i) / 3.0).k(f64::from(i) + 0.5));
+        let rows = (0..1200).map(|i| {
+            Mix::new()
+                .set(Mix::n, f64::from(i) / 3.0)
+                .set(Mix::k, f64::from(i) + 0.5)
+        });
         let n = db
             .transaction(async |tx| Mix::insert_all(rows).run(tx).await)
             .await

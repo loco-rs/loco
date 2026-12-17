@@ -74,10 +74,16 @@ async fn money_rows() -> Result<()> {
     );
 
     // test_create_and_update_money
-    let row = Wallet::new().wealth(m("987.65")).create(&db).await?;
+    let row = Wallet::new()
+        .set(Wallet::wealth, m("987.65"))
+        .create(&db)
+        .await?;
     assert_eq!(Wallet::find(row.id, &db).await?.wealth, Some(m("987.65")));
     let id = row.id;
-    row.change().wealth(m("123.45")).update(&db).await?;
+    row.change()
+        .set(Wallet::wealth, m("123.45"))
+        .update(&db)
+        .await?;
     assert_eq!(Wallet::find(id, &db).await?.wealth, Some(m("123.45")));
 
     // test_update_all_with_money_{string,big_decimal,numeric}: one typed form, a money value.
@@ -85,7 +91,7 @@ async fn money_rows() -> Result<()> {
         let n = Wallet::query()
             .filter(Wallet::wealth.is_not_null())
             .change()
-            .wealth(m(v))
+            .set(Wallet::wealth, m(v))
             .update_all(&db)
             .await?;
         assert!(n >= 1);

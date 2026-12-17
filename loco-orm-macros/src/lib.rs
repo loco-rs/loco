@@ -460,3 +460,22 @@ mod tests {
         }
     }
 }
+
+// CODEMOD-TEMP
+pub(crate) fn codemod_dump(
+    model: &str,
+    method: &dyn std::fmt::Display,
+    kind: &str,
+    target: &dyn std::fmt::Display,
+) {
+    if let Ok(path) = std::env::var("ORM_CODEMOD_DUMP") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(f, "{model} {method} {kind} {target}");
+        }
+    }
+}

@@ -127,7 +127,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let hook = Captain::new().name("Hook").create(db).await?;
+    let hook = Captain::new().set(Captain::name, "Hook").create(db).await?;
 
     // New records from a JSON list, a Rails-style hash keyed by position (kept in the order written).
     seen.take();
@@ -181,11 +181,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Bird::find(polly.id, db).await?.color, "red");
 
     // An id this owner does not have: a typed error naming it, nothing written.
-    let other = Captain::new().name("Smee").create(db).await?;
+    let other = Captain::new().set(Captain::name, "Smee").create(db).await?;
     let stranger = Bird::new()
-        .name("Tweety")
-        .color("y")
-        .captain_id(other.id)
+        .set(Bird::name, "Tweety")
+        .set(Bird::color, "y")
+        .set(Bird::captain_id, other.id)
         .create(db)
         .await?;
     let missing = Graph::of(&hook)
@@ -334,7 +334,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(Captain::find(other.id, db).await.is_err());
 
     // A ship created with its captain through nested attributes on a new record.
-    let created = Graph::create(Ship::new().name("Queen Anne"))
+    let created = Graph::create(Ship::new().set(Ship::name, "Queen Anne"))
         .nested(Ship::captain, CaptainParams::new().name("Teach"))
         .save(db)
         .await?;
@@ -344,10 +344,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Nothing is written when a nested entry is invalid, even inside the caller's own
     // transaction (where `save` opens none): the owner's change is not kept.
-    let captain = Captain::new().name("Flint").create(db).await?;
+    let captain = Captain::new()
+        .set(Captain::name, "Flint")
+        .create(db)
+        .await?;
     let outcome = db
         .transaction(async |tx| {
-            let attempt = Graph::update(captain.clone().change().name("Billy Bones"))
+            let attempt = Graph::update(captain.clone().change().set(Captain::name, "Billy Bones"))
                 .nested(Captain::birds, BirdParams::new().name(""))
                 .save(tx)
                 .await;
@@ -363,7 +366,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `validate()` reports the owner and the new nested records together; an update by id
     // is read at `save`.
-    let errors = Graph::create(Captain::new().name(""))
+    let errors = Graph::create(Captain::new().set(Captain::name, ""))
         .nested(
             Captain::birds,
             vec![BirdParams::new().name("ok"), BirdParams::new().name("")],

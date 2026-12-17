@@ -186,11 +186,24 @@ async fn qualified_model_basics() {
     .run(&db)
     .await
     .unwrap();
-    let a = Thing::new().name("thing1").create(&db).await.unwrap();
-    Thing::new().name("thing2").create(&db).await.unwrap();
+    let a = Thing::new()
+        .set(Thing::name, "thing1")
+        .create(&db)
+        .await
+        .unwrap();
+    Thing::new()
+        .set(Thing::name, "thing2")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(Thing::count(&db).await.unwrap(), 2);
     assert_eq!(Thing::find(a.id, &db).await.unwrap().name, "thing1");
-    let a = a.change().name("renamed").update(&db).await.unwrap();
+    let a = a
+        .change()
+        .set(Thing::name, "renamed")
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(a.reload(&db).await.unwrap().name, "renamed");
     a.destroy(&db).await.unwrap();
     assert_eq!(Thing::count(&db).await.unwrap(), 1);

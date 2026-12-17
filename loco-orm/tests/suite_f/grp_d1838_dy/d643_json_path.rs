@@ -54,7 +54,11 @@ async fn seed_rows(db: &Db) -> Result<()> {
         ("null", json!({"tenant_id": null})),
         ("nested", json!({"a": {"b": {"c": 42}}})),
     ] {
-        Job::new().label(label).args(Json(args)).create(db).await?;
+        Job::new()
+            .set(Job::label, label)
+            .set(Job::args, Json(args))
+            .create(db)
+            .await?;
     }
     Ok(())
 }

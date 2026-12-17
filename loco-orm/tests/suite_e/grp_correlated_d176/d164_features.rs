@@ -108,8 +108,8 @@ fn plain(statements: Vec<String>) -> Vec<String> {
 
 /// `crew.tags.build(name: "salty"); crew.save`: the crew, the tag, then the join row.
 async fn guide_example(db: &Db) -> Result<Crew> {
-    Graph::create(Crew::new().name("Hook"))
-        .habtm(Crew::tags, Tag::new().name("salty"))
+    Graph::create(Crew::new().set(Crew::name, "Hook"))
+        .habtm(Crew::tags, Tag::new().set(Tag::name, "salty"))
         .save(db)
         .await
 }
@@ -146,11 +146,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A stored record that changed is saved by an `autosave` habtm and only linked by a plain one.
     let salty = Tag::query().first(db).await?.expect("a tag");
-    let smee = Crew::new().name("Smee").create(db).await?;
+    let smee = Crew::new().set(Crew::name, "Smee").create(db).await?;
     Graph::of(&smee)
         .habtm(
             Crew::tags,
-            Graph::update(salty.clone().change().name("briny")),
+            Graph::update(salty.clone().change().set(Tag::name, "briny")),
         )
         .save(db)
         .await?;
@@ -158,11 +158,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Tag::find(salty.id, db).await?.name.as_deref(),
         Some("briny")
     );
-    let other = Crew::new().name("Starkey").create(db).await?;
+    let other = Crew::new().set(Crew::name, "Starkey").create(db).await?;
     Graph::of(&other)
         .habtm(
             Crew::plain_tags,
-            Graph::update(salty.clone().change().name("sandy")),
+            Graph::update(salty.clone().change().set(Tag::name, "sandy")),
         )
         .save(db)
         .await?;
@@ -188,19 +188,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // An invalid record fails the graph (a collection validates), and nothing is written.
     let crews = Crew::query().count(db).await?;
-    let bad = Graph::create(Crew::new().name("Ghost")).habtm(Crew::tags, Tag::new());
+    let bad = Graph::create(Crew::new().set(Crew::name, "Ghost")).habtm(Crew::tags, Tag::new());
     assert!(bad.validate().is_err());
     assert!(bad.save(db).await.is_err());
     assert_eq!(Crew::query().count(db).await?, crews);
 
     // A stored record attached to a new owner is linked and saved, with `has_many` too.
-    let sailor = Sailor::new().name("Mullins").create(db).await?;
-    let fresh = Graph::create(Crew::new().name("Neverland"))
+    let sailor = Sailor::new()
+        .set(Sailor::name, "Mullins")
+        .create(db)
+        .await?;
+    let fresh = Graph::create(Crew::new().set(Crew::name, "Neverland"))
         .has_many(
             Crew::sailors,
-            Graph::update(sailor.clone().change().name("Mullins II")),
+            Graph::update(sailor.clone().change().set(Sailor::name, "Mullins II")),
         )
-        .has_many(Crew::sailors, Sailor::new().name("Cecco"))
+        .has_many(Crew::sailors, Sailor::new().set(Sailor::name, "Cecco"))
         .save(db)
         .await?;
     assert_eq!(fresh.related(Crew::sailors).count(db).await?, 2);
@@ -209,11 +212,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some("Mullins II")
     );
     // Under a stored owner the stored child is left alone: no `autosave`, no write.
-    let owner = Crew::new().name("Pan").create(db).await?;
+    let owner = Crew::new().set(Crew::name, "Pan").create(db).await?;
     Graph::of(&owner)
         .has_many(
             Crew::sailors,
-            Graph::update(sailor.clone().change().name("Renamed")),
+            Graph::update(sailor.clone().change().set(Sailor::name, "Renamed")),
         )
         .save(db)
         .await?;
@@ -237,8 +240,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // An invalid new `belongs_to` parent without `autosave` is left unsaved; the child saves.
     let crews = Crew::query().count(db).await?;
-    let sailor = Graph::create(Sailor::new().name("Nibs"))
-        .belongs_to(Sailor::crew, Crew::new().name("Lost"))
+    let sailor = Graph::create(Sailor::new().set(Sailor::name, "Nibs"))
+        .belongs_to(Sailor::crew, Crew::new().set(Crew::name, "Lost"))
         .save(db)
         .await?;
     assert_eq!(Crew::query().count(db).await?, crews + 1);

@@ -63,7 +63,7 @@ async fn run(db: &Db) -> Result<()> {
         "{text}"
     );
 
-    Item::new().qty(2).create(db).await?;
+    Item::new().set(Item::qty, 2).create(db).await?;
     if pg {
         // created empty-handed: the view holds the rows of the last refresh
         assert_eq!(Total::query().count(db).await?, 0);

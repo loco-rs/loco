@@ -82,15 +82,19 @@ async fn seed(db: &Db) -> Result<()> {
     ];
     for (label, rank, a, b, grp) in rows {
         let item = Item::new()
-            .label(label)
-            .rank(rank)
-            .a(a)
-            .b(b)
-            .grp(grp)
+            .set(Item::label, label)
+            .set(Item::rank, rank)
+            .set(Item::a, a)
+            .set(Item::b, b)
+            .set(Item::grp, grp)
             .create(db)
             .await?;
         for name in ["x", "y"] {
-            Part::new().item_id(item.id).name(name).create(db).await?;
+            Part::new()
+                .set(Part::item_id, item.id)
+                .set(Part::name, name)
+                .create(db)
+                .await?;
         }
     }
     Ok(())
@@ -173,7 +177,12 @@ async fn labelled(label: &str, db: &impl Executor) -> Result<i64> {
 }
 
 async fn add<E: Primary>(label: &str, db: &E) -> Result<Item> {
-    Item::new().label(label).a(0).grp(9).create(db).await
+    Item::new()
+        .set(Item::label, label)
+        .set(Item::a, 0)
+        .set(Item::grp, 9)
+        .create(db)
+        .await
 }
 
 /// Layering M1: a savepoint `rollback` that is dropped before it ran, or part way,
@@ -319,7 +328,7 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
     let updated = Part::query()
         .filter(nothing)
         .change()
-        .name("z")
+        .set(Part::name, "z")
         .update_all(db)
         .await;
     assert!(matches!(
@@ -338,7 +347,7 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
     let written = Part::query()
         .all_rows()
         .change()
-        .name("z")
+        .set(Part::name, "z")
         .update_all(db)
         .await?;
     assert_eq!(i64::try_from(written).unwrap(), before);
@@ -436,12 +445,12 @@ async fn required_names_the_model(db: &Db) -> Result<()> {
 }
 
 /// Guide alignment: a changeset and a sort term have names an application can write.
-fn relabel(changes: ItemChanges<OneRow>, label: &str) -> ItemChanges<OneRow> {
-    changes.label(label)
+fn relabel(changes: ItemChangeset<OneRow>, label: &str) -> ItemChangeset<OneRow> {
+    changes.set(Item::label, label)
 }
 
-fn regroup(changes: ItemChanges<ManyRows>) -> ItemChanges<ManyRows> {
-    changes.grp(8)
+fn regroup(changes: ItemChangeset<ManyRows>) -> ItemChangeset<ManyRows> {
+    changes.set(Item::grp, 8)
 }
 
 async fn changesets_have_a_name(db: &Db) -> Result<()> {

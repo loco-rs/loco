@@ -56,20 +56,20 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
     .await
     .unwrap();
     Default::new()
-        .char1("a")
-        .char2("ab")
-        .char3("abc")
-        .multiline_default("x\ny")
+        .set(Default::char1, "a")
+        .set(Default::char2, "ab")
+        .set(Default::char3, "abc")
+        .set(Default::multiline_default, "x\ny")
         .create(&db)
         .await
         .unwrap();
     for (label, dup) in [
-        ("char1", Default::new().char1("A")),
-        ("char2", Default::new().char2("AB")),
-        ("char3", Default::new().char3("ABC")),
+        ("char1", Default::new().set(Default::char1, "A")),
+        ("char2", Default::new().set(Default::char2, "AB")),
+        ("char3", Default::new().set(Default::char3, "ABC")),
         (
             "multiline_default",
-            Default::new().multiline_default("X\nY"),
+            Default::new().set(Default::multiline_default, "X\nY"),
         ),
     ] {
         assert!(
@@ -77,5 +77,9 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
             "{label} accepted a case-only duplicate"
         );
     }
-    Default::new().char1("b").create(&db).await.unwrap();
+    Default::new()
+        .set(Default::char1, "b")
+        .create(&db)
+        .await
+        .unwrap();
 }

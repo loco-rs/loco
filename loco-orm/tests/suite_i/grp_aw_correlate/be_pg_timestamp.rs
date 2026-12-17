@@ -47,12 +47,15 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
         ("neg", Infinitable::NegInfinity),
     ] {
         let d = Dev::new()
-            .name(name)
-            .tz_at(v)
-            .naive_at(match v {
-                Infinitable::Infinity => Infinitable::Infinity,
-                _ => Infinitable::NegInfinity,
-            })
+            .set(Dev::name, name)
+            .set(Dev::tz_at, v)
+            .set(
+                Dev::naive_at,
+                match v {
+                    Infinitable::Infinity => Infinitable::Infinity,
+                    _ => Infinitable::NegInfinity,
+                },
+            )
             .create(&db)
             .await?;
         let d = Dev::find(d.id, &db).await?;
@@ -78,8 +81,8 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
         ("yahagi", utc(0, 4, 7)),
     ] {
         let d = Dev::new()
-            .name(name)
-            .tz_at(Infinitable::Finite(at))
+            .set(Dev::name, name)
+            .set(Dev::tz_at, Infinitable::Finite(at))
             .create(&db)
             .await?;
         assert_eq!(

@@ -975,7 +975,7 @@ impl<O, S> Correlated<O, S> {
 
     /// This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
     /// child WHERE <filter reading O>)`, usable in a `SET` or a condition of a query over `O`
-    /// (`Visit::query().change().ended_at(Event::filter(..).correlate::<Visit>()
+    /// (`Visit::query().change().set(Visit::ended_at, Event::filter(..).correlate::<Visit>()
     /// .filter(Event::visit_id.eq(Visit::id)).scalar(max(Event::occurred_at)))`). NULL when
     /// no row matches; a select returning more than one row is an error on PostgreSQL.
     #[must_use]

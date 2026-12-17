@@ -65,8 +65,8 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         .unwrap();
         for (code, hits) in [("a", 1), ("b", 2), ("c", 3)] {
             Count::new()
-                .code(code)
-                .hits(hits)
+                .set(Count::code, code)
+                .set(Count::hits, hits)
                 .create(&db)
                 .await
                 .unwrap();
@@ -80,7 +80,7 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         assert_eq!(data(&seen).len(), 1, "one SELECT for the IN list");
 
         // The first upsert on a conflict target reads the schema once; the data statement is one.
-        Count::upsert(Count::new().code("a").hits(10))
+        Count::upsert(Count::new().set(Count::code, "a").set(Count::hits, 10))
             .on_conflict(Count::code)
             .update_all_columns()
             .run(&db)
@@ -93,7 +93,7 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
             "the first upsert is one data statement: {first:?}"
         );
         let before = seen.lock().unwrap().len();
-        Count::upsert(Count::new().code("b").hits(20))
+        Count::upsert(Count::new().set(Count::code, "b").set(Count::hits, 20))
             .on_conflict(Count::code)
             .update_all_columns()
             .run(&db)

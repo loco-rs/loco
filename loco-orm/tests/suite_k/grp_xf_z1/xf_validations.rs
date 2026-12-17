@@ -93,13 +93,13 @@ async fn errors_of(r: Result<Thing>) -> Option<ValidationErrors> {
 macro_rules! thing {
     ($code:expr, $age:expr, $exact:expr, $odd:expr, $even:expr, $ratio:expr, $tag:expr) => {
         Thing::new()
-            .code($code)
-            .age($age)
-            .exact($exact)
-            .odd_one($odd)
-            .even_one($even)
-            .ratio($ratio)
-            .tag($tag)
+            .set(Thing::code, $code)
+            .set(Thing::age, $age)
+            .set(Thing::exact, $exact)
+            .set(Thing::odd_one, $odd)
+            .set(Thing::even_one, $even)
+            .set(Thing::ratio, $ratio)
+            .set(Thing::tag, $tag)
     };
 }
 
@@ -186,9 +186,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // A required belongs_to with the implicit foreign key `owner_id`: a NULL or missing parent is `must exist`
     // and Rails' error type is `blank` (belongs_to.rb: `validates_presence_of .., message: :required`).
-    let owner = Owner::new().name("o").create(db).await?;
+    let owner = Owner::new().set(Owner::name, "o").create(db).await?;
     for key in [None, Some(Id::<Owner>::new(999))] {
-        match Pet::new().owner_id(key).name("p").create(db).await {
+        match Pet::new()
+            .set(Pet::owner_id, key)
+            .set(Pet::name, "p")
+            .create(db)
+            .await
+        {
             Err(Error::Validation(e)) => {
                 assert_eq!(kinds(&e), [("owner".to_owned(), "blank".to_owned())]);
                 assert_eq!(e.full_messages(), ["Owner must exist"]);
@@ -197,21 +202,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         }
     }
     Pet::new()
-        .owner_id(Some(owner.id))
-        .name("p")
+        .set(Pet::owner_id, Some(owner.id))
+        .set(Pet::name, "p")
         .create(db)
         .await?;
     // `validates :players, presence: true`: a new team on its own is `blank`; with a player attached it is saved.
-    match Team::new().name("empty").create(db).await {
+    match Team::new().set(Team::name, "empty").create(db).await {
         Err(Error::Validation(e)) => {
             assert_eq!(kinds(&e), [("players".to_owned(), "blank".to_owned())]);
             assert_eq!(e.full_messages(), ["Players can't be blank"]);
         }
         other => panic!("expected a validation error, got {other:?}"),
     }
-    assert!(Graph::create(Team::new().name("empty")).validate().is_err());
-    let team = Graph::create(Team::new().name("full"))
-        .has_many(Team::players, Player::new().name("zed"))
+    assert!(Graph::create(Team::new().set(Team::name, "empty"))
+        .validate()
+        .is_err());
+    let team = Graph::create(Team::new().set(Team::name, "full"))
+        .has_many(Team::players, Player::new().set(Player::name, "zed"))
         .save(db)
         .await?;
     assert_eq!(

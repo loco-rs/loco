@@ -100,9 +100,18 @@ async fn adapters__postgresql__network__test_network_types() {
         return;
     };
     PostgresqlNetworkAddress::new()
-        .cidr_address(Some(cidr("192.168.0.0/24")))
-        .inet_address(Some(inet("172.16.1.254/32")))
-        .mac_address(Some(mac("01:23:45:67:89:0a")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.0.0/24")),
+        )
+        .set(
+            PostgresqlNetworkAddress::inet_address,
+            Some(inet("172.16.1.254/32")),
+        )
+        .set(
+            PostgresqlNetworkAddress::mac_address,
+            Some(mac("01:23:45:67:89:0a")),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -116,9 +125,18 @@ async fn adapters__postgresql__network__test_network_types() {
     assert_eq!(a.mac_address.unwrap().to_string(), "01:23:45:67:89:0a");
 
     a.change()
-        .cidr_address(Some(cidr("10.1.2.3/32")))
-        .inet_address(Some(inet("10.0.0.0/8")))
-        .mac_address(Some(mac("bc:de:f0:12:34:56")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("10.1.2.3/32")),
+        )
+        .set(
+            PostgresqlNetworkAddress::inet_address,
+            Some(inet("10.0.0.0/8")),
+        )
+        .set(
+            PostgresqlNetworkAddress::mac_address,
+            Some(mac("bc:de:f0:12:34:56")),
+        )
         .update(&db)
         .await
         .unwrap();
@@ -162,24 +180,36 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         return;
     };
     let m = PostgresqlNetworkAddress::new()
-        .cidr_address(Some(cidr("192.168.1.0/24")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.1.0/24")),
+        )
         .create(&db)
         .await
         .unwrap();
     assert!(!m
         .clone()
         .change()
-        .cidr_address(Some(cidr("192.168.1.0/24")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.1.0/24"))
+        )
         .has_changes_to_save());
     assert!(m
         .clone()
         .change()
-        .cidr_address(Some(cidr("192.168.2.0/24")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.2.0/24"))
+        )
         .has_changes_to_save());
     assert!(m
         .clone()
         .change()
-        .cidr_address(Some(cidr("192.168.1.0/25")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.1.0/25"))
+        )
         .has_changes_to_save());
 }
 
@@ -189,7 +219,10 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
         return;
     };
     let m = PostgresqlNetworkAddress::new()
-        .mac_address(Some(mac("Ab:Cd:Ef:01:02:03")))
+        .set(
+            PostgresqlNetworkAddress::mac_address,
+            Some(mac("Ab:Cd:Ef:01:02:03")),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -197,7 +230,7 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
     assert!(!m
         .clone()
         .change()
-        .mac_address(Some(mac(&swapped)))
+        .set(PostgresqlNetworkAddress::mac_address, Some(mac(&swapped)))
         .has_changes_to_save());
 }
 
@@ -221,29 +254,35 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
     assert!(!none
         .clone()
         .change()
-        .cidr_address(None)
+        .set(PostgresqlNetworkAddress::cidr_address, None)
         .has_changes_to_save());
     for v in ["192.168.0.0/24", "0.0.0.0/32", "::/128"] {
         assert!(
             none.clone()
                 .change()
-                .cidr_address(Some(cidr(v)))
+                .set(PostgresqlNetworkAddress::cidr_address, Some(cidr(v)))
                 .has_changes_to_save(),
             "{v}"
         );
     }
     let some = PostgresqlNetworkAddress::new()
-        .cidr_address(Some(cidr("192.168.0.0/24")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.0.0/24")),
+        )
         .create(&db)
         .await
         .unwrap();
     assert!(some
         .clone()
         .change()
-        .cidr_address(None)
+        .set(PostgresqlNetworkAddress::cidr_address, None)
         .has_changes_to_save());
     assert!(some
         .change()
-        .cidr_address(Some(cidr("192.168.0.0/25")))
+        .set(
+            PostgresqlNetworkAddress::cidr_address,
+            Some(cidr("192.168.0.0/25"))
+        )
         .has_changes_to_save());
 }

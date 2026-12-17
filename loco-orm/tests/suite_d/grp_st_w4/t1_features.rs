@@ -121,19 +121,22 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     for statement in ddl(dialect) {
         raw::execute(&statement).run(db).await?;
     }
-    let groucho = Member::new().name("Groucho").create(db).await?;
-    let banner = Banner::new().label("b1").create(db).await?;
-    let moustache = Club::new().name("Moustache").create(db).await?;
-    let skull = Club::new().name("Skull").create(db).await?;
-    Club::new().name("Lonely").create(db).await?;
+    let groucho = Member::new()
+        .set(Member::name, "Groucho")
+        .create(db)
+        .await?;
+    let banner = Banner::new().set(Banner::label, "b1").create(db).await?;
+    let moustache = Club::new().set(Club::name, "Moustache").create(db).await?;
+    let skull = Club::new().set(Club::name, "Skull").create(db).await?;
+    Club::new().set(Club::name, "Lonely").create(db).await?;
     Sponsor::new()
-        .club_id(moustache.id)
-        .sponsorable(groucho.id)
+        .set(Sponsor::club_id, moustache.id)
+        .set_morph(Sponsor::sponsorable, groucho.id)
         .create(db)
         .await?;
     Sponsor::new()
-        .club_id(skull.id)
-        .sponsorable(banner.id)
+        .set(Sponsor::club_id, skull.id)
+        .set_morph(Sponsor::sponsorable, banner.id)
         .create(db)
         .await?;
     Ok(Seed {

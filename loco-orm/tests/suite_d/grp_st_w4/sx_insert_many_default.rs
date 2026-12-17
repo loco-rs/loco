@@ -34,8 +34,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Rails `insert_all` raises "All objects being inserted must have the same keys"
     // (insert_all.rb:206-210); nothing is sent.
     let mixed = Defaulted::insert_all([
-        Defaulted::new().code("a"),
-        Defaulted::new().code("b").note("set"),
+        Defaulted::new().set(Defaulted::code, "a"),
+        Defaulted::new()
+            .set(Defaulted::code, "b")
+            .set(Defaulted::note, "set"),
     ])
     .run(db)
     .await;
@@ -52,9 +54,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Rows that name the same columns insert; an omitted column is the database DEFAULT for
     // every row, `None` is NULL.
     db.transaction(async |tx| {
-        let rows = Defaulted::insert_all([Defaulted::new().code("a"), Defaulted::new().code("b")])
-            .returning(tx)
-            .await?;
+        let rows = Defaulted::insert_all([
+            Defaulted::new().set(Defaulted::code, "a"),
+            Defaulted::new().set(Defaulted::code, "b"),
+        ])
+        .returning(tx)
+        .await?;
         let seen: Vec<_> = rows
             .iter()
             .map(|r| (r.code.as_str(), r.note.as_deref(), r.tier))
@@ -64,8 +69,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             [("a", Some("dflt"), Some(7)), ("b", Some("dflt"), Some(7))]
         );
         let rows = Defaulted::insert_all([
-            Defaulted::new().code("c").note(None::<String>),
-            Defaulted::new().code("d").note("set"),
+            Defaulted::new()
+                .set(Defaulted::code, "c")
+                .set(Defaulted::note, None::<String>),
+            Defaulted::new()
+                .set(Defaulted::code, "d")
+                .set(Defaulted::note, "set"),
         ])
         .returning(tx)
         .await?;

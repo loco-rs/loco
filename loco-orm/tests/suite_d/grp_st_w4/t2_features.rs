@@ -163,10 +163,10 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `Dog.create`, `Cat.create`, `Animal.create`: the subtype writes its own `kind`.
 async fn guide_sti(db: &Db) -> Result<()> {
-    let rex = Dog::new().name("Rex").create(db).await?;
-    let bit = Puppy::new().name("Bit").create(db).await?;
-    let tom = Cat::new().name("Tom").create(db).await?;
-    let thing = Animal::new().name("Thing").create(db).await?;
+    let rex = Dog::new().set(Dog::name, "Rex").create(db).await?;
+    let bit = Puppy::new().set(Puppy::name, "Bit").create(db).await?;
+    let tom = Cat::new().set(Cat::name, "Tom").create(db).await?;
+    let thing = Animal::new().set(Animal::name, "Thing").create(db).await?;
     assert_eq!(rex.kind, Kind::Dog);
     assert_eq!(bit.kind, Kind::Puppy);
     assert_eq!(tom.kind, Kind::Cat);
@@ -206,7 +206,11 @@ async fn guide_sti(db: &Db) -> Result<()> {
     assert_eq!(plain.kind, None);
 
     // `update_all` and `delete_all` reach only the subtype's rows.
-    let renamed = Cat::query().change().name("Felix").update_all(db).await?;
+    let renamed = Cat::query()
+        .change()
+        .set(Cat::name, "Felix")
+        .update_all(db)
+        .await?;
     assert_eq!(renamed, 1);
     assert_eq!(Dog::query().delete_all(db).await?, 2);
     assert_eq!(Animal::query().count(db).await?, 2);
@@ -218,9 +222,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_sti(db).await?;
 
     // An association to a subtype is read through its condition.
-    let ann = Owner::new().name("Ann").create(db).await?;
-    let rex = Dog::new().name("Rex").owner_id(ann.id).create(db).await?;
-    Cat::new().name("Tom").create(db).await?;
+    let ann = Owner::new().set(Owner::name, "Ann").create(db).await?;
+    let rex = Dog::new()
+        .set(Dog::name, "Rex")
+        .set(Dog::owner_id, ann.id)
+        .create(db)
+        .await?;
+    Cat::new().set(Cat::name, "Tom").create(db).await?;
     let dogs = ann.related(Owner::dogs).all(db).await?;
     assert_eq!(dogs.len(), 1);
     assert_eq!(dogs[0].id, rex.id);

@@ -28,16 +28,16 @@ async fn multi_dimensional_and_uniqueness() {
     }
     // Uniqueness validation over an array value.
     ArrMore::new()
-        .tags(vec!["a".to_owned(), "b".to_owned()])
-        .grid(Vec::<Vec<String>>::new())
-        .nums(Vec::<Vec<i32>>::new())
+        .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
+        .set(ArrMore::grid, Vec::<Vec<String>>::new())
+        .set(ArrMore::nums, Vec::<Vec<i32>>::new())
         .create(&db)
         .await
         .unwrap();
     let dup = ArrMore::new()
-        .tags(vec!["a".to_owned(), "b".to_owned()])
-        .grid(Vec::<Vec<String>>::new())
-        .nums(Vec::<Vec<i32>>::new())
+        .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
+        .set(ArrMore::grid, Vec::<Vec<String>>::new())
+        .set(ArrMore::nums, Vec::<Vec<i32>>::new())
         .create(&db)
         .await;
     println!("dup: {dup:?}");
@@ -50,9 +50,9 @@ async fn multi_dimensional_and_uniqueness() {
     ];
     let nums = vec![vec![1, -2], vec![3, 4]];
     let row = ArrMore::new()
-        .tags(vec!["z".to_owned()])
-        .grid(grid.clone())
-        .nums(nums.clone())
+        .set(ArrMore::tags, vec!["z".to_owned()])
+        .set(ArrMore::grid, grid.clone())
+        .set(ArrMore::nums, nums.clone())
         .create(&db)
         .await
         .unwrap();

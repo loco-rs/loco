@@ -117,19 +117,23 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             VERBS.lock().unwrap().push(verb);
         }
     });
-    let house = Doctor::new().name("House").create(db).await?;
-    let ann = Patient::new().name("Ann").vip(true).create(db).await?;
-    let bob = Patient::new().name("Bob").create(db).await?;
+    let house = Doctor::new().set(Doctor::name, "House").create(db).await?;
+    let ann = Patient::new()
+        .set(Patient::name, "Ann")
+        .set(Patient::vip, true)
+        .create(db)
+        .await?;
+    let bob = Patient::new().set(Patient::name, "Bob").create(db).await?;
 
     // `create` through a scoped relation: the scope's equality fills the new target (`vip` is still its default).
     let hal = house
         .assoc(Doctor::vips)
-        .create(Patient::new().name("Hal"), db)
+        .create(Patient::new().set(Patient::name, "Hal"), db)
         .await?;
     assert!(hal.vip);
     let plain = house
         .assoc(Doctor::patients)
-        .create(Patient::new().name("Ivy"), db)
+        .create(Patient::new().set(Patient::name, "Ivy"), db)
         .await?;
     assert!(!plain.vip);
 
@@ -153,23 +157,23 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `source_type`: the type test is in the join to the through table, so a tag with only post taggings is missing videos,
     // and one with a video tagging is not.
-    let rust = Tag::new().name("rust").create(db).await?;
-    let sql = Tag::new().name("sql").create(db).await?;
-    let post = Post::new().title("p").create(db).await?;
-    let clip = Video::new().title("v").create(db).await?;
+    let rust = Tag::new().set(Tag::name, "rust").create(db).await?;
+    let sql = Tag::new().set(Tag::name, "sql").create(db).await?;
+    let post = Post::new().set(Post::title, "p").create(db).await?;
+    let clip = Video::new().set(Video::title, "v").create(db).await?;
     Tagging::new()
-        .tag_id(rust.id)
-        .taggable(TaggingTaggable::from(post.id))
+        .set(Tagging::tag_id, rust.id)
+        .set_morph(Tagging::taggable, TaggingTaggable::from(post.id))
         .create(db)
         .await?;
     Tagging::new()
-        .tag_id(rust.id)
-        .taggable(TaggingTaggable::from(clip.id))
+        .set(Tagging::tag_id, rust.id)
+        .set_morph(Tagging::taggable, TaggingTaggable::from(clip.id))
         .create(db)
         .await?;
     Tagging::new()
-        .tag_id(sql.id)
-        .taggable(TaggingTaggable::from(post.id))
+        .set(Tagging::tag_id, sql.id)
+        .set_morph(Tagging::taggable, TaggingTaggable::from(post.id))
         .create(db)
         .await?;
     let missing: Vec<String> = Tag::filter(Tag::videos.missing())

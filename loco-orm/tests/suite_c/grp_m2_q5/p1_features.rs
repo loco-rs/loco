@@ -114,17 +114,22 @@ fn schema_qualified_table_is_quoted_per_part() {
 async fn guide_p1(db: &Db) -> Result<()> {
     let old = day(2016, 1, 1);
     Gadget::new()
-        .name("lamp")
-        .stock(1)
-        .created_at(old)
-        .updated_at(old)
+        .set(Gadget::name, "lamp")
+        .set(Gadget::stock, 1)
+        .set(Gadget::created_at, old)
+        .set(Gadget::updated_at, old)
         .create(db)
         .await?;
     let gadget = Gadget::query().sole(db).await?;
     let upsert = |stock: i32| {
-        Gadget::upsert(Gadget::new().id(gadget.id).name("lamp").stock(stock))
-            .on_conflict(Gadget::id)
-            .update_all_columns()
+        Gadget::upsert(
+            Gadget::new()
+                .set(Gadget::id, gadget.id)
+                .set(Gadget::name, "lamp")
+                .set(Gadget::stock, stock),
+        )
+        .on_conflict(Gadget::id)
+        .update_all_columns()
     };
     // Nothing changes: nothing is stamped.
     upsert(1).run(db).await?;
@@ -148,15 +153,20 @@ async fn guide_p1(db: &Db) -> Result<()> {
 async fn no_touch_checks(db: &Db) -> Result<()> {
     let old = day(2016, 1, 1);
     let gadget = Gadget::new()
-        .name("fan")
-        .stock(1)
-        .created_at(old)
-        .updated_at(old)
-        .updated_on(old.date())
+        .set(Gadget::name, "fan")
+        .set(Gadget::stock, 1)
+        .set(Gadget::created_at, old)
+        .set(Gadget::updated_at, old)
+        .set(Gadget::updated_on, old.date())
         .create(db)
         .await?;
     let (quiet, sql) = statements(db, || {
-        gadget.clone().change().name("fan v2").no_touch().update(db)
+        gadget
+            .clone()
+            .change()
+            .set(Gadget::name, "fan v2")
+            .no_touch()
+            .update(db)
     })
     .await?;
     assert_eq!(quiet.name, "fan v2");
@@ -172,12 +182,16 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
         "{update}"
     );
     // Without it the stamps move.
-    let loud = quiet.change().name("fan v3").update(db).await?;
+    let loud = quiet
+        .change()
+        .set(Gadget::name, "fan v3")
+        .update(db)
+        .await?;
     assert!(loud.updated_at > Some(old));
     // A bulk write too (`update_all().no_touch()`).
     let rows = Gadget::filter(Gadget::id.eq(gadget.id))
         .change()
-        .stock(9)
+        .set(Gadget::stock, 9)
         .update_all(db)
         .await?;
     assert_eq!(rows, 1);
@@ -189,7 +203,8 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
 
 /// `insert_all` answers the keys, and only the keys.
 async fn returning_keys_checks(db: &Db) -> Result<()> {
-    let rows = ["a", "b", "c"].map(|name| Gadget::new().name(name).stock(0));
+    let rows =
+        ["a", "b", "c"].map(|name| Gadget::new().set(Gadget::name, name).set(Gadget::stock, 0));
     let (keys, sql) = statements(db, || {
         db.transaction(async |tx| Gadget::insert_all(rows).returning_keys(tx).await)
     })
@@ -211,7 +226,7 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
 
 /// A key a hook computes is the key the row is stored under.
 async fn prefetched_key_checks(db: &Db) -> Result<()> {
-    let row = Numbered::new().label("x").create(db).await?;
+    let row = Numbered::new().set(Numbered::label, "x").create(db).await?;
     assert_eq!(row.id, Id::<Numbered, i32>::new(4242));
     assert_eq!(Numbered::find(4242, db).await?.label, "x");
     Ok(())
@@ -219,13 +234,18 @@ async fn prefetched_key_checks(db: &Db) -> Result<()> {
 
 /// Every statement of a model on `public.p1_ledgers` names the schema.
 async fn schema_qualified_checks(db: &Db) -> Result<()> {
-    let (ledger, sql) = statements(db, || Ledger::new().name("main").create(db)).await?;
+    let (ledger, sql) =
+        statements(db, || Ledger::new().set(Ledger::name, "main").create(db)).await?;
     assert!(
         sql[0].starts_with(r#"INSERT INTO "public"."p1_ledgers""#),
         "{}",
         sql[0]
     );
-    let renamed = ledger.change().name("books").update(db).await?;
+    let renamed = ledger
+        .change()
+        .set(Ledger::name, "books")
+        .update(db)
+        .await?;
     assert_eq!(Ledger::find(renamed.id, db).await?.name, "books");
     assert_eq!(Ledger::query().count(db).await?, 1);
     let (_, sql) = statements(db, || async { renamed.destroy(db).await.map(|()| 1) }).await?;

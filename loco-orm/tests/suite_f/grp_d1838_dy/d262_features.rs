@@ -35,7 +35,7 @@ async fn nums(db: &Db) -> Num {
     raw::execute(ddl).run(db).await.unwrap();
     let mut last = None;
     for name in ["a", "b", "c"] {
-        last = Some(Num::new().name(name).create(db).await.unwrap());
+        last = Some(Num::new().set(Num::name, name).create(db).await.unwrap());
     }
     last.unwrap()
 }
@@ -120,7 +120,11 @@ async fn the_whole_statement_is_counted() {
 async fn text_literals_are_quoted() {
     for db in dbs("d262_in_list_text").await {
         nums(&db).await;
-        Num::new().name("o'brien").create(&db).await.unwrap();
+        Num::new()
+            .set(Num::name, "o'brien")
+            .create(&db)
+            .await
+            .unwrap();
         let n = limit(db.dialect()) + 10;
         let names = move || {
             std::iter::once("o'brien".to_owned()).chain((0..n).map(|i| format!("missing {i}")))
@@ -217,9 +221,21 @@ async fn parent_touches_in_a_transaction_are_one_update() {
             raw::execute(&ddl).run(&db).await.unwrap();
         }
         let board = Board::new().create(&db).await.unwrap();
-        let one = Card::new().board_id(board.id).create(&db).await.unwrap();
-        let two = Card::new().board_id(board.id).create(&db).await.unwrap();
-        let pin = Pin::new().board_id(board.id).create(&db).await.unwrap();
+        let one = Card::new()
+            .set(Card::board_id, board.id)
+            .create(&db)
+            .await
+            .unwrap();
+        let two = Card::new()
+            .set(Card::board_id, board.id)
+            .create(&db)
+            .await
+            .unwrap();
+        let pin = Pin::new()
+            .set(Pin::board_id, board.id)
+            .create(&db)
+            .await
+            .unwrap();
 
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
@@ -297,7 +313,11 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         // A parent deleted in the transaction is not touched at its end.
         let before_destroy = board_updates();
         let doomed = Board::new().create(&db).await.unwrap();
-        let child = Card::new().board_id(doomed.id).create(&db).await.unwrap();
+        let child = Card::new()
+            .set(Card::board_id, doomed.id)
+            .create(&db)
+            .await
+            .unwrap();
         let before_destroy = before_destroy.max(board_updates());
         db.transaction(async |tx| {
             child.touch(tx).await?;
@@ -381,7 +401,11 @@ async fn counter_and_touch_are_one_update() {
         };
 
         // Create: one `UPDATE` carries the counter, the stamp and the lock bump.
-        let reply = CtReply::new().topic_id(a.id).create(&db).await.unwrap();
+        let reply = CtReply::new()
+            .set(CtReply::topic_id, a.id)
+            .create(&db)
+            .await
+            .unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
         for part in ["replies_count", "updated_at", "lock_version"] {
@@ -397,7 +421,12 @@ async fn counter_and_touch_are_one_update() {
         assert_eq!(state(a.id).await, (1, 2));
 
         // Moving the reference counts and stamps both parents, one `UPDATE` each.
-        let moved = reply.change().topic_id(b.id).update(&db).await.unwrap();
+        let moved = reply
+            .change()
+            .set(CtReply::topic_id, b.id)
+            .update(&db)
+            .await
+            .unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 2, "{sent:?}");
         assert!(

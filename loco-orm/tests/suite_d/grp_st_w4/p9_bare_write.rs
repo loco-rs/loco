@@ -385,7 +385,10 @@ impl Seen {
 macro_rules! keeps {
     ($db:expr, $seen:expr, $model:ident) => {{
         for n in 0..3 {
-            $model::new().title(format!("t{n}")).create($db).await?;
+            $model::new()
+                .set($model::title, format!("t{n}"))
+                .create($db)
+                .await?;
             assert_eq!(
                 $seen.begins(),
                 1,
@@ -394,7 +397,10 @@ macro_rules! keeps {
             );
         }
         let row = $model::query().first($db).await?.unwrap();
-        row.change().title("changed").update($db).await?;
+        row.change()
+            .set($model::title, "changed")
+            .update($db)
+            .await?;
         assert_eq!(
             $seen.begins(),
             1,
@@ -413,10 +419,10 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
 
     // The skip case. The first save probes the defaults (a transaction); once each
     // transaction-needing default has been seen to run, the next saves go straight through.
-    let first = P9Bare::new().title("one").create(db).await?;
+    let first = P9Bare::new().set(P9Bare::title, "one").create(db).await?;
     assert_eq!(seen.begins(), usize::from(fresh), "the probing create");
     assert_eq!(take(), ["before_create", "before_save"]);
-    let second = P9Bare::new().title("two").create(db).await?;
+    let second = P9Bare::new().set(P9Bare::title, "two").create(db).await?;
     let statements = seen.take();
     assert!(
         statements
@@ -427,7 +433,7 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     assert_eq!(statements.len(), 1, "one INSERT: {statements:?}");
     assert_eq!(take(), ["before_create", "before_save"]);
     assert_eq!((second.title.as_str(), second.votes), ("TWO", 0));
-    let first = first.change().votes(5).update(db).await?;
+    let first = first.change().set(P9Bare::votes, 5).update(db).await?;
     assert_eq!(seen.begins(), 0, "a bare update");
     assert_eq!(take(), ["before_update", "before_save"]);
     let stored = P9Bare::query().order(P9Bare::id.asc()).all(db).await?;
@@ -442,8 +448,8 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
 
     // Inside an outer transaction the save runs on it: one BEGIN, the outer one.
     db.transaction(async |tx| {
-        P9Bare::new().title("three").create(tx).await?;
-        P9Bare::new().title("four").create(tx).await?;
+        P9Bare::new().set(P9Bare::title, "three").create(tx).await?;
+        P9Bare::new().set(P9Bare::title, "four").create(tx).await?;
         Ok(())
     })
     .await?;
@@ -454,7 +460,7 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     // A rolled-back outer transaction takes the bare save with it.
     let undone: Result<()> = db
         .transaction(async |tx| {
-            P9Bare::new().title("five").create(tx).await?;
+            P9Bare::new().set(P9Bare::title, "five").create(tx).await?;
             Err(boom())
         })
         .await;
@@ -465,19 +471,23 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
 
     // A `before_*` that stops the save: no row, no transaction to undo.
     set_fail(true);
-    assert!(P9Early::new().title("x").create(db).await.is_err());
+    assert!(P9Early::new()
+        .set(P9Early::title, "x")
+        .create(db)
+        .await
+        .is_err());
     assert_eq!(take(), ["before_create"]);
     set_fail(false);
     assert_eq!(P9Early::query().count(db).await?, 0);
     seen.take();
     // A first save that stopped early decided nothing: the next one still probes.
-    P9Early::new().title("y").create(db).await?;
+    P9Early::new().set(P9Early::title, "y").create(db).await?;
     assert_eq!(
         seen.begins(),
         usize::from(fresh),
         "the probe after an early stop"
     );
-    P9Early::new().title("z").create(db).await?;
+    P9Early::new().set(P9Early::title, "z").create(db).await?;
     assert_eq!(seen.begins(), 0, "decided after a full save");
     take();
 
@@ -492,7 +502,7 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     // An `after_write` that fails rolls its save back.
     set_fail(true);
     let failed = P9OvAw::new()
-        .title("rolled back")
+        .set(P9OvAw::title, "rolled back")
         .create(db)
         .await
         .unwrap_err();
@@ -511,19 +521,26 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     // A first save that stops early on a model that overrides `after_commit_in` decides
     // nothing either, and the next saves keep their transaction.
     set_fail(true);
-    assert!(P9OvAci::new().title("early").create(db).await.is_err());
+    assert!(P9OvAci::new()
+        .set(P9OvAci::title, "early")
+        .create(db)
+        .await
+        .is_err());
     set_fail(false);
     seen.take();
     for _ in 0..2 {
-        P9OvAci::new().title("later").create(db).await?;
+        P9OvAci::new()
+            .set(P9OvAci::title, "later")
+            .create(db)
+            .await?;
         assert_eq!(seen.begins(), 1);
     }
     take();
 
     // `before_destroy_in` does not touch a create or update.
-    P9OvBdi::new().title("a").create(db).await?;
+    P9OvBdi::new().set(P9OvBdi::title, "a").create(db).await?;
     seen.take();
-    P9OvBdi::new().title("b").create(db).await?;
+    P9OvBdi::new().set(P9OvBdi::title, "b").create(db).await?;
     assert_eq!(seen.begins(), 0, "before_destroy_in is no write hook");
 
     // The write-side disqualifiers.
@@ -539,8 +556,8 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     seen.take();
     for n in 0..3 {
         P9Counted::new()
-            .p9_box_id(counted_in.id)
-            .title(format!("c{n}"))
+            .set(P9Counted::p9_box_id, counted_in.id)
+            .set(P9Counted::title, format!("c{n}"))
             .create(db)
             .await?;
         assert_eq!(seen.begins(), 1, "counter cache");
@@ -551,45 +568,59 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     seen.take();
     for n in 0..3 {
         P9Touched::new()
-            .p9_shelf_id(shelf.id)
-            .title(format!("t{n}"))
+            .set(P9Touched::p9_shelf_id, shelf.id)
+            .set(P9Touched::title, format!("t{n}"))
             .create(db)
             .await?;
         assert_eq!(seen.begins(), 1, "touch");
     }
 
     for n in 0..3 {
-        P9Locked::new().title(format!("l{n}")).create(db).await?;
+        P9Locked::new()
+            .set(P9Locked::title, format!("l{n}"))
+            .create(db)
+            .await?;
         assert_eq!(seen.begins(), 1, "lock_version create");
     }
     let locked = P9Locked::query().first(db).await?.unwrap();
-    let locked = locked.change().title("again").update(db).await?;
+    let locked = locked
+        .change()
+        .set(P9Locked::title, "again")
+        .update(db)
+        .await?;
     assert_eq!(seen.begins(), 1, "lock_version update");
     assert_eq!(locked.lock_version, 1);
 
     for n in 0..3 {
-        P9Unique::new().title(format!("u{n}")).create(db).await?;
+        P9Unique::new()
+            .set(P9Unique::title, format!("u{n}"))
+            .create(db)
+            .await?;
         assert_eq!(seen.begins(), 1, "a db-touching validation");
     }
-    assert!(P9Unique::new().title("u0").create(db).await.is_err());
+    assert!(P9Unique::new()
+        .set(P9Unique::title, "u0")
+        .create(db)
+        .await
+        .is_err());
     assert_eq!(P9Unique::query().count(db).await?, 3);
     seen.take();
 
     // A runtime callback set after the model was decided turns the skip off.
-    P9Bare::new().title("six").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "six").create(db).await?;
     assert_eq!(seen.begins(), 0);
     db.set_callback::<P9Bare>(CallbackPhase::AfterCommit, "p9", None, |_, _| {
         ran("dynamic after_commit");
     });
     take();
-    P9Bare::new().title("seven").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "seven").create(db).await?;
     assert_eq!(seen.begins(), 1, "a runtime callback");
     assert_eq!(
         take(),
         ["before_create", "before_save", "dynamic after_commit"]
     );
     db.reset_callbacks();
-    P9Bare::new().title("eight").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "eight").create(db).await?;
     assert_eq!(seen.begins(), 0);
     take();
     Ok(())
@@ -599,12 +630,12 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
 /// statement must not abort the pin's own transaction.
 async fn pinned(db: &Db) -> Result<()> {
     // Decided first, unpinned.
-    P9Bare::new().title("p0").create(db).await?;
-    P9Bare::new().title("p1").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "p0").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "p1").create(db).await?;
     let pool = db.connection_pool();
     pool.pin_connection(false).await?;
     let seen = Seen::on(db);
-    P9Bare::new().title("p2").create(db).await?;
+    P9Bare::new().set(P9Bare::title, "p2").create(db).await?;
     let statements = seen.take();
     assert!(
         statements
