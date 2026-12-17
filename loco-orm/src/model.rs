@@ -172,6 +172,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         crate::filter::attribute_for_inspect(self, column)
     }
 
+    /// The `(column, text)` pairs `inspect` prints: all of them, or those `attributes_for_inspect` lists.
+    #[doc(hidden)]
+    fn __inspect_lines(&self, all: bool) -> Vec<(&'static str, String)> {
+        let listed = if all {
+            None
+        } else {
+            crate::inspect::listed::<Self>()
+        };
+        crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        )
+    }
+
     /// Rails' `inspect`: `#<Topic id: 1, title: "The First Topic", important: nil>`, every column
     /// in table order, values as Ruby writes them (see [`crate::inspect`]); a column a
     /// `filter_attributes` entry matches reads `[FILTERED]`.
@@ -180,25 +196,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         if let Some(text) = self.__inspect_override() {
             return text;
         }
-        let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(
-            &self.__binds(),
-            &self.__transient_binds(),
-            listed.as_deref(),
-            &|c, s| self.__inspect_attribute(c, s),
-        );
+        let lines = self.__inspect_lines(false);
         crate::inspect::text::<Self>(&lines)
     }
 
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     fn full_inspect(&self) -> String {
-        let lines = crate::inspect::lines::<Self>(
-            &self.__binds(),
-            &self.__transient_binds(),
-            None,
-            &|c, s| self.__inspect_attribute(c, s),
-        );
+        let lines = self.__inspect_lines(true);
         crate::inspect::text::<Self>(&lines)
     }
 
@@ -212,13 +217,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         if let Some(text) = self.__inspect_override() {
             return format!("{text}\n");
         }
-        let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(
-            &self.__binds(),
-            &self.__transient_binds(),
-            listed.as_deref(),
-            &|c, s| self.__inspect_attribute(c, s),
-        );
+        let lines = self.__inspect_lines(false);
         crate::inspect::pretty::<Self>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -228,13 +227,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         if let Some(text) = self.__inspect_override() {
             return text;
         }
-        let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(
-            &self.__binds(),
-            &self.__transient_binds(),
-            listed.as_deref(),
-            &|c, s| self.__inspect_attribute(c, s),
-        );
+        let lines = self.__inspect_lines(false);
         crate::inspect::pretty_at::<Self>(std::ptr::from_ref(self) as usize, &lines, indent)
     }
 
@@ -3042,6 +3035,32 @@ where
     }
 }
 
+/// The lazy read of `R` from `model`, its query shaped by `shape` (the default scope kept or lifted).
+fn related_scoped<M, R>(
+    model: &M,
+    strict: bool,
+    shape: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
+) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+where
+    M: Model,
+    R: Relation<Source = M>,
+{
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
+    let query = match R::source_key(model) {
+        Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
+        None => Query::<R::Target>::new().none(),
+    };
+    R::Card::rows_in::<R>(
+        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
+            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
+        } else {
+            query
+        },
+        Some(model),
+    )
+}
+
 /// [`Record::related`], refusing to run when `strict` (a strict-loading record, D1326).
 #[doc(hidden)]
 pub fn related_of<M, R>(
@@ -3053,20 +3072,7 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::{Cardinality, Inverse};
-    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
-    let query = match R::source_key(model) {
-        Some(key) => crate::query::related_query_of::<R>(model, &key),
-        None => Query::<R::Target>::new().none(),
-    };
-    R::Card::rows_in::<R>(
-        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
-            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
-        } else {
-            query
-        },
-        Some(model),
-    )
+    related_scoped::<M, R>(model, strict, |q| q)
 }
 
 /// [`Record::related_unscoped`], refusing to run when `strict`.
@@ -3080,20 +3086,7 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::{Cardinality, Inverse};
-    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
-    let query = match R::source_key(model) {
-        Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
-        None => Query::<R::Target>::new().none(),
-    };
-    R::Card::rows_in::<R>(
-        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
-            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
-        } else {
-            query
-        },
-        Some(model),
-    )
+    related_scoped::<M, R>(model, strict, Query::unscoped_default)
 }
 
 /// [`Record::related_through`], refusing to run when `strict`.
