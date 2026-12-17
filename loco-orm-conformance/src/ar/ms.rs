@@ -129,7 +129,7 @@ crate::ser_model!(MsCompany);
 
 impl MsCompany {
     /// `alias_attribute :new_name, :name`.
-    pub const new_name: ms_company::name = ms_company::name;
+    pub const new_name: ms_company::__col::name = ms_company::name;
 }
 
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts_grouped_by_title,

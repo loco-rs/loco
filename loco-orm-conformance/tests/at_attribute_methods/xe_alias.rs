@@ -16,7 +16,7 @@ pub struct AtAliasComment {
 }
 
 impl AtAliasComment {
-    pub const text: at_alias_comment::body = at_alias_comment::body;
+    pub const text: at_alias_comment::__col::body = at_alias_comment::body;
 }
 
 #[tokio::test]

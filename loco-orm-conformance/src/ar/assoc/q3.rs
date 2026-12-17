@@ -252,7 +252,7 @@ crate::ser_model!(AliasedAccount);
 
 impl AliasedAccount {
     /// `alias_attribute :available_credit, :credit_limit`: the same column under a second name.
-    pub const available_credit: aliased_account::credit_limit = aliased_account::credit_limit;
+    pub const available_credit: aliased_account::__col::credit_limit = aliased_account::credit_limit;
 }
 
 /// `Topic` with `alias_attribute :heading, :title` (`topic.rb`).
@@ -266,7 +266,7 @@ crate::ser_model!(AliasedTopic);
 
 impl AliasedTopic {
     /// `alias_attribute :heading, :title`.
-    pub const heading: aliased_topic::title = aliased_topic::title;
+    pub const heading: aliased_topic::__col::title = aliased_topic::title;
 }
 
 fn order_new_style(q: Query<CoolCar>) -> Query<CoolCar> {
