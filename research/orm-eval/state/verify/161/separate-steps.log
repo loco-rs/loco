@@ -4,3 +4,12 @@
   - eval: rc=0 (2026-12-17T22:53:54Z)
 2026-12-17T22:54:21Z round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
 2026-12-17T22:54:29Z bench: run separately on 9ba8e10cf because the 2h task limit killed the original run; fresh db orm_verify_161_11950
+  - bench: rc=101 (2026-12-17T22:57:18Z)
+2026-12-17T22:57:33Z kpi12 apps: run separately on 9ba8e10cf because the 2h task limit killed the original run
+  - kpi12 apps: rc=101  (2026-12-17T22:58:06Z)
+2026-12-17T22:58:24Z features: run separately on 9ba8e10cf because the 2h task limit killed the original run
+  - features: rc=0 (2026-12-17T22:58:24Z)
+2026-12-17T22:58:34Z summary: run separately on 9ba8e10cf because the 2h task limit killed the original run
+  - summary: rc=0 (2026-12-17T22:58:34Z)
+2026-12-17T22:58:36Z kpi: run separately on 9ba8e10cf because the 2h task limit killed the original run
+  - kpi: rc=0 (2026-12-17T22:58:37Z)

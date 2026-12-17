@@ -2,3 +2,67 @@
    Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
    Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
    Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm-bench v0.1.0 (/home/user/loco/loco-orm-bench)
+error[E0599]: no method named `user_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-bench/src/extra.rs:290:14
+    |
+289 | /         Post::new()
+290 | |             .user_id(Id::<User>::new(sink))
+    | |             -^^^^^^^ method not found in `loco_orm::Build<loco::Post>`
+    | |_____________|
+    |
+
+error[E0599]: no method named `user_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-bench/src/loco.rs:157:22
+    |
+156 |                   let post = Post::new()
+    |  ____________________________-
+157 | |                     .user_id(Id::<User>::new(sink))
+    | |                     -^^^^^^^ method not found in `loco_orm::Build<loco::Post>`
+    | |_____________________|
+    |
+
+error[E0599]: no method named `title` found for struct `PostChangeset<T>` in the current scope
+   --> loco-orm-bench/src/loco.rs:172:22
+    |
+ 18 |   #[model(table_name = "bench_posts")]
+    |   ------------------------------------ method `title` not found for this struct
+...
+168 |                   self.post = self
+    |  _____________________________-
+169 | |                     .post
+170 | |                     .clone()
+171 | |                     .change()
+172 | |                     .title(title.clone())
+    | |                     -^^^^^ method not found in `PostChangeset<OneRow>`
+    | |_____________________|
+    |
+
+error[E0599]: no method named `user_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-bench/src/extra.rs:117:26
+    |
+116 |                       let post = Post::new()
+    |  ________________________________-
+117 | |                         .user_id(Id::<User>::new(sink))
+    | |                         -^^^^^^^ method not found in `loco_orm::Build<loco::Post>`
+    | |_________________________|
+    |
+
+error[E0599]: no method named `title` found for struct `PostChangeset<T>` in the current scope
+   --> loco-orm-bench/src/extra.rs:131:26
+    |
+129 |                       let post = post
+    |  ________________________________-
+130 | |                         .change()
+131 | |                         .title(format!("u{task}-{i}"))
+    | |                         -^^^^^ method not found in `PostChangeset<OneRow>`
+    | |_________________________|
+    |
+    |
+   ::: loco-orm-bench/src/loco.rs:18:1
+    |
+ 18 |   #[model(table_name = "bench_posts")]
+    |   ------------------------------------ method `title` not found for this struct
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `loco-orm-bench` (bin "loco-orm-bench") due to 5 previous errors
