@@ -53,7 +53,7 @@ async fn setup(
     f: fn(&mut Schema),
 ) -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pg_geometric: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

@@ -31,7 +31,7 @@ pub struct Album {
 
 #[tokio::test]
 async fn habtm_join_table_in_a_schema() -> Result<()> {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pg_habtm_schema: ORM_PG_URL is not set; skipped");
         return Ok(());
     };

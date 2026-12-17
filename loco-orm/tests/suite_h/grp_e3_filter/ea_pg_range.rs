@@ -75,7 +75,7 @@ fn all<T>() -> PgRange<T> {
 /// Creates the table and Rails' five rows (ids 101-105), as `setup` does.
 async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pg_range: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

@@ -285,7 +285,7 @@ async fn validations_rules_contexts_and_chain() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_page(&db).await?;
-    if let Ok(url) = crate::common::pg_url() {
+    if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
             raw::execute(statement).run(&db).await?;

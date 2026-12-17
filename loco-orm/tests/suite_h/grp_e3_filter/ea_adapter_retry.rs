@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Retry};
 
 async fn connect(max: u32) -> Option<Db> {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_adapter_retry: ORM_PG_URL is not set; skipped");
         return None;
     };
