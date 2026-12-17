@@ -12,6 +12,7 @@ use crate::{
         posts::{CreatePost, PostDto, UpdatePost},
     },
     models::posts::Post,
+    models::users::User,
 };
 
 #[debug_handler]
@@ -40,16 +41,17 @@ async fn get_one(
 
 #[debug_handler]
 async fn create(
-    _auth: auth::JWT,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePost>,
 ) -> Result<Response> {
     let item = Post::new()
         .title(params.title)
         .content(params.content)
-        .status(params.status.into())
+        .status(crate::models::posts::PostStatus::from(params.status))
         .price(params.price)
         .published_at(params.published_at)
+        .user_id(auth.user.id)
         .create(&ctx.db)
         .await?;
 
@@ -68,7 +70,7 @@ async fn update(
         .change()
         .title(params.title)
         .content(params.content)
-        .status(params.status.into())
+        .status(crate::models::posts::PostStatus::from(params.status))
         .price(params.price)
         .published_at(params.published_at)
         .update(&ctx.db)

@@ -58,7 +58,7 @@ for starter in $STARTERS; do
     {
       "$LOCO_BIN" new -p "$WORK" -n "$name" --db "$db" $flags -a >/dev/null &&
       cd "$dir" && step=scaffold &&
-      "${GEN[@]}" scaffold posts title:string! body:text published:bool user:references --app-name "$name" >/dev/null &&
+      "${GEN[@]}" scaffold posts title:string! body:text published:bool status:enum:draft,published,archived! user:references --app-name "$name" >/dev/null &&
       step=generate-more &&
       "${GEN[@]}" model comments body:text! post:references 'author:references{to_table=users}' --app-name "$name" >/dev/null &&
       "${GEN[@]}" model tags name:string^ uses_count:int --app-name "$name" >/dev/null &&

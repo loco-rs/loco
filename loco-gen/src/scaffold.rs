@@ -181,7 +181,12 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
 /// `is_enum`/`enum_type`/`options_const`/`nullable`/`input_kind`/
 /// `initial_value` keys are frontend-only additions consumed by the
 /// `frontend_*.t` templates (`loco-gen/src/templates/scaffold/api/`).
-fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
+fn build_field(
+    col: &Column,
+    pascal_singular: &str,
+    snake_plural: &str,
+    auth: bool,
+) -> (Value, Option<Value>) {
     // A reference contributes a foreign-key column, not a column named after
     // the field: `user:references` is `user_id`. When the spec names the
     // column explicitly (`user:references:admin_id`), that name is what the
@@ -219,10 +224,12 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         } else {
             format!("{enum_type}::from(m.{field_name})")
         };
+        // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
+        let model_enum = format!("crate::models::{snake_plural}::{enum_type}");
         let set_expr = if col.nullable {
-            format!("params.{field_name}.map(Into::into)")
+            format!("params.{field_name}.map({model_enum}::from)")
         } else {
-            format!("params.{field_name}.into()")
+            format!("{model_enum}::from(params.{field_name})")
         };
 
         let field = json!({
@@ -233,6 +240,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
             "set_expr": set_expr,
             "label": label,
             "nullable": col.nullable,
+            "owner": false,
             "is_enum": true,
             "enum_type": enum_type,
             "options_const": options_const,
@@ -283,6 +291,11 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         _ => col.orm_rust_type(),
     };
 
+    // A key to the auth model is the caller's, never the client's: the controller sets it from
+    // the JWT's user, and the create/update DTOs do not carry it.
+    let owner = auth
+        && matches!(&col.kind, ColumnKind::Reference { target, .. }
+            if matches!(target.as_str(), "user" | "users"));
     let field = json!({
         "field_name": field_name,
         "rust_type": rust_type,
@@ -291,6 +304,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         "set_expr": set_expr,
         "label": label,
         "nullable": col.nullable,
+        "owner": owner,
         "is_enum": false,
         "enum_type": Value::Null,
         "options_const": Value::Null,
@@ -335,7 +349,7 @@ fn build_api_context(
         if let Some(import) = prelude_import_for(col) {
             prelude_imports.insert(import);
         }
-        let (field, enum_entry) = build_field(col, &pascal_singular);
+        let (field, enum_entry) = build_field(col, &pascal_singular, &snake_plural, auth);
         fields.push(field);
         if let Some(enum_entry) = enum_entry {
             enums.push(enum_entry);
@@ -430,7 +444,9 @@ fn build_api_context(
     let frontend_nav_injection =
         format!("          <li><Link to=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
+    let has_owner = fields.iter().any(|f| f["owner"] == true);
     json!({
+        "has_owner": has_owner,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
         "camel_singular": camel_singular,

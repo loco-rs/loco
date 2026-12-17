@@ -20,7 +20,9 @@ export function New() {
 
   const [form, setForm] = useState<Create{{ pascal_singular }}>({
 {%- for f in fields %}
+{%- if not f.owner %}
     {{ f.field_name }}: {{ f.initial_value }},
+{%- endif %}
 {%- endfor %}
   });
 
@@ -38,6 +40,7 @@ export function New() {
       <h1>New {{ pascal_singular }}</h1>
       <form onSubmit={handleSubmit}>
 {%- for f in fields %}
+{%- if not f.owner %}
         <div>
           <label htmlFor="{{ f.field_name }}">{{ f.label }}</label>
 {%- if f.input_kind == "select" %}
@@ -141,6 +144,7 @@ export function New() {
             </p>
           ))}
         </div>
+{%- endif %}
 {%- endfor %}
         <button type="submit" disabled={create{{ pascal_singular }}.isPending}>
           {create{{ pascal_singular }}.isPending ? "Creating…" : "Create"}
