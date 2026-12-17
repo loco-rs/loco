@@ -5,11 +5,13 @@ error[E0277]: `(Comment, User)` is not part of this query (scope `(Comment, Post
    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Comment, User)`, which the query does not
    |
    = help: the trait `loco_orm::scope::Within<(Comment, Post), loco_orm::scope::Both<loco_orm::scope::Pos<2, 0>, _>>` is not implemented for `(Comment, User)`
-help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
   --> src/expr.rs
    |
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               unsatisfied requirement introduced here: `(Comment, User): loco_orm::scope::Within<(Comment, Post), loco_orm::scope::Both<loco_orm::scope::Pos<2, 0>, _>>`
    = note: required for `Cond<(Comment, User)>` to implement `loco_orm::expr::IntoCond<(Comment, Post), loco_orm::scope::Both<loco_orm::scope::Pos<2, 0>, _>>`
 note: required by a bound in `Correlated::<O, S>::filter`
   --> src/query/compose.rs

@@ -4,7 +4,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 11 | #[model(table_name = "topics")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> src/col.rs
    |
    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
@@ -13,7 +13,9 @@ help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
    | |     L: 'static,
    | |     M::Cols: Spec<G, J>,
    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
-   | |_________________________________________^
+   | |__________________________________-------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
@@ -36,7 +38,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 11 | #[model(table_name = "topics")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> src/col.rs
    |
    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
@@ -45,7 +47,9 @@ help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
    | |     L: 'static,
    | |     M::Cols: Spec<G, J>,
    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
-   | |_________________________________________^
+   | |__________________________________-------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
@@ -68,13 +72,15 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 14 |     pub content: Option<Serialized<NoDefault>>,
    |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
   --> src/serialized.rs
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
-   | |__________________________________________________________________________________________^
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
 help: consider annotating `NoDefault` with `#[derive(Default)]`
    |
@@ -88,13 +94,15 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 14 |     pub content: Option<Serialized<NoDefault>>,
    |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
   --> src/serialized.rs
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
-   | |__________________________________________________________________________________________^
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
 note: required by a bound in `loco_orm::types::decode_nullable`
   --> src/types.rs
@@ -113,13 +121,15 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 11 | #[model(table_name = "topics")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
   --> src/serialized.rs
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
-   | |__________________________________________________________________________________________^
+   | |_______________________________________-------____________________________________________^
+   |                                         |
+   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider annotating `NoDefault` with `#[derive(Default)]`
@@ -137,7 +147,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 14 | |     pub content: Option<Serialized<NoDefault>>,
    | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> src/col.rs
    |
    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
@@ -146,7 +156,9 @@ help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
    | |     L: 'static,
    | |     M::Cols: Spec<G, J>,
    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
-   | |_________________________________________^
+   | |__________________________________-------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
@@ -176,7 +188,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
 14 | |     pub content: Option<Serialized<NoDefault>>,
    | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
    |
-help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> src/col.rs
    |
    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
@@ -185,7 +197,9 @@ help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
    | |     L: 'static,
    | |     M::Cols: Spec<G, J>,
    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
-   | |_________________________________________^
+   | |__________________________________-------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
