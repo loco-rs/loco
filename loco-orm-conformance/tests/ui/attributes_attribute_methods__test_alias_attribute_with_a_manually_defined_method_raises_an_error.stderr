@@ -6,5 +6,5 @@ error[E0308]: mismatched types
    |                      |
    |                      expected because of the type of the associated constant
    |
-   = note: expected struct `book::title`
-             found fn item `fn() -> &'static str {Book::publish}`
+   = note: expected enum `book::title`
+           found fn item `fn() -> &'static str {Book::publish}`

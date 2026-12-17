@@ -1,8 +1,8 @@
 error[E0599]: the method `touch_later` exists for struct `NewAccount<()>`, but its trait bounds were not satisfied
   --> tests/ui/touch_later__test_touch_later_raise_if_non_persisted.rs:24:28
    |
-11 | #[model(table = "accounts")]
-   | ---------------------------- method `touch_later` not found for this struct because it doesn't satisfy `NewAccount<()>: Keyed` or `NewAccount<()>: Record`
+11 | #[model(table_name = "accounts")]
+   | --------------------------------- method `touch_later` not found for this struct because it doesn't satisfy `NewAccount<()>: Keyed` or `NewAccount<()>: Record`
 ...
 24 |     let _ = Account::new().touch_later(db).await;
    |                            ^^^^^^^^^^^ method cannot be called on `NewAccount<()>` due to unsatisfied trait bounds

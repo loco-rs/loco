@@ -1,8 +1,8 @@
-error[E0277]: `(loco_orm::col::Col<Topic, topic::__names::id, 0, 0>, &str)` cannot order a `Topic` query
+error[E0277]: `(loco_orm::col::Col<Topic, topic::id, 0, 0>, &str)` cannot order a `Topic` query
   --> tests/ui/relation_relations__test_raising_exception_on_invalid_hash_params.rs:21:26
    |
 21 |     Topic::query().order((Topic::id, "asfsdf"))
-   |                    ----- ^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::IntoOrder<Topic, _>` is not implemented for `(loco_orm::col::Col<Topic, topic::__names::id, 0, 0>, &str)`
+   |                    ----- ^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::IntoOrder<Topic, _>` is not implemented for `(loco_orm::col::Col<Topic, topic::id, 0, 0>, &str)`
    |                    |
    |                    required by a bound introduced by this call
    |

@@ -8,8 +8,8 @@ error[E0277]: relation `developer::ship` is not loaded; add `.includes(Developer
 help: the following other types implement trait `__has_ship<I>`
   --> tests/ui/associations_strict_loading__test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default.rs:6:1
    |
- 6 | #[model(table = "developers")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "developers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `(Include<developer::ship, N>, T)`
    | `(loco_orm::load::JoinedNested<Include<developer::ship, N>>, T)`
@@ -17,8 +17,8 @@ help: the following other types implement trait `__has_ship<I>`
 note: required by a bound in `LoadedDeveloper::<L>::ship`
   --> tests/ui/associations_strict_loading__test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default.rs:6:1
    |
- 6 | #[model(table = "developers")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedDeveloper::<L>::ship`
+ 6 | #[model(table_name = "developers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedDeveloper::<L>::ship`
  7 | #[has_many(audit_logs: AuditLog)]
  8 | #[has_one(ship: Ship)]
    |           ---- required by a bound in this associated function

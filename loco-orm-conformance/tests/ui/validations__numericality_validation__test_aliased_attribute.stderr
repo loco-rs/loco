@@ -1,13 +1,13 @@
-error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm_conformance::ar::balanced_numeric::bank_balance, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::bank_balance, 0, 1>, loco_orm::expr::Plain>` is not satisfied
  --> tests/ui/validations__numericality_validation__test_aliased_attribute.rs:8:49
   |
 8 |     let _ = BalancedNumeric::new().bank_balance("abcd");
-  |                                    ------------ ^^^^^^ the trait `loco_orm::expr::Value<loco_orm_conformance::ar::balanced_numeric::bank_balance, Decimal>` is not implemented for `&str`
+  |                                    ------------ ^^^^^^ unsatisfied trait bound
   |                                    |
   |                                    required by a bound introduced by this call
   |
-help: the trait `Value<loco_orm_conformance::ar::balanced_numeric::bank_balance, Decimal>` is not implemented for `&str`
-      but trait `Value<loco_orm_conformance::ar::balanced_numeric::bank_balance, String>` is implemented for it
+help: the trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::bank_balance, 0, 1>, Decimal>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::bank_balance, 0, 1>, String>` is implemented for it
  --> $WORKSPACE/loco-orm/src/expr.rs
   |
   |               impl<X> Value<X, $t> for $v {
@@ -22,12 +22,12 @@ help: the trait `Value<loco_orm_conformance::ar::balanced_numeric::bank_balance,
   | | }
   | |_- in this macro invocation
   = help: for that trait implementation, expected `String`, found `Decimal`
-  = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm_conformance::ar::balanced_numeric::bank_balance, loco_orm::expr::Plain>`
-note: required by a bound in `NewBalancedNumeric::<State>::bank_balance`
+  = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::bank_balance, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `NewBalancedNumeric::<__State>::bank_balance`
  --> crates/core/src/../../../src/ar.rs
   |
-  | #[model(table = "numeric_data")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewBalancedNumeric::<State>::bank_balance`
+  | #[model(table_name = "numeric_data")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewBalancedNumeric::<__State>::bank_balance`
 ...
   |     pub bank_balance: Option<Decimal>,
   |         ------------ required by a bound in this associated function

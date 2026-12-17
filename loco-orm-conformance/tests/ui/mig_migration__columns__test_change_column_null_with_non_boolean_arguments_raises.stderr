@@ -1,8 +1,8 @@
 error[E0308]: mismatched types
-  --> tests/ui/mig_migration__columns__test_change_column_null_with_non_boolean_arguments_raises.rs:10:48
+  --> tests/ui/mig_migration__columns__test_change_column_null_with_non_boolean_arguments_raises.rs:10:55
    |
-10 |     s.change_null("test_models", "first_name", (true, false));
-   |       -----------                              ^^^^^^^^^^^^^ expected `bool`, found `(bool, bool)`
+10 |     s.change_column_null("test_models", "first_name", (true, false));
+   |       ------------------                              ^^^^^^^^^^^^^ expected `bool`, found `(bool, bool)`
    |       |
    |       arguments to this method are incorrect
    |
@@ -11,5 +11,5 @@ error[E0308]: mismatched types
 note: method defined here
   --> $WORKSPACE/loco-orm/src/migrate/schema.rs
    |
-   |     pub fn change_null(
-   |            ^^^^^^^^^^^
+   |     pub fn change_column_null(
+   |            ^^^^^^^^^^^^^^^^^^

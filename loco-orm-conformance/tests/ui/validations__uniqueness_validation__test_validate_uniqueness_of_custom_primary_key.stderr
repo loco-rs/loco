@@ -1,4 +1,4 @@
-error[E0277]: `set_some` cannot write this column
+error[E0277]: cannot write column `keyboard::key_number` of `Keyboard`: it has no setter
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:15:53
    |
 15 |     let _ = |key2: Keyboard| key2.change().set_some(Keyboard::key_number, Some(10));
@@ -6,19 +6,23 @@ error[E0277]: `set_some` cannot write this column
    |                                            |
    |                                            required by a bound introduced by this call
    |
-help: the trait `__settable` is not implemented for `keyboard::key_number`
-  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
+   = help: the trait `loco_orm::col::WriteOk<Keyboard, keyboard::key_number>` is not implemented for `loco_orm::col::Ro<i64, NotNull>`
+help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
+  --> $WORKSPACE/loco-orm/src/col.rs
    |
- 7 | #[model(table = "keyboards")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-help: the trait `__settable` is implemented for `keyboard::name`
-  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
-   |
- 7 | #[model(table = "keyboards")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
+   | | where
+   | |     M: Model,
+   | |     L: 'static,
+   | |     M::Cols: Spec<G, J>,
+   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+   | |__________________________________-------------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Keyboard as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Keyboard, keyboard::key_number>`
+   = note: required for `loco_orm::col::Col<Keyboard, keyboard::key_number, 0, 0>` to implement `loco_orm::col::Settable`
 note: required by a bound in `KeyboardChanges::<T>::set_some`
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
    |
- 7 | #[model(table = "keyboards")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `KeyboardChanges::<T>::set_some`
+ 7 | #[model(table_name = "keyboards")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `KeyboardChanges::<T>::set_some`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

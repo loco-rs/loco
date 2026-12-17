@@ -1,46 +1,39 @@
-error[E0277]: `person::born_at` is not a list of timestamp columns of `Person`
+error[E0277]: cannot write column `person::born_at` of `Person`: it has no setter
   --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:12
    |
 15 |     person.touch_columns(Person::born_at, db).await
-   |            ^^^^^^^^^^^^^ `touch_columns` takes one column, or a tuple of columns, of `Person` that are `Timestamp` or `NaiveDateTime`
+   |            ^^^^^^^^^^^^^ the key and the lock version have no setter
    |
-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
-  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
-   |
- 7 | #[model(table = "people")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the trait `loco_orm::col::WriteOk<Person, person::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
    = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
              (A, B)
              (A, B, C)
              (A, B, C, D)
              (A, B, C, D, E)
              (A,)
-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
   --> $WORKSPACE/loco-orm/src/model.rs
    |
    |         C: crate::write::StampColumns<Self> + Send,
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns::{anon_assoc#0}`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
+error[E0277]: cannot write column `person::born_at` of `Person`: it has no setter
   --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:5
    |
 15 |     person.touch_columns(Person::born_at, db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
    |
-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
-  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
-   |
- 7 | #[model(table = "people")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the trait `loco_orm::col::WriteOk<Person, person::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
    = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
              (A, B)
              (A, B, C)
              (A, B, C, D)
              (A, B, C, D, E)
              (A,)
-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `touch_columns`
   --> $WORKSPACE/loco-orm/src/model.rs
    |
@@ -49,26 +42,22 @@ note: required by a bound in `touch_columns`
 ...
    |         C: crate::write::StampColumns<Self> + Send,
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
+error[E0277]: cannot write column `person::born_at` of `Person`: it has no setter
   --> tests/ui/readonly__test_cant_touch_readonly_column.rs:15:47
    |
 15 |     person.touch_columns(Person::born_at, db).await
-   |                                               ^^^^^ unsatisfied trait bound
+   |                                               ^^^^^ the key and the lock version have no setter
    |
-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
-  --> tests/ui/readonly__test_cant_touch_readonly_column.rs:7:1
-   |
- 7 | #[model(table = "people")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the trait `loco_orm::col::WriteOk<Person, person::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
    = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
              (A, B)
              (A, B, C)
              (A, B, C, D)
              (A, B, C, D, E)
              (A,)
-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
+   = note: required for `loco_orm::col::Col<Person, person::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `touch_columns`
   --> $WORKSPACE/loco-orm/src/model.rs
    |
@@ -77,4 +66,3 @@ note: required by a bound in `touch_columns`
 ...
    |         C: crate::write::StampColumns<Self> + Send,
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

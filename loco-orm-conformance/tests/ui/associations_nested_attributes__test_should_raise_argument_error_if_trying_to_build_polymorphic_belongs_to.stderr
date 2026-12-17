@@ -37,8 +37,8 @@ error[E0599]: the method `save` exists for struct `loco_orm_conformance::prelude
    |
   ::: crates/ar1/src/../../../src/ar/assoc/xo.rs
    |
-   |   #[model(table = "treasures")]
-   |   ----------------------------- doesn't satisfy `_: NestedRel` or `_: Relation`
+   |   #[model(table_name = "treasures")]
+   |   ---------------------------------- doesn't satisfy `_: NestedRel` or `_: Relation`
    |
   ::: $WORKSPACE/loco-orm/src/write/graph.rs
    |
