@@ -15,6 +15,24 @@ A "10x reachable?" verdict uses one rule: loco-orm cannot be faster than the eng
 SeaORM by is SeaORM time / engine time. If that is under 10, the answer is no, whatever loco-orm does. If it is
 10 or more, the answer is yes and the table says how close loco-orm must get to the engine.
 
+## F4 verdict (goal D3816: 10x over SeaORM where the engine allows, within 25% of raw sqlx elsewhere)
+
+Statuses: **met** = 10x over SeaORM measured; **engine-bound** = below 10x and the remaining time is the engine, with
+the evidence named; **within 25%** = loco-orm time is at most 1.25x raw sqlx time (the "loco ÷ raw" column below; every
+cell is 1.18 or lower). Re-measured on the current tip, pinned, same VM; ratios are good to about 10%
+(`perf-hunt/GEN.md`, "F4: SQLite 10x vs SeaORM, re-measured on the current tip").
+
+| backend | op | status | evidence |
+|---|---|---|---|
+| SQLite | b1 find by pk | met (14.5x) | table below |
+| SQLite | c9 exists | met (12.9x) | table below |
+| SQLite | b4 update one column | met (16.5x: loco 11.2 µs, SeaORM 185 µs, raw sqlx 25.5 µs) | the older 9.9x predates the update that no longer uses `RETURNING` |
+| SQLite | b3 insert | engine-bound (8.8-9.3x; 10x needs 18.5 µs, loco is 19.8-21) | callgrind: 50k instructions per op for loco vs 140k for raw sqlx; loco's own code is about 3%, about 30% is the SQLite WAL commit path (`walFindFrame`, `walChecksumBytes`, `walIndexAppend`, memset). `wal_autocheckpoint=0` gives 16.0 µs but only defers checkpoint work, so no pragma was changed |
+| SQLite | c11 find by indexed column | engine-bound (about 8.8x: loco 3.3-3.5 µs, SeaORM 30.7 µs; 10x needs 3.07) | callgrind: 19.0k instructions per op, SQLite about 6k; the client costs that can be named are about 4% of the total (tag scan 269, label hashing 185, UTF-8 check 315 instructions, plus the model move). A patch removing the first two was not measurable in wall time and was dropped |
+| SQLite | b5 eager load | within 25% (7.3x over SeaORM; 0.30 of raw) | 10x needs loco within 1.05x of the engine |
+| SQLite | b2, c1, c2, c3, c4, c5, c6, c7, c8, c10 | within 25% (0.25-1.00 of raw); 10x not reachable, ceiling 1.9x-9.1x | engine ceiling column below |
+| PostgreSQL | all 16 | within 25% (0.43-1.18 of raw; 1.18 on b5 is noise) | server and wire bound; best SeaORM ceiling 3.2x |
+
 ## SQLite, pinned (`taskset -c 0`)
 
 loco-orm and raw sqlx: `F5-sqlite-vs-sqlx.md` (median of 3, `ac81aead1`). SeaORM: `BENCH.md` M3 (`b59ec6886`, median
