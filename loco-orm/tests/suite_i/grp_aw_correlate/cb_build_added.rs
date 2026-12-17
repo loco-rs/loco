@@ -11,6 +11,8 @@ use loco_orm::{Member, Owner};
 use std::sync::Mutex;
 
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// `LOG` is one per process: the two dialect runs take turns so neither reads the other's entries.
+static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn note(entry: &str) {
     LOG.lock()
@@ -148,12 +150,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
+    let _turn = TURN.lock().await;
     let db = Db::connect("sqlite::memory:").await?;
     every_check(&db, &SQLITE_DDL).await
 }
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
+    let _turn = TURN.lock().await;
     let Ok(url) = crate::common::pg_url() else {
         eprintln!("cb_build_added: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
