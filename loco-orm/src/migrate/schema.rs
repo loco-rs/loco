@@ -2927,12 +2927,7 @@ fn index_op(def: IndexDef, add: bool) -> Op {
         RecordedOp::RemoveIndex(spec),
         vec![DdlOp::RemoveIndex(to_remove)],
     );
-    let (this, inverse) = if add {
-        (added, removed)
-    } else {
-        (removed, added)
-    };
-    Op::new(this.0, target, this.1, Some(inverse))
+    toggled(target, add, added, removed)
 }
 
 fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
@@ -2951,12 +2946,7 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
         RecordedOp::RemoveForeignKey(spec),
         vec![DdlOp::RemoveForeignKey(to_remove)],
     );
-    let (this, inverse) = if add {
-        (added, removed)
-    } else {
-        (removed, added)
-    };
-    Op::new(this.0, target, this.1, Some(inverse))
+    toggled(target, add, added, removed)
 }
 
 fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, validate: bool) -> Op {
@@ -2998,12 +2988,7 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
             },
         }],
     );
-    let (this, inverse) = if add {
-        (added, removed)
-    } else {
-        (removed, added)
-    };
-    Op::new(this.0, target, this.1, Some(inverse))
+    toggled(target, add, added, removed)
 }
 
 /// Rails runs `validate_*` as-is while a migration reverts (it is not a recorded command),
@@ -3169,11 +3154,7 @@ fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) 
             if_exists: if_not_exists,
         }],
     );
-    if create {
-        Op::new(made.0, name, made.1, Some(dropped))
-    } else {
-        Op::new(dropped.0, name, dropped.1, Some(made))
-    }
+    toggled(name, create, made, dropped)
 }
 
 fn rename_schema_op(from: &str, to: &str) -> Op {
@@ -4997,6 +4978,20 @@ impl Schema {
     }
 }
 
+/// The operation that does `on`'s side of a pair, with the other side as its inverse.
+fn toggled(
+    target: impl Into<String>,
+    on: bool,
+    made: (RecordedOp, Vec<DdlOp>),
+    unmade: (RecordedOp, Vec<DdlOp>),
+) -> Op {
+    if on {
+        Op::new(made.0, target, made.1, Some(unmade))
+    } else {
+        Op::new(unmade.0, target, unmade.1, Some(made))
+    }
+}
+
 fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
     enum_op_with(name, values, create, false)
 }
@@ -5018,21 +5013,12 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
         name: name.to_owned(),
         if_exists,
     };
-    if create {
-        Op::new(
-            recorded_create,
-            name,
-            vec![created],
-            Some((recorded_drop, vec![dropped])),
-        )
-    } else {
-        Op::new(
-            recorded_drop,
-            name,
-            vec![dropped],
-            Some((recorded_create, vec![created])),
-        )
-    }
+    toggled(
+        name,
+        create,
+        (recorded_create, vec![created]),
+        (recorded_drop, vec![dropped]),
+    )
 }
 
 fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
@@ -5051,21 +5037,12 @@ fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
     let dropped = DdlOp::DropType {
         name: name.to_owned(),
     };
-    if create {
-        Op::new(
-            recorded_create,
-            name,
-            vec![created],
-            Some((recorded_drop, vec![dropped])),
-        )
-    } else {
-        Op::new(
-            recorded_drop,
-            name,
-            vec![dropped],
-            Some((recorded_create, vec![created])),
-        )
-    }
+    toggled(
+        name,
+        create,
+        (recorded_create, vec![created]),
+        (recorded_drop, vec![dropped]),
+    )
 }
 
 fn domain_op(name: &str, base: ColType, create: bool) -> Op {
@@ -5084,21 +5061,12 @@ fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     let dropped = DdlOp::DropDomain {
         name: name.to_owned(),
     };
-    if create {
-        Op::new(
-            recorded_create,
-            name,
-            vec![created],
-            Some((recorded_drop, vec![dropped])),
-        )
-    } else {
-        Op::new(
-            recorded_drop,
-            name,
-            vec![dropped],
-            Some((recorded_create, vec![created])),
-        )
-    }
+    toggled(
+        name,
+        create,
+        (recorded_create, vec![created]),
+        (recorded_drop, vec![dropped]),
+    )
 }
 
 fn range_type_op(
@@ -5133,21 +5101,12 @@ fn range_type_op(
     let dropped = DdlOp::DropType {
         name: name.to_owned(),
     };
-    if create {
-        Op::new(
-            recorded_create,
-            name,
-            vec![created],
-            Some((recorded_drop, vec![dropped])),
-        )
-    } else {
-        Op::new(
-            recorded_drop,
-            name,
-            vec![dropped],
-            Some((recorded_create, vec![created])),
-        )
-    }
+    toggled(
+        name,
+        create,
+        (recorded_create, vec![created]),
+        (recorded_drop, vec![dropped]),
+    )
 }
 
 fn view_op(name: &str, sql: &str, create: bool) -> Op {
@@ -5166,21 +5125,12 @@ fn view_op(name: &str, sql: &str, create: bool) -> Op {
     let dropped = DdlOp::DropView {
         name: name.to_owned(),
     };
-    if create {
-        Op::new(
-            recorded_create,
-            name,
-            vec![created],
-            Some((recorded_drop, vec![dropped])),
-        )
-    } else {
-        Op::new(
-            recorded_drop,
-            name,
-            vec![dropped],
-            Some((recorded_create, vec![created])),
-        )
-    }
+    toggled(
+        name,
+        create,
+        (recorded_create, vec![created]),
+        (recorded_drop, vec![dropped]),
+    )
 }
 
 /// A table name written with quoted parts (`schema."things.table"`): every quote
