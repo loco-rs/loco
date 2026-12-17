@@ -96,10 +96,7 @@ async fn remove(
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
-    {{ pascal_singular }}::find(id, &ctx.db)
-        .await?
-        .destroy(&ctx.db)
-        .await?;
+    {{ pascal_singular }}::find(id, &ctx.db).await?.destroy(&ctx.db).await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }
