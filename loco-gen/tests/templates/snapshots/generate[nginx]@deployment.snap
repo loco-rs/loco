@@ -10,6 +10,7 @@ server {
       if ($http_x_subdomain = "") {
           set $http_x_subdomain $subdomain;
       }
+      proxy_set_header Host $http_host;
       proxy_set_header X-Subdomain $http_x_subdomain;
       proxy_pass http://localhost:8080/;
   }
@@ -20,6 +21,7 @@ server {
   server_name localhost;
 
   location / {
+      proxy_set_header Host $http_host;
       proxy_pass http://localhost:8080/;
   }
 }

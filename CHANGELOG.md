@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `cargo loco generate deployment nginx` passes the browser's `Host` header to the app. Without it nginx sends the address from `proxy_pass`, and `forgery_protection` refused the app's own forms with `403` on a plain `http://` site. Existing apps: add `proxy_set_header Host $http_host;` to both `location` blocks in `nginx/default.conf`.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
