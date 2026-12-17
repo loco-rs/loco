@@ -1,15 +1,15 @@
-error[E0061]: this method takes 4 arguments but 2 arguments were supplied
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
  --> tests/ui/mig_migration__command_recorder__test_invert_remove_foreign_key_is_irreversible_without_to_table.rs:9:7
   |
-9 |     s.remove_foreign_key("dogs", "person_id");
-  |       ^^^^^^^^^^^^^^^^^^--------------------- two arguments are missing
+9 |     s.remove_foreign_key("dogs").column("person_id");
+  |       ^^^^^^^^^^^^^^^^^^-------- argument #2 of type `&str` is missing
   |
 note: method defined here
  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
   |
-  |     pub fn remove_foreign_key(
+  |     pub fn remove_foreign_key(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
   |            ^^^^^^^^^^^^^^^^^^
-help: provide the arguments
+help: provide the argument
   |
-9 |     s.remove_foreign_key("dogs", "person_id", /* &str */, /* ref_columns */);
-  |                                             +++++++++++++++++++++++++++++++
+9 |     s.remove_foreign_key("dogs", /* &str */).column("person_id");
+  |                                ++++++++++++

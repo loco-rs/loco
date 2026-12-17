@@ -392,7 +392,7 @@ async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries() 
 /// The typed join names the derived table, so the statement carries `AS "bar"` after the parens.
 #[tokio::test]
 async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
@@ -406,7 +406,7 @@ async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
 /// `Nodes::Lateral.new(subquery.as("bar"))`: `LATERAL (..) bar`.
 #[tokio::test]
 async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))

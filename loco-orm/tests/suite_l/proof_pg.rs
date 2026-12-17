@@ -129,6 +129,8 @@ fn stable_paths(line: &str) -> String {
         "alloc::vec::",
         "std::option::",
         "core::option::",
+        "chrono::datetime::",
+        "chrono::offset::utc::",
     ] {
         out = out.replace(prefix, "");
     }

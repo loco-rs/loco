@@ -7,8 +7,8 @@ error[E0277]: `essay::writer` is not a relation
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
    |
-11 | #[model(table = "essays")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+11 | #[model(table_name = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the trait `loco_orm::query::EagerArg<S, L, ()>` is implemented for `()`
@@ -29,8 +29,8 @@ error[E0277]: `essay::writer` is not a relation
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
    |
-11 | #[model(table = "essays")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+11 | #[model(table_name = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 note: required by a bound in `Include`
@@ -49,8 +49,8 @@ error[E0277]: `essay::writer` is not a relation
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
    |
-11 | #[model(table = "essays")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+11 | #[model(table_name = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 note: required by a bound in `Include`

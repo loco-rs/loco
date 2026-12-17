@@ -1,8 +1,8 @@
 error[E0277]: the `source` of a `through` relation is not a relation of `Department`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:8:1
    |
- 8 | #[model(table = "hotels")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+ 8 | #[model(table_name = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[polymorphic]` field needs `source_type`
    |
 help: the trait `loco_orm::write::RelOf<11914490699324227568>` is not implemented for `Department`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:16:1
@@ -13,8 +13,8 @@ help: the trait `loco_orm::write::RelOf<11914490699324227568>` is not implemente
 help: the trait `loco_orm::write::RelOf<11914490699324227568>` is implemented for `Hotel`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association.rs:8:1
    |
- 8 | #[model(table = "hotels")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 8 | #[model(table_name = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no associated function or constant named `lost_items` found for struct `Department` in the current scope

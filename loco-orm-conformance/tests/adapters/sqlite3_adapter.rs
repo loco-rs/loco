@@ -214,7 +214,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_dis
         .run(m.db())
         .await
         .unwrap();
-    let max = raw::query::<(i64,)>("select max(id) from ex")
+    let _max = raw::query::<(i64,)>("select max(id) from ex")
         .one(m.db())
         .await
         .unwrap()
@@ -235,7 +235,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_wit
         .run(m.db())
         .await
         .unwrap();
-    let max = raw::query::<(i64,)>("select max(id) from ex")
+    let _max = raw::query::<(i64,)>("select max(id) from ex")
         .one(m.db())
         .await
         .unwrap()
@@ -778,8 +778,8 @@ async fn logged(
         ));
     });
     f.await;
-    let out = seen.lock().unwrap().clone();
-    out
+
+    seen.lock().unwrap().clone()
 }
 
 #[tokio::test]

@@ -536,7 +536,7 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
         .unwrap();
     let mut replies = topic.assoc(CTopic::replies).collection();
     let first = replies.load(&tx).await.unwrap().first().cloned().unwrap();
-    check("L2609", &(*first.id.get()));
+    check("L2609", first.id.get());
     check("L2610", &first.approved);
 }
 

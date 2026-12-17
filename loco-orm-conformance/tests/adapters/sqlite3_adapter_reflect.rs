@@ -432,7 +432,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing
     if rails_skipped() {
         return;
     }
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
     table(&m, "ex", EX).await;
     m.execute("CREATE INDEX expression ON ex (number % 10)\n")
         .await
@@ -445,7 +445,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_expression_index_with_trailing
     if rails_skipped() {
         return;
     }
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
     table(&m, "ex", EX).await;
     m.execute("CREATE INDEX expression on ex (number % 10) /* comment */")
         .await
@@ -478,7 +478,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_multiline_expression_index_wit
     if rails_skipped() {
         return;
     }
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
     table(&m, "ex", EX).await;
     m.execute("CREATE INDEX expression\nON ex (id % 10,\n  max(id, number))\nWHERE number > 0\n")
         .await
@@ -493,7 +493,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_complicated_expression() {
     if rails_skipped() {
         return;
     }
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
     table(&m, "ex", EX).await;
     m.execute("CREATE INDEX expression ON ex (id % 10, (CASE WHEN number > 0 THEN max(id, number) END))WHERE(id > 1000)")
         .await
@@ -525,7 +525,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_schema_dump_with_multiline_exp
     if rails_skipped() {
         return;
     }
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
     table(&m, "ex", EX).await;
     m.execute("CREATE INDEX expression\nON ex (number % 10)\n")
         .await

@@ -3,9 +3,3 @@ error: relation `create` collides with a field or a model verb
   |
 6 | #[has_one(create: Thing)]
   |           ^^^^^^
-
-error[E0425]: cannot find type `Author` in this scope
-  --> tests/ui/associations__has_one_associations__test_dangerous_association_name_raises_argumenterror.rs:14:30
-   |
-14 |     pub author_id: Option<Id<Author>>,
-   |                              ^^^^^^ not found in this scope

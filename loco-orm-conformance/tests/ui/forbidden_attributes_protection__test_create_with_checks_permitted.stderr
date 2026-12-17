@@ -6,11 +6,11 @@ error[E0277]: the trait bound `HashMap<std::string::String, std::string::String>
    |                             |
    |                             required by a bound introduced by this call
    |
-help: the trait `loco_orm::write::PartialRow<Person>` is implemented for `NewPerson<State>`
+help: the trait `loco_orm::write::PartialRow<Person>` is implemented for `NewPerson<__State>`
   --> tests/ui/forbidden_attributes_protection__test_create_with_checks_permitted.rs:6:1
    |
- 6 | #[model(table = "people")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `Query::<M, S>::create_with`
   --> $WORKSPACE/loco-orm/src/query.rs
    |

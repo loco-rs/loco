@@ -15,6 +15,6 @@ error[E0599]: no associated function or constant named `accepts_nested_attribute
 help: there is an associated function `stored_attributes` with a similar name
  --> crates/ar1/src/../../../src/ar/assoc/n2.rs
   |
-  | #[model(table = "pirates", params)]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | #[model(table_name = "pirates", params)]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,8 +1,8 @@
 error[E0599]: the method `assoc` exists for struct `NewFirm<()>`, but its trait bounds were not satisfied
   --> tests/ui/associations__has_one_associations__test_create_when_parent_is_new_raises.rs:20:17
    |
- 6 | #[model(table = "firms")]
-   | ------------------------- method `assoc` not found for this struct because it doesn't satisfy `NewFirm<()>: Keyed` or `NewFirm<()>: Record`
+ 6 | #[model(table_name = "firms")]
+   | ------------------------------ method `assoc` not found for this struct because it doesn't satisfy `NewFirm<()>: Keyed` or `NewFirm<()>: Record`
 ...
 20 |     Firm::new().assoc(Firm::account).create(Account::new(), db).await
    |                 ^^^^^ method cannot be called on `NewFirm<()>` due to unsatisfied trait bounds

@@ -498,7 +498,7 @@ async fn fixtures__test_ignores_file_fixtures() {
     let all = file("all");
     let names = all_table_names(
         "FileFixtureConflictTest",
-        &[all.clone()],
+        std::slice::from_ref(&all),
         Some(&all.join("admin")),
     )
     .unwrap();

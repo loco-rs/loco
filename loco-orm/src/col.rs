@@ -141,11 +141,11 @@ impl<C: Settable> Willable for C {}
 /// A required column is set: the bound on a `NewX` slot (the slot is `Set` once the setter ran).
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
-    message = "cannot create the record: required column `{L}` is not set",
+    message = "cannot create `{M}`: required column `{L}` (`{T}`) is not set",
     label = "set this column before `.create(..)`"
 )]
-pub trait IsSet<L> {}
-impl<L> IsSet<L> for crate::write::Set {}
+pub trait IsSet<M, L, T> {}
+impl<M, L, T> IsSet<M, L, T> for crate::write::Set {}
 
 /// `col.eq(v)` and friends: the per-column operand check of a plain column, written once.
 #[doc(hidden)]

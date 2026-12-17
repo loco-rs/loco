@@ -274,7 +274,7 @@ impl<'a> Generator<'a> {
                                 }
                             }
 
-                            impl<N> __ser_head for #p::MorphWith<#ident, N>
+                            impl<N> #p::SerHead<#model> for #p::MorphWith<#ident, N>
                             where
                                 N: #p::UnderSet<#value>,
                             {
@@ -312,7 +312,7 @@ impl<'a> Generator<'a> {
                                 }
                             }
 
-                            impl<__S> __ser_head for #p::SeededMorph<#ident, __S>
+                            impl<__S> #p::SerHead<#model> for #p::SeededMorph<#ident, __S>
                             where
                                 __S: #p::Model,
                                 #ident: #p::MorphSeed<__S, Target = #model>,
@@ -405,71 +405,6 @@ impl<'a> Generator<'a> {
                 #[doc(hidden)]
                 pub trait __virtual {
                     const FORCED: &'static str;
-                }
-
-                /// One loaded thing as a field of the serialized record (a relation by its
-                /// name); a value an `inverse_of` seeded is not written.
-                #[doc(hidden)]
-                pub trait __ser_head: #p::Load<#model> {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        value: &<Self as #p::Load<#model>>::Value,
-                        map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error>;
-                }
-
-                impl<I: #p::Relation<Source = #model>> __ser_head for #p::Seeded<I> {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
-                impl __ser_head for #p::StrictMark {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
-                impl __ser_head for #p::LooseMark {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
-                /// Every loaded thing of a load list, as fields.
-                #[doc(hidden)]
-                pub trait __ser_set: #p::LoadSet<#model> {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        values: &<Self as #p::LoadSet<#model>>::Values,
-                        map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error>;
-                }
-
-                impl __ser_set for () {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _values: &(),
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
-                impl<H: __ser_head, T: __ser_set> __ser_set for (H, T) {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        values: &<Self as #p::LoadSet<#model>>::Values,
-                        map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        <H as __ser_head>::__ser(&values.0, map)?;
-                        <T as __ser_set>::__ser(&values.1, map)
-                    }
                 }
 
                 // Same-named types elsewhere make the compiler print `post::title`
@@ -1059,7 +994,7 @@ impl<'a> Generator<'a> {
                 })
                 .collect();
             let ser_nested = quote! {
-                impl<#(#gens),*> __ser_head for #nested<#(#gens),*>
+                impl<#(#gens),*> #p::SerHead<#model> for #nested<#(#gens),*>
                 where
                     #(#bounds,)*
                 {

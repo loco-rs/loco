@@ -1,14 +1,14 @@
-error[E0277]: the trait bound `u64: From<&str>` is not satisfied
+error[E0277]: the trait bound `u64: std::convert::From<&str>` is not satisfied
  --> tests/ui/arel__visitors__postgres__test_should_escape_limit.rs:9:61
   |
 9 |     let _ = User::query().order(User::id.asc()).limit("omg".into());
-  |                                                             ^^^^ the trait `From<&str>` is not implemented for `u64`
+  |                                                             ^^^^ the trait `std::convert::From<&str>` is not implemented for `u64`
   |
-  = help: `u64` implements trait `From<T>`:
-            From<bool>
-            From<char>
-            From<std::ascii::Char>
-            From<u16>
-            From<u32>
-            From<u8>
+  = help: `u64` implements trait `std::convert::From<T>`:
+            std::convert::From<bool>
+            std::convert::From<char>
+            std::convert::From<std::ascii::Char>
+            std::convert::From<u16>
+            std::convert::From<u32>
+            std::convert::From<u8>
   = note: required for `&str` to implement `Into<u64>`

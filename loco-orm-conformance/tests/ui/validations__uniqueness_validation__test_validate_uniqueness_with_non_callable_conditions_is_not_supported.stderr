@@ -1,11 +1,11 @@
-error[E0618]: expected function, found `topic::approved`
- --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_with_non_callable_conditions_is_not_supported.rs:9:36
+error[E0618]: expected function, found `loco_orm::col::Col<Topic, __names::approved, 0, 2>`
+ --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_with_non_callable_conditions_is_not_supported.rs:9:40
   |
-6 | #[model(table = "topics")]
-  | --------------------------
+6 | #[model(table_name = "topics")]
+  | -------------------------------
   | |
   | call expression requires function
   | `Topic::approved` defined here
 ...
-9 |     #[validate(unique(conditions = Topic::approved))]
-  |                                    ^^^^^^^^^^^^^^^
+9 |     #[validate(uniqueness(conditions = Topic::approved))]
+  |                                        ^^^^^^^^^^^^^^^

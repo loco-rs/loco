@@ -7,8 +7,8 @@ error[E0599]: no associated function or constant named `abstract_class_table_nam
 13 |     Topic::abstract_class_table_name();
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
    |
-help: there is an associated function `base_class_name` with a similar name
+help: there is an associated function `abstract_class` with a similar name
    |
 13 -     Topic::abstract_class_table_name();
-13 +     Topic::base_class_name();
+13 +     Topic::abstract_class();
    |

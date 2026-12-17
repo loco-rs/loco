@@ -1,13 +1,19 @@
-error[E0277]: column `topic::id` is `Id<Topic>`; it cannot be compared with `&str`
+error[E0277]: column `topic::__names::id` is `loco_orm::Id<Topic>`; it cannot be compared with `&str`
   --> tests/ui/relation_finder__test_member_when_non_ar_object_passed_on_unloaded_relation.rs:21:62
    |
 21 |     Topic::filter(Topic::title.eq("David")).filter(Topic::id.eq("I'm not an AR object")).exists(db).await
-   |                                                              ^^ expected `Id<Topic>` or an expression of that type
+   |                                                              ^^ expected `loco_orm::Id<Topic>` or an expression of that type
    |
-   = help: the trait `topic::__id_ordered<_, _>` is not implemented for `&str`
-note: required by a bound in `topic::id::eq`
-  --> tests/ui/relation_finder__test_member_when_non_ar_object_passed_on_unloaded_relation.rs:14:1
+   = help: the trait `loco_orm::col::ColOrdered<topic::__names::id, loco_orm::Id<Topic>, loco_orm::col::Col<Topic, topic::__names::id, 0, 0>, _, _>` is not implemented for `&str`
+note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
+  --> $WORKSPACE/loco-orm/src/col.rs
    |
-14 | #[model(table = "topics")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
+...
+   |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
+   |     ------------------------------------------------------
+   |     |            |
+   |     |            required by a bound in this associated function
+   |     in this macro invocation
+   = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)

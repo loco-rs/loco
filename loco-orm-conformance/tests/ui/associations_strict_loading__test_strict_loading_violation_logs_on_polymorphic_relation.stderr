@@ -15,8 +15,8 @@ error[E0277]: relation `treasure::looter` is not loaded; add `.includes(Treasure
 note: required by a bound in `LoadedTreasure::<L>::looter`
   --> tests/ui/associations_strict_loading__test_strict_loading_violation_logs_on_polymorphic_relation.rs:18:1
    |
-18 | #[model(table = "treasures")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedTreasure::<L>::looter`
+18 | #[model(table_name = "treasures")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedTreasure::<L>::looter`
 ...
 24 |     pub looter: Looter,
    |         ------ required by a bound in this associated function

@@ -231,7 +231,9 @@ async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_c
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let time = NaiveDateTime::from_timestamp_micros(1_700_000_000_000_123).unwrap();
+    let time = chrono::DateTime::from_timestamp_micros(1_700_000_000_000_123)
+        .unwrap()
+        .naive_utc();
     let record = PgArray::new()
         .timestamps(Some(vec![time]))
         .create(cx.db())

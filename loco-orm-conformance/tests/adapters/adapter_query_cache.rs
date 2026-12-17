@@ -17,7 +17,7 @@ async fn adapter__test_create_with_query_cache() {
     let tx = cx.tx().await;
     // `@connection.enable_query_cache!`
     let cache = Cached::new(&tx);
-    let count = Post::query().count(&cache).await.unwrap_or(-1);
+    let _count = Post::query().count(&cache).await.unwrap_or(-1);
     raw::execute("INSERT INTO posts(title, body) VALUES ('', '')")
         .run(&cache)
         .await

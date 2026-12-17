@@ -1,8 +1,8 @@
 error[E0599]: no method named `unknown_attribute` found for struct `NewBook<__State>` in the current scope
   --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:14:35
    |
- 7 | #[model(table = "books")]
-   | ------------------------- method `unknown_attribute` not found for this struct
+ 7 | #[model(table_name = "books")]
+   | ------------------------------ method `unknown_attribute` not found for this struct
 ...
 14 |     Book::insert_all([Book::new().unknown_attribute("Test")], db).await?;
    |                                   ^^^^^^^^^^^^^^^^^
@@ -22,8 +22,8 @@ error[E0061]: this function takes 1 argument but 2 arguments were supplied
 note: associated function defined here
   --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:7:1
    |
- 7 | #[model(table = "books")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+ 7 | #[model(table_name = "books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: remove the extra argument
    |
