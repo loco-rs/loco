@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `auth::basic::BasicAuth`: a Tower layer for `Routes::layer` that protects routes with one username and password (HTTP Basic, RFC 7617). Missing or wrong credentials get `401` with a `WWW-Authenticate: Basic realm="..."` challenge (realm `Restricted` by default, set with `.realm(...)`). Credentials are compared as SHA-256 digests in constant time. Only routes added before `.layer(...)` are protected. Requires the `auth` feature (on by default).
+
 ## 1.4.0 - 2026-11-30
 
 ### Security

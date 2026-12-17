@@ -88,6 +88,15 @@ since they restate the trait's own API.
 - `fn` **get_ref**`(self: &Self) -> Option<RefGuard<T>>` — Get a reference to a value of type T from the shared store
 - `fn` **insert**`(self: &Self, val: T)` — Insert a value of type T into the shared store
 - `fn` **remove**`(self: &Self) -> Option<T>` — Remove a value of type T from the shared store
+## `auth::basic`
+
+- `struct` **BasicAuth** — Tower layer that protects routes with one HTTP Basic username and password
+- `struct` **BasicAuthService** — The service [`BasicAuth`] wraps around each route
+
+### `BasicAuth`
+
+- `fn` **new**`(username: impl Trait, password: impl Trait) -> Self` — Accepts only requests that send `username` and `password`
+- `fn` **realm**`(self: Self, realm: &str) -> Self` — Sets the realm sent in the `WWW-Authenticate` challenge
 ## `auth::cookies`
 
 - `struct` **CookieOptions**` { secure: bool, max_age: Option<u64> }` — Cookie attributes Loco applies to the cookies it sets: `Path=/`,

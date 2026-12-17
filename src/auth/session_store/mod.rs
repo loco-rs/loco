@@ -46,6 +46,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::auth::ct_eq;
 use crate::{
     app::AppContext,
     config::{Config, SessionStoreKind},
@@ -621,12 +622,6 @@ pub(crate) fn log_id(series: &str) -> String {
 /// The key a session id is stored under.
 pub(crate) fn hash(value: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(value.as_bytes()))
-}
-
-/// Equality that does not stop at the first differing byte.
-pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 pub(crate) fn now() -> i64 {
