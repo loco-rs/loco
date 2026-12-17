@@ -1121,18 +1121,7 @@ impl Fixtures {
                  (SELECT COUNT(*) > 0 FROM \"{table}\")) \
                  WHERE pg_get_serial_sequence('\"{table}\"', '{column}') IS NOT NULL"
             );
-            db.__execute(Statement {
-                locked: false,
-                local: false,
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: false,
-                label: None,
-                sql: sql.into(),
-                binds: Vec::new(),
-            })
-            .await?;
+            db.__execute(Statement::new(sql, Vec::new())).await?;
         }
         Ok(())
     }
@@ -1533,17 +1522,7 @@ static BATCH_LABEL: crate::ast::Label = crate::ast::Label {
 };
 
 fn plain(sql: &str) -> Statement {
-    Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: sql.to_string().into(),
-        binds: Vec::new(),
-    }
+    Statement::new(sql.to_string(), Vec::new())
 }
 
 fn collect_yml(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {
@@ -1815,17 +1794,7 @@ impl JoinSet {
             .collect::<Vec<_>>()
             .join(", ");
         let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
-        Ok(Statement {
-            locked: false,
-            local: false,
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            sql: sql.into(),
-            binds,
-        })
+        Ok(Statement::new(sql, binds))
     }
 }
 
@@ -2141,17 +2110,7 @@ impl TableSet {
                     .collect::<Vec<_>>()
                     .join(", ");
                 let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
-                out.push(Statement {
-                    locked: false,
-                    local: false,
-                    reports: Vec::new(),
-                    skip_cache: false,
-                    asynchronous: false,
-                    internal: false,
-                    label: None,
-                    sql: sql.into(),
-                    binds,
-                });
+                out.push(Statement::new(sql, binds));
             }
         }
         Ok(out)
@@ -2490,17 +2449,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
         }
         sql.push(')');
     }
-    Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: sql.into(),
-        binds,
-    }
+    Statement::new(sql, binds)
 }
 
 /// Group consecutive same-table, same-column rows into statements within `chunking`.

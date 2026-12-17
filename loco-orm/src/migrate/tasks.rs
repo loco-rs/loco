@@ -924,15 +924,8 @@ impl DatabaseTasks {
             Dialect::Postgres => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
-                        locked: false,
-                        local: false,
-                        sql: "SELECT current_database()::text".into(),
-                        binds: vec![],
                         skip_cache: true,
-                        asynchronous: false,
-                        internal: false,
-                        label: None,
-                        reports: Vec::new(),
+                        ..crate::ast::Statement::new("SELECT current_database()::text", vec![])
                     })
                     .await?;
                 rows.first()
@@ -942,15 +935,8 @@ impl DatabaseTasks {
             _ => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
-                        locked: false,
-                        local: false,
-                        sql: "PRAGMA database_list".into(),
-                        binds: vec![],
                         skip_cache: true,
-                        asynchronous: false,
-                        internal: false,
-                        label: None,
-                        reports: Vec::new(),
+                        ..crate::ast::Statement::new("PRAGMA database_list", vec![])
                     })
                     .await?;
                 let main = rows
@@ -1006,15 +992,8 @@ impl DatabaseTasks {
         }
         let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
         let run = |sql: String| crate::ast::Statement {
-            locked: false,
-            local: false,
-            sql: sql.into(),
-            binds: vec![],
             skip_cache: true,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            reports: Vec::new(),
+            ..crate::ast::Statement::new(sql, vec![])
         };
         match db.dialect() {
             Dialect::Postgres => {
@@ -1334,15 +1313,8 @@ impl DatabaseTasks {
         };
         let r = admin
             .__execute(crate::ast::Statement {
-                locked: false,
-                local: false,
-                sql: sql.into(),
-                binds: vec![],
                 skip_cache: true,
-                asynchronous: false,
-                internal: false,
-                label: None,
-                reports: Vec::new(),
+                ..crate::ast::Statement::new(sql, vec![])
             })
             .await;
         admin.close().await;

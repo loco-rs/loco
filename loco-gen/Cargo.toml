@@ -18,6 +18,10 @@ with-db = []
 [lib]
 path = "src/lib.rs"
 
+[[example]]
+name = "generate"
+required-features = ["with-db"]
+
 [dependencies]
 
 cruet = "1.0"

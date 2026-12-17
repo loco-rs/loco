@@ -377,15 +377,8 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
-                locked: false,
-                local: false,
-                sql: sql.into(),
-                binds: vec![],
                 skip_cache: true,
-                asynchronous: false,
-                internal: false,
-                label: None,
-                reports: Vec::new(),
+                ..Statement::new(sql, vec![])
             })
             .await?;
         let versions: Vec<String> = rows

@@ -112,21 +112,14 @@ impl<D: SqlDialect> SqlBuf<D> {
 
     /// The statement; `reports` and `skip_cache` are set by the caller.
     pub fn finish(self) -> Statement {
-        Statement {
-            local: false,
-            sql: {
+        Statement::new(
+            {
                 let text = SqlText::from(self.sql.as_str());
                 give_scratch(self.sql);
                 text
             },
-            binds: self.binds,
-            reports: Vec::new(),
-            skip_cache: false,
-            locked: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-        }
+            self.binds,
+        )
     }
 
     /// A buffer that writes `IN` lists as literals.

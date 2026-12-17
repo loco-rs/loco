@@ -139,6 +139,16 @@ pub struct Attached<'a, T> {
 }
 
 impl<'a, T> Attached<'a, T> {
+    fn from_raw(t: RawTarget<'a>) -> Self {
+        Self {
+            shape: t.shape,
+            key: t.key,
+            stored: t.stored,
+            marked: t.marked,
+            _row: PhantomData,
+        }
+    }
+
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
     pub const fn new_record(&self) -> bool {
@@ -666,54 +676,37 @@ pub struct Graph<M: Keyed + Writable, K = ()> {
 }
 
 impl<M: Keyed + Writable> Graph<M, ()> {
-    /// A new record: its create shape (a `belongs_to` key or an owner key may be left unset
-    /// when the graph provides it).
-    pub fn create<N: PartialRow<M>>(shape: N) -> Self {
+    const fn rooted(root: Root<M>) -> Self {
         Self {
-            root: Root::New(shape.__partial()),
+            root,
             kids: (),
             skip: false,
             indexed: false,
             marked: false,
             sibling: None,
         }
+    }
+
+    /// A new record: its create shape (a `belongs_to` key or an owner key may be left unset
+    /// when the graph provides it).
+    pub fn create<N: PartialRow<M>>(shape: N) -> Self {
+        Self::rooted(Root::New(shape.__partial()))
     }
 
     /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
     /// A new record from the columns it will be written with.
     #[doc(hidden)]
     pub(crate) fn __from_values(values: Vec<(&'static str, Bind)>) -> Self {
-        Self {
-            root: Root::New(values),
-            kids: (),
-            skip: false,
-            indexed: false,
-            marked: false,
-            sibling: None,
-        }
+        Self::rooted(Root::New(values))
     }
 
     pub(crate) fn unshaped() -> Self {
-        Self {
-            root: Root::New(Vec::new()),
-            kids: (),
-            skip: false,
-            indexed: false,
-            marked: false,
-            sibling: None,
-        }
+        Self::rooted(Root::New(Vec::new()))
     }
 
     /// A stored record with changes: `Graph::update(post.change().title("x"))`.
     pub fn update(changes: impl Into<Changes<M, OneRow>>) -> Self {
-        Self {
-            root: Root::Existing(changes.into()),
-            kids: (),
-            skip: false,
-            indexed: false,
-            marked: false,
-            sibling: None,
-        }
+        Self::rooted(Root::Existing(changes.into()))
     }
 
     /// A stored record without changes of its own (Rails `post.save` after building children).
@@ -1187,15 +1180,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             <R as super::assoc::ThroughJoin>::SOURCE_NAME,
             &mut raw,
         );
-        raw.into_iter()
-            .map(|t| Attached {
-                shape: t.shape,
-                key: t.key,
-                stored: t.stored,
-                marked: t.marked,
-                _row: PhantomData,
-            })
-            .collect()
+        raw.into_iter().map(Attached::from_raw).collect()
     }
     /// The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
     /// (Rails `entry.entryable` on an unsaved entry): `None` when the graph attached none.
@@ -1210,13 +1195,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             <F as crate::model::MorphTo<T>>::STORED,
             &mut raw,
         );
-        raw.pop().map(|t| Attached {
-            shape: t.shape,
-            key: t.key,
-            stored: t.stored,
-            marked: t.marked,
-            _row: PhantomData,
-        })
+        raw.pop().map(Attached::from_raw)
     }
 
     /// The records attached under `relation`, oldest first, read back before the save (Rails
@@ -1225,15 +1204,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     pub fn targets<R: Relation<Source = M>>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
         let mut raw = Vec::new();
         self.kids.__targets(R::NAME, &mut raw);
-        raw.into_iter()
-            .map(|t| Attached {
-                shape: t.shape,
-                key: t.key,
-                stored: t.stored,
-                marked: t.marked,
-                _row: PhantomData,
-            })
-            .collect()
+        raw.into_iter().map(Attached::from_raw).collect()
     }
 
     /// The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the
@@ -2069,6 +2040,51 @@ pub trait Kid<M: Keyed + Writable>: Send {
     );
 }
 
+/// Run the add callbacks of a new owner's attachment now, as Rails does at `build` (D209); whether any ran.
+fn fire_adds<R, G>(child: &G) -> Result<bool>
+where
+    R: Relation,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+{
+    let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
+    fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
+    fire::<R>(R::AFTER_ADD, Owner::New, member)?;
+    Ok(!R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty())
+}
+
+/// Drop the attached child when it is the new record of this `shape` and `named` says the relation fits.
+fn take_matching<T, G>(child: &mut Option<G>, shape: &[(&'static str, Bind)], named: bool) -> bool
+where
+    T: Keyed + Writable,
+    G: Pending<T>,
+{
+    let matches = named && child.as_ref().is_some_and(|c| c.__shape() == Some(shape));
+    if matches {
+        *child = None;
+    }
+    matches
+}
+
+/// `__after_at` of a kid that saves when its own relation's `autosave` marker is reached.
+macro_rules! kid_after_at {
+    () => {
+        async fn __after_at<E: Executor>(
+            &mut self,
+            relation: &'static str,
+            record: &M,
+            fresh: bool,
+            skip: bool,
+            db: &E,
+        ) -> Result<()> {
+            if relation == R::NAME {
+                Kid::<M>::__after(self, record, fresh, skip, db).await?;
+            }
+            Ok(())
+        }
+    };
+}
+
 fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, index: Option<usize>)
 where
     R: Relation,
@@ -2216,15 +2232,7 @@ where
         Ok(())
     }
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
-            && (name == R::NAME);
-        if matches {
-            self.child = None;
-        }
-        matches
+        take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
 
     fn __count(&self, name: &str) -> usize {
@@ -2258,26 +2266,11 @@ where
         if child.__marked() {
             return Ok(());
         }
-        let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
-        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
-        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
+        self.attached = fire_adds::<R, G>(child)?;
         Ok(())
     }
 
-    async fn __after_at<E: Executor>(
-        &mut self,
-        relation: &'static str,
-        record: &M,
-        fresh: bool,
-        skip: bool,
-        db: &E,
-    ) -> Result<()> {
-        if relation == R::NAME {
-            Kid::<M>::__after(self, record, fresh, skip, db).await?;
-        }
-        Ok(())
-    }
+    kid_after_at!();
 
     fn __validate(
         &self,
@@ -2727,15 +2720,7 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
-            && (name == R::NAME);
-        if matches {
-            self.child = None;
-        }
-        matches
+        take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
 
     fn __count(&self, name: &str) -> usize {
@@ -2755,26 +2740,11 @@ where
         if child.__marked() || self.linked {
             return Ok(());
         }
-        let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
-        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
-        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
+        self.attached = fire_adds::<R, G>(child)?;
         Ok(())
     }
 
-    async fn __after_at<E: Executor>(
-        &mut self,
-        relation: &'static str,
-        record: &M,
-        fresh: bool,
-        skip: bool,
-        db: &E,
-    ) -> Result<()> {
-        if relation == R::NAME {
-            Kid::<M>::__after(self, record, fresh, skip, db).await?;
-        }
-        Ok(())
-    }
+    kid_after_at!();
 
     fn __validate(
         &self,
@@ -2860,15 +2830,11 @@ where
     G: Pending<R::Target>,
 {
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
-        let matches = self
-            .child
-            .as_ref()
-            .is_some_and(|child| child.__shape() == Some(shape))
-            && (name == R::NAME || name == R::JOIN_NAME);
-        if matches {
-            self.child = None;
-        }
-        matches
+        take_matching::<R::Target, G>(
+            &mut self.child,
+            shape,
+            name == R::NAME || name == R::JOIN_NAME,
+        )
     }
 
     fn __count(&self, name: &str) -> usize {
@@ -2898,26 +2864,11 @@ where
         if child.__marked() {
             return Ok(());
         }
-        let member = member(child.__stored(), child.__shape().unwrap_or(&[]));
-        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
-        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
-        self.attached = !R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty();
+        self.attached = fire_adds::<R, G>(child)?;
         Ok(())
     }
 
-    async fn __after_at<E: Executor>(
-        &mut self,
-        relation: &'static str,
-        record: &M,
-        fresh: bool,
-        skip: bool,
-        db: &E,
-    ) -> Result<()> {
-        if relation == R::NAME {
-            Kid::<M>::__after(self, record, fresh, skip, db).await?;
-        }
-        Ok(())
-    }
+    kid_after_at!();
 
     fn __validate(
         &self,
