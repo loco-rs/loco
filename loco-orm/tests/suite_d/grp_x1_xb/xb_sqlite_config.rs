@@ -178,7 +178,7 @@ async fn numeric_pragmas_take_a_number_or_its_text_in_memory_and_file() {
 
 #[tokio::test]
 async fn sqlite_only_options_are_refused_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

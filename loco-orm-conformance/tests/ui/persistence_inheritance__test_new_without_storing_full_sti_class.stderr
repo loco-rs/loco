@@ -1,13 +1,13 @@
-error[E0277]: the trait bound `&str: loco_orm::expr::Assign<company::type_, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm::col::Col<Company, __names::type_, 0, 1>, loco_orm::expr::Plain>` is not satisfied
   --> tests/ui/persistence_inheritance__test_new_without_storing_full_sti_class.rs:22:34
    |
 22 |     let _ = Company::new().type_("SpecialCo");
-   |                            ----- ^^^^^^^^^^^ the trait `loco_orm::expr::Value<company::type_, WhichCompany>` is not implemented for `&str`
+   |                            ----- ^^^^^^^^^^^ the trait `loco_orm::expr::Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `&str`
    |                            |
    |                            required by a bound introduced by this call
    |
-help: the trait `Value<company::type_, WhichCompany>` is not implemented for `&str`
-      but trait `Value<company::type_, std::string::String>` is implemented for it
+help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, std::string::String>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -22,12 +22,12 @@ help: the trait `Value<company::type_, WhichCompany>` is not implemented for `&s
    | | }
    | |_- in this macro invocation
    = help: for that trait implementation, expected `std::string::String`, found `WhichCompany`
-   = note: required for `&str` to implement `loco_orm::expr::Assign<company::type_, loco_orm::expr::Plain>`
-note: required by a bound in `NewCompany::<State>::type_`
+   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Company, __names::type_, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `NewCompany::<__State>::type_`
   --> tests/ui/persistence_inheritance__test_new_without_storing_full_sti_class.rs:13:1
    |
-13 | #[model(table = "companies", sti(column = type_))]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewCompany::<State>::type_`
+13 | #[model(table_name = "companies", sti(column = type_))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewCompany::<__State>::type_`
 ...
 17 |     pub type_: Option<WhichCompany>,
    |         ----- required by a bound in this associated function

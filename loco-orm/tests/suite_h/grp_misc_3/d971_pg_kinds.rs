@@ -33,7 +33,7 @@ pub struct Kind {
 static LOCK: scratch::Serial = scratch::Serial::new("d971_pg_kinds_LOCK");
 
 async fn db() -> Option<(Db, scratch::SerialGuard)> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_url().ok()?;
     let guard = LOCK.lock().await;
     let db = Db::connect(&url).await.unwrap();
     for sql in [
@@ -184,7 +184,7 @@ async fn null_in_every_type() -> Result<()> {
 
 #[tokio::test]
 async fn reflection_reports_each_type_and_array() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let _g = LOCK.lock().await;

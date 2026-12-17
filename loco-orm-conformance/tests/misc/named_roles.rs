@@ -219,7 +219,7 @@ async fn connection_adapters__connection_handler__test_setting_writing_role_whil
         .connect_named(BASE, ShardKey::DEFAULT, "also_writing", cx.db().clone())
         .connect_named(BASE, ShardKey("one"), "also_writing", cx.db().clone());
     check("L115", &vec![BASE.0]);
-    let _ = reg.setup_shared_connection_pool().unwrap();
+    reg.setup_shared_connection_pool().unwrap();
 }
 
 // ---- integer shard keys (D2942) ----

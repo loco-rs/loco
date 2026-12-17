@@ -15,7 +15,7 @@ pub struct User {
 
 #[tokio::test]
 async fn citext_features() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d968_citext: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

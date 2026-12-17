@@ -87,7 +87,7 @@ async fn count(db: &Db, table: &str) -> i64 {
 static PG_TABLES: scratch::Serial = scratch::Serial::new("be_fault_telemetry_PG_TABLES");
 
 async fn pg(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_fault_telemetry: ORM_PG_URL is not set; the Postgres runs are skipped");
         return None;
     };
@@ -162,7 +162,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
         return;
     };
     ddl(&direct, true).await;
-    let url = std::env::var("ORM_PG_URL").unwrap();
+    let url = crate::common::pg_url().unwrap();
     let (proxy, via) = Proxy::start(&url).await;
     let through = Db::connect_with(ConnectOptions::new(&via).max_connections(1))
         .await

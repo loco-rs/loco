@@ -3542,7 +3542,7 @@ async fn associations__eager__test_base_messages() {
     loco_orm_conformance::oracle::check_held(
         "L1160#0",
         &["refute_empty"],
-        !developers.is_empty() && events.iter().any(|n| *n == developers.len()),
+        !developers.is_empty() && events.contains(&developers.len()),
     );
     loco_orm_conformance::oracle::check_held("L1160#1", &["refute_nil"], events.last().is_some());
 }

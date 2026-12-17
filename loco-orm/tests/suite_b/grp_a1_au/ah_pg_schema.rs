@@ -15,7 +15,7 @@ impl Change for Step {
 }
 
 async fn db() -> Option<Db> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_url().ok()?;
     Some(Db::connect(&url).await.unwrap())
 }
 

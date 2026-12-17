@@ -19,7 +19,7 @@ async fn distinct_with_order_outside_select_list() {
     let dir = scratch::path(format!("st_dist_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut urls = vec![format!("sqlite://{}/d.sqlite3?mode=rwc", dir.display())];
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         urls.push(url);
     }
     for url in urls {

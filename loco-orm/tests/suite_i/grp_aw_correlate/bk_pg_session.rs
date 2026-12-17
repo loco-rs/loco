@@ -5,7 +5,7 @@ use loco_orm::constraints::{set_constraints, set_constraints_sql, ConstraintMode
 use loco_orm::{raw, ConnectOptions, Db, Error, SessionValue};
 
 fn pg_url() -> Option<String> {
-    std::env::var("ORM_PG_URL").ok()
+    crate::common::pg_url().ok()
 }
 
 async fn show(db: &Db, name: &str) -> String {

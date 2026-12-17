@@ -16,7 +16,7 @@ pub struct Net {
 
 #[tokio::test]
 async fn postgres_network_dirty_tracking() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();
@@ -58,7 +58,7 @@ async fn postgres_network_dirty_tracking() {
 
 #[tokio::test]
 async fn postgres_serial_with_long_table_name() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

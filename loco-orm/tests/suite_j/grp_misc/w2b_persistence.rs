@@ -451,7 +451,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn hooks_on_both_dialects() -> Result<()> {
     let db = Db::connect_with(ConnectOptions::new("sqlite::memory:")).await?;
     every_check(&db, &SQLITE_DDL).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("w2b_persistence: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

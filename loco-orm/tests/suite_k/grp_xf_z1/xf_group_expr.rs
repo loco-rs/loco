@@ -35,7 +35,7 @@ fn grouped_arithmetic_is_inlined_and_ungrouped_is_bound() {
 
 #[tokio::test]
 async fn postgres_groups_by_an_expression() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

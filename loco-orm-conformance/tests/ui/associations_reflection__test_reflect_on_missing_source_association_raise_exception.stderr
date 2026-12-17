@@ -1,8 +1,8 @@
 error[E0277]: the `source` of a `through` relation is not a relation of `Department`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:21:1
    |
-21 | #[model(table = "hotels")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+21 | #[model(table_name = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[polymorphic]` field needs `source_type`
    |
 help: the trait `loco_orm::write::RelOf<5001110832631420061>` is not implemented for `Department`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:9:1
@@ -13,8 +13,8 @@ help: the trait `loco_orm::write::RelOf<5001110832631420061>` is not implemented
 help: `Department` implements trait `loco_orm::write::RelOf<NAME>`
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:6:1
    |
- 6 | #[model(table = "departments")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ 6 | #[model(table_name = "departments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `loco_orm::write::RelOf<4803915265308704093>`
    | `loco_orm::write::RelOf<9447946695048713426>`

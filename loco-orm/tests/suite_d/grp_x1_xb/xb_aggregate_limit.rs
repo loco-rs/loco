@@ -63,7 +63,7 @@ async fn sqlite() {
 
 #[tokio::test]
 async fn postgres() {
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         run(&url).await;
     }
 }

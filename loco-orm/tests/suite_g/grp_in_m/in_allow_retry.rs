@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 #[tokio::test]
 async fn reads_allow_retry_writes_do_not() {
     let mut urls = vec!["sqlite::memory:".to_string()];
-    if let Ok(u) = std::env::var("ORM_PG_URL") {
+    if let Ok(u) = crate::common::pg_url() {
         urls.push(u);
     }
     for url in urls {

@@ -127,7 +127,7 @@ async fn applied_to_a_sqlite_connection() {
 
 #[tokio::test]
 async fn applied_to_a_postgres_connection() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

@@ -37,7 +37,7 @@ async fn each_db(
         out.push(("sqlite", db));
         guards.push(path);
     }
-    if let (Ok(pg_url), false) = (std::env::var("ORM_PG_URL"), pg_ddl.is_empty()) {
+    if let (Ok(pg_url), false) = (crate::common::pg_server_url(), pg_ddl.is_empty()) {
         {
             let admin = Db::connect(&pg_url).await.unwrap();
             let schema = format!("kv_{name}");

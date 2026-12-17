@@ -85,7 +85,7 @@ async fn invalid_pragma_errors_and_postgres_rejects_read_only() {
     )
     .await;
     assert!(bad.is_err());
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         let r = Db::connect_with(ConnectOptions::new(&url).read_only(true)).await;
         assert!(matches!(r, Err(Error::Unsupported { .. })), "{:?}", r.err());
     } else {

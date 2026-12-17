@@ -10,7 +10,7 @@ use loco_orm::raw;
 
 #[tokio::test]
 async fn domain_and_composite_columns_report_their_own_type_names() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

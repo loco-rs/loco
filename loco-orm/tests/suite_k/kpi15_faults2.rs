@@ -17,7 +17,7 @@ use loco_orm::{raw, ConnectOptions};
 const BOUND: Duration = Duration::from_secs(30);
 
 fn url() -> Option<String> {
-    let url = std::env::var("ORM_PG_URL").ok();
+    let url = crate::common::pg_url().ok();
     if url.is_none() {
         eprintln!("kpi15_faults2: ORM_PG_URL is not set; skipped");
     }

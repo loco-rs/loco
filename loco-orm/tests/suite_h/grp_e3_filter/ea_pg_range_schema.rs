@@ -8,7 +8,7 @@ use loco_orm::reflect::PgKind as T;
 
 #[tokio::test]
 async fn data_type_of_range_types() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_range_schema: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

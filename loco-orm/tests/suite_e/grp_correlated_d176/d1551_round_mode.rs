@@ -69,7 +69,7 @@ async fn sqlite_matches_rust_decimal() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_matches_rust_decimal() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

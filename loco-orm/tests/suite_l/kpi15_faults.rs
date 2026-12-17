@@ -19,7 +19,7 @@ use tokio::sync::Barrier;
 const BOUND: Duration = Duration::from_secs(30);
 
 async fn connect(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("kpi15_faults: ORM_PG_URL is not set; skipped");
         return None;
     };

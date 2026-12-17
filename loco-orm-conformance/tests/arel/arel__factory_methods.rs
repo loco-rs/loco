@@ -48,7 +48,7 @@ async fn arel__factory_methods__test_coalesce() {
 
 #[tokio::test]
 async fn arel__factory_methods__test_cast() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // `@factory.cast users[:active], "boolean"`: `CAST("users"."active" AS boolean)`
     let q = ActiveUser::query().select(loco_orm::sql::cast::<bool, _>(ActiveUser::active));
     check_node_sql("L82", &Sql::of(&q, loco_orm::error::Dialect::Postgres));

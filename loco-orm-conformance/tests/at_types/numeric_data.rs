@@ -108,7 +108,7 @@ async fn numeric_data__test_numeric_fields_with_scale() {
     use loco_orm::types::{AttributeInput, AttributeType};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let bank = DecimalAttr::<10, 2>::cast(AttributeInput::Float(1586.431_223_34))
+    let bank = DecimalAttr::<10, 2>::cast(AttributeInput::Float(1_586.431_223_340))
         .unwrap()
         .unwrap();
     let big = DecimalAttr::<15, 2>::cast(AttributeInput::Decimal(Decimal::new(

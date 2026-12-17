@@ -179,7 +179,7 @@ async fn sqlite_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions)
 }
 
 async fn pg_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) -> Option<Env> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("kpi12_elock: ORM_PG_URL is not set; the PostgreSQL half of {name} is skipped");
         return None;
     };

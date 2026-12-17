@@ -25,7 +25,7 @@ scheme!(
     const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
 );
-/// `deterministic: true, support_unencrypted_data: false` while the configuration allows clear text.
+// `deterministic: true, support_unencrypted_data: false` while the configuration allows clear text.
 #[rustfmt::skip]
 scheme!(
     OptOut,
@@ -34,7 +34,7 @@ scheme!(
     const DOWNCASE: bool = true;
     const SUPPORT_UNENCRYPTED: Option<bool> = Some(false);
 );
-/// `deterministic: true, support_unencrypted_data: true` while the configuration refuses it.
+// `deterministic: true, support_unencrypted_data: true` while the configuration refuses it.
 #[rustfmt::skip]
 scheme!(
     OptIn,
@@ -52,7 +52,7 @@ fn old_previous() -> &'static [Previous] {
     }];
     &P
 }
-/// `encrypts :name, deterministic: true, downcase: false` with `config.previous = [{ downcase: true, deterministic: true }]`.
+// `encrypts :name, deterministic: true, downcase: false` with `config.previous = [{ downcase: true, deterministic: true }]`.
 #[rustfmt::skip]
 scheme!(
     Old,

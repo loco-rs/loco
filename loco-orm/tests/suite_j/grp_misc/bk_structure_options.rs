@@ -50,7 +50,7 @@ async fn sqlite_ignore_named_and_path_with_spaces() {
 
 #[tokio::test]
 async fn postgres_dump_options_and_failures() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };
@@ -134,7 +134,7 @@ fn schema_lists_and_per_driver_flags() {
 
 #[tokio::test]
 async fn postgres_dump_schemas_from_a_search_path() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

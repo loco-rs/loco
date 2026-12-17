@@ -1,5 +1,24 @@
-error[E0599]: no method named `update_columns` found for struct `Readonly<T>` in the current scope
+error[E0599]: the method `update_columns` exists for struct `Readonly<Developer>`, but its trait bounds were not satisfied
   --> tests/ui/readonly__test_cant_update_columns_readonly_record.rs:25:17
    |
 25 |     let _ = dev.update_columns(db).await;
-   |                 ^^^^^^^^^^^^^^ method not found in `Readonly<Developer>`
+   |                 ^^^^^^^^^^^^^^ method cannot be called on `Readonly<Developer>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/query/readonly.rs
+   |
+   | pub struct Readonly<T>(T);
+   | ---------------------- doesn't satisfy `<Readonly<Developer> as ChangeSet>::Rows = OneRow`, `Readonly<Developer>: ChangeSetOne` or `Readonly<Developer>: ChangeSet`
+   |
+   = note: the following trait bounds were not satisfied:
+           `<Readonly<Developer> as ChangeSet>::Rows = OneRow`
+           which is required by `Readonly<Developer>: ChangeSetOne`
+           `Readonly<Developer>: ChangeSet`
+           which is required by `Readonly<Developer>: ChangeSetOne`
+           `<&Readonly<Developer> as ChangeSet>::Rows = OneRow`
+           which is required by `&Readonly<Developer>: ChangeSetOne`
+           `&Readonly<Developer>: ChangeSet`
+           which is required by `&Readonly<Developer>: ChangeSetOne`
+           `<&mut Readonly<Developer> as ChangeSet>::Rows = OneRow`
+           which is required by `&mut Readonly<Developer>: ChangeSetOne`
+           `&mut Readonly<Developer>: ChangeSet`
+           which is required by `&mut Readonly<Developer>: ChangeSetOne`

@@ -54,7 +54,7 @@ async fn connection_ids() {
     ids(&db).await;
     drop(db);
     let _ = std::fs::remove_file(&path);
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await.unwrap();
         ids(&db).await;
     }

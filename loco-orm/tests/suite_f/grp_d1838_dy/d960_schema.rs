@@ -173,7 +173,7 @@ async fn sqlite_schema_features() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_schema_features() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

@@ -433,7 +433,7 @@ async fn instrumentation__test_payload_connection_with_query_cache_disabled() {
     let pool = cx.db().pool_id(loco_orm::Role::Writing);
     let matching: Vec<Seen> = drain(&log).into_iter().filter(|s| s.pool == pool).collect();
     check_held("L139", &["refute_empty"], !matching.is_empty());
-    check_held("L139", &["refute_nil"], matching.first().is_some());
+    check_held("L139", &["refute_nil"], !matching.is_empty());
 }
 
 #[tokio::test]

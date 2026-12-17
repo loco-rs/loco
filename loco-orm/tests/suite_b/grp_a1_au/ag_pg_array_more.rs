@@ -16,7 +16,7 @@ pub struct ArrMore {
 
 #[tokio::test]
 async fn multi_dimensional_and_uniqueness() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

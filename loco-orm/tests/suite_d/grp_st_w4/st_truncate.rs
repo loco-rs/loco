@@ -94,7 +94,7 @@ async fn truncate_single_many_typed_and_text_pk() {
     let dir = scratch::path(format!("st_tr_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     run(&format!("sqlite://{}/t.sqlite3?mode=rwc", dir.display())).await;
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         run(&url).await;
     }
 }

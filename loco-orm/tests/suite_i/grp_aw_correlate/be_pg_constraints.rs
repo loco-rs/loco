@@ -5,7 +5,7 @@ use loco_orm::{raw, Db, Error};
 
 #[tokio::test]
 async fn several_names_and_repair_before_commit() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

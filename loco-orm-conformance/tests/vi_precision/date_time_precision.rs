@@ -443,8 +443,8 @@ async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
                 .await
                 .unwrap(),
         );
-        let foo = found.expect("ok");
-        let (created, updated) = (foo.created_at.unwrap().0, foo.updated_at.unwrap().0);
+        let row = found.expect("ok");
+        let (created, updated) = (row.created_at.unwrap().0, row.updated_at.unwrap().0);
         check(keys[2], &created.utc().timestamp());
         check(keys[3], &created.to_rails_string());
         check(keys[4], &updated.to_rails_string());

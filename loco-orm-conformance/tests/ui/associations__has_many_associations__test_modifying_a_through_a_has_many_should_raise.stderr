@@ -6,8 +6,8 @@ error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, loco_orm
    |
   ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
-   | #[model(table = "posts")]
-   | ------------------------- doesn't satisfy `_: ThroughSource`
+   | #[model(table_name = "posts")]
+   | ------------------------------ doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
            `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
@@ -20,8 +20,8 @@ error[E0599]: the method `set_ids` exists for struct `ThroughManyOf<'_, loco_orm
    |
   ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
-   | #[model(table = "posts")]
-   | ------------------------- doesn't satisfy `_: ThroughSource`
+   | #[model(table_name = "posts")]
+   | ------------------------------ doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
            `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
@@ -34,8 +34,8 @@ error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, loco_orm_co
    |
   ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
-   | #[model(table = "posts")]
-   | ------------------------- doesn't satisfy `_: ThroughSource`
+   | #[model(table_name = "posts")]
+   | ------------------------------ doesn't satisfy `_: ThroughSource`
    |
    = note: the following trait bounds were not satisfied:
            `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
@@ -48,8 +48,8 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_
    |
   ::: crates/ar1/src/../../../src/ar/assoc/f1.rs
    |
-   | #[model(table = "posts")]
-   | ------------------------- doesn't satisfy `_: ThroughSource`
+   | #[model(table_name = "posts")]
+   | ------------------------------ doesn't satisfy `_: ThroughSource`
    |
   ::: $WORKSPACE/loco-orm/src/write/assoc.rs
    |

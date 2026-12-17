@@ -514,7 +514,7 @@ async fn create_and_drop_database_sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn create_and_drop_database_postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("b7e_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
@@ -541,7 +541,7 @@ async fn db_debug_hides_password() -> Result<()> {
     let shown = format!("{db:?}");
     assert!(shown.contains("Sqlite") && shown.contains("Db"), "{shown}");
     assert!(!shown.contains("sqlite::memory:"));
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         let pg = Db::connect(&url).await?;
         let shown = format!("{pg:?}");
         assert!(
@@ -629,7 +629,7 @@ fn postgres() -> Result<()> {
 }
 
 async fn postgres_run() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("b7e_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

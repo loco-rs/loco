@@ -18,7 +18,7 @@ use loco_orm::raw;
 static PG_LOCK: scratch::Serial = scratch::Serial::new("ar_pg_bucket_rows_PG_LOCK");
 
 async fn pg() -> Option<Db> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_server_url().ok()?;
     Some(Db::connect(&url).await.unwrap())
 }
 
@@ -254,7 +254,7 @@ async fn adapters__postgresql__enum__test_enum_type_explicit_schema() {
 async fn adapters__postgresql__enum__test_enum_type_scoped_to_schemas() {
     let _l = PG_LOCK.lock().await;
     let Some(db) = pg().await else { return };
-    let url = std::env::var("ORM_PG_URL").unwrap();
+    let url = crate::common::pg_server_url().unwrap();
     enum_clean(&db).await;
     exec(&db, "CREATE SCHEMA test_schema").await;
     let scoped = Db::connect(&format!("{url}?options=-csearch_path%3Dtest_schema"))

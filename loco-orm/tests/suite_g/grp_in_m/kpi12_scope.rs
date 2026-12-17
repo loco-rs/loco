@@ -42,7 +42,7 @@ async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
         .unwrap();
     raw::execute(sqlite).run(&db).await.unwrap();
     out.push(("sqlite", db));
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         for sql in [
             "DROP SCHEMA IF EXISTS kq_scope CASCADE",

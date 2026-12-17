@@ -236,7 +236,7 @@ async fn each_db(
             .await
             .unwrap(),
     ));
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+    if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kmig_{name}");
         for sql in [
@@ -306,7 +306,21 @@ async fn migrate_lock_held_pg() {
         let holder = Migrator::new(&db, slow.clone());
         let waiter = Migrator::new(&db, slow).lock_timeout(Duration::from_millis(200));
         let (first, second) = tokio::join!(holder.up(), async {
-            tokio::time::sleep(Duration::from_millis(300)).await;
+            // Start once the holder is inside its migration (so it holds the lock), not after a
+            // fixed delay a loaded machine can overrun.
+            for _ in 0..500 {
+                let (n,): (i64,) = raw::query(
+                    "SELECT count(*) FROM pg_stat_activity \
+                     WHERE state = 'active' AND pid <> pg_backend_pid() AND query LIKE '%pg_sleep(1.5)%'",
+                )
+                .one(&db)
+                .await
+                .unwrap();
+                if n > 0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
             waiter.up().await
         });
         assert_eq!(first.unwrap().len(), 1);

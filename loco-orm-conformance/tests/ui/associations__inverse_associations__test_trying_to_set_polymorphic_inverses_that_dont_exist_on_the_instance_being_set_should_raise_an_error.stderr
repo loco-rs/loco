@@ -1,8 +1,8 @@
 error[E0271]: type mismatch resolving `<interests as Relation>::Target == Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:20:1
    |
-20 | #[model(table = "faces")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
+20 | #[model(table_name = "faces")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
    |
 note: expected this to be `Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:8:23
@@ -22,8 +22,8 @@ note: required by a bound in `loco_orm::Relation::Inv`
 error[E0271]: type mismatch resolving `<interests as Relation>::Target == Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:20:1
    |
-20 | #[model(table = "faces")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
+20 | #[model(table_name = "faces")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
    |
 note: expected this to be `Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:8:23
@@ -36,8 +36,8 @@ note: expected this to be `Face`
 error[E0271]: type mismatch resolving `<interests as Relation>::Target == Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:20:1
    |
-20 | #[model(table = "faces")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
+20 | #[model(table_name = "faces")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<interests as Relation>::Target == Face`
    |
 note: expected this to be `Face`
   --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:8:23

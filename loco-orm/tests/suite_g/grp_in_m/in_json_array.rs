@@ -42,7 +42,7 @@ async fn round_trip(db: &Db, element: &str) -> Result<()> {
 
 #[tokio::test]
 async fn json_array_round_trips_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

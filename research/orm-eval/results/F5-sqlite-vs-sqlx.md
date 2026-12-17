@@ -100,3 +100,5 @@ Same commands and machine, median of 3 passes (ns per operation). The machine wa
 | c12 (extra op) | 98,583 | 176,968 | 0.56 |
 
 Ratios match the first run within noise (b3 0.40 to 0.44; c7 1.00 to 1.04, samples vary 145-194 µs). loco-orm is not slower than raw sqlx in any case except that c7 is a tie.
+
+c7 alone (`BENCH_OPS_ONLY=c7 BENCH_OPS_RUNS=5`), 10 interleaved loco/raw pairs, pinned: loco/raw per pair 0.65 0.66 0.77 0.73 0.73 0.78 0.81 0.78 0.72 0.72, median 0.73 (129 vs 179 µs per 100-row delete_all). In the full run c7 follows c5's 1k-row inserts, and that order is what moves the ratio to 1.0-1.15; run alone, delete_all is below raw.

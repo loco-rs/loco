@@ -63,7 +63,7 @@ fn sql_snapshots_and_ddl() -> Result<()> {
 
 #[tokio::test]
 async fn money_ops() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1607_money_ops: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

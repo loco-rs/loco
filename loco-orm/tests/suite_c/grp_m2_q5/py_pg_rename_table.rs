@@ -44,7 +44,7 @@ async fn relations(db: &Db, name: &str) -> i64 {
 
 #[tokio::test]
 async fn rename_table_renames_pk_objects_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

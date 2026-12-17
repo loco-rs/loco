@@ -87,7 +87,7 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
 async fn raw_savepoint_rollback() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     run(&db, &SQLITE_DDL, true).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("xe_raw_savepoint: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

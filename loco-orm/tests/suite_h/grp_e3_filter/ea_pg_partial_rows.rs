@@ -8,7 +8,7 @@ use loco_orm::raw;
 use loco_orm::reflect::{PgKind, Reflect};
 
 async fn pg() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_partial_rows: ORM_PG_URL is not set; skipped");
         return None;
     };

@@ -22,7 +22,7 @@ pub struct BpeEnum {
 
 #[tokio::test]
 async fn model_over_a_pg_enum_column() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

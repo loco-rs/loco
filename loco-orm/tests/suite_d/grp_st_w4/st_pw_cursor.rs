@@ -14,7 +14,7 @@ pub struct Row {
 
 #[tokio::test]
 async fn cursor_statements_pass_the_guard() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("skip: ORM_PG_URL not set");
         return;
     };

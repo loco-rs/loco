@@ -69,7 +69,7 @@ fn acceptable_inputs() {
 
 #[tokio::test]
 async fn uuid_rows() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_uuid_rows: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

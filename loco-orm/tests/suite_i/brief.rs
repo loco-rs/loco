@@ -311,7 +311,7 @@ async fn brief_on_sqlite() -> Outcome<()> {
 
 #[tokio::test]
 async fn brief_on_postgres() -> Outcome<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("brief: ORM_PG_URL is not set, the Postgres run is skipped");
         return Ok(());
     };

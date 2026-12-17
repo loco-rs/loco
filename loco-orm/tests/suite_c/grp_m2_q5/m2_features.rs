@@ -1077,7 +1077,7 @@ async fn schema_qualified_model_filters_and_plucks() {
 #[tokio::test]
 async fn schema_search_path_resolves_unqualified_names() {
     use loco_orm::{ConnectOptions, Db};
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         // SQLite has no schemas: the option is rejected at connect.
         let err =
             Db::connect_with(ConnectOptions::new("sqlite::memory:").schema_search_path(&["a"]))
@@ -1133,7 +1133,7 @@ async fn schema_search_path_resolves_unqualified_names() {
 #[tokio::test]
 async fn schema_qualified_migration_operations_on_postgres() {
     use loco_orm::Db;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         return;
     };
     let admin = Db::connect(&url).await.unwrap();
