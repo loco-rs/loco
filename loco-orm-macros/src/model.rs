@@ -365,7 +365,6 @@ pub(crate) struct Generator<'a> {
     pub(crate) model_name: String,
     pub(crate) table: String,
     pub(crate) module: Ident,
-    pub(crate) new_shape: Ident,
     pub(crate) changes_trait: Ident,
     pub(crate) loaded: Ident,
     pub(crate) fields: &'a [FieldInfo],
@@ -457,7 +456,6 @@ impl<'a> Generator<'a> {
             model_name: model_name.clone(),
             table,
             module: Ident::new(&snake, model.span()),
-            new_shape: format_ident!("{}Draft", model_name),
             changes_trait: format_ident!("{}Changeset", model_name),
             loaded: format_ident!("Loaded{}", model_name),
             fields,
@@ -619,9 +617,12 @@ impl<'a> Generator<'a> {
         let module = self.module()?;
         let consts = self.consts();
         let new_shape = self.writable.then(|| {
-            let (draft, plain, changes) =
-                (self.new_shape(), self.new_struct(), self.changes_struct());
-            quote!(#draft #plain #changes)
+            let (valid, plain, changes) = (
+                self.record_valid(),
+                self.new_struct(),
+                self.changes_struct(),
+            );
+            quote!(#valid #plain #changes)
         });
         let changes = self.changes();
         let loaded = self.loaded();
@@ -734,10 +735,6 @@ impl<'a> Generator<'a> {
                 }
             }
         })
-    }
-
-    pub(crate) fn required(&self) -> Vec<&FieldInfo> {
-        self.fields.iter().filter(|f| f.required()).collect()
     }
 
     // -- scope key and CTE shape (D71.1, D71.7) ---------------------------

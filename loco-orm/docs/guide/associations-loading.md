@@ -350,7 +350,6 @@ reply.change().set(Reply::parent_id, other.id).update(&tx).await?;
 `includes(author: :posts)` over a `has_one` is a nested `.includes(..)`: one statement per level, and the loaded accessors read without a query.
 
 ```rust
-# #![recursion_limit = "256"]
 # fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table_name = "g46_addressed_authors")]

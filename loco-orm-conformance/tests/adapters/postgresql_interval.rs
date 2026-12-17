@@ -105,15 +105,18 @@ async fn adapters__postgresql__interval__test_interval_type() {
         .plus(PgInterval::minutes(5))
         .plus(PgInterval::new(0, 0, 6_234_567));
     IntervalDataType::new()
-        .maximum_term(Some(max))
-        .minimum_term(Some(min))
-        .all_terms(Some(vec![
-            PgInterval::months(1),
-            PgInterval::years(1),
-            PgInterval::hours(1),
-        ]))
+        .set(IntervalDataType::maximum_term, Some(max))
+        .set(IntervalDataType::minimum_term, Some(min))
+        .set(
+            IntervalDataType::all_terms,
+            Some(vec![
+                PgInterval::months(1),
+                PgInterval::years(1),
+                PgInterval::hours(1),
+            ]),
+        )
         // `legacy_term: "33 years"`, read back as the ISO text
-        .legacy_term(Some(PgInterval::years(33)))
+        .set(IntervalDataType::legacy_term, Some(PgInterval::years(33)))
         .create(m.db())
         .await
         .unwrap();
@@ -142,7 +145,10 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_invalid_st
     let m = with_table().await;
     // Rails casts "1 year 2 minutes" (not ISO 8601) to nil.
     let i = IntervalDataType::new()
-        .maximum_term(PgInterval::parse_iso8601("1 year 2 minutes"))
+        .set(
+            IntervalDataType::maximum_term,
+            PgInterval::parse_iso8601("1 year 2 minutes"),
+        )
         .create(m.db())
         .await
         .unwrap();
@@ -158,7 +164,10 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
     let m = with_table().await;
     // `minimum_term: 36000` (seconds)
     let i = IntervalDataType::new()
-        .minimum_term(Some(PgInterval::seconds(36000)))
+        .set(
+            IntervalDataType::minimum_term,
+            Some(PgInterval::seconds(36000)),
+        )
         .create(m.db())
         .await
         .unwrap();
@@ -189,12 +198,12 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
     }
     let m = with_table().await;
     IntervalDataType::new()
-        .maximum_term(Some(PgInterval::years(6)))
+        .set(IntervalDataType::maximum_term, Some(PgInterval::years(6)))
         .create(m.db())
         .await
         .unwrap();
     IntervalDataType::new()
-        .maximum_term(Some(PgInterval::months(4)))
+        .set(IntervalDataType::maximum_term, Some(PgInterval::months(4)))
         .create(m.db())
         .await
         .unwrap();

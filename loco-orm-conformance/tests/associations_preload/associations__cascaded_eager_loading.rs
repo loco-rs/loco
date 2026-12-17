@@ -387,30 +387,36 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
     let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
     let old_post = ij::HookedPost::new()
-        .author_id(david.id)
-        .title("first post")
-        .body("test")
+        .set(ij::HookedPost::author_id, david.id)
+        .set(ij::HookedPost::title, "first post")
+        .set(ij::HookedPost::body, "test")
         .create(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
-        .post_id(old_post.id)
-        .body("a response")
-        .author(ij::HookedCommentAuthor::HookedAuthor(mary.id))
+        .set(ij::HookedComment::post_id, old_post.id)
+        .set(ij::HookedComment::body, "a response")
+        .set_morph(
+            ij::HookedComment::author,
+            ij::HookedCommentAuthor::HookedAuthor(mary.id),
+        )
         .create(&tx)
         .await
         .unwrap();
     let recent_post = ij::HookedPost::new()
-        .author_id(david.id)
-        .title("first post")
-        .body("test")
+        .set(ij::HookedPost::author_id, david.id)
+        .set(ij::HookedPost::title, "first post")
+        .set(ij::HookedPost::body, "test")
         .create(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
-        .post_id(recent_post.id)
-        .body("a response")
-        .author(ij::HookedCommentAuthor::HookedAuthor(bob.id))
+        .set(ij::HookedComment::post_id, recent_post.id)
+        .set(ij::HookedComment::body, "a response")
+        .set_morph(
+            ij::HookedComment::author,
+            ij::HookedCommentAuthor::HookedAuthor(bob.id),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -436,30 +442,36 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
     let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
     let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
     let old_post = ij::HookedPost::new()
-        .author_id(david.id)
-        .title("first post")
-        .body("test")
+        .set(ij::HookedPost::author_id, david.id)
+        .set(ij::HookedPost::title, "first post")
+        .set(ij::HookedPost::body, "test")
         .create(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
-        .post_id(old_post.id)
-        .body("a response")
-        .author(ij::HookedCommentAuthor::HookedAuthor(mary.id))
+        .set(ij::HookedComment::post_id, old_post.id)
+        .set(ij::HookedComment::body, "a response")
+        .set_morph(
+            ij::HookedComment::author,
+            ij::HookedCommentAuthor::HookedAuthor(mary.id),
+        )
         .create(&tx)
         .await
         .unwrap();
     let recent_post = ij::HookedPost::new()
-        .author_id(david.id)
-        .title("first post")
-        .body("test")
+        .set(ij::HookedPost::author_id, david.id)
+        .set(ij::HookedPost::title, "first post")
+        .set(ij::HookedPost::body, "test")
         .create(&tx)
         .await
         .unwrap();
     ij::HookedComment::new()
-        .post_id(recent_post.id)
-        .body("a response")
-        .author(ij::HookedCommentAuthor::HookedAuthor(bob.id))
+        .set(ij::HookedComment::post_id, recent_post.id)
+        .set(ij::HookedComment::body, "a response")
+        .set_morph(
+            ij::HookedComment::author,
+            ij::HookedCommentAuthor::HookedAuthor(bob.id),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -546,9 +558,9 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let saved = Reply::new()
-            .title("gaga")
-            .content("boo-boo")
-            .parent_id(Id::<Topic>::new(1))
+            .set(Reply::title, "gaga")
+            .set(Reply::content, "boo-boo")
+            .set(Reply::parent_id, Id::<Topic>::new(1))
             .create(&tx)
             .await;
         check("L132", &saved.is_ok());

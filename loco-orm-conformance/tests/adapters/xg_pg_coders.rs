@@ -47,7 +47,10 @@ async fn adapters__postgresql__array__test_array_with_serialized_attributes() {
     .await
     .unwrap();
     SerializedPgArray::new()
-        .tags(Attr(MyTags(vec!["one".to_owned(), "two".to_owned()])))
+        .set(
+            SerializedPgArray::tags,
+            Attr(MyTags(vec!["one".to_owned(), "two".to_owned()])),
+        )
         .create(cx.db())
         .await
         .unwrap();
@@ -65,7 +68,10 @@ async fn adapters__postgresql__array__test_array_with_serialized_attributes() {
     check("L75", &tags.map(|t| t.0.clone()));
     let saved = record
         .change()
-        .tags(Attr(MyTags(vec!["three".to_owned(), "four".to_owned()])))
+        .set(
+            SerializedPgArray::tags,
+            Attr(MyTags(vec!["three".to_owned(), "four".to_owned()])),
+        )
         .update(cx.db())
         .await
         .unwrap();
@@ -107,7 +113,7 @@ async fn adapters__postgresql__bytea__test_serialize() {
         .await
         .unwrap();
     let saved = ByteaSerialized::new()
-        .serialized(Attr("hello world".to_owned()))
+        .set(ByteaSerialized::serialized, Attr("hello world".to_owned()))
         .create(cx.db())
         .await
         .unwrap();

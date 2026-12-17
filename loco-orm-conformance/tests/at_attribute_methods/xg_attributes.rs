@@ -10,7 +10,7 @@ use serde_json::json;
 async fn attribute_methods__test_attributes_for_database() {
     let _cx = Cx::new(&[]).await;
     let content = Coded(json!({"one": 1, "two": 2}));
-    let topic = YamlTopic::new().content(content.clone());
+    let topic = YamlTopic::new().set(YamlTopic::content, content.clone());
     // `attributes_for_database` is what the write binds; `instantiate` reads it back.
     let database_form = topic.attribute_change(YamlTopic::content);
     check_held(

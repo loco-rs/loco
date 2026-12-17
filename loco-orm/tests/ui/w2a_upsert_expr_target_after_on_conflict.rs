@@ -8,7 +8,7 @@ pub struct Book {
 }
 
 fn main() {
-    let _ = Book::upsert(Book::new().isbn("1"))
+    let _ = Book::upsert(Book::new().set(Book::isbn, "1"))
         .on_conflict(Book::isbn)
         .on_conflict_expr(lower(Book::isbn));
 }

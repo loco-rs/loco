@@ -45,27 +45,27 @@ struct Setup {
 async fn setup(tx: &Transaction<'_>) -> Setup {
     let account = DtAccount::find(Id::new(1), tx).await.unwrap();
     let message = Message::new()
-        .subject("Hello world!")
+        .set(Message::subject, "Hello world!")
         .create(tx)
         .await
         .unwrap();
     let with_message = Entry::new()
-        .entryable(message.id)
-        .account_id(account.id)
+        .set_morph(Entry::entryable, message.id)
+        .set(Entry::account_id, account.id)
         .create(tx)
         .await
         .unwrap();
     let comment = Comment::find(Id::new(1), tx).await.unwrap();
     let with_comment = Entry::new()
-        .entryable(comment.id)
-        .account_id(account.id)
+        .set_morph(Entry::entryable, comment.id)
+        .set(Entry::account_id, account.id)
         .create(tx)
         .await
         .unwrap();
     let post = Post::find(Id::new(1), tx).await.unwrap();
     let with_post = Entry::new()
-        .entryable(post.id)
-        .account_id(account.id)
+        .set_morph(Entry::entryable, post.id)
+        .set(Entry::account_id, account.id)
         .create(tx)
         .await
         .unwrap();
@@ -196,26 +196,32 @@ async fn delegated_type__test_association_uuid() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let message = UuidMessage::new()
-        .uuid(Uuid::new_v4())
-        .subject("Hello world!")
+        .set(UuidMessage::uuid, Uuid::new_v4())
+        .set(UuidMessage::subject, "Hello world!")
         .create(&tx)
         .await
         .unwrap();
     let with_message = DtUuidEntry::new()
-        .uuid(Uuid::new_v4())
-        .entryable(DtUuidEntryEntryable::UuidMessage(message.uuid))
+        .set(DtUuidEntry::uuid, Uuid::new_v4())
+        .set_morph(
+            DtUuidEntry::entryable,
+            DtUuidEntryEntryable::UuidMessage(message.uuid),
+        )
         .create(&tx)
         .await
         .unwrap();
     let comment = UuidComment::new()
-        .uuid(Uuid::new_v4())
-        .content("comment")
+        .set(UuidComment::uuid, Uuid::new_v4())
+        .set(UuidComment::content, "comment")
         .create(&tx)
         .await
         .unwrap();
     let with_comment = DtUuidEntry::new()
-        .uuid(Uuid::new_v4())
-        .entryable(DtUuidEntryEntryable::UuidComment(comment.uuid))
+        .set(DtUuidEntry::uuid, Uuid::new_v4())
+        .set_morph(
+            DtUuidEntry::entryable,
+            DtUuidEntryEntryable::UuidComment(comment.uuid),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -242,25 +248,25 @@ async fn delegated_type__test_touch_account() {
         - chrono::Duration::days(3);
     Message::filter(Message::id.eq(s.message.id))
         .change()
-        .updated_at(Some(before))
+        .set(Message::updated_at, Some(before))
         .update_all(&tx)
         .await
         .unwrap();
     Entry::filter(Entry::id.eq(s.with_message.id))
         .change()
-        .updated_at(Some(before))
+        .set(Entry::updated_at, Some(before))
         .update_all(&tx)
         .await
         .unwrap();
     DtAccount::filter(DtAccount::id.eq(Id::new(1)))
         .change()
-        .updated_at(Some(before))
+        .set(DtAccount::updated_at, Some(before))
         .update_all(&tx)
         .await
         .unwrap();
     Recipient::new()
-        .message_id(s.message.id)
-        .email_address("test@test.com")
+        .set(Recipient::message_id, s.message.id)
+        .set(Recipient::email_address, "test@test.com")
         .create(&tx)
         .await
         .unwrap();
@@ -308,12 +314,22 @@ async fn delegated_type__test_builder_method() {
     // from the built shape, is a `Message`.
     let class = match Entry::build_entryable(EntryEntryableClass::Message) {
         EntryEntryableBuilt::Message(shape) => class_of(&shape.create(&tx).await.unwrap()),
-        EntryEntryableBuilt::Comment(shape) => {
-            class_of(&shape.body("x").post_id(1).create(&tx).await.unwrap())
-        }
-        EntryEntryableBuilt::Post(shape) => {
-            class_of(&shape.title("x").body("y").create(&tx).await.unwrap())
-        }
+        EntryEntryableBuilt::Comment(shape) => class_of(
+            &shape
+                .set(Comment::body, "x")
+                .set(Comment::post_id, 1)
+                .create(&tx)
+                .await
+                .unwrap(),
+        ),
+        EntryEntryableBuilt::Post(shape) => class_of(
+            &shape
+                .set(Post::title, "x")
+                .set(Post::body, "y")
+                .create(&tx)
+                .await
+                .unwrap(),
+        ),
     };
     check("L115", &class);
 }

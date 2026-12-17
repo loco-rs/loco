@@ -557,7 +557,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let eponine = DeveloperWithExtendOption::new()
-        .name("Eponine")
+        .set(DeveloperWithExtendOption::name, "Eponine")
         .create(&tx)
         .await
         .unwrap();
@@ -597,7 +597,11 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let cx = Cx::new(JOIN_MODEL_FIXTURES).await;
     let tx = cx.tx().await;
     let post = HtPost::find(THINKING, &tx).await.unwrap();
-    let tag = HtTag::new().name("doomed").create(&tx).await.unwrap();
+    let tag = HtTag::new()
+        .set(HtTag::name, "doomed")
+        .create(&tx)
+        .await
+        .unwrap();
     post.assoc(HtPost::tags).push(&tag, &tx).await.unwrap();
     check(
         "L578",
@@ -637,9 +641,21 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let cx = Cx::new(JOIN_MODEL_FIXTURES).await;
     let tx = cx.tx().await;
     let post = HtPost::find(THINKING, &tx).await.unwrap();
-    let doomed = HtTag::new().name("doomed").create(&tx).await.unwrap();
-    let doomed2 = HtTag::new().name("doomed2").create(&tx).await.unwrap();
-    let quaked = HtTag::new().name("quaked").create(&tx).await.unwrap();
+    let doomed = HtTag::new()
+        .set(HtTag::name, "doomed")
+        .create(&tx)
+        .await
+        .unwrap();
+    let doomed2 = HtTag::new()
+        .set(HtTag::name, "doomed2")
+        .create(&tx)
+        .await
+        .unwrap();
+    let quaked = HtTag::new()
+        .set(HtTag::name, "quaked")
+        .create(&tx)
+        .await
+        .unwrap();
     post.assoc(HtPost::tags).push(&doomed, &tx).await.unwrap();
     post.assoc(HtPost::tags).push(&doomed2, &tx).await.unwrap();
     check(
@@ -677,11 +693,15 @@ async fn habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let student = HbStudent::new()
-        .name("Ben Bitdiddle")
+        .set(HbStudent::name, "Ben Bitdiddle")
         .create(&tx)
         .await
         .unwrap();
-    let lesson = HbLesson::new().name("SICP").create(&tx).await.unwrap();
+    let lesson = HbLesson::new()
+        .set(HbLesson::name, "SICP")
+        .create(&tx)
+        .await
+        .unwrap();
     lesson
         .assoc(HbLesson::students)
         .push(&student, &tx)
@@ -744,7 +764,11 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
 async fn associations__belongs_to_associations__test_failing_create() {
     let cx = Cx::new(&["companies", "accounts"]).await;
     let tx = cx.tx().await;
-    let client = a2::Firm::new().name("Jimmy").create(&tx).await.unwrap();
+    let client = a2::Firm::new()
+        .set(a2::Firm::name, "Jimmy")
+        .create(&tx)
+        .await
+        .unwrap();
     let account = client
         .assoc(a2::Firm::account)
         .create(a2::Account::new(), &tx)
@@ -767,14 +791,14 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     let tx = cx.tx().await;
     let firm = RFirm::find(1, &tx).await.unwrap();
     let good = RClient::new()
-        .name("Good")
-        .type_("Client")
+        .set(RClient::name, "Good")
+        .set(RClient::type_, "Client")
         .create(&tx)
         .await
         .unwrap();
     let bad = RClient::new()
-        .name("Bad")
-        .type_("Client")
+        .set(RClient::name, "Bad")
+        .set(RClient::type_, "Client")
         .create(&tx)
         .await
         .unwrap();
@@ -817,7 +841,7 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
     let general = CountedCategory::find(cat::GENERAL, &tx).await.unwrap();
     general
         .change()
-        .categorizations_count(Some(100))
+        .set(CountedCategory::categorizations_count, Some(100))
         .update(&tx)
         .await
         .unwrap();
@@ -847,7 +871,7 @@ async fn associations__extension__test_extension_with_dirty_target() {
     let (found, sql) = capture(async {
         let welcome = ExtPost::find(post_fx::WELCOME, &tx).await?;
         let mut comments = welcome.assoc(ExtPost::comments).collection();
-        comments.build(Comment::new().body("New comment"));
+        comments.build(Comment::new().set(Comment::body, "New comment"));
         let hit = comments
             .with_content("New comment", &tx)
             .await?

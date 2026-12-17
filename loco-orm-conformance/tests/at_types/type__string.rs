@@ -8,7 +8,11 @@ async fn type__string__test_string_mutations_are_detected() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `klass.create!(name: "Sean")`
-    let created = Author::new().name("Sean").create(&tx).await.unwrap();
+    let created = Author::new()
+        .set(Author::name, "Sean")
+        .create(&tx)
+        .await
+        .unwrap();
     let mut author = Tracked::new(created);
     check("L12", &!author.changed());
     // `author.name << " Griffin"`
@@ -19,7 +23,7 @@ async fn type__string__test_string_mutations_are_detected() {
         .original()
         .clone()
         .change()
-        .name(author.name.clone())
+        .set(Author::name, author.name.clone())
         .update(&tx)
         .await
         .unwrap();

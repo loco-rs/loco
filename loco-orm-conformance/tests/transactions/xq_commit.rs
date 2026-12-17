@@ -33,7 +33,7 @@ async fn approve(db: &impl Primary, id: i64, value: bool) -> Result<()> {
     Topic::find(Id::new(id), db)
         .await?
         .change()
-        .approved(value)
+        .set(Topic::approved, value)
         .update(db)
         .await?;
     Ok(())
@@ -127,7 +127,7 @@ async fn approve_title(db: &impl Primary, title: &str) -> Result<()> {
     Topic::find(Id::new(topics::FIFTH), db)
         .await?
         .change()
-        .title(Some(title.to_owned()))
+        .set(Topic::title, Some(title.to_owned()))
         .update(db)
         .await?;
     Ok(())
@@ -168,7 +168,7 @@ async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollba
             Topic::find(Id::new(topics::FIFTH), tx)
                 .await?
                 .change()
-                .content(Some("Ruby on Rails - modified".to_owned()))
+                .set(Topic::content, Some("Ruby on Rails - modified".to_owned()))
                 .update(tx)
                 .await?;
             Ok(())

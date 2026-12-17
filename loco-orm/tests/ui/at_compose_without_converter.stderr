@@ -11,9 +11,9 @@ help: the trait `Convert<Post, _>` is not implemented for `Counted`
    |
  5 | struct Counted(i32);
    | ^^^^^^^^^^^^^^
-note: required by a bound in `PostChanges::<T>::compose_from`
+note: required by a bound in `PostChangeset::<T>::compose_from`
   --> tests/ui/support/models.rs
    |
    | #[model]
-   | ^^^^^^^^ required by this bound in `PostChanges::<T>::compose_from`
+   | ^^^^^^^^ required by this bound in `PostChangeset::<T>::compose_from`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

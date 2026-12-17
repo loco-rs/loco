@@ -1,13 +1,28 @@
-error[E0599]: no method named `name` found for struct `ShipChanges<T>` in the current scope
-  --> tests/ui/rr_readonly_attribute.rs:12:19
+error[E0277]: cannot write column `__names::name` of `Ship`: it has no setter
+  --> tests/ui/rr_readonly_attribute.rs:12:23
+   |
+12 |     ship.change().set(Ship::name, "changed name").update(db).await?;
+   |                   --- ^^^^^^^^^^ the key and the lock version have no setter
+   |                   |
+   |                   required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::col::WriteOk<Ship, __names::name>` is not implemented for `loco_orm::col::Ro<std::string::String, NotNull>`
+help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
+  --> src/col.rs
+   |
+   | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
+   | | where
+   | |     M: Model,
+   | |     L: 'static,
+   | |     M::Cols: Spec<G, J>,
+   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+   | |__________________________________-------------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Ship as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::WriteOk<Ship, __names::name>`
+   = note: required for `loco_orm::col::Col<Ship, __names::name, 0, 1>` to implement `loco_orm::col::Settable`
+note: required by a bound in `ShipChangeset::<T>::set`
+  --> tests/ui/rr_readonly_attribute.rs:4:1
    |
  4 | #[model(table_name = "rr_ships")]
-   | --------------------------------- method `name` not found for this struct
-...
-12 |     ship.change().name("changed name").update(db).await?;
-   |                   ^^^^ method not found in `ShipChanges<OneRow>`
-   |
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following traits define an item `name`, perhaps you need to implement one of them:
-           candidate #1: `sqlx_core::column::Column`
-           candidate #2: `sqlx_core::type_info::TypeInfo`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ShipChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

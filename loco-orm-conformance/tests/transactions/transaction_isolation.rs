@@ -105,7 +105,7 @@ async fn transaction_isolation__test_pool_transaction_isolation_level() {
     check("L84", &scoped.default_isolation());
     scoped
         .transaction::<_, _, Error>(async |tx| {
-            Tag::new().name("jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create(tx).await?;
             Ok(())
         })
         .await
@@ -133,7 +133,7 @@ async fn transaction_isolation__test_pool_transaction_isolation_level_but_transa
     check("L110", &scoped.default_isolation());
     scoped
         .transaction_with(level(Isolation::RepeatableRead), async |tx| {
-            Tag::new().name("jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create(tx).await?;
             Ok::<_, Error>(())
         })
         .await
@@ -166,7 +166,7 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     tag_pool
         .transaction::<_, _, Error>(async |tx| {
             check("L135", &tx.isolation());
-            Tag::new().name("jon").create(tx).await?;
+            Tag::new().set(Tag::name, "jon").create(tx).await?;
             // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
             check("L136", &dog_pool.default_isolation());
             Dog::new().create(&dog_pool).await?;
@@ -199,7 +199,11 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
     check("L158", &tag_pool.default_isolation());
     // `Tag.create!` and `Dog.create!` with no block: each write runs in a transaction at the
     // handle's default level.
-    Tag::new().name("jon").create(&tag_pool).await.unwrap();
+    Tag::new()
+        .set(Tag::name, "jon")
+        .create(&tag_pool)
+        .await
+        .unwrap();
     Dog::new().create(&dog_pool).await.unwrap();
     check("L298", &begins_with(&events, "READ COMMITTED"));
 }
@@ -259,11 +263,11 @@ async fn transaction_isolation__test_repeatable_read() {
     }
     let cx = Cx::isolated(NONE).await;
     let db = cx.db();
-    let tag = Tag::new().name("jon").create(db).await.unwrap();
+    let tag = Tag::new().set(Tag::name, "jon").create(db).await.unwrap();
     db.transaction_with(level(Isolation::RepeatableRead), async |tx| {
         Tag::find(tag.id, tx).await?;
         let other = Tag::find(tag.id, db).await?;
-        other.change().name("emily").update(db).await?;
+        other.change().set(Tag::name, "emily").update(db).await?;
         let seen = Tag::find(tag.id, tx).await?;
         check("L236", &seen.name);
         Ok::<_, Error>(())

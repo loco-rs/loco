@@ -246,18 +246,22 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let post = f1::Post::new()
-        .id(Id::new(1234))
-        .title("Some title")
-        .body("Some content")
+        .set(f1::Post::id, Id::new(1234))
+        .set(f1::Post::title, "Some title")
+        .set(f1::Post::body, "Some content")
         .create(&tx)
         .await
         .expect("post");
     // `author = Author.new(id: 33); author.post = post; author.save`
-    let author = Graph::create(AuAuthor::new().id(Id::new(33)).name("Hank Moody"))
-        .has_one(AuAuthor::post, Graph::of(&post))
-        .save(&tx)
-        .await
-        .expect("saved");
+    let author = Graph::create(
+        AuAuthor::new()
+            .set(AuAuthor::id, Id::new(33))
+            .set(AuAuthor::name, "Hank Moody"),
+    )
+    .has_one(AuAuthor::post, Graph::of(&post))
+    .save(&tx)
+    .await
+    .expect("saved");
     let found = author
         .related(AuAuthor::post)
         .first(&tx)
@@ -328,15 +332,19 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
     let cx = Cx::new(&["tags", "taggings", "posts"]).await;
     let tx = cx.tx().await;
     let tagging = AhOneTagging::new()
-        .tag_id(Some(2))
+        .set(AhOneTagging::tag_id, Some(2))
         .create(&tx)
         .await
         .unwrap();
-    Graph::create(AhOnePost::new().title("foo").body("bar"))
-        .has_one(AhOnePost::tagging, Graph::of(&tagging))
-        .save(&tx)
-        .await
-        .unwrap();
+    Graph::create(
+        AhOnePost::new()
+            .set(AhOnePost::title, "foo")
+            .set(AhOnePost::body, "bar"),
+    )
+    .has_one(AhOnePost::tagging, Graph::of(&tagging))
+    .save(&tx)
+    .await
+    .unwrap();
     let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
     check("L151", &stored.taggable_type);
     check("L152", &stored.taggable_id);
@@ -354,13 +362,16 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
     let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let post = f1::Post::new()
-        .title("title")
-        .body("body")
+        .set(f1::Post::title, "title")
+        .set(f1::Post::body, "body")
         .create(&tx)
         .await
         .expect("post");
     Graph::of(&post)
-        .has_many(f1::Post::comments, f1::Comment::new().body("body"))
+        .has_many(
+            f1::Post::comments,
+            f1::Comment::new().set(f1::Comment::body, "body"),
+        )
         .save(&tx)
         .await
         .expect("saved");

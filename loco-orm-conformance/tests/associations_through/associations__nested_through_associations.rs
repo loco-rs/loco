@@ -917,19 +917,19 @@ async fn hotel(tx: &Transaction<'_>) -> (CakeDesigner, DrinkDesigner, Hotel) {
     let drink = DrinkDesigner::new().create(tx).await.unwrap();
     let hotel = Hotel::new().create(tx).await.unwrap();
     let department = Department::new()
-        .hotel_id(hotel.id)
+        .set(Department::hotel_id, hotel.id)
         .create(tx)
         .await
         .unwrap();
     Chef::new()
-        .employable(Employable::from(cake.id))
-        .department_id(department.id)
+        .set_morph(Chef::employable, Employable::from(cake.id))
+        .set(Chef::department_id, department.id)
         .create(tx)
         .await
         .unwrap();
     Chef::new()
-        .employable(Employable::from(drink.id))
-        .department_id(department.id)
+        .set_morph(Chef::employable, Employable::from(drink.id))
+        .set(Chef::department_id, department.id)
         .create(tx)
         .await
         .unwrap();
@@ -1008,26 +1008,26 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
     let tx = cx.tx().await;
     SrNPost::query().all_rows().delete_all(&tx).await.unwrap();
     let post = SrNPost::new()
-        .title("Catchy Title")
-        .body("Interesting body.")
+        .set(SrNPost::title, "Catchy Title")
+        .set(SrNPost::body, "Interesting body.")
         .create(&tx)
         .await
         .unwrap();
     let category = SrNCategory::new()
-        .name("Anything")
+        .set(SrNCategory::name, "Anything")
         .create(&tx)
         .await
         .unwrap();
     SrNCategoryPost::new()
-        .category_id(category.id)
-        .post_id(post.id)
+        .set(SrNCategoryPost::category_id, category.id)
+        .set(SrNCategoryPost::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();
     SrNEssay::new()
-        .writer_id("Bob")
-        .writer_type("Author")
-        .category_id("Anything")
+        .set(SrNEssay::writer_id, "Bob")
+        .set(SrNEssay::writer_type, "Author")
+        .set(SrNEssay::category_id, "Anything")
         .create(&tx)
         .await
         .unwrap();
@@ -1272,7 +1272,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `c = Categorization.new; c.author = authors(:david)`: a new row whose author is David.
-    let shape = || Categorization::new().author_id(Id::new(1));
+    let shape = || Categorization::new().set(Categorization::author_id, Id::new(1));
     let read = |c: &Categorization| {
         c.related(Categorization::post_taggings)
             .order(PostTagging::id)

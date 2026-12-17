@@ -164,7 +164,7 @@ fn is_statement(op: &Operation) -> bool {
 
 async fn make_book(db: &loco_orm::Transaction<'_>, name: &str) -> Book {
     Book::new()
-        .name(name)
+        .set(Book::name, name)
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"))
@@ -200,14 +200,14 @@ async fn instrumentation__test_payload_name_on_update() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = Book::new()
-        .name("test book")
-        .format("paperback")
+        .set(Book::name, "test book")
+        .set(Book::format, "paperback")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let log = subscribe(cx.db());
     book.change()
-        .format("ebook")
+        .set(Book::format, "ebook")
         .update(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -224,7 +224,7 @@ async fn instrumentation__test_payload_name_on_update_all() {
     Book::query()
         .all_rows()
         .change()
-        .format("ebook")
+        .set(Book::format, "ebook")
         .update_all(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -471,7 +471,7 @@ async fn instrumentation__test_payload_affected_rows() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().name(n));
+    let rows = ["One", "Two", "Three", "Four"].map(|n| Book::new().set(Book::name, n));
     Book::insert_all(rows)
         .run(&tx)
         .await
@@ -485,7 +485,7 @@ async fn instrumentation__test_payload_affected_rows() {
     Book::query()
         .filter(Book::name.in_list(["One", "Two", "Three"]))
         .change()
-        .status(Some(2))
+        .set(Book::status, Some(2))
         .update_all(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -516,13 +516,13 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     let lesson = HbLesson::new()
-        .name("Algebra")
+        .set(HbLesson::name, "Algebra")
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     lesson
         .assoc(HbLesson::students)
-        .create(HbStudent::new().name("Jim"), &tx)
+        .create(HbStudent::new().set(HbStudent::name, "Jim"), &tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     HbStudent::query()
@@ -543,7 +543,11 @@ async fn instrumentation__test_payload_affected_rows_cascade() {
 async fn instrumentation__test_no_instantiation_notification_when_no_records() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let author = AsAuthor::new().name("David").create(&tx).await.unwrap();
+    let author = AsAuthor::new()
+        .set(AsAuthor::name, "David")
+        .create(&tx)
+        .await
+        .unwrap();
     let seen: Arc<Mutex<Vec<usize>>> = Arc::default();
     let sink = Arc::clone(&seen);
     cx.db().on_instantiation(move |event| {
@@ -791,7 +795,7 @@ async fn structured_event_subscriber__test_binary_data_is_not_logged() {
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
     Binary::new()
-        .data(b"some binary data".to_vec())
+        .set(Binary::data, b"some binary data".to_vec())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -812,7 +816,7 @@ async fn structured_event_subscriber__test_binary_data_hash() {
     let log = subscribe(cx.db());
     // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
     Binary::new()
-        .data(b"{:a=>1}".to_vec())
+        .set(Binary::data, b"{:a=>1}".to_vec())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -946,7 +950,7 @@ async fn log_subscriber__test_binary_data_is_not_logged() {
     let tx = cx.tx().await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     Binary::new()
-        .data(b"some binary data".to_vec())
+        .set(Binary::data, b"some binary data".to_vec())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
@@ -965,7 +969,7 @@ async fn log_subscriber__test_binary_data_hash() {
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::DEBUG);
     // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
     Binary::new()
-        .data(b"{:a=>1}".to_vec())
+        .set(Binary::data, b"{:a=>1}".to_vec())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));

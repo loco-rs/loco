@@ -20,9 +20,9 @@ const FALSE_VALUES: [&str; 12] = [
 async fn attribute_methods__test_attribute_present() {
     let _cx = Cx::new(FIXTURES).await;
     let t = AtTopic::new()
-        .title("hello there!".to_owned())
-        .written_on(chrono::Utc::now().naive_utc())
-        .author_name(String::new());
+        .set(AtTopic::title, "hello there!".to_owned())
+        .set(AtTopic::written_on, chrono::Utc::now().naive_utc())
+        .set(AtTopic::author_name, String::new());
     check("L164", &t.present(AtTopic::title));
     check("L165", &t.present(AtTopic::heading));
     check("L166", &t.present(AtTopic::written_on));
@@ -34,10 +34,24 @@ async fn attribute_methods__test_attribute_present() {
 async fn attribute_methods__test_attribute_present_with_booleans() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L174", &Boolean::new().value(false).present(Boolean::value));
-    check("L178", &Boolean::new().value(true).present(Boolean::value));
+    check(
+        "L174",
+        &Boolean::new()
+            .set(Boolean::value, false)
+            .present(Boolean::value),
+    );
+    check(
+        "L178",
+        &Boolean::new()
+            .set(Boolean::value, true)
+            .present(Boolean::value),
+    );
     check("L181", &Boolean::new().present(Boolean::value));
-    let b4 = Boolean::new().value(false).create(&tx).await.expect("save");
+    let b4 = Boolean::new()
+        .set(Boolean::value, false)
+        .create(&tx)
+        .await
+        .expect("save");
     let found = Boolean::find(b4.id, &tx).await.expect("find");
     check("L186", &found.present(Boolean::value));
 }
@@ -47,7 +61,7 @@ async fn attribute_methods__test_string_attribute_predicate() {
     let _cx = Cx::new(FIXTURES).await;
     for value in [None, Some(""), Some(" ")] {
         let t = match value {
-            Some(v) => AtTopic::new().author_name(v.to_owned()),
+            Some(v) => AtTopic::new().set(AtTopic::author_name, v.to_owned()),
             None => AtTopic::new(),
         };
         check("L563", &t.predicate(AtTopic::author_name));
@@ -55,14 +69,14 @@ async fn attribute_methods__test_string_attribute_predicate() {
     check(
         "L566",
         &AtTopic::new()
-            .author_name("Name".to_owned())
+            .set(AtTopic::author_name, "Name".to_owned())
             .predicate(AtTopic::author_name),
     );
     for value in FALSE_VALUES {
         check(
             "L569",
             &AtTopic::new()
-                .author_name(value.to_owned())
+                .set(AtTopic::author_name, value.to_owned())
                 .predicate(AtTopic::author_name),
         );
     }
@@ -83,22 +97,26 @@ async fn attribute_methods__test_number_attribute_predicate() {
     check("L575", &Developer::new().predicate(Developer::salary));
     check(
         "L575",
-        &Developer::new().salary(0).predicate(Developer::salary),
+        &Developer::new()
+            .set(Developer::salary, 0)
+            .predicate(Developer::salary),
     );
     check(
         "L575",
         &Developer::new()
-            .salary(cast_int("0"))
+            .set(Developer::salary, cast_int("0"))
             .predicate(Developer::salary),
     );
     check(
         "L578",
-        &Developer::new().salary(1).predicate(Developer::salary),
+        &Developer::new()
+            .set(Developer::salary, 1)
+            .predicate(Developer::salary),
     );
     check(
         "L579",
         &Developer::new()
-            .salary(cast_int("1"))
+            .set(Developer::salary, cast_int("1"))
             .predicate(Developer::salary),
     );
 }
@@ -161,7 +179,7 @@ async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     AtTopic::new()
-        .title("Budget".to_owned())
+        .set(AtTopic::title, "Budget".to_owned())
         .create(&tx)
         .await
         .expect("create");
@@ -178,7 +196,7 @@ async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     AtTopic::new()
-        .title("Budget".to_owned())
+        .set(AtTopic::title, "Budget".to_owned())
         .create(&tx)
         .await
         .expect("create");

@@ -53,8 +53,8 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
     .await;
     let tx = cx.tx().await;
     let car_post = HbPost::new()
-        .title("foo")
-        .body("I like cars!")
+        .set(EpPost::title, "foo")
+        .set(EpPost::body, "I like cars!")
         .create(&tx)
         .await
         .unwrap();
@@ -81,8 +81,8 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
         .await
         .unwrap();
     HbComment::new()
-        .post_id(car_post.id)
-        .body("hmm")
+        .set(EpComment::post_id, car_post.id)
+        .set(EpComment::body, "hmm")
         .create(&tx)
         .await
         .unwrap();
@@ -189,19 +189,19 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
     let cx = Cx::new(&["clubs", "memberships"]).await;
     let tx = cx.tx().await;
     let club = EpClub::new()
-        .name("Aaron cool banana club")
+        .set(EpClub::name, "Aaron cool banana club")
         .create(&tx)
         .await
         .unwrap();
     EpMembership::new()
-        .club_id(club.id)
-        .member_id(9001)
+        .set(EpMembership::club_id, club.id)
+        .set(EpMembership::member_id, 9001)
         .create(&tx)
         .await
         .unwrap();
     EpMembership::new()
-        .club_id(club.id)
-        .member_id(9002)
+        .set(EpMembership::club_id, club.id)
+        .set(EpMembership::member_id, 9002)
         .create(&tx)
         .await
         .unwrap();
@@ -263,7 +263,7 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
         .unwrap()
         .unwrap();
     let postesque = EpPostesque::new()
-        .author_name(last.name.clone())
+        .set(EpPostesque::author_name, last.name.clone())
         .create(&tx)
         .await
         .unwrap();
@@ -325,7 +325,7 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
         .unwrap();
     mary_essay
         .change()
-        .category_id(Some(technology.name.clone()))
+        .set(Essay::category_id, Some(technology.name.clone()))
         .update(&tx)
         .await
         .unwrap();

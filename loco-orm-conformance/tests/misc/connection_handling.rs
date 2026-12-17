@@ -305,8 +305,8 @@ async fn connection_handling__test_common_apis_don_t_permanently_hold_a_connecti
     pool.release_connection();
     check("L197", &!pool.active_connection());
     Post::new()
-        .title("foo".to_owned())
-        .body("bar".to_owned())
+        .set(Post::title, "foo".to_owned())
+        .set(Post::body, "bar".to_owned())
         .create(cx.db())
         .await
         .unwrap();

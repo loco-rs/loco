@@ -136,8 +136,11 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
     UpdateAllTestModel::query()
         .all_rows()
         .change()
-        .body(Coded::<RoundTrip>(RoundTripValue::cast("value from user")))
-        .type_(None::<String>)
+        .set(
+            UpdateAllTestModel::body,
+            Coded::<RoundTrip>(RoundTripValue::cast("value from user")),
+        )
+        .set(UpdateAllTestModel::type_, None::<String>)
         .update_all(&tx)
         .await
         .unwrap();

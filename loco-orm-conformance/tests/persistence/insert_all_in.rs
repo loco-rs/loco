@@ -17,7 +17,11 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["books"];
 
 async fn rafael(tx: &Transaction<'_>) -> AuthorI3 {
-    AuthorI3::new().name("Rafael").create(tx).await.unwrap()
+    AuthorI3::new()
+        .set(AuthorI3::name, "Rafael")
+        .create(tx)
+        .await
+        .unwrap()
 }
 
 async fn books_of(author: &AuthorI3, tx: &Transaction<'_>) -> i64 {
@@ -32,7 +36,7 @@ async fn insert_all__test_insert_all_without_unpersisted_records_has_no_deprecat
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_all([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().set(BookI3::name, "New Book")])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -48,7 +52,7 @@ async fn insert_all__test_insert_without_unpersisted_records_has_no_deprecation(
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_all([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().set(BookI3::name, "New Book")])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -64,7 +68,7 @@ async fn insert_all__test_insert_all_bang_without_unpersisted_records_has_no_dep
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_all([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().set(BookI3::name, "New Book")])
         .run(&tx)
         .await
         .unwrap();
@@ -79,7 +83,7 @@ async fn insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecat
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_all([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().set(BookI3::name, "New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)
@@ -96,7 +100,7 @@ async fn insert_all__test_upsert_without_unpersisted_records_has_no_deprecation(
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_all([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().set(BookI3::name, "New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)

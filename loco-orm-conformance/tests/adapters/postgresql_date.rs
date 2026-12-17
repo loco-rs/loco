@@ -54,13 +54,13 @@ async fn adapters__postgresql__date__test_save_infinity_and_beyond() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let up = PgDateTopic::new()
-        .last_read(Some(Infinitable::Infinity))
+        .set(PgDateTopic::last_read, Some(Infinitable::Infinity))
         .create(&tx)
         .await
         .unwrap();
     check("L19", &inf(&up.last_read.unwrap()));
     let down = PgDateTopic::new()
-        .last_read(Some(Infinitable::NegInfinity))
+        .set(PgDateTopic::last_read, Some(Infinitable::NegInfinity))
         .create(&tx)
         .await
         .unwrap();
@@ -70,7 +70,7 @@ async fn adapters__postgresql__date__test_save_infinity_and_beyond() {
 /// Create a topic with `date` as `last_read` and read it back.
 async fn round_trip(tx: &Transaction<'_>, date: Date) -> Value {
     let t = PgDateTopic::new()
-        .last_read(Some(Infinitable::Finite(date)))
+        .set(PgDateTopic::last_read, Some(Infinitable::Finite(date)))
         .create(tx)
         .await
         .unwrap();

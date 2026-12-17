@@ -449,9 +449,9 @@ async fn adapters__postgresql__schema__test_ignore_nil_schema_search_path() {
 
 async fn thing1(db: &Db) -> Result<()> {
     Thing1::new()
-        .id(1)
-        .name(Some("thing1".to_owned()))
-        .email(Some("thing1@localhost".to_owned()))
+        .set(Thing1::id, 1)
+        .set(Thing1::name, Some("thing1".to_owned()))
+        .set(Thing1::email, Some("thing1@localhost".to_owned()))
         .create(db)
         .await?;
     Ok(())
@@ -521,25 +521,25 @@ async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name()
     thing1(db).await.unwrap_or_else(|e| panic!("create: {e}"));
     counts!(344);
     Thing2::new()
-        .id(1)
-        .name(Some("thing1".to_owned()))
-        .email(Some("thing1@localhost".to_owned()))
+        .set(Thing2::id, 1)
+        .set(Thing2::name, Some("thing1".to_owned()))
+        .set(Thing2::email, Some("thing1@localhost".to_owned()))
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     counts!(350);
     Thing3::new()
-        .id(1)
-        .name(Some("thing1".to_owned()))
-        .email(Some("thing1@localhost".to_owned()))
+        .set(Thing3::id, 1)
+        .set(Thing3::name, Some("thing1".to_owned()))
+        .set(Thing3::email, Some("thing1@localhost".to_owned()))
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     counts!(356);
     Thing4::new()
-        .id(1)
-        .name(Some("thing1".to_owned()))
-        .email(Some("thing1@localhost".to_owned()))
+        .set(Thing4::id, 1)
+        .set(Thing4::name, Some("thing1".to_owned()))
+        .set(Thing4::email, Some("thing1@localhost".to_owned()))
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -556,9 +556,9 @@ async fn adapters__postgresql__schema__test_prepared_statements_with_multiple_sc
     for schema in ["test_schema", "test_schema2"] {
         let db = with_path(&[schema]).await;
         Thing5::new()
-            .id(1)
-            .name(Some(format!("thing inside {schema}")))
-            .email(Some("thing1@localhost".to_owned()))
+            .set(Thing5::id, 1)
+            .set(Thing5::name, Some(format!("thing inside {schema}")))
+            .set(Thing5::email, Some("thing1@localhost".to_owned()))
             .create(&db)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
@@ -955,7 +955,10 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     DotArticle::new()
-        .title(Some("zOMG, welcome to my blorgh!".to_owned()))
+        .set(
+            DotArticle::title,
+            Some("zOMG, welcome to my blorgh!".to_owned()),
+        )
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create!: {e}"));
@@ -1018,7 +1021,7 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         .unwrap_or_else(|e| panic!("Song.create: {e}"));
     let album = song
         .assoc(Song::albums)
-        .create(Album::new().deleted(false), db)
+        .create(Album::new().set(Album::deleted, false), db)
         .await
         .unwrap_or_else(|e| panic!("song.albums.create: {e}"));
     let found = Song::query()

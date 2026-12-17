@@ -12,7 +12,7 @@ pub struct Book {
 
 #[allow(dead_code)]
 async fn case(db: &Db) {
-    let _ = Book::upsert(Book::new().name("Perelandra").isbn("1974522598"))
+    let _ = Book::upsert(Book::new().set(Book::name, "Perelandra").set(Book::isbn, "1974522598"))
         .on_conflict(Book::isbn)
         .update(Book::name)
         .set(Book::name, "x")

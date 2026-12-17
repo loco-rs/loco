@@ -230,8 +230,8 @@ async fn adapters__postgresql__foreign_table__test_insert_record() {
     let (m, _) = setup().await;
     // An explicit `id`: the remote default is not reachable through the wrapper.
     ForeignProfessorWithPk::new()
-        .id(100)
-        .name("Leonardo")
+        .set(ForeignProfessorWithPk::id, 100)
+        .set(ForeignProfessorWithPk::name, "Leonardo")
         .create(m.db())
         .await
         .unwrap();
@@ -249,7 +249,7 @@ async fn adapters__postgresql__foreign_table__test_update_record() {
     let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
     let saved = professor
         .change()
-        .name("Albert")
+        .set(ForeignProfessorWithPk::name, "Albert")
         .update(m.db())
         .await
         .unwrap();

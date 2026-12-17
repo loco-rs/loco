@@ -34,8 +34,8 @@ async fn books(tx: &Transaction<'_>) {
     HyBook::query().all_rows().delete_all(tx).await.unwrap();
     for (name, author) in [("Zulu", 1), ("Yankee", 2), ("X-Ray", 1)] {
         HyBook::new()
-            .name(Some(name.to_owned()))
-            .author_id(Some(Id::new(author)))
+            .set(HyBook::name, Some(name.to_owned()))
+            .set(HyBook::author_id, Some(Id::new(author)))
             .create(tx)
             .await
             .unwrap();

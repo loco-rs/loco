@@ -125,7 +125,7 @@ async fn associations__has_one_associations__test_attributes_are_being_set_when_
         .unwrap();
     let account = firm
         .related(WFirm::account)
-        .create(WAccount::new().firm_name("Account"), &tx)
+        .create(WAccount::new().set(WAccount::firm_name, "Account"), &tx)
         .await
         .unwrap();
     check("L583", &account.firm_name);

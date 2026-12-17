@@ -54,7 +54,7 @@ async fn relation__update_all__test_update_all_with_scope() {
     };
     tagged()
         .change()
-        .title("rofl")
+        .set(R4Post::title, "rofl")
         .update_all(&tx)
         .await
         .unwrap();
@@ -78,7 +78,7 @@ async fn relation__update_all__test_update_all_with_group_by() {
     };
     most_commented(2)
         .change()
-        .title("ig")
+        .set(R4Post::title, "ig")
         .update_all(&tx)
         .await
         .unwrap();
@@ -117,9 +117,9 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
     let mut posts = Vec::new();
     for (title, count) in [("low", 0), ("mid", 3), ("high", 9)] {
         let post = R4Post::new()
-            .title(title)
-            .body("x")
-            .legacy_comments_count(count)
+            .set(R4Post::title, title)
+            .set(R4Post::body, "x")
+            .set(R4Post::legacy_comments_count, count)
             .create(&tx)
             .await
             .unwrap();
@@ -128,7 +128,11 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
     let relation = R4Post::filter(R4Post::id.in_list(posts.iter().map(|p| p.id)))
         .group(R4Post::id)
         .having(max(R4Post::legacy_comments_count).ge(3));
-    let updated = relation.change().title("updated").update_all(&tx).await;
+    let updated = relation
+        .change()
+        .set(R4Post::title, "updated")
+        .update_all(&tx)
+        .await;
     check("L79", &updated.map(n));
     for (line, post) in [("L81", &posts[0]), ("L82", &posts[1]), ("L83", &posts[2])] {
         let reloaded = R4Post::find(post.id, &tx).await;
@@ -161,7 +165,7 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
     check("L522", &limited().limit(2).size(&tx).await.map(n));
     let updated = limited()
         .change()
-        .body("bulk update!")
+        .set(R4Post::body, "bulk update!")
         .update_all(&tx)
         .await;
     check("L523", &updated.map(n));
@@ -180,7 +184,11 @@ async fn relation__update_all__test_update_all_ignores_order_without_limit_from_
     let length = R4Post::filter(R4Post::author_id.eq(Id::new(1)))
         .count(&tx)
         .await;
-    let updated = posts().change().body("bulk update!").update_all(&tx).await;
+    let updated = posts()
+        .change()
+        .set(R4Post::body, "bulk update!")
+        .update_all(&tx)
+        .await;
     // `assert_equal author.posts_with_comments_and_categories.length, update_all(..)` inside the
     // `assert_nothing_raised` block: the write succeeded and counted each post once.
     check(
@@ -201,7 +209,7 @@ async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
     // `toys.update_all("name = pets.name")`.
     let updated = toys()
         .change()
-        .name(joined::<Toy, _>(Pet::name))
+        .set(Toy::name, joined::<Toy, _>(Pet::name))
         .update_all(&tx)
         .await;
     check("L120", &updated.map(n));
@@ -220,7 +228,7 @@ async fn relation__update_all__test_dynamic_update_all_with_one_join_on_the_targ
     check("L145", &toys().count(&tx).await);
     let updated = toys()
         .change()
-        .name(joined::<Toy, _>(Owner::name))
+        .set(Toy::name, joined::<Toy, _>(Owner::name))
         .update_all(&tx)
         .await;
     check("L146", &updated.map(n));
@@ -243,7 +251,7 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
     // `name: Arel.sql("COALESCE(toys.name, 'Toyless')")`.
     let updated = pets()
         .change()
-        .name(joined::<Pet, _>(coalesce(Toy::name, "Toyless")))
+        .set(Pet::name, joined::<Pet, _>(coalesce(Toy::name, "Toyless")))
         .update_all(&tx)
         .await;
     check("L194", &updated.map(n));
@@ -260,8 +268,8 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
     let pet = loco_orm_conformance::fixtures::pets::PARROT;
     let diamond = loco_orm_conformance::fixtures::treasures::DIAMOND;
     R4PetTreasure::new()
-        .pet_id(i32::try_from(pet).unwrap())
-        .treasure_id(Id::new(diamond))
+        .set(R4PetTreasure::pet_id, i32::try_from(pet).unwrap())
+        .set(R4PetTreasure::treasure_id, Id::new(diamond))
         .create(&tx)
         .await
         .unwrap();
@@ -270,7 +278,11 @@ async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
         .joins(R4Treasure::pet_treasures)
         .left_joins(R4Treasure::ship)
         .filter(R4PetTreasure::pet_id.eq(i32::try_from(pet).unwrap()));
-    let updated = treasures.change().name("Gold").update_all(&tx).await;
+    let updated = treasures
+        .change()
+        .set(R4Treasure::name, "Gold")
+        .update_all(&tx)
+        .await;
     check("L133", &updated.map(n));
     let gold = R4Treasure::find(Id::new(diamond), &tx).await;
     check("L134", &gold.map(|t| t.name));
@@ -287,11 +299,15 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
         (developers::DAVID, companies::ANOTHER_FIRM, "Goliath"),
         (developers::POOR_JAMIS, companies::ANOTHER_FIRM, "Doe"),
     ] {
-        let mentor = R4Mentor::new().name(mentor).create(&tx).await.unwrap();
+        let mentor = R4Mentor::new()
+            .set(R4Mentor::name, mentor)
+            .create(&tx)
+            .await
+            .unwrap();
         R4Developer::filter(R4Developer::id.eq(Id::new(developer)))
             .change()
-            .firm_id(Id::new(firm))
-            .mentor_id(mentor.id)
+            .set(R4Developer::firm_id, Id::new(firm))
+            .set(R4Developer::mentor_id, mentor.id)
             .update_all(&tx)
             .await
             .unwrap();
@@ -305,7 +321,7 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
     check("L175", &developers().count(&tx).await);
     let updated = developers()
         .change()
-        .name(joined::<R4Developer, _>(R4Mentor::name))
+        .set(R4Developer::name, joined::<R4Developer, _>(R4Mentor::name))
         .update_all(&tx)
         .await;
     check("L176", &updated.map(n));
@@ -348,7 +364,11 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
     check("L212", &lvl2().exists(&tx).await);
     // `body: Arel.sql("COALESCE(parent.body, posts.title)")`.
     let body = joined::<R4Comment, _>(coalesce_of(Parent::col(R4Comment::body), R4Post::title));
-    let updated = lvl2().change().body(body).update_all(&tx).await;
+    let updated = lvl2()
+        .change()
+        .set(R4Comment::body, body)
+        .update_all(&tx)
+        .await;
     check("L213", &updated.map(n));
 }
 
@@ -383,7 +403,7 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
     let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
     Person::filter(Person::id.in_list(ids()))
         .change()
-        .updated_at(now.naive_utc())
+        .set(Person::updated_at, now.naive_utc())
         .update_all(&tx)
         .await
         .unwrap();
@@ -436,7 +456,7 @@ async fn relation__update_all__test_klass_level_update_all() {
     Person::query()
         .all_rows()
         .change()
-        .updated_at(now.naive_utc())
+        .set(Person::updated_at, now.naive_utc())
         .update_all(&tx)
         .await
         .unwrap();
@@ -535,7 +555,7 @@ async fn relation__update_all__test_update_all_composite_model_with_join_subquer
         .joins(CrOrder::order_agreements)
         .filter(CrOrderAgreement::signature.eq("def321"))
         .change()
-        .status("shipped")
+        .set(CrOrder::status, "shipped")
         .update_all(&tx)
         .await;
     check("L479", &updated.map(n));
@@ -557,10 +577,10 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
     check("L219", &orders().exists(&tx).await);
     let updated = orders()
         .change()
-        .status(joined::<CrOrder, _>(coalesce(
-            CrOrderAgreement::signature,
-            "orphan",
-        )))
+        .set(
+            CrOrder::status,
+            joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")),
+        )
         .update_all(&tx)
         .await;
     check("L220", &updated.map(n));
@@ -580,18 +600,18 @@ async fn relation__update_all__test_update_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
-        .title("arel")
+        .set(UpdateCallbackTopic::title, "arel")
         .create(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
-        .title("activerecord")
+        .set(UpdateCallbackTopic::title, "activerecord")
         .create(&tx)
         .await
         .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
-        .update(&tx, |c| c.title("adequaterecord"))
+        .update(&tx, |c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
         .await
         .unwrap();
     check("L329", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -606,19 +626,21 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
-        .title("arel")
+        .set(UpdateCallbackTopic::title, "arel")
         .create(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
-        .title("activerecord")
+        .set(UpdateCallbackTopic::title, "activerecord")
         .create(&tx)
         .await
         .unwrap();
     // Rails `none.update(ids, attrs)` updates through the class: `none` is not consulted.
     UpdateCallbackTopic::query()
         .none()
-        .update_ids(&tx, [t1.id, t2.id], |_, c| c.title("adequaterecord"))
+        .update_ids(&tx, [t1.id, t2.id], |_, c| {
+            c.set(UpdateCallbackTopic::title, "adequaterecord")
+        })
         .await
         .unwrap();
     check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -633,23 +655,23 @@ async fn relation__update_all__test_update_bang_on_relation() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let t1 = UpdateCallbackTopic::new()
-        .title("arel")
+        .set(UpdateCallbackTopic::title, "arel")
         .create(&tx)
         .await
         .unwrap();
     let t2 = UpdateCallbackTopic::new()
-        .title("activerecord")
+        .set(UpdateCallbackTopic::title, "activerecord")
         .create(&tx)
         .await
         .unwrap();
     let t3 = UpdateCallbackTopic::new()
-        .title("ar")
+        .set(UpdateCallbackTopic::title, "ar")
         .create(&tx)
         .await
         .unwrap();
     UpdateCallbackTopic::query()
         .filter(UpdateCallbackTopic::id.in_list([t1.id, t2.id]))
-        .update(&tx, |c| c.title("adequaterecord"))
+        .update(&tx, |c| c.set(UpdateCallbackTopic::title, "adequaterecord"))
         .await
         .unwrap();
     check("L370", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
@@ -679,9 +701,12 @@ async fn relation__update_all__test_update_all_with_left_joins_unqualified_set_r
     // `update_all(status: Arel.sql("CONCAT(\"status\", 'orphan')"))`
     let updated = orphan_orders!()
         .change()
-        .status(joined::<CrOrder, _>(loco_orm::sql::raw_expr::<String>(
-            "CONCAT(\"status\", 'orphan')",
-        )))
+        .set(
+            CrOrder::status,
+            joined::<CrOrder, _>(loco_orm::sql::raw_expr::<String>(
+                "CONCAT(\"status\", 'orphan')",
+            )),
+        )
         .update_all(&tx)
         .await;
     check_err("L229#0", &updated);
@@ -703,7 +728,7 @@ async fn relation__update_all__test_update_all_with_left_joins_unqualified_where
     let updated = orphan_orders!()
         .filter(loco_orm::raw::condition("\"status\" != '123'"))
         .change()
-        .status("123")
+        .set(CrOrder::status, "123")
         .update_all(&tx)
         .await;
     check_err("L237#0", &updated);

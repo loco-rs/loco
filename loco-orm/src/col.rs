@@ -85,7 +85,6 @@ pub trait Nth<const I: usize> {
     type At;
 }
 include!("col_nth.rs");
-include!("set_at.rs");
 
 /// `M::Cols` is a tuple of groups of at most 32 specs: `Spec<G, J>` is the `J`-th of group `G`.
 #[doc(hidden)]
@@ -111,6 +110,7 @@ where
     type Model = M;
     type Type = <<M::Cols as Spec<G, J>>::Is as ColSpec>::Type;
     type Null = <<M::Cols as Spec<G, J>>::Is as ColSpec>::Null;
+    type Label = L;
     const NAME: &'static str = M::COLUMN_NAMES[G * 32 + J];
 }
 
@@ -140,15 +140,6 @@ where
     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
 {
 }
-
-/// A required column is set: the bound on a `NewX` slot (the slot is `Set` once the setter ran).
-#[doc(hidden)]
-#[diagnostic::on_unimplemented(
-    message = "cannot create `{M}`: required column `{L}` (`{T}`) is not set",
-    label = "set this column before `.create(..)`"
-)]
-pub trait IsSet<M, L, T> {}
-impl<M, L, T> IsSet<M, L, T> for crate::write::Set {}
 
 /// `col.eq(v)` and friends: the per-column operand check of a plain column, written once.
 #[doc(hidden)]

@@ -21,8 +21,8 @@ const SHIPS: &[&str] = &["developers", "ships"];
 
 async fn developer(name: &str, tx: &Transaction<'_>) -> RqDeveloper {
     RqDeveloper::new()
-        .name(name)
-        .salary(80000)
+        .set(RqDeveloper::name, name)
+        .set(RqDeveloper::salary, 80000)
         .create(tx)
         .await
         .unwrap()
@@ -36,8 +36,8 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     let david = developer("David", &tx).await;
     let jamis = developer("Jamis", &tx).await;
     let ship = RqShip::new()
-        .name("Medusa")
-        .developer_id(Some(david.id))
+        .set(RqShip::name, "Medusa")
+        .set(RqShip::developer_id, Some(david.id))
         .create(&tx)
         .await
         .unwrap();
@@ -47,7 +47,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         let block = tx.begin_savepoint().await?;
         let moved = ship
             .change()
-            .developer_id(Some(jamis.id))
+            .set(RqShip::developer_id, Some(jamis.id))
             .update(&block)
             .await?;
         block.commit().await?;
@@ -63,7 +63,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     // `ship.update_column(:developer_id, nil); ship.reload`
     RqShip::filter(RqShip::id.eq(ship_id))
         .change()
-        .developer_id(None)
+        .set(RqShip::developer_id, None)
         .update_all(&tx)
         .await
         .unwrap();
@@ -72,7 +72,7 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         let block = tx.begin_savepoint().await?;
         let ship = ship
             .change()
-            .developer_id(Some(david.id))
+            .set(RqShip::developer_id, Some(david.id))
             .update(&block)
             .await?;
         block.commit().await?;
@@ -94,8 +94,8 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     let tx = cx.tx().await;
     let david = developer("David", &tx).await;
     let ship = RqShip::new()
-        .name("Medusa")
-        .developer_id(Some(david.id))
+        .set(RqShip::name, "Medusa")
+        .set(RqShip::developer_id, Some(david.id))
         .create(&tx)
         .await
         .unwrap();
@@ -103,7 +103,11 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
     // `assert_queries_count(3) { ship.update!(name: "Leviathan") }`: UPDATE only.
     let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
-        let ship = ship.change().name("Leviathan").update(&block).await?;
+        let ship = ship
+            .change()
+            .set(RqShip::name, "Leviathan")
+            .update(&block)
+            .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
     })
@@ -123,8 +127,8 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     let tx = cx.tx().await;
     let david = developer("David", &tx).await;
     let ship = RqShipAlways::new()
-        .name("Medusa")
-        .developer_id(Some(david.id))
+        .set(RqShipAlways::name, "Medusa")
+        .set(RqShipAlways::developer_id, Some(david.id))
         .create(&tx)
         .await
         .unwrap();
@@ -132,7 +136,11 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     // `assert_queries_count(4)`: the unchanged parent is looked up too.
     let (done, sql, control) = capture_counted(async {
         let block = tx.begin_savepoint().await?;
-        let ship = ship.change().name("Leviathan").update(&block).await?;
+        let ship = ship
+            .change()
+            .set(RqShipAlways::name, "Leviathan")
+            .update(&block)
+            .await?;
         block.commit().await?;
         Ok::<_, Error>(ship)
     })
@@ -150,13 +158,18 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
 ) {
     let cx = Cx::new(CPK).await;
     let tx = cx.tx().await;
-    CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    CrOrder::new()
+        .set(CrOrder::shop_id, 1)
+        .set(CrOrder::id, 2)
+        .create(&tx)
+        .await
+        .unwrap();
     BookWithRequiredOrder::new()
-        .author_id(Id::new(3))
-        .id(4)
-        .order_id(Some(2))
-        .shop_id(Some(1))
-        .title("Book")
+        .set(BookWithRequiredOrder::author_id, Id::new(3))
+        .set(BookWithRequiredOrder::id, 4)
+        .set(BookWithRequiredOrder::order_id, Some(2))
+        .set(BookWithRequiredOrder::shop_id, Some(1))
+        .set(BookWithRequiredOrder::title, "Book")
         .create(&tx)
         .await
         .unwrap();
@@ -174,20 +187,25 @@ async fn associations__belongs_to_associations__test_validates_composite_foreign
 ) {
     let cx = Cx::new(CPK).await;
     let tx = cx.tx().await;
-    CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    CrOrder::new()
+        .set(CrOrder::shop_id, 1)
+        .set(CrOrder::id, 2)
+        .create(&tx)
+        .await
+        .unwrap();
     let book = BookWithRequiredOrder::new()
-        .author_id(Id::new(3))
-        .id(4)
-        .order_id(Some(2))
-        .shop_id(Some(1))
-        .title("Book")
+        .set(BookWithRequiredOrder::author_id, Id::new(3))
+        .set(BookWithRequiredOrder::id, 4)
+        .set(BookWithRequiredOrder::order_id, Some(2))
+        .set(BookWithRequiredOrder::shop_id, Some(1))
+        .set(BookWithRequiredOrder::title, "Book")
         .create(&tx)
         .await
         .unwrap();
     // `book.order_id = 999999`.
     let invalid = book
         .change()
-        .order_id(Some(999_999))
+        .set(BookWithRequiredOrder::order_id, Some(999_999))
         .validate_with(&tx)
         .await;
     let messages = match invalid {
@@ -205,11 +223,11 @@ async fn associations__belongs_to_associations__test_validates_composite_foreign
     let tx = cx.tx().await;
     // `Cpk::BookWithRequiredOrder.new(id: [1, 1], shop_id: nil, order_id: nil, title: "Book")`.
     let invalid = BookWithRequiredOrder::new()
-        .author_id(Id::new(1))
-        .id(1)
-        .shop_id(None)
-        .order_id(None)
-        .title("Book")
+        .set(BookWithRequiredOrder::author_id, Id::new(1))
+        .set(BookWithRequiredOrder::id, 1)
+        .set(BookWithRequiredOrder::shop_id, None)
+        .set(BookWithRequiredOrder::order_id, None)
+        .set(BookWithRequiredOrder::title, "Book")
         .validate_with(&tx)
         .await;
     let messages = match invalid {

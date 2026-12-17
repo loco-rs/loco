@@ -431,7 +431,7 @@ impl Callbacks for PostWithAfterCreate {
             if let Some(comment) = first {
                 self.clone()
                     .change()
-                    .author_id(comment.id.into_inner())
+                    .set(Self::author_id, comment.id.into_inner())
                     .update_in_hook(db)
                     .await?;
             }
@@ -477,7 +477,7 @@ impl Callbacks for AuCbPerson {
         if op == Op::Create {
             self.clone()
                 .change()
-                .first_name("first name")
+                .set(Self::first_name, "first name")
                 .update_in_hook(db)
                 .await?;
         }

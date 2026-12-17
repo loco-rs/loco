@@ -11,17 +11,17 @@ async fn boolean__test_boolean_cast_from_string() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let blank = Boolean::new()
-        .value(cast::boolean(""))
+        .set(Boolean::value, cast::boolean(""))
         .create(&tx)
         .await
         .unwrap();
     let zero = Boolean::new()
-        .value(cast::boolean("0"))
+        .set(Boolean::value, cast::boolean("0"))
         .create(&tx)
         .await
         .unwrap();
     let one = Boolean::new()
-        .value(cast::boolean("1"))
+        .set(Boolean::value, cast::boolean("1"))
         .create(&tx)
         .await
         .unwrap();
@@ -41,12 +41,12 @@ async fn boolean__test_find_by_boolean_string() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let b_false = Boolean::new()
-        .value(cast::boolean("false"))
+        .set(Boolean::value, cast::boolean("false"))
         .create(&tx)
         .await
         .unwrap();
     let b_true = Boolean::new()
-        .value(cast::boolean("true"))
+        .set(Boolean::value, cast::boolean("true"))
         .create(&tx)
         .await
         .unwrap();
@@ -68,7 +68,11 @@ async fn boolean__test_find_by_falsy_boolean_symbol() {
         "off", "OFF", "OFF",
     ] {
         let value = cast::boolean(text);
-        let b_false = Boolean::new().value(value).create(&tx).await.unwrap();
+        let b_false = Boolean::new()
+            .set(Boolean::value, value)
+            .create(&tx)
+            .await
+            .unwrap();
         check("L48", &(b_false.value != Some(true)));
         let found = Boolean::filter(Boolean::id.eq(b_false.id))
             .filter(Boolean::value.eq(cast::boolean(text).unwrap()))
@@ -86,8 +90,8 @@ async fn date__test_date_with_time_value() {
     // `Time.new(2016, 05, 11, 19, 0, 0)` assigned to a date attribute is the date of the time.
     let day = chrono::NaiveDate::from_ymd_opt(2016, 5, 11).unwrap();
     let topic = Topic::new()
-        .author_email_address("test@test.com".to_owned())
-        .last_read(day)
+        .set(Topic::author_email_address, "test@test.com".to_owned())
+        .set(Topic::last_read, day)
         .create(&tx)
         .await
         .unwrap();
@@ -108,8 +112,8 @@ async fn date__test_date_with_string_value() {
     // `"2016-05-11 19:00:00"` cast to a date: the day.
     let day = cast::date("2016-05-11 19:00:00").unwrap();
     let topic = Topic::new()
-        .author_email_address("test@test.com".to_owned())
-        .last_read(day)
+        .set(Topic::author_email_address, "test@test.com".to_owned())
+        .set(Topic::last_read, day)
         .create(&tx)
         .await
         .unwrap();
@@ -128,8 +132,8 @@ async fn date_time__test_assign_empty_date_time() {
     let _cx = Cx::new(&[]).await;
     // `task.starting = ""`, `task.ending = nil`.
     let task = Task::new()
-        .starting(cast::datetime("").map(|t| t.naive_utc()))
-        .ending(None);
+        .set(Task::starting, cast::datetime("").map(|t| t.naive_utc()))
+        .set(Task::ending, None);
     let _ = task;
     check("L51", &cast::datetime("").map(|t| t.naive_utc()));
     check("L52", &cast::datetime("").map(|t| t.naive_utc()));
@@ -164,8 +168,8 @@ async fn date_time__test_date_time_with_string_value_with_subsecond_precision() 
     let tx = cx.tx().await;
     let at = cast::datetime("2017-07-04 14:19:00.5").unwrap().naive_utc();
     let topic = Topic::new()
-        .author_email_address("test@test.com".to_owned())
-        .written_on(at)
+        .set(Topic::author_email_address, "test@test.com".to_owned())
+        .set(Topic::written_on, at)
         .create(&tx)
         .await
         .unwrap();
@@ -185,8 +189,8 @@ async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
     let tx = cx.tx().await;
     let at = cast::datetime("04/07/2017 2:19pm").unwrap().naive_utc();
     let topic = Topic::new()
-        .author_email_address("test@test.com".to_owned())
-        .written_on(at)
+        .set(Topic::author_email_address, "test@test.com".to_owned())
+        .set(Topic::written_on, at)
         .create(&tx)
         .await
         .unwrap();

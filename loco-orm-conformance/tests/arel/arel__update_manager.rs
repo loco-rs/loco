@@ -8,7 +8,10 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn arel__update_manager__test_set_updates_with_null() {
     let cx = Cx::arel().await;
-    let update = User::query().all_rows().change().name(None::<String>);
+    let update = User::query()
+        .all_rows()
+        .change()
+        .set(User::name, None::<String>);
     let (n, sql) = capture(update.update_all(cx.db())).await;
     n.expect("update");
     // Rails inlines NULL; loco-orm binds `None`.
@@ -22,7 +25,7 @@ async fn arel__update_manager__test_should_not_quote_sql_literals() {
     let update = User::query()
         .all_rows()
         .change()
-        .name(Some("x".to_string()));
+        .set(User::name, Some("x".to_string()));
     let (n, sql) = capture(update.update_all(cx.db())).await;
     n.expect("update");
     check_sql("L12", &sql);

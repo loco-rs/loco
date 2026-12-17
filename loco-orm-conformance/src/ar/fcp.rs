@@ -88,7 +88,7 @@ impl Callbacks for FcpAfterCreateTopic {
         if op == Op::Create {
             self.clone()
                 .change()
-                .author_name("David")
+                .set(Self::author_name, "David")
                 .update_in_hook(db)
                 .await?;
         }
@@ -112,7 +112,7 @@ impl Callbacks for FcpAfterUpdateTopic {
         if op == Op::Update && self.author_name.as_deref() != Some("David") {
             self.clone()
                 .change()
-                .author_name("David")
+                .set(Self::author_name, "David")
                 .update_in_hook(db)
                 .await?;
         }

@@ -8,7 +8,7 @@ pub struct Book {
 
 async fn go(db: &Db) -> Result<u64> {
     // Nothing says what a conflict does: `run` does not exist yet.
-    Book::upsert(Book::new().isbn("1")).on_conflict(Book::isbn).run(db).await
+    Book::upsert(Book::new().set(Book::isbn, "1")).on_conflict(Book::isbn).run(db).await
 }
 
 fn main() {}

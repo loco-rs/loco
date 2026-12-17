@@ -1,8 +1,8 @@
 error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `&str`
- --> tests/ui/p1_change_setter_value.rs:5:27
+ --> tests/ui/p1_change_setter_value.rs:5:13
   |
-5 |     let _ = post.change().votes("x");
-  |                           ^^^^^ expected `i32` or an expression of that type
+5 |     let _ = post.change().set(Post::votes, "x");
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
@@ -20,12 +20,4 @@ help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented
   | |     serde_json::Value => [serde_json::Value];
   | | }
   | |_- in this macro invocation
-note: required by a bound in `PostChanges::<T>::votes`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `PostChanges::<T>::votes`
-...
-  |     pub votes: i32,
-  |         ----- required by a bound in this associated function
-  = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

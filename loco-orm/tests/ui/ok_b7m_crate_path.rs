@@ -29,5 +29,5 @@ pub enum Status {
 }
 
 fn main() {
-    let _ = Post::new().title("x");
+    let _ = Post::new().set(Post::title, "x");
 }

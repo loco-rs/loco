@@ -117,5 +117,9 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
-  = note: required for `loco_orm::col::Rw<Vec<f32>, NotNull>` to implement `loco_orm::col::ColSpec`
+note: required by a bound in `loco_orm::__private::put`
+ --> src/write/fields.rs
+  |
+  | pub fn put<T: SqlType>(out: &mut Vec<(&'static str, Bind)>, column: &'static str, v: Option<&T>) {
+  |               ^^^^^^^ required by this bound in `put`
   = note: this error originates in the attribute macro `model` which comes from the expansion of the macro `array_item` (in Nightly builds, run with -Z macro-backtrace for more info)

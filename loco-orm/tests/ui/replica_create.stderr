@@ -1,10 +1,10 @@
 error[E0277]: `Replica` cannot run this write
- --> tests/ui/replica_create.rs:5:71
+ --> tests/ui/replica_create.rs:5:93
   |
-5 |     let _ = Post::new().user_id(Id::<User>::new(1)).title("t").create(&db.replica()).await;
-  |                                                                ------ ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
-  |                                                                |
-  |                                                                required by a bound introduced by this call
+5 |     let _ = Post::new().set(Post::user_id, Id::<User>::new(1)).set(Post::title, "t").create(&db.replica()).await;
+  |                                                                                      ------ ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+  |                                                                                      |
+  |                                                                                      required by a bound introduced by this call
   |
   = help: the trait `Primary` is not implemented for `Replica`
   = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
@@ -20,18 +20,20 @@ error[E0277]: `Replica` cannot run this write
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
+note: required by a bound in `loco_orm::Build::<M>::create`
+ --> src/write/build.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub async fn create<E>(self, db: &E) -> Result<M>
+  |                  ------ required by a bound in this associated function
+  |     where
+  |         E: Executor + Suits<<M as Model>::Write>,
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
  --> tests/ui/replica_create.rs:5:13
   |
-5 |     let _ = Post::new().user_id(Id::<User>::new(1)).title("t").create(&db.replica()).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
+5 |     let _ = Post::new().set(Post::user_id, Id::<User>::new(1)).set(Post::title, "t").create(&db.replica()).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
   |
   = help: the trait `Primary` is not implemented for `Replica`
   = help: the following other types implement trait `Primary`:
@@ -45,18 +47,20 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
+note: required by a bound in `loco_orm::Build::<M>::create`
+ --> src/write/build.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub async fn create<E>(self, db: &E) -> Result<M>
+  |                  ------ required by a bound in this associated function
+  |     where
+  |         E: Executor + Suits<<M as Model>::Write>,
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
- --> tests/ui/replica_create.rs:5:86
+ --> tests/ui/replica_create.rs:5:108
   |
-5 |     let _ = Post::new().user_id(Id::<User>::new(1)).title("t").create(&db.replica()).await;
-  |                                                                                      ^^^^^ this executor cannot write
+5 |     let _ = Post::new().set(Post::user_id, Id::<User>::new(1)).set(Post::title, "t").create(&db.replica()).await;
+  |                                                                                                            ^^^^^ this executor cannot write
   |
   = help: the trait `Primary` is not implemented for `Replica`
   = help: the following other types implement trait `Primary`:
@@ -70,9 +74,11 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `NewPost::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
+note: required by a bound in `loco_orm::Build::<M>::create`
+ --> src/write/build.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub async fn create<E>(self, db: &E) -> Result<M>
+  |                  ------ required by a bound in this associated function
+  |     where
+  |         E: Executor + Suits<<M as Model>::Write>,
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::create`

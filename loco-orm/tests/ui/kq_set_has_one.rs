@@ -1,6 +1,6 @@
 use loco_orm::prelude::*;
 
-// `PartialRow::set` assigns a `belongs_to`: a `has_one` keeps its foreign key on the other side.
+// `.set(relation, &record)` assigns a `belongs_to`: a `has_one` keeps its foreign key on the other side.
 #[model(table_name = "ui_orders")]
 #[has_one(book: Book)]
 pub struct Order {

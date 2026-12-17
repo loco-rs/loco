@@ -82,9 +82,9 @@ async fn sqlite() -> Db {
 
 async fn post(db: &Db, title: &str, views: i64, published: bool) -> Post {
     Post::new()
-        .title(title)
-        .views(views)
-        .published_at(published.then(loco_rs::clock::now))
+        .set(Post::title, title)
+        .set(Post::views, views)
+        .set(Post::published_at, published.then(loco_rs::clock::now))
         .create(db)
         .await
         .expect("create post")
@@ -366,7 +366,7 @@ async fn bulk_update() {
 
     let updated = Post::filter(Post::published_at.is_null())
         .change()
-        .views(99)
+        .set(Post::views, 99)
         .update_all(&db)
         .await
         .unwrap();
@@ -387,8 +387,16 @@ async fn multi_tenancy() {
     }
 
     let db = sqlite().await;
-    let ours = Tenant::new().name("ours").create(&db).await.unwrap();
-    let theirs = Tenant::new().name("theirs").create(&db).await.unwrap();
+    let ours = Tenant::new()
+        .set(Tenant::name, "ours")
+        .create(&db)
+        .await
+        .unwrap();
+    let theirs = Tenant::new()
+        .set(Tenant::name, "theirs")
+        .create(&db)
+        .await
+        .unwrap();
     let tenant_id = ours.id;
 
     // §5: the scope fills in the tenant column.
@@ -397,14 +405,14 @@ async fn multi_tenancy() {
     };
     let document = Document::query()
         .in_tenant(tenant_id)
-        .create(Document::new().title(params.title), &db)
+        .create(Document::new().set(Document::title, params.title), &db)
         .await
         .unwrap();
     assert_eq!(document.tenant_id, ours.id);
 
     let other = Document::query()
         .in_tenant(theirs.id)
-        .create(Document::new().title("secret"), &db)
+        .create(Document::new().set(Document::title, "secret"), &db)
         .await
         .unwrap();
     assert_eq!(other.tenant_id, theirs.id);
@@ -439,7 +447,7 @@ async fn multi_tenancy() {
     let updated = Document::filter(Document::id.eq(Id::new(document_id)))
         .in_tenant(tenant_id)
         .change()
-        .title(params.title)
+        .set(Document::title, params.title)
         .update_all(&db)
         .await
         .unwrap();
@@ -448,7 +456,7 @@ async fn multi_tenancy() {
     let cross_update = Document::filter(Document::id.eq(other.id))
         .in_tenant(tenant_id)
         .change()
-        .title("hijacked")
+        .set(Document::title, "hijacked")
         .update_all(&db)
         .await
         .unwrap();

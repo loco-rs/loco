@@ -104,7 +104,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
             .all_rows()
             .annotate("foo")
             .change()
-            .title("Same title")
+            .set(Post::title, "Same title")
             .update_all(&tx),
     )
     .await;
@@ -207,9 +207,9 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
 // ---- statement_cache_test.rb ----------------------------------------------------------
 
 async fn book(db: &Db, name: &str, author_id: Option<i64>) -> Book {
-    let mut book = Book::new().name(name);
+    let mut book = Book::new().set(Book::name, name);
     if let Some(author_id) = author_id {
-        book = book.author_id(author_id);
+        book = book.set(Book::author_id, author_id);
     }
     book.create(db)
         .await
@@ -298,19 +298,19 @@ async fn statement_cache__test_statement_cache_with_complex_statement() {
             .filter(QlMolecule::name.eq("dioxane") & QlElectron::name.eq("lepton"))
     });
     let salty = QlLiquid::new()
-        .name("salty")
+        .set(QlLiquid::name, "salty")
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let molecule = QlMolecule::new()
-        .liquid_id(*salty.id.get() as i32)
-        .name("dioxane")
+        .set(QlMolecule::liquid_id, *salty.id.get() as i32)
+        .set(QlMolecule::name, "dioxane")
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     QlElectron::new()
-        .molecule_id(*molecule.id.get() as i32)
-        .name("lepton")
+        .set(QlElectron::molecule_id, *molecule.id.get() as i32)
+        .set(QlElectron::name, "lepton")
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
@@ -326,7 +326,7 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     NumericData::new()
-        .temperature(1.5)
+        .set(NumericData::temperature, 1.5)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -348,7 +348,7 @@ fn run_day() -> loco_orm::Timestamp {
 
 async fn mi_book(db: &Transaction<'_>, name: &str) -> MiBook {
     MiBook::new()
-        .name(name)
+        .set(MiBook::name, name)
         .create(db)
         .await
         .unwrap_or_else(|e| panic!("create book: {e}"))

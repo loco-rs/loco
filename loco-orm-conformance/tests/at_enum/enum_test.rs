@@ -378,21 +378,21 @@ async fn enum__test_update_by_declaration() {
     let book = awdr(&tx).await;
     let book = book
         .change()
-        .status(BStatus::Written)
+        .set(EBook::status, BStatus::Written)
         .update(&tx)
         .await
         .unwrap();
     check("L174", &(book.status == Some(BStatus::Written)));
     let book = book
         .change()
-        .language(Language::English)
+        .set(EBook::language, Language::English)
         .update(&tx)
         .await
         .unwrap();
     check("L176", &(book.language == Some(Language::English)));
     let book = book
         .change()
-        .author_visibility(Visibility::Visible)
+        .set(EBook::author_visibility, Visibility::Visible)
         .update(&tx)
         .await
         .unwrap();
@@ -400,7 +400,12 @@ async fn enum__test_update_by_declaration() {
         "L178",
         &(book.author_visibility == Some(Visibility::Visible)),
     );
-    let book = book.change().cover(Cover::Hard).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .set(EBook::cover, Cover::Hard)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L180", &(book.cover == Some(Cover::Hard)));
 }
 
@@ -411,12 +416,17 @@ async fn enum__test_update_by_setter() {
     let book = awdr(&tx).await;
     let book = book
         .change()
-        .status(BStatus::Written)
+        .set(EBook::status, BStatus::Written)
         .update(&tx)
         .await
         .unwrap();
     check("L185", &(book.status == Some(BStatus::Written)));
-    let book = book.change().cover(Cover::Hard).update(&tx).await.unwrap();
+    let book = book
+        .change()
+        .set(EBook::cover, Cover::Hard)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L187", &(book.cover == Some(Cover::Hard)));
 }
 
@@ -425,12 +435,15 @@ async fn enum__test_direct_assignment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `@book.status = :written`: the changeset holds the assigned value.
-    let change = awdr(&tx).await.change().status(BStatus::Written);
+    let change = awdr(&tx)
+        .await
+        .change()
+        .set(EBook::status, BStatus::Written);
     check(
         "L197",
         &(change.attribute(EBook::status) == Some(BStatus::Written)),
     );
-    let change = change.cover(Cover::Hard);
+    let change = change.set(EBook::cover, Cover::Hard);
     check(
         "L199",
         &(change.attribute(EBook::cover) == Some(Cover::Hard)),
@@ -444,12 +457,12 @@ async fn enum__test_assign_string_value() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::from_name("written").unwrap());
+        .set(EBook::status, BStatus::from_name("written").unwrap());
     check(
         "L204",
         &(change.attribute(EBook::status) == Some(BStatus::Written)),
     );
-    let change = change.cover(Cover::from_name("hard").unwrap());
+    let change = change.set(EBook::cover, Cover::from_name("hard").unwrap());
     check(
         "L206",
         &(change.attribute(EBook::cover) == Some(Cover::Hard)),
@@ -463,8 +476,8 @@ async fn enum__test_enum_changed_attributes() {
     let book = awdr(&tx).await;
     let change = book
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::Spanish);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::Spanish);
     check("L214", &change.attribute_was(EBook::status));
     check("L215", &change.attribute_was(EBook::language));
 }
@@ -473,7 +486,10 @@ async fn enum__test_enum_changed_attributes() {
 async fn enum__test_enum_value_after_write_symbol() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let change = awdr(&tx).await.change().status(BStatus::Proposed);
+    let change = awdr(&tx)
+        .await
+        .change()
+        .set(EBook::status, BStatus::Proposed);
     check("L220", &change.attribute(EBook::status));
 }
 
@@ -484,7 +500,7 @@ async fn enum__test_enum_value_after_write_string() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::from_name("proposed").unwrap());
+        .set(EBook::status, BStatus::from_name("proposed").unwrap());
     check("L225", &change.attribute(EBook::status));
 }
 
@@ -495,8 +511,8 @@ async fn enum__test_enum_changes() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::Spanish);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::Spanish);
     check("L233", &change.attribute_change(EBook::status));
     check("L234", &change.attribute_change(EBook::language));
 }
@@ -508,8 +524,8 @@ async fn enum__test_enum_attribute_was() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::Published)
-        .language(Language::Spanish);
+        .set(EBook::status, BStatus::Published)
+        .set(EBook::language, Language::Spanish);
     check("L242", &change.attribute_was(EBook::status));
     check("L243", &change.attribute_was(EBook::language));
 }
@@ -521,8 +537,8 @@ async fn enum__test_enum_attribute_changed() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::French);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::French);
     check("L249", &change.will_save_change_to(EBook::status));
     check("L250", &change.will_save_change_to(EBook::language));
 }
@@ -534,8 +550,8 @@ async fn enum__test_enum_attribute_changed_to() {
     let change = awdr(&tx)
         .await
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::French);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::French);
     // `attribute_changed?(:status, to: "proposed")`
     let status_to = change.attribute_change(EBook::status).map(|(_, now)| now);
     check("L256", &(status_to == Some(Some(BStatus::Proposed))));
@@ -551,8 +567,8 @@ async fn enum__test_enum_attribute_changed_from() {
     let (old_status, old_language) = (book.status, book.language);
     let change = book
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::French);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::French);
     // `attribute_changed?(:status, from: old_status)`
     let status_from = change.attribute_change(EBook::status).map(|(was, _)| was);
     check("L265", &(status_from == Some(old_status)));
@@ -568,8 +584,8 @@ async fn enum__test_enum_attribute_changed_from_old_status_to_new_status() {
     let (old_status, old_language) = (book.status, book.language);
     let change = book
         .change()
-        .status(BStatus::Proposed)
-        .language(Language::French);
+        .set(EBook::status, BStatus::Proposed)
+        .set(EBook::language, Language::French);
     let status = change.attribute_change(EBook::status);
     check(
         "L274",
@@ -588,7 +604,7 @@ async fn enum__test_enum_didn_t_change() {
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
     let old_status = book.status;
-    let change = book.change().status(old_status);
+    let change = book.change().set(EBook::status, old_status);
     check("L281", &change.will_save_change_to(EBook::status));
 }
 
@@ -596,9 +612,12 @@ async fn enum__test_enum_didn_t_change() {
 async fn enum__test_persist_changes_that_are_dirty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let change = awdr(&tx).await.change().status(BStatus::Proposed);
+    let change = awdr(&tx)
+        .await
+        .change()
+        .set(EBook::status, BStatus::Proposed);
     check("L286", &change.will_save_change_to(EBook::status));
-    let change = change.status(BStatus::Written);
+    let change = change.set(EBook::status, BStatus::Written);
     check("L288", &change.will_save_change_to(EBook::status));
 }
 
@@ -608,9 +627,9 @@ async fn enum__test_reverted_changes_that_are_not_dirty() {
     let tx = cx.tx().await;
     let book = awdr(&tx).await;
     let old_status = book.status;
-    let change = book.change().status(BStatus::Proposed);
+    let change = book.change().set(EBook::status, BStatus::Proposed);
     check("L294", &change.will_save_change_to(EBook::status));
-    let change = change.status(old_status);
+    let change = change.set(EBook::status, old_status);
     check("L296", &change.will_save_change_to(EBook::status));
 }
 
@@ -620,13 +639,15 @@ async fn enum__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_b
     let tx = cx.tx().await;
     // `Book.create!(nullable_status: nil)`
     let book = EBook::new()
-        .nullable_status(None::<NullableStatus>)
+        .set(EBook::nullable_status, None::<NullableStatus>)
         .create(&tx)
         .await
         .unwrap();
-    let change = book.change().nullable_status(NullableStatus::Married);
+    let change = book
+        .change()
+        .set(EBook::nullable_status, NullableStatus::Married);
     check("L303", &change.will_save_change_to(EBook::nullable_status));
-    let change = change.nullable_status(None::<NullableStatus>);
+    let change = change.set(EBook::nullable_status, None::<NullableStatus>);
     check("L306", &change.will_save_change_to(EBook::nullable_status));
 }
 
@@ -638,7 +659,7 @@ async fn enum__test_null_values_from_database_should_be_casted_to_nil() {
     // `Book.where(id: @book.id).update_all("status = NULL")`
     EBook::filter(EBook::id.eq(book.id))
         .change()
-        .status(None::<BStatus>)
+        .set(EBook::status, None::<BStatus>)
         .update_all(&tx)
         .await
         .unwrap();
@@ -658,7 +679,7 @@ async fn enum__test_deserialize_nil_value_to_enum_which_defines_nil_value_to_has
 async fn enum__test_assign_nil_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let change = awdr(&tx).await.change().status(None::<BStatus>);
+    let change = awdr(&tx).await.change().set(EBook::status, None::<BStatus>);
     check("L365", &change.attribute(EBook::status));
 }
 
@@ -666,7 +687,10 @@ async fn enum__test_assign_nil_value() {
 async fn enum__test_assign_nil_value_to_enum_which_defines_nil_value_to_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let change = awdr(&tx).await.change().last_read(None::<LastRead>);
+    let change = awdr(&tx)
+        .await
+        .change()
+        .set(EBook::last_read, None::<LastRead>);
     check("L370", &last_read_label(change.attribute(EBook::last_read)));
 }
 
@@ -743,7 +767,7 @@ async fn enum__test_attribute_for_database() {
     check("L425", &book.status);
     let change = book
         .change()
-        .status(BStatus::from_name("published").unwrap());
+        .set(EBook::status, BStatus::from_name("published").unwrap());
     check("L429", &change.attribute(EBook::status).map(|s| s.as_int()));
     check("L430", &change.attribute(EBook::status));
 }
@@ -756,7 +780,7 @@ async fn enum__test_attributes_for_database() {
     check("L434", &book.status.map(|s| s.as_int()));
     let change = book
         .change()
-        .status(BStatus::from_name("published").unwrap());
+        .set(EBook::status, BStatus::from_name("published").unwrap());
     check("L438", &change.attribute(EBook::status).map(|s| s.as_int()));
 }
 
@@ -767,17 +791,17 @@ async fn enum__test_validate_uniqueness() {
     // `klass.delete_all; klass.create!(status: "proposed")`
     UniqBook::query().all_rows().delete_all(&tx).await.unwrap();
     UniqBook::new()
-        .status(Status1::Proposed)
+        .set(UniqBook::status, Status1::Proposed)
         .create(&tx)
         .await
         .unwrap();
     let written = UniqBook::new()
-        .status(Status1::Written)
+        .set(UniqBook::status, Status1::Written)
         .validate_with(&tx)
         .await;
     check("L645", &invalid_messages(written).is_empty());
     let proposed = UniqBook::new()
-        .status(Status1::Proposed)
+        .set(UniqBook::status, Status1::Proposed)
         .validate_with(&tx)
         .await;
     check("L647", &!invalid_messages(proposed).is_empty());
@@ -799,7 +823,7 @@ async fn enum__test_validate_inclusion_of_value_in_array() {
     check(
         "L657",
         &InclBook::new()
-            .status(Status1::Proposed)
+            .set(InclBook::status, Status1::Proposed)
             .validate()
             .err()
             .is_some_and(|e| !e.full_messages().is_empty()),
@@ -807,7 +831,7 @@ async fn enum__test_validate_inclusion_of_value_in_array() {
     check(
         "L659",
         &InclBook::new()
-            .status(Status1::Written)
+            .set(InclBook::status, Status1::Written)
             .validate()
             .err()
             .is_none_or(|e| e.full_messages().is_empty()),
@@ -822,13 +846,13 @@ async fn enum__test_enums_are_distinct_per_class() {
         .create(Klass1::new(), &tx)
         .await
         .unwrap();
-    let change1 = book1.change().status(Status1::Written);
+    let change1 = book1.change().set(Klass1::status, Status1::Written);
     check("L675", &change1.attribute_change(Klass1::status));
     let book2 = Klass2::filter(Klass2::status.eq(Status2::Drafted))
         .create(Klass2::new(), &tx)
         .await
         .unwrap();
-    let change2 = book2.change().status(Status2::Uploaded);
+    let change2 = book2.change().set(Klass2::status, Status2::Uploaded);
     check("L679", &change2.attribute_change(Klass2::status));
 }
 
@@ -842,13 +866,13 @@ async fn enum__test_enums_are_inheritable() {
         .create(EBook::new(), &tx)
         .await
         .unwrap();
-    let change1 = book1.change().status(BStatus::Written);
+    let change1 = book1.change().set(EBook::status, BStatus::Written);
     check("L691", &change1.attribute_change(EBook::status));
     let book2 = Klass2::filter(Klass2::status.eq(Status2::Drafted))
         .create(Klass2::new(), &tx)
         .await
         .unwrap();
-    let change2 = book2.change().status(Status2::Uploaded);
+    let change2 = book2.change().set(Klass2::status, Status2::Uploaded);
     check("L695", &change2.attribute_change(Klass2::status));
 }
 
@@ -872,7 +896,7 @@ async fn enum__test_enum_with_a_hash_with_symbol_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let book = EBook::new()
-        .symbol_status(SymbolStatus::Proposed)
+        .set(EBook::symbol_status, SymbolStatus::Proposed)
         .create(&tx)
         .await
         .unwrap();
@@ -933,7 +957,7 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     let book = awdr(&tx).await;
     let book = book
         .change()
-        .difficulty(Difficulty::Medium)
+        .set(EBook::difficulty, Difficulty::Medium)
         .update(&tx)
         .await
         .unwrap();
@@ -942,7 +966,7 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     check("L799", &(book.difficulty != Some(Difficulty::Hard)));
     let book = book
         .change()
-        .difficulty(Difficulty::Easy)
+        .set(EBook::difficulty, Difficulty::Easy)
         .update(&tx)
         .await
         .unwrap();
@@ -951,7 +975,7 @@ async fn enum__test_update_enum_attributes_with_custom_suffix() {
     check("L804", &(book.difficulty != Some(Difficulty::Hard)));
     let book = book
         .change()
-        .difficulty(Difficulty::Hard)
+        .set(EBook::difficulty, Difficulty::Hard)
         .update(&tx)
         .await
         .unwrap();
@@ -1054,7 +1078,7 @@ async fn enum__test_enum_with_float_values() {
     let tx = cx.tx().await;
     // `instance.rating_medium!` on a new record: one INSERT of `rating: 0.5`.
     let instance = RatedBook::new()
-        .rating(Rating::Medium)
+        .set(RatedBook::rating, Rating::Medium)
         .create(&tx)
         .await
         .unwrap();
@@ -1119,7 +1143,7 @@ async fn enum__test_deserialize_enum_value_to_original_hash_key() {
     // `enum :status, { proposed => 0, written => 1 }` with Struct keys: `create!(status: 0)` reads
     // back as the key it was declared with (L1021 holds a Ruby Struct and is opaque).
     let book = EBook::new()
-        .status(BStatus::from_int(0).unwrap())
+        .set(EBook::status, BStatus::from_int(0).unwrap())
         .create(&tx)
         .await
         .unwrap();

@@ -11,7 +11,10 @@ use loco_orm_conformance::prelude::*;
 /// `replied_topic.valid?` with `Topic.validates_associated :replies` over one blank reply.
 fn replied_topic_errors() -> ValidationErrors {
     let mut errors = ValidationErrors::new();
-    errors.associated(VaTopic::replies, [VaReply::new().title("reply").validate()]);
+    errors.associated(
+        VaTopic::replies,
+        [VaReply::new().set(VaReply::title, "reply").validate()],
+    );
     errors
 }
 
@@ -52,11 +55,15 @@ async fn validations__i18n_validation__test_validates_uniqueness_of_on_generated
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     VaMsgTopic::new()
-        .title("unique!")
+        .set(VaMsgTopic::title, "unique!")
         .create(&tx)
         .await
         .unwrap();
-    let errors = match VaMsgTopic::new().title("unique!").create(&tx).await {
+    let errors = match VaMsgTopic::new()
+        .set(VaMsgTopic::title, "unique!")
+        .create(&tx)
+        .await
+    {
         Err(loco_orm::Error::Validation(errors)) => errors,
         _ => ValidationErrors::new(),
     };
@@ -79,7 +86,7 @@ async fn validations__i18n_validation__test_validates_associated_on_generated_me
     let mut errors = ValidationErrors::new();
     errors.associated_with(
         VaTopic::replies,
-        [VaReply::new().title("reply").validate()],
+        [VaReply::new().set(VaReply::title, "reply").validate()],
         "custom",
     );
     let generated = errors

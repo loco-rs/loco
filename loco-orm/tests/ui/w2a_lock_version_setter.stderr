@@ -3,21 +3,36 @@ warning: unreachable statement
    |
 13 |     let doc: Doc = todo!();
    |                    ------- any code following this expression is unreachable
-14 |     let _ = doc.change().lock_version(5);
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+14 |     let _ = doc.change().set(Doc::lock_version, 5);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
    |
    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
 
-error[E0599]: no method named `lock_version` found for struct `DocChanges<T>` in the current scope
-  --> tests/ui/w2a_lock_version_setter.rs:14:26
+error[E0277]: cannot write column `__names::lock_version` of `Doc`: it has no setter
+  --> tests/ui/w2a_lock_version_setter.rs:14:30
+   |
+14 |     let _ = doc.change().set(Doc::lock_version, 5);
+   |                          --- ^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::col::WriteOk<Doc, __names::lock_version>` is not implemented for `loco_orm::col::Ro<i32, NotNull>`
+help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
+  --> src/col.rs
+   |
+   | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
+   | | where
+   | |     M: Model,
+   | |     L: 'static,
+   | |     M::Cols: Spec<G, J>,
+   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+   | |__________________________________-------------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Doc as Model>::Cols as loco_orm::col::Spec<0, 2>>::Is: loco_orm::col::WriteOk<Doc, __names::lock_version>`
+   = note: required for `loco_orm::col::Col<Doc, __names::lock_version, 0, 2>` to implement `loco_orm::col::Settable`
+note: required by a bound in `DocChangeset::<T>::set`
+  --> tests/ui/w2a_lock_version_setter.rs:3:1
    |
  3 | #[model]
-   | -------- method `lock_version` not found for this struct
-...
-14 |     let _ = doc.change().lock_version(5);
-   |                          ^^^^^^^^^^^^
-   |
-help: there is a method `expect_lock_version` with a similar name
-   |
-14 |     let _ = doc.change().expect_lock_version(5);
-   |                          +++++++
+   | ^^^^^^^^ required by this bound in `DocChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

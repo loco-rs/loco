@@ -9,6 +9,6 @@ pub struct Unoverloaded {
 }
 
 fn main() {
-    let _ = Unoverloaded::new().non_existent_decimal(1);
+    let _ = Unoverloaded::new().set(Unoverloaded::non_existent_decimal, 1);
 }
 // probe-expects: E0599

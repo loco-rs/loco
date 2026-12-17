@@ -221,7 +221,7 @@ ruby = "test_schema_dumps_index_visibility"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
-decision = "disabled indexes (`enabled: false`) are MySQL-only: no PostgreSQL or SQLite trace (D3105)"
+decision = "D3105"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -356,7 +356,7 @@ ruby = "test_schema_dump_expression_indices_escaping"
 class = "SchemaDumperTest"
 kind = "def"
 status = "na(R15)"
-decision = "MySQL-only (`concat_ws` expression index quoting); no trace on SQLite or PostgreSQL (D3105)"
+decision = "D3105"
 tags = ["was:na(R10)"]
 
 [[test]]

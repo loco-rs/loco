@@ -11,15 +11,15 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_compo
     let tx = cx.tx().await;
     // `ReplyWithTitleObject.create "title" => "r1", "content" => "hello world"`: valid.
     let first = DyReply::new()
-        .title("r1")
-        .content("hello world")
+        .set(DyReply::title, "r1")
+        .set(DyReply::content, "hello world")
         .create(&tx)
         .await;
     check("L239", &first.map(|_| true));
     // The same content under the same title is refused.
     let second = DyReply::new()
-        .title("r1")
-        .content("hello world")
+        .set(DyReply::title, "r1")
+        .set(DyReply::content, "hello world")
         .create(&tx)
         .await;
     check("L242", &second.is_ok_and(|_| true));
