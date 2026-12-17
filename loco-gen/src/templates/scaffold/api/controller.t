@@ -40,9 +40,9 @@ async fn list(
 async fn get_one(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(Id::new(id), &ctx.db).await?;
+    let item = {{ pascal_singular }}::find(id, &ctx.db).await?;
     Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
 }
 
@@ -73,10 +73,10 @@ async fn create(
 async fn update(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    Path(id): Path<Id<{{ pascal_singular }}>>,
     Json(params): Json<Update{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = {{ pascal_singular }}::find(Id::new(id), &ctx.db)
+    let item = {{ pascal_singular }}::find(id, &ctx.db)
         .await?
         .change()
         {%- for f in fields %}
@@ -94,9 +94,9 @@ async fn update(
 async fn remove(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+    Path(id): Path<Id<{{ pascal_singular }}>>,
 ) -> Result<Response> {
-    {{ pascal_singular }}::find(Id::new(id), &ctx.db)
+    {{ pascal_singular }}::find(id, &ctx.db)
         .await?
         .destroy(&ctx.db)
         .await?;
@@ -111,5 +111,6 @@ pub fn routes() -> Routes {
         .post("/", create)
         .get("/{id}", get_one)
         .put("/{id}", update)
+        .patch("/{id}", update)
         .delete("/{id}", remove)
 }
