@@ -13,6 +13,7 @@ Inputs (all optional; missing ones make their KPI "not yet measured"):
   <verify>/trybuild.txt      trybuild output (KPI 5)
   <verify>/banned.txt, api_scan.json, layers.txt   (KPI 6)
   <verify>/features.json, guide_cov.json, doctests.txt (KPI 7)
+  loco-orm/docs/guide/*.md   code blocks by kind: run / no_run with reason / ignored (KPI 7, D3823)
   <verify>/summary.json      keys: mutation{caught,total} (8), repeat_identical (10),
                              end_state{sea_orm_crates,migration_crate,loco_rs_sqlite,loco_rs_postgres} (11)
   state/na-audit.json        {sampled, disagreements} (KPI 3)
@@ -43,6 +44,46 @@ NYM = "not yet measured"
 TRYBUILD_RE = re.compile(r"^test (\S+\.rs)(?: \[[^\]]*\])? \.\.\. (\w+)")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 DOCTEST_RE = re.compile(r"^test (\S+) - (\S+) \(line \d+\) \.\.\. (ok|FAILED|ignored)")
+GUIDE = os.path.join(O.L, "loco-orm", "docs", "guide")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})\s*(.*)$")
+RUSTDOC_ATTRS = {"rust", "ignore", "no_run", "should_panic", "compile_fail", "test_harness", "standalone_crate"}
+NO_RUN_REASON_RE = re.compile(r"^# // no_run: \S")
+
+
+def guide_fences(guide=GUIDE):
+    """D3823: the guide's Rust code blocks (doctests via the `guide` feature) by kind. A block is `run`
+    (compiled; plain `rust`), `no_run` (with a `# // no_run: <reason>` first line), `no_run_bare` (no
+    reason) or `ignored`; `compile_fail` blocks are left out. Target: 0 ignored, 0 no_run_bare.
+    None when the guide is missing."""
+    if not os.path.isdir(guide):
+        return None
+    c = {"run": 0, "no_run": 0, "no_run_bare": 0, "ignored": 0}
+    for name in sorted(os.listdir(guide)):
+        if not name.endswith(".md"):
+            continue
+        lines, i = open(os.path.join(guide, name), encoding="utf-8").read().split("\n"), 0
+        while i < len(lines):
+            m = FENCE_RE.match(lines[i])
+            if not m:
+                i += 1
+                continue
+            fence, info, j = m.group(1), m.group(2).strip(), i + 1
+            close = re.compile(r"^\s*" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*$")
+            while j < len(lines) and not close.match(lines[j]):
+                j += 1
+            body, i = lines[i + 1:j], j + 1
+            attrs = [t for t in re.split(r"[\s,]+", info) if t]
+            if not all(t in RUSTDOC_ATTRS or t.startswith(("edition", "ignore-")) for t in attrs):
+                continue
+            if "compile_fail" in attrs:
+                continue
+            if "ignore" in attrs or any(t.startswith("ignore-") for t in attrs):
+                c["ignored"] += 1
+            elif "no_run" in attrs:
+                c["no_run" if body and NO_RUN_REASON_RE.match(body[0]) else "no_run_bare"] += 1
+            else:
+                c["run"] += 1
+    return c
 
 
 def pct(n, d):
@@ -274,6 +315,12 @@ def kpi_rows(rows, vdir, state):
     else:
         text.append(f"guide examples {NYM}")
         parts.append(None)
+    # D3823: guide code blocks by kind, from the source; target 0 ignored and 0 no_run without reason.
+    gf = guide_fences(GUIDE if state == O.STATE else os.path.join(state, "guide"))
+    if gf:
+        text.append(f"guide blocks {gf['run']} run, {gf['no_run']} no_run with reason, "
+                    f"{gf['no_run_bare']} no_run without reason, {gf['ignored']} ignored")
+        parts.append(gf["ignored"] == gf["no_run_bare"] == 0)
     out[7] = ("; ".join(text), verdict(parts))
 
     # 8. mutation score
@@ -513,6 +560,15 @@ def self_test():
                 f.writelines(json.dumps({"id": i, "rails_skipped": True, "checks": 0, "failed": False}) + "\n" for i in ids)
         assert rails_skipped(vdir) == {"sqlite": {"s"}, "postgres": set()}, rails_skipped(vdir)
         assert "## Rows not scored on a dialect" in md1
+        # D3823: guide code blocks by kind; non-Rust and compile_fail blocks are not counted.
+        os.makedirs(os.path.join(state, "guide"))
+        with open(os.path.join(state, "guide", "a.md"), "w") as f:
+            f.write("```rust\nx\n```\n```\ny\n```\n````rust,no_run\n# // no_run: needs PostgreSQL\n```\n````\n"
+                    "```rust,no_run\nz\n```\n```rust,ignore\n```\n```sql\nSELECT 1\n```\n```rust,compile_fail\n```\n")
+        assert guide_fences(os.path.join(state, "guide")) == {"run": 2, "no_run": 1, "no_run_bare": 1, "ignored": 1}
+        kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
+        assert "guide blocks 2 run, 1 no_run with reason, 1 no_run without reason, 1 ignored" in kpis[7][0], kpis[7]
+        assert kpis[7][1] == "not met", kpis[7]
     print("kpi.py self-test: ok")
 
 

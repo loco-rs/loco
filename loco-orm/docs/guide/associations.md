@@ -372,7 +372,7 @@ let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().set(Reply::topi
 `set_counted` is `set` for an owner whose has-one target keeps a counter on it: it also answers the
 owner as it is held afterwards, with the in-memory counter moved by the one the new link adds.
 
-```rust,no_run
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # #[model]
@@ -618,7 +618,7 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -776,7 +776,7 @@ statement until the save:
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
   `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
 
-```rust,no_run
+```rust
 # fn main() {}
 # use loco_orm::{prelude::*, Graph};
 # #[model]
@@ -965,7 +965,7 @@ Declared on the model, every row it loads is strict; declared on one relation (R
 strict_loading: true`), the lazy read of that relation is refused and the rows a preload reads are not marked
 (querying.md §353). These two only declare, so they compile and are not run here:
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 # fn main() {}
 #[model(strict_loading_by_default)]
