@@ -1,5 +1,5 @@
 error: `default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.joins(..)` (a scope that joins, D1337)
- --> tests/ui/ds_default_scope_relation.rs:5:43
+ --> tests/ui/ds_default_scope_relation.rs:5:48
   |
-5 | #[model(table = "things", default_scope = Thing::filter(Thing::id.eq(Id::new(1))))]
-  |                                           ^^^^^
+5 | #[model(table_name = "things", default_scope = Thing::filter(Thing::id.eq(Id::new(1))))]
+  |                                                ^^^^^

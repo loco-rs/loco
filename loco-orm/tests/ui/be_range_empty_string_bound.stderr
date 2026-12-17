@@ -27,8 +27,8 @@ help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRan
 note: required by a bound in `NewRow::<__State>::tz_range`
   --> tests/ui/be_range_empty_string_bound.rs:6:1
    |
- 6 | #[model(table = "ranges")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::tz_range`
+ 6 | #[model(table_name = "ranges")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::tz_range`
 ...
  9 |     pub tz_range: Option<PgRange<Timestamp>>,
    |         -------- required by a bound in this associated function

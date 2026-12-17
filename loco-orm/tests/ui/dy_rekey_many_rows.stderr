@@ -1,15 +1,20 @@
-error[E0599]: no method named `rekey` found for struct `PostChanges<ManyRows>` in the current scope
+error[E0277]: `rekey` changes one row's key; on many rows use `rekey_with`
  --> tests/ui/dy_rekey_many_rows.rs:5:47
   |
 5 |     let _ = Post::query().all_rows().change().rekey(Id::<Post>::new(1));
-  |                                               ^^^^^
+  |                                               ^^^^^ a query matches many rows, which have no single key to set
   |
- ::: tests/ui/support/models.rs
+help: the trait `write::changeset::RekeyNeedsOneRow` is not implemented for `PostChanges<ManyRows>`
+ --> tests/ui/support/models.rs
   |
   | #[model]
-  | -------- method `rekey` not found for this struct
+  | ^^^^^^^^
+note: required by a bound in `loco_orm::write::ChangeSetMany::rekey`
+ --> src/write/changeset.rs
   |
-help: there is a method `rekey_with` with a similar name
-  |
-5 |     let _ = Post::query().all_rows().change().rekey_with(Id::<Post>::new(1));
-  |                                                    +++++
+  |     fn rekey<K>(self, _key: K) -> Self
+  |        ----- required by a bound in this associated function
+  |     where
+  |         Self: RekeyNeedsOneRow + Sized,
+  |               ^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetMany::rekey`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
