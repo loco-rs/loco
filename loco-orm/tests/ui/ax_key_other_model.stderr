@@ -9,8 +9,7 @@ error[E0308]: mismatched types
    = note: expected struct `loco_orm::Key<Group, _, _>`
               found struct `loco_orm::Key<Member, Settings, std::option::Option<std::string::String>>`
 note: method defined here
-  --> tests/ui/ax_key_other_model.rs:15:1
+  --> src/write/changeset.rs
    |
-15 | #[model(table = "groups")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |     fn will_save_change_to_key<T: Default, V: PartialEq>(
+   |        ^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `loco_orm::Id<Post>: From<loco_orm::Id<User>>` is not satisfied
+error[E0277]: the trait bound `loco_orm::Id<Post>: std::convert::From<loco_orm::Id<User>>` is not satisfied
  --> tests/ui/dy_rekey_wrong_key_type.rs:5:33
   |
 5 |     let _ = post.change().rekey(user.id);
-  |                           ----- ^^^^^^^ the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
+  |                           ----- ^^^^^^^ the trait `std::convert::From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
   |                           |
   |                           required by a bound introduced by this call
   |
@@ -14,9 +14,8 @@ help: the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = help: for that trait implementation, expected `i64`, found `loco_orm::Id<User>`
   = note: required for `loco_orm::Id<User>` to implement `Into<loco_orm::Id<Post>>`
-note: required by a bound in `PostChanges::<OneRow>::rekey`
- --> tests/ui/support/models.rs
+note: required by a bound in `rekey`
+ --> src/write/changeset.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `PostChanges::<OneRow>::rekey`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     fn rekey(self, key: impl Into<<Self::Model as Keyed>::Key>) -> Self {
+  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::rekey`

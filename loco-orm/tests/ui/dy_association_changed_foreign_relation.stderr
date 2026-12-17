@@ -11,9 +11,8 @@ note: expected this to be `Post`
   |
   | pub struct Comment {
   |            ^^^^^^^
-note: required by a bound in `PostChanges::<OneRow>::association_changed`
- --> tests/ui/support/models.rs
+note: required by a bound in `association_changed`
+ --> src/write/changeset.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `PostChanges::<OneRow>::association_changed`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     fn association_changed<R: crate::load::Relation<Source = Self::Model>>(
+  |                                                     ^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::association_changed`

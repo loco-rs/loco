@@ -16,6 +16,6 @@ help: the following other types implement trait `loco_orm::load::KeyField<K>`
 note: required for `std::string::String` to implement `<item::order as Relation>::source_key::{closure#0}::__Component<i64>`
   --> tests/ui/cr_component.rs:10:1
    |
-10 | #[model(table = "ui_items")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+10 | #[model(table_name = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
