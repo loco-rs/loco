@@ -26,10 +26,10 @@ cell is 1.18 or lower). Re-measured on the current tip, pinned, same VM; ratios 
 |---|---|---|---|
 | SQLite | b1 find by pk | met (14.5x) | table below |
 | SQLite | c9 exists | met (12.9x) | table below |
-| SQLite | b4 update one column | met (16.5x: loco 11.2 µs, SeaORM 185 µs, raw sqlx 25.5 µs) | the older 9.9x predates the update that no longer uses `RETURNING` |
+| SQLite | b4 update one column | met in the paired run (18x) | `loco-orm-bench --profile`, `taskset -c 0`, 10 interleaved passes, same binary: loco median 12.4 µs (min 11.0, one 180 µs outlier), SeaORM median 228 µs (min 195), raw sqlx median 29.5 µs. The ~82 µs SeaORM figure in M3 is not reproduced by this harness and is unexplained; this run is the only paired one |
 | SQLite | b3 insert | engine-bound (8.8-9.3x; 10x needs 18.5 µs, loco is 19.8-21) | callgrind: 50k instructions per op for loco vs 140k for raw sqlx; loco's own code is about 3%, about 30% is the SQLite WAL commit path (`walFindFrame`, `walChecksumBytes`, `walIndexAppend`, memset). `wal_autocheckpoint=0` gives 16.0 µs but only defers checkpoint work, so no pragma was changed |
-| SQLite | c11 find by indexed column | engine-bound (about 8.8x: loco 3.3-3.5 µs, SeaORM 30.7 µs; 10x needs 3.07) | callgrind: 19.0k instructions per op, SQLite about 6k; the client costs that can be named are about 4% of the total (tag scan 269, label hashing 185, UTF-8 check 315 instructions, plus the model move). A patch removing the first two was not measurable in wall time and was dropped |
-| SQLite | b5 eager load | within 25% (7.3x over SeaORM; 0.30 of raw) | 10x needs loco within 1.05x of the engine |
+| SQLite | c11 find by indexed column | open: client-bound (about 8.8x: loco 3.3-3.5 µs, SeaORM 30.7 µs; 10x needs 3.07) | callgrind: 19.0k instructions per op, SQLite about 6k; about 13k of the 19k instructions are client, and the costs named so far are about 4% of the total (tag scan 269, label hashing 185, UTF-8 check 315 instructions, plus the model move). A patch removing the first two was not measurable in wall time and was dropped |
+| SQLite | b5 eager load | open (7.3x over SeaORM; 0.30 of raw; being profiled) | 10x needs loco within 1.05x of the engine |
 | SQLite | b2, c1, c2, c3, c4, c5, c6, c7, c8, c10 | within 25% (0.25-1.00 of raw); 10x not reachable, ceiling 1.9x-9.1x | engine ceiling column below |
 | PostgreSQL | all 16 | within 25% (0.43-1.18 of raw; 1.18 on b5 is noise) | server and wire bound; best SeaORM ceiling 3.2x |
 
@@ -124,3 +124,15 @@ Caveats: SeaORM numbers are from the M3 run, loco-orm numbers from later commits
 SQLite therefore mixes two dates and is good to about 10%. Rails ActiveRecord is not in this document. The "engine"
 for PostgreSQL is a held-connection raw sqlx run, which is a diagnostic floor, not what a pooled application would do.
 c12 has no SeaORM or engine cell; filling it needs a SeaORM c12 and a C-API c12, which would be new runs.
+
+## b3 insert profile (SQLite, callgrind)
+
+Per-op cost = (instructions at N2 − instructions at N1) / (N2 − N1), `taskset -c 0`, current tip.
+
+- loco-orm: about 50k instructions per op. Raw sqlx on the same statement: about 140k.
+- loco's own code (ORM, driver glue) is about 3% of the 50k. About 30% is the SQLite WAL commit path (`walFindFrame`,
+  `walChecksumBytes`, `walIndexAppend`, memset); the rest is SQLite's own insert and B-tree work.
+- Wall time 19.8-21 µs against SeaORM 185 µs (8.8-9.3x); 10x needs 18.5 µs.
+- Pragma experiment (scratch, reverted): default 19.8 µs; `wal_autocheckpoint=0` 16.0; `10000` 17.1; `cache_size=-65536` 20.0;
+  `synchronous=OFF` no gain. The gain from `wal_autocheckpoint` is deferred checkpoint work, so no durability or
+  connection setting was changed.
