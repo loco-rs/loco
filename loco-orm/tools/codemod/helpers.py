@@ -36,6 +36,11 @@ RECV = re.compile(r'(?<![\w.])(\w+)\s*\.\s*(now|transaction)\s*\(')
 AMB_RECV = re.compile(r'(?<![\w])((?:[A-Za-z_]\w*\.)*(?:ctx|app_context|context|app_ctx|state)\.db)\s*\.\s*(now|transaction)\s*\(')
 
 
+# loco-rs `Authenticable` (D3822: drops `db` in B) and the finder every impl delegates to
+TRAIT_FNS = {'find_by_api_key', 'find_by_claims_key'}
+KNOWN = {'find_by_pid'}
+
+
 def project_of(rel):
     p = rel.split(os.sep)
     return '/'.join(p[:2]) if p[0] in ('examples', 'loco-new') else p[0]
@@ -140,7 +145,7 @@ def main():
             defs_by_name[f['name']].append(f)
         cand = {}
         for f in fns:
-            if f['db'] and f['body']:
+            if f['db'] and (f['body'] or f['name'] in TRAIT_FNS):
                 cand[id(f)] = f
         # names that exist both with and without the db param -> collision
         coll = {n for n, fl in defs_by_name.items() if any(id(x) in cand for x in fl) and any(id(x) not in cand for x in fl)}
@@ -155,8 +160,10 @@ def main():
         changed = True
         while changed:
             changed = False
-            names = cand_names()
+            names = cand_names() | KNOWN
             for k, f in list(cand.items()):
+                if not f['body']:
+                    continue
                 frag = f['reg']['text'][f['reg']['a']:f['reg']['b']]
                 bs, be = f['body']
                 uses = idents(frag, bs, be, f['db'])
@@ -186,10 +193,12 @@ def main():
                     changed = True
         for k, (f, line, why) in blocked.items():
             result.append(('blocked', f['reg']['rel'], f['reg']['text'][:f['reg']['a']].count('\n') + line, f['name'] + '  <- ' + why))
-        names = cand_names()
+        names = cand_names() | KNOWN | TRAIT_FNS
         # candidate fn definitions + cascade depth via call graph
         calls = collections.defaultdict(set)
         for f in cand.values():
+            if not f['body']:
+                continue
             frag = f['reg']['text'][f['reg']['a']:f['reg']['b']]
             bs, be = f['body']
             for m in re.finditer(r'(?:\.|::|\b)(' + '|'.join(map(re.escape, names or {'$^'})) + r')\s*\(', frag[bs:be]):
@@ -220,6 +229,8 @@ def main():
             edits[reg['path']].append((off + f['op'] + 1, off + f['cl'], new))
         # edits: `db.now()` / `db.transaction(` inside candidate bodies, `ctx.db.now()` anywhere
         for f in cand.values():
+            if not f['body']:
+                continue
             reg = f['reg']; off = reg['a']; frag = reg['text'][off:reg['b']]
             bs, be = f['body']
             for m in RECV.finditer(frag, bs, be):
