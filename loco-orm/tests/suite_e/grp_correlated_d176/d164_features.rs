@@ -19,7 +19,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Destroy, Graph};
 
-#[model(table = "d164_crews")]
+#[model(table_name = "d164_crews")]
 #[has_and_belongs_to_many(tags: Tag, join_table = "d164_crews_tags", autosave)]
 #[has_and_belongs_to_many(plain_tags: Tag, join_table = "d164_crews_tags")]
 #[has_many(sailors: Sailor, foreign_key = crew_id)]
@@ -29,14 +29,14 @@ pub struct Crew {
     pub name: Option<String>,
 }
 
-#[model(table = "d164_tags")]
+#[model(table_name = "d164_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     #[validate(presence)]
     pub name: Option<String>,
 }
 
-#[model(table = "d164_sailors")]
+#[model(table_name = "d164_sailors")]
 #[belongs_to(crew: Crew, foreign_key = crew_id)]
 pub struct Sailor {
     pub id: Id<Sailor>,

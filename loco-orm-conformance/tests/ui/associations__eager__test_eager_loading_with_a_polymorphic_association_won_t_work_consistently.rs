@@ -3,15 +3,15 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct Essay {
     pub id: Id<Essay>,
-    #[morph_to(Author)]
+    #[polymorphic(Author)]
     pub writer: Writer,
 }
 

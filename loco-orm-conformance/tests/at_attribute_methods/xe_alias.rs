@@ -9,7 +9,7 @@ use loco_orm_conformance::prelude::*;
 use crate::models::AtTopic;
 
 /// `comments` with `alias_attribute :text, :body` (the STI base of the Rails row).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct AtAliasComment {
     pub id: Id<AtAliasComment>,
     pub body: String,

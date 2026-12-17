@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// `DATS::Car` (`car.rb`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(tires: Tire, foreign_key = car_id, dependent = delete)]
 #[has_many(deprecated_tires: Tire, foreign_key = car_id, dependent = delete, deprecated)]
 #[has_one(bulb: Bulb, foreign_key = car_id, dependent = delete)]
@@ -32,7 +32,7 @@ pub struct Car {
 crate::ser_model!(Car);
 
 /// `DATS::Tire` (`tire.rb`).
-#[model(table = "tires")]
+#[model(table_name = "tires")]
 pub struct Tire {
     pub id: Id<Tire>,
     pub car_id: Option<Id<Car>>,
@@ -40,7 +40,7 @@ pub struct Tire {
 crate::ser_model!(Tire);
 
 /// `DATS::Bulb` (`bulb.rb`): `belongs_to :car` and `:deprecated_car` (the same foreign key).
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 #[belongs_to(car: Car, touch)]
 #[belongs_to(deprecated_car: Car, foreign_key = car_id, touch, deprecated)]
 pub struct Bulb {
@@ -55,7 +55,7 @@ pub struct Bulb {
 crate::ser_model!(Bulb);
 
 /// `DATS::AuthorFavorite` (`author_favorite.rb`).
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 pub struct AuthorFavorite {
     pub id: Id<AuthorFavorite>,
     pub author_id: Option<Id<Author>>,
@@ -64,7 +64,7 @@ pub struct AuthorFavorite {
 crate::ser_model!(AuthorFavorite);
 
 /// `DATS::Comment` (`comment.rb`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -94,7 +94,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// `DATS::Post` (`post.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(deprecated_comments: Comment, foreign_key = post_id, deprecated)]
@@ -129,7 +129,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `DATS::Author` (`author.rb`).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(deprecated_posts: Post, foreign_key = author_id, deprecated)]
 #[has_many(comments: Comment, through = posts, source = comments)]
@@ -162,7 +162,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `DATS::Category` (`category.rb`): `has_and_belongs_to_many :posts` and `:deprecated_posts`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
 #[has_and_belongs_to_many(deprecated_posts: Post, join_table = "categories_posts", deprecated)]
 pub struct Category {

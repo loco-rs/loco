@@ -20,7 +20,7 @@ static GATE: scratch::Serial = scratch::Serial::new("xf_lifecycle_GATE");
 
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
-#[model(table = "xfl_items", callbacks)]
+#[model(table_name = "xfl_items", callbacks)]
 pub struct Item {
     pub id: Id<Item>,
     #[validate(presence)]
@@ -223,7 +223,7 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
             .unwrap();
         let tx = db.begin().await.unwrap();
         let key = stays.id;
-        stays.delete(&tx).await.unwrap();
+        stays.destroy(&tx).await.unwrap();
         tx.rollback().await.unwrap();
         assert!(Item::find(key, &db).await.is_ok());
     }

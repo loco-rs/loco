@@ -15,35 +15,35 @@ impl Change for CreateTicketing {
         });
         s.create_table("sections", |t| {
             t.id();
-            t.big_integer("venue_id");
+            t.bigint("venue_id");
             t.string("name").limit(32);
             t.integer("tier");
-            t.foreign_key("venue_id", "venues", "id");
+            t.foreign_key("venues").column("venue_id");
         });
         s.create_table("events", |t| {
             t.id();
-            t.big_integer("venue_id");
+            t.bigint("venue_id");
             t.string("title").limit(128);
             t.timestamp("starts_at");
             t.integer("capacity");
             t.integer("sold_count").default(0);
             t.integer("lock_version").default(0);
             t.jsonb("meta");
-            t.foreign_key("venue_id", "venues", "id");
+            t.foreign_key("venues").column("venue_id");
         });
         s.create_table("seats", |t| {
             t.id();
-            t.big_integer("event_id");
-            t.big_integer("section_id");
+            t.bigint("event_id");
+            t.bigint("section_id");
             t.string("row_label").limit(2);
             t.integer("number");
             t.decimal("price", 8, 2);
             t.string("status").limit(8).default("open");
             t.unique(&["event_id", "section_id", "row_label", "number"][..])
                 .name("ux_seats");
-            t.foreign_key("event_id", "events", "id");
-            t.foreign_key("section_id", "sections", "id");
-            t.check("chk_seats_status", "status IN ('open','held','sold')");
+            t.foreign_key("events").column("event_id");
+            t.foreign_key("sections").column("section_id");
+            t.check_constraint("chk_seats_status", "status IN ('open','held','sold')");
         });
         s.create_table("customers", |t| {
             t.id();
@@ -55,21 +55,21 @@ impl Change for CreateTicketing {
         });
         s.create_table("orders", |t| {
             t.id();
-            t.big_integer("customer_id");
-            t.big_integer("event_id");
+            t.bigint("customer_id");
+            t.bigint("event_id");
             t.timestamp("placed_at");
             t.decimal("total", 10, 2).default(0);
-            t.foreign_key("customer_id", "customers", "id");
-            t.foreign_key("event_id", "events", "id");
+            t.foreign_key("customers").column("customer_id");
+            t.foreign_key("events").column("event_id");
         });
         s.create_table("tickets", |t| {
             t.id();
-            t.big_integer("order_id");
-            t.big_integer("seat_id");
+            t.bigint("order_id");
+            t.bigint("seat_id");
             t.decimal("price", 8, 2);
             t.unique("seat_id");
-            t.foreign_key("order_id", "orders", "id");
-            t.foreign_key("seat_id", "seats", "id");
+            t.foreign_key("orders").column("order_id");
+            t.foreign_key("seats").column("seat_id");
         });
         s.create_table("notes", |t| {
             t.id();
@@ -79,12 +79,12 @@ impl Change for CreateTicketing {
         });
         s.create_table("section_stats", |t| {
             t.id();
-            t.big_integer("event_id");
-            t.big_integer("section_id");
+            t.bigint("event_id");
+            t.bigint("section_id");
             t.integer("views").default(0);
             t.unique(&["event_id", "section_id"][..]).name("ux_stats");
-            t.foreign_key("event_id", "events", "id");
-            t.foreign_key("section_id", "sections", "id");
+            t.foreign_key("events").column("event_id");
+            t.foreign_key("sections").column("section_id");
         });
     }
 }
@@ -199,13 +199,13 @@ pub struct Ticket {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Event, Customer, Order)]
+    #[polymorphic(Event, Customer, Order)]
     pub noteable: Noteable,
     pub body: String,
     pub created_at: Timestamp,
 }
 
-#[model(table = "section_stats")]
+#[model(table_name = "section_stats")]
 pub struct SectionStat {
     pub id: Id<SectionStat>,
     pub event_id: Id<Event>,

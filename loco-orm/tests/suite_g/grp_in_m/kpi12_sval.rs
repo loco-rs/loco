@@ -78,7 +78,7 @@ fn when(secs: i64, micros: u32) -> Timestamp {
 // int.bounds
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_ib")]
+#[model(table_name = "kv_ib")]
 pub struct Ib {
     pub id: Id<Ib>,
     pub s: i16,
@@ -153,7 +153,7 @@ async fn s_int_bounds() {
 // int.overflow
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_io")]
+#[model(table_name = "kv_io")]
 pub struct Io {
     pub id: Id<Io>,
     pub n: i64,
@@ -234,7 +234,7 @@ async fn s_int_overflow() {
 // float.special
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_fl")]
+#[model(table_name = "kv_fl")]
 pub struct Fl {
     pub id: Id<Fl>,
     pub x: f64,
@@ -326,7 +326,7 @@ async fn s_float_special() {
 // dec.precision
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_dc")]
+#[model(table_name = "kv_dc")]
 pub struct Dc {
     pub id: Id<Dc>,
     pub label: String,
@@ -400,7 +400,7 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "kv_dr")]
+#[model(table_name = "kv_dr")]
 pub struct Dr {
     pub id: Id<Dr>,
     pub amt: Decimal,
@@ -459,7 +459,7 @@ async fn s_dec_precision() {
 // bool.repr
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_bl")]
+#[model(table_name = "kv_bl")]
 pub struct Bl {
     pub id: Id<Bl>,
     pub flag: Option<bool>,
@@ -516,7 +516,7 @@ async fn s_bool_repr() {
 const SQ_TX: &str = "CREATE TABLE kv_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, v TEXT NOT NULL)";
 const PG_TX: &str = "CREATE TABLE kv_tx (id bigserial PRIMARY KEY, v text NOT NULL)";
 
-#[model(table = "kv_tx")]
+#[model(table_name = "kv_tx")]
 pub struct Tx {
     pub id: Id<Tx>,
     pub v: String,
@@ -539,7 +539,7 @@ async fn round_trip(d: &str, db: &Db, values: &[String]) -> Result<()> {
 
 // ---- str.empty_ws -----------------------------------------------------------------------------
 
-#[model(table = "kv_tn")]
+#[model(table_name = "kv_tn")]
 pub struct Tn {
     pub id: Id<Tn>,
     pub v: Option<String>,
@@ -585,7 +585,7 @@ async fn s_str_empty_ws() {
 
 // ---- str.case ---------------------------------------------------------------------------------
 
-#[model(table = "kv_tu")]
+#[model(table_name = "kv_tu")]
 pub struct Tu {
     pub id: Id<Tu>,
     pub v: String,
@@ -775,16 +775,16 @@ async fn s_str_quoting() {
 
 // ---- str.limit --------------------------------------------------------------------------------
 
-#[model(table = "kv_tl")]
+#[model(table_name = "kv_tl")]
 pub struct Tl {
     pub id: Id<Tl>,
     pub v: String,
 }
 
-#[model(table = "kv_tl")]
+#[model(table_name = "kv_tl")]
 pub struct Tv {
     pub id: Id<Tv>,
-    #[validate(length(max = 20))]
+    #[validate(length(maximum = 20))]
     pub v: String,
 }
 
@@ -870,10 +870,10 @@ async fn s_str_large_1mb() {
 
 // ---- uni.astral -------------------------------------------------------------------------------
 
-#[model(table = "kv_tv")]
+#[model(table_name = "kv_tv")]
 pub struct Ua {
     pub id: Id<Ua>,
-    #[validate(length(max = 4))]
+    #[validate(length(maximum = 4))]
     pub v: String,
 }
 
@@ -939,7 +939,7 @@ async fn s_uni_astral() {
 
 // ---- uni.bidi_invisible -----------------------------------------------------------------------
 
-#[model(table = "kv_tp")]
+#[model(table_name = "kv_tp")]
 pub struct Tp {
     pub id: Id<Tp>,
     #[validate(presence)]
@@ -1040,7 +1040,7 @@ async fn uni_normalization(d: &str, db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "kv_tu2")]
+#[model(table_name = "kv_tu2")]
 pub struct Tu2 {
     pub id: Id<Tu2>,
     pub v: String,
@@ -1064,7 +1064,7 @@ async fn s_uni_normalization() {
 
 // ---- blob.edge --------------------------------------------------------------------------------
 
-#[model(table = "kv_bb")]
+#[model(table_name = "kv_bb")]
 pub struct Bb {
     pub id: Id<Bb>,
     pub b: Option<Vec<u8>>,
@@ -1124,7 +1124,7 @@ async fn s_blob_edge() {
 // json.null, json.structure
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_jn")]
+#[model(table_name = "kv_jn")]
 pub struct Jn {
     pub id: Id<Jn>,
     pub tag: String,
@@ -1204,7 +1204,7 @@ async fn s_json_null() {
     );
 }
 
-#[model(table = "kv_js")]
+#[model(table_name = "kv_js")]
 pub struct Js {
     pub id: Id<Js>,
     pub doc: serde_json::Value,
@@ -1299,7 +1299,7 @@ async fn s_json_structure() {
 // ---------------------------------------------------------------------------------------------
 
 /// Fixture rows the typed API cannot write, kept out of `kv_tm` so scans of it stay clean.
-#[model(table = "kv_tz")]
+#[model(table_name = "kv_tz")]
 pub struct Tz {
     pub id: Id<Tz>,
     pub at: Timestamp,
@@ -1307,7 +1307,7 @@ pub struct Tz {
     pub clock: Time,
 }
 
-#[model(table = "kv_tm")]
+#[model(table_name = "kv_tm")]
 pub struct Tm {
     pub id: Id<Tm>,
     pub at: Timestamp,
@@ -1632,7 +1632,7 @@ pub enum Word {
     Emoji,
 }
 
-#[model(table = "kv_ev")]
+#[model(table_name = "kv_ev")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub kind: Word,
@@ -1701,7 +1701,7 @@ async fn s_enum_values() {
 /// 63 bytes: PostgreSQL's identifier limit.
 const LONG_COL: &str = "c_2345678901234567890123456789012345678901234567890123456789013";
 
-#[model(table = "Odd Table")]
+#[model(table_name = "Odd Table")]
 pub struct Od {
     pub id: Id<Od>,
     #[column(name = "My Col")]
@@ -1722,9 +1722,9 @@ pub struct Od {
     pub long: String,
 }
 
-#[model(table = "Keyed-Table")]
+#[model(table_name = "Keyed-Table")]
 pub struct Ok1 {
-    #[key]
+    #[primary_key]
     #[column(name = "Code Name")]
     pub code: String,
     pub label: String,
@@ -1793,7 +1793,7 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
         .await?;
     assert_eq!(n, 1, "{d}");
     assert_eq!(Od::find(one.id, db).await?.quote, "changed", "{d}");
-    one.delete(db).await?;
+    one.destroy(db).await?;
     assert_eq!(Od::count(db).await?, 1, "{d}");
     // a primary key that is not `id`, in a table with a hyphen in its name
     Ok1::new().code("k1").label("one").create(db).await?;
@@ -1825,7 +1825,7 @@ async fn s_ident_odd() {
     );
 }
 
-#[model(table = "order")]
+#[model(table_name = "order")]
 #[belongs_to(group: Grp, foreign_key = group_id)]
 pub struct Ord1 {
     pub id: Id<Ord1>,
@@ -1862,7 +1862,7 @@ pub struct Ord1 {
     pub user_: String,
 }
 
-#[model(table = "group")]
+#[model(table_name = "group")]
 #[has_many(orders: Ord1, foreign_key = group_id)]
 pub struct Grp {
     pub id: Id<Grp>,
@@ -2012,7 +2012,7 @@ async fn s_ident_reserved() {
 // null.*, in.*
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_nl")]
+#[model(table_name = "kv_nl")]
 pub struct Nl {
     pub id: Id<Nl>,
     pub g: String,
@@ -2323,7 +2323,7 @@ async fn s_in_cells() {
 // sort.nulls, sort.ties, dup.values
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_sn")]
+#[model(table_name = "kv_sn")]
 pub struct Sn {
     pub id: Id<Sn>,
     #[column(name = "key")]
@@ -2441,7 +2441,7 @@ async fn s_sort_nulls() {
     );
 }
 
-#[model(table = "kv_st")]
+#[model(table_name = "kv_st")]
 pub struct St {
     pub id: Id<St>,
     #[column(name = "key")]
@@ -2534,14 +2534,14 @@ async fn s_sort_ties() {
     );
 }
 
-#[model(table = "kv_dp")]
+#[model(table_name = "kv_dp")]
 #[has_many(kids: Dk, foreign_key = dp_id)]
 pub struct Dp {
     pub id: Id<Dp>,
     pub name: String,
 }
 
-#[model(table = "kv_dk")]
+#[model(table_name = "kv_dk")]
 #[belongs_to(dp: Dp)]
 pub struct Dk {
     pub id: Id<Dk>,
@@ -2625,7 +2625,7 @@ async fn s_dup_values() {
 // array.edge (PostgreSQL only)
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_ar")]
+#[model(table_name = "kv_ar")]
 pub struct Ar {
     pub id: Id<Ar>,
     pub tags: Vec<String>,
@@ -2769,7 +2769,7 @@ async fn s_array_edge() {
 // col.db_default
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kv_dd")]
+#[model(table_name = "kv_dd")]
 pub struct Dd {
     pub id: Id<Dd>,
     pub name: String,

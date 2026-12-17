@@ -121,6 +121,19 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
   `.or_err("...")` from the prelude instead of `.map_err(|e| Error::string(..))`.
   It keeps the original error as `source()`. It is not named `context`, so it
   does not clash with `anyhow::Context`.
+- Rust has no `!` or `?` in method names, so the ORM spells Rails names one way:
+  - a write under its Rails name raises in Rails and returns `Result` here
+    (`destroy` is `destroy!`, `create` is `create!`); the Rails non-bang
+    that answers `false` is `try_` (`try_destroy`);
+  - a finder under its Rails name answers `Option`; the bang finder is
+    `_or_fail` (`first_or_fail` is `first!`, `take_or_fail` is `take!`);
+  - a bang that writes at once is `_now` (`increment_now` is `increment!`,
+    `toggle_now` is `toggle!`);
+  - a predicate drops the `?` (`new_record()`, `persisted()`,
+    `has_changes_to_save()`, `loaded()`), and keeps `is_` only where the plain
+    name is already the builder (`is_strict_loading`).
+- `destroy` runs callbacks, `dependent` relations, counter caches and touches;
+  `delete` is one `DELETE` with none of them, as in Rails.
 
 ### 6. Mixins → traits
 
@@ -229,8 +242,8 @@ controller is 80 lines, the design is inverted.
 
 ### P3 — Validation and invariants live on the model
 
-`#[validate(..)]` on the field for rules (`email`, `length(min = 2)`,
-`unique`); every `create` and `update` runs them. `#[column(generate = ..)]` for
+`#[validate(..)]` on the field for rules (`email`, `length(minimum = 2)`,
+`uniqueness`); every `create` and `update` runs them. `#[column(generate = ..)]` for
 derived fields (`pid`, `api_key`), and `Callbacks` for anything that needs code.
 Do not duplicate a rule inline in a handler that the model already enforces.
 

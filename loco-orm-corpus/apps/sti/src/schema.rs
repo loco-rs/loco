@@ -41,7 +41,7 @@ pub enum Kind {
     Truck,
 }
 
-#[model(table = "vehicles", sti(column = r#type))]
+#[model(table_name = "vehicles", sti(column = r#type))]
 pub struct Vehicle {
     pub id: Id<Vehicle>,
     pub r#type: Option<Kind>,
@@ -51,7 +51,7 @@ pub struct Vehicle {
     pub speed: Option<i32>,
 }
 
-#[model(table = "vehicles", sti(column = r#type, kinds = [Kind::Car, Kind::SportsCar]))]
+#[model(table_name = "vehicles", sti(column = r#type, kinds = [Kind::Car, Kind::SportsCar]))]
 pub struct Car {
     pub id: Id<Car>,
     pub r#type: Kind,
@@ -68,7 +68,7 @@ impl Car {
     }
 }
 
-#[model(table = "vehicles", sti(column = r#type, kinds = [Kind::SportsCar]))]
+#[model(table_name = "vehicles", sti(column = r#type, kinds = [Kind::SportsCar]))]
 pub struct SportsCar {
     pub id: Id<SportsCar>,
     pub r#type: Kind,
@@ -79,7 +79,7 @@ pub struct SportsCar {
     pub speed: Option<i32>,
 }
 
-#[model(table = "vehicles", sti(column = r#type, kinds = [Kind::Truck]))]
+#[model(table_name = "vehicles", sti(column = r#type, kinds = [Kind::Truck]))]
 pub struct Truck {
     pub id: Id<Truck>,
     pub r#type: Kind,

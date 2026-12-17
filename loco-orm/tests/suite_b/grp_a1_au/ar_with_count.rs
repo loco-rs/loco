@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[derive(serde::Serialize)]
-#[model(table = "wc_authors")]
+#[model(table_name = "wc_authors")]
 #[has_many(books: Book)]
 #[has_many(reviews: Review, through = books, source = reviews)]
 #[has_many(memos: Book, foreign_key = author_id, scope = |q| q.filter(Book::kind.eq("memo")))]
@@ -18,7 +18,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "wc_books")]
+#[model(table_name = "wc_books")]
 #[belongs_to(author: Author)]
 #[has_many(reviews: Review)]
 pub struct Book {
@@ -28,7 +28,7 @@ pub struct Book {
     pub kind: String,
 }
 
-#[model(table = "wc_reviews")]
+#[model(table_name = "wc_reviews")]
 #[belongs_to(book: Book)]
 pub struct Review {
     pub id: Id<Review>,

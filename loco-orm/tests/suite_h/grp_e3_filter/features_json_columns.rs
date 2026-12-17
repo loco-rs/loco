@@ -22,7 +22,7 @@ pub struct Nested {
     pub label: String,
 }
 
-#[model(table = "fjc_profiles")]
+#[model(table_name = "fjc_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub name: String,

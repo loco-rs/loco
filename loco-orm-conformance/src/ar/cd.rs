@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Aircraft`: `has_many :wheels, as: :wheelable` (`self.pluralize_table_names = false`).
-#[model(table = "aircraft")]
+#[model(table_name = "aircraft")]
 #[has_many(wheels: CdWheel, as = wheelable, counter_cache = wheels_count)]
 pub struct CdAircraft {
     pub id: Id<CdAircraft>,
@@ -18,7 +18,7 @@ crate::ser_model!(CdAircraft);
 
 /// `Car`: `has_many :engines` (`counter_cache: :engines_count` on the engine), `has_many :wheels,
 /// as: :wheelable` and `has_many :bulbs`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(engines: CdEngine, foreign_key = car_id, counter_cache = engines_count)]
 #[has_many(wheels: CdWheel, as = wheelable, counter_cache = wheels_count)]
 #[has_many(bulbs: CdBulb, foreign_key = car_id, counter_cache = bulbs_count)]
@@ -40,7 +40,7 @@ crate::ser_model!(CdCar);
 
 /// `Engine`: `belongs_to :my_car, class_name: "Car", foreign_key: "car_id", counter_cache:
 /// :engines_count`.
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 #[belongs_to(my_car: CdCar, foreign_key = car_id, counter_cache = engines_count)]
 pub struct CdEngine {
     pub id: Id<CdEngine>,
@@ -50,11 +50,11 @@ crate::ser_model!(CdEngine);
 
 /// `Wheel`: `belongs_to :wheelable, polymorphic: true, counter_cache: true`, closed over the two
 /// models that have a `wheels_count` (`touch: :wheels_owned_at` is not part of these rows).
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct CdWheel {
     pub id: Id<CdWheel>,
     pub size: Option<i32>,
-    #[morph_to(CdAircraft, CdCar, counter_cache = wheels_count)]
+    #[polymorphic(CdAircraft, CdCar, counter_cache = wheels_count)]
     pub wheelable: CdWheelWheelable,
 }
 crate::ser_model!(CdWheel);
@@ -65,7 +65,7 @@ fn defaulty(q: Query<CdBulb>) -> Query<CdBulb> {
 
 /// `Bulb`: `default_scope { where(name: "defaulty") }`, `belongs_to :car, touch: true,
 /// counter_cache: { active: false }`: the column is kept, but `size` still asks the database.
-#[model(table = "bulbs", default_scope = defaulty)]
+#[model(table_name = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: CdCar, counter_cache = bulbs_count)]
 pub struct CdBulb {
     #[column(name = "ID")]
@@ -77,7 +77,7 @@ crate::ser_model!(CdBulb);
 
 /// `Topic` with `serialize :content` (a YAML hash): the column holds the document as text, which
 /// the port writes and reads itself (the `JsonBook` precedent, `i3.rs`). Timestamps are managed.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct CdTopic {
     pub id: Id<CdTopic>,
     pub author_name: Option<String>,
@@ -97,7 +97,7 @@ pub enum ZdBreed {
 }
 
 /// `LiveParrot < Parrot`: `parrots` with the integer enum `breed`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct CdLiveParrot {
     pub id: Id<CdLiveParrot>,
     pub name: Option<String>,
@@ -118,7 +118,7 @@ pub enum ZdKind {
 }
 
 /// `Author`: `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: CdPost, foreign_key = author_id)]
 pub struct CdAuthor {
     pub id: Id<CdAuthor>,
@@ -127,7 +127,7 @@ pub struct CdAuthor {
 crate::ser_model!(CdAuthor);
 
 /// `Post`: `belongs_to :author`, `has_many :special_comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: CdAuthor)]
 #[has_many(special_comments: CdSpecialComment, foreign_key = post_id)]
 #[has_many(categorizations: CdCategorization, foreign_key = category_id)]
@@ -140,7 +140,7 @@ pub struct CdPost {
 crate::ser_model!(CdPost);
 
 /// `Comment`: the STI base of `SpecialComment`.
-#[model(table = "comments", sti(column = type_))]
+#[model(table_name = "comments", sti(column = type_))]
 #[belongs_to(post: CdPost)]
 pub struct CdComment {
     pub id: Id<CdComment>,
@@ -159,7 +159,7 @@ fn live(q: Query<CdSpecialComment>) -> Query<CdSpecialComment> {
 /// `SpecialComment < Comment`: `default_scope { where(deleted_at: nil) }`, `has_many :ratings`
 /// (and `SubSpecialComment < SpecialComment` is a descendant).
 #[model(
-    table = "comments",
+    table_name = "comments",
     default_scope = live,
     sti(column = type_, kinds = [ZdKind::SpecialComment, ZdKind::SubSpecialComment], within = [CdComment])
 )]
@@ -176,7 +176,7 @@ pub struct CdSpecialComment {
 crate::ser_model!(CdSpecialComment);
 
 /// `Rating`: `belongs_to :comment`.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 pub struct CdRating {
     pub id: Id<CdRating>,
     pub comment_id: Option<Id<CdSpecialComment>>,
@@ -185,7 +185,7 @@ crate::ser_model!(CdRating);
 
 /// `Categorization`: `belongs_to :author`; `Post` reads its categorizations through
 /// `foreign_key: :category_id` (`post.rb`: `has_many :categorizations, foreign_key: :category_id`).
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author: CdAuthor)]
 pub struct CdCategorization {
     pub id: Id<CdCategorization>,

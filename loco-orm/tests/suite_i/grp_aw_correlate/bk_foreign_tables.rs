@@ -9,7 +9,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bk_foreign_professors")]
+#[model(table_name = "bk_foreign_professors")]
 pub struct ForeignProfessor {
     pub id: i64,
     pub name: String,

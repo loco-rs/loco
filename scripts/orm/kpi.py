@@ -62,19 +62,75 @@ def verdict(parts):
     return "met"
 
 
-def area_stats(rows, results):
-    """Per area: counts by status and passes per dialect over applicable rows."""
+# Rails keeps adapter-specific tests in activerecord/test/cases/adapters/<adapter>/. A row from
+# there with no explicit `dialects` is scored only on that adapter's dialect (None: one never run).
+ADAPTER_DIALECTS = {"postgresql": ("postgres", "pg-only"), "sqlite3": ("sqlite", "sqlite-only"),
+                    "mysql2": (None, "mysql-only"), "abstract_mysql_adapter": (None, "mysql-only"),
+                    "trilogy": (None, "mysql-only")}
+TRYBUILD_NOT_RUN = "trybuild-not-run"
+RAILS_SKIPPED = "rails-skipped"
+
+
+def row_dialects(r):
+    """(dialects the row is scored on, cause): cause names the rule that narrowed the default, else None.
+
+    Mechanical only (no row changes class by judgment): an explicit `dialects` wins; otherwise the
+    row's Rails source directory decides."""
+    if r.get("dialects"):
+        return tuple(r["dialects"]), None
+    parts = r.get("src", "").split("/")
+    if len(parts) > 2 and parts[0] == "adapters" and parts[1] in ADAPTER_DIALECTS:
+        d, cause = ADAPTER_DIALECTS[parts[1]]
+        return ((d,) if d else ()), cause
+    return O.DIALECTS, None
+
+
+def trybuild_ran(vdir, suite="conformance"):
+    """Run metadata: did the suite's plain sqlite run include trybuild output (D258)?"""
+    p = os.path.join(vdir, f"tests-{suite}-sqlite.txt") if vdir else None
+    return bool(p and os.path.exists(p) and O.parse_libtest(p, trybuild_only=True))
+
+
+def rails_skipped(vdir, suite="conformance"):
+    """{dialect: ids} that every run of the dialect reports as skipped by Rails itself (D3814): the
+    oracle line has `rails_skipped: true`, no real check and no failure. Only that flag counts."""
+    runs = {}
+    if not vdir or not os.path.isdir(vdir):
+        return {}
+    for f in sorted(os.listdir(vdir)):
+        m = O.RESULTS_RE.match(f)
+        if not (m and m.group("suite") == suite):
+            continue
+        ids = {r["id"] for r in O.read_jsonl(os.path.join(vdir, "oracle-" + f[len("tests-"):-len(".txt")] + ".jsonl"))
+               if r.get("rails_skipped") and not r.get("failed") and not r.get("checks")}
+        runs.setdefault(m.group("dialect"), []).append(ids)
+    return {d: set.intersection(*v) for d, v in runs.items()}
+
+
+def area_stats(rows, results, tb_ran=True, skipped=None):
+    """Per area: counts by status and passes per dialect over applicable rows. A ported row a named
+    rule leaves out of a dialect is counted under `unscored[dialect][cause]`, never silently."""
     st = {}
     for r in rows:
         s = st.setdefault(r["area"], {"total": 0, "untriaged": 0, "na": 0, "port": 0, "compile-fail": 0,
-                                       "deferred": 0, "raw": 0, "pass": {}, "applicable": {}})
+                                       "deferred": 0, "raw": 0, "pass": {}, "applicable": {}, "unscored": {}})
         s["total"] += 1
         kind = (O.parse_status(r["status"]) or ("untriaged",))[0]
         s[kind] += 1
         if kind not in ("port", "compile-fail"):
             continue
         s["raw"] += bool(r.get("raw"))
-        for d in r.get("dialects") or O.DIALECTS:
+        dialects, cause = row_dialects(r)
+        for d in O.DIALECTS:
+            why = cause if d not in dialects else (TRYBUILD_NOT_RUN if kind == "compile-fail" and not tb_ran else None)
+            if not why and d in dialects and r["id"] in (skipped or {}).get(d, ()):
+                why = RAILS_SKIPPED
+            if d not in dialects and not why:
+                continue  # an explicit `dialects` leaves it out: never in this denominator
+            if why:
+                u = s["unscored"].setdefault(d, {})
+                u[why] = u.get(why, 0) + 1
+                continue
             s["applicable"][d] = s["applicable"].get(d, 0) + 1
             if O.passed_on(r["id"], results.get(d, [])):
                 s["pass"][d] = s["pass"].get(d, 0) + 1
@@ -82,7 +138,8 @@ def area_stats(rows, results):
 
 
 def merge(stats, areas):
-    out = {"total": 0, "untriaged": 0, "na": 0, "port": 0, "compile-fail": 0, "raw": 0, "pass": {}, "applicable": {}}
+    out = {"total": 0, "untriaged": 0, "na": 0, "port": 0, "compile-fail": 0, "raw": 0, "pass": {}, "applicable": {},
+           "unscored": {}}
     for a in areas:
         s = stats.get(a)
         if not s:
@@ -92,7 +149,18 @@ def merge(stats, areas):
         for k in ("pass", "applicable"):
             for d, n in s[k].items():
                 out[k][d] = out[k].get(d, 0) + n
+        for d, causes in s["unscored"].items():
+            for c, n in causes.items():
+                u = out["unscored"].setdefault(d, {})
+                u[c] = u.get(c, 0) + n
     return out
+
+
+def unscored_text(s):
+    """`not scored: sqlite pg-only 527` (nothing when no rule applied)."""
+    parts = [f"{d} " + ", ".join(f"{c} {n}" for c, n in sorted(s["unscored"][d].items()))
+             for d in O.DIALECTS if s["unscored"].get(d)]
+    return ["not scored: " + "; ".join(parts)] if parts else []
 
 
 def conformance_kpi(s, results, targets):
@@ -111,7 +179,7 @@ def conformance_kpi(s, results, targets):
 
 def kpi_rows(rows, vdir, state):
     results = O.load_results(vdir, suite="conformance")
-    stats = area_stats(rows, results)
+    stats = area_stats(rows, results, trybuild_ran(vdir) if vdir else True, rails_skipped(vdir))
     v = lambda f: os.path.join(vdir, f) if vdir else None  # noqa: E731
     summary = O.read_json(v("summary.json"), {}) or {}
     ids = {r["id"] for r in rows}
@@ -124,13 +192,13 @@ def kpi_rows(rows, vdir, state):
     raw = pct(s["raw"], ported)
     text.append(f"raw SQL {fmt(raw)}" if ported else f"raw SQL {NYM}")
     parts.append(None if raw is None else raw <= 10.0)
-    out[1] = ("; ".join(text), verdict(parts))
+    out[1] = ("; ".join(text + unscored_text(s)), verdict(parts))
 
     # 2. ActiveRecord, in scope
     ar = [r["area"] for r in rows if r["scope"] == "in" and r["area"] != "arel"]
     s = merge(stats, sorted(set(ar)))
     text, parts = conformance_kpi(s, results, {"sqlite": 98.0, "postgres": 98.0})
-    out[2] = (f"{s['total']} rows; " + "; ".join(text), verdict(parts))
+    out[2] = (f"{s['total']} rows; " + "; ".join(text + unscored_text(s)), verdict(parts))
 
     # 3. n/a audit
     a = O.read_json(os.path.join(state, "na-audit.json"))
@@ -345,6 +413,17 @@ def render(kpis, stats, vdir, date, state):
             continue
         cells = [f"{s['pass'].get(d, 0)}/{s['applicable'].get(d, 0)}" for d in O.DIALECTS]
         md.append(f"| {a} | {s['total']} | {s['untriaged']} | {s['na']} | {s['port']} | {s['compile-fail']} | " + " | ".join(cells) + " |")
+    md += ["", "## Rows not scored on a dialect", "",
+           "Ported rows that a named rule leaves out of a dialect's denominator (kpi.py `row_dialects`, "
+           "`trybuild_ran`); no row is moved by hand.", ""]
+    total = merge(stats, list(stats))
+    causes = sorted({c for d in O.DIALECTS for c in total["unscored"].get(d, {})})
+    if causes:
+        md += ["| cause | " + " | ".join(O.DIALECTS) + " |", "|---" * (len(O.DIALECTS) + 1) + "|"]
+        md += [f"| {c} | " + " | ".join(str(total["unscored"].get(d, {}).get(c, 0)) for d in O.DIALECTS) + " |"
+               for c in causes]
+    else:
+        md.append("none")
     lines = O.read_jsonl(os.path.join(state, "maturity", "curve.jsonl"))
     md += ["", "## Maturity curve", ""] + (curve.table(lines) if lines else [NYM])
     return "\n".join(md) + "\n"
@@ -357,7 +436,8 @@ def run(manifest, vdir, state, date, history=True):
     entry = {"date": date, "verify": os.path.basename(vdir) if vdir else None,
              "kpis": {str(k): {"value": v[0], "status": v[1]} for k, v in sorted(kpis.items())},
              "pass_counts": {f"{a}/{d}": s["pass"].get(d, 0) for a, s in sorted(stats.items()) for d in O.DIALECTS},
-             "triage": {a: {"total": s["total"], "untriaged": s["untriaged"], "na": s["na"]} for a, s in sorted(stats.items())}}
+             "triage": {a: {"total": s["total"], "untriaged": s["untriaged"], "na": s["na"]} for a, s in sorted(stats.items())},
+             "unscored": merge(stats, list(stats))["unscored"]}
     if history:
         with open(os.path.join(state, "kpi-history.jsonl"), "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, sort_keys=True) + "\n")
@@ -396,6 +476,34 @@ def self_test():
                             "clean build of 30 models 10.7s", "measured"), kpis[17]
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
         assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
+        # Named rules only: an adapters/postgresql row is scored on postgres alone; without trybuild
+        # output a compile-fail row is scored nowhere; an explicit `dialects` is never a cause.
+        rs = [{"id": "p", "area": "adapters", "src": "adapters/postgresql/x_test.rb:1", "status": "port"},
+              {"id": "s", "area": "adapters", "src": "adapters/sqlite3/x_test.rb:1", "status": "port"},
+              {"id": "e", "area": "adapters", "src": "adapters/postgresql/x_test.rb:2", "status": "port",
+               "dialects": ["postgres", "sqlite"]},
+              {"id": "c", "area": "adapters", "src": "base_test.rb:1", "status": "compile-fail"},
+              {"id": "o", "area": "adapters", "src": "base_test.rb:2", "status": "port", "dialects": ["postgres"]}]
+        res = {"sqlite": [{"s": "ok", "e": "ok"}], "postgres": [{"p": "ok", "o": "ok"}]}
+        s = merge(area_stats(rs, res, tb_ran=False), ["adapters"])
+        assert s["unscored"] == {"sqlite": {"pg-only": 1, "trybuild-not-run": 1},
+                                 "postgres": {"sqlite-only": 1, "trybuild-not-run": 1}}, s["unscored"]
+        assert s["applicable"] == {"sqlite": 2, "postgres": 3} and s["pass"] == {"sqlite": 2, "postgres": 2}, s
+        assert unscored_text(s) == ["not scored: sqlite pg-only 1, trybuild-not-run 1; "
+                                    "postgres sqlite-only 1, trybuild-not-run 1"], unscored_text(s)
+        assert area_stats(rs, res)["adapters"]["applicable"] == {"sqlite": 3, "postgres": 4}
+        # D3814: a row Rails skips on a dialect (every run's oracle says rails_skipped) is unscored there.
+        res2 = {"sqlite": [{"s": "skipped", "e": "ok"}], "postgres": [{"p": "ok", "o": "ok"}]}
+        s = merge(area_stats(rs, res2, skipped={"sqlite": {"s"}}), ["adapters"])
+        assert s["unscored"] == {"sqlite": {"pg-only": 1, "rails-skipped": 1}, "postgres": {"sqlite-only": 1}}, s
+        assert s["applicable"] == {"sqlite": 2, "postgres": 4}, s
+        for tag, ids in (("sqlite", ["s", "e"]), ("sqlite-rev", ["s"])):
+            with open(os.path.join(vdir, f"tests-conformance-{tag}.txt"), "w") as f:
+                f.write("")
+            with open(os.path.join(vdir, f"oracle-conformance-{tag}.jsonl"), "w") as f:
+                f.writelines(json.dumps({"id": i, "rails_skipped": True, "checks": 0, "failed": False}) + "\n" for i in ids)
+        assert rails_skipped(vdir) == {"sqlite": {"s"}, "postgres": set()}, rails_skipped(vdir)
+        assert "## Rows not scored on a dialect" in md1
     print("kpi.py self-test: ok")
 
 
@@ -411,9 +519,12 @@ def main():
     if a.self_test:
         return self_test()
     vdir = a.verify or O.latest_verify(a.state)
-    kpis, _ = run(a.manifest, vdir, a.state, a.date, not a.no_history)
+    kpis, entry = run(a.manifest, vdir, a.state, a.date, not a.no_history)
     for k in sorted(kpis):
         print(f"{k:2} {kpis[k][1]:17} {kpis[k][0]}")
+    for d in O.DIALECTS:
+        for c, n in sorted(entry["unscored"].get(d, {}).items()):
+            print(f"   not scored on {d}: {c} {n}")
 
 
 if __name__ == "__main__":

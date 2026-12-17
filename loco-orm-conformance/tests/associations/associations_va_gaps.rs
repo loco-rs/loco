@@ -105,10 +105,10 @@ async fn associations__nested_error__test_index_unaffected_by_reject_if() {
 
 /// `Owner` of `AssociationsNestedErrorWithSingularAssociationTest`: `has_one :pet`,
 /// `accepts_nested_attributes_for :pet`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_one(pet: SingularPet, foreign_key = owner_id, autosave)]
 pub struct SingularOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<SingularOwner>,
     pub name: Option<String>,
     #[timestamp(none)]
@@ -119,9 +119,9 @@ pub struct SingularOwner {
 loco_orm_conformance::ser_model!(SingularOwner);
 
 /// Its `Pet`: `validates_presence_of :name`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 pub struct SingularPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<SingularPet>,
     #[validate(presence)]
     pub name: Option<String>,
@@ -177,7 +177,7 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
         .await
         .unwrap();
     check("L298", &Some(AsRails(&account)));
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     let errors = messages.translate::<Firm>(
         destroyed
             .as_ref()

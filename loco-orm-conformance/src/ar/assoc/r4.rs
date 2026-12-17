@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `author_address.rb`: the key an author points at.
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 pub struct R4AuthorAddress {
     pub id: Id<R4AuthorAddress>,
 }
@@ -12,7 +12,7 @@ crate::ser_model!(R4AuthorAddress);
 
 /// `Author`: `has_many :posts`, `:comments, through: :posts`, `:categorizations`,
 /// `:categories, through: :categorizations`, `belongs_to :author_address`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: R4Post, foreign_key = author_id)]
 #[has_many(comments: R4Comment, through = posts, source = comments)]
 #[has_many(categorizations: R4Categorization, foreign_key = author_id)]
@@ -28,7 +28,7 @@ pub struct R4Author {
 }
 crate::ser_model!(R4Author);
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: R4Author)]
 #[has_many(comments: R4Comment, foreign_key = post_id)]
 #[has_many(taggings: R4Tagging, as = taggable)]
@@ -57,7 +57,7 @@ pub struct R4Post {
 }
 crate::ser_model!(R4Post);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
 #[belongs_to(parent: R4Comment, foreign_key = parent_id)]
 pub struct R4Comment {
@@ -86,7 +86,7 @@ pub struct R4Comment {
 }
 crate::ser_model!(R4Comment);
 
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct R4Category {
     pub id: Id<R4Category>,
     pub name: String,
@@ -96,7 +96,7 @@ pub struct R4Category {
 }
 crate::ser_model!(R4Category);
 
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: R4Category)]
 #[belongs_to(author: R4Author)]
 pub struct R4Categorization {
@@ -111,7 +111,7 @@ crate::ser_model!(R4Categorization);
 
 /// `treasure.rb`: `has_many :price_estimates, as: :estimate_of` (`HiddenTreasure` is the same
 /// table and the same polymorphic name, `Treasure`).
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[has_many(price_estimates: R4PriceEstimate, as = estimate_of)]
 #[has_many(price_estimates_of_thing: R4PriceEstimateOfThing, as = estimate_of)]
 #[has_many(pet_treasures: R4PetTreasure, foreign_key = treasure_id)]
@@ -127,7 +127,7 @@ pub struct R4Treasure {
 }
 crate::ser_model!(R4Treasure);
 
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 pub struct R4Car {
     pub id: Id<R4Car>,
     pub person_id: Option<i64>,
@@ -148,10 +148,10 @@ pub struct R4Car {
 crate::ser_model!(R4Car);
 
 /// `price_estimate.rb`: `belongs_to :estimate_of, polymorphic: true`.
-#[model(table = "price_estimates")]
+#[model(table_name = "price_estimates")]
 pub struct R4PriceEstimate {
     pub id: Id<R4PriceEstimate>,
-    #[morph_to(R4Treasure = "Treasure", R4Car = "Car")]
+    #[polymorphic(R4Treasure = "Treasure", R4Car = "Car")]
     pub estimate_of: R4PriceEstimateEstimateOf,
     pub price: Option<i32>,
     pub currency: Option<String>,
@@ -161,19 +161,19 @@ crate::ser_model!(R4PriceEstimate);
 /// The same table with the model's second polymorphic reference, `belongs_to :thing`. The
 /// test schema's `price_estimates` has no `thing_*` columns, so this model is only rendered
 /// (`to_sql`), never read.
-#[model(table = "price_estimates")]
+#[model(table_name = "price_estimates")]
 pub struct R4PriceEstimateOfThing {
     pub id: Id<R4PriceEstimateOfThing>,
-    #[morph_to(R4Treasure = "Treasure")]
+    #[polymorphic(R4Treasure = "Treasure")]
     pub estimate_of: R4PriceEstimateOfThingEstimateOf,
-    #[morph_to(R4Post = "Post")]
+    #[polymorphic(R4Post = "Post")]
     pub thing: R4PriceEstimateOfThingThing,
     pub price: Option<i32>,
     pub currency: Option<String>,
 }
 crate::ser_model!(R4PriceEstimateOfThing);
 
-#[model(table = "cake_designers")]
+#[model(table_name = "cake_designers")]
 #[has_one(chef: R4Chef, as = employable)]
 pub struct R4CakeDesigner {
     pub id: Id<R4CakeDesigner>,
@@ -181,10 +181,10 @@ pub struct R4CakeDesigner {
 crate::ser_model!(R4CakeDesigner);
 
 /// `chef.rb`: `belongs_to :employable, polymorphic: true`.
-#[model(table = "chefs")]
+#[model(table_name = "chefs")]
 pub struct R4Chef {
     pub id: Id<R4Chef>,
-    #[morph_to(R4CakeDesigner = "CakeDesigner")]
+    #[polymorphic(R4CakeDesigner = "CakeDesigner")]
     pub employable: R4ChefEmployable,
     pub department_id: Option<i32>,
     pub employable_list_type: Option<String>,
@@ -196,7 +196,7 @@ pub struct R4Chef {
 }
 crate::ser_model!(R4Chef);
 
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct R4Tag {
     pub id: Id<R4Tag>,
     pub name: Option<String>,
@@ -206,13 +206,13 @@ pub struct R4Tag {
 crate::ser_model!(R4Tag);
 
 /// `tagging.rb`: `belongs_to :taggable, polymorphic: true`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: R4Tag)]
 pub struct R4Tagging {
     pub id: Id<R4Tagging>,
     pub tag_id: Option<Id<R4Tag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(R4Post = "Post")]
+    #[polymorphic(R4Post = "Post")]
     pub taggable: R4TaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -220,7 +220,7 @@ pub struct R4Tagging {
 }
 crate::ser_model!(R4Tagging);
 
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct R4Ship {
     pub id: Id<R4Ship>,
     pub name: Option<String>,
@@ -241,7 +241,7 @@ pub struct R4Ship {
 crate::ser_model!(R4Ship);
 
 /// `pet_treasure.rb`: `self.table_name = "pets_treasures"`.
-#[model(table = "pets_treasures")]
+#[model(table_name = "pets_treasures")]
 #[belongs_to(treasure: R4Treasure)]
 pub struct R4PetTreasure {
     pub id: Id<R4PetTreasure>,
@@ -251,7 +251,7 @@ pub struct R4PetTreasure {
 }
 crate::ser_model!(R4PetTreasure);
 
-#[model(table = "mentors")]
+#[model(table_name = "mentors")]
 pub struct R4Mentor {
     pub id: Id<R4Mentor>,
     pub name: Option<String>,
@@ -259,7 +259,7 @@ pub struct R4Mentor {
 crate::ser_model!(R4Mentor);
 
 /// `developer.rb`: `belongs_to :firm`, `belongs_to :mentor`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[belongs_to(firm: crate::ar::assoc::Company, foreign_key = firm_id)]
 #[belongs_to(mentor: R4Mentor)]
 pub struct R4Developer {

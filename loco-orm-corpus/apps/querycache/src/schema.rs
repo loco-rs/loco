@@ -28,11 +28,11 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "items", ignored_columns = ["secret"])]
+#[model(table_name = "items", ignored_columns = ["secret"])]
 pub struct Item {
     pub id: Id<Item>,
     #[column(readonly)]
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub code: String,
     #[column(default)]
     pub qty: i32,

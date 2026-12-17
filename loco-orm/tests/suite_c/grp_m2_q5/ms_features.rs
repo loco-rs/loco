@@ -16,7 +16,7 @@ use loco_orm::raw;
 use loco_orm::sql::sum;
 use loco_orm::Dialect;
 
-#[model(table = "ms_posts")]
+#[model(table_name = "ms_posts")]
 #[has_many(comments: Comment)]
 pub struct Post {
     pub id: Id<Post>,
@@ -25,7 +25,7 @@ pub struct Post {
     pub note: Option<String>,
 }
 
-#[model(table = "ms_comments")]
+#[model(table_name = "ms_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -34,27 +34,27 @@ pub struct Comment {
 }
 
 /// The common table `ms_tagged`: the posts with a tag.
-#[model(table = "ms_tagged")]
+#[model(table_name = "ms_tagged")]
 pub struct Tagged {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub title: String,
     pub tags_count: i32,
 }
 
 /// The common table `ms_popular`: the posts with a tag, again, under another name.
-#[model(table = "ms_popular")]
+#[model(table_name = "ms_popular")]
 pub struct Popular {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub title: String,
     pub tags_count: i32,
 }
 
 /// The derived table `ms_tally`: comments per post, under names `ms_comments` does not have.
-#[model(table = "ms_tally")]
+#[model(table_name = "ms_tally")]
 pub struct Tally {
-    #[key]
+    #[primary_key]
     pub n: i64,
     pub post: Id<Post>,
 }

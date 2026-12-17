@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 
 /// `users` with `has_secure_token` and `has_secure_token :auth_token, length: 36`.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct RrUser {
     pub id: Id<RrUser>,
     #[column(secure_token)]
@@ -16,7 +16,7 @@ pub struct RrUser {
 crate::ser_model!(RrUser);
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "users"; has_secure_token on: :initialize }`.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct RrInitUser {
     pub id: Id<RrInitUser>,
     #[column(secure_token(initialize))]
@@ -49,7 +49,7 @@ fn noon(time: NaiveDateTime) -> Option<NaiveDateTime> {
 }
 
 /// `NormalizedAircraft < Aircraft`.
-#[model(table = "aircraft")]
+#[model(table_name = "aircraft")]
 pub struct RrNormalizedAircraft {
     pub id: Id<RrNormalizedAircraft>,
     #[column(normalize = titlecase)]
@@ -63,7 +63,7 @@ pub struct RrNormalizedAircraft {
 crate::ser_model!(RrNormalizedAircraft);
 
 /// `Developer.record_timestamps = false`: the `legacy_updated_*` stamps are not written on save.
-#[model(table = "developers", record_timestamps = false)]
+#[model(table_name = "developers", record_timestamps = false)]
 pub struct RrUnstampedDeveloper {
     pub id: Id<RrUnstampedDeveloper>,
     pub name: Option<String>,
@@ -78,9 +78,9 @@ pub struct RrUnstampedDeveloper {
 crate::ser_model!(RrUnstampedDeveloper);
 
 /// `Owner` with `updated_at` managed.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct RrHappyOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<RrHappyOwner>,
     pub name: Option<String>,
     #[timestamp(updated)]
@@ -90,10 +90,10 @@ pub struct RrHappyOwner {
 crate::ser_model!(RrHappyOwner);
 
 /// `Pet`: `belongs_to :owner, touch: :happy_at`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: RrHappyOwner, foreign_key = owner_id, touch = happy_at)]
 pub struct RrHappyPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<RrHappyPet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<RrHappyOwner>>,
@@ -105,7 +105,7 @@ pub struct RrHappyPet {
 crate::ser_model!(RrHappyPet);
 
 /// `Topic` with both stamps managed.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct RrTopic {
     pub id: Id<RrTopic>,
     pub title: Option<String>,
@@ -117,7 +117,7 @@ pub struct RrTopic {
 crate::ser_model!(RrTopic);
 
 /// `Invoice` with `updated_at` managed.
-#[model(table = "invoices")]
+#[model(table_name = "invoices")]
 pub struct RrInvoice {
     pub id: Id<RrInvoice>,
     pub balance: Option<i32>,
@@ -160,7 +160,7 @@ plain_rows!(
 );
 
 /// `ReadonlyNameShip`: `attr_readonly :name`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct RrReadonlyNameShip {
     pub id: Id<RrReadonlyNameShip>,
     #[column(readonly)]
@@ -174,7 +174,7 @@ crate::ser_model!(RrReadonlyNameShip);
 use crate::ar::assoc::t2::WhichCompany;
 
 /// `Firm`: `has_one :readonly_account, -> { readonly }` and `has_many :accounts`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_one(readonly_account: crate::ar::assoc::Account, foreign_key = firm_id, readonly)]
 #[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
 #[has_many(accounts: crate::ar::assoc::Account, foreign_key = firm_id)]
@@ -205,7 +205,7 @@ impl crate::ser::Ser for RrFirm {
 
 /// `Client`: `belongs_to :readonly_firm, -> { readonly }, class_name: "Firm", foreign_key: "firm_id"`.
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
 )]
 #[belongs_to(readonly_firm: RrFirm, foreign_key = firm_id, readonly)]
@@ -217,7 +217,7 @@ pub struct RrClient {
 }
 
 /// `Project`: `has_and_belongs_to_many :readonly_developers, -> { readonly }, class_name: "Developer"`.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(
     readonly_developers: crate::ar::assoc::h1::Developer,
     join_table = "developers_projects",
@@ -235,7 +235,7 @@ pub struct RrProject {
 }
 
 /// `Author`: `has_many :readonly_comments, -> { readonly }, through: :posts, source: :comments`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: crate::ar::ij::Post, foreign_key = author_id)]
 #[has_many(readonly_comments: crate::ar::ij::Comment, through = posts, source = comments, readonly)]
 #[has_many(comments: crate::ar::ij::Comment, through = posts, source = comments)]
@@ -245,7 +245,7 @@ pub struct RrAuthor {
 }
 
 /// `Post`: `belongs_to :readonly_author, -> { readonly }, class_name: "Author", foreign_key: :author_id`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(readonly_author: crate::ar::ij::Author, foreign_key = author_id, readonly)]
 #[belongs_to(author: crate::ar::ij::Author, foreign_key = author_id)]
 pub struct RrPost {
@@ -268,7 +268,7 @@ pub fn after_touch_called() -> Option<bool> {
 }
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "developers"; after_touch { .. } }`.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct RrHookedDeveloper {
     pub id: Id<RrHookedDeveloper>,
     pub name: Option<String>,
@@ -286,7 +286,7 @@ impl Callbacks for RrHookedDeveloper {
 }
 
 /// `Notification`: `validates_presence_of :message`.
-#[model(table = "notifications")]
+#[model(table_name = "notifications")]
 pub struct RrNotification {
     pub id: Id<RrNotification>,
     #[validate(presence)]
@@ -297,9 +297,9 @@ pub struct RrNotification {
 /// been created." }`. The hook writes through the executor of the save (D395), so a
 /// `Notification.suppress` guard around the save reaches it; Rails' suppressed `create!` is a quiet
 /// no-op, so the hook takes `Error::Suppressed` as done. Rails runs this in `after_create`; the hook
-/// here runs before the insert (`before_write_in` is the hook that gets a write executor), which the
+/// here runs before the insert (`before_save_in` is the hook that gets a write executor), which the
 /// row's counts cannot tell apart.
-#[model(table = "users", callbacks)]
+#[model(table_name = "users", callbacks)]
 pub struct RrUserWithNotification {
     pub id: Id<RrUserWithNotification>,
     #[column(secure_token)]
@@ -309,7 +309,7 @@ pub struct RrUserWithNotification {
 }
 
 impl Callbacks for RrUserWithNotification {
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         op: Op,
         db: &E,
@@ -331,23 +331,23 @@ impl Callbacks for RrUserWithNotification {
 // ---- virtual attributes (`#[transient]`, D219) ----------------------------------------------------
 
 /// `Pet.attr_accessor(:nickname)`, `validates_length_of :name, :nickname, minimum: 1`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 pub struct RrVirtualPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<RrVirtualPet>,
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub name: Option<String>,
     #[timestamp(created)]
     pub created_at: NaiveDateTime,
     #[timestamp(updated)]
     pub updated_at: NaiveDateTime,
     #[transient]
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub nickname: String,
 }
 
 /// `Interest.attr_accessor(:abbreviation)`, `validates_presence_of :topic, :abbreviation`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct RrPresentInterest {
     pub id: Id<RrPresentInterest>,
     #[validate(presence)]
@@ -358,7 +358,7 @@ pub struct RrPresentInterest {
 }
 
 /// `Interest.attr_accessor(:token)`, `validates_absence_of :token`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct RrAbsentInterest {
     pub id: Id<RrAbsentInterest>,
     pub topic: Option<String>,
@@ -368,7 +368,7 @@ pub struct RrAbsentInterest {
 }
 
 /// `klass.validates_acceptance_of(:approved)` over the `topics.approved` column.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct RrAcceptedTopic {
     pub id: Id<RrAcceptedTopic>,
     #[validate(acceptance)]

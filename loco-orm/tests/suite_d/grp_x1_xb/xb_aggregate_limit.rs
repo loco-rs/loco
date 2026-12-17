@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xb_agg_items")]
+#[model(table_name = "xb_agg_items")]
 pub struct AggItem {
     pub id: Id<AggItem>,
     pub grp: i32,

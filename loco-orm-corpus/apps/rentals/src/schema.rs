@@ -29,7 +29,7 @@ impl Change for CreateRentals {
         });
         s.create_table("listings", |t| {
             t.id();
-            t.big_integer("host_id");
+            t.bigint("host_id");
             t.string("title").limit(120);
             t.string("city").limit(60);
             t.text("description").null();
@@ -40,37 +40,40 @@ impl Change for CreateRentals {
             t.integer("rating_sum").default(0);
             t.boolean("active").default(true);
             t.timestamps();
-            t.foreign_key("host_id", "hosts", "id");
+            t.foreign_key("hosts").column("host_id");
             t.index("city");
         });
         s.create_table("listing_amenities", |t| {
-            t.big_integer("listing_id");
-            t.big_integer("amenity_id");
+            t.bigint("listing_id");
+            t.bigint("amenity_id");
             t.timestamp("created_at");
             t.primary_key(["listing_id", "amenity_id"]);
-            t.foreign_key("listing_id", "listings", "id")
+            t.foreign_key("listings")
+                .column("listing_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("amenity_id", "amenities", "id")
+            t.foreign_key("amenities")
+                .column("amenity_id")
                 .on_delete(OnDelete::Cascade);
             t.index("amenity_id");
         });
         s.create_table("availability_blocks", |t| {
             t.id();
-            t.big_integer("listing_id");
+            t.bigint("listing_id");
             t.date("starts_on");
             t.date("ends_on");
             t.string("kind").limit(20);
             t.string("note").limit(200).null();
             t.timestamps();
-            t.foreign_key("listing_id", "listings", "id")
+            t.foreign_key("listings")
+                .column("listing_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("block_range", "ends_on > starts_on");
+            t.check_constraint("block_range", "ends_on > starts_on");
             t.index("listing_id");
         });
         s.create_table("bookings", |t| {
             t.id();
-            t.big_integer("listing_id");
-            t.big_integer("guest_id");
+            t.bigint("listing_id");
+            t.bigint("guest_id");
             t.date("check_in");
             t.date("check_out");
             t.integer("nights");
@@ -79,24 +82,24 @@ impl Change for CreateRentals {
             t.enum_text("status", ["pending", "confirmed", "cancelled", "completed"])
                 .default("pending");
             t.timestamps();
-            t.foreign_key("listing_id", "listings", "id");
-            t.foreign_key("guest_id", "guests", "id");
-            t.check("stay_range", "check_out > check_in");
+            t.foreign_key("listings").column("listing_id");
+            t.foreign_key("guests").column("guest_id");
+            t.check_constraint("stay_range", "check_out > check_in");
             t.index("listing_id");
         });
         s.create_table("reviews", |t| {
             t.id();
-            t.big_integer("booking_id");
-            t.big_integer("listing_id");
-            t.big_integer("guest_id");
+            t.bigint("booking_id");
+            t.bigint("listing_id");
+            t.bigint("guest_id");
             t.small_integer("rating");
             t.text("body").null();
             t.timestamps();
-            t.foreign_key("booking_id", "bookings", "id");
-            t.foreign_key("listing_id", "listings", "id");
-            t.foreign_key("guest_id", "guests", "id");
+            t.foreign_key("bookings").column("booking_id");
+            t.foreign_key("listings").column("listing_id");
+            t.foreign_key("guests").column("guest_id");
             t.unique("booking_id");
-            t.check("rating_range", "rating BETWEEN 1 AND 5");
+            t.check_constraint("rating_range", "rating BETWEEN 1 AND 5");
             t.index("listing_id");
         });
     }
@@ -174,7 +177,7 @@ pub struct Listing {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "listing_amenities", key = (listing_id, amenity_id))]
+#[model(table_name = "listing_amenities", primary_key = (listing_id, amenity_id))]
 #[belongs_to(listing: Listing)]
 #[belongs_to(amenity: Amenity)]
 pub struct ListingAmenity {
@@ -184,7 +187,7 @@ pub struct ListingAmenity {
     pub created_at: Timestamp,
 }
 
-#[model(table = "availability_blocks")]
+#[model(table_name = "availability_blocks")]
 #[belongs_to(listing: Listing)]
 pub struct AvailabilityBlock {
     pub id: Id<AvailabilityBlock>,

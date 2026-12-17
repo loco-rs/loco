@@ -55,7 +55,7 @@ impl crate::ser::Ser for Reflected {
 
 /// `Firm` (`company.rb`): `has_many :clients`, `:clients_of_firm`, `:unsorted_clients_with_symbol`,
 /// `has_one :account`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients: Client, foreign_key = client_of)]
 #[has_many(clients_of_firm: Client, foreign_key = client_of)]
 #[has_many(unsorted_clients_with_symbol: Client, foreign_key = client_of)]
@@ -69,7 +69,7 @@ pub struct Firm {
 crate::ser_model!(Firm);
 
 /// `Client`: a `companies` row with `client_of`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Client {
     pub id: Id<Client>,
     #[column(name = "type")]
@@ -80,7 +80,7 @@ pub struct Client {
 crate::ser_model!(Client);
 
 /// `Account`.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<Id<Firm>>,
@@ -91,14 +91,14 @@ crate::ser_model!(Account);
 // ---- `Company.belongs_to :foo` ---------------------------------------------------------------------
 
 /// A model reached by a `belongs_to` the name of which gives the foreign key.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Foo {
     pub id: Id<Foo>,
 }
 crate::ser_model!(Foo);
 
 /// `Xyzzy`, the `class_name:` of `bar` and `baz`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Xyzzy {
     pub id: Id<Xyzzy>,
 }
@@ -106,7 +106,7 @@ crate::ser_model!(Xyzzy);
 
 /// `Company` with `belongs_to :foo`, `belongs_to :bar, class_name: "Xyzzy"`,
 /// `belongs_to :baz, class_name: "Xyzzy", foreign_key: "xyzzy_id"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(foo: Foo)]
 #[belongs_to(bar: Xyzzy)]
 #[belongs_to(baz: Xyzzy, foreign_key = xyzzy_id)]
@@ -123,7 +123,7 @@ crate::ser_model!(Company);
 /// `Author`: `has_many :posts`, `has_one :essay, primary_key: :name`, `has_many :subscribers,
 /// through: :subscriptions`, `has_many :essay_categories, through: :essays`, `has_many :comments,
 /// through: :posts`, `has_many :tags, through: :posts` (nested) and `tags_with_primary_key`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_one(essay: Essay, foreign_key = writer_id, primary_key = name)]
 #[has_many(essays: Essay, foreign_key = writer_id, primary_key = name)]
@@ -144,7 +144,7 @@ crate::ser_model!(Author);
 
 /// `Organization`: `has_many :authors`, `has_many :author_essay_categories, through: :authors,
 /// source: :essay_categories`.
-#[model(table = "organizations")]
+#[model(table_name = "organizations")]
 #[has_many(authors: Author, foreign_key = organization_id, primary_key = name)]
 #[has_many(author_essay_categories: Category, through = authors, source = essay_categories)]
 pub struct Organization {
@@ -155,7 +155,7 @@ crate::ser_model!(Organization);
 
 /// `Post`: `has_many :comments` (the foreign key is the model's own name), `taggings`, `tags`,
 /// `tags_with_primary_key`, `categorizations`, and `Category`'s habtm `posts`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 #[has_many(taggings: Tagging, foreign_key = taggable_id)]
@@ -171,7 +171,7 @@ crate::ser_model!(Post);
 
 /// `FirstPost` (`post.rb`): `belongs_to :comment_with_inverse, class_name: "Comment",
 /// foreign_key: "comment_id"`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(comment_with_inverse: Comment, foreign_key = comment_id)]
 pub struct FirstPost {
     pub id: Id<FirstPost>,
@@ -180,7 +180,7 @@ pub struct FirstPost {
 crate::ser_model!(FirstPost);
 
 /// `Comment`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Option<Id<Post>>,
@@ -188,7 +188,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// A `taggings` row: `belongs_to :tag`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
@@ -199,7 +199,7 @@ crate::ser_model!(Tagging);
 
 /// A `taggings` row: `belongs_to :tag_with_primary_key, class_name: "Tag", foreign_key: :tag_id,
 /// primary_key: :custom_primary_key`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag_with_primary_key: PkTag, foreign_key = tag_id, primary_key = custom_primary_key)]
 pub struct PkTagging {
     pub id: Id<PkTagging>,
@@ -209,7 +209,7 @@ pub struct PkTagging {
 crate::ser_model!(PkTagging);
 
 /// A `tags` row.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,
@@ -217,7 +217,7 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// A `tags` row read by its `custom_primary_key`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct PkTag {
     pub id: Id<PkTag>,
     pub custom_primary_key: Option<String>,
@@ -225,7 +225,7 @@ pub struct PkTag {
 crate::ser_model!(PkTag);
 
 /// `Categorization`: the `category_id` of `Post.categorizations`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 pub struct Categorization {
     pub id: Id<Categorization>,
     pub category_id: Option<i64>,
@@ -233,7 +233,7 @@ pub struct Categorization {
 crate::ser_model!(Categorization);
 
 /// `Essay`: `belongs_to :category, primary_key: :name`, `belongs_to :writer, primary_key: :name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
 #[belongs_to(writer: Author, foreign_key = writer_id, primary_key = name)]
 pub struct Essay {
@@ -246,7 +246,7 @@ crate::ser_model!(Essay);
 
 /// `Category` (read by its `name`): `has_and_belongs_to_many :posts`, `has_many :post_comments,
 /// through: :posts, source: :comments`, and `:products` over an overridden join table.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
 #[has_and_belongs_to_many(products: Product, join_table = "product_categories")]
 #[has_many(post_comments: Comment, through = posts, source = comments)]
@@ -257,7 +257,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// `Book`: `has_many :subscriptions`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: Subscription, foreign_key = book_id)]
 pub struct Book {
     pub id: Id<Book>,
@@ -266,7 +266,7 @@ pub struct Book {
 crate::ser_model!(Book);
 
 /// `Subscription`: `belongs_to :subscriber`, `belongs_to :book`.
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(subscriber: Subscriber)]
 #[belongs_to(book: Book)]
 pub struct Subscription {
@@ -278,11 +278,11 @@ crate::ser_model!(Subscription);
 
 /// `Subscriber`: keyed on the string `nick`, `has_many :subscriptions`, `has_many :books,
 /// through: :subscriptions`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 #[has_many(subscriptions: Subscription, foreign_key = subscriber_id)]
 #[has_many(books: Book, through = subscriptions, source = book)]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
 }
@@ -291,7 +291,7 @@ crate::ser_model!(Subscriber);
 // ---- pirates -------------------------------------------------------------------------------------
 
 /// `Pirate`: `has_many :birds`, `has_and_belongs_to_many :parrots`, `has_one :ship`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_many(birds: Bird, foreign_key = pirate_id)]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates")]
 #[has_one(ship: Ship, foreign_key = pirate_id)]
@@ -302,7 +302,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Bird`: `belongs_to :pirate`.
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
 pub struct Bird {
     pub id: Id<Bird>,
@@ -311,7 +311,7 @@ pub struct Bird {
 crate::ser_model!(Bird);
 
 /// `Parrot`: `has_and_belongs_to_many :pirates`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
 pub struct Parrot {
     pub id: Id<Parrot>,
@@ -319,7 +319,7 @@ pub struct Parrot {
 crate::ser_model!(Parrot);
 
 /// `Ship`: `belongs_to :pirate`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -328,7 +328,7 @@ pub struct Ship {
 crate::ser_model!(Ship);
 
 /// A `products` row: `has_and_belongs_to_many :categories, join_table: "product_categories"`.
-#[model(table = "products")]
+#[model(table_name = "products")]
 #[has_and_belongs_to_many(categories: Category, join_table = "product_categories")]
 pub struct Product {
     pub id: Id<Product>,
@@ -343,7 +343,7 @@ use crate::ar::assoc::n1;
 /// `Author` with `has_many :post_categories, through: :posts, source: :categories` (a habtm
 /// source) and `has_many :category_post_comments, through: :post_categories, source:
 /// :post_comments` (a through over that).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: HabtmPost, foreign_key = author_id)]
 #[has_many(post_categories: n1::Category, through = posts, source = categories)]
 #[has_many(categorizations: AuthorCategorization, foreign_key = author_id)]
@@ -361,7 +361,7 @@ pub struct HabtmAuthor {
 crate::ser_model!(HabtmAuthor);
 
 /// `Post` with `has_and_belongs_to_many :categories`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_and_belongs_to_many(categories: n1::Category, join_table = "categories_posts", foreign_key = "post_id")]
 pub struct HabtmPost {
     pub id: Id<HabtmPost>,
@@ -381,7 +381,7 @@ use loco_orm::Relation;
 
 /// `Developer`: `has_and_belongs_to_many :projects` (with the `find_most_recent` block) and the
 /// three extended by name.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects", foreign_key = "developer_id")]
 #[has_and_belongs_to_many(
     projects_extended_by_name: h1::Project,
@@ -408,7 +408,7 @@ pub struct ExtDeveloper {
 crate::ser_model!(ExtDeveloper);
 
 /// `DeveloperWithExtendOption`: `has_and_belongs_to_many :projects, extend: ProjectsCategory`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects", foreign_key = "developer_id")]
 pub struct DeveloperWithExtendOption {
     pub id: Id<DeveloperWithExtendOption>,
@@ -417,7 +417,7 @@ pub struct DeveloperWithExtendOption {
 crate::ser_model!(DeveloperWithExtendOption);
 
 /// `Post`: `has_many :comments do def find_most_recent .. end`.
-#[model(table = "posts", select_star)]
+#[model(table_name = "posts", select_star)]
 #[has_many(comments: F1Comment, foreign_key = post_id)]
 #[has_many(comments_with_extend: F1Comment, foreign_key = post_id)]
 #[has_many(comments_with_extend_2: F1Comment, foreign_key = post_id)]
@@ -578,7 +578,7 @@ impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
 
 /// `SuperPirate` (`nested_attributes_test.rb:1220`): `has_many :treasures, as: :looter,
 /// extend: Pirate::PostTreasuresExtension` with `accepts_nested_attributes_for :treasures`.
-#[model(table = "pirates", params)]
+#[model(table_name = "pirates", params)]
 #[has_many(treasures: SuperTreasure, as = looter, nested)]
 pub struct SuperPirate {
     pub id: Id<SuperPirate>,
@@ -587,11 +587,11 @@ pub struct SuperPirate {
 crate::ser_model!(SuperPirate);
 
 /// A `Treasure` looted by a `SuperPirate`.
-#[model(table = "treasures", params)]
+#[model(table_name = "treasures", params)]
 pub struct SuperTreasure {
     pub id: Id<SuperTreasure>,
     pub name: Option<String>,
-    #[morph_to(SuperPirate)]
+    #[polymorphic(SuperPirate)]
     pub looter: SuperTreasureLooter,
 }
 crate::ser_model!(SuperTreasure);
@@ -647,7 +647,7 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> OopsExtension for 
 // ---- students and lessons (`habtm_destroy_order_test.rb`) -----------------------------------------
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).
-#[model(table = "students")]
+#[model(table_name = "students")]
 #[has_and_belongs_to_many(lessons: HbLesson, join_table = "lessons_students", foreign_key = "student_id", association_foreign_key = "lesson_id")]
 pub struct HbStudent {
     pub id: Id<HbStudent>,
@@ -658,7 +658,7 @@ pub struct HbStudent {
 crate::ser_model!(HbStudent);
 
 /// `Lesson`: `has_and_belongs_to_many :students`.
-#[model(table = "lessons")]
+#[model(table_name = "lessons")]
 #[has_and_belongs_to_many(students: HbStudent, join_table = "lessons_students", foreign_key = "lesson_id", association_foreign_key = "student_id")]
 pub struct HbLesson {
     pub id: Id<HbLesson>,
@@ -669,7 +669,7 @@ crate::ser_model!(HbLesson);
 // ---- eager loading through a habtm (`eager_test.rb`) -----------------------------------------------
 
 /// `Post`: `has_and_belongs_to_many :categories`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_and_belongs_to_many(categories: DeepCategory, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 pub struct DeepPost {
     pub id: Id<DeepPost>,
@@ -677,7 +677,7 @@ pub struct DeepPost {
 crate::ser_model!(DeepPost);
 
 /// `Category`: `has_many :categorizations`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: DeepCategorization, foreign_key = category_id)]
 pub struct DeepCategory {
     pub id: Id<DeepCategory>,
@@ -686,7 +686,7 @@ pub struct DeepCategory {
 crate::ser_model!(DeepCategory);
 
 /// `Categorization`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 pub struct DeepCategorization {
     pub id: Id<DeepCategorization>,
     pub category_id: Option<Id<DeepCategory>>,
@@ -718,7 +718,7 @@ impl NamedExtension for HasManyOf<'_, ext_post::comments_with_extend_2> {
 }
 
 /// `Categorization`: `belongs_to :category`, `belongs_to :author`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: n1::Category)]
 pub struct AuthorCategorization {
     pub id: Id<AuthorCategorization>,
@@ -732,14 +732,14 @@ crate::ser_model!(AuthorCategorization);
 // `has_and_belongs_to_many` without `join_table` takes the name Rails derives from the two tables.
 
 /// `categories` / `products`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(products: JtProduct)]
 pub struct JtCategory {
     pub id: Id<JtCategory>,
 }
 crate::ser_model!(JtCategory);
 
-#[model(table = "products")]
+#[model(table_name = "products")]
 #[has_and_belongs_to_many(categories: JtCategory)]
 pub struct JtProduct {
     pub id: Id<JtProduct>,
@@ -747,14 +747,14 @@ pub struct JtProduct {
 crate::ser_model!(JtProduct);
 
 /// `catalog_categories` / `catalog_products` (a common prefix).
-#[model(table = "catalog_categories")]
+#[model(table_name = "catalog_categories")]
 #[has_and_belongs_to_many(products: PrefixProduct)]
 pub struct PrefixCategory {
     pub id: Id<PrefixCategory>,
 }
 crate::ser_model!(PrefixCategory);
 
-#[model(table = "catalog_products")]
+#[model(table_name = "catalog_products")]
 #[has_and_belongs_to_many(categories: PrefixCategory)]
 pub struct PrefixProduct {
     pub id: Id<PrefixProduct>,
@@ -762,14 +762,14 @@ pub struct PrefixProduct {
 crate::ser_model!(PrefixProduct);
 
 /// `catalog_categories` / `content_pages` (different prefixes).
-#[model(table = "catalog_categories")]
+#[model(table_name = "catalog_categories")]
 #[has_and_belongs_to_many(pages: ContentPage)]
 pub struct CatalogCategory {
     pub id: Id<CatalogCategory>,
 }
 crate::ser_model!(CatalogCategory);
 
-#[model(table = "content_pages")]
+#[model(table_name = "content_pages")]
 #[has_and_belongs_to_many(categories: CatalogCategory)]
 pub struct ContentPage {
     pub id: Id<ContentPage>,
@@ -779,7 +779,7 @@ crate::ser_model!(ContentPage);
 // ---- `size` reads the counter cache (`join_model_test.rb`) -----------------------------------------
 
 /// `Category`: `has_many :categorizations` with the counter cache `categorizations_count`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: CountedCategorization, foreign_key = category_id, counter_cache = categorizations_count)]
 pub struct CountedCategory {
     pub id: Id<CountedCategory>,
@@ -789,7 +789,7 @@ pub struct CountedCategory {
 }
 crate::ser_model!(CountedCategory);
 
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 pub struct CountedCategorization {
     pub id: Id<CountedCategorization>,
     pub category_id: Option<Id<CountedCategory>>,
@@ -799,7 +799,7 @@ crate::ser_model!(CountedCategorization);
 // ---- `has_many :books, counter_cache: true` (`reflection_test.rb`) --------------------------------
 
 /// `CounterCacheTrueAuthor`: the counter cache column defaults to `books_count`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: CounterBook, foreign_key = author_id, counter_cache)]
 pub struct CounterTrueAuthor {
     pub id: Id<CounterTrueAuthor>,
@@ -809,7 +809,7 @@ pub struct CounterTrueAuthor {
 }
 crate::ser_model!(CounterTrueAuthor);
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct CounterBook {
     pub id: Id<CounterBook>,
     pub author_id: Option<Id<CounterTrueAuthor>>,
@@ -822,7 +822,7 @@ crate::ser_model!(CounterBook);
 pub static RAISING_RCLIENT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 /// `Firm`: `has_many :clients_of_firm, -> { order "id" }, class_name: "Client", foreign_key: "client_of"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients_of_firm: RClient, foreign_key = client_of, scope = |q| q.filter(RClient::type_.eq("Client")).order(RClient::id.asc()))]
 pub struct RFirm {
     pub id: Id<RFirm>,
@@ -833,7 +833,7 @@ pub struct RFirm {
 crate::ser_model!(RFirm);
 
 /// `Client` with `raise_on_destroy`: `before_destroy` raises for the marked instance.
-#[model(table = "companies", callbacks)]
+#[model(table_name = "companies", callbacks)]
 pub struct RClient {
     pub id: Id<RClient>,
     #[column(name = "type")]
@@ -860,7 +860,7 @@ impl crate::ser::Ser for RClient {
 }
 
 impl Callbacks for RClient {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if *self.id.get() == RAISING_RCLIENT.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

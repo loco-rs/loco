@@ -4,14 +4,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub replies_count: Option<i32>,
 }
 
 async fn bump(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.delete(db).await?;
+    topic.destroy(db).await?;
     topic.change().replies_count(Topic::replies_count + 1).update(db).await
 }
 

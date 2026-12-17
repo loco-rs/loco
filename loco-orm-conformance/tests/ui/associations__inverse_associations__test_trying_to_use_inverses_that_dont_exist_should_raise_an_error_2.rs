@@ -4,13 +4,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(secret_interests: Interest, foreign_key = human_id, inverse_of = secret_human)]
 pub struct Human {
     pub id: Id<Human>,
 }
 
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 #[belongs_to(human: Human)]
 pub struct Interest {
     pub id: Id<Interest>,

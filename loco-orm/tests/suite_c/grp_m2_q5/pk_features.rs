@@ -20,7 +20,7 @@ use loco_orm::Dialect;
 /// `has_many :reports, foreign_key: :manager_id` (people), `has_many :report_posts,
 /// through: :reports, source: :posts` (people, then posts), `has_many :reports_of_reports`
 /// (people, then people again).
-#[model(table = "pk_people")]
+#[model(table_name = "pk_people")]
 #[has_many(reports: Person, foreign_key = manager_id)]
 #[has_many(posts: Post, foreign_key = person_id)]
 #[has_many(report_posts: Post, through = reports, source = posts)]
@@ -31,7 +31,7 @@ pub struct Person {
     pub manager_id: Option<Id<Person>>,
 }
 
-#[model(table = "pk_posts")]
+#[model(table_name = "pk_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub person_id: Id<Person>,

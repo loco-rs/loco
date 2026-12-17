@@ -182,17 +182,35 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = render_shaped(&mut ast, db)?;
+    let out = fetch_statement::<M, E>(statement, db).await?;
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
+}
+
+/// Render a select, reusing the text of an earlier select of the same shape when it filters on one column.
+fn render_shaped<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<crate::ast::Statement> {
+    Ok(if ast.strict_violation.is_none() {
+        crate::render::select_shaped(ast, db.dialect())?
+    } else {
+        crate::render::select(&crate::exec::strict_checked(ast, db), db.dialect())?
+    })
+}
+
+/// Send a rendered select and decode its rows as `M`.
+pub(crate) async fn fetch_statement<M: Model, E: Executor>(
+    statement: crate::ast::Statement,
+    db: &E,
+) -> Result<Vec<M>> {
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
     db.__instantiated(M::NAME, rows.len());
-    Ok(match in_memory {
-        Some(shape) => shape.arrange(out),
-        None => out,
-    })
+    Ok(out)
 }
 
 /// The rows of [`Query::stream`], one at a time.
@@ -410,7 +428,7 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast.order.clear();
     }
     ast.kind = crate::ast::StatementKind::Count;
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = render_shaped(&mut ast, db)?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
         Some(row) => {
@@ -447,7 +465,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     }
     ast.cap(1);
     ast.kind = crate::ast::StatementKind::Exists;
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = render_shaped(&mut ast, db)?;
     Ok(!db.__fetch(statement).await?.is_empty())
 }
 
@@ -1179,7 +1197,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Name a table the query refers to (Rails `references`): an `includes(..)` include of that table is then read through a
-    /// join, as Rails turns `includes` into an eager load (`is_eager_loading`). `()` is the empty list, as in Rails
+    /// join, as Rails turns `includes` into an eager load (`eager_loading`). `()` is the empty list, as in Rails
     /// `references([])`.
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
@@ -1251,7 +1269,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
     /// query runs.
     #[must_use]
-    pub fn is_eager_loading(&self) -> bool
+    pub fn eager_loading(&self) -> bool
     where
         L: LoadSet<M>,
     {
@@ -2325,7 +2343,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row; in primary-key order when the query has no order. A model with no
-    /// key and no `implicit_order` has no such order and is not [`Ordered`]: Rails raises
+    /// key and no `implicit_order_column` has no such order and is not [`Ordered`]: Rails raises
     /// `MissingRequiredOrderError` at run time, here the call does not compile. Read such a
     /// model with [`Query::first_in_order`].
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
@@ -2347,7 +2365,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row in the given order, after the query's own order terms. The form of
-    /// `first` for a model with no key (`key = none`, a view): the order is an argument,
+    /// `first` for a model with no key (`primary_key = none`, a view): the order is an argument,
     /// so the query is never unordered.
     pub async fn first_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
     where
@@ -2774,11 +2792,11 @@ impl<M: Writable, S, L> Query<M, S, L> {
     }
 }
 
-/// Record-by-record deletes: each row is loaded and goes through its own `delete`.
-impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
-    /// Load the matching rows and delete each through its own [`delete`](Record::delete), hooks
+/// Record-by-record deletes: each row is loaded and goes through its own `destroy`.
+impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
+    /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
-    /// deleted; a row a `before_delete` hook aborts stays and is left out (Rails returns it too,
+    /// deleted; a row a `before_destroy` hook aborts stays and is left out (Rails returns it too,
     /// unfrozen). Preloads on the query are not read.
     pub async fn destroy_all<E>(self, db: &E) -> Result<Vec<M>>
     where
@@ -2795,7 +2813,7 @@ impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
         let mut destroyed = Vec::with_capacity(rows.len());
         for row in rows {
             let kept = row.clone();
-            match row.delete(db).await {
+            match row.destroy(db).await {
                 Ok(()) => destroyed.push(kept),
                 // `throw :abort` in `before_destroy`: the row stays.
                 Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
@@ -2940,7 +2958,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// The first row by key order, or `Error::NotFound` (Rails `first!`).
-    pub async fn first_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn first_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -2951,7 +2969,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// The last row by key order, or `Error::NotFound` (Rails `last!`).
-    pub async fn last_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn last_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -2962,7 +2980,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`).
-    pub async fn take_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn take_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -4185,8 +4203,15 @@ pub enum OrNew<M: Model> {
 impl<M: Model> OrNew<M> {
     /// Whether nothing matched (Rails `new_record?`).
     #[must_use]
-    pub const fn is_new(&self) -> bool {
+    pub const fn new_record(&self) -> bool {
         matches!(self, Self::New(_))
+    }
+
+    /// Whether a row matched (Rails `persisted?`): the opposite of
+    /// [`new_record`](Self::new_record).
+    #[must_use]
+    pub const fn persisted(&self) -> bool {
+        !self.new_record()
     }
 
     /// The value the row holds for the column; `None` when it holds NULL or the unsaved

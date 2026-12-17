@@ -52,7 +52,7 @@ pub struct Book {
     pub label: Option<String>,
 }
 
-#[model(table = "logs", key = none)]
+#[model(table_name = "logs", primary_key = none)]
 pub struct Log {
     pub name: String,
 }

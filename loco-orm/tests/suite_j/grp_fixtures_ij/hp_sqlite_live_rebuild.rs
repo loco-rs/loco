@@ -121,7 +121,7 @@ async fn raw_table_change_null_and_default() {
     let db = common::sqlite().await;
     seed(&db).await;
     migrate(&db, |s| {
-        s.change_null("items", "note", false)
+        s.change_column_null("items", "note", false)
             .backfill("none".to_string());
     })
     .await

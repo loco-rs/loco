@@ -9,14 +9,14 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kj_teams")]
+#[model(table_name = "kj_teams")]
 #[has_many(players: Player)]
 pub struct Team {
     pub id: Id<Team>,
     pub name: String,
 }
 
-#[model(table = "kj_players")]
+#[model(table_name = "kj_players")]
 #[belongs_to(team: Team)]
 #[belongs_to(coach: Player, foreign_key = coach_id)]
 pub struct Player {

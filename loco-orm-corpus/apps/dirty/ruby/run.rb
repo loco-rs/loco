@@ -61,7 +61,7 @@ STEPS["DY01"] = lambda do
   g.name = "rooster"
   g.legs = 2
   g.color = "red"
-  { changed: g.changed, is_changed: g.changed?, will_name: g.will_save_change_to_name?, will_legs: g.will_save_change_to_legs?,
+  { changed: g.changed, has_changes_to_save: g.changed?, will_name: g.will_save_change_to_name?, will_legs: g.will_save_change_to_legs?,
     name_was: g.name_was, name_change: g.attribute_change_to_be_saved("name"), legs_change: g.attribute_change_to_be_saved("legs") }
 end
 

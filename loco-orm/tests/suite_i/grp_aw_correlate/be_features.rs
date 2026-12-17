@@ -34,7 +34,7 @@ fn bolts() -> i32 {
     7
 }
 
-#[model(table = "be_parts")]
+#[model(table_name = "be_parts")]
 pub struct Part {
     pub id: Id<Part>,
     pub name: String,
@@ -42,26 +42,26 @@ pub struct Part {
     pub bolts: Option<i32>,
 }
 
-#[model(table = "be_ignored", ignored_columns = ["secret", "other"])]
+#[model(table_name = "be_ignored", ignored_columns = ["secret", "other"])]
 pub struct BeIgnored {
     pub id: Id<BeIgnored>,
     pub name: String,
 }
 
-#[model(table = "be_logs")]
+#[model(table_name = "be_logs")]
 pub struct Log {
     pub id: Id<Log>,
     pub note: String,
 }
 
 /// `be_notes.body` as a document in a `text` column.
-#[model(table = "be_notes")]
+#[model(table_name = "be_notes")]
 pub struct NoteDoc {
     pub id: Id<NoteDoc>,
     pub body: loco_orm::AsText<loco_orm::Json<Vec<i32>>>,
 }
 
-#[model(table = "be_notes", callbacks)]
+#[model(table_name = "be_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,
@@ -69,7 +69,7 @@ pub struct Note {
 
 impl Callbacks for Note {
     // Rails `before_save { Log.create!(..); throw :abort }`: the hook writes, then stops the save.
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         draft: &mut Draft<'_, Self>,
         op: Op,
         db: &E,
@@ -83,7 +83,7 @@ impl Callbacks for Note {
     }
 }
 
-#[model(table = "be_stamps", callbacks)]
+#[model(table_name = "be_stamps", callbacks)]
 pub struct Stamp {
     pub id: Id<Stamp>,
     pub title: Option<String>,
@@ -115,7 +115,7 @@ fn probe_push(entry: String) {
     PROBE.with(|p| p.borrow_mut().push(entry));
 }
 
-#[model(table = "be_probes", callbacks)]
+#[model(table_name = "be_probes", callbacks)]
 pub struct Probe {
     pub id: Id<Probe>,
     pub title: String,
@@ -203,7 +203,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
 
-    // `before_write_in` gets a primary executor: a create keeps the hook's row; an update the
+    // `before_save_in` gets a primary executor: a create keeps the hook's row; an update the
     // hook aborts inside a transaction takes it back (savepoint).
     let note = Note::new().body("n").create(db).await?;
     assert_eq!(Log::query().count(db).await?, 1);

@@ -24,7 +24,7 @@ fn ms(n: u64) -> Duration {
 
 // ---------------------------------------------------------------- models
 
-#[model(table = "ke_items")]
+#[model(table_name = "ke_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub code: String,
@@ -33,20 +33,20 @@ pub struct Item {
     pub owner: String,
 }
 
-#[model(table = "ke_parents")]
+#[model(table_name = "ke_parents")]
 pub struct Parent {
     pub id: Id<Parent>,
     pub name: String,
 }
 
-#[model(table = "ke_children")]
+#[model(table_name = "ke_children")]
 pub struct Child {
     pub id: Id<Child>,
     pub parent_id: Id<Parent>,
     pub name: String,
 }
 
-#[model(table = "ke_dchildren")]
+#[model(table_name = "ke_dchildren")]
 pub struct DChild {
     pub id: Id<DChild>,
     pub parent_id: Id<Parent>,
@@ -54,13 +54,13 @@ pub struct DChild {
 }
 
 /// `label` is nullable in Rust and NOT NULL in the table: the drift the cell names.
-#[model(table = "ke_slots")]
+#[model(table_name = "ke_slots")]
 pub struct Slot {
     pub id: Id<Slot>,
     pub label: Option<String>,
 }
 
-#[model(table = "ke_docs")]
+#[model(table_name = "ke_docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub title: String,
@@ -68,14 +68,14 @@ pub struct Doc {
     pub version: i32,
 }
 
-#[model(table = "ke_jobs")]
+#[model(table_name = "ke_jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub state: String,
     pub owner: String,
 }
 
-#[model(table = "ke_bookings")]
+#[model(table_name = "ke_bookings")]
 pub struct Booking {
     pub id: Id<Booking>,
     pub lo: i32,
@@ -259,7 +259,7 @@ async fn recovered(db: &Db) {
         .unwrap();
     let _ = probe;
     let row = item!(db, &format!("probe{}", std::process::id()), 0);
-    row.delete(db).await.unwrap();
+    row.destroy(db).await.unwrap();
 }
 
 /// Wait at a barrier, but never for ever: a task that failed early never arrives.
@@ -474,7 +474,7 @@ async fn e_lock_timeout() {
                 // delete
                 timed(
                     "delete",
-                    Item::find(held.id, db).await?.delete(db).await.map(|_| ()),
+                    Item::find(held.id, db).await?.destroy(db).await.map(|_| ()),
                     200,
                 );
                 // transaction, with its own shorter limit
@@ -960,7 +960,7 @@ async fn e_violation_fk() {
             let err = Parent::find(parent.id, db)
                 .await
                 .unwrap()
-                .delete(db)
+                .destroy(db)
                 .await
                 .unwrap_err();
             assert!(matches!(err, Error::ForeignKeyViolation(_)), "{d}: {err:?}");
@@ -1750,7 +1750,7 @@ async fn e_read_only_write() {
             "update",
             row.clone().change().n(9).update(&ro).await.map(|_| ()),
         );
-        denied("delete", row.clone().delete(&ro).await.map(|_| ()));
+        denied("delete", row.clone().destroy(&ro).await.map(|_| ()));
         denied(
             "bulk",
             Item::insert_all([Item::new().code("b").n(0).state("new").owner("")])
@@ -1837,19 +1837,19 @@ async fn e_read_only_write() {
 
 // ---------------------------------------------------------------- schema change under cache
 
-#[model(table = "ke_g1")]
+#[model(table_name = "ke_g1")]
 pub struct G1 {
     pub id: Id<G1>,
     pub name: String,
 }
 
-#[model(table = "ke_g2")]
+#[model(table_name = "ke_g2")]
 pub struct G2 {
     pub id: Id<G2>,
     pub label: String,
 }
 
-#[model(table = "ke_g3")]
+#[model(table_name = "ke_g3")]
 pub struct G3 {
     pub id: Id<G3>,
     pub name: String,
@@ -1857,7 +1857,7 @@ pub struct G3 {
 }
 
 /// The same table, without the column G3 loses.
-#[model(table = "ke_g3")]
+#[model(table_name = "ke_g3")]
 pub struct G3Slim {
     pub id: Id<G3Slim>,
     pub name: String,

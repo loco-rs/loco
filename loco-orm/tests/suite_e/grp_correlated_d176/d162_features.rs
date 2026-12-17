@@ -1,4 +1,4 @@
-//! Unit Q3 (D162): `#[model(implicit_order = [..])]` and `Composed` value objects. SQL
+//! Unit Q3 (D162): `#[model(implicit_order_column = [..])]` and `Composed` value objects. SQL
 //! snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §68 is `guide_page`.
 #![allow(
@@ -13,7 +13,7 @@ use loco_orm::raw;
 use loco_orm::{AggregateInfo, Composed, Dialect};
 
 /// `implicit_order_column = ["title", "author"]`: `first` and `last` order by them, then the key.
-#[model(table = "q3_notes", implicit_order = [title, author])]
+#[model(table_name = "q3_notes", implicit_order_column = [title, author])]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
@@ -23,7 +23,7 @@ pub struct Note {
 }
 
 /// `[title, none]`: the key is not appended.
-#[model(table = "q3_plain", implicit_order = [title, none])]
+#[model(table_name = "q3_plain", implicit_order_column = [title, none])]
 pub struct Plain {
     pub id: Id<Plain>,
     pub title: String,

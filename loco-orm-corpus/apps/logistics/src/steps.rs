@@ -138,7 +138,7 @@ async fn l04(db: &Db) -> Value {
         .await
         .unwrap();
     let a_json = code_of(&a);
-    let stale_delete = a.delete(db).await;
+    let stale_delete = a.destroy(db).await;
     let del_label = match &stale_delete {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
@@ -202,7 +202,7 @@ async fn l06(db: &Db) -> Value {
 /// logistics.07 soft_delete: delete, hide, restore, force delete.
 async fn l07(db: &Db) -> Value {
     let s = Shipment::find(11, db).await.unwrap();
-    s.delete(db).await.unwrap();
+    s.destroy(db).await.unwrap();
     let hidden = Shipment::find(11, db).await.map(|_| true).unwrap_or(false);
     let live = Shipment::query().count(db).await.unwrap();
     let all = Shipment::query().with_deleted().count(db).await.unwrap();
@@ -281,7 +281,7 @@ async fn l09(db: &Db) -> Value {
     Shipment::find(3, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let dup = Shipment::new()

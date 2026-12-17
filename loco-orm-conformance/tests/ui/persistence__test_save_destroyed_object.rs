@@ -3,14 +3,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,
 }
 
 async fn save(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.delete(db).await?;
+    topic.destroy(db).await?;
     topic.change().title("New Topic").update(db).await
 }
 

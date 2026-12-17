@@ -28,7 +28,7 @@ impl AttributeType for MyTagsCoder {
     }
 }
 
-#[model(table = "pg_array_tags")]
+#[model(table_name = "pg_array_tags")]
 pub struct SerializedPgArray {
     pub id: Id<SerializedPgArray>,
     pub tags: Option<Attr<MyTagsCoder>>,
@@ -90,7 +90,7 @@ impl AttributeType for PassThrough {
     }
 }
 
-#[model(table = "bytea_serialized")]
+#[model(table_name = "bytea_serialized")]
 pub struct ByteaSerialized {
     pub id: Id<ByteaSerialized>,
     pub serialized: Option<Attr<PassThrough>>,

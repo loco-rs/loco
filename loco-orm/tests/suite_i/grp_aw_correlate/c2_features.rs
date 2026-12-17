@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{DeprecatedAssociations, DeprecationMode, UseContext};
 
-#[model(table = "c2f_devs")]
+#[model(table_name = "c2f_devs")]
 #[has_and_belongs_to_many(projects: Project, join_table = "c2f_devs_projects")]
 #[has_and_belongs_to_many(old_projects: Project, join_table = "c2f_devs_projects", deprecated)]
 #[has_and_belongs_to_many(
@@ -31,14 +31,14 @@ pub struct Dev {
     pub name: String,
 }
 
-#[model(table = "c2f_projects")]
+#[model(table_name = "c2f_projects")]
 #[has_and_belongs_to_many(devs: Dev, join_table = "c2f_devs_projects")]
 pub struct Project {
     pub id: Id<Project>,
     pub name: String,
 }
 
-#[model(table = "c2f_clubs")]
+#[model(table_name = "c2f_clubs")]
 #[has_many(memberships: Membership, foreign_key = club_id)]
 #[has_many(
     favorite_memberships: Membership,
@@ -52,13 +52,13 @@ pub struct Club {
     pub name: String,
 }
 
-#[model(table = "c2f_members")]
+#[model(table_name = "c2f_members")]
 pub struct Member {
     pub id: Id<Member>,
     pub name: String,
 }
 
-#[model(table = "c2f_memberships")]
+#[model(table_name = "c2f_memberships")]
 #[belongs_to(club: Club)]
 #[belongs_to(member: Member)]
 pub struct Membership {
@@ -71,7 +71,7 @@ pub struct Membership {
     pub note: Option<String>,
 }
 
-#[model(table = "c2f_topics")]
+#[model(table_name = "c2f_topics")]
 #[has_many(replies: Reply, foreign_key = topic_id)]
 pub struct Topic {
     pub id: Id<Topic>,
@@ -79,7 +79,7 @@ pub struct Topic {
     pub replies_count: i32,
 }
 
-#[model(table = "c2f_replies")]
+#[model(table_name = "c2f_replies")]
 #[belongs_to(topic: Topic, counter_cache = replies_count)]
 pub struct Reply {
     pub id: Id<Reply>,

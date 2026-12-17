@@ -12,7 +12,7 @@ impl Change for CreateAttrtypes {
     fn change(&self, s: &mut Schema) {
         s.create_table("items", |t| {
             t.id();
-            t.big_integer("price").default(0);
+            t.bigint("price").default(0);
             t.text("tags");
             t.double("weight").null();
             t.string("code").limit(20);

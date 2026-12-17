@@ -49,13 +49,13 @@ impl Scheme for Current {
     }
 }
 
-#[model(table = "attr_people")]
+#[model(table_name = "attr_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub email: Option<Encrypted<Current>>,
 }
 
-#[model(table = "attr_people")]
+#[model(table_name = "attr_people")]
 pub struct OnDisk {
     pub id: Id<OnDisk>,
     pub email: Option<String>,
@@ -75,8 +75,8 @@ fn ciphertext_for_downcases_and_is_encrypted_detects_messages() {
     let a = Encrypted::<Current>::ciphertext_for("Ann@Example.COM").unwrap();
     let b = Encrypted::<Current>::ciphertext_for("ann@example.com").unwrap();
     assert_eq!(a, b);
-    assert!(Encrypted::<Current>::is_encrypted(&a));
-    assert!(!Encrypted::<Current>::is_encrypted("ann@example.com"));
+    assert!(Encrypted::<Current>::encrypted(&a));
+    assert!(!Encrypted::<Current>::encrypted("ann@example.com"));
     assert_eq!(
         Encrypted::<Current>::decrypt_text(&a).unwrap(),
         "ann@example.com"

@@ -3,17 +3,17 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Member {
     pub id: Id<Member>,
 }
 
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct Sponsor {
     pub id: Id<Sponsor>,
-    #[morph_to(Member, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
+    #[polymorphic(Member, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
     pub sponsorable: Option<Sponsorable>,
-    #[morph_to(Member, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
+    #[polymorphic(Member, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
     pub thing: Thing,
 }
 

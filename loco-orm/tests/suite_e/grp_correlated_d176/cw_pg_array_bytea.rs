@@ -11,21 +11,21 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Dialect, NaiveDateTime};
 
-#[model(table = "cw_pab_arrays")]
+#[model(table_name = "cw_pab_arrays")]
 pub struct PgArray {
     pub id: Id<PgArray>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub tags: Vec<String>,
     pub timestamps: Vec<NaiveDateTime>,
 }
 
-#[model(table = "cw_pab_boxes")]
+#[model(table_name = "cw_pab_boxes")]
 pub struct Boxes {
     pub id: Id<Boxes>,
     pub shapes: Vec<Box2D>,
 }
 
-#[model(table = "cw_pab_bytes")]
+#[model(table_name = "cw_pab_bytes")]
 pub struct Bin {
     pub id: Id<Bin>,
     pub payload: Option<Vec<u8>>,

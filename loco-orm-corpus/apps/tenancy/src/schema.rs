@@ -11,7 +11,7 @@ impl Change for CreateTenancy {
     fn change(&self, s: &mut Schema) {
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("tenant_id").null();
+            t.bigint("tenant_id").null();
             t.string("email").limit(30);
             t.string("name").limit(30);
             t.index("tenant_id");
@@ -84,7 +84,7 @@ fn current_tenant(q: Query<Member>) -> Query<Member> {
 pub struct Member {
     pub id: Id<Member>,
     pub tenant_id: Option<i64>,
-    #[validate(unique(scope = tenant_id))]
+    #[validate(uniqueness(scope = tenant_id))]
     pub email: String,
     pub name: String,
 }
@@ -108,7 +108,7 @@ pub mod beta {
     }
 }
 
-#[model(table = "docs")]
+#[model(table_name = "docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub title: String,

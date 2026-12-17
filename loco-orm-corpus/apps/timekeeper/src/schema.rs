@@ -16,19 +16,19 @@ impl Change for CreateTimekeeper {
         });
         s.create_table("tasks", |t| {
             t.id();
-            t.big_integer("project_id");
+            t.bigint("project_id");
             t.string("name").limit(20);
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("project_id", "projects", "id");
+            t.foreign_key("projects").column("project_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("task_id");
+            t.bigint("task_id");
             t.string("body").limit(20);
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("task_id", "tasks", "id");
+            t.foreign_key("tasks").column("task_id");
         });
         s.create_table("events", |t| {
             t.id();

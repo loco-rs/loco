@@ -8,7 +8,7 @@ use loco_orm::expr::sum;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_dec_lines")]
+#[model(table_name = "ag_dec_lines")]
 pub struct Line {
     pub id: Id<Line>,
     pub grp: i64,

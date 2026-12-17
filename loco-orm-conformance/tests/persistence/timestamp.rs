@@ -54,7 +54,7 @@ async fn owner_of(pet: &LtPet, tx: &Transaction<'_>) -> LtOwner {
 }
 
 /// `TimestampAttributePost`: a table with no timestamp columns, so none can be written.
-#[model(table = "timestamp_attribute_posts")]
+#[model(table_name = "timestamp_attribute_posts")]
 pub struct TimestampAttributePost {
     pub id: Id<TimestampAttributePost>,
 }
@@ -257,7 +257,7 @@ async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_to
     let pet = LtPet::first(&tx).await.unwrap().unwrap();
     let owner = owner_of(&pet, &tx).await;
     let previously_owner_updated_at = stamp(owner.updated_at);
-    pet.delete(&tx).await.unwrap();
+    pet.destroy(&tx).await.unwrap();
     let owner = owner.reload(&tx).await.unwrap();
     check_instants(
         "L325",
@@ -516,7 +516,7 @@ async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent
         .unwrap();
     let time = earlier();
     let order = order.change().updated_at(time).update(&tx).await.unwrap();
-    book.delete(&tx).await.unwrap();
+    book.destroy(&tx).await.unwrap();
     let order = order.reload(&tx).await.unwrap();
     check_instants("L599", Instants::NotEqual, time, order.updated_at);
 }
@@ -628,7 +628,7 @@ async fn timestamp__test_all_timestamp_attributes_in_model() {
 
 /// `DeveloperCalledJamis`: `developers` with the aliased stamp columns and
 /// `default_scope { where(name: "Jamis") }`.
-#[model(table = "developers", default_scope = jamis_only)]
+#[model(table_name = "developers", default_scope = jamis_only)]
 pub struct JamisDeveloper {
     pub id: Id<JamisDeveloper>,
     pub name: Option<String>,
@@ -684,7 +684,10 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .collect();
     keys.sort_unstable();
     check("L62", &keys);
-    check("L60", &!touched.into_record().change().is_changed());
+    check(
+        "L60",
+        &!touched.into_record().change().has_changes_to_save(),
+    );
     let reloaded = JamisDeveloper::unscoped()
         .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
         .first(&tx)

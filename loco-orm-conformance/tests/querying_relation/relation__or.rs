@@ -284,7 +284,7 @@ async fn relation__or__test_or_on_loaded_relation() {
     let tx = cx.tx().await;
     // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
     let loaded = Post::filter(Post::id.eq(id_of(1))).load(&tx).await.unwrap();
-    check("L132", &loaded.is_loaded());
+    check("L132", &loaded.loaded());
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all(&tx)

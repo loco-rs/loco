@@ -78,7 +78,7 @@ async fn orphans(db: &Db) -> Vec<String> {
 
 /// E01 destroy a small estate: parcel, its lease, the deed (destroy), a note (nullify).
 async fn e01(db: &Db) -> Value {
-    let r = outcome(Estate::find(4, db).await.unwrap().delete(db).await);
+    let r = outcome(Estate::find(4, db).await.unwrap().destroy(db).await);
     let note4 = Note::find(4, db)
         .await
         .unwrap()
@@ -90,14 +90,14 @@ async fn e01(db: &Db) -> Value {
 /// E02 restrict_with_exception: heirs refuse the destroy.
 async fn e02(db: &Db) -> Value {
     let before = counts(db).await;
-    let r = outcome(Estate::find(2, db).await.unwrap().delete(db).await);
+    let r = outcome(Estate::find(2, db).await.unwrap().destroy(db).await);
     json!({"result": r, "unchanged": counts(db).await == before, "log": take_history()})
 }
 
 /// E03 restrict_with_error: a tenant with leases is refused with an error on base, one without goes.
 async fn e03(db: &Db) -> Value {
-    let refused = Tenant::find(3, db).await.unwrap().delete(db).await;
-    let dot = Tenant::find(4, db).await.unwrap().delete(db).await;
+    let refused = Tenant::find(3, db).await.unwrap().destroy(db).await;
+    let dot = Tenant::find(4, db).await.unwrap().destroy(db).await;
     json!({
         "refused": refused.is_ok(),
         "messages": refused.as_ref().err().map(|e| e.validation().map(|v| v.full_messages()).unwrap_or_default()).unwrap_or_default(),
@@ -110,13 +110,13 @@ async fn e03(db: &Db) -> Value {
 /// E04 a nested before_destroy abort rolls the whole destroy back.
 async fn e04(db: &Db) -> Value {
     let before = counts(db).await;
-    let r = outcome(Estate::find(5, db).await.unwrap().delete(db).await);
+    let r = outcome(Estate::find(5, db).await.unwrap().destroy(db).await);
     json!({"result": r, "unchanged": counts(db).await == before, "log": take_history()})
 }
 
 /// E05 direct destroy of a locked lease aborts; delete_all skips callbacks.
 async fn e05(db: &Db) -> Value {
-    let r = outcome(Lease::find(6, db).await.unwrap().delete(db).await);
+    let r = outcome(Lease::find(6, db).await.unwrap().destroy(db).await);
     let log = take_history();
     let removed = Lease::filter(Lease::id.eq(Id::<Lease>::new(6)))
         .delete_all(db)
@@ -133,13 +133,13 @@ async fn e05(db: &Db) -> Value {
 
 /// E06 the big chain: two parcels, three leases, deed, two notes nullified, two liens delete_all (no callbacks).
 async fn e06(db: &Db) -> Value {
-    let r = outcome(Estate::find(1, db).await.unwrap().delete(db).await);
+    let r = outcome(Estate::find(1, db).await.unwrap().destroy(db).await);
     json!({"result": r, "log": take_history(), "counts": counts(db).await, "orphans": orphans(db).await})
 }
 
 /// E07 destroying a parcel directly: its leases are destroyed by the association, the parcel is not.
 async fn e07(db: &Db) -> Value {
-    let r = outcome(Parcel::find(3, db).await.unwrap().delete(db).await);
+    let r = outcome(Parcel::find(3, db).await.unwrap().destroy(db).await);
     json!({
         "result": r,
         "log": take_history(),

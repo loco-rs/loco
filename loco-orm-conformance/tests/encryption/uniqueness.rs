@@ -63,28 +63,28 @@ scheme!(
     }
 );
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct DownBook {
     pub id: Id<DownBook, i32>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<Down>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct OptOutBook {
     pub id: Id<OptOutBook, i32>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptOut>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct OptInBook {
     pub id: Id<OptInBook, i32>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptIn>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct OldBook {
     pub id: Id<OldBook, i32>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<Old>>,
 }
 

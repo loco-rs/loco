@@ -1,4 +1,4 @@
-//! Composite primary keys (unit CK, D187): `#[model(key = (a, b))]`, SPEC §2.2. The key of such a
+//! Composite primary keys (unit CK, D187): `#[model(primary_key = (a, b))]`, SPEC §2.2. The key of such a
 //! model is the tuple of its field types; `find`, `find_many`, `contains`, `ids`, `reload`,
 //! `update`, `delete` and the batch walks address a row by `a = ? AND b = ?`. SQLite always,
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §89 is `guide_composite_keys`.
@@ -17,7 +17,7 @@ use loco_orm::Dialect;
 use std::sync::{Arc, Mutex};
 
 /// Rails `Cpk::Book`: keyed by `(author_id, id)`.
-#[model(table = "d187_books", key = (author_id, id))]
+#[model(table_name = "d187_books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i64,
     pub id: i64,
@@ -26,7 +26,7 @@ pub struct Book {
 }
 
 /// Three components, with a typed id as one of them.
-#[model(table = "d187_slots", key = (room, day, hour))]
+#[model(table_name = "d187_slots", primary_key = (room, day, hour))]
 pub struct Slot {
     pub room: String,
     pub day: i32,
@@ -123,7 +123,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
         )]
     );
 
-    let (_, delete) = sent(&log, moved.delete(db)).await?;
+    let (_, delete) = sent(&log, moved.destroy(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "d187_books" WHERE {}"#, both(1))]
@@ -267,7 +267,7 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
         Err(Error::NotFound { .. })
     ));
     // `delete` removes one row, not every row sharing a component.
-    moved.delete(db).await?;
+    moved.destroy(db).await?;
     assert_eq!(Book::query().count(db).await?, 2);
     assert_eq!(
         Book::query()

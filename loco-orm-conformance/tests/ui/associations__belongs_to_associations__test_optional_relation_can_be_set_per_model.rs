@@ -5,19 +5,19 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Company {
     pub id: Id<Company>,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(company: Company)]
 pub struct FirstModel {
     pub id: Id<FirstModel>,
     pub company_id: Option<Id<Company>>,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(company: Company)]
 pub struct SecondModel {
     pub id: Id<SecondModel>,

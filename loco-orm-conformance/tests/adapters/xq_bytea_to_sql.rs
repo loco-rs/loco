@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "bytea_data_type")]
+#[model(table_name = "bytea_data_type")]
 pub struct XqBytea {
     pub id: Id<XqBytea>,
     pub payload: Option<Vec<u8>>,

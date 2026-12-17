@@ -3,12 +3,12 @@
 use loco_orm::prelude::*;
 use loco_orm::token_for;
 
-#[model(table = "sg_users")]
+#[model(table_name = "sg_users")]
 pub struct User {
     pub id: Id<User>,
 }
 
-#[model(table = "sg_slugs")]
+#[model(table_name = "sg_slugs")]
 pub struct Slug {
     pub id: Id<Slug>,
 }

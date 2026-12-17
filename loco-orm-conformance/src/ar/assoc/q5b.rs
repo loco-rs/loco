@@ -8,13 +8,13 @@ use serde_json::Value;
 
 topic_row! {
     /// `Topic.implicit_order_column = "title"`, as a whole record (`serialize :content` read as text).
-    #[model(table = "topics", implicit_order = [title])]
+    #[model(table_name = "topics", implicit_order_column = [title])]
     TopicByTitle, Option<String>
 }
 
 /// `Company` with `has_many :contracts`, whose `developer_id` is a plain integer column
 /// (a key is not summable: `Id<_>` has no `sum`).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: ContractN, foreign_key = company_id)]
 pub struct CompanyN {
     pub id: Id<CompanyN>,
@@ -23,7 +23,7 @@ pub struct CompanyN {
 crate::ser_model!(CompanyN);
 
 /// `Contract` with a numeric `developer_id`.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 #[belongs_to(company: CompanyN)]
 pub struct ContractN {
     pub id: Id<ContractN>,

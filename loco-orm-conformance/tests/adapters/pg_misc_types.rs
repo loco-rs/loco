@@ -15,7 +15,7 @@ async fn adapters__postgresql__integer__test_schema_properly_respects_bigint_ran
     m.apply(|s| {
         s.create_table("pg_integers", |t| {
             t.id();
-            t.big_integer("quota").default(2_147_483_648_i64);
+            t.bigint("quota").default(2_147_483_648_i64);
         })
     })
     .await

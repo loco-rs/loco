@@ -43,7 +43,7 @@ pub enum Kind {
     Director,
 }
 
-#[model(table = "staff", sti(column = r#type))]
+#[model(table_name = "staff", sti(column = r#type))]
 pub struct Employee {
     pub id: Id<Employee>,
     pub r#type: Option<Kind>,
@@ -51,7 +51,7 @@ pub struct Employee {
     pub level: i32,
 }
 
-#[model(table = "staff", sti(column = r#type, kinds = [Kind::Worker]))]
+#[model(table_name = "staff", sti(column = r#type, kinds = [Kind::Worker]))]
 pub struct Worker {
     pub id: Id<Worker>,
     pub r#type: Kind,
@@ -60,7 +60,7 @@ pub struct Worker {
 }
 
 /// `Admin::Boss`; `Admin::Director < Admin::Boss` is a boss too.
-#[model(table = "staff", sti(column = r#type, kinds = [Kind::Boss, Kind::Director]))]
+#[model(table_name = "staff", sti(column = r#type, kinds = [Kind::Boss, Kind::Director]))]
 pub struct Boss {
     pub id: Id<Boss>,
     pub r#type: Kind,
@@ -69,7 +69,7 @@ pub struct Boss {
 }
 
 /// `inheritance_column = nil`: `type` is just a column.
-#[model(table = "notes")]
+#[model(table_name = "notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub r#type: String,

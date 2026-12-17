@@ -13,7 +13,7 @@ use super::w1::WAccount;
 use loco_orm::prelude::*;
 
 /// `Author` (`author.rb`).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(hello_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::body.eq("hello")))]
 #[has_many(hello_post_comments: Comment, through = hello_posts, source = comments)]
@@ -51,7 +51,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `Post` (`post.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
@@ -84,7 +84,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Comment` (`comment.rb`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -115,7 +115,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// `SpecialComment < Comment` (`type = "SpecialComment"`; the class a `find` of such a row returns).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct SpecialComment {
     pub id: Id<SpecialComment>,
@@ -148,7 +148,7 @@ crate::ser_model!(SpecialComment);
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts_with_authors_sorted_by_author_id,
 /// -> { includes(:author).order("authors.id") }, class_name: "Post"` (`includes` plus an order
 /// on its table is a `LEFT OUTER JOIN`).
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(
     posts_with_authors_sorted_by_author_id: Post,
     join_table = "categories_posts",
@@ -165,7 +165,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// `Categorization` (`categorization.rb`).
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: Category)]
 #[belongs_to(author: Author)]
 #[belongs_to(post: Post)]
@@ -182,7 +182,7 @@ crate::ser_model!(Categorization);
 /// `Person` (`person.rb`): `has_many :posts_with_no_comments, -> { where("comments.id" => nil)
 /// .includes(:comments) }, through: :readers, source: :post`; `posts_with_comments_sorted_by_comment_id` is
 /// `-> { includes(:comments).order("comments.id") }`, through the same readers.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
 #[has_many(posts_desc: Post, through = readers, source = post, scope = |q| q.order(Post::id.desc()))]
 #[has_many(posts_with_no_comments: Post, through = readers, source = post,
@@ -218,7 +218,7 @@ pub struct Person {
 crate::ser_model!(Person);
 
 /// `Reader` (`reader.rb`).
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(post: Post)]
 #[belongs_to(person: Person)]
 pub struct Reader {
@@ -233,21 +233,21 @@ crate::ser_model!(Reader);
 
 /// `Owner` (`owner.rb`): `has_many :pets, -> { order "pets.name desc" }`, `has_many :toys,
 /// through: :pets`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_many(pets: Pet, foreign_key = owner_id, scope = |q| q.order(Pet::name.desc()))]
 #[has_many(toys: Toy, through = pets, source = toys)]
 pub struct Owner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<Owner>,
     pub name: Option<String>,
 }
 crate::ser_model!(Owner);
 
 /// `Pet` (`pet.rb`): `has_many :toys`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[has_many(toys: Toy, foreign_key = pet_id)]
 pub struct Pet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<Pet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<Owner>>,
@@ -259,10 +259,10 @@ pub struct Pet {
 crate::ser_model!(Pet);
 
 /// `Toy` (`toy.rb`): `belongs_to :pet`.
-#[model(table = "toys")]
+#[model(table_name = "toys")]
 #[belongs_to(pet: Pet)]
 pub struct Toy {
-    #[key]
+    #[primary_key]
     pub toy_id: Id<Toy>,
     pub name: Option<String>,
     pub pet_id: Option<Id<Pet>>,
@@ -275,7 +275,7 @@ crate::ser_model!(Toy);
 
 /// `OrderedTag` (`tag.rb`): `has_many :ordered_taggings, -> { order("taggings.id DESC") }`,
 /// `has_many :tagged_posts, through: :ordered_taggings, source: :taggable, source_type: "Post"`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 #[has_many(ordered_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.order(PostTagging::id.desc()))]
 #[has_many(tagged_posts: Post, through = ordered_taggings, source = taggable, source_type = Post)]
 pub struct OrderedTag {
@@ -287,13 +287,13 @@ pub struct OrderedTag {
 crate::ser_model!(OrderedTag);
 
 /// `Tagging` seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed over `Post`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: OrderedTag)]
 pub struct PostTagging {
     pub id: Id<PostTagging>,
     pub tag_id: Option<Id<OrderedTag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub taggable: PostTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -304,7 +304,7 @@ crate::ser_model!(PostTagging);
 /// `ExclusivelyDependentFirm` (`company.rb`): `has_one :account, dependent: :delete` and the three
 /// `dependent_*_conditional_clients_of_firm`, each `-> { order("id").where(name: "BigShot Inc.") }`
 /// with `dependent: :delete_all` (a string, a sanitized and a hash condition are one typed filter).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: WAccount, foreign_key = firm_id, dependent = delete)]
 #[has_many(limited_clients: Client, foreign_key = client_of, scope = |q| q.order(Client::id).limit(1))]
 #[has_many(dependent_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
@@ -322,7 +322,7 @@ pub struct Firm {
 crate::ser_model!(Firm);
 
 /// `Client` (`company.rb`).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(firm: Firm, foreign_key = client_of)]
 pub struct Client {
     pub id: Id<Client>,
@@ -336,7 +336,7 @@ crate::ser_model!(Client);
 /// `Member` (`member.rb`): `has_one :favorite_club, -> { where "memberships.favorite = ?", true },
 /// through: :membership, source: :club`. The condition is on the `memberships` table, so it is
 /// the scope of the link it belongs to: `favorite_membership`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(favorite_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::favorite.eq(true)))]
 #[has_one(favorite_club: Club, through = favorite_membership, source = club)]
 #[has_one(current_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::type_.eq(1)))]
@@ -351,7 +351,7 @@ pub struct Member {
 crate::ser_model!(Member);
 
 /// `Membership` (`membership.rb`).
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: Club)]
 pub struct Membership {
     pub id: Id<Membership>,
@@ -370,7 +370,7 @@ pub struct Membership {
 crate::ser_model!(Membership);
 
 /// `Club` (`club.rb`).
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 pub struct Club {
     pub id: Id<Club>,
     pub name: Option<String>,

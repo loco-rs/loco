@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "postgresql_times")]
+#[model(table_name = "postgresql_times")]
 pub struct PostgresqlTimeRow {
     pub id: Id<PostgresqlTimeRow>,
     pub time_interval: Option<PgInterval>,

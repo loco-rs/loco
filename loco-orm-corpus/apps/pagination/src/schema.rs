@@ -26,7 +26,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "items")]
+#[model(table_name = "items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

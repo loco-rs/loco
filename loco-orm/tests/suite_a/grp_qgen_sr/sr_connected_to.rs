@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Role};
 
-#[model(table = "sr_role_notes")]
+#[model(table_name = "sr_role_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,

@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `taggings` (postgres+sqlite).
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Option<i32>,
@@ -21,7 +21,7 @@ pub struct Tagging {
 crate::ser_model!(Tagging);
 
 /// Table `tags` (postgres+sqlite).
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,
@@ -31,7 +31,7 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// Table `tasks` (postgres+sqlite).
-#[model(table = "tasks")]
+#[model(table_name = "tasks")]
 pub struct Task {
     pub id: Id<Task>,
     pub starting: Option<NaiveDateTime>,
@@ -40,7 +40,7 @@ pub struct Task {
 crate::ser_model!(Task);
 
 /// Table `test_exclusion_constraints` (postgres only).
-#[model(table = "test_exclusion_constraints")]
+#[model(table_name = "test_exclusion_constraints")]
 pub struct TestExclusionConstraint {
     pub id: Id<TestExclusionConstraint>,
     pub start_date: Option<Date>,
@@ -53,7 +53,7 @@ pub struct TestExclusionConstraint {
 crate::ser_model!(TestExclusionConstraint);
 
 /// Table `test_unique_constraints` (postgres only).
-#[model(table = "test_unique_constraints")]
+#[model(table_name = "test_unique_constraints")]
 pub struct TestUniqueConstraint {
     pub id: Id<TestUniqueConstraint>,
     pub position_1: Option<i32>,
@@ -64,7 +64,7 @@ pub struct TestUniqueConstraint {
 crate::ser_model!(TestUniqueConstraint);
 
 /// Table `test_with_keyword_column_name` (postgres+sqlite).
-#[model(table = "test_with_keyword_column_name")]
+#[model(table_name = "test_with_keyword_column_name")]
 pub struct TestWithKeywordColumnName {
     pub id: Id<TestWithKeywordColumnName>,
     pub desc: Option<String>,
@@ -72,7 +72,7 @@ pub struct TestWithKeywordColumnName {
 crate::ser_model!(TestWithKeywordColumnName);
 
 /// Table `tires` (postgres+sqlite).
-#[model(table = "tires")]
+#[model(table_name = "tires")]
 pub struct Tire {
     pub id: Id<Tire>,
     pub car_id: Option<i32>,
@@ -80,7 +80,7 @@ pub struct Tire {
 crate::ser_model!(Tire);
 
 /// Table `toooooooooooooooooooooooooooooooooo_long_table_names` (postgres+sqlite).
-#[model(table = "toooooooooooooooooooooooooooooooooo_long_table_names")]
+#[model(table_name = "toooooooooooooooooooooooooooooooooo_long_table_names")]
 pub struct TooooooooooooooooooooooooooooooooooLongTableName {
     pub id: Id<TooooooooooooooooooooooooooooooooooLongTableName>,
     pub toooooooo_long_a_id: i64,
@@ -102,7 +102,7 @@ pub fn topic_replies_count() -> i32 {
 }
 
 /// Table `topics` (postgres+sqlite).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     #[column(max_len = 250)]
@@ -135,9 +135,9 @@ pub struct Topic {
 crate::ser_model!(Topic);
 
 /// Table `toys` (postgres+sqlite).
-#[model(table = "toys")]
+#[model(table_name = "toys")]
 pub struct Toy {
-    #[key]
+    #[primary_key]
     pub toy_id: i64,
     pub name: Option<String>,
     pub pet_id: Option<i32>,
@@ -150,7 +150,7 @@ pub struct Toy {
 crate::ser_model!(Toy);
 
 /// Table `traffic_lights` (postgres+sqlite).
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct TrafficLight {
     pub id: Id<TrafficLight>,
     pub location: Option<String>,
@@ -164,7 +164,7 @@ pub struct TrafficLight {
 crate::ser_model!(TrafficLight);
 
 /// Table `translations` (postgres+sqlite).
-#[model(table = "translations")]
+#[model(table_name = "translations")]
 pub struct Translation {
     pub id: Id<Translation>,
     pub locale: String,
@@ -176,7 +176,7 @@ pub struct Translation {
 crate::ser_model!(Translation);
 
 /// Table `treasures` (postgres+sqlite).
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct Treasure {
     pub id: Id<Treasure>,
     pub name: Option<String>,
@@ -189,16 +189,16 @@ pub struct Treasure {
 crate::ser_model!(Treasure);
 
 /// Table `treaties` (postgres+sqlite).
-#[model(table = "treaties")]
+#[model(table_name = "treaties")]
 pub struct Treaty {
-    #[key]
+    #[primary_key]
     pub treaty_id: String,
     pub name: Option<String>,
 }
 crate::ser_model!(Treaty);
 
 /// Table `trees` (postgres+sqlite).
-#[model(table = "trees")]
+#[model(table_name = "trees")]
 pub struct Tree {
     pub id: Id<Tree>,
     pub name: Option<String>,
@@ -208,14 +208,14 @@ pub struct Tree {
 crate::ser_model!(Tree);
 
 /// Table `triangles` (postgres+sqlite).
-#[model(table = "triangles")]
+#[model(table_name = "triangles")]
 pub struct Triangle {
     pub id: Id<Triangle>,
 }
 crate::ser_model!(Triangle);
 
 /// Table `tuning_pegs` (postgres+sqlite).
-#[model(table = "tuning_pegs")]
+#[model(table_name = "tuning_pegs")]
 pub struct TuningPeg {
     pub id: Id<TuningPeg>,
     pub guitar_id: Option<i32>,

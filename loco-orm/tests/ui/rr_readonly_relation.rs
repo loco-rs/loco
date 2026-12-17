@@ -1,14 +1,14 @@
 // A row read through a `readonly` relation is a `Readonly<T>`: it has no `change`.
 use loco_orm::prelude::*;
 
-#[model(table = "rr_toys")]
+#[model(table_name = "rr_toys")]
 pub struct Toy {
     pub id: Id<Toy>,
     pub pet_id: Id<Pet>,
     pub name: String,
 }
 
-#[model(table = "rr_pets")]
+#[model(table_name = "rr_pets")]
 #[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]
 pub struct Pet {
     pub id: Id<Pet>,

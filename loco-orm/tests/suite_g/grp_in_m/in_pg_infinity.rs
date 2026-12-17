@@ -6,7 +6,7 @@ use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "in_infs")]
+#[model(table_name = "in_infs")]
 pub struct Inf {
     pub id: Id<Inf>,
     pub at: Option<Infinitable<NaiveDateTime>>,

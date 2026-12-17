@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "dashboards", key = none)]
+#[model(table_name = "dashboards", primary_key = none)]
 pub struct Dashboard {
     pub dashboard_id: String,
 }

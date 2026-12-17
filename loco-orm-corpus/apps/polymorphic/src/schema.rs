@@ -23,18 +23,18 @@ impl Change for CreatePolymorphic {
         s.create_table("comments", |t| {
             t.id();
             t.string("body").limit(32);
-            t.big_integer("subject_id");
+            t.bigint("subject_id");
             t.string("subject_type").limit(16);
         });
         s.create_table("badges", |t| {
             t.id();
             t.string("label").limit(16);
-            t.big_integer("holder_id");
+            t.bigint("holder_id");
             t.string("holder_kind").limit(16);
         });
         s.create_table("entries", |t| {
             t.id();
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
             t.string("entryable_type").limit(16);
         });
     }
@@ -77,7 +77,7 @@ pub struct Photo {
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
-    #[morph_to(Article, Video, Photo = "Pic")]
+    #[polymorphic(Article, Video, Photo = "Pic")]
     pub subject: Subject,
 }
 
@@ -85,7 +85,7 @@ pub struct Comment {
 pub struct Badge {
     pub id: Id<Badge>,
     pub label: String,
-    #[morph_to(Article, Video, foreign_type = holder_kind)]
+    #[polymorphic(Article, Video, foreign_type = holder_kind)]
     pub holder: Holder,
 }
 
@@ -105,6 +105,6 @@ pub struct Notice {
 #[delegated_type(entryable(Message, Notice))]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Notice)]
+    #[polymorphic(Message, Notice)]
     pub entryable: Entryable,
 }

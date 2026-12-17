@@ -65,29 +65,29 @@ impl BinaryScheme for Blob {
     }
 }
 
-#[model(table = "er_providers_posts")]
+#[model(table_name = "er_providers_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<Encrypted<Plain>>,
     pub body: Option<Encrypted<Plain>>,
 }
-#[model(table = "er_providers_posts")]
+#[model(table_name = "er_providers_posts")]
 pub struct PostDisk {
     pub id: Id<PostDisk>,
     pub title: Option<String>,
     pub body: Option<String>,
 }
-#[model(table = "er_providers_books")]
+#[model(table_name = "er_providers_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<DetScheme>>,
 }
-#[model(table = "er_providers_pics")]
+#[model(table_name = "er_providers_pics")]
 pub struct Pic {
     pub id: Id<Pic>,
     pub logo: Option<EncryptedBinary<Blob>>,
 }
-#[model(table = "er_providers_pics")]
+#[model(table_name = "er_providers_pics")]
 pub struct PicDisk {
     pub id: Id<PicDisk>,
     pub logo: Option<Vec<u8>>,
@@ -153,7 +153,7 @@ async fn post(db: &Db) -> (Post, String) {
         .await
         .unwrap();
     let cipher = PostDisk::all(db).await.unwrap().remove(0).title.unwrap();
-    assert!(Encrypted::<Plain>::is_encrypted(&cipher));
+    assert!(Encrypted::<Plain>::encrypted(&cipher));
     (post, cipher)
 }
 
@@ -234,7 +234,7 @@ async fn without_wont(db: &Db) {
     // assert_not_encrypted_attribute: stored as is, not an encrypted message.
     let stored = PostDisk::all(db).await.unwrap().remove(0).title.unwrap();
     assert_eq!(stored, "Some new title");
-    assert!(!Encrypted::<Plain>::is_encrypted(&stored));
+    assert!(!Encrypted::<Plain>::encrypted(&stored));
 }
 #[tokio::test]
 async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_data_automatically()

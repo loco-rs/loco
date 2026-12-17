@@ -18,6 +18,7 @@ use super::expr::{condition, expr, list_w, table_ref, window_body, R};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
+use crate::types::Bind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Out<T> = crate::error::Result<T>;
@@ -470,6 +471,90 @@ pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(ast),
         Dialect::Postgres => finish::<Postgres>(ast),
+    }
+}
+
+/// The statement for a select that filters on one column against one value, from the text rendered
+/// for the same select with another value: only that bind differs, so the text is shared and the
+/// bind swapped in. Anything else renders as usual (`None`: the caller renders).
+pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statement> {
+    use std::sync::{OnceLock, RwLock};
+    type Shapes =
+        RwLock<crate::error::fx::FxHashMap<(Dialect, &'static str, &'static str, u8), Vec<Shape>>>;
+    struct Shape {
+        ast: SelectAst,
+        // `None`: this select's text depends on the value; it renders each time.
+        text: Option<(Statement, usize)>,
+    }
+    static SHAPES: OnceLock<Shapes> = OnceLock::new();
+    const PER_COLUMN: usize = 8;
+
+    let Some(Node::Binary(left, _, right)) = &mut ast.filter else {
+        return super::select(ast, dialect);
+    };
+    let (Node::Column { table, column }, Node::Bind(bind)) = (&**left, &mut **right) else {
+        return super::select(ast, dialect);
+    };
+    let (table, column) = (*table, *column);
+    let (kind, probe) = match bind {
+        Bind::I64(_) => (0u8, Bind::I64(i64::MIN + 0x5eed)),
+        Bind::I32(_) => (1, Bind::I32(i32::MIN + 0x5eed)),
+        Bind::Text(_) => (2, Bind::Text("\u{0}loco-shape".to_owned())),
+        _ => return super::select(ast, dialect),
+    };
+    if *bind == probe {
+        return super::select(ast, dialect);
+    }
+    let mark = probe.clone();
+    let value = std::mem::replace(bind, probe);
+    let key = (dialect, table, column, kind);
+    let shapes = SHAPES.get_or_init(Default::default);
+    let hit = shapes.read().ok().and_then(|map| {
+        map.get(&key)?
+            .iter()
+            .find(|shape| shape.ast == *ast)
+            .map(|shape| shape.text.clone())
+    });
+    let restore = |ast: &mut SelectAst, value: Bind| {
+        if let Some(Node::Binary(_, _, right)) = &mut ast.filter
+            && let Node::Bind(bind) = &mut **right
+        {
+            *bind = value;
+        }
+    };
+    match hit {
+        Some(Some((mut statement, at))) => {
+            statement.binds[at] = value;
+            Ok(statement)
+        }
+        Some(None) => {
+            restore(ast, value);
+            super::select(ast, dialect)
+        }
+        None => {
+            let template = super::select(ast, dialect);
+            let shaped = template.as_ref().ok().and_then(|statement| {
+                let plain = statement.is_plain();
+                let mut at = statement
+                    .binds
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| **b == mark);
+                let first = at.next()?.0;
+                (plain && at.next().is_none()).then(|| (statement.clone(), first))
+            });
+            if let Ok(mut map) = shapes.write() {
+                let bucket = map.entry(key).or_default();
+                if bucket.len() < PER_COLUMN {
+                    bucket.push(Shape {
+                        ast: ast.clone(),
+                        text: shaped,
+                    });
+                }
+            }
+            restore(ast, value);
+            super::select(ast, dialect)
+        }
     }
 }
 

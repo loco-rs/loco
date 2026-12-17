@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "xa_people")]
+#[model(table_name = "xa_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub team: i32,

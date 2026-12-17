@@ -156,7 +156,7 @@ async fn fixtures__test_destroy() {
     let tx = cx.tx().await;
     let first = RTopic::find(Id::new(1), &tx).await.unwrap();
     check("L813", &Some(first.clone()));
-    first.delete(&tx).await.unwrap();
+    first.destroy(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -186,7 +186,7 @@ async fn leaky(name: &str, line: &str) {
         .await
         .unwrap();
     check(line, &ruby);
-    ruby.unwrap().delete(&tx).await.unwrap();
+    ruby.unwrap().destroy(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -403,8 +403,8 @@ async fn fixtures__test_cache() {
         .unwrap();
     // `fixtures :categories, :authors, :author_addresses`: loaded once, cached.
     cache.load(&base, db).await.unwrap();
-    check_held("L1308", &["assert"], cache.is_loaded(&base));
-    check_held("L1309", &["assert"], cache.is_loaded(&base));
+    check_held("L1308", &["assert"], cache.loaded(&base));
+    check_held("L1309", &["assert"], cache.loaded(&base));
     // `create_fixtures("categories")` again sends nothing.
     let (loaded, none) = check_queries_count(db, Some(0), false, cache.load(&base, db)).await;
     check_held(
@@ -418,7 +418,7 @@ async fn fixtures__test_cache() {
         .unwrap();
     let count = cache.load(&posts, db).await.unwrap();
     check("L1303", &count.is_some());
-    check_held("L1317", &["assert"], cache.is_loaded(&posts));
+    check_held("L1317", &["assert"], cache.loaded(&posts));
     let post: Post = posts.get("welcome", db).await.unwrap();
     check("L1319", &post.title);
 }
@@ -467,7 +467,7 @@ async fn fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and
 
 // ---- FixtureWithSetModelClassTest -------------------------------------------------------------
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: SetClassComment, foreign_key = post_id)]
 pub struct SetClassPost {
     pub id: Id<SetClassPost>,
@@ -479,7 +479,7 @@ pub struct SetClassPost {
 }
 loco_orm_conformance::ser_model!(SetClassPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: SetClassPost, foreign_key = post_id)]
 pub struct SetClassComment {
     pub id: Id<SetClassComment>,

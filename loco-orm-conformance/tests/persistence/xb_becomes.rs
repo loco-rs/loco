@@ -12,7 +12,7 @@ pub enum WhichBecomes {
 }
 
 /// `Company`: `type` is NULL for a plain company.
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 pub struct BecomesCompany {
     pub id: Id<BecomesCompany>,
     #[column(name = "type")]
@@ -26,7 +26,7 @@ fn fifty() -> i64 {
 }
 
 /// `LargeClient < Client < Company`, with `attribute :extra_size, :integer`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichBecomes::LargeClient], within = [BecomesCompany]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichBecomes::LargeClient], within = [BecomesCompany]))]
 pub struct BecomesLargeClient {
     pub id: Id<BecomesLargeClient>,
     #[column(name = "type")]

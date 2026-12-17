@@ -11,7 +11,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[derive(serde::Serialize)]
-#[model(table = "sl_authors")]
+#[model(table_name = "sl_authors")]
 #[has_many(books: Book)]
 #[has_many(reviews: Review, through = books, source = reviews)]
 pub struct Author {
@@ -20,7 +20,7 @@ pub struct Author {
 }
 
 #[derive(serde::Serialize)]
-#[model(table = "sl_books")]
+#[model(table_name = "sl_books")]
 #[belongs_to(author: Author)]
 #[has_many(reviews: Review)]
 pub struct Book {
@@ -29,7 +29,7 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "sl_reviews")]
+#[model(table_name = "sl_reviews")]
 #[belongs_to(book: Book)]
 pub struct Review {
     pub id: Id<Review>,

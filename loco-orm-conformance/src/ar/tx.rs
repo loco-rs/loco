@@ -77,7 +77,7 @@ fn run(list: &[(Option<i64>, Act)], id: i64, log: &mut Vec<i64>) -> Result<()> {
 
 /// `TransactionCallbacksTest::TopicWithCallbacks` and the `Topic` of `transactions_test.rb`,
 /// with every column of `topics` (the oracle compares a record by all its attributes).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 #[has_many(replies: TxReply, foreign_key = parent_id)]
 pub struct TxTopic {
     pub id: Id<TxTopic>,
@@ -173,7 +173,7 @@ pub fn take_events() -> Vec<&'static str> {
 
 /// `TransactionCallbacksTest::ReplyWithCallbacks`: `validates_presence_of :content` and
 /// `after_commit :do_after_commit, on: :create`.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct TxReply {
     pub id: Id<TxReply>,
     #[column(max_len = 250)]
@@ -226,7 +226,7 @@ pub fn take_history() -> Vec<String> {
 
 /// `TransactionCallbacksTest::TopicWithTitleHistory`: `after_create_commit`,
 /// `after_update_commit` and `after_destroy_commit` each record the title.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct TopicWithTitleHistory {
     pub id: Id<TopicWithTitleHistory>,
     #[column(max_len = 250)]

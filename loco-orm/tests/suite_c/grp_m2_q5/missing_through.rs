@@ -14,7 +14,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ms_as")]
+#[model(table_name = "ms_as")]
 #[has_many(bs: Mb)]
 #[has_many(cs: Mc, through = bs, source = cs)]
 #[has_many(ds: Md, through = cs, source = ds)]
@@ -23,7 +23,7 @@ pub struct Ma {
     pub name: String,
 }
 
-#[model(table = "ms_bs")]
+#[model(table_name = "ms_bs")]
 #[belongs_to(ma: Ma)]
 #[has_many(cs: Mc)]
 #[has_many(ds: Md, through = cs, source = ds)]
@@ -32,7 +32,7 @@ pub struct Mb {
     pub ma_id: Id<Ma>,
 }
 
-#[model(table = "ms_cs")]
+#[model(table_name = "ms_cs")]
 #[belongs_to(mb: Mb)]
 #[has_many(ds: Md)]
 pub struct Mc {
@@ -40,7 +40,7 @@ pub struct Mc {
     pub mb_id: Id<Mb>,
 }
 
-#[model(table = "ms_ds")]
+#[model(table_name = "ms_ds")]
 #[belongs_to(mc: Mc)]
 pub struct Md {
     pub id: Id<Md>,

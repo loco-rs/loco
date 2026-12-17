@@ -28,7 +28,7 @@ fn take() -> Vec<String> {
 }
 
 /// `has_many :kids` is declared first: its autosave and its dependents come before the callbacks.
-#[model(table = "xe_co_parents", callbacks, params)]
+#[model(table_name = "xe_co_parents", callbacks, params)]
 #[has_many(kids: Kid, foreign_key = parent_id, dependent = delete, nested(allow_destroy))]
 pub struct First {
     pub id: Id<First>,
@@ -57,7 +57,7 @@ impl Callbacks for First {
 }
 
 /// The callbacks are registered before `has_many :kids`: the cascade and the autosave come after them.
-#[model(table = "xe_co_parents", callbacks, params)]
+#[model(table_name = "xe_co_parents", callbacks, params)]
 #[has_many(kids: Kid, foreign_key = parent_id, dependent = delete, nested(allow_destroy))]
 pub struct Last {
     pub id: Id<Last>,
@@ -85,7 +85,7 @@ impl Callbacks for Last {
     }
 }
 
-#[model(table = "xe_co_kids", callbacks, params)]
+#[model(table_name = "xe_co_kids", callbacks, params)]
 pub struct Kid {
     pub id: Id<Kid>,
     pub parent_id: i64,
@@ -168,7 +168,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // dependents first: the cascade, then before_destroy; the parent's commit callback is queued first.
-    first.delete(db).await?;
+    first.destroy(db).await?;
     assert_eq!(
         take(),
         [
@@ -181,7 +181,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // dependents last: before_destroy, then the cascade.
-    last.delete(db).await?;
+    last.destroy(db).await?;
     assert_eq!(
         take(),
         [

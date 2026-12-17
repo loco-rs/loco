@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
 
-#[model(table = "sj_authors")]
+#[model(table_name = "sj_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
@@ -22,7 +22,7 @@ pub struct Author {
 }
 
 /// `default_scope { joins(:author).where(authors: { active: true }) }`: the posts of active authors.
-#[model(table = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
+#[model(table_name = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
@@ -32,7 +32,7 @@ pub struct Post {
 }
 
 /// The same table with the scope also on a record's own writes (`all_queries: true`).
-#[model(table = "sj_posts", default_scope_all_queries = |q| q.joins(Entry::author).filter(Author::active.eq(true)))]
+#[model(table_name = "sj_posts", default_scope_all_queries = |q| q.joins(Entry::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 pub struct Entry {
     pub id: Id<Entry>,
@@ -45,7 +45,7 @@ fn with_live_author(q: Query<Memo>) -> Query<Memo, impl Sized> {
     q.joins(Memo::author).filter(Author::active.eq(true))
 }
 
-#[model(table = "sj_posts", default_scope = with_live_author)]
+#[model(table_name = "sj_posts", default_scope = with_live_author)]
 #[belongs_to(author: Author)]
 pub struct Memo {
     pub id: Id<Memo>,
@@ -53,7 +53,7 @@ pub struct Memo {
     pub title: String,
 }
 
-#[model(table = "sj_comments")]
+#[model(table_name = "sj_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -236,7 +236,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"IN (SELECT "sj_posts"."id" FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active" = "#
     )));
     assert!(matches!(
-        hidden.clone().delete(db).await,
+        hidden.clone().destroy(db).await,
         Err(Error::NotFound { .. })
     ));
     take(&seen);

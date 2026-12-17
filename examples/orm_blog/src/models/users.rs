@@ -34,12 +34,12 @@ pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
     pub pid: Uuid,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: String,
     pub password: String,
     #[column(generate = new_api_key)]
     pub api_key: String,
-    #[validate(length(min = 2))]
+    #[validate(length(minimum = 2))]
     pub name: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

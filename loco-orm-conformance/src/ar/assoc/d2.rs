@@ -41,7 +41,7 @@ pub fn count_of(rows: &[(i64, String)], id: i64, kind: &str) -> usize {
 
 /// `TransactionCallbacksTest::TopicWithCallbacks` with a per-record history
 /// (`@first.rollbacks`, `second.commits`).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct D2Topic {
     pub id: Id<D2Topic>,
     #[column(max_len = 250)]
@@ -77,7 +77,7 @@ pub fn take_names() -> Vec<String> {
 /// `CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions` with its
 /// `before_commit` (`transaction_callbacks_test.rb:605`). Commit callbacks run in reverse
 /// registration order, so a create is `create_and_update` then `create_and_destroy`.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct D2Multi {
     pub id: Id<D2Multi>,
     #[column(max_len = 250)]
@@ -107,7 +107,7 @@ impl Callbacks for D2Multi {
 
 /// `TopicWithCallbacksOnDestroy` (`transaction_callbacks_test.rb:750`) with the
 /// `after_rollback(on: :destroy)` that `test_rollback_on_multiple_deletions` reads.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct D2Destroy {
     pub id: Id<D2Destroy>,
     pub author_name: Option<String>,
@@ -122,7 +122,7 @@ impl Callbacks for D2Destroy {
 }
 
 /// `Pirate` with Rails' `created_on` / `updated_on` stamps (`pirates`).
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct StampedPirate {
     pub id: Id<StampedPirate>,
     pub catchphrase: Option<String>,
@@ -136,7 +136,7 @@ pub struct StampedPirate {
 crate::ser_model!(StampedPirate);
 
 /// `Person` with `followers_count` (`people`), for the partial-insert row.
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct CountedPerson {
     pub id: Id<CountedPerson>,
     pub first_name: String,
@@ -155,7 +155,7 @@ impl Callbacks for CountedPerson {}
 
 /// `topics` whose `before_validation` writes `author_name` (`update_attribute :author_name,
 /// "David"`) and whose `after_create` / `after_update` count what they saw.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct D2Named {
     pub id: Id<D2Named>,
     #[column(max_len = 250)]
@@ -182,9 +182,9 @@ impl Callbacks for D2Named {
 }
 
 /// `Minivan` with `attr_readonly :color` (`minivan.rb`).
-#[model(table = "minivans")]
+#[model(table_name = "minivans")]
 pub struct ReadonlyMinivan {
-    #[key]
+    #[primary_key]
     pub minivan_id: String,
     pub name: Option<String>,
     pub speedometer_id: Option<String>,

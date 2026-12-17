@@ -4,9 +4,9 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "keyboards")]
+#[model(table_name = "keyboards")]
 pub struct Keyboard {
-    #[key]
+    #[primary_key]
     pub key_number: i64,
     pub name: Option<String>,
 }

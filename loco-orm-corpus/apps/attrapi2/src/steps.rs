@@ -84,7 +84,7 @@ async fn y02(db: &Db) -> Value {
     let d = doc(db, 1).await;
     let c = d.change().title("changed").clear_change(Doc::title);
     let title = c.attribute(Doc::title);
-    let changed = c.is_changed();
+    let changed = c.has_changes_to_save();
     c.update(db).await.unwrap();
     let (writes, cols) = written();
     json!({"title": title, "changed": changed, "writes": writes, "columns": cols,
@@ -147,7 +147,7 @@ async fn y04(db: &Db) -> Value {
     let mid = (names(&one.changed()), one.attribute(Doc::title));
     let all = c.restore_all();
     json!({"before": [before.0, before.1, before.2], "mid": [mid.0, mid.1],
-           "after": [names(&all.changed()), all.attribute(Doc::title), all.is_changed()]})
+           "after": [names(&all.changed()), all.attribute(Doc::title), all.has_changes_to_save()]})
 }
 
 /// Y05 changes after a save are empty; a second save sends no statement.
@@ -157,7 +157,7 @@ async fn y05(db: &Db) -> Value {
     let saved = d.change().qty(9).update_saved(db).await.unwrap();
     let after = (
         saved.saved_changes().len(),
-        (*saved).clone().change().is_changed(),
+        (*saved).clone().change().has_changes_to_save(),
     );
     written();
     (*saved).clone().change().update(db).await.unwrap();

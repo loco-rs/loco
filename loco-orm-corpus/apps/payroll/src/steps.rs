@@ -633,7 +633,7 @@ async fn p14(db: &Db) -> Value {
 }
 
 /// The best paid employee of a period per department: a CTE of department peaks joined back.
-#[model(table = "dept_peak", key = none)]
+#[model(table_name = "dept_peak", primary_key = none)]
 pub struct DeptPeak {
     pub dept: String,
     pub peak: Option<Decimal>,

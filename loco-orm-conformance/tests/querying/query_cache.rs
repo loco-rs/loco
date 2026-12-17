@@ -503,7 +503,7 @@ async fn query_cache__test_destroy() {
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
         let task = Task::query().find(1, &cache).await?;
-        task.delete(&cache).await
+        task.destroy(&cache).await
     })
     .await;
     check("L1030", &n);
@@ -758,7 +758,7 @@ impl Codec for YamlText {
 }
 
 /// `QuerySerializedParamTest::YAMLObj` (`yaml_objs`: `payload text`).
-#[model(table = "yaml_objs")]
+#[model(table_name = "yaml_objs")]
 pub struct YamlObj {
     pub id: Id<YamlObj>,
     pub payload: Option<Coded<YamlText>>,
@@ -1028,7 +1028,7 @@ async fn query_cache__test_exceptional_middleware_clears_and_disables_cache_on_e
 
 // ---- bind values the cache keys on (QueryCacheMutableParamTest, D2929) ----------------------------
 
-#[model(table = "json_objs")]
+#[model(table_name = "json_objs")]
 pub struct JsonObj {
     pub id: Id<JsonObj>,
     pub payload: Option<Json<serde_json::Value>>,
@@ -1261,7 +1261,7 @@ async fn query_cache__test_threads_use_the_same_connection() {
 }
 
 /// `QuerySerializedParamTest::YAMLObj` with `serialize :payload` over any YAML document.
-#[model(table = "yaml_objs")]
+#[model(table_name = "yaml_objs")]
 pub struct YamlDocObj {
     pub id: Id<YamlDocObj>,
     pub payload: Option<Coded<Yaml<serde_json::Value>>>,

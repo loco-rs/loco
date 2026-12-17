@@ -2,13 +2,13 @@
 use loco_orm::prelude::*;
 use loco_orm::validate::Validator;
 
-#[model(table = "va_notes", validate = check)]
+#[model(table_name = "va_notes", validate = check)]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,
 }
 
-#[model(table = "va_tags")]
+#[model(table_name = "va_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,

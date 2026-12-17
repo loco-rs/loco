@@ -41,10 +41,10 @@ pub fn take_history() -> Vec<String> {
     std::mem::take(&mut *HISTORY.lock().expect("history"))
 }
 
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct Post {
     pub id: Id<Post>,
-    #[validate(presence, length(min = 3, max = 40))]
+    #[validate(presence, length(minimum = 3, maximum = 40))]
     pub title: String,
     #[column(default)]
     pub published: bool,

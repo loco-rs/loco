@@ -14,7 +14,7 @@ use loco_orm::sql::avg_interval;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "interval_data_types")]
+#[model(table_name = "interval_data_types")]
 pub struct IntervalDataType {
     pub id: Id<IntervalDataType>,
     pub maximum_term: Option<PgInterval>,

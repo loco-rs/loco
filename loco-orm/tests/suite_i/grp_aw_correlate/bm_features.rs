@@ -15,7 +15,7 @@ use loco_orm::raw;
 use loco_orm::{parameterize, truncate_words, Dialect, Model};
 
 /// `Note`: the plain model. Key name `bm_notes` (struct name pluralised), usec, no versioning.
-#[model(table = "bm_notes")]
+#[model(table_name = "bm_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
@@ -25,7 +25,7 @@ pub struct Note {
 
 /// Rails `self.cache_versioning = true` and `cache_timestamp_format = :number`.
 #[model(
-    table = "bm_notes",
+    table_name = "bm_notes",
     cache_versioning,
     collection_cache_versioning,
     cache_timestamp_format = number,
@@ -39,7 +39,7 @@ pub struct VersionedNote {
 }
 
 /// Two update columns (`updated_at`, `updated_on`): a record's timestamp is the larger one.
-#[model(table = "bm_pairs")]
+#[model(table_name = "bm_pairs")]
 pub struct Pair {
     pub id: Id<Pair>,
     #[timestamp(updated)]
@@ -48,32 +48,32 @@ pub struct Pair {
     pub updated_on: Option<NaiveDateTime>,
 }
 
-#[model(table = "bm_firms", to_param = name)]
+#[model(table_name = "bm_firms", to_param = name)]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: Option<String>,
 }
 
-#[model(table = "bm_plain_firms")]
+#[model(table_name = "bm_plain_firms")]
 pub struct Client {
     pub id: Id<Client>,
 }
 
-#[model(table = "bm_orders", key = (shop_id, id))]
+#[model(table_name = "bm_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i64,
     #[column(default)]
     pub id: i64,
 }
 
-#[model(table = "bm_orders", key = (shop_id, id), param_delimiter = ",")]
+#[model(table_name = "bm_orders", primary_key = (shop_id, id), param_delimiter = ",")]
 pub struct CommaOrder {
     pub shop_id: i64,
     #[column(default)]
     pub id: i64,
 }
 
-#[model(table = "bm_users")]
+#[model(table_name = "bm_users")]
 pub struct User {
     pub id: Id<User>,
     #[column(secure_token)]

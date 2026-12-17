@@ -20,7 +20,7 @@ use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
 use sqlx::{Connection, Executor, Row};
 
-#[model(table = "k17_users")]
+#[model(table_name = "k17_users")]
 #[has_many(posts: Post)]
 pub struct User {
     pub id: Id<User>,
@@ -28,7 +28,7 @@ pub struct User {
     pub email: String,
 }
 
-#[model(table = "k17_posts")]
+#[model(table_name = "k17_posts")]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment)]
 pub struct Post {
@@ -40,7 +40,7 @@ pub struct Post {
     pub votes: i32,
 }
 
-#[model(table = "k17_comments")]
+#[model(table_name = "k17_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,

@@ -120,7 +120,8 @@ async fn tables_indexes_and_keys_across_schemas() {
     .await
     .unwrap();
     up(&db, |s| {
-        s.add_foreign_key("ah_x2.kids", "parent_id", "ah_x1.parents", "id");
+        s.add_foreign_key("ah_x2.kids", "ah_x1.parents")
+            .column("parent_id");
         s.add_index("ah_x1.parents", "name").name("ah_Upper_idx");
     })
     .await
@@ -165,7 +166,7 @@ async fn tables_indexes_and_keys_across_schemas() {
 mod qualified {
     use loco_orm::prelude::*;
 
-    #[model(table = "ah_q1.things")]
+    #[model(table_name = "ah_q1.things")]
     pub struct Thing {
         pub id: Id<Thing>,
         pub name: String,
@@ -191,7 +192,7 @@ async fn qualified_model_basics() {
     assert_eq!(Thing::find(a.id, &db).await.unwrap().name, "thing1");
     let a = a.change().name("renamed").update(&db).await.unwrap();
     assert_eq!(a.reload(&db).await.unwrap().name, "renamed");
-    a.delete(&db).await.unwrap();
+    a.destroy(&db).await.unwrap();
     assert_eq!(Thing::count(&db).await.unwrap(), 1);
     let sql = Thing::query().to_sql(loco_orm::Dialect::Postgres).unwrap();
     assert!(sql.contains(r#"FROM "ah_q1"."things""#), "{sql}");

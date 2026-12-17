@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Batch, BatchOrder, Dialect};
 
-#[model(table = "l1_posts")]
+#[model(table_name = "l1_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -85,7 +85,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         batches.iter().map(Batch::len).collect::<Vec<_>>(),
         [2, 2, 1]
     );
-    assert!(batches.iter().all(|b| !b.is_loaded()));
+    assert!(batches.iter().all(|b| !b.loaded()));
     let constrained = Post::filter(Post::author_id.eq(1))
         .in_batches(2)
         .all(db)
@@ -141,7 +141,7 @@ async fn guide_load_async(db: &Db) -> Result<()> {
     let mut posts = Post::filter(Post::author_id.eq(1))
         .order(Post::id)
         .load_async(db);
-    assert!(posts.is_scheduled() && posts.is_loaded() && posts.is_async());
+    assert!(posts.is_scheduled() && posts.loaded() && posts.is_async());
     // Two queries in flight together, read together.
     let mut count = Post::query().count_async(db).unwrap();
     let (rows, count) = tokio::join!(posts.get(), count.get());
@@ -160,7 +160,7 @@ async fn guide_load_async(db: &Db) -> Result<()> {
     .await?;
     let mut reset = Post::query().load_async(db);
     reset.reset();
-    assert!(!reset.is_scheduled() && !reset.is_loaded());
+    assert!(!reset.is_scheduled() && !reset.loaded());
     Ok(())
 }
 

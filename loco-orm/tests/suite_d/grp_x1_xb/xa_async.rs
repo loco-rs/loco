@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Dialect, Error};
 
-#[model(table = "xa_async_posts")]
+#[model(table_name = "xa_async_posts")]
 pub struct Item {
     pub id: Id<Item>,
     pub views: i64,
@@ -196,7 +196,7 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
     let _ = std::fs::remove_file(&path);
 }
 
-#[model(table = "xa_async_loose", key = none)]
+#[model(table_name = "xa_async_loose", primary_key = none)]
 pub struct Loose {
     pub name: String,
 }

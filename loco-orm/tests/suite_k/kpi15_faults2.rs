@@ -5,8 +5,7 @@
 //! afterwards the pool serves a fresh query and no session is idle in a transaction.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../faultproxy/mod.rs"]
-mod faultproxy;
+use crate::faultproxy;
 
 use std::time::{Duration, Instant};
 
@@ -318,7 +317,7 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
 // 3. a cancelled future during insert_many
 // ---------------------------------------------------------------------------------------
 
-#[model(table = "kf2_bulk")]
+#[model(table_name = "kf2_bulk")]
 pub struct Bulk {
     pub id: Id<Bulk, i64>,
     pub code: String,

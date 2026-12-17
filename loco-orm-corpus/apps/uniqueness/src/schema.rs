@@ -12,7 +12,7 @@ impl Change for CreateUniqueness {
         s.create_table("people", |t| {
             t.id();
             t.string("email").limit(64);
-            t.big_integer("org");
+            t.bigint("org");
             t.string("handle").limit(32);
             t.string("nick").limit(32);
             t.string("code").limit(32).null();
@@ -33,10 +33,10 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ByEmail {
     pub id: Id<ByEmail>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: String,
     pub org: i64,
     pub handle: String,
@@ -47,12 +47,12 @@ pub struct ByEmail {
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ByHandle {
     pub id: Id<ByHandle>,
     pub email: String,
     pub org: i64,
-    #[validate(unique(scope = org))]
+    #[validate(uniqueness(scope = org))]
     pub handle: String,
     pub nick: String,
     pub code: Option<String>,
@@ -61,13 +61,13 @@ pub struct ByHandle {
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ByNick {
     pub id: Id<ByNick>,
     pub email: String,
     pub org: i64,
     pub handle: String,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub nick: String,
     pub code: Option<String>,
     #[column(default)]
@@ -75,24 +75,24 @@ pub struct ByNick {
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ByCode {
     pub id: Id<ByCode>,
     pub email: String,
     pub org: i64,
     pub handle: String,
     pub nick: String,
-    #[validate(unique(allow_null))]
+    #[validate(uniqueness(allow_null))]
     pub code: Option<String>,
     #[column(default)]
     pub active: bool,
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct OnCreate {
     pub id: Id<OnCreate>,
-    #[validate(unique, on = create)]
+    #[validate(uniqueness, on = create)]
     pub email: String,
     pub org: i64,
     pub handle: String,
@@ -103,12 +103,12 @@ pub struct OnCreate {
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ByActive {
     pub id: Id<ByActive>,
     pub email: String,
     pub org: i64,
-    #[validate(unique(conditions = active_rows))]
+    #[validate(uniqueness(conditions = active_rows))]
     pub handle: String,
     pub nick: String,
     pub code: Option<String>,
@@ -117,7 +117,7 @@ pub struct ByActive {
     pub race_key: Option<String>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Raced {
     pub id: Id<Raced>,
     pub email: String,

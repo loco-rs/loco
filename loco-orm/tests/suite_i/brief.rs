@@ -236,7 +236,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let b1 = Post::find_by(Post::title.eq("B1"), db)
         .await?
         .ok_or(Error::not_found("Post"))?;
-    b1.delete(db).await?;
+    b1.destroy(db).await?;
     let delete = Post::count(db).await?;
 
     Ok(json!({

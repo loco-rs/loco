@@ -46,7 +46,7 @@ async fn primary_keys__test_to_key_with_primary_key_after_destroy() {
     let tx = cx.tx().await;
     let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     // `topic.destroy` consumes the record in Rails too, short of its key.
-    topic.clone().delete(&tx).await.unwrap();
+    topic.clone().destroy(&tx).await.unwrap();
     check("L67", &vec![topic.key()]);
 }
 
@@ -235,7 +235,7 @@ async fn primary_keys__test_instance_destroy_should_quote_pkey() {
     // `MixedCaseMonkey.find(1).destroy`: the find and the delete are one window.
     let (destroyed, sql) = capture(async {
         let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await?;
-        monkey.clone().delete(&tx).await?;
+        monkey.clone().destroy(&tx).await?;
         Ok::<_, Error>(monkey)
     })
     .await;
@@ -272,7 +272,7 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
 async fn assert_auto_incremented(m: &Mig) {
     let record1 = AutoIncrement::new().create(m.db()).await.unwrap();
     check("L323", &record1.id);
-    record1.clone().delete(m.db()).await.unwrap();
+    record1.clone().destroy(m.db()).await.unwrap();
     let record2 = AutoIncrement::new().create(m.db()).await.unwrap();
     check("L328", &record2.id);
     // `assert_operator record2.id, :>, record1.id`: the recorded value is `record2.id`.

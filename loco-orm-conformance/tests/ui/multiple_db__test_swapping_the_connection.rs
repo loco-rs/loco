@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::model::Model;
 
-#[model(table = "courses", database = "arunit2")]
+#[model(table_name = "courses", database = "arunit2")]
 pub struct Course {
     pub id: Id<Course>,
     pub name: String,

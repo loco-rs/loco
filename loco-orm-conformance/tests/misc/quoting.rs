@@ -341,18 +341,18 @@ async fn reserved() -> Mig {
             t.id();
         });
         s.create_table("distinct_select", |t| {
-            t.big_integer("distinct_id").null().index();
-            t.big_integer("select_id").null().index();
+            t.bigint("distinct_id").null().index();
+            t.bigint("select_id").null().index();
         });
         s.create_table("group", |t| {
             t.id();
             t.string("order").null();
-            t.big_integer("select_id").null().index();
+            t.bigint("select_id").null().index();
         });
         s.create_table("values", |t| {
-            t.big_integer("as");
+            t.bigint("as");
             t.primary_key(["as"]);
-            t.big_integer("group_id").null().index();
+            t.bigint("group_id").null().index();
         });
     })
     .await
@@ -414,7 +414,7 @@ async fn reserved_word__test_change_columns() {
     // succeed on the reserved names `group` / `order` / `values`.
     let default = m
         .apply(|s| {
-            s.change_default(
+            s.change_column_default(
                 "group",
                 "order",
                 loco_orm::migrate::DefaultValue::none(),
@@ -863,7 +863,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_delet
         .unwrap();
     check("L158", &(products == 0));
     let shown = collection.clone();
-    let destroyed = collection.delete(&tx).await.map(|()| shown);
+    let destroyed = collection.destroy(&tx).await.map(|()| shown);
     check("L159", &destroyed);
 }
 
@@ -885,7 +885,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
         .unwrap();
     check("L169", &(variants == 0));
     let shown = product.clone();
-    let destroyed = product.delete(&tx).await.map(|()| shown);
+    let destroyed = product.destroy(&tx).await.map(|()| shown);
     check("L170", &destroyed);
 }
 

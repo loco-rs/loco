@@ -19,7 +19,7 @@ impl Change for CreateMuseum {
         });
         s.create_table("artworks", |t| {
             t.id();
-            t.big_integer("gallery_id");
+            t.bigint("gallery_id");
             t.string("title").limit(60);
             t.string("kind").limit(12);
             t.enum_text("status", ["draft", "on_view", "loaned", "retired"]);
@@ -29,14 +29,14 @@ impl Change for CreateMuseum {
             t.timestamp("created_at");
             t.timestamp("updated_at");
             t.index(&["gallery_id"][..]);
-            t.foreign_key("gallery_id", "galleries", "id");
+            t.foreign_key("galleries").column("gallery_id");
         });
         s.create_table("loans", |t| {
             t.id();
-            t.big_integer("artwork_id");
+            t.bigint("artwork_id");
             t.string("borrower").limit(30);
             t.integer("days");
-            t.foreign_key("artwork_id", "artworks", "id");
+            t.foreign_key("artworks").column("artwork_id");
         });
         s.create_table("notes", |t| {
             t.id();
@@ -86,7 +86,7 @@ pub enum Kind {
     Sculpture,
 }
 
-#[model(table = "artworks", sti(column = kind))]
+#[model(table_name = "artworks", sti(column = kind))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 #[has_many(loans: Loan, dependent = delete)]
 #[has_many(notes: Note, as = noteable, dependent = delete)]
@@ -104,7 +104,7 @@ pub struct Artwork {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+#[model(table_name = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 pub struct Painting {
     pub id: Id<Painting>,
@@ -120,7 +120,7 @@ pub struct Painting {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
+#[model(table_name = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 pub struct Sculpture {
     pub id: Id<Sculpture>,
@@ -157,7 +157,7 @@ pub struct Loan {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Gallery, Artwork)]
+    #[polymorphic(Gallery, Artwork)]
     pub noteable: Noteable,
     pub body: String,
     pub created_at: Timestamp,

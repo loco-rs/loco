@@ -7,14 +7,14 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "pl_authors")]
+#[model(table_name = "pl_authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "pl_posts")]
+#[model(table_name = "pl_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 #[has_many(pins: Pin, as = target, dependent = nullify)]
@@ -24,7 +24,7 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "pl_books")]
+#[model(table_name = "pl_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,
@@ -34,15 +34,15 @@ pub struct Book {
 
 /// A pin points at a post, a book, or nothing: `belongs_to :target, polymorphic: true,
 /// optional: true`.
-#[model(table = "pl_pins")]
+#[model(table_name = "pl_pins")]
 pub struct Pin {
     pub id: Id<Pin>,
-    #[morph_to(Post, Book)]
+    #[polymorphic(Post, Book)]
     pub target: Option<Subject>,
     pub note: String,
 }
 
-#[model(table = "pl_comments")]
+#[model(table_name = "pl_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -253,7 +253,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(books[0].author().name, "Ann (held)");
     assert_eq!(posts[0].author().name, "Bob");
 
-    // --- an optional `#[morph_to]` -------------------------------------------------------
+    // --- an optional `#[polymorphic]` -------------------------------------------------------
     // Created with no reference: both columns are NULL and the field reads `None`.
     let loose = Pin::new().note("loose").create(db).await?;
     assert_eq!(loose.target, None);
@@ -357,7 +357,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
     Pin::new().note("again").target(p_cy.id).create(db).await?;
-    p_cy.delete(db).await?;
+    p_cy.destroy(db).await?;
     let again = Pin::filter(Pin::note.eq("again")).first(db).await?.unwrap();
     assert_eq!(again.target, None);
     guide_preloader_page(db).await?;

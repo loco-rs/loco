@@ -11,7 +11,7 @@ use loco_orm::sql::*;
 use loco_orm::Dialect;
 use std::sync::{Arc, Mutex};
 
-#[model(table = "q4_lines")]
+#[model(table_name = "q4_lines")]
 pub struct Line {
     pub id: Id<Line>,
     pub qty: i32,

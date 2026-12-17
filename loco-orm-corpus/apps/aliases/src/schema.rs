@@ -25,7 +25,7 @@ pub async fn migrate(db: &Db) {
 #[model(alias_attribute(heading = "title", blurb = "summary", reads = "hits"))]
 pub struct Article {
     pub id: Id<Article>,
-    #[validate(length(min = 1, max = 10))]
+    #[validate(length(minimum = 1, maximum = 10))]
     pub title: String,
     pub summary: Option<String>,
     #[column(default)]

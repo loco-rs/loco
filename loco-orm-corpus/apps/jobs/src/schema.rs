@@ -15,7 +15,7 @@ impl Change for CreateJobs {
             t.integer("max_concurrency").null();
             t.timestamps();
             t.unique("name").name("ux_queues_name");
-            t.check(
+            t.check_constraint(
                 "chk_queues_max_concurrency",
                 "max_concurrency IS NULL OR max_concurrency > 0",
             );
@@ -32,7 +32,7 @@ impl Change for CreateJobs {
         });
         s.create_table("jobs", |t| {
             t.id();
-            t.big_integer("queue_id");
+            t.bigint("queue_id");
             t.string("job_class").limit(128);
             t.jsonb("args");
             t.jsonb("result").null();
@@ -47,8 +47,8 @@ impl Change for CreateJobs {
             t.text("last_error").null();
             t.string("idempotency_key").limit(128).null();
             t.string("concurrency_key").limit(128).null();
-            t.big_integer("batch_id").null();
-            t.big_integer("parent_job_id").null();
+            t.bigint("batch_id").null();
+            t.bigint("parent_job_id").null();
             t.string("legacy_queue_name").limit(64).null();
             t.integer("lock_version").default(0);
             t.timestamps();
@@ -62,22 +62,22 @@ impl Change for CreateJobs {
             t.index(&["concurrency_key", "status"][..])
                 .name("ix_jobs_concurrency");
             t.index("locked_by").name("ix_jobs_locked_by");
-            t.foreign_key("queue_id", "queues", "id")
+            t.foreign_key("queues").column("queue_id")
                 .on_delete(OnDelete::Restrict);
-            t.foreign_key("batch_id", "batches", "id")
+            t.foreign_key("batches").column("batch_id")
                 .on_delete(OnDelete::SetNull);
-            t.foreign_key("parent_job_id", "jobs", "id")
+            t.foreign_key("jobs").column("parent_job_id")
                 .on_delete(OnDelete::SetNull);
-            t.check(
+            t.check_constraint(
                 "chk_jobs_status",
                 "status IN ('blocked','scheduled','ready','claimed','succeeded','failed','discarded','cancelled')",
             );
-            t.check("chk_jobs_attempts", "attempts >= 0");
-            t.check("chk_jobs_max_attempts", "max_attempts >= 1");
+            t.check_constraint("chk_jobs_attempts", "attempts >= 0");
+            t.check_constraint("chk_jobs_max_attempts", "max_attempts >= 1");
         });
         s.create_table("job_executions", |t| {
             t.id();
-            t.big_integer("job_id");
+            t.bigint("job_id");
             t.integer("attempt");
             t.string("worker_name").limit(128);
             t.datetime("started_at");
@@ -89,9 +89,10 @@ impl Change for CreateJobs {
             t.unique(&["job_id", "attempt"][..]).name("ux_exec_attempt");
             t.index(&["worker_name", "outcome"][..])
                 .name("ix_exec_worker");
-            t.foreign_key("job_id", "jobs", "id")
+            t.foreign_key("jobs")
+                .column("job_id")
                 .on_delete(OnDelete::Cascade);
-            t.check(
+            t.check_constraint(
                 "chk_exec_outcome",
                 "outcome IN ('running','ok','error','timeout')",
             );
@@ -112,25 +113,28 @@ impl Change for CreateJobs {
             t.string("job_class").limit(128);
             t.string("schedule").limit(64);
             t.jsonb("args");
-            t.big_integer("queue_id");
+            t.bigint("queue_id");
             t.boolean("enabled").default(true);
             t.datetime("last_enqueued_at").null();
             t.timestamps();
             t.unique("key");
-            t.foreign_key("queue_id", "queues", "id")
+            t.foreign_key("queues")
+                .column("queue_id")
                 .on_delete(OnDelete::Restrict);
         });
         s.create_table("recurring_executions", |t| {
             t.id();
-            t.big_integer("recurring_task_id");
+            t.bigint("recurring_task_id");
             t.datetime("scheduled_at");
-            t.big_integer("job_id").null();
+            t.bigint("job_id").null();
             t.timestamp("created_at");
             t.unique(&["recurring_task_id", "scheduled_at"][..])
                 .name("ux_rec_tick");
-            t.foreign_key("recurring_task_id", "recurring_tasks", "id")
+            t.foreign_key("recurring_tasks")
+                .column("recurring_task_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("job_id", "jobs", "id")
+            t.foreign_key("jobs")
+                .column("job_id")
                 .on_delete(OnDelete::SetNull);
         });
     }

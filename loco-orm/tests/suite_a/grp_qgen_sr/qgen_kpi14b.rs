@@ -20,7 +20,7 @@ use loco_orm::raw;
 use loco_orm::sql::{count_distinct, exists};
 use loco_orm::Dialect;
 
-#[model(table = "qgb_parents")]
+#[model(table_name = "qgb_parents")]
 #[has_many(kids: Kid)]
 pub struct Parent {
     pub id: Id<Parent>,
@@ -28,7 +28,7 @@ pub struct Parent {
     pub s: Option<String>,
 }
 
-#[model(table = "qgb_kids")]
+#[model(table_name = "qgb_kids")]
 #[belongs_to(parent: Parent)]
 pub struct Kid {
     pub id: Id<Kid>,

@@ -2,25 +2,25 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: String,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub credit_limit: Option<i32>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
     #[column(secure_token(length = 12))]

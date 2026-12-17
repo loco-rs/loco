@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
 
-#[model(table = "q3_lines")]
+#[model(table_name = "q3_lines")]
 pub struct Line {
     pub id: Id<Line>,
     pub qty: i32,

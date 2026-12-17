@@ -14,7 +14,7 @@ impl Change for CreateQuerymethods {
         });
         s.create_table("books", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(20);
             t.string("format").limit(20).null();
             t.integer("rating").null();
@@ -41,7 +41,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(implicit_order = [position])]
+#[model(implicit_order_column = [position])]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,

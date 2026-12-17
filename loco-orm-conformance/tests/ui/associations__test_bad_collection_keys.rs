@@ -2,13 +2,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(wheels: Wheel, name = "wheels")]
 pub struct Car {
     pub id: Id<Car>,
 }
 
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
     pub car_id: Option<Id<Car>>,

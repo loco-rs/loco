@@ -9,14 +9,14 @@ use loco_orm::raw;
 use loco_orm::types::Nullable;
 use loco_orm::Dialect;
 
-#[model(table = "py_cs_authors")]
+#[model(table_name = "py_cs_authors")]
 pub struct Writer {
     pub id: Id<Writer>,
     pub name: String,
     pub latest_year: i32,
 }
 
-#[model(table = "py_cs_books")]
+#[model(table_name = "py_cs_books")]
 pub struct Volume {
     pub id: Id<Volume>,
     pub writer_id: Id<Writer>,

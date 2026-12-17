@@ -100,7 +100,7 @@ async fn dy01(db: &Db) -> Value {
         .name(Some("rooster".to_owned()))
         .legs(2)
         .color("red");
-    json!({"changed": names(&c.changed()), "is_changed": c.is_changed(),
+    json!({"changed": names(&c.changed()), "has_changes_to_save": c.has_changes_to_save(),
            "will_name": c.will_save_change_to(Gadget::name), "will_legs": c.will_save_change_to(Gadget::legs),
            "name_was": c.attribute_was(Gadget::name),
            "name_change": c.attribute_change(Gadget::name).map(|(a, b)| json!([a, b])),
@@ -116,7 +116,7 @@ async fn dy02(db: &Db) -> Value {
         .name(Some("x".to_owned()))
         .name(g.name.clone());
     let d = g.clone().change().legs(3).color("blue").legs(g.legs);
-    json!({"name_back": c.is_changed(), "name_changed": names(&c.changed()), "legs_back": names(&d.changed())})
+    json!({"name_back": c.has_changes_to_save(), "name_changed": names(&c.changed()), "legs_back": names(&d.changed())})
 }
 
 /// DY03: the UPDATE column list of a partial update.
@@ -173,16 +173,16 @@ async fn dy05(db: &Db) -> Value {
     let c = g.clone().change().color("pink").legs(8).price(dec("9.00"));
     let one = c.clone().restore(Gadget::color);
     let all = c.clone().restore_all();
-    json!({"before": names(&c.changed()), "restore_color": names(&one.changed()), "restore_all": all.is_changed()})
+    json!({"before": names(&c.changed()), "restore_color": names(&one.changed()), "restore_all": all.has_changes_to_save()})
 }
 
 /// DY06: reload.
 async fn dy06(db: &Db) -> Value {
     let g = gadget(db, 2).await;
     let c = g.clone().change().color("pink");
-    let was = c.is_changed();
+    let was = c.has_changes_to_save();
     let fresh = gadget(db, 2).await;
-    json!({"dirty": was, "after_reload": fresh.change().is_changed(), "color": gadget(db, 2).await.color})
+    json!({"dirty": was, "after_reload": fresh.change().has_changes_to_save(), "color": gadget(db, 2).await.color})
 }
 
 /// DY07: decimal.
@@ -191,7 +191,7 @@ async fn dy07(db: &Db) -> Value {
     let same = g.clone().change().price(g.price);
     let spelled = g.clone().change().price(dec("2.500"));
     let other = g.clone().change().price(dec("2.51"));
-    json!({"same": same.is_changed(), "same_value_other_scale": spelled.is_changed(), "other": other.is_changed(), "price": format!("{:.2}", g.price)})
+    json!({"same": same.has_changes_to_save(), "same_value_other_scale": spelled.has_changes_to_save(), "other": other.has_changes_to_save(), "price": format!("{:.2}", g.price)})
 }
 
 /// DY08: JSON in place.
@@ -201,7 +201,7 @@ async fn dy08(db: &Db) -> Value {
     tags.0.as_array_mut().unwrap().push(json!(3));
     let c = g.clone().change().tags(Some(tags));
     let same = g.clone().change().tags(g.tags.clone());
-    json!({"in_place": c.is_changed(), "will_tags": c.will_save_change_to(Gadget::tags), "same": same.is_changed()})
+    json!({"in_place": c.has_changes_to_save(), "will_tags": c.will_save_change_to(Gadget::tags), "same": same.has_changes_to_save()})
 }
 
 /// DY09: touch.
@@ -286,8 +286,8 @@ async fn dy14(db: &Db) -> Value {
     let other_date = g.clone().change().born(Some("2020-05-02".parse().unwrap()));
     let same_bool = g.clone().change().active(g.active);
     let flip = g.clone().change().active(!g.active);
-    json!({"same_date": same_date.is_changed(), "other_date": other_date.is_changed(),
-           "same_bool": same_bool.is_changed(), "flipped": flip.is_changed()})
+    json!({"same_date": same_date.has_changes_to_save(), "other_date": other_date.has_changes_to_save(),
+           "same_bool": same_bool.has_changes_to_save(), "flipped": flip.has_changes_to_save()})
 }
 
 /// DY15: the table.

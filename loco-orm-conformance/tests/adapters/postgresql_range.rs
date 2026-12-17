@@ -34,7 +34,7 @@ impl CustomRangeType for StringRange {
     type Subtype = String;
 }
 
-#[model(table = "postgresql_ranges")]
+#[model(table_name = "postgresql_ranges")]
 pub struct PostgresqlRange {
     pub id: Id<PostgresqlRange>,
     pub date_range: Option<PgRange<NaiveDate>>,

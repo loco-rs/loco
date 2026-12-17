@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Car`: `has_one :bulb`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_one(bulb: UpBulb, foreign_key = car_id)]
 pub struct UpCar {
     pub id: Id<UpCar>,
@@ -23,7 +23,7 @@ pub struct UpCar {
 crate::ser_model!(UpCar);
 
 /// `Bulb`: `belongs_to :car`. The table's key column is `ID`.
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 #[belongs_to(car: UpCar, foreign_key = car_id)]
 pub struct UpBulb {
     #[column(name = "ID")]

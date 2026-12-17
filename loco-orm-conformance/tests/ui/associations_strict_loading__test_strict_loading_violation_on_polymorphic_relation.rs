@@ -3,22 +3,22 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct Pirate {
     pub id: Id<Pirate>,
 }
 
-#[model(table = "chests")]
+#[model(table_name = "chests")]
 pub struct Chest {
     pub id: Id<Chest>,
 }
 
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[belongs_to(chest: Chest)]
 pub struct Treasure {
     pub id: Id<Treasure>,
     pub chest_id: Id<Chest>,
-    #[morph_to(Pirate)]
+    #[polymorphic(Pirate)]
     pub looter: Looter,
 }
 

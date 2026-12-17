@@ -19,14 +19,14 @@ impl Change for CreateThroughx {
         });
         s.create_table("appointments", |t| {
             t.id();
-            t.big_integer("doctor_id");
-            t.big_integer("patient_id");
+            t.bigint("doctor_id");
+            t.bigint("patient_id");
             t.string("status").limit(12).default("pending");
             t.integer("fee").default(0);
             t.index(&["doctor_id"][..]);
             t.index(&["patient_id"][..]);
-            t.foreign_key("doctor_id", "doctors", "id");
-            t.foreign_key("patient_id", "patients", "id");
+            t.foreign_key("doctors").column("doctor_id");
+            t.foreign_key("patients").column("patient_id");
         });
         s.create_table("countries", |t| {
             t.id();
@@ -34,22 +34,22 @@ impl Change for CreateThroughx {
         });
         s.create_table("cities", |t| {
             t.id();
-            t.big_integer("country_id");
+            t.bigint("country_id");
             t.string("name").limit(20);
-            t.foreign_key("country_id", "countries", "id");
+            t.foreign_key("countries").column("country_id");
         });
         s.create_table("people", |t| {
             t.id();
-            t.big_integer("city_id");
+            t.bigint("city_id");
             t.string("name").limit(20);
-            t.foreign_key("city_id", "cities", "id");
+            t.foreign_key("cities").column("city_id");
         });
         s.create_table("pets", |t| {
             t.id();
-            t.big_integer("person_id");
+            t.bigint("person_id");
             t.string("name").limit(20);
             t.string("kind").limit(10);
-            t.foreign_key("person_id", "people", "id");
+            t.foreign_key("people").column("person_id");
         });
         s.create_table("tags", |t| {
             t.id();
@@ -65,9 +65,9 @@ impl Change for CreateThroughx {
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("tag_id");
+            t.bigint("tag_id");
             t.morph("taggable");
-            t.foreign_key("tag_id", "tags", "id");
+            t.foreign_key("tags").column("tag_id");
         });
     }
 }
@@ -190,6 +190,6 @@ pub struct Video {
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Post, Video)]
+    #[polymorphic(Post, Video)]
     pub taggable: TaggingTaggable,
 }

@@ -635,9 +635,9 @@ pub async fn s17(db: &Db) -> Value {
 // ---------------------------------------------------------------------------------------------
 // 18 most_liked_recent: DENSE_RANK through a CTE.
 
-#[model(table = "like_rank")]
+#[model(table_name = "like_rank")]
 pub struct LikeRank {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub likes_count: i32,
     pub rnk: i64,

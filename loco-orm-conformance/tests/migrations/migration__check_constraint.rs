@@ -4,7 +4,7 @@
 //! integer `price` and `quantity`. loco-orm names a check as given (D2201)
 //! (SPEC §10.3), where Rails keeps the name it was given, so each port strips
 //! that prefix before it compares a name. `check_constraints` is a raw catalog
-//! read (`catx`). `remove_check` takes the expression as well as the name, so the
+//! read (`catx`). `remove_check_constraint` takes the expression as well as the name, so the
 //! removal can be reversed and SQLite can rebuild the table without it.
 use crate::catx;
 use loco_orm_conformance::mig::{self, Mig};
@@ -45,7 +45,7 @@ fn rails_name(_table: &str, name: &str) -> String {
 async fn migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises() {
     let mut m = setup().await;
     let r = m
-        .apply(|s| s.add_check("refunds", "quantity_check", "quantity > 0"))
+        .apply(|s| s.add_check_constraint("refunds", "quantity_check", "quantity > 0"))
         .await;
     // L150 matches Rails' message text, which is not loco-orm's.
     check_err("L147", &r);
@@ -54,9 +54,9 @@ async fn migration__check_constraint__test_add_check_constraint_with_non_existen
 #[tokio::test]
 async fn migration__check_constraint__test_added_check_constraint_ensures_valid_values() {
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let r = m.execute("INSERT INTO trades (quantity) VALUES (-1)").await;
     check_err("L156", &r);
 }
@@ -67,13 +67,13 @@ async fn migration__check_constraint__test_remove_constraint() {
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     check("L242", &checks(&mut m, "trades").await.len());
-    m.apply(|s| s.remove_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.remove_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint: {e}"));
     check("L244", &checks(&mut m, "trades").await.len());
 }
 
@@ -81,15 +81,15 @@ async fn migration__check_constraint__test_remove_constraint() {
 async fn migration__check_constraint__test_remove_check_constraint() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_check("trades", "price_check", "price > 0");
-        s.add_check("trades", "quantity_check", "quantity > 0");
+        s.add_check_constraint("trades", "price_check", "price > 0");
+        s.add_check_constraint("trades", "quantity_check", "quantity > 0");
     })
     .await
-    .unwrap_or_else(|e| panic!("add_check: {e}"));
+    .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     check("L252", &checks(&mut m, "trades").await.len());
-    m.apply(|s| s.remove_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.remove_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint: {e}"));
     let left = checks(&mut m, "trades").await;
     check("L254", &left.len());
     let first = left.first();
@@ -97,9 +97,9 @@ async fn migration__check_constraint__test_remove_check_constraint() {
     check("L258", &first.map(|c| rails_name("trades", &c.name)));
     check("L263", &first.map(|c| c.expression.clone()));
     // `name: :price_check`: the symbol form of the same removal.
-    m.apply(|s| s.remove_check("trades", "price_check", "price > 0"))
+    m.apply(|s| s.remove_check_constraint("trades", "price_check", "price > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint: {e}"));
     let rest: Vec<String> = checks(&mut m, "trades")
         .await
         .into_iter()
@@ -112,7 +112,7 @@ async fn migration__check_constraint__test_remove_check_constraint() {
 async fn migration__check_constraint__test_add_constraint_from_change_table_with_options() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.change_table("trades", |t| t.check("price_check", "price > 0"));
+        s.change_table("trades", |t| t.check_constraint("price_check", "price > 0"));
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
@@ -130,7 +130,7 @@ async fn violation_setup() -> Mig {
             t.id();
             t.integer("price").null();
             t.integer("quantity").null();
-            t.check("price_check", "price > 0");
+            t.check_constraint("price_check", "price > 0");
         });
     })
     .await
@@ -161,7 +161,7 @@ async fn migration__check_constraint__test_check_constraint_violation_on_update(
 async fn migration__check_constraint__test_remove_non_existing_check_constraint() {
     let mut m = setup().await;
     let r = m
-        .apply(|s| s.remove_check("trades", "nonexistent", "price > 0"))
+        .apply(|s| s.remove_check_constraint("trades", "nonexistent", "price > 0"))
         .await;
     check_err("L293", &r);
 }
@@ -169,11 +169,13 @@ async fn migration__check_constraint__test_remove_non_existing_check_constraint(
 #[tokio::test]
 async fn migration__check_constraint__test_remove_constraint_from_change_table_with_options() {
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "price_check", "price > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "price_check", "price > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     m.apply(|s| {
-        s.change_table("trades", |t| t.remove_check("price_check", "price > 0"));
+        s.change_table("trades", |t| {
+            t.remove_check_constraint("price_check", "price > 0")
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
@@ -201,11 +203,11 @@ async fn reflected(m: &Mig, table: &str) -> Vec<loco_orm::reflect::DbCheck> {
 async fn migration__check_constraint__test_add_check_constraint() {
     let m = {
         let mut m = setup().await;
-        // Rails derives `chk_rails_<hash>`; loco-orm's `add_check` takes the name (§10.3), so
+        // Rails derives `chk_rails_<hash>`; loco-orm's `add_check_constraint` takes the name (§10.3), so
         // L110 (the derived name) is not asserted.
-        m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+        m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
             .await
-            .unwrap_or_else(|e| panic!("add_check: {e}"));
+            .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
         m
     };
     let found = reflected(&m, "trades").await;
@@ -221,9 +223,9 @@ async fn migration__check_constraint__test_add_invalid_check_constraint() {
     }
     // SQLite's branch of the test: `validate: false` is ignored, so the constraint is valid.
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let found = reflected(&m, "trades").await;
     check("L215", &found.len());
     check("L218", &found.first().map(|c| c.validated));
@@ -232,9 +234,9 @@ async fn migration__check_constraint__test_add_invalid_check_constraint() {
 #[tokio::test]
 async fn migration__check_constraint__test_check_constraint_exists() {
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let db = m.db();
     let exists = |table: &'static str, name: &'static str| async move {
         db.schema()
@@ -270,9 +272,9 @@ async fn migration__check_constraint__test_check_constraints_scoped_to_schemas()
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     // `assert_no_changes { check_constraints("trades").size }`: the same-named table in
     // another schema, with its own check, is not in `trades`' list.
     let before = checks(&mut m, "trades").await.len();
@@ -283,7 +285,7 @@ async fn migration__check_constraint__test_check_constraints_scoped_to_schemas()
                 t.id();
                 t.integer("quantity").null();
             });
-            s.add_check("test_schema.trades", "quantity_check", "quantity > 0");
+            s.add_check_constraint("test_schema.trades", "quantity_check", "quantity > 0");
         })
         .await;
     check("L90/0:assert", &made.is_ok());
@@ -306,9 +308,9 @@ async fn migration__check_constraint__test_not_valid_check_constraint() {
     m.execute("INSERT INTO trades (quantity) VALUES (-1)")
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
-    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint_not_valid: {e}"));
     // New rows are checked though the existing one is not.
     let r = m.execute("INSERT INTO trades (quantity) VALUES (-1)").await;
     check_err("L167", &r);
@@ -321,7 +323,7 @@ async fn migration__check_constraint__test_validate_non_existing_check_constrain
     }
     let mut m = setup().await;
     let r = m
-        .apply(|s| s.validate_check("trades", "quantity_check"))
+        .apply(|s| s.validate_check_constraint("trades", "quantity_check"))
         .await;
     check_err("L189", &r);
 }
@@ -332,17 +334,17 @@ async fn migration__check_constraint__test_validate_check_constraint_by_name() {
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint_not_valid: {e}"));
     // `refute_predicate` records the negation of `validated?`.
     check(
         "L174",
         &reflected(&m, "trades").await.first().map(|c| !c.validated),
     );
-    m.apply(|s| s.validate_check("trades", "quantity_check"))
+    m.apply(|s| s.validate_check_constraint("trades", "quantity_check"))
         .await
-        .unwrap_or_else(|e| panic!("validate_check: {e}"));
+        .unwrap_or_else(|e| panic!("validate_check_constraint: {e}"));
     check(
         "L177",
         &reflected(&m, "trades").await.first().map(|c| c.validated),
@@ -366,13 +368,13 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
         })
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint_not_valid: {e}"));
     check("L182", &validated_exists(&m).await);
-    m.apply(|s| s.validate_check("trades", "quantity_check"))
+    m.apply(|s| s.validate_check_constraint("trades", "quantity_check"))
         .await
-        .unwrap_or_else(|e| panic!("validate_check: {e}"));
+        .unwrap_or_else(|e| panic!("validate_check_constraint: {e}"));
     check("L185", &validated_exists(&m).await);
 }
 
@@ -381,12 +383,12 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
 #[tokio::test]
 async fn migration__check_constraint__test_add_check_constraint_with_if_not_exists_options() {
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
-    m.apply(|s| s.add_check_if_not_exists("trades", "quantity_check", "quantity > 0"))
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
+    m.apply(|s| s.add_check_constraint_if_not_exists("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check if_not_exists: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint if_not_exists: {e}"));
     // `assert_nothing_raised` records what `add_check_constraint` returned: nothing when
     // the constraint was there already (PostgreSQL), the rebuilt copy's name (SQLite).
     let one = checks(&mut m, "trades").await.len() == 1;
@@ -399,12 +401,12 @@ async fn migration__check_constraint__test_add_check_constraint_with_if_not_exis
 #[tokio::test]
 async fn migration__check_constraint__test_removing_check_constraint_with_if_exists_option() {
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
-    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
+    m.apply(|s| s.remove_check_constraint_if_exists("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check if_exists: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint if_exists: {e}"));
     let none = checks(&mut m, "trades").await.is_empty();
     check(
         "L273",
@@ -412,19 +414,19 @@ async fn migration__check_constraint__test_removing_check_constraint_with_if_exi
     );
     // The expression form of the same removal: nothing is left to remove, and Rails
     // returns `nil`.
-    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.remove_check_constraint_if_exists("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check if_exists again: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint if_exists again: {e}"));
     let none = checks(&mut m, "trades").await.is_empty();
     check("L277", &mig::returned(none, serde_json::Value::Null));
     // L285 matches Rails' message text, which is not loco-orm's.
     let r = m
-        .apply(|s| s.remove_check("trades", "quantity_check", "quantity > 0"))
+        .apply(|s| s.remove_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await;
     check_err("L281", &r);
-    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.remove_check_constraint_if_exists("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("remove_check if_exists last: {e}"));
+        .unwrap_or_else(|e| panic!("remove_check_constraint if_exists last: {e}"));
     let none = checks(&mut m, "trades").await.is_empty();
     check("L287", &mig::returned(none, serde_json::Value::Null));
 }
@@ -446,14 +448,14 @@ async fn migration__check_constraint__test_schema_dumping_with_validate_false() 
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let out = dump_trades(&m).await;
     check_match(
         "L199",
         &out,
-        r#"s\.add_check_not_valid\("trades", "quantity_check", "quantity > 0"\);"#,
+        r#"s\.add_check_constraint_not_valid\("trades", "quantity_check", "quantity > 0"\);"#,
     );
 }
 
@@ -463,13 +465,13 @@ async fn migration__check_constraint__test_schema_dumping_with_validate_true() {
         return;
     }
     let mut m = setup().await;
-    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let out = dump_trades(&m).await;
     check_match(
         "L207",
         &out,
-        r#"t\.check\("quantity_check", "quantity > 0"\);"#,
+        r#"t\.check_constraint\("quantity_check", "quantity > 0"\);"#,
     );
 }

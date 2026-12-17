@@ -16,12 +16,12 @@ impl Change for CreateAuction {
         });
         s.create_table("auctions", |t| {
             t.id();
-            t.big_integer("seller_id");
+            t.bigint("seller_id");
             t.string("title").limit(128);
-            t.big_integer("start_price_cents");
-            t.big_integer("reserve_price_cents").null();
-            t.big_integer("current_price_cents");
-            t.big_integer("high_bidder_id").null();
+            t.bigint("start_price_cents");
+            t.bigint("reserve_price_cents").null();
+            t.bigint("current_price_cents");
+            t.bigint("high_bidder_id").null();
             t.datetime("ends_at");
             t.string("status").limit(16).default("open");
             t.integer("bids_count").default(0);
@@ -29,30 +29,33 @@ impl Change for CreateAuction {
             t.integer("lock_version").default(0);
             t.timestamps();
             t.index(&["status", "ends_at"][..]).name("ix_auctions_due");
-            t.foreign_key("seller_id", "users", "id");
-            t.check("chk_auctions_status", "status IN ('open','sold','unsold')");
+            t.foreign_key("users").column("seller_id");
+            t.check_constraint("chk_auctions_status", "status IN ('open','sold','unsold')");
         });
         s.create_table("bids", |t| {
             t.id();
-            t.big_integer("auction_id");
-            t.big_integer("bidder_id");
-            t.big_integer("amount_cents");
+            t.bigint("auction_id");
+            t.bigint("bidder_id");
+            t.bigint("amount_cents");
             t.timestamp("created_at");
             t.index(&["auction_id", "amount_cents"][..])
                 .name("ix_bids_auction_amount");
             t.unique(&["auction_id", "amount_cents"][..])
                 .name("ux_bids_auction_amount");
-            t.foreign_key("auction_id", "auctions", "id")
+            t.foreign_key("auctions")
+                .column("auction_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("bidder_id", "users", "id");
+            t.foreign_key("users").column("bidder_id");
         });
         s.create_table("watchings", |t| {
-            t.big_integer("auction_id");
-            t.big_integer("user_id");
+            t.bigint("auction_id");
+            t.bigint("user_id");
             t.primary_key(&["auction_id", "user_id"][..]);
-            t.foreign_key("auction_id", "auctions", "id")
+            t.foreign_key("auctions")
+                .column("auction_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
         });
     }
@@ -113,7 +116,7 @@ pub struct Bid {
     pub created_at: Timestamp,
 }
 
-#[model(key = (auction_id, user_id))]
+#[model(primary_key = (auction_id, user_id))]
 #[belongs_to(auction: Auction, foreign_key = auction_id, counter_cache = watchers_count)]
 #[belongs_to(user: User, foreign_key = user_id)]
 pub struct Watching {

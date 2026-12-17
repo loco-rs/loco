@@ -17,7 +17,7 @@ impl Change for CreateJsonx2 {
         s.create_table("samples", |t| {
             t.id();
             t.string("label").limit(32);
-            t.big_integer("big");
+            t.bigint("big");
             t.float("ratio");
             t.decimal("amount", 10, 2).null();
             t.date("born_on");
@@ -31,26 +31,26 @@ impl Change for CreateJsonx2 {
         });
         s.create_table("bios", |t| {
             t.id();
-            t.big_integer("writer_id");
+            t.bigint("writer_id");
             t.string("site").limit(64);
             t.string("motto").limit(64).null();
-            t.foreign_key("writer_id", "writers", "id");
+            t.foreign_key("writers").column("writer_id");
         });
         s.create_table("entries", |t| {
             t.id();
-            t.big_integer("writer_id");
+            t.bigint("writer_id");
             t.string("title").limit(64);
             t.text("body").null();
-            t.foreign_key("writer_id", "writers", "id");
+            t.foreign_key("writers").column("writer_id");
         });
         s.create_table("remarks", |t| {
             t.id();
-            t.big_integer("entry_id");
-            t.big_integer("writer_id");
+            t.bigint("entry_id");
+            t.bigint("writer_id");
             t.text("body");
             t.integer("rating").null();
-            t.foreign_key("entry_id", "entries", "id");
-            t.foreign_key("writer_id", "writers", "id");
+            t.foreign_key("entries").column("entry_id");
+            t.foreign_key("writers").column("writer_id");
         });
     }
 }

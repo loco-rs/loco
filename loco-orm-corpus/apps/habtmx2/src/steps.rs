@@ -154,9 +154,9 @@ async fn x07(db: &Db) -> Value {
 /// X08: destroying a writer or a work takes their join rows.
 async fn x08(db: &Db) -> Value {
     let before = links(db).await.len();
-    writer(db, 4).await.delete(db).await.unwrap();
+    writer(db, 4).await.destroy(db).await.unwrap();
     let after_writer = links(db).await.len();
-    work(db, 1).await.delete(db).await.unwrap();
+    work(db, 1).await.destroy(db).await.unwrap();
     json!({"before": before, "after_writer": after_writer, "after_work": links(db).await})
 }
 

@@ -55,7 +55,7 @@ fn cfg_default() -> Attr<JsonAttr> {
 }
 
 /// `Class.new(ActiveRecord::Base) { attribute :price, :decimal, precision: 5, scale: 2, default: "1.239" .. }`
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Fresh {
     pub id: Id<Fresh>,
     #[column(initial = price_default)]

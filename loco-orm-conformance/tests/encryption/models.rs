@@ -55,7 +55,7 @@ impl Scheme for Det {
 }
 
 /// `EncryptedPost`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct EncPost {
     pub id: Id<EncPost>,
     pub title: Encrypted<Plain>,
@@ -63,7 +63,7 @@ pub struct EncPost {
 }
 
 /// The same rows as the text stored.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostDisk {
     pub id: Id<PostDisk>,
     pub title: String,
@@ -71,14 +71,14 @@ pub struct PostDisk {
 }
 
 /// `EncryptedBook`.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct EncBook {
     pub id: Id<EncBook, i32>,
     pub name: Option<Encrypted<Det>>,
 }
 
 /// `UnencryptedBook`.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookDisk {
     pub id: Id<BookDisk, i32>,
     pub name: Option<String>,
@@ -110,27 +110,27 @@ impl Scheme for Auth {
 }
 
 /// `Post` itself: no encrypted attribute.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PlainPost {
     pub id: Id<PlainPost>,
     pub title: String,
     pub body: String,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct EncAuthor {
     pub id: Id<EncAuthor>,
     pub name: Encrypted<Auth>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct AuthorDisk {
     pub id: Id<AuthorDisk>,
     pub name: String,
 }
 
 /// `EncryptedBookThatIgnoresCase`: a deterministic downcased `name` and the `original_name` that keeps the case.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct IcBook {
     pub id: Id<IcBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
@@ -165,19 +165,19 @@ impl Scheme for OptIn {
     }
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct DowncaseBook {
     pub id: Id<DowncaseBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct OptOutBook {
     pub id: Id<OptOutBook, i32>,
     pub name: Option<Encrypted<OptOut>>,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct OptInBook {
     pub id: Id<OptInBook, i32>,
     pub name: Option<Encrypted<OptIn>>,
@@ -191,7 +191,7 @@ impl Scheme for StrictPlain {
     }
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct StrictPost {
     pub id: Id<StrictPost>,
     pub title: Encrypted<StrictPlain>,
@@ -221,13 +221,13 @@ impl loco_orm::msgpack::BinaryScheme for Blob {
     }
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct LogoBook {
     pub id: Id<LogoBook, i32>,
     pub logo: Option<loco_orm::msgpack::EncryptedBinary<Blob>>,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct LogoDisk {
     pub id: Id<LogoDisk, i32>,
     pub logo: Option<Vec<u8>>,

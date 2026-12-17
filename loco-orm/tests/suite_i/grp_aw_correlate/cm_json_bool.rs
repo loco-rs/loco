@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Json};
 use serde_json::json;
 
-#[model(table = "cm_flags")]
+#[model(table_name = "cm_flags")]
 pub struct Flag {
     pub id: Id<Flag>,
     pub label: String,

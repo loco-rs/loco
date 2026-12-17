@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ea_ta_users")]
+#[model(table_name = "ea_ta_users")]
 #[has_one(family_tree: FamilyTree, foreign_key = member_id, scope = |q| q.filter(FamilyTree::token.is_null()))]
 #[has_one(family: Family, through = family_tree, source = family)]
 #[has_many(family_members: User, through = family, source = members)]
@@ -16,14 +16,14 @@ pub struct User {
     pub token: Option<String>,
 }
 
-#[model(table = "ea_ta_families")]
+#[model(table_name = "ea_ta_families")]
 #[has_many(family_trees: FamilyTree, foreign_key = family_id, scope = |q| q.filter(FamilyTree::token.is_null()))]
 #[has_many(members: User, through = family_trees, source = member)]
 pub struct Family {
     pub id: Id<Family>,
 }
 
-#[model(table = "ea_ta_trees")]
+#[model(table_name = "ea_ta_trees")]
 #[belongs_to(member: User, foreign_key = member_id)]
 #[belongs_to(family: Family)]
 pub struct FamilyTree {

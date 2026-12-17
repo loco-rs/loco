@@ -16,7 +16,7 @@ use loco_orm::{raw, Dialect};
 
 use super::common;
 
-#[model(table = "postgresql_infinities")]
+#[model(table_name = "postgresql_infinities")]
 pub struct PostgresqlInfinity {
     pub id: Id<PostgresqlInfinity>,
     pub float: Option<f64>,
@@ -24,7 +24,7 @@ pub struct PostgresqlInfinity {
     pub date: Option<Infinitable<Date>>,
 }
 
-#[model(table = "pg_infinity_tz")]
+#[model(table_name = "pg_infinity_tz")]
 pub struct TzInfinity {
     pub id: Id<TzInfinity>,
     pub datetime: Option<Infinitable<Timestamp>>,

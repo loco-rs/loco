@@ -24,13 +24,13 @@ impl Change for CreateObservatory {
         });
         s.create_table("samples", |t| {
             t.id();
-            t.big_integer("station_id");
+            t.bigint("station_id");
             t.string("metric").limit(16);
             t.decimal("value", 12, 3);
             t.timestamp("taken_at");
             t.jsonb("meta").null();
             t.unique(&["station_id", "metric", "taken_at"][..]);
-            t.foreign_key("station_id", "stations", "id");
+            t.foreign_key("stations").column("station_id");
         });
     }
 }
@@ -42,21 +42,21 @@ impl Change for CreateObservatoryPg {
         s.enable_extension("hstore");
         s.create_table("windows", |t| {
             t.id();
-            t.big_integer("station_id");
+            t.bigint("station_id");
             t.string("label").limit(32);
             t.tstzrange("span");
             t.numrange("band");
             t.integer("n").null();
             t.decimal("total", 14, 3).null();
-            t.foreign_key("station_id", "stations", "id");
+            t.foreign_key("stations").column("station_id");
         });
         s.create_table("station_tags", |t| {
-            t.big_integer("station_id");
+            t.bigint("station_id");
             t.hstore("labels");
             t.jsonb("attrs");
             t.point("loc");
             t.primary_key(["station_id"]);
-            t.foreign_key("station_id", "stations", "id");
+            t.foreign_key("stations").column("station_id");
         });
         s.add_index("samples", "taken_at").using("brin");
     }
@@ -91,7 +91,7 @@ pub struct Sample {
 
 /// PostgreSQL only: an observation window over time (`tstzrange`) and a reading band (`numrange`,
 /// whose upper bound may be infinity).
-#[model(table = "windows")]
+#[model(table_name = "windows")]
 pub struct Bucket {
     pub id: Id<Bucket>,
     pub station_id: Id<Station>,
@@ -103,9 +103,9 @@ pub struct Bucket {
 }
 
 /// PostgreSQL only: free-form labels (`hstore`), structured attributes (`jsonb`) and a position.
-#[model(table = "station_tags")]
+#[model(table_name = "station_tags")]
 pub struct StationTag {
-    #[key]
+    #[primary_key]
     pub station_id: Id<Station>,
     pub labels: Hstore,
     pub attrs: Json<serde_json::Value>,

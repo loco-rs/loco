@@ -52,7 +52,7 @@ fn refunding(d: &Draft<Item>) -> bool {
 #[model]
 pub struct Item {
     pub id: Id<Item>,
-    #[validate(length(min = 3, max = 8))]
+    #[validate(length(minimum = 3, maximum = 8))]
     pub title: String,
     #[validate(numericality(odd, greater_than = 0, less_than_or_equal_to = 500, allow_nil))]
     pub pages: Option<i32>,

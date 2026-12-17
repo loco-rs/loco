@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "rt_birds")]
+#[model(table_name = "rt_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]
@@ -126,13 +126,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let parrot = green()
         .first_or_initialize(Bird::new().name("parrot"), db)
         .await?;
-    assert!(parrot.is_new());
+    assert!(parrot.new_record());
     parrot.validate().unwrap();
     assert_eq!(parrot.get(Bird::name), Some("parrot".to_owned()));
     assert_eq!(parrot.get(Bird::color), Some("green".to_owned()));
     // No name: the presence rule fails.
     let blank = green().first_or_initialize(Bird::new(), db).await?;
-    assert!(blank.is_new());
+    assert!(blank.new_record());
     blank.validate().unwrap_err();
     assert_eq!(blank.get(Bird::color), Some("green".to_owned()));
     assert_eq!(Bird::query().count(db).await?, 0);
@@ -141,7 +141,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let bob = Bird::query()
         .find_or_initialize_by(Bird::name.eq("bob"), Bird::new().color("blue"), db)
         .await?;
-    assert!(bob.is_new());
+    assert!(bob.new_record());
     assert_eq!(bob.get(Bird::name), Some("bob".to_owned()));
     assert_eq!(bob.get(Bird::color), Some("blue".to_owned()));
     let OrNew::New(built) = bob else {
@@ -151,7 +151,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let again = Bird::query()
         .find_or_initialize_by(Bird::name.eq("bob"), Bird::new(), db)
         .await?;
-    assert!(!again.is_new());
+    assert!(!again.new_record());
     assert_eq!(again.get(Bird::color), Some("blue".to_owned()));
     let OrNew::Found(found) = again else {
         panic!("a found row")

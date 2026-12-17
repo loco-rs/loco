@@ -400,7 +400,7 @@ async fn autosave_association__test_should_still_work_without_an_associated_mode
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, ship) = pirate_with_ship(&tx).await;
-    ship.delete(&tx).await.unwrap();
+    ship.destroy(&tx).await.unwrap();
     let pirate = Graph::update(pirate.clone().change().catchphrase("Arr"))
         .save(&tx)
         .await
@@ -576,7 +576,7 @@ async fn autosave_association__test_should_still_work_without_an_associated_mode
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let ship = Ship::find(ship.id, &tx).await.unwrap();
     Graph::update(ship.clone().change().name("The Vile Serpent"))
         .save(&tx)

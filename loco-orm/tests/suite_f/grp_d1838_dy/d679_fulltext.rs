@@ -7,7 +7,7 @@ use loco_orm::pg::{plainto_tsquery, to_tsvector, websearch_to_tsquery, TsvectorO
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
 
-#[model(table = "d679_posts")]
+#[model(table_name = "d679_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

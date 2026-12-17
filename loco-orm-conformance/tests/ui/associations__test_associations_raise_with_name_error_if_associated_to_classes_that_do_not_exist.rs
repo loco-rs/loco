@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "things")]
+#[model(table_name = "things")]
 #[belongs_to(ghost: NonExistentClass)]
 pub struct Thing {
     pub id: Id<Thing>,

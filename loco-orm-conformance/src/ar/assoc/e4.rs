@@ -6,7 +6,7 @@ use super::{f1, t3};
 use loco_orm::prelude::*;
 
 /// `Post` with `has_one :last_comment, -> { order("id desc") }, class_name: "Comment"`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(last_comment: t3::Comment, foreign_key = post_id, scope = |q| q.order(t3::Comment::id.desc()))]
 pub struct LastPost {
     pub id: Id<LastPost>,
@@ -34,7 +34,7 @@ pub struct LastPost {
 crate::ser_model!(LastPost);
 
 /// `Author` with `has_one :post`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: f1::Post, foreign_key = author_id)]
 pub struct PostAuthor {
     pub id: Id<PostAuthor>,
@@ -44,7 +44,7 @@ crate::ser_model!(PostAuthor);
 
 /// `Pirate`: `has_many :mateys, foreign_key: :pirate_id`, `has_one :attacker_matey,
 /// foreign_key: :target_id, class_name: "Matey"`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_many(mateys: Matey, foreign_key = pirate_id)]
 #[has_one(attacker_matey: Matey, foreign_key = target_id)]
 pub struct Pirate {
@@ -53,7 +53,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Matey`: a table with no primary key.
-#[model(table = "mateys", key = none)]
+#[model(table_name = "mateys", primary_key = none)]
 pub struct Matey {
     pub pirate_id: Option<i64>,
     pub target_id: Option<i64>,
@@ -63,7 +63,7 @@ crate::ser_model!(Matey);
 
 /// `Person`: `has_many :references`, `has_one :favorite_reference, -> { where favorite: true }`,
 /// `has_many :jobs, through: :references`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: Reference, foreign_key = person_id)]
 #[has_one(favorite_reference: Reference, foreign_key = person_id, scope = |q| q.filter(Reference::favorite.eq(true)))]
 #[has_many(jobs: Job, through = references, source = job)]
@@ -74,7 +74,7 @@ pub struct Person {
 crate::ser_model!(Person);
 
 /// `Job`: `belongs_to :ideal_reference, class_name: "Reference"`.
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 #[belongs_to(ideal_reference: Reference, foreign_key = ideal_reference_id)]
 pub struct Job {
     pub id: Id<Job>,
@@ -83,7 +83,7 @@ pub struct Job {
 crate::ser_model!(Job);
 
 /// `Reference`: `belongs_to :person`, `belongs_to :job`.
-#[model(table = "references")]
+#[model(table_name = "references")]
 #[belongs_to(person: Person, foreign_key = person_id)]
 #[belongs_to(job: Job, foreign_key = job_id)]
 pub struct Reference {
@@ -99,7 +99,7 @@ crate::ser_model!(Reference);
 /// `Author` with `has_one :post_about_thinking_with_last_comment, -> { where("posts.title like
 /// '%thinking%'").includes(:last_comment) }`: the `includes` is the explicit `.includes(..)` of a
 /// port, so the relation is the filtered `has_one`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post_about_thinking: LastPost, foreign_key = author_id, scope = |q| q.filter(LastPost::title.like("%thinking%")))]
 pub struct ThinkingAuthor {
     pub id: Id<ThinkingAuthor>,
@@ -110,7 +110,7 @@ crate::ser_model!(ThinkingAuthor);
 /// `Firm` over `companies`: `has_many :clients_using_primary_key, primary_key: "name",
 /// foreign_key: "firm_name"` and `has_one :account_using_primary_key, -> { order("id") },
 /// primary_key: "firm_id"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients_using_primary_key: crate::ar::assoc::e3::PkClient, foreign_key = firm_name, primary_key = name)]
 #[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id, scope = |q| q.order(crate::ar::assoc::Account::id))]
 pub struct FirmPk {
@@ -122,7 +122,7 @@ crate::ser_model!(FirmPk);
 
 /// `Post` with `has_many :comments`, `belongs_to :author` and `has_and_belongs_to_many
 /// :categories`, the three relations `includes: [:comments, :author, :categories]` reads.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: t3::Comment, foreign_key = post_id)]
 #[belongs_to(author: f1::Author)]
 #[has_and_belongs_to_many(categories: crate::ar::assoc::s1::Category, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
@@ -134,7 +134,7 @@ pub struct MultiPost {
 crate::ser_model!(MultiPost);
 
 /// `Person` with `has_many :readers` and `has_many :posts, through: :readers`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: f1::Reader, foreign_key = person_id)]
 #[has_many(posts: f1::Post, through = readers, source = post)]
 pub struct ReaderPerson {

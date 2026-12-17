@@ -19,7 +19,7 @@ impl CustomRangeType for Km {
     type Subtype = f64;
 }
 
-#[model(table = "d1617_cars")]
+#[model(table_name = "d1617_cars")]
 pub struct Car {
     pub id: Id<Car>,
     pub tags: Vec<String>,

@@ -17,7 +17,7 @@ async fn persistence__test_becomes_includes_changed_attributes() {
 }
 
 /// `Company` with `validates_presence_of :name`, and its `Client`.
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 pub struct ValidatedCompany {
     pub id: Id<ValidatedCompany>,
     #[column(name = "type")]
@@ -37,7 +37,7 @@ pub struct ValidatedCompany {
 }
 
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [loco_orm_conformance::ar::assoc::t2::WhichCompany::Client])
 )]
 pub struct ValidatedClient {

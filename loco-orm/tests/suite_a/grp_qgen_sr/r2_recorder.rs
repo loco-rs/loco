@@ -378,11 +378,12 @@ async fn guide_join_tables_example() {
 #[test]
 fn foreign_key_and_index_options_are_recorded() {
     let ops = recorded(|s| {
-        s.add_foreign_key("comments", "post_id", "posts", "id")
+        s.add_foreign_key("comments", "posts")
+            .column("post_id")
             .deferrable_immediate()
             .validate(false)
             .if_not_exists();
-        s.add_foreign_key("comments", "author_id", "authors", "id");
+        s.add_foreign_key("comments", "authors").column("author_id");
         s.remove_index("comments", "post_id").if_exists();
     });
     let [RecordedOp::AddForeignKey(a), RecordedOp::AddForeignKey(b), RecordedOp::RemoveIndex(i)] =

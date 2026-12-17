@@ -170,7 +170,7 @@ async fn l02(db: &Db) -> Value {
         .update(db)
         .await
         .unwrap();
-    let _ = made.delete(db).await;
+    let _ = made.destroy(db).await;
     json!(take_lines())
 }
 

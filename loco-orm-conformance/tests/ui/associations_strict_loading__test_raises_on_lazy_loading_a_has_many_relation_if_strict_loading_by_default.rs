@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(audit_logs: AuditLog)]
 #[has_one(ship: Ship)]
 #[belongs_to(mentor: Mentor)]
@@ -13,21 +13,21 @@ pub struct Developer {
     pub mentor_id: Option<Id<Mentor>>,
 }
 
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: Developer)]
 pub struct AuditLog {
     pub id: Id<AuditLog>,
     pub developer_id: Id<Developer>,
 }
 
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(developer: Developer)]
 pub struct Ship {
     pub id: Id<Ship>,
     pub developer_id: Option<Id<Developer>>,
 }
 
-#[model(table = "mentors")]
+#[model(table_name = "mentors")]
 pub struct Mentor {
     pub id: Id<Mentor>,
 }

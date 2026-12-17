@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::PgKind;
 
-#[model(table = "ea22_moneys")]
+#[model(table_name = "ea22_moneys")]
 pub struct Wallet {
     pub id: Id<Wallet>,
     pub wealth: Option<Money>,

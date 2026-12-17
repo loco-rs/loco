@@ -20,23 +20,23 @@ impl Change for CreatePreload {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
-            t.big_integer("category_id").null();
+            t.bigint("author_id");
+            t.bigint("category_id").null();
             t.string("title").limit(20);
             t.boolean("published").default(false);
             t.index(&["author_id"][..]);
-            t.foreign_key("author_id", "authors", "id");
-            t.foreign_key("category_id", "categories", "id");
+            t.foreign_key("authors").column("author_id");
+            t.foreign_key("categories").column("category_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("author_id").null();
+            t.bigint("post_id");
+            t.bigint("author_id").null();
             t.string("body").limit(20);
             t.integer("score");
             t.index(&["post_id"][..]);
-            t.foreign_key("post_id", "posts", "id");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("posts").column("post_id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("tags", |t| {
             t.id();
@@ -44,11 +44,11 @@ impl Change for CreatePreload {
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
             t.index(&["post_id"][..]);
-            t.foreign_key("post_id", "posts", "id");
-            t.foreign_key("tag_id", "tags", "id");
+            t.foreign_key("posts").column("post_id");
+            t.foreign_key("tags").column("tag_id");
         });
         s.create_table("pictures", |t| {
             t.id();
@@ -133,14 +133,14 @@ pub struct Tagging {
 #[model]
 pub struct Picture {
     pub id: Id<Picture>,
-    #[morph_to(Author, Post)]
+    #[polymorphic(Author, Post)]
     pub imageable: PictureImageable,
     pub url: String,
 }
 
 /// Model-level strict loading (Rails `self.strict_loading_by_default = true`): the same tables read through
 /// a model that refuses every lazy association read.
-#[model(table = "posts", strict_loading_by_default)]
+#[model(table_name = "posts", strict_loading_by_default)]
 #[belongs_to(author: Author, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct StrictPost {
@@ -152,7 +152,7 @@ pub struct StrictPost {
 }
 
 /// `has_many :posts, strict_loading: true` on one association.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id, strict_loading)]
 pub struct StrictAuthor {
     pub id: Id<StrictAuthor>,

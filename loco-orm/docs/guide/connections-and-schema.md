@@ -69,7 +69,7 @@ table named `schema.t` is quoted one part at a time.
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-# #[model(table = "g43_gadgets")]
+# #[model(table_name = "g43_gadgets")]
 # pub struct Gadget {
 #     pub id: Id<Gadget, i32>,
 #     pub name: String,
@@ -80,7 +80,7 @@ table named `schema.t` is quoted one part at a time.
 #     #[timestamp(updated)]
 #     pub updated_on: Option<Date>,
 # }
-# #[model(table = "public.g43_ledgers")]
+# #[model(table_name = "public.g43_ledgers")]
 # pub struct Ledger { pub id: Id<Ledger, i32>, pub name: String }
 # async fn guide_stamps(gadget: Gadget, tx: &Transaction<'_>) -> Result<()> {
 // Both `updated` stamps are left as they are.
@@ -130,8 +130,8 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
-check's `validated`; a check added with `add_check_not_valid` is validated later by
-`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+check's `validated`; a check added with `add_check_constraint_not_valid` is validated later by
+`validate_check_constraint` (PostgreSQL). A binary column's default reads back as the bytes' text.
 
 `table(name)` reads everything about one table in one value, a `DbTable { name, comment,
 columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
@@ -194,7 +194,7 @@ compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features
 tested version, verbatim.
 
 ```rust,ignore
-#[model(table = "b7w_parts")]
+#[model(table_name = "b7w_parts")]
 pub struct Part {
     pub id: Id<Part, i32>,
     pub code: String,        // unique
@@ -311,22 +311,22 @@ relation marker and answered with a plain value: `RelationInfo::describe(Author:
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Essay>(&db).await?; run(&db).await }
-# #[model(table = "hb_authors")]
+# #[model(table_name = "hb_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # #[has_many(comments: Comment, through = posts, source = comments)]
 # #[has_one(essay: Essay, foreign_key = writer_name, primary_key = name)]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "hb_posts")]
+# #[model(table_name = "hb_posts")]
 # #[belongs_to(author: Author)]
 # #[has_many(comments: Comment)]
 # #[has_and_belongs_to_many(tags: Tag, join_table = "hb_posts_tags")]
 # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
-# #[model(table = "hb_comments")]
+# #[model(table_name = "hb_comments")]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Option<Id<Post>>, pub body: String }
-# #[model(table = "hb_tags")]
+# #[model(table_name = "hb_tags")]
 # #[has_and_belongs_to_many(posts: Post, join_table = "hb_posts_tags")]
 # pub struct Tag { pub id: Id<Tag>, pub name: String }
-# #[model(table = "hb_essays")]
+# #[model(table_name = "hb_essays")]
 # #[belongs_to(writer: Author, foreign_key = writer_name, primary_key = name)]
 # pub struct Essay { pub id: Id<Essay>, pub writer_name: Option<String> }
 # use loco_orm::load::chain_of;
@@ -371,22 +371,22 @@ the collection as a query:
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "hb_authors")]
+# #[model(table_name = "hb_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # #[has_many(comments: Comment, through = posts, source = comments)]
 # #[has_one(essay: Essay, foreign_key = writer_name, primary_key = name)]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "hb_posts")]
+# #[model(table_name = "hb_posts")]
 # #[belongs_to(author: Author)]
 # #[has_many(comments: Comment)]
 # #[has_and_belongs_to_many(tags: Tag, join_table = "hb_posts_tags")]
 # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
-# #[model(table = "hb_comments")]
+# #[model(table_name = "hb_comments")]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Option<Id<Post>>, pub body: String }
-# #[model(table = "hb_tags")]
+# #[model(table_name = "hb_tags")]
 # #[has_and_belongs_to_many(posts: Post, join_table = "hb_posts_tags")]
 # pub struct Tag { pub id: Id<Tag>, pub name: String }
-# #[model(table = "hb_essays")]
+# #[model(table_name = "hb_essays")]
 # #[belongs_to(writer: Author, foreign_key = writer_name, primary_key = name)]
 # pub struct Essay { pub id: Id<Essay>, pub writer_name: Option<String> }
 # use loco_orm::write::HasManyOf;
@@ -420,7 +420,7 @@ s.drop_table_if_exists("tags");
 s.drop_tables_if_exists(["tags", "taggings"]);
 s.add_column_if_not_exists("posts", "slug", |c| { c.string().null(); });
 s.remove_column_if_exists("posts", "slug");
-s.add_check_if_not_exists("posts", "positive", "votes >= 0");
+s.add_check_constraint_if_not_exists("posts", "positive", "votes >= 0");
 s.add_reference("posts", "author_id", "users").if_not_exists();
 s.join_table("artists", "musics").if_exists().drop(|_| {});
 ```
@@ -455,9 +455,9 @@ value (`deferrable: true` does not compile), and `using_index` is its own call (
 reverse; Rails' one-value form has no inverse and does not exist. `c.no_comment()` in `change_column`
 removes a column's comment. The dump writes them back (`t.comment(..)`, `.comment(..)` on columns and
 indexes, a primary key's comment on `t.id()`), and writes a check added `NOT VALID` as
-`s.add_check_not_valid(..)` after the table.
+`s.add_check_constraint_not_valid(..)` after the table.
 
-**Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key_to("astronauts",
+**Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key("astronauts",
 "rockets")` (columns inferred; `.column(..)` / `.name(..)` pick another),
 `s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
 the table does not have is `Error::Configuration`; SQLite has no unvalidated keys and sends nothing.
@@ -540,7 +540,7 @@ Book::filter(Book::name.eq(name)))` builds it with typed slots; `cache.execute((
 `cache.renders()` is how many times the SQL was rendered (once per dialect used). A slot the query
 never uses is `Error::Configuration`. A slot can be a `String`, `i16`/`i32`/`i64`, `Uuid` or an `Id`.
 
-**Index-aware uniqueness.** `#[validate(unique)]` on an unchanged, stored record sends no query only
+**Index-aware uniqueness.** `#[validate(uniqueness)]` on an unchanged, stored record sends no query only
 when a unique, non-partial index over the column and its scope already guards the table, as Rails 7.1+
 decides from `schema_cache.indexes`. The index list is read once per pool through schema reflection
 (an internal read, not reported to `on_statement`) and forgotten by `db.clear_schema_cache()`. A
@@ -574,7 +574,7 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 **Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
 `s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
-named `my_schema.values`, and so is a constraint added to it (`s.add_check("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
+named `my_schema.values`, and so is a constraint added to it (`s.add_check_constraint("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
 ```rust,ignore
 s.enable_extension("citext");
@@ -583,8 +583,8 @@ s.create_table("my_schema.values", |t| { t.id(); t.integer("value").null(); });
 s.add_index("my_schema.values", "value");
 ```
 
-**Checks added `NOT VALID`** in `change_table`: `t.check_not_valid("quantity_check", "quantity > 0")`,
-then `t.validate_check("quantity_check")` or `t.validate_constraint("name")`.
+**Checks added `NOT VALID`** in `change_table`: `t.check_constraint_not_valid("quantity_check", "quantity > 0")`,
+then `t.validate_check_constraint("quantity_check")` or `t.validate_constraint("name")`.
 
 **Virtual tables** (SQLite): `s.create_virtual_table("searchables", "fts5", ["content", "meta UNINDEXED"])`;
 `s.drop_virtual_table_with("searchables", "fts5", [..])` reverses it. A bare `s.drop_virtual_table("t")` has
@@ -783,7 +783,7 @@ executor and a write through the wrapper is `Error::ReadOnly` before it reaches 
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Subscriber>(&db).await?; run(&db).await }
-# #[model(table = "qc_subscribers")]
+# #[model(table_name = "qc_subscribers")]
 # pub struct Subscriber { pub id: Id<Subscriber>, pub nick: String }
 # async fn run(db: &Db) -> Result<()> {
 let ro = db.preventing_writes();
@@ -884,7 +884,7 @@ the text out and still applies the filter. `from_table` is the quoted-name form 
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-# #[model(table = "g172_edges")]
+# #[model(table_name = "g172_edges")]
 # pub struct Edge { pub id: Id<Edge>, pub sink_id: i32 }
 # async fn run(tx: &Transaction<'_>) -> Result<()> {
 // SELECT COUNT(*) FROM g172_edges /*! USE INDEX (PRIMARY) */ WHERE g172_edges.sink_id < ?
@@ -905,7 +905,7 @@ let n = Edge::query()
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "qc_stocks")]
+# #[model(table_name = "qc_stocks")]
 # pub struct Stock { pub id: Id<Stock>, pub qty: i64 }
 # async fn run(db: &Db) -> Result<()> {
 # let from: Id<Stock> = any();
@@ -938,11 +938,11 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
-t.big_integer("total").generated("price * qty");        // STORED, both dialects
-t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
+t.bigint("total").generated("price * qty");        // STORED, both dialects
+t.bigint("total").virtual_as("price * qty"); // VIRTUAL, SQLite
 # }
 
-#[model(table = "lines")]
+#[model(table_name = "lines")]
 pub struct Line {
     pub id: i32,
     pub price: i64,
@@ -974,7 +974,7 @@ Test: `tests/sr_generated.rs` (`guide_generated`).
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Name>(&db).await?; run(&db).await }
 # use loco_orm::sql;
-# #[model(table = "qc_names")]
+# #[model(table_name = "qc_names")]
 # pub struct Name { pub id: Id<Name>, pub word: String }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::migrate::Collation;
@@ -1159,7 +1159,7 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
-# #[model(table = "hour_events")]
+# #[model(table_name = "hour_events")]
 # pub struct Event { pub id: Id<Event>, pub occurred_at: Timestamp }
 # async fn run(db: &Db) -> Result<()> {
 // Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
@@ -1198,7 +1198,7 @@ The stored case is kept on read. PostgreSQL only.
 Mark the model field `#[column(generated)]`: it is read, but the create shape, the changeset and `new_from` have no way to write it, and it never counts as a required column. A raw write to it is refused by the database.
 
 ```rust,ignore
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Person {
     pub id: Id<Person>,
     pub qty: i32,
@@ -1252,7 +1252,7 @@ fails, the whole migration rolls back, schema changes included.
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; run(&db).await }
 # use loco_orm::migrate::{Change, Schema};
 # pub struct Backfill;
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String, pub slug: Option<String> }
 # impl Post {
 #     pub async fn set_slug_from_title<E: Executor>(&self, db: &E) -> Result<()> { Ok(()) }
@@ -1310,7 +1310,7 @@ println!("{}", DatabaseTasks::create_reported(&config).await?); // Created datab
 
 ## 305. Schema-qualified models with quoted parts (ST, D1410)
 
-`#[model(table = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
+`#[model(table_name = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
 query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
 (a dot or a capital inside the quotes is part of the name). The migration side (D694) already did this. Qualified
 `has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
@@ -1553,7 +1553,7 @@ SQLite and PostgreSQL.
   limitless up to 1 GB - 1 byte; a larger limit is an error (Rails' `ArgumentError`). SQLite ignores it.
 - `raw::quoting::table_alias_for(name, length)` and `table_alias_length(dialect)` (63 on PostgreSQL,
   64 on SQLite) expose Rails' alias cutting: `posts_comments` at 10 is `posts_comm`, `dbo.posts` is `dbo_posts`.
-- Assigning `NaN` (or an infinity) over the value just read is not a change: `is_changed()` stays false.
+- Assigning `NaN` (or an infinity) over the value just read is not a change: `has_changes_to_save()` stays false.
   The integer-first order, `on_hand * unit_cost`, is guide §412.
 - **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
   (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.

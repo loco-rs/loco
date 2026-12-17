@@ -36,15 +36,16 @@ impl Change for Shop {
         });
         s.create_table("b7s_posts", |t| {
             t.id();
-            t.big_integer("author_id").index();
+            t.bigint("author_id").index();
             t.string("title");
             t.decimal("price", 8, 2).null();
             t.index(["author_id", "title"])
                 .name("b7s_posts_by_title")
                 .desc("title");
-            t.check("positive_price", "price > 0");
+            t.check_constraint("positive_price", "price > 0");
         });
-        s.add_foreign_key("b7s_posts", "author_id", "b7s_authors", "id")
+        s.add_foreign_key("b7s_posts", "b7s_authors")
+            .column("author_id")
             .on_delete(OnDelete::Cascade);
     }
 }

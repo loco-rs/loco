@@ -15,14 +15,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "c3_shops")]
+#[model(table_name = "c3_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "c3_items")]
+#[model(table_name = "c3_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

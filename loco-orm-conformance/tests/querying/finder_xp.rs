@@ -1,6 +1,6 @@
 //! `finder_test.rb` rows left at na(R03) whose condition string is a raw `where` / `having` with
 //! values (unit XP, D3503): `where(["name = ?", v])` is `filter(raw::condition("name = ?").bind(v))`,
-//! `find_by("id = ?", id)` is `find_by` of that condition, `find_by!` is `take_required`.
+//! `find_by("id = ?", id)` is `find_by` of that condition, `find_by!` is `take_or_fail`.
 
 use loco_orm::raw::condition;
 use loco_orm::sql::sum;
@@ -159,9 +159,9 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
 async fn finder__test_find_by_with_non_hash_conditions_returns_the_first_matching_record_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `find_by!` is `take_required`: the record, or `RecordNotFound`.
+    // `find_by!` is `take_or_fail`: the record, or `RecordNotFound`.
     let found = Post::filter(condition(&format!("id = {}", eager_other())))
-        .take_required(&tx)
+        .take_or_fail(&tx)
         .await;
     check("L1979", &found);
 }
@@ -171,7 +171,7 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = Post::filter(condition("id = ?").bind(eager_other()))
-        .take_required(&tx)
+        .take_or_fail(&tx)
         .await;
     check("L1983", &found);
 }
@@ -180,7 +180,7 @@ async fn finder__test_find_by_with_multi_arg_conditions_returns_the_first_matchi
 async fn finder__test_find_by_raises_recordnotfound_if_the_record_is_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let missing = Post::filter(condition("1 = 0")).take_required(&tx).await;
+    let missing = Post::filter(condition("1 = 0")).take_or_fail(&tx).await;
     check_err("L1991", &missing);
     check("L1995", &missing.err().map(|e| e.to_string()));
 }

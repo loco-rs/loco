@@ -29,7 +29,7 @@ pub enum Kind {
     Cat,
 }
 
-#[model(table = "t2_animals", sti(column = kind))]
+#[model(table_name = "t2_animals", sti(column = kind))]
 pub struct Animal {
     pub id: Id<Animal>,
     pub kind: Option<Kind>,
@@ -38,7 +38,7 @@ pub struct Animal {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "t2_animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
+#[model(table_name = "t2_animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
 #[belongs_to(owner: Owner)]
 pub struct Dog {
     pub id: Id<Dog>,
@@ -47,7 +47,7 @@ pub struct Dog {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "t2_animals", sti(column = kind, kinds = [Kind::Puppy]))]
+#[model(table_name = "t2_animals", sti(column = kind, kinds = [Kind::Puppy]))]
 pub struct Puppy {
     pub id: Id<Puppy>,
     pub kind: Kind,
@@ -55,7 +55,7 @@ pub struct Puppy {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "t2_animals", sti(column = kind, kinds = [Kind::Cat]))]
+#[model(table_name = "t2_animals", sti(column = kind, kinds = [Kind::Cat]))]
 pub struct Cat {
     pub id: Id<Cat>,
     pub kind: Kind,
@@ -63,7 +63,7 @@ pub struct Cat {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "t2_owners")]
+#[model(table_name = "t2_owners")]
 #[has_many(dogs: Dog)]
 pub struct Owner {
     pub id: Id<Owner>,

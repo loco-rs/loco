@@ -1098,7 +1098,7 @@ impl DumpColumn {
                 "t.id()".to_owned()
             }
         } else {
-            format!("t.big_integer({n})")
+            format!("t.bigint({n})")
         }
     }
 
@@ -1243,7 +1243,7 @@ fn array_element(inner: &DumpType) -> &'static str {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
-        DumpType::BigInt => "big_integer",
+        DumpType::BigInt => "bigint",
         DumpType::Float => "float",
         DumpType::Real => "real",
         DumpType::Double => "double",
@@ -1312,12 +1312,14 @@ fn render_index(i: &DbIndex) -> String {
 
 fn render_foreign_key(k: &DbForeignKey) -> String {
     let mut out = format!(
-        "s.add_foreign_key({}, {}, {}, {})",
+        "s.add_foreign_key({}, {}).column({})",
         rust_str(&k.from_table),
-        list(&k.columns),
         rust_str(&k.to_table),
-        list(&k.primary_keys)
+        list(&k.columns),
     );
+    if k.primary_keys.len() != 1 || k.primary_keys[0] != "id" {
+        let _ = write!(out, ".primary_key({})", list(&k.primary_keys));
+    }
     let derived = format!("fk_{}_{}", k.from_table, k.columns.join("_"));
     if let Some(n) = k
         .name
@@ -1609,7 +1611,7 @@ impl SchemaDump {
         for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {
             let _ = writeln!(
                 out,
-                "        t.check({}, {});",
+                "        t.check_constraint({}, {});",
                 rust_str(&check_name(i, check)),
                 rust_str(&check.expression)
             );
@@ -1640,7 +1642,7 @@ fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String)
     {
         let _ = writeln!(
             out,
-            "    s.add_check_not_valid({}, {}, {});",
+            "    s.add_check_constraint_not_valid({}, {}, {});",
             rust_str(&table.name),
             rust_str(&check_name(i, check)),
             rust_str(&check.expression)

@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 
 /// `Account` for `belongs_to :firm` (`account.rb`), the key typed as the firm's.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: crate::ar::assoc::w1::WFirm)]
 pub struct BAccount {
     pub id: Id<BAccount>,
@@ -16,7 +16,7 @@ crate::ser_model!(BAccount);
 
 /// `Member` (`member.rb`): `has_one :member_detail`, `has_one :organization, through:
 /// :member_detail`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(member_detail: DetailRow, foreign_key = member_id)]
 #[has_one(organization: OrgRow, through = member_detail)]
 pub struct MemberRow {
@@ -26,7 +26,7 @@ pub struct MemberRow {
 crate::ser_model!(MemberRow);
 
 /// `MemberDetail`: `belongs_to :member`, `belongs_to :organization`.
-#[model(table = "member_details")]
+#[model(table_name = "member_details")]
 #[belongs_to(member: MemberRow)]
 #[belongs_to(organization: OrgRow)]
 pub struct DetailRow {
@@ -38,7 +38,7 @@ pub struct DetailRow {
 crate::ser_model!(DetailRow);
 
 /// `Organization`: `has_many :member_details`, `has_many :members, through: :member_details`.
-#[model(table = "organizations")]
+#[model(table_name = "organizations")]
 #[has_many(member_details: DetailRow, foreign_key = organization_id)]
 #[has_many(members: MemberRow, through = member_details, source = member)]
 pub struct OrgRow {
@@ -48,7 +48,7 @@ pub struct OrgRow {
 crate::ser_model!(OrgRow);
 
 /// `Car` for `has_one :bulb` (`car.rb`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_one(bulb: Bulb, foreign_key = car_id)]
 #[has_many(bulbs: Bulb, foreign_key = car_id)]
 pub struct WCar {
@@ -63,7 +63,7 @@ crate::ser_model!(WCar);
 
 /// `Bulb` (`bulb.rb`): `def color=(color); self[:color] = color.upcase + "!"; end`. The writer
 /// override is a `before_create` hook over the value being stored. The table's key column is `ID`.
-#[model(table = "bulbs", callbacks)]
+#[model(table_name = "bulbs", callbacks)]
 #[belongs_to(car: WCar)]
 pub struct Bulb {
     #[column(name = "ID")]
@@ -91,7 +91,7 @@ pub static DESTROYED_ACCOUNT_IDS: Mutex<Vec<(i64, i64)>> = Mutex::new(Vec::new()
 
 /// `Firm` with `has_one :account, dependent: :destroy` and `has_one :deletable_account,
 /// dependent: :delete` (`company.rb`).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: HAccount, foreign_key = firm_id, dependent = delete)]
 #[has_one(deletable_account: HAccount, foreign_key = firm_id, dependent = delete_all)]
 pub struct HFirm {
@@ -101,7 +101,7 @@ pub struct HFirm {
 crate::ser_model!(HFirm);
 
 /// `Account` with `before_destroy { destroyed_account_ids[firm.id] << id }`.
-#[model(table = "accounts", callbacks)]
+#[model(table_name = "accounts", callbacks)]
 pub struct HAccount {
     pub id: Id<HAccount>,
     pub firm_id: Option<i64>,
@@ -110,7 +110,7 @@ pub struct HAccount {
 crate::ser_model!(HAccount);
 
 impl Callbacks for HAccount {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if let Some(firm) = self.firm_id {
             DESTROYED_ACCOUNT_IDS
                 .lock()

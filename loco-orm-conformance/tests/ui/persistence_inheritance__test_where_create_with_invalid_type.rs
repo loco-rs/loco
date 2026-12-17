@@ -16,7 +16,7 @@ pub enum WhichAccount {
     Account,
 }
 
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 pub struct Company {
     pub id: Id<Company>,
     #[column(name = "type")]

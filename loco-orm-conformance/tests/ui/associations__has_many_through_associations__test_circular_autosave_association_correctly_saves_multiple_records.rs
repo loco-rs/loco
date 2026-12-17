@@ -5,13 +5,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "seminars")]
+#[model(table_name = "seminars")]
 pub struct Seminar {
     pub id: Id<Seminar>,
     pub name: Option<String>,
 }
 
-#[model(table = "sections")]
+#[model(table_name = "sections")]
 #[belongs_to(seminar: Seminar)]
 pub struct Section {
     pub id: Id<Section>,

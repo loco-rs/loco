@@ -30,7 +30,7 @@ async fn encryption__encryptable_record__test_can_t_modify_encrypted_attributes_
 }
 
 /// `encrypted_books` with `updated_at` written by hand.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FrozenBook {
     pub id: Id<FrozenBook, i32>,
     pub name: Option<Encrypted<Det>>,

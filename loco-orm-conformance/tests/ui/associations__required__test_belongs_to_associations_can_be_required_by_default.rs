@@ -3,12 +3,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "parents")]
+#[model(table_name = "parents")]
 pub struct Parent {
     pub id: Id<Parent>,
 }
 
-#[model(table = "children")]
+#[model(table_name = "children")]
 #[belongs_to(parent: Parent)]
 pub struct Child {
     pub id: Id<Child>,

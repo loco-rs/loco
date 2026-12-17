@@ -13,7 +13,7 @@ pub enum SbKind {
 }
 
 /// `companies` with `has_many :companies`, `has_one :account` and `belongs_to :firm`.
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 #[has_many(companies: SbCompany, foreign_key = client_of)]
 #[has_one(account: SbCompany, foreign_key = firm_id)]
 #[belongs_to(firm: SbCompany, foreign_key = client_of)]

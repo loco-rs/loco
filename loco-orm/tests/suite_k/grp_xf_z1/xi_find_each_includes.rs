@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_fe_docs")]
+#[model(table_name = "xi_fe_docs")]
 #[has_many(reviews: Review)]
 #[belongs_to(owner: Owner)]
 pub struct Doc {
@@ -19,13 +19,13 @@ pub struct Doc {
     pub published: bool,
 }
 
-#[model(table = "xi_fe_owners")]
+#[model(table_name = "xi_fe_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
-#[model(table = "xi_fe_reviews")]
+#[model(table_name = "xi_fe_reviews")]
 #[belongs_to(doc: Doc)]
 pub struct Review {
     pub id: Id<Review>,

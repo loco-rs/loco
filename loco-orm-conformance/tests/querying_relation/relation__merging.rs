@@ -363,7 +363,7 @@ async fn relation__merging__test_relation_merging_with_locks() {
         .order(Developer::id.desc())
         .lock()
         .merge(Developer::query().limit(2));
-    check("L213", &devs.is_locked());
+    check("L213", &devs.locked());
     drop(cx);
 }
 

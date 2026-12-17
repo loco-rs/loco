@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "xa_pred_items")]
+#[model(table_name = "xa_pred_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub a: Option<i32>,

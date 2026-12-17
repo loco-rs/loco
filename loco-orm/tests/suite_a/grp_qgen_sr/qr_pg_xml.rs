@@ -14,7 +14,7 @@ use loco_orm::raw;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "xml_data_type")]
+#[model(table_name = "xml_data_type")]
 pub struct XmlDataType {
     pub id: Id<XmlDataType>,
     pub payload: Option<Xml>,

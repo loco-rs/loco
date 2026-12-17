@@ -16,21 +16,21 @@ impl Change for CreateReporting {
         });
         s.create_table("orders", |t| {
             t.id();
-            t.big_integer("customer_id");
+            t.bigint("customer_id");
             t.enum_text("status", ["open", "paid", "shipped", "void"]);
             t.integer("total");
             t.integer("day");
             t.index(&["customer_id"][..]);
-            t.foreign_key("customer_id", "customers", "id");
+            t.foreign_key("customers").column("customer_id");
         });
         s.create_table("order_items", |t| {
             t.id();
-            t.big_integer("order_id");
+            t.bigint("order_id");
             t.string("sku").limit(8);
             t.integer("qty");
             t.integer("price");
             t.index(&["order_id"][..]);
-            t.foreign_key("order_id", "orders", "id");
+            t.foreign_key("orders").column("order_id");
         });
     }
 }
@@ -73,7 +73,7 @@ pub struct Order {
     pub day: i32,
 }
 
-#[model(table = "order_items")]
+#[model(table_name = "order_items")]
 #[belongs_to(order: Order)]
 pub struct Item {
     pub id: Id<Item>,

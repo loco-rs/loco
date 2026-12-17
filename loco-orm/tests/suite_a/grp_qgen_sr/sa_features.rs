@@ -19,13 +19,13 @@ use loco_orm::raw;
 use loco_orm::Dialect;
 
 /// No key and no implicit order: `Edge.all.first` has no order to fall back on.
-#[model(table = "sa_edges", key = none)]
+#[model(table_name = "sa_edges", primary_key = none)]
 pub struct Edge {
     pub source_id: i64,
     pub sink_id: i64,
 }
 
-#[model(table = "sa_owners")]
+#[model(table_name = "sa_owners")]
 #[has_many(links: Link)]
 #[has_many(tags: Tag, through = links)]
 pub struct Owner {
@@ -33,7 +33,7 @@ pub struct Owner {
     pub name: String,
 }
 
-#[model(table = "sa_links")]
+#[model(table_name = "sa_links")]
 #[belongs_to(owner: Owner)]
 #[belongs_to(tag: Tag)]
 pub struct Link {
@@ -42,13 +42,13 @@ pub struct Link {
     pub tag_id: Id<Tag>,
 }
 
-#[model(table = "sa_tags")]
+#[model(table_name = "sa_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub label: String,
 }
 
-#[model(table = "sa_books")]
+#[model(table_name = "sa_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub isbn: String,
@@ -56,14 +56,14 @@ pub struct Book {
     pub hits: i64,
 }
 
-#[model(table = "sa_shops")]
+#[model(table_name = "sa_shops")]
 #[has_many(items: Item, foreign_key = shop_ref)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "sa_items")]
+#[model(table_name = "sa_items")]
 pub struct Item {
     pub id: Id<Item>,
     /// The column is `shop_id`; the field is `shop_ref`.

@@ -246,8 +246,8 @@ fn constrained(s: &mut Schema) {
         t.integer("owner_id").null();
         t.integer("price").null();
         t.integer("qty").null();
-        t.foreign_key("owner_id", "owners", "id");
-        t.check("price_ok", "price >= 0");
+        t.foreign_key("owners").column("owner_id");
+        t.check_constraint("price_ok", "price >= 0");
     });
 }
 
@@ -259,19 +259,19 @@ fn probing(s: &mut Schema) {
         note("fk on qty", t.foreign_key_exists_on("qty"));
         note("check price_ok", t.check_constraint_exists("price_ok"));
         note("check qty_ok", t.check_constraint_exists("qty_ok"));
-        t.check("qty_ok", "qty >= 0");
+        t.check_constraint("qty_ok", "qty >= 0");
         note(
             "check qty_ok after add",
             t.check_constraint_exists("qty_ok"),
         );
-        t.remove_check("price_ok", "price >= 0");
+        t.remove_check_constraint("price_ok", "price >= 0");
         note(
             "check price_ok after remove",
             t.check_constraint_exists("price_ok"),
         );
-        t.foreign_key("qty", "owners", "id");
+        t.foreign_key("owners").column("qty");
         note("fk on qty after add", t.foreign_key_exists_on("qty"));
-        t.remove_foreign_key("owner_id", "owners", "id");
+        t.remove_foreign_key("owners").column("owner_id");
         note(
             "fk on owner_id after remove",
             t.foreign_key_exists_on("owner_id"),

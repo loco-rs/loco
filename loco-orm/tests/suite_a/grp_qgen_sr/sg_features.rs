@@ -22,21 +22,21 @@ use loco_orm::{
 purpose!(pub Invite = "invite");
 purpose!(pub Reset = "reset");
 
-#[model(table = "sg_users")]
+#[model(table_name = "sg_users")]
 pub struct SgUser {
     pub id: Id<SgUser>,
     pub name: String,
     pub digest: Option<String>,
 }
 
-#[model(table = "sg_slugs")]
+#[model(table_name = "sg_slugs")]
 pub struct SgSlug {
-    #[key]
+    #[primary_key]
     pub slug: String,
     pub title: String,
 }
 
-#[model(table = "sg_pairs", key = (shop_id, id))]
+#[model(table_name = "sg_pairs", primary_key = (shop_id, id))]
 pub struct SgPair {
     pub shop_id: i32,
     pub id: i32,
@@ -297,7 +297,7 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
     assert_eq!(SgUser::find_signed(&token, db).await?, Some(ada.clone()));
 
     // a destroyed record: nil, and NotFound on the bang
-    ada.clone().delete(db).await?;
+    ada.clone().destroy(db).await?;
     assert_eq!(SgUser::find_signed(&token, db).await?, None);
     assert!(matches!(
         SgUser::find_signed_or_fail(&token, db).await,
@@ -485,7 +485,7 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     );
 
     // a vanished row: None, and NotFound on the bang
-    changed.delete(db).await?;
+    changed.destroy(db).await?;
     assert_eq!(
         SgUser::find_by_token_for::<Login, _>(&login, db).await?,
         None

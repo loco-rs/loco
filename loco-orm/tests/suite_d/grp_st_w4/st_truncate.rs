@@ -6,7 +6,7 @@ use loco_orm::migrate::DatabaseTasks;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_tr_a")]
+#[model(table_name = "st_tr_a")]
 pub struct TrA {
     pub id: Id<TrA>,
     pub name: String,

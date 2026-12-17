@@ -7,7 +7,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, SessionValue};
 
-#[model(table = "kq_posts")]
+#[model(table_name = "kq_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -68,7 +68,7 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
         ids.push(Post::new().title(title).views(views).create(ex).await?.id);
     }
     // soft-delete the most viewed post: scopes never see it
-    Post::find(ids[4], ex).await?.delete(ex).await?;
+    Post::find(ids[4], ex).await?.destroy(ex).await?;
 
     let popular: Vec<String> = Post::filter(Post::popular())
         .order(Post::views)

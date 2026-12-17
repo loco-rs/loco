@@ -53,7 +53,7 @@ async fn u01(db: &Db) -> Value {
 /// U02 a note destroyed: the counter down, both parents touched.
 async fn u02(db: &Db) -> Value {
     let n = Note::find(1, db).await.unwrap();
-    let r = n.delete(db).await;
+    let r = n.destroy(db).await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -91,7 +91,7 @@ async fn u05(db: &Db) -> Value {
 /// U06 a page destroyed with its notes: counters, touches, the `after_commit`.
 async fn u06(db: &Db) -> Value {
     let p = Page::find(2, db).await.unwrap();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     done(db, json!(r.is_ok())).await
 }
 

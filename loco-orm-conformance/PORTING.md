@@ -144,7 +144,7 @@ and `loco_orm::migrate::Schema` directly. Compile-fail rows go in
   strips them; a boolean default goes through `default_bool()`.
 - `migration__foreign_key__test_add_foreign_key_inferes_column`: loco-orm's
   `references` always adds a foreign key. Where Rails' setup has none, write
-  `big_integer(..).index()`, or the test sees two keys.
+  `bigint(..).index()`, or the test sees two keys.
 - `migrator__test_migrator_one_down`: the `sensors` log is the runner's
   `Vec<Applied>` (`mig::calls`). `apply` keeps a cumulative list, because the
   SQLite rebuild replays every earlier migration.

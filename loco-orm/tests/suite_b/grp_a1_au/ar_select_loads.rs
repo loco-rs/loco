@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ar_sl_shops")]
+#[model(table_name = "ar_sl_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
@@ -17,7 +17,7 @@ pub struct Shop {
     pub rank: i64,
 }
 
-#[model(table = "ar_sl_items")]
+#[model(table_name = "ar_sl_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

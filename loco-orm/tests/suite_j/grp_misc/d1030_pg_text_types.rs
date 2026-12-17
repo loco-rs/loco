@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1030_things")]
+#[model(table_name = "d1030_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub tags: Option<Hstore>,
@@ -182,9 +182,9 @@ async fn hstore_cycles_arrays_and_defaults() -> Result<()> {
         .create(&db)
         .await?;
     let same = row.clone().change().tags(Hstore::new().with("a", "b"));
-    assert!(!same.is_changed());
+    assert!(!same.has_changes_to_save());
     let other = row.change().tags(Hstore::new().with("a", "c"));
-    assert!(other.is_changed());
+    assert!(other.has_changes_to_save());
     finish(&db).await?;
     Ok(())
 }

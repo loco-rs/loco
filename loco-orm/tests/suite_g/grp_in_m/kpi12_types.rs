@@ -16,7 +16,7 @@ pub enum Mood {
     Happy,
 }
 
-#[model(table = "kt_rows")]
+#[model(table_name = "kt_rows")]
 pub struct Row {
     pub id: Id<Row>,
     pub small: i16,
@@ -177,7 +177,7 @@ async fn battery(ex: &impl Writes<Row>) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "kt_arrs")]
+#[model(table_name = "kt_arrs")]
 pub struct Arr {
     pub id: Id<Arr>,
     pub tags: Vec<String>,

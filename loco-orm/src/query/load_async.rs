@@ -58,7 +58,7 @@ impl<T> Loading<'_, T> {
 
     /// Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`,
     /// false after [`reset`](Self::reset).
-    pub const fn is_loaded(&self) -> bool {
+    pub const fn loaded(&self) -> bool {
         !matches!(self.state, State::Reset)
     }
 

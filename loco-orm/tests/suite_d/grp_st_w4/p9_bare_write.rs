@@ -1,7 +1,7 @@
 //! P9: a hooked create or update whose hooks need no transaction runs without `BEGIN`/`COMMIT`.
 //!
 //! The skip holds only when the model keeps every transaction-needing `Callbacks` method at its
-//! default (`before_write_in`, `after_write`, `after_write_in`, `before_commit_in`,
+//! default (`before_save_in`, `after_write`, `after_write_in`, `before_commit_in`,
 //! `after_commit_in`), its chain holds `before_*` entries alone, and nothing else on the write
 //! needs one: no db-touching validation, counter cache, touch, dependents, optimistic lock,
 //! runtime callback, outer transaction or pinned connection. Every case below checks the
@@ -51,7 +51,7 @@ fn boom() -> Error {
 }
 
 /// Only sync `before_*` hooks: the case that skips.
-#[model(table = "p9_bare", callbacks)]
+#[model(table_name = "p9_bare", callbacks)]
 pub struct P9Bare {
     pub id: Id<P9Bare>,
     pub title: String,
@@ -80,7 +80,7 @@ impl Callbacks for P9Bare {
 }
 
 /// An `after_save` chain entry keeps the transaction.
-#[model(table = "p9_after_save", callbacks)]
+#[model(table_name = "p9_after_save", callbacks)]
 pub struct P9AfterSave {
     pub id: Id<P9AfterSave>,
     pub title: String,
@@ -96,7 +96,7 @@ impl Callbacks for P9AfterSave {
 }
 
 /// An `after_commit` chain entry keeps the transaction.
-#[model(table = "p9_after_commit", callbacks)]
+#[model(table_name = "p9_after_commit", callbacks)]
 pub struct P9AfterCommit {
     pub id: Id<P9AfterCommit>,
     pub title: String,
@@ -108,25 +108,25 @@ impl Callbacks for P9AfterCommit {
     }
 }
 
-#[model(table = "p9_ov_bwi", callbacks)]
+#[model(table_name = "p9_ov_bwi", callbacks)]
 pub struct P9OvBwi {
     pub id: Id<P9OvBwi>,
     pub title: String,
 }
 
 impl Callbacks for P9OvBwi {
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         _op: Op,
         _db: &E,
     ) -> Result<()> {
-        ran("before_write_in");
+        ran("before_save_in");
         Ok(())
     }
 }
 
 /// `after_write` that fails on demand: the failure rolls the save back.
-#[model(table = "p9_ov_aw", callbacks)]
+#[model(table_name = "p9_ov_aw", callbacks)]
 pub struct P9OvAw {
     pub id: Id<P9OvAw>,
     pub title: String,
@@ -142,7 +142,7 @@ impl Callbacks for P9OvAw {
     }
 }
 
-#[model(table = "p9_ov_awi", callbacks)]
+#[model(table_name = "p9_ov_awi", callbacks)]
 pub struct P9OvAwi {
     pub id: Id<P9OvAwi>,
     pub title: String,
@@ -159,7 +159,7 @@ impl Callbacks for P9OvAwi {
     }
 }
 
-#[model(table = "p9_ov_bci", callbacks)]
+#[model(table_name = "p9_ov_bci", callbacks)]
 pub struct P9OvBci {
     pub id: Id<P9OvBci>,
     pub title: String,
@@ -172,7 +172,7 @@ impl Callbacks for P9OvBci {
     }
 }
 
-#[model(table = "p9_ov_aci", callbacks)]
+#[model(table_name = "p9_ov_aci", callbacks)]
 pub struct P9OvAci {
     pub id: Id<P9OvAci>,
     pub title: String,
@@ -191,22 +191,22 @@ impl Callbacks for P9OvAci {
     }
 }
 
-/// `before_delete_in` is no part of a create or update: the save still skips.
-#[model(table = "p9_ov_bdi", callbacks)]
+/// `before_destroy_in` is no part of a create or update: the save still skips.
+#[model(table_name = "p9_ov_bdi", callbacks)]
 pub struct P9OvBdi {
     pub id: Id<P9OvBdi>,
     pub title: String,
 }
 
 impl Callbacks for P9OvBdi {
-    async fn before_delete_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
-        ran("before_delete_in");
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
+        ran("before_destroy_in");
         Ok(())
     }
 }
 
 /// A first save that stops in `before_create` decides nothing.
-#[model(table = "p9_early", callbacks)]
+#[model(table_name = "p9_early", callbacks)]
 pub struct P9Early {
     pub id: Id<P9Early>,
     pub title: String,
@@ -222,7 +222,7 @@ impl Callbacks for P9Early {
     }
 }
 
-#[model(table = "p9_box")]
+#[model(table_name = "p9_box")]
 #[has_many(counted: P9Counted)]
 pub struct P9Box {
     pub id: Id<P9Box>,
@@ -230,7 +230,7 @@ pub struct P9Box {
     pub counted_count: i32,
 }
 
-#[model(table = "p9_counted", callbacks)]
+#[model(table_name = "p9_counted", callbacks)]
 #[belongs_to(p9_box: P9Box, counter_cache = counted_count)]
 pub struct P9Counted {
     pub id: Id<P9Counted>,
@@ -240,13 +240,13 @@ pub struct P9Counted {
 
 impl Callbacks for P9Counted {}
 
-#[model(table = "p9_shelf")]
+#[model(table_name = "p9_shelf")]
 pub struct P9Shelf {
     pub id: Id<P9Shelf>,
     pub updated_at: Timestamp,
 }
 
-#[model(table = "p9_touched", callbacks)]
+#[model(table_name = "p9_touched", callbacks)]
 #[belongs_to(p9_shelf: P9Shelf, touch)]
 pub struct P9Touched {
     pub id: Id<P9Touched>,
@@ -256,7 +256,7 @@ pub struct P9Touched {
 
 impl Callbacks for P9Touched {}
 
-#[model(table = "p9_locked", callbacks)]
+#[model(table_name = "p9_locked", callbacks)]
 pub struct P9Locked {
     pub id: Id<P9Locked>,
     pub title: String,
@@ -266,16 +266,16 @@ pub struct P9Locked {
 
 impl Callbacks for P9Locked {}
 
-#[model(table = "p9_unique", callbacks)]
+#[model(table_name = "p9_unique", callbacks)]
 pub struct P9Unique {
     pub id: Id<P9Unique>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub title: String,
 }
 
 impl Callbacks for P9Unique {}
 
-#[model(table = "p9_parent", callbacks)]
+#[model(table_name = "p9_parent", callbacks)]
 #[has_many(p9_kids: P9Kid, dependent = delete)]
 pub struct P9Parent {
     pub id: Id<P9Parent>,
@@ -284,7 +284,7 @@ pub struct P9Parent {
 
 impl Callbacks for P9Parent {}
 
-#[model(table = "p9_kid")]
+#[model(table_name = "p9_kid")]
 #[belongs_to(p9_parent: P9Parent)]
 pub struct P9Kid {
     pub id: Id<P9Kid>,
@@ -292,7 +292,7 @@ pub struct P9Kid {
 }
 
 /// A runtime `set_callback` keeps the transaction.
-#[model(table = "p9_dyn", callbacks)]
+#[model(table_name = "p9_dyn", callbacks)]
 pub struct P9Dyn {
     pub id: Id<P9Dyn>,
     pub title: String,
@@ -520,11 +520,11 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     }
     take();
 
-    // `before_delete_in` does not touch a create or update.
+    // `before_destroy_in` does not touch a create or update.
     P9OvBdi::new().title("a").create(db).await?;
     seen.take();
     P9OvBdi::new().title("b").create(db).await?;
-    assert_eq!(seen.begins(), 0, "before_delete_in is no write hook");
+    assert_eq!(seen.begins(), 0, "before_destroy_in is no write hook");
 
     // The write-side disqualifiers.
     keeps!(db, seen, P9AfterSave);

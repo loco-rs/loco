@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i64,
     pub id: i64,

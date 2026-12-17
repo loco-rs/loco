@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `randomly_named_table1` (postgres+sqlite).
-#[model(table = "randomly_named_table1")]
+#[model(table_name = "randomly_named_table1")]
 pub struct RandomlyNamedTable1 {
     pub id: Id<RandomlyNamedTable1>,
     pub some_attribute: Option<String>,
@@ -16,7 +16,7 @@ pub struct RandomlyNamedTable1 {
 crate::ser_model!(RandomlyNamedTable1);
 
 /// Table `randomly_named_table2` (postgres+sqlite).
-#[model(table = "randomly_named_table2")]
+#[model(table_name = "randomly_named_table2")]
 pub struct RandomlyNamedTable2 {
     pub id: Id<RandomlyNamedTable2>,
     pub some_attribute: Option<String>,
@@ -25,7 +25,7 @@ pub struct RandomlyNamedTable2 {
 crate::ser_model!(RandomlyNamedTable2);
 
 /// Table `randomly_named_table3` (postgres+sqlite).
-#[model(table = "randomly_named_table3")]
+#[model(table_name = "randomly_named_table3")]
 pub struct RandomlyNamedTable3 {
     pub id: Id<RandomlyNamedTable3>,
     pub some_attribute: Option<String>,
@@ -34,7 +34,7 @@ pub struct RandomlyNamedTable3 {
 crate::ser_model!(RandomlyNamedTable3);
 
 /// Table `ratings` (postgres+sqlite).
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 pub struct Rating {
     pub id: Id<Rating>,
     pub comment_id: Option<i32>,
@@ -43,7 +43,7 @@ pub struct Rating {
 crate::ser_model!(Rating);
 
 /// Table `readers` (postgres+sqlite).
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 pub struct Reader {
     pub id: Id<Reader>,
     pub post_id: i32,
@@ -55,7 +55,7 @@ pub struct Reader {
 crate::ser_model!(Reader);
 
 /// Table `recipes` (postgres+sqlite).
-#[model(table = "recipes")]
+#[model(table_name = "recipes")]
 pub struct Recipe {
     pub id: Id<Recipe>,
     pub chef_id: Option<i32>,
@@ -64,7 +64,7 @@ pub struct Recipe {
 crate::ser_model!(Recipe);
 
 /// Table `recipients` (postgres+sqlite).
-#[model(table = "recipients")]
+#[model(table_name = "recipients")]
 pub struct Recipient {
     pub id: Id<Recipient>,
     pub message_id: Option<i32>,
@@ -73,14 +73,14 @@ pub struct Recipient {
 crate::ser_model!(Recipient);
 
 /// Table `records` (postgres+sqlite).
-#[model(table = "records")]
+#[model(table_name = "records")]
 pub struct Record {
     pub id: Id<Record>,
 }
 crate::ser_model!(Record);
 
 /// Table `references` (postgres+sqlite).
-#[model(table = "references")]
+#[model(table_name = "references")]
 pub struct Reference {
     pub id: Id<Reference>,
     pub person_id: Option<i32>,
@@ -92,7 +92,7 @@ pub struct Reference {
 crate::ser_model!(Reference);
 
 /// Table `rooms` (postgres+sqlite).
-#[model(table = "rooms")]
+#[model(table_name = "rooms")]
 pub struct Room {
     pub id: Id<Room>,
     pub user_id: Option<i64>,

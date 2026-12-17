@@ -748,7 +748,7 @@ async fn l30(db: &Db) -> Value {
 /// L31 delete_line_by_composite_key.
 async fn l31(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        OrdLine::find((100001, 3i16), tx).await?.delete(tx).await?;
+        OrdLine::find((100001, 3i16), tx).await?.destroy(tx).await?;
         let total = recompute_total(tx, 100001).await?;
         let lines: Vec<i16> = OrdLine::filter(OrdLine::order_no.eq(100001))
             .select(OrdLine::line_no)
@@ -854,7 +854,7 @@ async fn l34(db: &Db) -> Value {
             .await?;
         SalesRep::find("OLD".to_owned(), tx)
             .await?
-            .delete(tx)
+            .destroy(tx)
             .await?;
         Ok(json!({"customers": customers, "orders": orders, "deleted": 1}))
     })
@@ -865,7 +865,7 @@ async fn l34(db: &Db) -> Value {
 /// L35 delete_customer_restricted.
 async fn l35(db: &Db) -> Value {
     let c = Customer::find("ACME".to_owned(), db).await.unwrap();
-    match c.delete(db).await {
+    match c.destroy(db).await {
         Err(Error::ForeignKeyViolation(_)) => json!({"error": "foreign_key_violation"}),
         Ok(_) => json!({"error": "unexpected"}),
         Err(e) => json!({"error": e.to_string()}),
@@ -880,7 +880,7 @@ async fn l36(db: &Db) -> Value {
             .await?;
         Customer::find("C0000002".to_owned(), tx)
             .await?
-            .delete(tx)
+            .destroy(tx)
             .await?;
         Ok(json!({"notes_deleted": notes, "customer_deleted": 1}))
     })
@@ -920,7 +920,7 @@ async fn l37(db: &Db) -> Value {
                 .note_key("GADGET-010")
                 .update_all(tx)
                 .await?;
-            old.delete(tx).await?;
+            old.destroy(tx).await?;
             AuditLog::new()
                 .ts_date(today())
                 .ts_time("120000")

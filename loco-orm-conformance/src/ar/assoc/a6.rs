@@ -5,7 +5,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: PComment, foreign_key = post_id)]
 #[has_many(category_posts: CategoryPost, foreign_key = post_id)]
 #[has_many(hmt_special_categories: SpecialCategory, through = category_posts, source = category, scope = |q| q.filter(SpecialCategory::type_.eq("SpecialCategory")).filter(SpecialCategory::name.is_not_null()))]
@@ -34,7 +34,7 @@ pub struct PPost {
 }
 crate::ser_model!(PPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: PPost)]
 pub struct PComment {
     pub id: Id<PComment>,
@@ -73,7 +73,7 @@ impl crate::ser::Ser for PComment {
 }
 
 /// `FirstPost` (`first_post.rb`, over `posts`) and `Author#first_posts`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct FirstPost {
     pub id: Id<FirstPost>,
     pub author_id: Option<Id<FirstAuthor>>,
@@ -99,7 +99,7 @@ pub struct FirstPost {
 }
 crate::ser_model!(FirstPost);
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(first_posts: FirstPost, foreign_key = author_id, scope = |q| q.filter(FirstPost::id.eq(Id::new(1))))]
 pub struct FirstAuthor {
     pub id: Id<FirstAuthor>,
@@ -108,7 +108,7 @@ pub struct FirstAuthor {
 crate::ser_model!(FirstAuthor);
 
 /// `Comment#ordinary_post` / `Comment#author` (`has_one :author, through: :post`) over `comments`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(ordinary_post: MPost, foreign_key = post_id)]
 #[has_one(author: MAuthor, through = ordinary_post, source = author)]
 pub struct MComment {
@@ -139,7 +139,7 @@ pub struct MComment {
 }
 crate::ser_model!(MComment);
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: MAuthor)]
 pub struct MPost {
     pub id: Id<MPost>,
@@ -148,14 +148,14 @@ pub struct MPost {
     pub body: String,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct MAuthor {
     pub id: Id<MAuthor>,
     pub name: String,
 }
 
 /// `CategoryPost` (`categories_posts`) and `SpecialCategory < Category` (`categories`).
-#[model(table = "categories_posts")]
+#[model(table_name = "categories_posts")]
 #[belongs_to(category: SpecialCategory)]
 pub struct CategoryPost {
     pub id: Id<CategoryPost>,
@@ -163,7 +163,7 @@ pub struct CategoryPost {
     pub post_id: Id<PPost>,
 }
 
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct SpecialCategory {
     pub id: Id<SpecialCategory>,
     pub name: String,
@@ -176,7 +176,7 @@ crate::ser_model!(SpecialCategory);
 
 /// `Human` / `Interest` with `inverse_of` (`human.rb`, `interest.rb`). `Human#add_callback_called`
 /// is a Ruby attribute (`attr_accessor`, false until the add callback runs); the record shows it.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(interests: AInterest, foreign_key = human_id, inverse_of = human)]
 pub struct AHuman {
     pub id: Id<AHuman>,
@@ -190,7 +190,7 @@ impl crate::ser::Ser for AHuman {
     }
 }
 
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 #[belongs_to(human: AHuman, inverse_of = interests)]
 pub struct AInterest {
     pub id: Id<AInterest>,

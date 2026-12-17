@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "table")]
+#[model(table_name = "table")]
 pub struct Table {
     pub id: Id<Table>,
 }

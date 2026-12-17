@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, StatementEvent};
 
-#[model(table = "y1_birds")]
+#[model(table_name = "y1_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     pub name: String,
@@ -51,7 +51,7 @@ fn watch(db: &Db) -> Arc<Mutex<Vec<String>>> {
 async fn guide_dirty(db: &Db) -> Result<()> {
     let bird = Bird::new().name("hen").legs(2).create(db).await?;
     let change = bird.clone().change().name("cock").legs(2);
-    assert!(change.is_changed());
+    assert!(change.has_changes_to_save());
     // `legs` is set to the value it already has: not a change.
     assert!(change.changed()[0].is(Bird::name));
     assert_eq!(change.changed().len(), 1);
@@ -66,7 +66,7 @@ async fn guide_dirty(db: &Db) -> Result<()> {
 
     // Taking a change back leaves nothing to write.
     let restored = change.restore(Bird::name);
-    assert!(!restored.is_changed());
+    assert!(!restored.has_changes_to_save());
 
     // After the write, what it changed.
     let saved = bird

@@ -50,7 +50,7 @@ pub struct Item {
     pub active: bool,
 }
 
-#[model(table = "stamped")]
+#[model(table_name = "stamped")]
 pub struct Stamped {
     pub id: Id<Stamped>,
     pub name: String,

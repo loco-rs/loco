@@ -22,7 +22,7 @@ use loco_orm::raw;
 use loco_orm::sql::{count, max, min, sum};
 use loco_orm::Dialect;
 
-#[model(table = "qg_items")]
+#[model(table_name = "qg_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub a: i64,

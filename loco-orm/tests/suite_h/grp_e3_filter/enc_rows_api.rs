@@ -126,108 +126,108 @@ impl BinaryScheme for Blob {
 }
 type Name = IgnoreCase<DetDown, Rand>;
 
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<Encrypted<Rand>>,
     pub body: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct RawPost {
     pub id: Id<RawPost>,
     pub title: Option<String>,
     pub body: Option<String>,
 }
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct StrictPost {
     pub id: Id<StrictPost>,
     pub title: Option<Encrypted<StrictRand>>,
 }
-#[model(table = "er_api_plain")]
+#[model(table_name = "er_api_plain")]
 pub struct PlainRow {
     pub id: Id<PlainRow>,
     pub title: Option<String>,
 }
-#[model(table = "er_api_books")]
+#[model(table_name = "er_api_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<Det>>,
     pub pages: Option<i64>,
 }
-#[model(table = "er_api_books")]
+#[model(table_name = "er_api_books")]
 pub struct RawBook {
     pub id: Id<RawBook>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_authors")]
+#[model(table_name = "er_api_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<Encrypted<Auth>>,
 }
-#[model(table = "er_api_authors")]
+#[model(table_name = "er_api_authors")]
 pub struct RawAuthor {
     pub id: Id<RawAuthor>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_ic")]
+#[model(table_name = "er_api_ic")]
 pub struct IcBook {
     pub id: Id<IcBook>,
     pub name: Option<Encrypted<DetDown>>,
     pub original_name: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_ic")]
+#[model(table_name = "er_api_ic")]
 pub struct RawIc {
     pub id: Id<RawIc>,
     pub name: Option<String>,
     pub original_name: Option<String>,
 }
-#[model(table = "er_api_bin")]
+#[model(table_name = "er_api_bin")]
 pub struct Bin {
     pub id: Id<Bin>,
     pub logo: Option<EncryptedBinary<Blob>>,
 }
-#[model(table = "er_api_bin")]
+#[model(table_name = "er_api_bin")]
 pub struct RawBin {
     pub id: Id<RawBin>,
     pub logo: Option<Vec<u8>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct UqBook {
     pub id: Id<UqBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<DetDown>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OptOutBook {
     pub id: Id<OptOutBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptOut>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OptInBook {
     pub id: Id<OptInBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptIn>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OldBook {
     pub id: Id<OldBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<Old>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct UqPlain {
     pub id: Id<UqPlain>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_fx")]
+#[model(table_name = "er_api_fx")]
 pub struct FxBook {
     pub id: Id<FxBook>,
     pub name: Option<Encrypted<DetDown>>,
     pub original_name: Option<Encrypted<Rand>>,
     pub metadata: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_fx")]
+#[model(table_name = "er_api_fx")]
 pub struct FxRaw {
     pub id: Id<FxRaw>,
     pub name: Option<String>,
@@ -321,7 +321,7 @@ async fn stored_post(db: &Db, id: i64) -> RawPost {
     RawPost::find(Id::new(id), db).await.unwrap()
 }
 fn encrypted(s: &Option<String>) -> bool {
-    Encrypted::<Rand>::is_encrypted(s.as_deref().unwrap())
+    Encrypted::<Rand>::encrypted(s.as_deref().unwrap())
 }
 
 /// A post written as plaintext, the way `without_encryption { create! }` leaves it.
@@ -461,7 +461,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
             .await
             .unwrap();
         let raw = RawBook::find(Id::new(*book.id.get()), &db).await.unwrap();
-        assert!(Encrypted::<Det>::is_encrypted(raw.name.as_deref().unwrap()));
+        assert!(Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()));
     })
     .await;
 }
@@ -479,9 +479,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
         })
         .await;
         let raw = RawBook::find(Id::new(*book.id.get()), &db).await.unwrap();
-        assert!(!Encrypted::<Det>::is_encrypted(
-            raw.name.as_deref().unwrap()
-        ));
+        assert!(!Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()));
     })
     .await;
 }
@@ -496,7 +494,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
             .await
             .unwrap();
         let ct = book.ciphertext_for("name").unwrap();
-        assert!(Encrypted::<Det>::is_encrypted(&ct));
+        assert!(Encrypted::<Det>::encrypted(&ct));
         assert_eq!(Encrypted::<Det>::decrypt_text(&ct).unwrap(), "Dune");
     })
     .await;
@@ -555,7 +553,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
             .unwrap();
         let book = book.decrypt(&db).await.unwrap();
         let ct = book.ciphertext_for("name").unwrap();
-        assert!(Encrypted::<Det>::is_encrypted(&ct));
+        assert!(Encrypted::<Det>::encrypted(&ct));
         assert_eq!(Encrypted::<Det>::decrypt_text(&ct).unwrap(), "Dune");
     })
     .await;
@@ -566,7 +564,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 ) {
     // A record that is not saved yet has no row; its ciphertext is the scheme's for the value.
     let ct = Encrypted::<Det>::ciphertext_for("Dune").unwrap();
-    assert!(Encrypted::<Det>::is_encrypted(&ct));
+    assert!(Encrypted::<Det>::encrypted(&ct));
     assert_eq!(Encrypted::<Det>::decrypt_text(&ct).unwrap(), "Dune");
 }
 
@@ -629,7 +627,7 @@ async fn encryption__encryptable_record_api__test_encrypt_will_preserve_case_whe
         assert_eq!(ic_read(&db, id).await, "Dune");
         ic_encrypt(&db, id).await;
         let raw = RawIc::find(Id::new(id), &db).await.unwrap();
-        assert!(Encrypted::<DetDown>::is_encrypted(
+        assert!(Encrypted::<DetDown>::encrypted(
             raw.name.as_deref().unwrap()
         ));
         assert_eq!(ic_read(&db, id).await, "Dune");
@@ -776,7 +774,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
         fx.load(&tx).await.unwrap();
         let awdr: FxBook = fx.get("awdr", &tx).await.unwrap();
         let raw = FxRaw::find(*awdr.id.get(), &tx).await.unwrap();
-        assert!(Encrypted::<DetDown>::is_encrypted(
+        assert!(Encrypted::<DetDown>::encrypted(
             raw.name.as_deref().unwrap()
         ));
     })
@@ -796,10 +794,10 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
             Some("Ruby for Rails")
         );
         let raw = FxRaw::find(*rfr.id.get(), &tx).await.unwrap();
-        assert!(Encrypted::<DetDown>::is_encrypted(
+        assert!(Encrypted::<DetDown>::encrypted(
             raw.name.as_deref().unwrap()
         ));
-        assert!(Encrypted::<Rand>::is_encrypted(
+        assert!(Encrypted::<Rand>::encrypted(
             raw.original_name.as_deref().unwrap()
         ));
         let hit = FxBook::filter(FxBook::name.eq(Name::query("Ruby for Rails")))
@@ -820,7 +818,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
         fx.load(&tx).await.unwrap();
         let pick: FxBook = fx.get("pickaxe", &tx).await.unwrap();
         let raw = FxRaw::find(*pick.id.get(), &tx).await.unwrap();
-        assert!(Encrypted::<Rand>::is_encrypted(
+        assert!(Encrypted::<Rand>::encrypted(
             raw.metadata.as_deref().unwrap()
         ));
         let json: serde_json::Value = serde_json::from_str(&pick.metadata.unwrap().0).unwrap();

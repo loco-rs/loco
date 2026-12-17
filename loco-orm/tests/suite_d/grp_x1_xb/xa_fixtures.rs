@@ -12,14 +12,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "xa_owners")]
+#[model(table_name = "xa_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
     pub active: bool,
 }
 
-#[model(table = "xa_things")]
+#[model(table_name = "xa_things")]
 #[belongs_to(owner: Owner)]
 pub struct Thing {
     pub id: Id<Thing>,

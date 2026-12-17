@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_clear_notes")]
+#[model(table_name = "xi_clear_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub title: Option<String>,
@@ -21,7 +21,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let c = n.clone().change().title("memory").score(99);
     assert_eq!(c.changed().len(), 2);
     let c = c.clear_changes();
-    assert!(!c.is_changed());
+    assert!(!c.has_changes_to_save());
     assert!(c.changes().is_empty());
     assert_eq!(c.attribute(Note::title).as_deref(), Some("memory"));
     assert_eq!(c.attribute(Note::score), Some(99));

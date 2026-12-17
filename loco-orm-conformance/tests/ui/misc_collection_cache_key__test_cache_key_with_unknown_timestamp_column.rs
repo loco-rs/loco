@@ -4,13 +4,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,
 }
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub legacy_updated_at: Option<NaiveDateTime>,

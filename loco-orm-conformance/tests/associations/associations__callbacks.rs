@@ -313,7 +313,7 @@ async fn associations__callbacks__test_has_many_callbacks_for_destroy_on_parent(
         .await
         .expect("client");
     take_cb_log();
-    firm.delete(&tx).await.expect("destroy");
+    firm.destroy(&tx).await.expect("destroy");
     check("L110", &take_cb_log());
 }
 

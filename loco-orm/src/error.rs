@@ -167,7 +167,7 @@ pub enum ErrorKind {
     Exclusion,
     /// `format` or `custom` said no.
     Invalid,
-    /// `unique`: another row has the value.
+    /// `uniqueness`: another row has the value.
     Taken,
     /// A required `belongs_to` whose parent is missing or unset (Rails `:required`).
     Required,

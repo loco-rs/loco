@@ -198,11 +198,11 @@ async fn c11(db: &Db) -> Value {
 async fn c12(db: &Db) -> Value {
     let locked = widget(4, db).await;
     take_history();
-    let r1 = locked.delete(db).await;
+    let r1 = locked.destroy(db).await;
     let l1 = take_history();
     let big = widget(3, db).await;
     take_history();
-    let r2 = big.delete(db).await;
+    let r2 = big.destroy(db).await;
     let l2 = take_history();
     let left = Widget::query()
         .order(Widget::id)
@@ -385,7 +385,7 @@ async fn c21(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     take_history();
-    g.delete(db).await.unwrap();
+    g.destroy(db).await.unwrap();
     let l = take_history();
     json!({"destroy": l, "gone": !Widget::filter(Widget::name.eq("gadget")).exists(db).await.unwrap()})
 }

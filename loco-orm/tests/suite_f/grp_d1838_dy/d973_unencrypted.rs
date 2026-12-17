@@ -31,18 +31,18 @@ impl Scheme for Lenient {
     }
 }
 
-#[model(table = "d973_strict")]
+#[model(table_name = "d973_strict")]
 pub struct StrictRow {
     pub id: Id<StrictRow>,
     pub body: Option<Encrypted<Strict>>,
 }
-#[model(table = "d973_lenient")]
+#[model(table_name = "d973_lenient")]
 pub struct LenientRow {
     pub id: Id<LenientRow>,
     pub body: Option<Encrypted<Lenient>>,
 }
 
-#[model(table = "d973_lenient")]
+#[model(table_name = "d973_lenient")]
 pub struct LenientDisk {
     pub id: Id<LenientDisk>,
     pub body: Option<String>,
@@ -100,7 +100,7 @@ async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
         .body
         .unwrap();
     let disk = [disk];
-    assert!(Encrypted::<Lenient>::is_encrypted(&disk[0]));
+    assert!(Encrypted::<Lenient>::encrypted(&disk[0]));
     assert!(!disk[0].contains("now encrypted"));
     let row = LenientRow::find(Id::new(1), &db).await.unwrap();
     assert_eq!(row.body.unwrap().0, "now encrypted");

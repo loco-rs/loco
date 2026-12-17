@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 // ---- mixin_test -----------------------------------------------------------------------------------
 
 /// `class Mixin < ActiveRecord::Base`: the `mixins` table with managed stamps.
-#[model(table = "mixins")]
+#[model(table_name = "mixins")]
 pub struct Mixin {
     pub id: Id<Mixin>,
     pub parent_id: Option<i32>,
@@ -25,7 +25,7 @@ pub struct Mixin {
 crate::ser_model!(Mixin);
 
 /// `Mixin.record_timestamps = false`.
-#[model(table = "mixins", record_timestamps = false)]
+#[model(table_name = "mixins", record_timestamps = false)]
 pub struct UnstampedMixin {
     pub id: Id<UnstampedMixin>,
     #[timestamp(none)]
@@ -39,7 +39,7 @@ crate::ser_model!(UnstampedMixin);
 // ---- reserved_word_test ---------------------------------------------------------------------------
 
 /// `Select` (`table_name = "select"`): `has_many :groups`.
-#[model(table = "select")]
+#[model(table_name = "select")]
 #[has_many(groups: RwGroup, foreign_key = select_id)]
 pub struct RwSelect {
     pub id: Id<RwSelect>,
@@ -47,7 +47,7 @@ pub struct RwSelect {
 crate::ser_model!(RwSelect);
 
 /// `Group` (`table_name = "group"`): `belongs_to :select`, `has_one :values`.
-#[model(table = "group")]
+#[model(table_name = "group")]
 #[belongs_to(select: RwSelect, foreign_key = select_id)]
 #[has_one(values_row: RwValues, foreign_key = group_id)]
 pub struct RwGroup {
@@ -59,9 +59,9 @@ pub struct RwGroup {
 crate::ser_model!(RwGroup);
 
 /// `Values` (`table_name = "values"`, `primary_key: :as`).
-#[model(table = "values")]
+#[model(table_name = "values")]
 pub struct RwValues {
-    #[key]
+    #[primary_key]
     #[column(name = "as")]
     pub as_: i64,
     pub group_id: Option<i64>,
@@ -69,7 +69,7 @@ pub struct RwValues {
 crate::ser_model!(RwValues);
 
 /// `Distinct` (`table_name = "distinct"`): `has_and_belongs_to_many :selects`.
-#[model(table = "distinct")]
+#[model(table_name = "distinct")]
 #[has_and_belongs_to_many(selects: RwSelect, join_table = "distinct_select", foreign_key = "distinct_id", association_foreign_key = "select_id")]
 pub struct RwDistinct {
     pub id: Id<RwDistinct>,
@@ -98,7 +98,7 @@ impl crate::ser::Ser for InModule {
 }
 
 /// `MyApplication::Business::Firm < Company`: `has_many :clients`, `has_one :account`.
-#[model(table = "companies", sti(column = type_, kinds = [ModKind::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [ModKind::Firm]))]
 #[has_many(clients: ModClient, foreign_key = firm_id, scope = |q| q.order(ModClient::id))]
 #[has_one(account: ModAccount, foreign_key = firm_id, dependent = delete)]
 pub struct ModFirm {
@@ -120,7 +120,7 @@ pub struct ModFirm {
 crate::ser_model!(ModFirm);
 
 /// `MyApplication::Business::Client < Company`: `belongs_to :firm, foreign_key: "client_of"`.
-#[model(table = "companies", sti(column = type_, kinds = [ModKind::Client]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [ModKind::Client]))]
 #[belongs_to(firm: ModFirm, foreign_key = client_of)]
 pub struct ModClient {
     pub id: Id<ModClient>,
@@ -149,13 +149,13 @@ impl crate::ser::Ser for ModClient {
 }
 
 /// `MyApplication::Business::Client::Contact`: the `company_contacts` table Rails infers.
-#[model(table = "company_contacts")]
+#[model(table_name = "company_contacts")]
 pub struct ModContact {
     pub id: Id<ModContact>,
 }
 
 /// `MyApplication::Billing::Account`: `belongs_to :firm, class_name: "MyApplication::Business::Firm"`.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: ModFirm, foreign_key = firm_id)]
 pub struct ModAccount {
     pub id: Id<ModAccount>,
@@ -166,7 +166,7 @@ pub struct ModAccount {
 crate::ser_model!(ModAccount);
 
 /// `MyApplication::Business::Developer`: `has_and_belongs_to_many :projects`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: ModProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
 pub struct ModDeveloper {
     pub id: Id<ModDeveloper>,
@@ -175,7 +175,7 @@ pub struct ModDeveloper {
 crate::ser_model!(ModDeveloper);
 
 /// `MyApplication::Business::Project`: `has_and_belongs_to_many :developers`.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: ModDeveloper, join_table = "developers_projects", foreign_key = "project_id", association_foreign_key = "developer_id")]
 pub struct ModProject {
     pub id: Id<ModProject>,
@@ -184,7 +184,7 @@ pub struct ModProject {
 crate::ser_model!(ModProject);
 
 /// `Shop::Collection`: `has_many :products, dependent: :nullify`.
-#[model(table = "collections")]
+#[model(table_name = "collections")]
 #[has_many(products: ShopProduct, foreign_key = collection_id, dependent = nullify)]
 pub struct ShopCollection {
     pub id: Id<ShopCollection>,
@@ -193,7 +193,7 @@ pub struct ShopCollection {
 crate::ser_model!(ShopCollection);
 
 /// `Shop::Product`: `has_many :variants, dependent: :delete_all`.
-#[model(table = "products")]
+#[model(table_name = "products")]
 #[has_many(variants: ShopVariant, foreign_key = product_id, dependent = delete_all)]
 pub struct ShopProduct {
     pub id: Id<ShopProduct>,
@@ -214,7 +214,7 @@ impl crate::ser::Ser for ShopProduct {
 }
 
 /// `Shop::Variant`.
-#[model(table = "variants")]
+#[model(table_name = "variants")]
 pub struct ShopVariant {
     pub id: Id<ShopVariant>,
     pub product_id: Option<i64>,

@@ -9,9 +9,7 @@
     clippy::too_many_lines
 )]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::encryption::ErrorKind;
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::prelude::*;
@@ -186,47 +184,47 @@ impl Scheme for Floating {
     }
 }
 
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct RawAuthor {
     pub id: Id<RawAuthor>,
     pub name: Option<String>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct PlainAuthor {
     pub id: Id<PlainAuthor>,
     pub name: Option<Encrypted<Plain>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct Author1 {
     pub id: Id<Author1>,
     pub name: Option<Encrypted<Custom1>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct Author2 {
     pub id: Id<Author2>,
     pub name: Option<Encrypted<Custom2>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct StrictAuthor {
     pub id: Id<StrictAuthor>,
     pub name: Option<Encrypted<GlobalStrict>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct LenientAuthor {
     pub id: Id<LenientAuthor>,
     pub name: Option<Encrypted<GlobalLenient>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct FixedAuthor {
     pub id: Id<FixedAuthor>,
     pub name: Option<Encrypted<Fixed>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct MixedAuthor {
     pub id: Id<MixedAuthor>,
     pub name: Option<Encrypted<Mixed>>,
 }
-#[model(table = "er_queries_authors")]
+#[model(table_name = "er_queries_authors")]
 pub struct FloatingAuthor {
     pub id: Id<FloatingAuthor>,
     pub name: Option<Encrypted<Floating>>,
@@ -275,32 +273,32 @@ impl Scheme for BookInCfgOff {
     }
 }
 
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct UnencryptedBook {
     pub id: Id<UnencryptedBook>,
     pub name: Option<String>,
 }
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct EncryptedBook {
     pub id: Id<EncryptedBook>,
     pub name: Option<Encrypted<BookDet>>,
 }
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct DowncaseBook {
     pub id: Id<DowncaseBook>,
     pub name: Option<Encrypted<BookDown>>,
 }
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct OptedOutBook {
     pub id: Id<OptedOutBook>,
     pub name: Option<Encrypted<BookOut>>,
 }
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct OptedInBook {
     pub id: Id<OptedInBook>,
     pub name: Option<Encrypted<BookIn>>,
 }
-#[model(table = "er_queries_books")]
+#[model(table_name = "er_queries_books")]
 pub struct OptedInCfgOffBook {
     pub id: Id<OptedInCfgOffBook>,
     pub name: Option<Encrypted<BookInCfgOff>>,
@@ -386,7 +384,7 @@ async fn can_decrypt_with_a_different_scheme(db: &Db) {
     assert_eq!(stored(db, id).await, old);
     let reloaded = PlainAuthor::find(Id::new(id), db).await.unwrap();
     assert_eq!(reloaded.name.unwrap().0, "dhh");
-    assert!(Encrypted::<Plain>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Plain>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme,
@@ -430,7 +428,7 @@ async fn custom_encryptor(db: &Db) {
         "1"
     );
     assert_eq!(stored(db, id).await, "2");
-    assert!(Encrypted::<Custom1>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Custom1>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_use_a_custom_encryptor,
@@ -460,7 +458,7 @@ async fn previous_contexts(db: &Db) {
         "2"
     );
     assert_eq!(*find_by_2(db, "2").await.unwrap().id.get(), id);
-    assert!(Encrypted::<Custom2>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Custom2>::encrypted(&stored(db, id).await));
 
     let raw_author = RawAuthor::find(Id::new(id), db).await.unwrap();
     raw_author
@@ -479,7 +477,7 @@ async fn previous_contexts(db: &Db) {
         "1"
     );
     assert_eq!(*find_by_2(db, "1").await.unwrap().id.get(), id);
-    assert!(!Encrypted::<Custom2>::is_encrypted(&stored(db, id).await));
+    assert!(!Encrypted::<Custom2>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_support_previous_contexts,
@@ -899,7 +897,7 @@ both!(
     cfg_off_opted_in_finds_encrypted
 );
 
-#[model(table = "er_queries_listener_books")]
+#[model(table_name = "er_queries_listener_books")]
 pub struct ListenerBook {
     pub id: Id<ListenerBook>,
     pub isbn: Option<Encrypted<BookDet>>,

@@ -514,7 +514,7 @@ pub async fn s30(db: &Db) -> Value {
             .first(&tx)
             .await?
             .ok_or("not_found")?;
-        repost.delete(&tx).await?;
+        repost.destroy(&tx).await?;
         Post::counters([pid(1)]).add(Post::reposts_count, -1).update(&tx).await?;
         User::counters([uid(4)]).add(User::posts_count, -1).update(&tx).await?;
         Ok(json!(null))
@@ -733,7 +733,7 @@ pub async fn s40(db: &Db) -> Value {
 }
 
 /// Timeline rows ranked per user, newest first (CTE for step 41).
-#[model(table = "ranked_timeline", key = (user_id, post_id))]
+#[model(table_name = "ranked_timeline", primary_key = (user_id, post_id))]
 pub struct RankedTimeline {
     pub user_id: Id<User>,
     pub post_id: Id<Post>,
@@ -742,7 +742,7 @@ pub struct RankedTimeline {
 
 /// The `posts` table read as the child side of a self-correlated count (step 40's reply and
 /// repost counters), so the subquery's columns and the outer `Post` stay distinct in scope.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostChild {
     pub id: Id<PostChild>,
     pub author_id: Id<User>,

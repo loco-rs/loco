@@ -2,22 +2,22 @@
 // of value.
 use loco_orm::prelude::*;
 
-#[model(table = "pk_authors")]
+#[model(table_name = "pk_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "pk_editors")]
+#[model(table_name = "pk_editors")]
 pub struct Editor {
     pub id: Id<Editor>,
     pub name: String,
 }
 
-#[model(table = "pk_essays")]
+#[model(table_name = "pk_essays")]
 pub struct Essay {
     pub id: Id<Essay>,
-    #[morph_to(Author, primary_key = name, Editor)]
+    #[polymorphic(Author, primary_key = name, Editor)]
     pub writer: Option<EssayWriter>,
 }
 

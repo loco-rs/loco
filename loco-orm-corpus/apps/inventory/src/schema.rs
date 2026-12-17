@@ -26,81 +26,81 @@ impl Change for CreateWarehouse {
             t.unique("sku");
         });
         s.create_table("stock_levels", |t| {
-            t.big_integer("warehouse_id");
-            t.big_integer("product_id");
+            t.bigint("warehouse_id");
+            t.bigint("product_id");
             t.integer("on_hand");
             t.integer("reserved").default(0);
             t.integer("lock_version").default(0);
             t.primary_key(&["warehouse_id", "product_id"][..]);
-            t.foreign_key("warehouse_id", "warehouses", "id");
-            t.foreign_key("product_id", "products", "id");
-            t.check("chk_stock_on_hand", "on_hand >= 0");
-            t.check(
+            t.foreign_key("warehouses").column("warehouse_id");
+            t.foreign_key("products").column("product_id");
+            t.check_constraint("chk_stock_on_hand", "on_hand >= 0");
+            t.check_constraint(
                 "chk_stock_reserved",
                 "reserved >= 0 AND reserved <= on_hand",
             );
         });
         s.create_table("transfers", |t| {
             t.id();
-            t.big_integer("from_wh_id");
-            t.big_integer("to_wh_id");
+            t.bigint("from_wh_id");
+            t.bigint("to_wh_id");
             t.string("status").limit(10).default("draft");
             t.timestamp("created_at");
             t.timestamp("received_at").null();
-            t.foreign_key("from_wh_id", "warehouses", "id");
-            t.foreign_key("to_wh_id", "warehouses", "id");
-            t.check(
+            t.foreign_key("warehouses").column("from_wh_id");
+            t.foreign_key("warehouses").column("to_wh_id");
+            t.check_constraint(
                 "chk_transfers_status",
                 "status IN ('draft','in_transit','received','cancelled')",
             );
-            t.check("chk_transfers_ends", "from_wh_id <> to_wh_id");
+            t.check_constraint("chk_transfers_ends", "from_wh_id <> to_wh_id");
         });
         s.create_table("transfer_lines", |t| {
             t.id();
-            t.big_integer("transfer_id");
-            t.big_integer("product_id");
+            t.bigint("transfer_id");
+            t.bigint("product_id");
             t.integer("qty");
             t.unique(&["transfer_id", "product_id"][..])
                 .name("ux_transfer_lines");
-            t.foreign_key("transfer_id", "transfers", "id");
-            t.foreign_key("product_id", "products", "id");
-            t.check("chk_transfer_lines_qty", "qty > 0");
+            t.foreign_key("transfers").column("transfer_id");
+            t.foreign_key("products").column("product_id");
+            t.check_constraint("chk_transfer_lines_qty", "qty > 0");
         });
         s.create_table("stock_moves", |t| {
             t.id();
-            t.big_integer("warehouse_id");
-            t.big_integer("product_id");
+            t.bigint("warehouse_id");
+            t.bigint("product_id");
             t.string("kind").limit(12);
             t.integer("qty");
             t.string("reason").limit(64).null();
             t.timestamp("moved_at");
-            t.big_integer("transfer_id").null();
-            t.foreign_key("warehouse_id", "warehouses", "id");
-            t.foreign_key("product_id", "products", "id");
-            t.foreign_key("transfer_id", "transfers", "id");
-            t.check(
+            t.bigint("transfer_id").null();
+            t.foreign_key("warehouses").column("warehouse_id");
+            t.foreign_key("products").column("product_id");
+            t.foreign_key("transfers").column("transfer_id");
+            t.check_constraint(
                 "chk_moves_kind",
                 "kind IN ('receipt','issue','transfer_out','transfer_in','adjust')",
             );
-            t.check("chk_moves_qty", "qty <> 0");
+            t.check_constraint("chk_moves_qty", "qty <> 0");
         });
         s.create_table("reservations", |t| {
             t.id();
             t.string("order_ref").limit(16);
-            t.big_integer("product_id");
-            t.big_integer("warehouse_id");
+            t.bigint("product_id");
+            t.bigint("warehouse_id");
             t.integer("qty");
             t.string("status").limit(10).default("active");
             t.timestamp("created_at");
             t.timestamp("expires_at");
             t.unique("order_ref");
-            t.foreign_key("product_id", "products", "id");
-            t.foreign_key("warehouse_id", "warehouses", "id");
-            t.check(
+            t.foreign_key("products").column("product_id");
+            t.foreign_key("warehouses").column("warehouse_id");
+            t.check_constraint(
                 "chk_res_status",
                 "status IN ('active','fulfilled','released')",
             );
-            t.check("chk_res_qty", "qty > 0");
+            t.check_constraint("chk_res_qty", "qty > 0");
         });
     }
 }
@@ -137,7 +137,7 @@ pub struct Product {
     pub lock_version: i32,
 }
 
-#[model(key = (warehouse_id, product_id))]
+#[model(primary_key = (warehouse_id, product_id))]
 #[belongs_to(warehouse: Warehouse)]
 #[belongs_to(product: Product)]
 pub struct StockLevel {

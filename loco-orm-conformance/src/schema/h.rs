@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 
 /// Table `hardbacks` (postgres+sqlite).
-#[model(table = "hardbacks")]
+#[model(table_name = "hardbacks")]
 pub struct Hardback {
     pub id: Id<Hardback>,
 }
 crate::ser_model!(Hardback);
 
 /// Table `having` (postgres+sqlite).
-#[model(table = "having")]
+#[model(table_name = "having")]
 pub struct Having {
     pub id: Id<Having>,
     #[column(name = "where")]
@@ -23,14 +23,14 @@ pub struct Having {
 crate::ser_model!(Having);
 
 /// Table `hotels` (postgres+sqlite).
-#[model(table = "hotels")]
+#[model(table_name = "hotels")]
 pub struct Hotel {
     pub id: Id<Hotel>,
 }
 crate::ser_model!(Hotel);
 
 /// Table `humans` (postgres+sqlite).
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 pub struct Human {
     pub id: Id<Human>,
     pub name: Option<String>,

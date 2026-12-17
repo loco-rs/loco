@@ -4,11 +4,8 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../w4_support/common.rs"]
-mod common;
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::common;
+use crate::scratch;
 
 use common::{pg, F};
 
@@ -31,7 +28,7 @@ use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Db, Error, JournalMode, Synchronous};
 
-#[model(table = "d145_items")]
+#[model(table_name = "d145_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
@@ -530,7 +527,7 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
     db.close().await;
 }
 
-#[model(table = "d145_mix")]
+#[model(table_name = "d145_mix")]
 pub struct Mix {
     pub id: Id<Mix>,
     pub n: f64,

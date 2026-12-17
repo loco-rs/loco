@@ -15,9 +15,9 @@ use loco_orm_conformance::prelude::*;
 use tokio::sync::Barrier;
 
 /// `Sample`: `samples (id, value)`.
-#[model(table = "samples")]
+#[model(table_name = "samples")]
 pub struct Sample {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub value: i32,
 }

@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Author` (`author.rb`): the joined and the `disable_joins` through relations.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: CommentPlain, through = posts, source = plain_comments)]
 #[has_many(no_joins_comments: CommentPlain, through = posts, source = plain_comments, disable_joins)]
@@ -38,7 +38,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `Post` (`post.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(plain_comments: CommentPlain, foreign_key = post_id)]
@@ -68,7 +68,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Comment` (`comment.rb`): `belongs_to :origin, polymorphic: true`, `has_many :ratings`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -87,7 +87,7 @@ pub struct Comment {
     pub author_id: Option<i64>,
     pub resource_id: Option<String>,
     pub resource_type: Option<String>,
-    #[morph_to(Member)]
+    #[polymorphic(Member)]
     pub origin: Option<CommentOrigin>,
     pub developer_id: Option<i32>,
     #[timestamp(none)]
@@ -100,7 +100,7 @@ crate::ser_model!(Comment);
 
 /// `Comment` read without its polymorphic `origin`: the columns in the schema's order
 /// (`origin_id`, `origin_type`), which is what a `SELECT comments.*` of Rails means.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 #[has_many(ratings: Rating, foreign_key = comment_id)]
 pub struct CommentPlain {
@@ -132,7 +132,7 @@ pub struct CommentPlain {
 crate::ser_model!(CommentPlain);
 
 /// `Rating` (`rating.rb`).
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[belongs_to(comment: CommentPlain)]
 pub struct Rating {
     pub id: Id<Rating>,
@@ -142,7 +142,7 @@ pub struct Rating {
 crate::ser_model!(Rating);
 
 /// `Member` (`member.rb`).
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[belongs_to(member_type: MemberType)]
 pub struct Member {
     pub id: Id<Member>,
@@ -154,7 +154,7 @@ pub struct Member {
 crate::ser_model!(Member);
 
 /// `MemberType` (`member_type.rb`).
-#[model(table = "member_types")]
+#[model(table_name = "member_types")]
 pub struct MemberType {
     pub id: Id<MemberType>,
     pub name: Option<String>,
@@ -165,7 +165,7 @@ crate::ser_model!(MemberType);
 
 /// `Cpk::Author` (`cpk/author.rb`): `has_many :ordered_books, -> { order(id: :desc) }`,
 /// `has_many :orders, through: :ordered_books`, and the same with `disable_joins`.
-#[model(table = "cpk_authors")]
+#[model(table_name = "cpk_authors")]
 #[has_many(ordered_books: CpkBook, foreign_key = author_id, scope = |q| q.order(CpkBook::id.desc()))]
 #[has_many(orders: CpkOrder, through = ordered_books, source = order)]
 #[has_many(no_joins_orders: CpkOrder, through = ordered_books, source = order, disable_joins)]
@@ -177,7 +177,7 @@ crate::ser_model!(CpkAuthor);
 
 /// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :order, foreign_key: [:shop_id,
 /// :order_id], counter_cache: true, touch: true`.
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 #[belongs_to(order: CpkOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch)]
 pub struct CpkBook {
     pub author_id: Id<CpkAuthor>,
@@ -190,7 +190,7 @@ pub struct CpkBook {
 crate::ser_model!(CpkBook);
 
 /// `Cpk::Order`: keyed by `(shop_id, id)`.
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 pub struct CpkOrder {
     pub shop_id: i32,
     #[column(default)]
@@ -214,7 +214,7 @@ pub mod one {
 
     /// `Member` (`member.rb`): `has_one :organization, through: :member_detail`, `has_one :club,
     /// through: :current_membership` (an STI subclass: `type = 1`), each with a `disable_joins` twin.
-    #[model(table = "members")]
+    #[model(table_name = "members")]
     #[has_one(member_detail: MemberDetail, foreign_key = member_id)]
     #[has_one(organization: Organization, through = member_detail, source = organization)]
     #[has_one(organization_without_joins: Organization, through = member_detail, source = organization, disable_joins)]
@@ -232,7 +232,7 @@ pub mod one {
     crate::ser_model!(Member);
 
     /// `MemberDetail`: `belongs_to :member`, `belongs_to :organization`.
-    #[model(table = "member_details")]
+    #[model(table_name = "member_details")]
     #[belongs_to(member: Member)]
     #[belongs_to(organization: Organization)]
     pub struct MemberDetail {
@@ -244,7 +244,7 @@ pub mod one {
     crate::ser_model!(MemberDetail);
 
     /// `Organization`.
-    #[model(table = "organizations")]
+    #[model(table_name = "organizations")]
     pub struct Organization {
         pub id: Id<Organization>,
         pub name: Option<String>,
@@ -252,7 +252,7 @@ pub mod one {
     crate::ser_model!(Organization);
 
     /// `Membership`: `belongs_to :club`.
-    #[model(table = "memberships")]
+    #[model(table_name = "memberships")]
     #[belongs_to(club: Club)]
     pub struct Membership {
         pub id: Id<Membership>,
@@ -271,7 +271,7 @@ pub mod one {
     crate::ser_model!(Membership);
 
     /// `Club`.
-    #[model(table = "clubs")]
+    #[model(table_name = "clubs")]
     pub struct Club {
         pub id: Id<Club>,
         pub name: Option<String>,
@@ -289,7 +289,7 @@ pub mod one {
     }
 
     /// `Firm < Company`: `has_one :lead_developer, class_name: "Developer"`.
-    #[model(table = "companies", sti(column = type_, kinds = [WhichFirm::Firm, WhichFirm::Agency]))]
+    #[model(table_name = "companies", sti(column = type_, kinds = [WhichFirm::Firm, WhichFirm::Agency]))]
     #[has_one(lead_developer: Developer, foreign_key = firm_id)]
     pub struct Firm {
         pub id: Id<Firm>,
@@ -310,7 +310,7 @@ pub mod one {
     crate::ser_model!(Firm);
 
     /// `Developer`: `belongs_to :firm`.
-    #[model(table = "developers")]
+    #[model(table_name = "developers")]
     pub struct Developer {
         pub id: Id<Developer>,
         pub name: Option<String>,
@@ -333,7 +333,7 @@ pub mod one {
     }
 
     /// `Project`: `belongs_to :firm`, `has_one :lead_developer, through: :firm`.
-    #[model(table = "projects")]
+    #[model(table_name = "projects")]
     #[belongs_to(firm: Firm)]
     #[has_one(lead_developer: Developer, through = firm, source = lead_developer)]
     #[has_one(lead_developer_disable_joins: Developer, through = firm, source = lead_developer, disable_joins)]
@@ -357,7 +357,7 @@ pub mod habtm {
 
     /// `Vertex` (`vertex.rb`): `has_and_belongs_to_many :sources, class_name: "Vertex", join_table:
     /// "edges", foreign_key: "sink_id", association_foreign_key: "source_id"`.
-    #[model(table = "vertices")]
+    #[model(table_name = "vertices")]
     #[has_and_belongs_to_many(
         sources: Vertex,
         join_table = "edges",
@@ -370,7 +370,7 @@ pub mod habtm {
 
     /// `User` (`user.rb`): `has_and_belongs_to_many :jobs_pool, class_name: "Job", join_table:
     /// "jobs_pool"`: the relation has the join table's own name.
-    #[model(table = "users")]
+    #[model(table_name = "users")]
     #[has_and_belongs_to_many(jobs_pool: Job, join_table = "jobs_pool")]
     pub struct User {
         pub id: Id<User>,
@@ -386,7 +386,7 @@ pub mod habtm {
     crate::ser_model!(User);
 
     /// `Job`.
-    #[model(table = "jobs")]
+    #[model(table_name = "jobs")]
     pub struct Job {
         pub id: Id<Job>,
         pub ideal_reference_id: Option<i32>,

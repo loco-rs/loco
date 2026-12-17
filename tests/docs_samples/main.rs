@@ -13,7 +13,7 @@
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_rs::prelude::*;
 
-#[model(table = "doc_posts")]
+#[model(table_name = "doc_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -23,13 +23,13 @@ pub struct Post {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "doc_tenants")]
+#[model(table_name = "doc_tenants")]
 pub struct Tenant {
     pub id: Id<Tenant>,
     pub name: String,
 }
 
-#[model(table = "doc_documents")]
+#[model(table_name = "doc_documents")]
 pub struct Document {
     pub id: Id<Document>,
     pub tenant_id: Id<Tenant>,
@@ -50,7 +50,7 @@ impl Change for CreateTables {
         s.create_table("doc_posts", |t| {
             t.id();
             t.string("title");
-            t.big_integer("views").default(0);
+            t.bigint("views").default(0);
             t.timestamp("published_at").null();
             t.timestamps();
         });

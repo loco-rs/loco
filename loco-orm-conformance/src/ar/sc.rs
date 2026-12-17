@@ -10,7 +10,7 @@ use crate::ar::assoc::z1::Comment;
 
 /// `SpecialPostWithDefaultScope`: `default_scope { where(id: [1, 5, 6]) }` over `posts`, its
 /// inheritance column disabled.
-#[model(table = "posts", default_scope = ids_one_five_six)]
+#[model(table_name = "posts", default_scope = ids_one_five_six)]
 pub struct SpecialPostWithDefaultScope {
     pub id: Id<SpecialPostWithDefaultScope>,
     pub title: String,
@@ -23,7 +23,7 @@ fn ids_one_five_six(q: Query<SpecialPostWithDefaultScope>) -> Query<SpecialPostW
 }
 
 /// `Comment` with `belongs_to :special_post_with_default_scope, foreign_key: :post_id`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(special_post_with_default_scope: SpecialPostWithDefaultScope, foreign_key = post_id)]
 pub struct ScComment {
     pub id: Id<ScComment>,
@@ -33,7 +33,7 @@ pub struct ScComment {
 crate::ser_model!(ScComment);
 
 /// `ThreadsafeDeveloper`: `def self.default_scope; ..; limit(1); end`.
-#[model(table = "developers", default_scope = limit_one)]
+#[model(table_name = "developers", default_scope = limit_one)]
 pub struct ThreadsafeDeveloper {
     pub id: Id<ThreadsafeDeveloper>,
     pub name: Option<String>,
@@ -81,7 +81,7 @@ use loco_orm::__private::requery;
 
 /// `DeveloperFilteredOnJoins` (`developer.rb`): `default_scope { joins(:projects).where(projects:
 /// { name: "Active Controller" }) }` over `developers`, `projects` through `developers_projects`.
-#[model(table = "developers", default_scope = filtered_on_joins)]
+#[model(table_name = "developers", default_scope = filtered_on_joins)]
 #[has_many(developers_projects: DevelopersProject, foreign_key = developer_id)]
 pub struct DeveloperFilteredOnJoins {
     pub id: Id<DeveloperFilteredOnJoins>,
@@ -121,7 +121,7 @@ fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilte
 // ---- joining a target that has a default scope (D246) ----------------------------------------
 
 /// `Author`: `has_many :categorizations`, `has_many :special_categorizations`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(categorizations: ScCategorization, foreign_key = author_id)]
 #[has_many(special_categorizations: ScSpecialCategorization, foreign_key = author_id)]
 #[has_many(posts_with_default_include: PostWithDefaultInclude, foreign_key = author_id)]
@@ -150,7 +150,7 @@ pub struct ScAuthor {
 crate::ser_model!(ScAuthor);
 
 /// `Category`: `has_many :special_categorizations`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(special_categorizations: ScSpecialCategorization, foreign_key = category_id)]
 pub struct ScCategory {
     pub id: Id<ScCategory>,
@@ -168,7 +168,7 @@ loco_orm::alias!(
 );
 
 /// `Categorization`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: ScCategory)]
 pub struct ScCategorization {
     pub id: Id<ScCategorization>,
@@ -187,7 +187,7 @@ fn special_categorizations_only(
 }
 
 /// `SpecialCategorization`: `default_scope { where(special: true) }` over `categorizations`.
-#[model(table = "categorizations", default_scope = special_categorizations_only)]
+#[model(table_name = "categorizations", default_scope = special_categorizations_only)]
 #[belongs_to(category: ScCategory)]
 pub struct ScSpecialCategorization {
     pub id: Id<ScSpecialCategorization>,
@@ -206,7 +206,7 @@ use crate::ar::assoc::h1::Project as EagerProject;
 macro_rules! eager_developer {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[model(table = "developers", default_load = [projects])]
+        #[model(table_name = "developers", default_load = [projects])]
         #[has_and_belongs_to_many(
             projects: EagerProject,
             join_table = "developers_projects",
@@ -246,7 +246,7 @@ eager_developer!(
 );
 
 /// `PostWithDefaultInclude`: `default_scope { includes(:comments) }`, `has_many :comments`.
-#[model(table = "posts", default_load = [comments])]
+#[model(table_name = "posts", default_load = [comments])]
 #[has_many(comments: DefaultIncludeComment, foreign_key = post_id)]
 pub struct PostWithDefaultInclude {
     pub id: Id<PostWithDefaultInclude>,
@@ -257,7 +257,7 @@ pub struct PostWithDefaultInclude {
 crate::ser_model!(PostWithDefaultInclude);
 
 /// `Comment` of a `PostWithDefaultInclude` (`comment.rb`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct DefaultIncludeComment {
     pub id: Id<DefaultIncludeComment>,
     pub post_id: Id<PostWithDefaultInclude>,
@@ -287,7 +287,7 @@ pub struct DefaultIncludeComment {
 crate::ser_model!(DefaultIncludeComment);
 
 /// `DeveloperWithIncludes`: `has_many :audit_logs`, `default_scope { includes(:audit_logs) }`.
-#[model(table = "developers", default_load = [audit_logs])]
+#[model(table_name = "developers", default_load = [audit_logs])]
 #[has_many(audit_logs: ScAuditLog, foreign_key = developer_id)]
 pub struct DeveloperWithIncludes {
     pub id: Id<DeveloperWithIncludes>,
@@ -298,7 +298,7 @@ pub struct DeveloperWithIncludes {
 crate::ser_model!(DeveloperWithIncludes);
 
 /// `AuditLog`.
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 pub struct ScAuditLog {
     pub id: Id<ScAuditLog>,
     pub message: String,
@@ -318,7 +318,7 @@ pub enum ReferencesCommentKind {
 }
 
 /// `Developer` as the target of `belongs_to :developer`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct ReferencedDeveloper {
     pub id: Id<ReferencedDeveloper>,
     pub name: Option<String>,
@@ -338,7 +338,7 @@ fn references_developer(
 
 /// `CommentWithDefaultScopeReferencesAssociation < Comment`.
 #[model(
-    table = "comments",
+    table_name = "comments",
     default_scope = references_developer,
     sti(column = type_, kinds = [ReferencesCommentKind::CommentWithDefaultScopeReferencesAssociation])
 )]
@@ -376,7 +376,7 @@ impl crate::ser::Ser for CommentWithDefaultScopeReferencesAssociation {
 }
 
 /// `PostWithCommentWithDefaultScopeReferencesAssociation`: the comments and the first comment.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(
     comment_with_default_scope_references_associations: CommentWithDefaultScopeReferencesAssociation,
     foreign_key = post_id
@@ -403,7 +403,7 @@ fn special_categorization_scope(
 }
 
 /// `PostWithSpecialCategorization < Post`: `has_many :categorizations`, a default scope that joins them.
-#[model(table = "posts", default_scope = special_categorization_scope)]
+#[model(table_name = "posts", default_scope = special_categorization_scope)]
 #[has_many(categorizations: PostCategorization, foreign_key = post_id)]
 pub struct PostWithSpecialCategorization {
     pub id: Id<PostWithSpecialCategorization>,
@@ -435,7 +435,7 @@ impl crate::ser::Ser for PostWithSpecialCategorization {
 }
 
 /// `Post` read with no class of its own (it is retyped through `type`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PlainPost {
     pub id: Id<PlainPost>,
     pub author_id: Option<Id<ScAuthor>>,
@@ -447,7 +447,7 @@ pub struct PlainPost {
 crate::ser_model!(PlainPost);
 
 /// `Categorization` read by its `post_id` and its `category_id`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 pub struct PostCategorization {
     pub id: Id<PostCategorization>,
     pub category_id: Option<i32>,

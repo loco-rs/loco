@@ -23,22 +23,22 @@ impl Change for CreateCounters {
         });
         s.create_table("replies", |t| {
             t.id();
-            t.big_integer("topic_id");
+            t.bigint("topic_id");
             t.string("body").limit(30);
             t.index("topic_id");
-            t.foreign_key("topic_id", "topics", "id");
+            t.foreign_key("topics").column("topic_id");
         });
         s.create_table("notes", |t| {
             t.id();
-            t.big_integer("topic_id");
+            t.bigint("topic_id");
             t.string("body").limit(30);
             t.index("topic_id");
-            t.foreign_key("topic_id", "topics", "id");
+            t.foreign_key("topics").column("topic_id");
         });
         s.create_table("comments", |t| {
             t.id();
             t.string("commentable_type").limit(20);
-            t.big_integer("commentable_id");
+            t.bigint("commentable_id");
             t.string("body").limit(30);
             t.index(&["commentable_type", "commentable_id"][..]);
         });
@@ -98,7 +98,7 @@ pub struct Note {
 #[model]
 pub struct Comment {
     pub id: Id<Comment>,
-    #[morph_to(Topic, Photo, counter_cache = comments_count)]
+    #[polymorphic(Topic, Photo, counter_cache = comments_count)]
     pub commentable: CommentCommentable,
     pub body: String,
 }

@@ -725,7 +725,7 @@ mod rewhere {
 }
 
 /// `comments` with the `title` column the Rails test names (the table is only rendered, never read).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct TitledComment {
     pub id: Id<TitledComment>,
     pub title: String,

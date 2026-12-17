@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 
 /// `SpacePirate` (`pirates`): every association has an `_with_annotation` twin whose scope is
 /// `annotate("..")`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[belongs_to(parrot: HParrot, foreign_key = parrot_id)]
 #[belongs_to(parrot_with_annotation: HParrot, foreign_key = parrot_id, scope = |q| q.annotate("that tells jokes"))]
 #[has_and_belongs_to_many(parrots: HParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id")]
@@ -29,7 +29,7 @@ pub struct SpacePirate {
 }
 crate::ser_model!(SpacePirate);
 
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct HParrot {
     pub id: Id<HParrot>,
     pub name: Option<String>,
@@ -51,7 +51,7 @@ pub struct HParrot {
 }
 crate::ser_model!(HParrot);
 
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct HShip {
     pub id: Id<HShip>,
     pub name: Option<String>,
@@ -69,7 +69,7 @@ pub struct HShip {
 }
 crate::ser_model!(HShip);
 
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct HBird {
     pub id: Id<HBird>,
     pub name: Option<String>,
@@ -78,23 +78,23 @@ pub struct HBird {
 }
 crate::ser_model!(HBird);
 
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[has_many(price_estimates: HPriceEstimate, as = estimate_of)]
 pub struct HTreasure {
     pub id: Id<HTreasure>,
     pub name: Option<String>,
     #[column(name = "type")]
     pub type_: Option<String>,
-    #[morph_to(SpacePirate)]
+    #[polymorphic(SpacePirate)]
     pub looter: HLooter,
     pub ship_id: Option<i64>,
 }
 crate::ser_model!(HTreasure);
 
-#[model(table = "price_estimates")]
+#[model(table_name = "price_estimates")]
 pub struct HPriceEstimate {
     pub id: Id<HPriceEstimate>,
-    #[morph_to(HTreasure = "Treasure")]
+    #[polymorphic(HTreasure = "Treasure")]
     pub estimate_of: HEstimateOf,
     pub price: Option<i32>,
     pub currency: Option<String>,
@@ -102,10 +102,10 @@ pub struct HPriceEstimate {
 crate::ser_model!(HPriceEstimate);
 
 /// `Speedometer` (`speedometer.rb`): keyed on `speedometer_id`, `has_many :minivans`.
-#[model(table = "speedometers")]
+#[model(table_name = "speedometers")]
 #[has_many(minivans: HMinivan, foreign_key = speedometer_id)]
 pub struct HSpeedometer {
-    #[key]
+    #[primary_key]
     pub speedometer_id: String,
     pub name: Option<String>,
     pub dashboard_id: Option<String>,
@@ -113,7 +113,7 @@ pub struct HSpeedometer {
 crate::ser_model!(HSpeedometer);
 
 /// `Minivan` (`minivans`): no primary key (`id: false`, `minivan_id` is an ordinary column).
-#[model(table = "minivans", key = none)]
+#[model(table_name = "minivans", primary_key = none)]
 pub struct HMinivan {
     pub minivan_id: Option<String>,
     pub name: Option<String>,

@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1604_hosts")]
+#[model(table_name = "d1604_hosts")]
 pub struct Host {
     pub id: Id<Host>,
     pub name: String,

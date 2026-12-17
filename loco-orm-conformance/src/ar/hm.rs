@@ -15,7 +15,7 @@ fn defaulty(q: Query<HmBulb>) -> Query<HmBulb> {
 
 /// `Car`: `has_many :bulbs`, and the relations whose scope removes or replaces the default scope
 /// of `Bulb` (`car.rb`: `all_bulbs`, `other_bulbs`, `old_bulbs`, `all_bulbs2`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(bulbs: HmBulb, foreign_key = car_id)]
 #[has_many(all_bulbs: HmBulb, foreign_key = car_id, scope = |q| q.unscope(HmBulb::name))]
 #[has_many(other_bulbs: HmBulb, foreign_key = car_id, scope = |q| q.unscope(HmBulb::name).filter(HmBulb::name.eq("other")))]
@@ -38,7 +38,7 @@ pub struct HmCar {
 crate::ser_model!(HmCar);
 
 /// `Bulb`: `default_scope { where(name: "defaulty") }`, `belongs_to :car`.
-#[model(table = "bulbs", default_scope = defaulty)]
+#[model(table_name = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: HmCar)]
 pub struct HmBulb {
     #[column(name = "ID")]
@@ -53,7 +53,7 @@ crate::ser_model!(HmBulb);
 
 /// `Post#comments` (`has_many :comments`, its inverse is `Comment#post`, which keeps the counter
 /// `legacy_comments_count`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: HmComment, foreign_key = post_id, inverse_of = post)]
 pub struct HmPost {
     pub id: Id<HmPost>,
@@ -64,7 +64,7 @@ pub struct HmPost {
 }
 crate::ser_model!(HmPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: HmPost, counter_cache = legacy_comments_count)]
 pub struct HmComment {
     pub id: Id<HmComment>,
@@ -78,7 +78,7 @@ crate::ser_model!(HmComment);
 pub static RAISING_CLIENT: AtomicI64 = AtomicI64::new(0);
 
 /// `Firm`: `has_many :clients, -> { order "id" }, dependent: :destroy`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients: HmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HmClient::type_.eq("Client")).order(HmClient::id.asc()))]
 pub struct HmFirm {
     pub id: Id<HmFirm>,
@@ -90,7 +90,7 @@ crate::ser_model!(HmFirm);
 
 /// `Client < Company`: `before_destroy :overwrite_to_raise`, which raises on the one instance
 /// the test picked.
-#[model(table = "companies", callbacks)]
+#[model(table_name = "companies", callbacks)]
 #[belongs_to(firm: HmFirm)]
 pub struct HmClient {
     pub id: Id<HmClient>,
@@ -102,7 +102,7 @@ pub struct HmClient {
 crate::ser_model!(HmClient);
 
 impl Callbacks for HmClient {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if *self.id.get() == RAISING_CLIENT.load(Ordering::SeqCst) {
             return Err(Error::aborted::<Self>(Op::Delete));
         }
@@ -112,7 +112,7 @@ impl Callbacks for HmClient {
 
 /// `Topic`: `has_many :replies, dependent: :destroy, foreign_key: "parent_id"`; a `Reply` is a
 /// `Topic` (`Reply < Topic`), so a reply has replies of its own.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: HmTopic, foreign_key = parent_id, dependent = delete, counter_cache = replies_count)]
 #[belongs_to(parent: HmTopic, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct HmTopic {
@@ -153,7 +153,7 @@ fn rejected(q: Query<HmRejectedTopic>) -> Query<HmRejectedTopic> {
 /// `DefaultRejectedTopic < Topic` (`default_scope { where(approved: false) }`), with
 /// `Topic#approved_replies` (`has_many :approved_replies, -> { approved }, class_name: "Reply",
 /// foreign_key: "parent_id", counter_cache: "replies_count"`).
-#[model(table = "topics", default_scope = rejected)]
+#[model(table_name = "topics", default_scope = rejected)]
 #[has_many(approved_replies: HmApprovedReply, foreign_key = parent_id, counter_cache = replies_count, scope = |q| q.filter(HmApprovedReply::approved.eq(true)))]
 pub struct HmRejectedTopic {
     pub id: Id<HmRejectedTopic>,
@@ -166,7 +166,7 @@ pub struct HmRejectedTopic {
 crate::ser_model!(HmRejectedTopic);
 
 /// `Reply` as `approved_replies` reads it.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct HmApprovedReply {
     pub id: Id<HmApprovedReply>,
     pub title: Option<String>,
@@ -178,7 +178,7 @@ crate::ser_model!(HmApprovedReply);
 
 /// `Author`: `has_many :essays, primary_key: :name, as: :writer` (`writer_id` holds the author's
 /// name; the `writer_type` test is the relation's own filter).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(essays: crate::schema::e::Essay, foreign_key = writer_id, primary_key = name, scope = |q| q.filter(crate::schema::e::Essay::writer_type.eq("Author")))]
 pub struct HmAuthor {
     pub id: Id<HmAuthor>,
@@ -201,7 +201,7 @@ pub const TOPIC_EMAIL: &str = "test@test.com";
 
 /// `Developer#audit_logs`; `AuditLog#message` is NOT NULL in the table and read as nullable here,
 /// so the test can ask `where(message: nil)` as Rails does.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(audit_logs: HmAuditLog, foreign_key = developer_id)]
 pub struct HmDeveloper {
     pub id: Id<HmDeveloper>,
@@ -209,7 +209,7 @@ pub struct HmDeveloper {
 }
 crate::ser_model!(HmDeveloper);
 
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: HmDeveloper)]
 pub struct HmAuditLog {
     pub id: Id<HmAuditLog>,
@@ -219,7 +219,7 @@ pub struct HmAuditLog {
 crate::ser_model!(HmAuditLog);
 
 /// `Post#taggings` (`as: :taggable`) and `Tagging#taggable`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: HmTagging, as = taggable)]
 pub struct HmTaggedPost {
     pub id: Id<HmTaggedPost>,
@@ -228,11 +228,11 @@ pub struct HmTaggedPost {
 }
 crate::ser_model!(HmTaggedPost);
 
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct HmTagging {
     pub id: Id<HmTagging>,
     pub tag_id: Option<i32>,
-    #[morph_to(HmTaggedPost = "Post")]
+    #[polymorphic(HmTaggedPost = "Post")]
     pub taggable: HmTaggingTaggable,
 }
 crate::ser_model!(HmTagging);
@@ -241,7 +241,7 @@ crate::ser_model!(HmTagging);
 /// essays whose writer is a `Human`), then `source: :writer, source_type: "Human"` (the writer's
 /// name is `essays.writer_id`). The polymorphic `writer` is read as a plain `belongs_to` over
 /// `humans.name`, the `writer_type` test being the `essays` link's filter.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(essays_of_humans: HmEssay, foreign_key = category_id, primary_key = name, scope = |q| q.filter(HmEssay::type_.eq("TypedEssay")).filter(HmEssay::writer_type.eq("Human")))]
 #[has_many(human_writers_of_typed_essays: HmHuman, through = essays_of_humans, source = human_writer)]
 pub struct HmCategory {
@@ -253,7 +253,7 @@ pub struct HmCategory {
 }
 crate::ser_model!(HmCategory);
 
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(human_writer: HmHuman, foreign_key = writer_id, primary_key = name)]
 pub struct HmEssay {
     pub id: Id<HmEssay>,
@@ -268,7 +268,7 @@ pub struct HmEssay {
 }
 crate::ser_model!(HmEssay);
 
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 pub struct HmHuman {
     pub id: Id<HmHuman>,
     pub name: Option<String>,
@@ -276,7 +276,7 @@ pub struct HmHuman {
 crate::ser_model!(HmHuman);
 
 /// `posts(:welcome).comments`: the comments with every column of their table.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: crate::schema::c::Comment, foreign_key = post_id)]
 pub struct HmWelcomePost {
     pub id: Id<HmWelcomePost>,

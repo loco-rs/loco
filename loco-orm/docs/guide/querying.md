@@ -162,7 +162,7 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 `find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
 Rails `take` (any row, no order added) is `.take(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
-`.take_required(db)` (`Error::NotFound` when no row matches).
+`.take_or_fail(db)` (`Error::NotFound` when no row matches).
 
 Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
 tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
@@ -553,9 +553,9 @@ in its table), and the expression must have that column's type.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # fn main() {}
-#[model(table = "q_shop_totals")]
+#[model(table_name = "q_shop_totals")]
 pub struct ShopTotal {
-    #[key]
+    #[primary_key]
     pub shop_id: Id<Shop>,
     pub items: i64,
     pub worth: i64,
@@ -1032,6 +1032,49 @@ Condition scopes compose with `&` and `|` (Rails `merge` and `or`), take argumen
 like any function, and work inside relation conditions:
 `Author::books.any(Book::in_print())`.
 
+To chain query scopes the Rails way (`Book.available.newest.limit(5)`), mark them
+`#[scope]` inside a `#[scopes]` block. Each becomes a static that starts from
+`Book::query()` and a method of the generated `BookScopes` trait on the query, so they
+chain in any order and mix with the builder:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model]
+# pub struct Book {
+#     pub id: Id<Book>,
+#     #[column(default)]
+#     pub out_of_print: bool,
+#     pub year_published: i32,
+#     pub created_at: Timestamp,
+# }
+#[scopes]
+impl Book {
+    #[scope]
+    pub fn available(q: Query<Book>) -> Query<Book> {
+        q.filter(Book::out_of_print.eq(false))
+    }
+    #[scope]
+    pub fn newest(q: Query<Book>) -> Query<Book> {
+        q.order(Book::created_at.desc())
+    }
+    #[scope]
+    pub fn published_before(q: Query<Book>, year: i32) -> Query<Book> {
+        q.filter(Book::year_published.lt(year))
+    }
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::available().newest().limit(5).all(db).await?;
+let old = Book::query().published_before(1975).available().count(db).await?;
+# let _ = (books, old);
+# Ok(()) }
+```
+
+The scope's name is still an associated item, so it cannot share a column's name. Code in
+another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
+Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
+
 `default_scope` and `unscoped`: see §48.
 
 ## 16. Dynamic finders
@@ -1356,9 +1399,9 @@ query can `join_on` it.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # fn main() {}
-#[model(table = "author_totals")]
+#[model(table_name = "author_totals")]
 pub struct AuthorTotal {
-    #[key]
+    #[primary_key]
     pub author_id: Id<Author>,
     pub books: i64,
 }
@@ -1386,11 +1429,11 @@ that loops back on itself.
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String }
-#[model(table = "lineage")]
+#[model(table_name = "lineage")]
 pub struct Lineage {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub parent_id: Option<Id<Item>>,
 }
@@ -1594,7 +1637,7 @@ in a query that has not joined it is a compile error.
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
 # async fn guide_alias(db: &Db) -> Result<()> {
 alias!(pub Above = Item as "above");
@@ -1638,7 +1681,7 @@ their own, most often `exists(..)`. A condition read as a value is `Option<bool>
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
 # async fn guide_scalar(db: &Db) -> Result<()> {
 // Is there anything over 80? One statement, no table of its own.
@@ -1670,7 +1713,7 @@ the statement is the one Rails writes.
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub name: String, pub price: i32 }
 # async fn guide_widening(db: &Db) -> Result<()> {
 // Items dearer than the average price: an integer column against a `f64` subquery.
@@ -1698,7 +1741,7 @@ with `.select(..).one(&db)`; a select of aggregates only is one row, so it is se
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "lines")]
+# #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_distinct(db: &Db) -> Result<()> {
 // Add up each quantity once, however often it was ordered.
@@ -1718,7 +1761,7 @@ column and call `count_values`: the window (`order`, `limit`, `offset`) is appli
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "lines")]
+# #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub note: Option<String> }
 # async fn guide_count_values(db: &Db) -> Result<()> {
 // How many of the first four lines carry a note?
@@ -1743,7 +1786,7 @@ text (`3.5`).
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "lines")]
+# #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_avg_decimal(db: &Db) -> Result<()> {
 let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
@@ -1762,7 +1805,7 @@ and `last_n(n, db)` read the first or last `n` rows, in the order the query retu
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "lines")]
+# #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_nth(db: &Db) -> Result<()> {
 let second: Option<Line> = Line::query().nth(1, db).await?;
@@ -1781,10 +1824,10 @@ so a join that repeats a record does not make a second one appear.
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "shops")]
+# #[model(table_name = "shops")]
 # #[has_many(items: Item)]
 # pub struct Shop { pub id: Id<Shop>, pub name: String }
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # #[belongs_to(shop: Shop)]
 # pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop> }
 # async fn guide_exists_page(db: &Db) -> Result<()> {
@@ -1803,10 +1846,10 @@ update answers `Error::Validation` and sends nothing; `validate()` checks withou
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # pub struct Post {
 #     pub id: Id<Post>,
-#     #[validate(presence, length(min = 3, max = 10))]
+#     #[validate(presence, length(minimum = 3, maximum = 10))]
 #     pub title: String,
 # }
 # async fn guide_validate(db: &Db) -> Result<()> {
@@ -1831,7 +1874,7 @@ of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preload
 `Query::raw()` is the query the scope never touches.
 
 ```rust,ignore
-#[model(table = "notes", default_scope = live, default_scope = by_title)]
+#[model(table_name = "notes", default_scope = live, default_scope = by_title)]
 pub struct Note { /* .. */ }
 
 fn live(q: Query<Note>) -> Query<Note> { q.filter(Note::archived.eq(false)) }
@@ -1991,7 +2034,7 @@ let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
 let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
 let mut loaded = posts().load(db).await?;      // one statement
 let (size, any) = (loaded.size(), loaded.any()); // no statement
-loaded.reset();                                // loaded.is_loaded() == false
+loaded.reset();                                // loaded.loaded() == false
 ```
 
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
@@ -2015,7 +2058,7 @@ An aggregate over an included table is a left join: `Account::query().left_joins
 `or` takes two queries that differ only in their conditions; over grouped queries it ORs the
 `HAVING`s (`Grouped::or`). A query that took a clause off with `unscope` takes it off the query it
 is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
-row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
+row lock (`Locked::merge`, `locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2023,7 +2066,7 @@ row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFuncti
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub name: String, pub delta: i32 }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{abs, count};
@@ -2038,7 +2081,7 @@ let names = groups()
     .all(db)
     .await?;
 let locked = Item::query().lock().merge(Item::query().limit(2));
-assert!(locked.is_locked());
+assert!(locked.locked());
 # Ok(()) }
 ```
 
@@ -2056,7 +2099,7 @@ Recipes for `finder_test.rb` rows; no new API.
 # fn main() {}
 # #[db_enum]
 # pub enum WhichTopic { #[stored("Topic")] Topic, #[stored("Reply")] Reply }
-# #[model(table = "topics", sti(column = type_))]
+# #[model(table_name = "topics", sti(column = type_))]
 # pub struct Topic {
 #     pub id: Id<Topic>,
 #     pub type_: Option<WhichTopic>,
@@ -2065,7 +2108,7 @@ Recipes for `finder_test.rb` rows; no new API.
 #     pub approved: bool,
 #     pub parent_id: Option<Id<Topic>>,
 # }
-# #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply]))]
+# #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::Reply]))]
 # pub struct Reply {
 #     pub id: Id<Reply>,
 #     pub type_: WhichTopic,
@@ -2100,8 +2143,8 @@ let there = Customer::query().offset(1).order(Customer::last_name.asc()).contain
 # Ok(()) }
 ```
 
-A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
-composite key is declared with `#[model(key = (a, b))]` (§89). A value outside `i64` cannot be bound,
+A string primary key is `#[primary_key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
+composite key is declared with `#[model(primary_key = (a, b))]` (§89). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
 ## 84. `relations_test` remainder (R5, D181)
@@ -2154,13 +2197,13 @@ its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an 
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "pk_people")]
+# #[model(table_name = "pk_people")]
 # #[has_many(reports: Person, foreign_key = manager_id)]
 # #[has_many(posts: Post, foreign_key = person_id)]
 # #[has_many(report_posts: Post, through = reports, source = posts)]
 # #[has_many(reports_of_reports: Person, through = reports, source = reports)]
 # pub struct Person { pub id: Id<Person>, pub name: String, pub manager_id: Option<Id<Person>> }
-# #[model(table = "pk_posts")]
+# #[model(table_name = "pk_posts")]
 # pub struct Post { pub id: Id<Post>, pub person_id: Id<Person>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 # let boss: Person = any();
@@ -2209,12 +2252,12 @@ drops a join it already made. Here the alias is a type when you name it, and a r
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; run(&db).await }
-# #[model(table = "ij_authors")]
+# #[model(table_name = "ij_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # #[has_many(welcome_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Welcome")))]
 # #[has_many(draft_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Draft")))]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "ij_posts")]
+# #[model(table_name = "ij_posts")]
 # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 alias!(pub Drafts = Post as "drafts");
@@ -2280,14 +2323,14 @@ and the other readers of the link all read the replaced order.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn by_title(q: Query<Post>) -> Query<Post> { q.order(Post::title) }
-#[model(table = "posts", default_scope = by_title)]   // default_scope { order(:title) }
+#[model(table_name = "posts", default_scope = by_title)]   // default_scope { order(:title) }
 pub struct Post { /* .. */
 #   pub id: Id<Post>,
 #   pub author_id: Option<Id<Author>>,
 #   pub title: String,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: Post, foreign_key = author_id)]                        // ORDER BY title ASC
 #[has_one(last_post: Post, foreign_key = author_id,
     scope = |q| q.reorder(Post::title.desc()))]                        // ORDER BY title DESC
@@ -2319,21 +2362,21 @@ and a ninth join does not either.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<T1>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T2>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T3>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T4>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T5>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T6>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T7>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T8>(&db).await?; run(&db).await }
-# #[model(table = "ds_t1")]
+# #[model(table_name = "ds_t1")]
 # pub struct T1 { pub id: Id<T1>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t2")]
+# #[model(table_name = "ds_t2")]
 # pub struct T2 { pub id: Id<T2>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t3")]
+# #[model(table_name = "ds_t3")]
 # pub struct T3 { pub id: Id<T3>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t4")]
+# #[model(table_name = "ds_t4")]
 # pub struct T4 { pub id: Id<T4>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t5")]
+# #[model(table_name = "ds_t5")]
 # pub struct T5 { pub id: Id<T5>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t6")]
+# #[model(table_name = "ds_t6")]
 # pub struct T6 { pub id: Id<T6>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t7")]
+# #[model(table_name = "ds_t7")]
 # pub struct T7 { pub id: Id<T7>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t8")]
+# #[model(table_name = "ds_t8")]
 # pub struct T8 { pub id: Id<T8>, pub k: i32, pub v: i32 }
 # async fn run(db: &Db) -> Result<()> {
 let q = T1::query()
@@ -2375,21 +2418,21 @@ implemented for the query of one model, in scope where the extension is wanted:
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "ds_t1")]
+# #[model(table_name = "ds_t1")]
 # pub struct T1 { pub id: Id<T1>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t2")]
+# #[model(table_name = "ds_t2")]
 # pub struct T2 { pub id: Id<T2>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t3")]
+# #[model(table_name = "ds_t3")]
 # pub struct T3 { pub id: Id<T3>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t4")]
+# #[model(table_name = "ds_t4")]
 # pub struct T4 { pub id: Id<T4>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t5")]
+# #[model(table_name = "ds_t5")]
 # pub struct T5 { pub id: Id<T5>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t6")]
+# #[model(table_name = "ds_t6")]
 # pub struct T6 { pub id: Id<T6>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t7")]
+# #[model(table_name = "ds_t7")]
 # pub struct T7 { pub id: Id<T7>, pub k: i32, pub v: i32 }
-# #[model(table = "ds_t8")]
+# #[model(table_name = "ds_t8")]
 # pub struct T8 { pub id: Id<T8>, pub k: i32, pub v: i32 }
 # async fn run(db: &Db) -> Result<()> {
 # let db: Db = any();
@@ -2430,7 +2473,7 @@ count is `Error::Configuration` before any statement is sent, and a direction th
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "bx_books", key = (author_id, id))]
+# #[model(table_name = "bx_books", primary_key = (author_id, id))]
 # pub struct Book { pub author_id: i32, pub id: i32, pub title: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let db: Db = any();
@@ -2483,10 +2526,10 @@ relations every `Model::query()` loads, and the output type has the accessors.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "comments")]
+# #[model(table_name = "comments")]
 # #[belongs_to(post: Post)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
-# #[model(table = "posts", default_load = [comments])]
+# #[model(table_name = "posts", default_load = [comments])]
 # #[has_many(comments: Comment, foreign_key = post_id)]
 # pub struct Post { pub id: Id<Post>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
@@ -2514,10 +2557,10 @@ reference; the names are identifiers of relations of the same model, never strin
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<LivePost>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; run(&db).await }
 # use loco_orm::__private::requery;
-# #[model(table = "sc_posts")]
+# #[model(table_name = "sc_posts")]
 # #[has_many(comments: Comment, foreign_key = post_id)]
 # pub struct LivePost { pub id: Id<LivePost>, pub title: String }
-# #[model(table = "sc_comments")]
+# #[model(table_name = "sc_comments")]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<LivePost>, pub body: String }
 # async fn run(db: &Db) -> Result<()> {
 fn approved(q: Query<LivePost>) -> Query<LivePost> {
@@ -2625,9 +2668,9 @@ joins the relation (rows stay the projected value), while `.includes(Post::comme
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Owner>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Bar>(&db).await?; run(&db).await }
-# #[model(table = "qc_owners")]
+# #[model(table_name = "qc_owners")]
 # pub struct Owner { pub id: Id<Owner>, pub name: String }
-# #[model(table = "qc_bar", key = none)]
+# #[model(table_name = "qc_bar", primary_key = none)]
 # pub struct Bar { pub id: Id<Owner> }
 # async fn run(db: &Db) -> Result<()> {
 let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
@@ -2693,7 +2736,7 @@ quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Issue>(&db).await?; run(&db).await }
 # use chrono::{NaiveDate, NaiveDateTime};
-# #[model(table = "qc_issues")]
+# #[model(table_name = "qc_issues")]
 # pub struct Issue { pub id: Id<Issue>, pub closed_at: Option<NaiveDateTime> }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{count, date};
@@ -2719,15 +2762,15 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Variant>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Warehouse>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Level>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Stock>(&db).await?; run(&db).await }
-# #[model(table = "qc_variants")]
+# #[model(table_name = "qc_variants")]
 # pub struct Variant { pub id: Id<Variant>, pub sku: String }
-# #[model(table = "qc_warehouses")]
+# #[model(table_name = "qc_warehouses")]
 # pub struct Warehouse { pub id: Id<Warehouse>, pub active: bool }
-# #[model(table = "qc_levels")]
+# #[model(table_name = "qc_levels")]
 # #[belongs_to(warehouse: Warehouse)]
 # pub struct Level { pub id: Id<Level>, pub variant_id: Id<Variant>, pub warehouse_id: Id<Warehouse>, pub on_hand: i64, pub reserved: i64 }
-# #[model(table = "qc_stock")]
-# pub struct Stock { #[key] pub variant: Id<Variant>, pub available: i64 }
+# #[model(table_name = "qc_stock")]
+# pub struct Stock { #[primary_key] pub variant: Id<Variant>, pub available: i64 }
 # async fn run(db: &Db) -> Result<()> {
 // Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
 //                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
@@ -2763,7 +2806,7 @@ shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or c
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Product>(&db).await?; run(&db).await }
 # use rust_decimal::Decimal;
-# #[model(table = "qc_products")]
+# #[model(table_name = "qc_products")]
 # pub struct Product { pub id: Id<Product>, pub handle: String, pub price: Decimal, pub compare_at_price_cents: i64 }
 # async fn run(db: &Db) -> Result<()> {
 // Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
@@ -2814,9 +2857,9 @@ databases), so timestamps that straddle midnight count as one day apart however 
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Group>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
-# #[model(table = "qc_groups")]
-# pub struct Group { #[key] pub code: String, pub parent: Option<String>, pub label: String }
-# #[model(table = "qc_gitems")]
+# #[model(table_name = "qc_groups")]
+# pub struct Group { #[primary_key] pub code: String, pub parent: Option<String>, pub label: String }
+# #[model(table_name = "qc_gitems")]
 # pub struct Item { pub id: Id<Item>, pub group_code: String }
 # async fn run(db: &Db) -> Result<()> {
 let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
@@ -2842,9 +2885,9 @@ PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
 ## 190. Blank-padded `char` columns, `char = N` (SR, D1965)
 
 ```rust,ignore
-#[model(table = "parts")]
+#[model(table_name = "parts")]
 pub struct Part {
-    #[key]
+    #[primary_key]
     #[column(char = 6)]
     pub code: String,
     #[column(char = 4)]
@@ -2877,9 +2920,9 @@ day with no matching row stays in the result with zero counts.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::sql::{add_days, count_distinct, count_of, date, select, val};
-# #[model(table = "ds_hits")]
+# #[model(table_name = "ds_hits")]
 # pub struct Hit { pub id: Id<Hit>, pub visitor: i64, pub at: Timestamp }
-#[model(table = "days", key = none)]
+#[model(table_name = "days", primary_key = none)]
 pub struct Day {
     pub day: Date,
 }
@@ -3026,7 +3069,7 @@ employee, not the manager. To filter on the aliased read, join it under an alias
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
-# #[model(table = "stream_notes")]
+# #[model(table_name = "stream_notes")]
 # pub struct Note { pub id: Id<Note>, pub owner: String, pub qty: i32 }
 # async fn run(db: &Db) -> Result<()> {
 let mut rows = Note::filter(Note::owner.eq("ann")).order(Note::qty).stream(db).await?;
@@ -3053,16 +3096,16 @@ scope may join: `Model::query()` applies the join and its condition to every rea
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-#[model(table = "sj_authors")]
+#[model(table_name = "sj_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
 
-#[model(table = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
+#[model(table_name = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
 
-#[model(table = "sj_comments")]
+#[model(table_name = "sj_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
 
@@ -3070,7 +3113,7 @@ pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: Strin
 fn with_live_author(q: Query<Note>) -> Query<Note, impl Sized> {
     q.joins(Note::author).filter(Author::active.eq(true))
 }
-#[model(table = "sj_posts", default_scope = with_live_author)]
+#[model(table_name = "sj_posts", default_scope = with_live_author)]
 #[belongs_to(author: Author)]
 pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub title: String }
 
@@ -3109,13 +3152,13 @@ join comes with it.
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "sj2_authors")]
+# #[model(table_name = "sj2_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # pub struct Author { pub id: Id<Author>, pub active: bool }
-# #[model(table = "sj2_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
+# #[model(table_name = "sj2_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 # #[belongs_to(author: Author)]
 # pub struct Post { pub id: Id<Post>, pub author_id: Id<Author> }
-# #[model(table = "sj2_comments")]
+# #[model(table_name = "sj2_comments")]
 # #[belongs_to(post: Post)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post> }
 # async fn guide_scope_join_to(db: &Db) -> Result<()> {
@@ -3235,10 +3278,10 @@ either side makes the comparison NULL, so the rows it reaches are left out, as w
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Product>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<StockLevel>(&db).await?; run(&db).await }
 # use loco_orm::sql::{min, sum};
-# #[model(table = "kpi_products")]
+# #[model(table_name = "kpi_products")]
 # #[has_many(stock_levels: StockLevel)]
 # pub struct Product { pub id: Id<Product>, pub unit_cost: Decimal, pub reorder_point: i32 }
-# #[model(table = "kpi_stock_levels")]
+# #[model(table_name = "kpi_stock_levels")]
 # #[belongs_to(product: Product)]
 # pub struct StockLevel { pub id: Id<StockLevel>, pub product_id: Id<Product>, pub on_hand: i32 }
 # async fn run(db: &Db) -> Result<()> {
@@ -3484,7 +3527,7 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 ## 583. A relation scope that preloads, and grouped hop-by-hop preloads (XD, D2313)
 
 ```rust,ignore
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging))]          // Rails: `-> { includes(:tagging) }`
 #[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging), inverse_of = tagging)] // the inverse already holds it
 pub struct Tagging { /* .. */ }

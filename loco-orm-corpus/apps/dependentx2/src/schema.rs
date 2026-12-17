@@ -19,7 +19,7 @@ impl Change for CreateAll {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30);
-                t.big_integer("person_id").null();
+                t.bigint("person_id").null();
                 t.index("person_id");
             });
         }
@@ -31,7 +31,7 @@ impl Change for CreateAll {
             t.id();
             t.string("name").limit(30);
             t.string("commentable_type").limit(30);
-            t.big_integer("commentable_id");
+            t.bigint("commentable_id");
         });
         s.create_table("groups", |t| {
             t.id();
@@ -39,8 +39,8 @@ impl Change for CreateAll {
         });
         s.create_table("memberships", |t| {
             t.id();
-            t.big_integer("person_id");
-            t.big_integer("group_id");
+            t.bigint("person_id");
+            t.bigint("group_id");
         });
     }
 }
@@ -55,7 +55,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(posts: Post, foreign_key = person_id, dependent = delete)]
 #[has_many(notes: Note, foreign_key = person_id, dependent = delete_all)]
 #[has_many(tags: Tag, foreign_key = person_id, dependent = nullify)]
@@ -75,7 +75,7 @@ pub struct Person {
 
 macro_rules! child {
     ($($m:ident => $t:literal),+) => {$(
-        #[model(table = $t)]
+        #[model(table_name = $t)]
         pub struct $m {
             pub id: Id<$m>,
             pub name: String,
@@ -85,7 +85,7 @@ macro_rules! child {
 }
 child!(Note => "notes", Tag => "tags", Lock => "locks", Guard => "guards", Profile => "profiles", Avatar => "avatars", Badge => "badges", Seal => "seals", Stamp => "stamps");
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: Comment, as = commentable, dependent = delete)]
 pub struct Post {
     pub id: Id<Post>,
@@ -93,28 +93,28 @@ pub struct Post {
     pub person_id: Option<Id<Person>>,
 }
 
-#[model(table = "photos")]
+#[model(table_name = "photos")]
 #[has_many(comments: Comment, as = commentable, dependent = delete_all)]
 pub struct Photo {
     pub id: Id<Photo>,
     pub name: String,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub name: String,
-    #[morph_to(Post, Photo)]
+    #[polymorphic(Post, Photo)]
     pub commentable: CommentCommentable,
 }
 
-#[model(table = "groups")]
+#[model(table_name = "groups")]
 pub struct Group {
     pub id: Id<Group>,
     pub name: String,
 }
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(person: Person)]
 #[belongs_to(group: Group)]
 pub struct Membership {

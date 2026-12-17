@@ -3,14 +3,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "clients")]
+#[model(table_name = "clients")]
 pub struct Client {
     pub id: Id<Client>,
     pub name: Option<String>,
 }
 
 async fn after(client: Client, db: &Db) -> Result<()> {
-    client.delete(db).await?;
+    client.destroy(db).await?;
     client.change().name(Some("something else".to_owned())).update(db).await?;
     Ok(())
 }

@@ -19,7 +19,9 @@ impl Change for CreateLegacy {
             t.string("RepName").limit(30);
             t.char("Manager", 3).null();
             t.char("Active", 1).default("Y");
-            t.foreign_key("Manager", "SalesRep", "RepCode");
+            t.foreign_key("SalesRep")
+                .column("Manager")
+                .primary_key("RepCode");
         });
         s.create_table("user", |t| {
             t.string("UserID").limit(10).primary_key();
@@ -31,7 +33,7 @@ impl Change for CreateLegacy {
             t.string("code").limit(10).primary_key();
             t.string("Name").limit(30);
             t.string("parent").limit(10).null();
-            t.foreign_key("parent", "group", "code");
+            t.foreign_key("group").column("parent").primary_key("code");
         });
         s.create_table("WHSE", |t| {
             t.char("WHSE", 3).primary_key();
@@ -48,7 +50,7 @@ impl Change for CreateLegacy {
             t.char("ACTIVE", 1).default("Y");
             t.string("key").limit(20).null();
             t.unique("key").name("ITEM_KEY");
-            t.foreign_key("group", "group", "code");
+            t.foreign_key("group").column("group").primary_key("code");
         });
         s.create_table("CUSTMAST", |t| {
             t.char("CUSTNO", 8).primary_key();
@@ -82,12 +84,16 @@ impl Change for CreateLegacy {
             for i in 1..=12 {
                 t.char(&format!("FLAG{i:02}"), 1).null();
             }
-            t.check("CUSTMAST_STATUS", "\"STATUS\" IN ('A','H','I')");
+            t.check_constraint("CUSTMAST_STATUS", "\"STATUS\" IN ('A','H','I')");
             t.index("CUSTNAME").name("CUSTMAST_NAME");
             t.index("REP").name("CUSTMAST_REP");
             t.index(&["STATE", "CITY"][..]).name("CUSTMAST_ST");
-            t.foreign_key("PRICELVL", "PriceLevel", "Level");
-            t.foreign_key("REP", "SalesRep", "RepCode");
+            t.foreign_key("PriceLevel")
+                .column("PRICELVL")
+                .primary_key("Level");
+            t.foreign_key("SalesRep")
+                .column("REP")
+                .primary_key("RepCode");
         });
         s.create_table("order", |t| {
             t.integer("order_no").primary_key();
@@ -100,17 +106,23 @@ impl Change for CreateLegacy {
             t.decimal("total", 13, 2).default(0);
             t.char("Rep", 3).null();
             t.string("EnteredBy").limit(10).null();
-            t.check("order_type", "\"type\" IN ('S','R','Q')");
-            t.check(
+            t.check_constraint("order_type", "\"type\" IN ('S','R','Q')");
+            t.check_constraint(
                 "order_status",
                 "\"status\" IN ('OP','BO','SH','IN','CX','HD')",
             );
             t.index(&["CustNo", "OrderDate"][..]).name("order_cust");
             t.index("OrderDate").name("order_date");
             t.index("status").name("order_status_idx");
-            t.foreign_key("CustNo", "CUSTMAST", "CUSTNO");
-            t.foreign_key("Rep", "SalesRep", "RepCode");
-            t.foreign_key("EnteredBy", "user", "UserID");
+            t.foreign_key("CUSTMAST")
+                .column("CustNo")
+                .primary_key("CUSTNO");
+            t.foreign_key("SalesRep")
+                .column("Rep")
+                .primary_key("RepCode");
+            t.foreign_key("user")
+                .column("EnteredBy")
+                .primary_key("UserID");
         });
         s.create_table("ORDLINE", |t| {
             t.integer("order_no");
@@ -122,10 +134,12 @@ impl Change for CreateLegacy {
             t.decimal("EXT", 13, 2);
             t.char("from", 3).null();
             t.primary_key(&["order_no", "LINE_NO"][..]);
-            t.foreign_key("order_no", "order", "order_no")
+            t.foreign_key("order")
+                .column("order_no")
+                .primary_key("order_no")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
-            t.foreign_key("from", "WHSE", "WHSE");
+            t.foreign_key("ITEM").column("ITEMNO").primary_key("ITEMNO");
+            t.foreign_key("WHSE").column("from").primary_key("WHSE");
         });
         s.create_table("WHSE_STOCK", |t| {
             t.string("ITEMNO").limit(15);
@@ -134,9 +148,9 @@ impl Change for CreateLegacy {
             t.decimal("QTY", 11, 3).default(0);
             t.date("LASTCOUNT").null();
             t.primary_key(&["ITEMNO", "WHSE", "BIN"][..]);
-            t.check("WHSE_STOCK_QTY", "\"QTY\" >= 0");
-            t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
-            t.foreign_key("WHSE", "WHSE", "WHSE");
+            t.check_constraint("WHSE_STOCK_QTY", "\"QTY\" >= 0");
+            t.foreign_key("ITEM").column("ITEMNO").primary_key("ITEMNO");
+            t.foreign_key("WHSE").column("WHSE").primary_key("WHSE");
         });
         s.create_table("NEXTNUM", |t| {
             t.string("key").limit(10).primary_key();
@@ -181,9 +195,9 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "CUSTMAST")]
+#[model(table_name = "CUSTMAST")]
 pub struct Customer {
-    #[key]
+    #[primary_key]
     #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
@@ -426,9 +440,9 @@ pub struct Customer {
     pub flag12: Option<String>,
 }
 
-#[model(table = "order")]
+#[model(table_name = "order")]
 pub struct Order {
-    #[key]
+    #[primary_key]
     #[column(name = "order_no")]
     pub order_no: i32,
     #[column(name = "CustNo", char = 8)]
@@ -451,7 +465,7 @@ pub struct Order {
     pub entered_by: Option<String>,
 }
 
-#[model(table = "ORDLINE", key = (order_no, line_no))]
+#[model(table_name = "ORDLINE", primary_key = (order_no, line_no))]
 pub struct OrdLine {
     #[column(name = "order_no")]
     pub order_no: i32,
@@ -471,9 +485,9 @@ pub struct OrdLine {
     pub from_whse: Option<String>,
 }
 
-#[model(table = "ITEM")]
+#[model(table_name = "ITEM")]
 pub struct Item {
-    #[key]
+    #[primary_key]
     #[column(name = "ITEMNO")]
     pub itemno: String,
     #[column(name = "DESCR")]
@@ -494,9 +508,9 @@ pub struct Item {
     pub key_text: Option<String>,
 }
 
-#[model(table = "group")]
+#[model(table_name = "group")]
 pub struct Group {
-    #[key]
+    #[primary_key]
     #[column(name = "code")]
     pub code: String,
     #[column(name = "Name")]
@@ -505,16 +519,16 @@ pub struct Group {
     pub parent: Option<String>,
 }
 
-#[model(table = "WHSE")]
+#[model(table_name = "WHSE")]
 pub struct Whse {
-    #[key]
+    #[primary_key]
     #[column(name = "WHSE", char = 3)]
     pub whse: String,
     #[column(name = "NAME")]
     pub name: String,
 }
 
-#[model(table = "WHSE_STOCK", key = (itemno, whse, bin))]
+#[model(table_name = "WHSE_STOCK", primary_key = (itemno, whse, bin))]
 pub struct WhseStock {
     #[column(name = "ITEMNO")]
     pub itemno: String,
@@ -528,9 +542,9 @@ pub struct WhseStock {
     pub lastcount: Option<Date>,
 }
 
-#[model(table = "SalesRep")]
+#[model(table_name = "SalesRep")]
 pub struct SalesRep {
-    #[key]
+    #[primary_key]
     #[column(name = "RepCode", char = 3)]
     pub rep_code: String,
     #[column(name = "RepName")]
@@ -541,9 +555,9 @@ pub struct SalesRep {
     pub active: String,
 }
 
-#[model(table = "PriceLevel")]
+#[model(table_name = "PriceLevel")]
 pub struct PriceLevel {
-    #[key]
+    #[primary_key]
     #[column(name = "Level")]
     pub level: i16,
     #[column(name = "Descr")]
@@ -552,9 +566,9 @@ pub struct PriceLevel {
     pub discount: Decimal,
 }
 
-#[model(table = "user")]
+#[model(table_name = "user")]
 pub struct User {
-    #[key]
+    #[primary_key]
     #[column(name = "UserID")]
     pub user_id: String,
     #[column(name = "FullName")]
@@ -565,16 +579,16 @@ pub struct User {
     pub last_login: Option<Date>,
 }
 
-#[model(table = "NEXTNUM")]
+#[model(table_name = "NEXTNUM")]
 pub struct NextNum {
-    #[key]
+    #[primary_key]
     #[column(name = "key")]
     pub key_text: String,
     #[column(name = "value")]
     pub value_n: i32,
 }
 
-#[model(table = "NOTES", key = (note_type, note_key, seq))]
+#[model(table_name = "NOTES", primary_key = (note_type, note_key, seq))]
 pub struct Note {
     #[column(name = "NOTE_TYPE")]
     pub note_type: String,
@@ -590,7 +604,7 @@ pub struct Note {
     pub note_date: Date,
 }
 
-#[model(table = "AUDITLOG", key = none)]
+#[model(table_name = "AUDITLOG", primary_key = none)]
 pub struct AuditLog {
     #[column(name = "TS_DATE")]
     pub ts_date: Date,
@@ -606,9 +620,9 @@ pub struct AuditLog {
     pub keyval: String,
 }
 
-#[model(view, table = "V_CUST_OPEN")]
+#[model(view, table_name = "V_CUST_OPEN")]
 pub struct CustOpen {
-    #[key]
+    #[primary_key]
     #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
@@ -624,9 +638,9 @@ pub struct CustOpen {
 }
 
 /// CTE models for the group / rep trees (L13-L15): `recursive_cte` walks them.
-#[model(table = "group_walk")]
+#[model(table_name = "group_walk")]
 pub struct GroupWalk {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub parent: Option<String>,
 }

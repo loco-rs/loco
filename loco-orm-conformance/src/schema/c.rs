@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 
 /// Table `cake_designers` (postgres+sqlite).
-#[model(table = "cake_designers")]
+#[model(table_name = "cake_designers")]
 pub struct CakeDesigner {
     pub id: Id<CakeDesigner>,
 }
 crate::ser_model!(CakeDesigner);
 
 /// Table `CamelCase` (postgres+sqlite).
-#[model(table = "CamelCase")]
+#[model(table_name = "CamelCase")]
 pub struct CamelCase {
     pub id: Id<CamelCase>,
     pub name: Option<String>,
@@ -22,14 +22,14 @@ pub struct CamelCase {
 crate::ser_model!(CamelCase);
 
 /// Table `carriers` (postgres+sqlite).
-#[model(table = "carriers")]
+#[model(table_name = "carriers")]
 pub struct Carrier {
     pub id: Id<Carrier>,
 }
 crate::ser_model!(Carrier);
 
 /// Table `cars` (postgres+sqlite).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 pub struct Car {
     pub id: Id<Car>,
     pub person_id: Option<i64>,
@@ -50,7 +50,7 @@ pub struct Car {
 crate::ser_model!(Car);
 
 /// Table `carts` (postgres+sqlite).
-#[model(table = "carts", key = (id, shop_id))]
+#[model(table_name = "carts", primary_key = (id, shop_id))]
 pub struct Cart {
     pub id: i64,
     pub shop_id: i64,
@@ -59,7 +59,7 @@ pub struct Cart {
 crate::ser_model!(Cart);
 
 /// Table `categories` (postgres+sqlite).
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct Category {
     pub id: Id<Category>,
     pub name: String,
@@ -70,7 +70,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// Table `categories_posts` (postgres+sqlite).
-#[model(table = "categories_posts")]
+#[model(table_name = "categories_posts")]
 pub struct CategoriesPost {
     pub id: Id<CategoriesPost>,
     pub category_id: i32,
@@ -79,7 +79,7 @@ pub struct CategoriesPost {
 crate::ser_model!(CategoriesPost);
 
 /// Table `categorizations` (postgres+sqlite).
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 pub struct Categorization {
     pub id: Id<Categorization>,
     pub category_id: Option<i32>,
@@ -91,9 +91,9 @@ pub struct Categorization {
 crate::ser_model!(Categorization);
 
 /// Table `chat_messages` (postgres only).
-#[model(table = "chat_messages")]
+#[model(table_name = "chat_messages")]
 pub struct ChatMessage {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub content: Option<String>,
@@ -101,9 +101,9 @@ pub struct ChatMessage {
 crate::ser_model!(ChatMessage);
 
 /// Table `chat_messages_custom_pk` (postgres only).
-#[model(table = "chat_messages_custom_pk")]
+#[model(table_name = "chat_messages_custom_pk")]
 pub struct ChatMessagesCustomPk {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub message_id: Uuid,
     pub content: Option<String>,
@@ -111,7 +111,7 @@ pub struct ChatMessagesCustomPk {
 crate::ser_model!(ChatMessagesCustomPk);
 
 /// Table `chefs` (postgres+sqlite).
-#[model(table = "chefs")]
+#[model(table_name = "chefs")]
 pub struct Chef {
     pub id: Id<Chef>,
     pub employable_id: Option<i32>,
@@ -127,14 +127,14 @@ pub struct Chef {
 crate::ser_model!(Chef);
 
 /// Table `circles` (postgres+sqlite).
-#[model(table = "circles")]
+#[model(table_name = "circles")]
 pub struct Circle {
     pub id: Id<Circle>,
 }
 crate::ser_model!(Circle);
 
 /// Table `citations` (postgres+sqlite).
-#[model(table = "citations")]
+#[model(table_name = "citations")]
 pub struct Citation {
     pub id: Id<Citation>,
     pub book1_id: Option<i64>,
@@ -144,7 +144,7 @@ pub struct Citation {
 crate::ser_model!(Citation);
 
 /// Table `clothing_items` (postgres+sqlite).
-#[model(table = "clothing_items")]
+#[model(table_name = "clothing_items")]
 pub struct ClothingItem {
     pub id: Id<ClothingItem>,
     pub clothing_type: Option<String>,
@@ -157,7 +157,7 @@ pub struct ClothingItem {
 crate::ser_model!(ClothingItem);
 
 /// Table `clubs` (postgres+sqlite).
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 pub struct Club {
     pub id: Id<Club>,
     pub name: Option<String>,
@@ -166,7 +166,7 @@ pub struct Club {
 crate::ser_model!(Club);
 
 /// Table `cold_jokes` (postgres+sqlite).
-#[model(table = "cold_jokes")]
+#[model(table_name = "cold_jokes")]
 pub struct ColdJoke {
     pub id: Id<ColdJoke>,
     pub cold_name: Option<String>,
@@ -174,7 +174,7 @@ pub struct ColdJoke {
 crate::ser_model!(ColdJoke);
 
 /// Table `collections` (postgres+sqlite).
-#[model(table = "collections")]
+#[model(table_name = "collections")]
 pub struct Collection {
     pub id: Id<Collection>,
     pub name: Option<String>,
@@ -182,7 +182,7 @@ pub struct Collection {
 crate::ser_model!(Collection);
 
 /// Table `colleges` (postgres+sqlite).
-#[model(table = "colleges")]
+#[model(table_name = "colleges")]
 pub struct College {
     pub id: Id<College>,
     pub name: String,
@@ -190,7 +190,7 @@ pub struct College {
 crate::ser_model!(College);
 
 /// Table `colnametests` (postgres+sqlite).
-#[model(table = "colnametests")]
+#[model(table_name = "colnametests")]
 pub struct Colnametest {
     pub id: Id<Colnametest>,
     pub references: i32,
@@ -198,7 +198,7 @@ pub struct Colnametest {
 crate::ser_model!(Colnametest);
 
 /// Table `columns` (postgres+sqlite).
-#[model(table = "columns")]
+#[model(table_name = "columns")]
 pub struct Column {
     pub id: Id<Column>,
     pub record_id: Option<i64>,
@@ -206,7 +206,7 @@ pub struct Column {
 crate::ser_model!(Column);
 
 /// Table `comment_overlapping_counter_caches` (postgres+sqlite).
-#[model(table = "comment_overlapping_counter_caches")]
+#[model(table_name = "comment_overlapping_counter_caches")]
 pub struct CommentOverlappingCounterCach {
     pub id: Id<CommentOverlappingCounterCach>,
     pub user_comments_count_id: Option<i32>,
@@ -217,7 +217,7 @@ pub struct CommentOverlappingCounterCach {
 crate::ser_model!(CommentOverlappingCounterCach);
 
 /// Table `comments` (postgres+sqlite).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: i32,
@@ -247,7 +247,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// Table `companies` (postgres+sqlite).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Company {
     pub id: Id<Company>,
     #[column(name = "type")]
@@ -267,7 +267,7 @@ pub struct Company {
 crate::ser_model!(Company);
 
 /// Table `computers` (postgres+sqlite).
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 pub struct Computer {
     pub id: Id<Computer>,
     pub system: Option<String>,
@@ -283,8 +283,8 @@ pub struct Computer {
 crate::ser_model!(Computer);
 
 // Table `computers_developers` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "computers_developers")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "computers_developers")]
 // pub struct ComputersDeveloper {
 //     pub computer_id: Option<i64>,
 //     pub developer_id: Option<i64>,
@@ -296,7 +296,7 @@ crate::ser_model!(Computer);
 // crate::ser_model!(ComputersDeveloper);
 
 /// Table `content` (postgres+sqlite).
-#[model(table = "content")]
+#[model(table_name = "content")]
 pub struct Content {
     pub id: Id<Content>,
     pub title: Option<String>,
@@ -306,7 +306,7 @@ pub struct Content {
 crate::ser_model!(Content);
 
 /// Table `content_positions` (postgres+sqlite).
-#[model(table = "content_positions")]
+#[model(table_name = "content_positions")]
 pub struct ContentPosition {
     pub id: Id<ContentPosition>,
     pub content_id: Option<i32>,
@@ -314,7 +314,7 @@ pub struct ContentPosition {
 crate::ser_model!(ContentPosition);
 
 /// Table `contracts` (postgres+sqlite).
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 pub struct Contract {
     pub id: Id<Contract>,
     pub developer_id: Option<i64>,
@@ -326,16 +326,16 @@ pub struct Contract {
 crate::ser_model!(Contract);
 
 /// Table `countries` (postgres+sqlite).
-#[model(table = "countries")]
+#[model(table_name = "countries")]
 pub struct Country {
-    #[key]
+    #[primary_key]
     pub country_id: String,
     pub name: Option<String>,
 }
 crate::ser_model!(Country);
 
 /// Table `countries_treaties` (postgres+sqlite).
-#[model(table = "countries_treaties", key = (country_id, treaty_id))]
+#[model(table_name = "countries_treaties", primary_key = (country_id, treaty_id))]
 pub struct CountriesTreaty {
     pub country_id: String,
     pub treaty_id: String,
@@ -343,7 +343,7 @@ pub struct CountriesTreaty {
 crate::ser_model!(CountriesTreaty);
 
 /// Table `courses` (postgres+sqlite).
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 pub struct Course {
     pub id: Id<Course>,
     pub name: String,
@@ -352,8 +352,8 @@ pub struct Course {
 crate::ser_model!(Course);
 
 // Table `courses_professors` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "courses_professors")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "courses_professors")]
 // pub struct CoursesProfessor {
 //     pub course_id: Option<i64>,
 //     pub professor_id: Option<i64>,
@@ -361,7 +361,7 @@ crate::ser_model!(Course);
 // crate::ser_model!(CoursesProfessor);
 
 /// Table `cpk_authors` (postgres+sqlite).
-#[model(table = "cpk_authors")]
+#[model(table_name = "cpk_authors")]
 pub struct CpkAuthor {
     pub id: Id<CpkAuthor>,
     pub name: Option<String>,
@@ -369,7 +369,7 @@ pub struct CpkAuthor {
 crate::ser_model!(CpkAuthor);
 
 /// Table `cpk_books` (postgres+sqlite).
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 pub struct CpkBook {
     pub author_id: i32,
     pub id: i32,
@@ -381,7 +381,7 @@ pub struct CpkBook {
 crate::ser_model!(CpkBook);
 
 /// Table `cpk_car_reviews` (postgres+sqlite).
-#[model(table = "cpk_car_reviews")]
+#[model(table_name = "cpk_car_reviews")]
 pub struct CpkCarReview {
     pub id: Id<CpkCarReview>,
     pub car_make: String,
@@ -392,7 +392,7 @@ pub struct CpkCarReview {
 crate::ser_model!(CpkCarReview);
 
 /// Table `cpk_cars` (postgres+sqlite).
-#[model(table = "cpk_cars", key = (make, model))]
+#[model(table_name = "cpk_cars", primary_key = (make, model))]
 pub struct CpkCar {
     pub make: String,
     pub model: String,
@@ -400,7 +400,7 @@ pub struct CpkCar {
 crate::ser_model!(CpkCar);
 
 /// Table `cpk_chapters` (postgres+sqlite).
-#[model(table = "cpk_chapters", key = (author_id, id))]
+#[model(table_name = "cpk_chapters", primary_key = (author_id, id))]
 pub struct CpkChapter {
     pub author_id: i32,
     pub id: i32,
@@ -410,7 +410,7 @@ pub struct CpkChapter {
 crate::ser_model!(CpkChapter);
 
 /// Table `cpk_comments` (postgres+sqlite).
-#[model(table = "cpk_comments")]
+#[model(table_name = "cpk_comments")]
 pub struct CpkComment {
     pub id: Id<CpkComment>,
     pub commentable_title: Option<String>,
@@ -421,7 +421,7 @@ pub struct CpkComment {
 crate::ser_model!(CpkComment);
 
 /// Table `cpk_order_agreements` (postgres+sqlite).
-#[model(table = "cpk_order_agreements")]
+#[model(table_name = "cpk_order_agreements")]
 pub struct CpkOrderAgreement {
     pub id: Id<CpkOrderAgreement>,
     pub order_id: Option<i32>,
@@ -430,7 +430,7 @@ pub struct CpkOrderAgreement {
 crate::ser_model!(CpkOrderAgreement);
 
 /// Table `cpk_order_tags` (postgres+sqlite).
-#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
+#[model(table_name = "cpk_order_tags", primary_key = (order_id, tag_id))]
 pub struct CpkOrderTag {
     pub order_id: i32,
     pub tag_id: i32,
@@ -440,7 +440,7 @@ pub struct CpkOrderTag {
 crate::ser_model!(CpkOrderTag);
 
 /// Table `cpk_orders` (postgres+sqlite).
-#[model(table = "cpk_orders")]
+#[model(table_name = "cpk_orders")]
 pub struct CpkOrder {
     pub id: Id<CpkOrder>,
     pub shop_id: Option<i32>,
@@ -455,7 +455,7 @@ pub struct CpkOrder {
 crate::ser_model!(CpkOrder);
 
 /// Table `cpk_postgresql_identity_table` (postgres only).
-#[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
+#[model(table_name = "cpk_postgresql_identity_table", primary_key = (another_id, id))]
 pub struct CpkPostgresqlIdentityTable {
     pub another_id: i32,
     pub id: i32,
@@ -463,7 +463,7 @@ pub struct CpkPostgresqlIdentityTable {
 crate::ser_model!(CpkPostgresqlIdentityTable);
 
 /// Table `cpk_posts` (postgres+sqlite).
-#[model(table = "cpk_posts", key = (title, author))]
+#[model(table_name = "cpk_posts", primary_key = (title, author))]
 pub struct CpkPost {
     pub title: String,
     pub author: String,
@@ -471,7 +471,7 @@ pub struct CpkPost {
 crate::ser_model!(CpkPost);
 
 /// Table `cpk_posts_tags` (postgres+sqlite).
-#[model(table = "cpk_posts_tags")]
+#[model(table_name = "cpk_posts_tags")]
 pub struct CpkPostsTag {
     pub id: Id<CpkPostsTag>,
     pub post_title: Option<String>,
@@ -481,7 +481,7 @@ pub struct CpkPostsTag {
 crate::ser_model!(CpkPostsTag);
 
 /// Table `cpk_reviews` (postgres+sqlite).
-#[model(table = "cpk_reviews")]
+#[model(table_name = "cpk_reviews")]
 pub struct CpkReview {
     pub id: Id<CpkReview>,
     pub author_id: Option<i32>,
@@ -492,7 +492,7 @@ pub struct CpkReview {
 crate::ser_model!(CpkReview);
 
 /// Table `cpk_tags` (postgres+sqlite).
-#[model(table = "cpk_tags")]
+#[model(table_name = "cpk_tags")]
 pub struct CpkTag {
     pub id: Id<CpkTag>,
     pub name: String,
@@ -500,7 +500,7 @@ pub struct CpkTag {
 crate::ser_model!(CpkTag);
 
 /// Table `customer_carriers` (postgres+sqlite).
-#[model(table = "customer_carriers")]
+#[model(table_name = "customer_carriers")]
 pub struct CustomerCarrier {
     pub id: Id<CustomerCarrier>,
     pub customer_id: Option<i64>,
@@ -509,7 +509,7 @@ pub struct CustomerCarrier {
 crate::ser_model!(CustomerCarrier);
 
 /// Table `customers` (postgres+sqlite).
-#[model(table = "customers")]
+#[model(table_name = "customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     pub name: Option<String>,

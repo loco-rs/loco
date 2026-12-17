@@ -7,7 +7,7 @@ use loco_orm::password::{ResetToken, ResetsPassword};
 use loco_orm::prelude::*;
 use loco_orm::MessageVerifiers;
 
-#[model(table = "xb_reset_users")]
+#[model(table_name = "xb_reset_users")]
 pub struct Member {
     pub id: Id<Member>,
     pub email: String,

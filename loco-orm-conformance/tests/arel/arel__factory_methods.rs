@@ -6,7 +6,7 @@ use loco_orm_conformance::arel::User;
 use loco_orm_conformance::prelude::*;
 
 /// `users` with the `active` column the factory rows name (the statement is only compiled).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct ActiveUser {
     pub id: Id<ActiveUser>,
     pub active: i64,

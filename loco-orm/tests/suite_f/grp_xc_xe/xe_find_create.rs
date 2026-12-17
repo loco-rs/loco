@@ -11,14 +11,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xe_fc_tags")]
+#[model(table_name = "xe_fc_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub name: String,
 }
 
-#[model(table = "xe_fc_users")]
+#[model(table_name = "xe_fc_users")]
 pub struct Person {
     pub id: Id<Person>,
     pub email: String,

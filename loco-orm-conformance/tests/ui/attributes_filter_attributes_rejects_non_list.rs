@@ -4,13 +4,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "books", filter_attributes = "title")]
+#[model(table_name = "books", filter_attributes = "title")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: Option<String>,
 }
 
-#[model(table = "pens", filter_attributes = ["title"])]
+#[model(table_name = "pens", filter_attributes = ["title"])]
 pub struct Pen {
     pub id: Id<Pen>,
     pub title: Option<String>,

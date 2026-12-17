@@ -16,14 +16,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Destroy, Graph};
 
-#[model(table = "nq_shops")]
+#[model(table_name = "nq_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "nq_items")]
+#[model(table_name = "nq_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -31,7 +31,7 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "nq_posts")]
+#[model(table_name = "nq_posts")]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person)]
 pub struct Post {
@@ -39,13 +39,13 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "nq_people")]
+#[model(table_name = "nq_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,
 }
 
-#[model(table = "nq_readers")]
+#[model(table_name = "nq_readers")]
 #[belongs_to(post: Post)]
 #[belongs_to(person: Person)]
 pub struct Reader {
@@ -54,13 +54,13 @@ pub struct Reader {
     pub person_id: Id<Person>,
 }
 
-#[model(table = "nq_customers")]
+#[model(table_name = "nq_customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     pub name: String,
 }
 
-#[model(table = "nq_orders")]
+#[model(table_name = "nq_orders")]
 #[belongs_to(billing: Customer, foreign_key = billing_id)]
 #[belongs_to(shipping: Customer, foreign_key = shipping_id)]
 pub struct Order {
@@ -113,7 +113,7 @@ async fn guide_targets_page(db: &Db) -> Result<()> {
     assert!(graph
         .targets(Shop::items)
         .iter()
-        .all(|t| t.is_new() && !t.marked_for_destruction()));
+        .all(|t| t.new_record() && !t.marked_for_destruction()));
     let shop = graph.save(db).await?;
     assert_eq!(shop.related(Shop::items).count(db).await?, 2);
     Ok(())
@@ -134,10 +134,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let targets = graph.targets(Shop::items);
     assert_eq!(targets.len(), 2);
     assert_eq!(graph.attached(Shop::items), 2);
-    assert!(targets[0].is_new());
+    assert!(targets[0].new_record());
     assert_eq!(targets[0].get(Item::name), Some("Cup".to_owned()));
     assert!(!targets[0].marked_for_destruction());
-    assert!(!targets[1].is_new());
+    assert!(!targets[1].new_record());
     assert!(targets[1].marked_for_destruction());
     assert_eq!(targets[1].get(Item::name), None);
 
@@ -151,7 +151,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(child.attached(Item::shop), 1);
     let parents = child.targets(Item::shop);
     assert_eq!(parents.len(), 1);
-    assert!(parents[0].is_new());
+    assert!(parents[0].new_record());
     assert_eq!(parents[0].get(Shop::name), Some("East".to_owned()));
 
     // A `through` target is listed under its relation, and its join record under the join name.
@@ -161,11 +161,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(through.attached(Post::readers), 1);
     let people = through.targets(Post::people);
     assert_eq!(people.len(), 1);
-    assert!(people[0].is_new());
+    assert!(people[0].new_record());
     assert_eq!(people[0].get(Person::name), Some("Sean".to_owned()));
     let joins = through.targets(Post::readers);
     assert_eq!(joins.len(), 1);
-    assert!(joins[0].is_new());
+    assert!(joins[0].new_record());
     assert_eq!(joins[0].get(Reader::post_id), None);
 
     // One new parent for two `belongs_to` relations is a target of each.
@@ -195,7 +195,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(ids.attached(Shop::items), 1);
     let keys = ids.targets(Shop::items);
     assert_eq!(keys.len(), 1);
-    assert!(!keys[0].is_new());
+    assert!(!keys[0].new_record());
     assert!(!keys[0].marked_for_destruction());
     assert_eq!(keys[0].get(Item::name), None);
 
@@ -205,7 +205,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Graph::create(Shop::new().name("Dup")).has_many(Shop::items, Item::new().name("Fork"));
     assert!(retry.save_ref(db).await.is_err());
     assert_eq!(retry.targets(Shop::items).len(), 1);
-    clash.delete(db).await?;
+    clash.destroy(db).await?;
     let saved = retry.save_ref(db).await?;
     assert_eq!(saved.related(Shop::items).count(db).await?, 1);
     Ok(())

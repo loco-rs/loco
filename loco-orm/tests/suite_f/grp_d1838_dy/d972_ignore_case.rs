@@ -35,14 +35,14 @@ impl Scheme for Original {
 }
 type Name = IgnoreCase<Folded, Original>;
 
-#[model(table = "d972_people")]
+#[model(table_name = "d972_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: Option<Encrypted<Folded>>,
     pub original_name: Option<Encrypted<Original>>,
 }
 
-#[model(table = "d972_people")]
+#[model(table_name = "d972_people")]
 pub struct OnDisk {
     pub id: Id<OnDisk>,
     pub name: Option<String>,
@@ -100,8 +100,8 @@ async fn both_columns_are_encrypted_on_disk() {
     let row = OnDisk::all(&db).await.unwrap().remove(0);
     let (n, o) = (row.name.unwrap(), row.original_name.unwrap());
     assert!(!n.contains("lice") && !o.contains("lice"));
-    assert!(Encrypted::<Folded>::is_encrypted(&n));
-    assert!(Encrypted::<Original>::is_encrypted(&o));
+    assert!(Encrypted::<Folded>::encrypted(&n));
+    assert!(Encrypted::<Original>::encrypted(&o));
     assert_eq!(Encrypted::<Folded>::decrypt_text(&n).unwrap(), "alice");
     assert_eq!(Encrypted::<Original>::decrypt_text(&o).unwrap(), "Alice");
 }

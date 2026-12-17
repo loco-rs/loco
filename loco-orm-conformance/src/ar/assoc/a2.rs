@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 
 /// `Pirate`: `has_one :ship` (autosave through nested attributes), `has_one :non_validated_ship`
 /// (plain), `has_many :birds` (autosave), `belongs_to :parrot, validate: true`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_one(ship: Ship, foreign_key = pirate_id, autosave)]
 #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
 #[has_one(manual_ship: Ship, foreign_key = pirate_id, autosave = false)]
@@ -28,7 +28,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Ship`: `validates_presence_of :name`; `has_many :parts` and `belongs_to :pirate` autosave.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id, autosave)]
 #[has_many(parts: ShipPart, foreign_key = ship_id, autosave)]
 #[has_many(plain_parts: ShipPart, foreign_key = ship_id)]
@@ -41,7 +41,7 @@ pub struct Ship {
 crate::ser_model!(Ship);
 
 /// `Bird`: `validates_presence_of :name`, `belongs_to :pirate` (autosave).
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id, autosave)]
 pub struct Bird {
     pub id: Id<Bird>,
@@ -52,7 +52,7 @@ pub struct Bird {
 }
 crate::ser_model!(Bird);
 
-#[model(table = "ship_parts")]
+#[model(table_name = "ship_parts")]
 pub struct ShipPart {
     pub id: Id<ShipPart>,
     #[validate(presence)]
@@ -61,7 +61,7 @@ pub struct ShipPart {
 }
 crate::ser_model!(ShipPart);
 
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct Parrot {
     pub id: Id<Parrot>,
     #[validate(presence)]
@@ -71,7 +71,7 @@ crate::ser_model!(Parrot);
 
 /// `Firm` for the default `has_one` rows: `has_one :account` (no options), `has_one
 /// :unvalidated_account, validate: false`, both over `accounts.firm_id`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: Account, foreign_key = firm_id, validate)]
 #[has_one(plain_account: Account, foreign_key = firm_id)]
 #[has_one(unvalidated_account: Account, foreign_key = firm_id, validate = false)]
@@ -84,7 +84,7 @@ pub struct Firm {
 crate::ser_model!(Firm);
 
 /// `Account`: `credit_limit` must be present (`check_empty_credit_limit`).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,

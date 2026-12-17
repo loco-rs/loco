@@ -10,7 +10,7 @@ use loco_orm::pg::Xml;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xml_data_type")]
+#[model(table_name = "xml_data_type")]
 pub struct XmlDataType {
     pub id: Id<XmlDataType>,
     pub payload: Option<Xml>,

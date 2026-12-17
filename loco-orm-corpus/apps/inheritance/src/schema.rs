@@ -32,7 +32,7 @@ impl Change for CreateInheritance {
         s.create_table("notes", |t| {
             t.id();
             t.string("subject_type").limit(16);
-            t.big_integer("subject_id");
+            t.bigint("subject_id");
             t.string("body").limit(64);
             t.index(["subject_type", "subject_id"]);
         });
@@ -48,7 +48,7 @@ impl Change for CreateInheritance {
         s.create_table("entries", |t| {
             t.id();
             t.string("entryable_type").limit(16);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
             t.index(["entryable_type", "entryable_id"]);
         });
     }
@@ -71,7 +71,7 @@ pub enum Kind {
     Document,
 }
 
-#[model(table = "folders")]
+#[model(table_name = "folders")]
 #[has_many(assets: Asset)]
 #[has_many(videos: Video, foreign_key = folder_id)]
 pub struct Folder {
@@ -79,7 +79,7 @@ pub struct Folder {
     pub name: String,
 }
 
-#[model(table = "assets", sti(column = kind), timestamps)]
+#[model(table_name = "assets", sti(column = kind), timestamps)]
 #[belongs_to(folder: Folder, optional)]
 pub struct Asset {
     pub id: Id<Asset>,
@@ -90,7 +90,7 @@ pub struct Asset {
     pub size: i32,
 }
 
-#[model(table = "assets", sti(column = kind, kinds = [Kind::Image], within = [Asset]), timestamps)]
+#[model(table_name = "assets", sti(column = kind, kinds = [Kind::Image], within = [Asset]), timestamps)]
 pub struct Image {
     pub id: Id<Image>,
     pub kind: Kind,
@@ -100,7 +100,7 @@ pub struct Image {
     pub size: i32,
 }
 
-#[model(table = "assets", sti(column = kind, kinds = [Kind::Video, Kind::Clip]), timestamps)]
+#[model(table_name = "assets", sti(column = kind, kinds = [Kind::Video, Kind::Clip]), timestamps)]
 pub struct Video {
     pub id: Id<Video>,
     pub kind: Kind,
@@ -110,7 +110,7 @@ pub struct Video {
     pub size: i32,
 }
 
-#[model(table = "assets", sti(column = kind, kinds = [Kind::Clip]), timestamps)]
+#[model(table_name = "assets", sti(column = kind, kinds = [Kind::Clip]), timestamps)]
 pub struct Clip {
     pub id: Id<Clip>,
     pub kind: Kind,
@@ -120,7 +120,7 @@ pub struct Clip {
     pub size: i32,
 }
 
-#[model(table = "assets", sti(column = kind, kinds = [Kind::Document], within = [Asset]), timestamps)]
+#[model(table_name = "assets", sti(column = kind, kinds = [Kind::Document], within = [Asset]), timestamps)]
 pub struct Document {
     pub id: Id<Document>,
     pub kind: Kind,
@@ -150,7 +150,7 @@ pub enum Genre {
     Essay,
 }
 
-#[model(table = "articles", sti(column = kind))]
+#[model(table_name = "articles", sti(column = kind))]
 pub struct Article {
     pub id: Id<Article>,
     pub kind: Option<Genre>,
@@ -159,7 +159,7 @@ pub struct Article {
     pub words: i32,
 }
 
-#[model(table = "articles", sti(column = kind, kinds = [Genre::Review]))]
+#[model(table_name = "articles", sti(column = kind, kinds = [Genre::Review]))]
 pub struct Review {
     pub id: Id<Review>,
     pub kind: Genre,
@@ -168,7 +168,7 @@ pub struct Review {
     pub words: i32,
 }
 
-#[model(table = "articles", sti(column = kind, kinds = [Genre::Essay]))]
+#[model(table_name = "articles", sti(column = kind, kinds = [Genre::Essay]))]
 pub struct Essay {
     pub id: Id<Essay>,
     pub kind: Genre,
@@ -192,31 +192,31 @@ pub trait Content {
 }
 
 // ---- polymorphic `subject` over an STI base (Asset) and Article
-#[model(table = "notes")]
+#[model(table_name = "notes")]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Asset, Article)]
+    #[polymorphic(Asset, Article)]
     pub subject: NoteSubject,
     pub body: String,
 }
 
 // ---- delegated_type :entryable, types: Message, Remark
-#[model(table = "messages")]
+#[model(table_name = "messages")]
 pub struct Message {
     pub id: Id<Message>,
     pub subject: String,
 }
 
-#[model(table = "remarks")]
+#[model(table_name = "remarks")]
 pub struct Remark {
     pub id: Id<Remark>,
     pub body: String,
 }
 
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 #[delegated_type(entryable(Message, Remark))]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Remark)]
+    #[polymorphic(Message, Remark)]
     pub entryable: EntryEntryable,
 }

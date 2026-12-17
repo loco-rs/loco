@@ -20,10 +20,10 @@ impl Change for CreateTxn {
         });
         s.create_table("journal", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.integer("delta");
             t.string("memo").limit(32);
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
     }
 }
@@ -48,7 +48,7 @@ pub fn take_log() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(callbacks, table = "accounts")]
+#[model(callbacks, table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub name: String,
@@ -67,7 +67,7 @@ impl Callbacks for Account {
     }
 }
 
-#[model(table = "journal")]
+#[model(table_name = "journal")]
 pub struct Journal {
     pub id: Id<Journal>,
     pub account_id: Id<Account>,
@@ -76,7 +76,7 @@ pub struct Journal {
 }
 
 /// Journal rows whose callbacks can raise: memo `raise_commit` / `raise_rollback`.
-#[model(callbacks, table = "journal")]
+#[model(callbacks, table_name = "journal")]
 pub struct Ledger {
     pub id: Id<Ledger>,
     pub account_id: Id<Account>,

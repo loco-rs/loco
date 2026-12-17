@@ -8,7 +8,7 @@ use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bpt_devs")]
+#[model(table_name = "bpt_devs")]
 pub struct Dev {
     pub id: Id<Dev>,
     pub name: String,

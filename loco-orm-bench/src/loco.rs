@@ -7,7 +7,7 @@ use loco_orm::ConnectOptions;
 use crate::common::{users_sum, Sums, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
 use crate::timed;
 
-#[model(table = "bench_users")]
+#[model(table_name = "bench_users")]
 #[has_many(posts: Post)]
 pub struct User {
     pub id: Id<User>,
@@ -15,7 +15,7 @@ pub struct User {
     pub email: String,
 }
 
-#[model(table = "bench_posts")]
+#[model(table_name = "bench_posts")]
 #[belongs_to(user: User)]
 pub struct Post {
     pub id: Id<Post>,

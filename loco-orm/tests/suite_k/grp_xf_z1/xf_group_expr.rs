@@ -6,7 +6,7 @@ use loco_orm::expr::count;
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
 
-#[model(table = "xf_group_books")]
+#[model(table_name = "xf_group_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub year: Option<i32>,

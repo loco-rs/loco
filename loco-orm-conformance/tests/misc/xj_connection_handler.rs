@@ -10,13 +10,13 @@ use loco_orm_conformance::prelude::*;
 const ACTIVE_RECORD_BASE: Base = Base("ActiveRecord::Base");
 
 /// `Class.new(Base)`: a model that declares no database.
-#[model(table = "entrants")]
+#[model(table_name = "entrants")]
 pub struct Klass2 {
     pub id: Id<Klass2>,
 }
 
 /// `ActiveRecord::Base`'s own: a model on the primary database.
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 pub struct Primary {
     pub id: Id<Primary>,
 }

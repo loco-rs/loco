@@ -12,23 +12,23 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
 
-#[model(table = "co_src")]
+#[model(table_name = "co_src")]
 pub struct Src {
     pub id: Id<Src>,
     pub owner: i64,
     pub tag: i64,
 }
 
-#[model(table = "co_dst")]
+#[model(table_name = "co_dst")]
 pub struct Dst {
     pub id: Id<Dst>,
     pub owner: i64,
     pub tag: i64,
 }
 
-#[model(table = "co_ranked")]
+#[model(table_name = "co_ranked")]
 pub struct Ranked {
-    #[key]
+    #[primary_key]
     pub id: Id<Src>,
 }
 

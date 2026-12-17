@@ -584,14 +584,14 @@ async fn f17(db: &Db) -> Value {
     Store::find((1, 1), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let mid = counts(db).await;
     Employee::find(4, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after = counts(db).await;
@@ -616,7 +616,7 @@ async fn f18(db: &Db) -> Value {
     Franchise::find(2, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after = counts(db).await;
@@ -869,7 +869,12 @@ async fn f16(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap_or(0);
-    Shift::find(50, db).await.unwrap().delete(db).await.unwrap();
+    Shift::find(50, db)
+        .await
+        .unwrap()
+        .destroy(db)
+        .await
+        .unwrap();
     let stores: Vec<Value> = Store::filter(Store::franchise_id.eq(3))
         .order(Store::number)
         .select((

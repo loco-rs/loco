@@ -7,8 +7,8 @@
 use loco_orm::prelude::*;
 
 // Table `goofy_string_id` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "goofy_string_id")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "goofy_string_id")]
 // pub struct GoofyStringId {
 //     pub id: String,
 //     pub info: Option<String>,
@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 // crate::ser_model!(GoofyStringId);
 
 /// Table `guids` (postgres+sqlite).
-#[model(table = "guids")]
+#[model(table_name = "guids")]
 pub struct Guid {
     pub id: Id<Guid>,
     #[column(name = "key")]
@@ -25,7 +25,7 @@ pub struct Guid {
 crate::ser_model!(Guid);
 
 /// Table `guitars` (postgres+sqlite).
-#[model(table = "guitars")]
+#[model(table_name = "guitars")]
 pub struct Guitar {
     pub id: Id<Guitar>,
     pub color: Option<String>,

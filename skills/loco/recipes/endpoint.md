@@ -451,7 +451,7 @@ let user = User::find_by_pid(&pid, &ctx.db).await?;
 ```
 
 **409, not 400, is the default for a duplicate** that reaches the unique index
-(a `#[validate(unique)]` rule catches most first, as a validation error). If
+(a `#[validate(uniqueness)]` rule catches most first, as a validation error). If
 your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust

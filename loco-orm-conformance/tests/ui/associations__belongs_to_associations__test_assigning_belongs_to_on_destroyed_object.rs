@@ -3,14 +3,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "firms")]
+#[model(table_name = "firms")]
 #[has_many(clients: Client)]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: Option<String>,
 }
 
-#[model(table = "clients")]
+#[model(table_name = "clients")]
 #[belongs_to(firm: Firm)]
 pub struct Client {
     pub id: Id<Client>,
@@ -18,13 +18,13 @@ pub struct Client {
     pub firm_id: Option<Id<Firm>>,
 }
 
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct Project {
     pub id: Id<Project>,
 }
 
 async fn assign(mut client: Client, db: &Db) -> Result<()> {
-    client.delete(db).await?;
+    client.destroy(db).await?;
     client.firm_id = None;
     Ok(())
 }

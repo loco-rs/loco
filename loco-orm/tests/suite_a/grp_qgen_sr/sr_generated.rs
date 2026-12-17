@@ -14,7 +14,7 @@ use loco_orm::raw;
 use loco_orm::sql;
 use loco_orm::Dialect;
 
-#[model(table = "srg_lines")]
+#[model(table_name = "srg_lines")]
 pub struct Line {
     pub id: i32,
     pub price: i64,
@@ -23,7 +23,7 @@ pub struct Line {
     pub total: i64,
 }
 
-#[model(table = "srg_names")]
+#[model(table_name = "srg_names")]
 pub struct Name {
     pub id: i32,
     pub word: String,
@@ -37,12 +37,12 @@ impl Change for Create {
     fn change(&self, s: &mut Schema) {
         s.create_table("srg_lines", |t| {
             t.integer("id").primary_key();
-            t.big_integer("price");
-            t.big_integer("qty");
+            t.bigint("price");
+            t.bigint("qty");
             if self.virtual_total {
-                t.big_integer("total").virtual_as("price * qty");
+                t.bigint("total").virtual_as("price * qty");
             } else {
-                t.big_integer("total").generated("price * qty");
+                t.bigint("total").generated("price * qty");
             }
         });
         s.create_table("srg_names", |t| {

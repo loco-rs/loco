@@ -46,10 +46,10 @@ Parent::query().includes(Parent::kids.order(Kid::id)) // preload; .eager_load(Pa
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "cs_parents")]
+# #[model(table_name = "cs_parents")]
 # #[has_many(kids: Kid)]
 # pub struct Parent { pub id: Id<Parent> }
-# #[model(table = "cs_kids")]
+# #[model(table_name = "cs_kids")]
 # #[belongs_to(parent: Parent)]
 # pub struct Kid { pub id: Id<Kid>, pub parent_id: Id<Parent>, pub a: i32, pub b: i32 }
 # async fn run(db: &Db) -> Result<()> {
@@ -80,10 +80,10 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::sql::joined;
-# #[model(table = "qgc_owners")]
+# #[model(table_name = "qgc_owners")]
 # #[has_many(items: Item)]
 # pub struct Owner { pub id: Id<Owner>, pub a: i64 }
-# #[model(table = "qgc_items")]
+# #[model(table_name = "qgc_items")]
 # #[belongs_to(owner: Owner)]
 # pub struct Item { pub id: Id<Item>, pub owner_id: Id<Owner>, pub code: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -107,7 +107,7 @@ Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- -
 `tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
 PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
 NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
-`change_column` int -> string with a default; `change_null`; `change_default`; add / remove index
+`change_column` int -> string with a default; `change_column_null`; `change_column_default`; add / remove index
 (unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
 the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
 normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
@@ -124,7 +124,7 @@ must equal a model kept by the test, then `down(1)` must give back the previous 
 # pub enum Step { AddCheck(&'static str, &'static str, &'static str, &'static str) }
 # impl Change for Step {
 #     fn change(&self, s: &mut Schema) {
-#         match self { Step::AddCheck(t, n, _c, sql) => { s.add_check(t, n, sql); } }
+#         match self { Step::AddCheck(t, n, _c, sql) => { s.add_check_constraint(t, n, sql); } }
 #     }
 # }
 # async fn run(db: &Db) -> Result<()> {
@@ -142,7 +142,7 @@ Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d --
 
 `loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
 the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
-after `create`/`update_all`, `#[model(table = "editorial.bylines")]` qualified models, `Error::label()` for the
+after `create`/`update_all`, `#[model(table_name = "editorial.bylines")]` qualified models, `Error::label()` for the
 `unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
 transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
 `is_retryable() == false`).
@@ -176,7 +176,7 @@ strings, astral and bidi Unicode, blobs, JSON null versus SQL NULL, time precisi
 odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL members, NULL ordering,
 tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
 `ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
-enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
+enforce `varchar(n)` (`#[validate(length(maximum = n))]` works on both); SQLite refuses NaN as a NOT NULL
 violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
 `nulls_first` / `nulls_last` to be portable.
 
@@ -270,7 +270,7 @@ inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered
 ## 339. Soft delete and write hooks across contexts (CM, D1703)
 
 `delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
-`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
+`only_deleted` returns just them, `restore` clears the marker and `force_destroy` removes a live or marked row, on a `Db`,
 a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
 `Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
 Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model

@@ -4,9 +4,7 @@
 //! table in guide §304). SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
 use loco_orm::{structure, CreateDatabase, Db};
 

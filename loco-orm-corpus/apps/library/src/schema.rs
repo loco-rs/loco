@@ -31,24 +31,24 @@ impl Change for CreateLibrary {
             t.unique("isbn");
         });
         s.create_table("authorships", |t| {
-            t.big_integer("book_id");
-            t.big_integer("author_id");
+            t.bigint("book_id");
+            t.bigint("author_id");
             t.integer("position");
             t.primary_key(&["book_id", "author_id"][..]);
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("copies", |t| {
             t.id();
-            t.big_integer("book_id");
-            t.big_integer("branch_id");
+            t.bigint("book_id");
+            t.bigint("branch_id");
             t.string("barcode").limit(16);
             t.string("status").limit(8).default("shelf");
             t.timestamp("acquired_at");
             t.unique("barcode");
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("branch_id", "branches", "id");
-            t.check("chk_copies_status", "status IN ('shelf','loaned','lost')");
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("branches").column("branch_id");
+            t.check_constraint("chk_copies_status", "status IN ('shelf','loaned','lost')");
         });
         s.create_table("members", |t| {
             t.id();
@@ -63,23 +63,23 @@ impl Change for CreateLibrary {
         });
         s.create_table("loans", |t| {
             t.id();
-            t.big_integer("copy_id");
-            t.big_integer("member_id");
+            t.bigint("copy_id");
+            t.bigint("member_id");
             t.timestamp("loaned_at");
             t.date("due_on");
             t.timestamp("returned_at").null();
             t.decimal("fine", 8, 2).default(0);
-            t.foreign_key("copy_id", "copies", "id");
-            t.foreign_key("member_id", "members", "id");
+            t.foreign_key("copies").column("copy_id");
+            t.foreign_key("members").column("member_id");
         });
         s.create_table("holds", |t| {
             t.id();
-            t.big_integer("book_id");
-            t.big_integer("member_id");
+            t.bigint("book_id");
+            t.bigint("member_id");
             t.timestamp("placed_at");
             t.unique(&["book_id", "member_id"][..]).name("ux_holds");
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("member_id", "members", "id");
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("members").column("member_id");
         });
     }
 }
@@ -122,7 +122,7 @@ pub struct Book {
     pub lock_version: i32,
 }
 
-#[model(key = (book_id, author_id))]
+#[model(primary_key = (book_id, author_id))]
 pub struct Authorship {
     pub book_id: Id<Book>,
     pub author_id: Id<Author>,

@@ -263,45 +263,45 @@ const COLUMNS: [&str; 6] = [
 ];
 
 /// `Thing1`: `test_schema.things`.
-#[model(table = "test_schema.things")]
+#[model(table_name = "test_schema.things")]
 pub struct Thing1 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing2`: `test_schema2.things`.
-#[model(table = "test_schema2.things")]
+#[model(table_name = "test_schema2.things")]
 pub struct Thing2 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing3`: `test_schema."things.table"`.
-#[model(table = "test_schema.\"things.table\"")]
+#[model(table_name = "test_schema.\"things.table\"")]
 pub struct Thing3 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing4`: `test_schema."Things"`.
-#[model(table = "test_schema.\"Things\"")]
+#[model(table_name = "test_schema.\"Things\"")]
 pub struct Thing4 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing5`: `things`, read through whatever search path the connection has.
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing5 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
@@ -817,7 +817,7 @@ async fn adapters__postgresql__schema__test_create_foreign_key_same_schema() {
             t.id();
             t.integer("train_id").null();
         });
-        s.add_foreign_key_to("my_schema.wagons", "my_schema.trains");
+        s.add_foreign_key("my_schema.wagons", "my_schema.trains");
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
@@ -849,7 +849,7 @@ async fn adapters__postgresql__schema__test_create_foreign_key_different_schemas
             t.id();
             t.integer("train_id").null();
         });
-        s.add_foreign_key_to("my_other_schema.wagons", "my_schema.trains");
+        s.add_foreign_key("my_other_schema.wagons", "my_schema.trains");
     })
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
@@ -910,7 +910,7 @@ async fn adapters__postgresql__schema__test_create_join_table() {
 
 // ---- a schema with a dot in its name ---------------------------------------------------
 
-#[model(table = "\"my.schema\".articles")]
+#[model(table_name = "\"my.schema\".articles")]
 pub struct DotArticle {
     pub id: i64,
     pub title: Option<String>,
@@ -969,7 +969,7 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
 
 // ---- has_and_belongs_to_many over schema-qualified tables ------------------------------
 
-#[model(table = "music.songs")]
+#[model(table_name = "music.songs")]
 #[has_and_belongs_to_many(
     albums: Album,
     join_table = "music.albums_songs",
@@ -977,11 +977,11 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
     association_foreign_key = "album_id"
 )]
 pub struct Song {
-    #[key]
+    #[primary_key]
     pub id: i32,
 }
 
-#[model(table = "music.albums", default_scope = |q| q.filter(Album::deleted.eq(false)))]
+#[model(table_name = "music.albums", default_scope = |q| q.filter(Album::deleted.eq(false)))]
 #[has_and_belongs_to_many(
     songs: Song,
     join_table = "music.albums_songs",
@@ -989,7 +989,7 @@ pub struct Song {
     association_foreign_key = "song_id"
 )]
 pub struct Album {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub deleted: bool,
 }
@@ -1625,7 +1625,7 @@ async fn adapters__postgresql__schema__test_dump_indexes_for_schema_multiple_sch
 
 // ---- `DefaultsUsingMultipleSchemasAndDomainTest` -------------------------------------------------------------------
 
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DomainDefault {
     pub id: Id<DomainDefault>,
     pub text_col: Option<String>,
@@ -1633,7 +1633,7 @@ pub struct DomainDefault {
     pub decimal_col: Option<loco_orm::Decimal>,
 }
 
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DomainDefaultBpchar {
     pub id: Id<DomainDefaultBpchar>,
     pub bpchar_col: Option<String>,
@@ -1852,12 +1852,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_all() 
     check_match(
         "L1055",
         &output,
-        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+        r#"add_foreign_key\("test_schema.test_table2", "test_schema.test_table""#,
     );
     check_match(
         "L1056",
         &output,
-        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+        r#"add_foreign_key\("public.authors", "public.author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1882,12 +1882,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_string
     check_match(
         "L1070",
         &output,
-        r#"add_foreign_key\("test_table2", "[^"]*", "test_table""#,
+        r#"add_foreign_key\("test_table2", "test_table""#,
     );
     check_match(
         "L1071",
         &output,
-        r#"add_foreign_key\("authors", "[^"]*", "author_addresses""#,
+        r#"add_foreign_key\("authors", "author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1922,12 +1922,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_schema
     check_match(
         "L1087",
         &output,
-        r#"add_foreign_key\("test_schema.test_table2", "[^"]*", "test_schema.test_table""#,
+        r#"add_foreign_key\("test_schema.test_table2", "test_schema.test_table""#,
     );
     check_match(
         "L1088",
         &output,
-        r#"add_foreign_key\("public.authors", "[^"]*", "public.author_addresses""#,
+        r#"add_foreign_key\("public.authors", "public.author_addresses""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1942,12 +1942,12 @@ async fn adapters__postgresql__schema__test_schema_dump_with_cross_schema_foreig
     check_match(
         "L1097",
         &output,
-        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema2.referenced_table""#,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "test_schema2.referenced_table""#,
     );
     check_match(
         "L1098",
         &output,
-        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "[^"]*", "test_schema.test_schema2.referenced_table""#,
+        r#"add_foreign_key\("test_schema.cross_schema_fk_table", "test_schema.test_schema2.referenced_table""#,
     );
     dump_schemas_teardown(&m).await;
 }
@@ -1976,7 +1976,7 @@ async fn adapters__postgresql__schema__test_dump_foreign_key_targeting_different
     check_match(
         "L642",
         &output,
-        r#"add_foreign_key\("wagons", "[^"]*", "my_schema\.trains""#,
+        r#"add_foreign_key\("wagons", "my_schema\.trains""#,
     );
     m.execute("DROP TABLE IF EXISTS wagons").await.unwrap();
     m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")

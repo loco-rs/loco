@@ -18,19 +18,19 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Dialect, Operation};
 
-#[model(table = "dt_messages")]
+#[model(table_name = "dt_messages")]
 pub struct Message {
     pub id: Id<Message>,
     pub subject: String,
 }
 
-#[model(table = "dt_comments")]
+#[model(table_name = "dt_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
 }
 
-#[model(table = "dt_posts")]
+#[model(table_name = "dt_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -38,12 +38,12 @@ pub struct Post {
 
 /// `delegated_type :entryable, types: %w[Message Comment]` and, over the same columns,
 /// `delegated_type :thing, types: %w[Post]`.
-#[model(table = "dt_entries")]
+#[model(table_name = "dt_entries")]
 #[delegated_type(entryable(Message, Comment))]
 #[delegated_type(thing(Post), over = entryable)]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Comment, Post)]
+    #[polymorphic(Message, Comment, Post)]
     pub entryable: EntryEntryable,
 }
 
@@ -243,13 +243,13 @@ async fn instrumentation(db: &Db) -> Result<()> {
 }
 
 /// A parent keyed on two columns, and a child over `(shop, parent_id)`.
-#[model(table = "dt_parents", key = (shop, id))]
+#[model(table_name = "dt_parents", primary_key = (shop, id))]
 pub struct Parent {
     pub shop: i32,
     pub id: i64,
 }
 
-#[model(table = "dt_kids")]
+#[model(table_name = "dt_kids")]
 #[belongs_to(parent: Parent, foreign_key = (shop, parent_id))]
 #[belongs_to(shop_row: Parent, foreign_key = shop, primary_key = shop)]
 pub struct Kid {

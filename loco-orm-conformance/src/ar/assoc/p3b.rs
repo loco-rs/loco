@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Topic`: `has_many :replies, foreign_key: "parent_id", dependent: :destroy`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: Reply, foreign_key = parent_id, dependent = delete)]
 pub struct Topic {
     pub id: Id<Topic>,
@@ -40,7 +40,7 @@ pub struct Topic {
 crate::ser_model!(Topic);
 
 /// `Reply < Topic`: the same table, a child of a topic through `parent_id`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct Reply {
     pub id: Id<Reply>,
@@ -75,7 +75,7 @@ crate::ser_model!(Reply);
 
 /// `Topic` with `updated_at` managed: a write moves it to the clock unless the changeset
 /// names it (`record_timestamps`, `update_columns(.., touch: true)`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct StampedTopic {
     pub id: Id<StampedTopic>,
     pub title: Option<String>,
@@ -86,7 +86,7 @@ pub struct StampedTopic {
 crate::ser_model!(StampedTopic);
 
 /// `Developer`: `updated_at` is `legacy_updated_at` (`alias_attribute`), managed.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct StampedDeveloper {
     pub id: Id<StampedDeveloper>,
     pub name: Option<String>,
@@ -99,7 +99,7 @@ crate::ser_model!(StampedDeveloper);
 
 /// `Parrot` with its update stamp managed (the row is created through the unmanaged
 /// `models::Parrot`, which takes both instants).
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct StampedParrot {
     pub id: Id<StampedParrot>,
     pub name: Option<String>,

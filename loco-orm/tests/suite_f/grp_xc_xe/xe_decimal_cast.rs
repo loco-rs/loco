@@ -10,7 +10,7 @@ use std::str::FromStr;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xe_dc_items")]
+#[model(table_name = "xe_dc_items")]
 pub struct Item {
     pub id: Id<Item>,
     #[column(decimal(12, 2))]

@@ -16,27 +16,27 @@ impl Change for CreateMarketplace {
         });
         s.create_table("listings", |t| {
             t.id();
-            t.big_integer("seller_id");
+            t.bigint("seller_id");
             t.string("title").limit(40);
             t.decimal("price", 12, 2);
             t.decimal("weight", 8, 3);
             t.decimal("tax_rate", 5, 4);
             t.integer("stock");
             t.index("seller_id");
-            t.foreign_key("seller_id", "sellers", "id");
-            t.check("chk_listing_price", "price >= 0");
+            t.foreign_key("sellers").column("seller_id");
+            t.check_constraint("chk_listing_price", "price >= 0");
         });
         s.create_table("orders", |t| {
             t.id();
-            t.big_integer("listing_id");
+            t.bigint("listing_id");
             t.integer("qty");
             t.decimal("unit_price", 12, 2);
             t.decimal("discount", 5, 4);
             t.decimal("total", 14, 2);
             t.date("placed_on");
             t.index("listing_id");
-            t.foreign_key("listing_id", "listings", "id");
-            t.check("chk_order_qty", "qty > 0");
+            t.foreign_key("listings").column("listing_id");
+            t.check_constraint("chk_order_qty", "qty > 0");
         });
     }
 }

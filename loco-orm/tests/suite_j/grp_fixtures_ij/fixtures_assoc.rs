@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxa_orders", key = (shop_id, id))]
+#[model(table_name = "fxa_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i64,
     #[column(default)]
@@ -17,7 +17,7 @@ pub struct Order {
     pub title: String,
 }
 
-#[model(table = "fxa_items")]
+#[model(table_name = "fxa_items")]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
 pub struct Item {
     pub id: Id<Item>,
@@ -26,21 +26,21 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "fxa_posts")]
+#[model(table_name = "fxa_posts")]
 #[has_and_belongs_to_many(tags: Tag, join_table = "fxa_posts_tags")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "fxa_tags")]
+#[model(table_name = "fxa_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
 /// STI: the `type` column is an ordinary value.
-#[model(table = "fxa_vehicles")]
+#[model(table_name = "fxa_vehicles")]
 pub struct Vehicle {
     pub id: Id<Vehicle>,
     pub r#type: String,

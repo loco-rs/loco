@@ -13,13 +13,13 @@ impl Change for CreatePayroll {
             t.string("code").limit(8);
             t.string("name").limit(64);
             t.string("dept").limit(16);
-            t.big_integer("manager_id").null();
+            t.bigint("manager_id").null();
             t.decimal("hourly_rate", 10, 2);
             t.boolean("active").default(true);
             t.date("hired_on");
             t.unique("code");
-            t.foreign_key("manager_id", "employees", "id");
-            t.check("chk_emp_rate", "hourly_rate > 0");
+            t.foreign_key("employees").column("manager_id");
+            t.check_constraint("chk_emp_rate", "hourly_rate > 0");
         });
         s.create_table("pay_periods", |t| {
             t.id();
@@ -29,54 +29,54 @@ impl Change for CreatePayroll {
             t.string("status").limit(8).default("open");
             t.timestamp("closed_at").null();
             t.unique("label");
-            t.check("chk_period_status", "status IN ('open','closed')");
-            t.check("chk_period_span", "ends_on > starts_on");
+            t.check_constraint("chk_period_status", "status IN ('open','closed')");
+            t.check_constraint("chk_period_span", "ends_on > starts_on");
         });
         s.create_table("timesheets", |t| {
             t.id();
-            t.big_integer("employee_id");
-            t.big_integer("period_id");
+            t.bigint("employee_id");
+            t.bigint("period_id");
             t.date("worked_on");
             t.decimal("hours", 5, 2);
             t.boolean("approved").default(true);
             t.unique(&["employee_id", "worked_on"][..]);
-            t.foreign_key("employee_id", "employees", "id");
-            t.foreign_key("period_id", "pay_periods", "id");
-            t.check("chk_ts_hours", "hours >= 0 AND hours <= 24");
+            t.foreign_key("employees").column("employee_id");
+            t.foreign_key("pay_periods").column("period_id");
+            t.check_constraint("chk_ts_hours", "hours >= 0 AND hours <= 24");
         });
         s.create_table("deductions", |t| {
             t.id();
-            t.big_integer("employee_id");
+            t.bigint("employee_id");
             t.string("code").limit(12);
             t.string("kind").limit(4);
             t.decimal("amount", 10, 4);
             t.unique(&["employee_id", "code"][..]);
-            t.foreign_key("employee_id", "employees", "id");
-            t.check("chk_ded_kind", "kind IN ('flat','pct')");
+            t.foreign_key("employees").column("employee_id");
+            t.check_constraint("chk_ded_kind", "kind IN ('flat','pct')");
         });
         s.create_table("adjustments", |t| {
             t.id();
-            t.big_integer("employee_id");
-            t.big_integer("source_period_id");
-            t.big_integer("apply_period_id");
+            t.bigint("employee_id");
+            t.bigint("source_period_id");
+            t.bigint("apply_period_id");
             t.decimal("hours_delta", 6, 2);
             t.string("note").limit(64);
-            t.foreign_key("employee_id", "employees", "id");
-            t.foreign_key("source_period_id", "pay_periods", "id");
-            t.foreign_key("apply_period_id", "pay_periods", "id");
+            t.foreign_key("employees").column("employee_id");
+            t.foreign_key("pay_periods").column("source_period_id");
+            t.foreign_key("pay_periods").column("apply_period_id");
         });
         s.create_table("payslips", |t| {
             t.id();
-            t.big_integer("employee_id");
-            t.big_integer("period_id");
+            t.bigint("employee_id");
+            t.bigint("period_id");
             t.decimal("gross", 12, 2);
             t.decimal("deducted", 12, 2);
             t.decimal("net", 12, 2);
             t.timestamp("created_at");
             t.unique(&["employee_id", "period_id"][..]);
-            t.foreign_key("employee_id", "employees", "id");
-            t.foreign_key("period_id", "pay_periods", "id");
-            t.check("chk_slip_net", "net >= 0");
+            t.foreign_key("employees").column("employee_id");
+            t.foreign_key("pay_periods").column("period_id");
+            t.check_constraint("chk_slip_net", "net >= 0");
         });
     }
 }
@@ -154,15 +154,15 @@ pub struct Payslip {
 }
 
 /// The org-chart walk: an employee and every report below, with the depth (a recursive CTE).
-#[model(table = "org_node")]
+#[model(table_name = "org_node")]
 pub struct OrgNode {
-    #[key]
+    #[primary_key]
     pub id: Id<Employee>,
     pub depth: i32,
 }
 
 /// The generated day series (a recursive CTE shape).
-#[model(table = "day_series", key = none)]
+#[model(table_name = "day_series", primary_key = none)]
 pub struct DaySeries {
     pub day: Date,
 }

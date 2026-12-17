@@ -10,16 +10,16 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `ForeignProfessor`: no key declared (Rails reports `primary_key` nil).
-#[model(table = "foreign_professors", key = none)]
+#[model(table_name = "foreign_professors", primary_key = none)]
 pub struct ForeignProfessor {
     pub id: i32,
     pub name: String,
 }
 
 /// `ForeignProfessorWithPk`: `self.primary_key = "id"`.
-#[model(table = "foreign_professors")]
+#[model(table_name = "foreign_professors")]
 pub struct ForeignProfessorWithPk {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: String,
 }
@@ -265,7 +265,7 @@ async fn adapters__postgresql__foreign_table__test_delete_record() {
     let (m, id) = setup().await;
     let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
     let before = ForeignProfessor::count(m.db()).await.unwrap();
-    professor.delete(m.db()).await.unwrap();
+    professor.destroy(m.db()).await.unwrap();
     let after = ForeignProfessor::count(m.db()).await.unwrap();
     // `assert_difference("ForeignProfessor.count", -1)`: the difference (volatile in the trace).
     // The first inner assertion: the count changed at all.

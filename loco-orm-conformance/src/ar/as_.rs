@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 
 /// `Author`: `has_many :books`, `belongs_to :published_author`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: Book, foreign_key = author_id)]
 #[belongs_to(published_author: PublishedAuthor, foreign_key = published_author_id)]
 pub struct Author {
@@ -19,7 +19,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `PublishedAuthor`: `has_many :books, class_name: "PublishedBook", foreign_key: :author_id`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: PublishedBook, foreign_key = author_id)]
 pub struct PublishedAuthor {
     pub id: Id<PublishedAuthor>,
@@ -28,7 +28,7 @@ pub struct PublishedAuthor {
 crate::ser_model!(PublishedAuthor);
 
 /// `Book`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub author_id: Option<i64>,
@@ -38,7 +38,7 @@ pub struct Book {
 crate::ser_model!(Book);
 
 /// `PublishedBook < ActiveRecord::Base`, over `books`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct PublishedBook {
     pub id: Id<PublishedBook>,
     pub author_id: Option<i64>,

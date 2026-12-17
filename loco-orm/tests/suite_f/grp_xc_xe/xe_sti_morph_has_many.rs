@@ -18,7 +18,7 @@ pub enum Kind {
     Book,
 }
 
-#[model(table = "xe_sm_products", sti(column = kind))]
+#[model(table_name = "xe_sm_products", sti(column = kind))]
 #[has_many(notes: Note, as = noteable)]
 pub struct Product {
     pub id: Id<Product>,
@@ -26,7 +26,7 @@ pub struct Product {
     pub kind: Option<Kind>,
 }
 
-#[model(table = "xe_sm_products", sti(column = kind, kinds = [Kind::Media, Kind::Book], base = Product))]
+#[model(table_name = "xe_sm_products", sti(column = kind, kinds = [Kind::Media, Kind::Book], base = Product))]
 #[has_many(notes: Note, as = noteable)]
 pub struct Media {
     pub id: Id<Media>,
@@ -34,7 +34,7 @@ pub struct Media {
     pub kind: Kind,
 }
 
-#[model(table = "xe_sm_products", sti(column = kind, kinds = [Kind::Book], base = Product))]
+#[model(table_name = "xe_sm_products", sti(column = kind, kinds = [Kind::Book], base = Product))]
 #[has_many(notes: Note, as = noteable)]
 pub struct Book {
     pub id: Id<Book>,
@@ -42,10 +42,10 @@ pub struct Book {
     pub kind: Kind,
 }
 
-#[model(table = "xe_sm_notes")]
+#[model(table_name = "xe_sm_notes")]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Product)]
+    #[polymorphic(Product)]
     pub noteable: NoteNoteable,
     pub body: String,
 }

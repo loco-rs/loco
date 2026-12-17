@@ -631,11 +631,11 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let before = table_counts(db).await;
     let ruby = Conference::find(2, db).await.unwrap();
-    ruby.delete(db).await.unwrap();
+    ruby.destroy(db).await.unwrap();
     let after = table_counts(db).await;
     let kept_speakers = Speaker::query().count(db).await.unwrap();
     let track = Track::find(1, db).await.unwrap();
-    track.delete(db).await.unwrap();
+    track.destroy(db).await.unwrap();
     let after_track = table_counts(db).await;
     json!({"before": before, "after_conference": after, "speakers": kept_speakers, "after_track": after_track})
 }

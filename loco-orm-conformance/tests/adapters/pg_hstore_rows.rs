@@ -11,7 +11,7 @@ use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::Hstore` over `hstores`.
-#[model(table = "hstores")]
+#[model(table_name = "hstores")]
 pub struct HstoreRow {
     pub id: Id<HstoreRow>,
     pub tags: Option<Hstore>,
@@ -615,7 +615,11 @@ async fn adapters__postgresql__hstore__test_changes_in_place() {
         .unwrap();
     let hstore = HstoreRow::find(hstore.id, db).await.unwrap();
     check("L179", &key(&hstore.settings, "three"));
-    check_held("L180", &["refute_predicate"], !hstore.change().is_changed());
+    check_held(
+        "L180",
+        &["refute_predicate"],
+        !hstore.change().has_changes_to_save(),
+    );
 }
 
 #[tokio::test]
@@ -642,7 +646,7 @@ async fn adapters__postgresql__hstore__test_dirty_from_user_equal() {
         "L188",
         &as_hash(&change.attribute(HstoreRow::settings).unwrap_or_default()),
     );
-    check_held("L189", &["refute_predicate"], !change.is_changed());
+    check_held("L189", &["refute_predicate"], !change.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -666,5 +670,5 @@ async fn adapters__postgresql__hstore__test_hstore_dirty_from_database_equal() {
         &as_hash(&hstore.settings.clone().unwrap_or_default()),
     );
     let change = hstore.change().settings(Some(settings));
-    check_held("L199", &["refute_predicate"], !change.is_changed());
+    check_held("L199", &["refute_predicate"], !change.has_changes_to_save());
 }

@@ -1,23 +1,23 @@
-// A view never assumes `id` is its key: without `#[key]` it is not `Keyed`, so
-// `find` does not exist; with `#[key]` it is keyed but still read-only, so a
+// A view never assumes `id` is its key: without `#[primary_key]` it is not `Keyed`, so
+// `find` does not exist; with `#[primary_key]` it is keyed but still read-only, so a
 // record has no `delete`.
 use loco_orm::prelude::*;
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: String,
 }
 
-#[model(view, table = "ebooks")]
+#[model(view, table_name = "ebooks")]
 pub struct EbookRow {
     pub id: Id<Book>,
     pub name: String,
 }
 
-#[model(view, table = "ebooks")]
+#[model(view, table_name = "ebooks")]
 pub struct Ebook {
-    #[key]
+    #[primary_key]
     pub id: Id<Book>,
     pub name: String,
 }
@@ -25,7 +25,7 @@ pub struct Ebook {
 async fn read(db: &Db) -> Result<()> {
     let _ = EbookRow::find(Id::new(2), db).await?;
     let ebook = Ebook::find(Id::new(2), db).await?;
-    ebook.delete(db).await?;
+    ebook.destroy(db).await?;
     Ok(())
 }
 

@@ -19,7 +19,7 @@ pub struct Settings {
     pub color: Option<String>,
 }
 
-#[model(table = "xc_ss_profiles")]
+#[model(table_name = "xc_ss_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub prefs: Option<AsText<Serialized<BTreeMap<String, String>>>>,
@@ -39,7 +39,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         "a".to_owned(),
         "1".to_owned(),
     )]))));
-    assert!(change.is_changed());
+    assert!(change.has_changes_to_save());
     assert_eq!(
         change.attribute_was(Profile::prefs).map(|p| p.0 .0),
         Some(BTreeMap::new())

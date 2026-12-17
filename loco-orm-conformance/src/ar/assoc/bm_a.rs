@@ -4,7 +4,7 @@ use loco_orm::prelude::*;
 
 /// A table with a column whose name holds the quote character (`conn.quote_column_name
 /// "foo\"bar"`); only its rendered SQL is read.
-#[model(table = "quote_probes")]
+#[model(table_name = "quote_probes")]
 pub struct QuoteProbe {
     pub id: Id<QuoteProbe>,
     #[column(name = "foo\"bar")]
@@ -12,7 +12,7 @@ pub struct QuoteProbe {
 }
 
 /// `edges`: a table with no primary key (`BmaEdge.primary_key` is `nil`).
-#[model(table = "edges", key = none)]
+#[model(table_name = "edges", primary_key = none)]
 pub struct BmaEdge {
     pub source_id: i32,
     pub sink_id: i32,
@@ -20,9 +20,9 @@ pub struct BmaEdge {
 crate::ser_model!(BmaEdge);
 
 /// `Subscriber` (`self.primary_key = "nick"`).
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct BmSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -35,7 +35,7 @@ pub struct BmSubscriber {
 crate::ser_model!(BmSubscriber);
 
 /// `NonExistentTable < ActiveRecord::Base`: no table behind it.
-#[model(table = "non_existent_tables")]
+#[model(table_name = "non_existent_tables")]
 pub struct NonExistentTable {
     pub id: Id<NonExistentTable>,
 }
@@ -66,13 +66,13 @@ pub struct CreditCardPinNumberCvvCode {
 
 /// `CreditCard::SubPinNumber < PinNumber`: a single-table subclass reads its parent's table, which
 /// loco-orm's STI models spell out.
-#[model(table = "credit_card_pin_numbers")]
+#[model(table_name = "credit_card_pin_numbers")]
 pub struct CreditCardSubPinNumber {
     pub id: Id<CreditCardSubPinNumber>,
 }
 
 /// `CreditCard::Brand < Category`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct CreditCardBrand {
     pub id: Id<CreditCardBrand>,
 }
@@ -233,7 +233,7 @@ pub mod tn_credit_card_suffix {
 // ---- cars and bulbs -------------------------------------------------------------------------
 
 /// `Car`: `has_many :bulbs`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(bulbs: BmBulb, foreign_key = car_id)]
 pub struct BmCar {
     pub id: Id<BmCar>,
@@ -256,7 +256,7 @@ fn defaulty(q: Query<BmBulb>) -> Query<BmBulb> {
 }
 
 /// `Bulb`: `default_scope { where(name: "defaulty") }`.
-#[model(table = "bulbs", default_scope = defaulty)]
+#[model(table_name = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: BmCar)]
 pub struct BmBulb {
     #[column(name = "ID")]
@@ -277,7 +277,7 @@ impl crate::ser::Ser for BmBulb {
 
 /// `CustomBulb < Bulb`: `after_initialize { self.frickinawesome = true if name == "Dude" }`. A
 /// model has no instance to initialise, so the default is filled as the row is created.
-#[model(table = "bulbs", callbacks)]
+#[model(table_name = "bulbs", callbacks)]
 pub struct BmCustomBulb {
     #[column(name = "ID")]
     pub id: Id<BmCustomBulb>,
@@ -301,9 +301,9 @@ impl Callbacks for BmCustomBulb {
 // ---- pets (time zone aware attributes) ------------------------------------------------------
 
 /// `Pet`: `self.primary_key = :pet_id`, timestamps managed.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 pub struct BmPet {
-    #[key]
+    #[primary_key]
     pub pet_id: i64,
     pub name: Option<String>,
     #[timestamp(created)]
@@ -322,7 +322,7 @@ pub const fn developer_salary() -> i32 {
 }
 
 /// `Developer`: `first_name` is an ignored column, so the model does not declare it.
-#[model(table = "developers", ignored_columns = ["first_name", "last_name"])]
+#[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
 #[has_and_belongs_to_many(
     shared_computers: BmComputer,
     join_table = "computers_developers",
@@ -366,7 +366,7 @@ impl crate::ser::Ser for BmaCompanyRow<'_> {
 // ---- weirds ----------------------------------------------------------------------------------
 
 /// `Weird`: column names that are not identifiers (`a$b`, `なまえ`, the keyword `from`).
-#[model(table = "weirds")]
+#[model(table_name = "weirds")]
 pub struct BmWeird {
     pub id: Id<BmWeird>,
     #[column(name = "a$b")]
@@ -380,7 +380,7 @@ crate::ser_model!(BmWeird);
 // ---- attr_readonly :title ---------------------------------------------------------------------
 
 /// `ReadonlyTitlePost < Post`: `attr_readonly :title`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct ReadonlyTitlePost {
     pub id: Id<ReadonlyTitlePost>,
     #[column(readonly)]
@@ -391,7 +391,7 @@ crate::ser_model!(ReadonlyTitlePost);
 
 /// `ReadonlyTitlePostWithAbstractParent < ReadonlyTitleAbstractPost`: the readonly column is
 /// declared on the abstract parent; the model lists it itself.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct ReadonlyTitlePostWithAbstractParent {
     pub id: Id<ReadonlyTitlePostWithAbstractParent>,
     pub author_id: Option<i64>,
@@ -419,7 +419,7 @@ pub struct ReadonlyTitlePostWithAbstractParent {
 crate::ser_model!(ReadonlyTitlePostWithAbstractParent);
 
 /// `Computer`.
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 pub struct BmComputer {
     pub id: Id<BmComputer>,
     pub system: Option<String>,
@@ -435,7 +435,7 @@ pub struct BmComputer {
 crate::ser_model!(BmComputer);
 
 /// `OnlyColumnsDeveloper`: `self.only_columns = %w[name salary firm_id mentor_id]`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct BmOnlyColumnsDeveloper {
     pub id: Id<BmOnlyColumnsDeveloper>,
     pub name: Option<String>,
@@ -447,7 +447,7 @@ pub struct BmOnlyColumnsDeveloper {
 crate::ser_model!(BmOnlyColumnsDeveloper);
 
 /// `computers_developers`: the join table of `Developer#shared_computers`.
-#[model(table = "computers_developers", key = none)]
+#[model(table_name = "computers_developers", primary_key = none)]
 pub struct BmaComputersDeveloper {
     pub computer_id: Option<i64>,
     pub developer_id: Option<i64>,

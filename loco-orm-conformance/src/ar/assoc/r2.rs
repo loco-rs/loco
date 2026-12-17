@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 /// `developers` with the aliased stamp columns of `Developer` (`created_at`/`updated_at` are
 /// `legacy_created_at`/`legacy_updated_at`, `created_on`/`updated_on` the other pair), the
 /// updated ones managed so `touch_all` writes them.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct TouchDeveloper {
     pub id: Id<TouchDeveloper>,
     pub name: Option<String>,

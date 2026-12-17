@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d176_nests")]
+#[model(table_name = "d176_nests")]
 #[has_many(birds: Bird, foreign_key = nest_id)]
 pub struct Nest {
     pub id: Id<Nest>,
@@ -25,7 +25,7 @@ pub struct Nest {
 }
 
 /// A `Bird` named "protected" refuses to be destroyed.
-#[model(table = "d176_birds", callbacks)]
+#[model(table_name = "d176_birds", callbacks)]
 pub struct Bird {
     pub id: Id<Bird>,
     pub nest_id: Option<Id<Nest>>,
@@ -33,7 +33,7 @@ pub struct Bird {
 }
 
 impl Callbacks for Bird {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if self.name == "protected" {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

@@ -17,7 +17,7 @@ impl Change for CreateMessaging {
         });
         s.create_table("users", |t| {
             t.uuid_id();
-            t.big_integer("workspace_id");
+            t.bigint("workspace_id");
             t.string("handle").limit(32);
             t.string("display_name").limit(100);
             t.string("email").limit(254).null();
@@ -26,7 +26,7 @@ impl Change for CreateMessaging {
             t.datetime("created_at");
             t.datetime("updated_at");
             t.unique(&["workspace_id", "handle"][..]);
-            t.foreign_key("workspace_id", "workspaces", "id");
+            t.foreign_key("workspaces").column("workspace_id");
         });
         s.create_table("devices", |t| {
             t.id();
@@ -37,47 +37,49 @@ impl Change for CreateMessaging {
             t.datetime("created_at");
             t.datetime("updated_at");
             t.unique("token");
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
-            t.check(
+            t.check_constraint(
                 "chk_devices_platform",
                 "platform IN ('ios','android','web')",
             );
         });
         s.create_table("conversations", |t| {
             t.uuid_id();
-            t.big_integer("workspace_id");
+            t.bigint("workspace_id");
             t.string("kind").limit(8);
             t.string("title").limit(100).null();
             t.string("dm_key").limit(73).null();
-            t.big_integer("last_message_seq").default(0);
+            t.bigint("last_message_seq").default(0);
             t.datetime("last_message_at").null();
             t.integer("message_count").default(0);
             t.boolean("archived").default(false);
             t.datetime("created_at");
             t.datetime("updated_at");
             t.unique("dm_key");
-            t.foreign_key("workspace_id", "workspaces", "id");
-            t.check("chk_conversations_kind", "kind IN ('dm','group','channel')");
+            t.foreign_key("workspaces").column("workspace_id");
+            t.check_constraint("chk_conversations_kind", "kind IN ('dm','group','channel')");
         });
         s.create_table("memberships", |t| {
             t.uuid("conversation_id");
             t.uuid("user_id");
             t.string("role").limit(8).default("member");
-            t.big_integer("last_read_seq").default(0);
+            t.bigint("last_read_seq").default(0);
             t.boolean("muted").default(false);
             t.datetime("joined_at");
             t.primary_key(&["conversation_id", "user_id"][..]);
             t.index("user_id").name("ix_memberships_user");
-            t.foreign_key("conversation_id", "conversations", "id")
+            t.foreign_key("conversations")
+                .column("conversation_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id");
-            t.check("chk_memberships_role", "role IN ('owner','member')");
+            t.foreign_key("users").column("user_id");
+            t.check_constraint("chk_memberships_role", "role IN ('owner','member')");
         });
         s.create_table("messages", |t| {
             t.uuid_id();
             t.uuid("conversation_id");
-            t.big_integer("seq");
+            t.bigint("seq");
             t.uuid("sender_id");
             t.uuid("parent_id").null();
             t.text("body").null();
@@ -91,9 +93,10 @@ impl Change for CreateMessaging {
             t.index(&["conversation_id", "created_at", "seq"][..])
                 .name("ix_messages_conv_created");
             t.index("parent_id").name("ix_messages_parent");
-            t.foreign_key("conversation_id", "conversations", "id");
-            t.foreign_key("sender_id", "users", "id");
-            t.foreign_key("parent_id", "messages", "id")
+            t.foreign_key("conversations").column("conversation_id");
+            t.foreign_key("users").column("sender_id");
+            t.foreign_key("messages")
+                .column("parent_id")
                 .on_delete(OnDelete::SetNull);
         });
         s.create_table("reactions", |t| {
@@ -103,32 +106,35 @@ impl Change for CreateMessaging {
             t.string("emoji").limit(32);
             t.datetime("created_at");
             t.unique(&["message_id", "user_id", "emoji"][..]);
-            t.foreign_key("message_id", "messages", "id")
+            t.foreign_key("messages")
+                .column("message_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id");
+            t.foreign_key("users").column("user_id");
         });
         s.create_table("mentions", |t| {
             t.uuid("message_id");
             t.uuid("user_id");
             t.primary_key(&["message_id", "user_id"][..]);
-            t.foreign_key("message_id", "messages", "id")
+            t.foreign_key("messages")
+                .column("message_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id");
+            t.foreign_key("users").column("user_id");
         });
         s.create_table("attachments", |t| {
             t.uuid_id();
             t.uuid("message_id");
             t.string("filename").limit(255);
             t.string("content_type").limit(100);
-            t.big_integer("byte_size");
+            t.bigint("byte_size");
             t.char("sha256", 64);
             t.jsonb("metadata").null();
             t.binary("thumbnail").null();
             t.datetime("created_at");
             t.unique(&["message_id", "sha256"][..]);
-            t.foreign_key("message_id", "messages", "id")
+            t.foreign_key("messages")
+                .column("message_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("chk_attachments_size", "byte_size >= 0");
+            t.check_constraint("chk_attachments_size", "byte_size >= 0");
         });
         s.create_table("message_edits", |t| {
             t.id();
@@ -137,7 +143,8 @@ impl Change for CreateMessaging {
             t.text("previous_body");
             t.datetime("edited_at");
             t.unique(&["message_id", "edit_no"][..]);
-            t.foreign_key("message_id", "messages", "id")
+            t.foreign_key("messages")
+                .column("message_id")
                 .on_delete(OnDelete::Cascade);
         });
     }
@@ -164,7 +171,7 @@ pub struct Workspace {
 
 #[model]
 pub struct User {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub workspace_id: i64,
     pub handle: String,
@@ -193,7 +200,7 @@ pub struct Device {
 
 #[model]
 pub struct Conversation {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub workspace_id: i64,
     pub kind: String,
@@ -209,7 +216,7 @@ pub struct Conversation {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(key = (conversation_id, user_id))]
+#[model(primary_key = (conversation_id, user_id))]
 pub struct Membership {
     pub conversation_id: Uuid,
     pub user_id: Uuid,
@@ -221,7 +228,7 @@ pub struct Membership {
 
 #[model]
 pub struct Message {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub conversation_id: Uuid,
     pub seq: i64,
@@ -246,7 +253,7 @@ pub struct Reaction {
     pub created_at: NaiveDateTime,
 }
 
-#[model(key = (message_id, user_id))]
+#[model(primary_key = (message_id, user_id))]
 pub struct Mention {
     pub message_id: Uuid,
     pub user_id: Uuid,
@@ -254,7 +261,7 @@ pub struct Mention {
 
 #[model]
 pub struct Attachment {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub message_id: Uuid,
     pub filename: String,
@@ -267,7 +274,7 @@ pub struct Attachment {
     pub created_at: NaiveDateTime,
 }
 
-#[model(table = "message_edits")]
+#[model(table_name = "message_edits")]
 pub struct MessageEdit {
     pub id: Id<MessageEdit>,
     pub message_id: Uuid,

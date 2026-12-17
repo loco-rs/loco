@@ -2195,9 +2195,9 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
 }
 
 /// A polymorphic `belongs_to` field that a target model `S` can be read back through: the record a
-/// row of `Self::Target` (the model holding the `#[morph_to]` field) gets as its reference when it is
+/// row of `Self::Target` (the model holding the `#[polymorphic]` field) gets as its reference when it is
 /// read through its owner `S` (`has_many :notes, as: :subject`, D1913). `#[model]` writes one per
-/// `#[morph_to(..)]` target.
+/// `#[polymorphic(..)]` target.
 #[doc(hidden)]
 pub trait MorphSeed<S: Model>: Copy + 'static {
     /// The model that holds the reference.
@@ -2241,7 +2241,7 @@ impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
     }
 }
 
-/// The inverse of an `as =` relation whose target's `#[morph_to]` field is `P`: the rows read through
+/// The inverse of an `as =` relation whose target's `#[polymorphic]` field is `P`: the rows read through
 /// an owner carry that owner as their polymorphic reference.
 #[doc(hidden)]
 pub struct PolymorphicSeeded<P>(PhantomData<fn() -> P>);
@@ -3352,7 +3352,7 @@ pub fn has_inverse<R: Reflected>(relation: R) -> bool {
     relation.__has_inverse()
 }
 
-/// What `has_inverse` reflects on: every [`Relation`], and the marker of a `#[morph_to]` field
+/// What `has_inverse` reflects on: every [`Relation`], and the marker of a `#[polymorphic]` field
 /// (a polymorphic `belongs_to`, which declares no inverse).
 #[doc(hidden)]
 pub trait Reflected {
@@ -6183,7 +6183,7 @@ pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
 pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
-        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+        "a `has_many(as = ..)` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
     );
     let table = <P::Model as Model>::TABLE;
     Hop {
@@ -6199,7 +6199,7 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
 }
 
 /// [`morph_hop`] for an STI subtype `S` of the base `B`: the reference stores the base class name
-/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s. The `#[morph_to]`
+/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s. The `#[polymorphic]`
 /// field may name the base `B` or the subtype `S` itself (its stored name is the base's either
 /// way). Generated code calls `MorphProbe::<S, B, _>::new(field).hop()` with [`MorphProbeSub`] in
 /// scope: the inherent `hop` serves a field that names the base (preferred when it names both),
@@ -6242,7 +6242,7 @@ impl<S: Keyed, B, P: MorphTo<S>> MorphProbeSub for MorphProbe<S, B, P> {
 fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
-        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+        "a `has_many(as = ..)` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
     );
     let table = <P::Model as Model>::TABLE;
     Hop {
@@ -6257,13 +6257,13 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
     }
 }
 
-/// The kind column of a `#[morph_to]` field (Rails `reflection.foreign_type` / `type`).
+/// The kind column of a `#[polymorphic]` field (Rails `reflection.foreign_type` / `type`).
 #[doc(hidden)]
 pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
     P::TYPE_COLUMN
 }
 
-/// The key column of a `#[morph_to]` field.
+/// The key column of a `#[polymorphic]` field.
 #[doc(hidden)]
 pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
     P::ID_COLUMN
@@ -6299,13 +6299,13 @@ pub fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
     RelColumn::new(<P::Model as Model>::TABLE, P::ID_COLUMN)
 }
 
-/// The link from a `#[morph_to]` field to the model `T` it can point at (the `source`
+/// The link from a `#[polymorphic]` field to the model `T` it can point at (the `source`
 /// of a `through` with `source_type = T`).
 #[doc(hidden)]
 pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
-        "a `through` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+        "a `through` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
     );
     let table = <P::Model as Model>::TABLE;
     Hop {
@@ -6414,7 +6414,7 @@ impl<T, R: MorphVariant<T>> MorphVariant<T> for Option<R> {
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "`{T}` is not a target of this polymorphic reference",
-    label = "name one of the models the `#[morph_to(..)]` field lists"
+    label = "name one of the models the `#[polymorphic(..)]` field lists"
 )]
 pub trait MorphTarget<T> {}
 
@@ -6773,7 +6773,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
-/// [`load_by_keys`] through a `#[morph_to(.., scope = f)]` scope on the target query.
+/// [`load_by_keys`] through a `#[polymorphic(.., scope = f)]` scope on the target query.
 #[doc(hidden)]
 pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
@@ -6803,7 +6803,7 @@ pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     Ok(out)
 }
 
-/// Load rows by the text value of one column (`#[morph_to(.., primary_key = col)]`); the
+/// Load rows by the text value of one column (`#[polymorphic(.., primary_key = col)]`); the
 /// column is expected to be unique in the target table, the first row read wins otherwise.
 #[doc(hidden)]
 pub async fn load_by_column<M: Model, E: Executor>(

@@ -14,25 +14,25 @@ impl Change for CreateGroupcalc {
         });
         s.create_table("customers", |t| {
             t.id();
-            t.big_integer("rep_id");
+            t.bigint("rep_id");
             t.string("name").limit(32);
             t.string("tier").limit(8);
-            t.foreign_key("rep_id", "reps", "id");
+            t.foreign_key("reps").column("rep_id");
         });
         s.create_table("orders", |t| {
             t.id();
-            t.big_integer("customer_id");
+            t.bigint("customer_id");
             t.string("status").limit(8);
             t.string("channel").limit(8);
             t.integer("amount_cents");
             t.integer("qty");
-            t.foreign_key("customer_id", "customers", "id");
+            t.foreign_key("customers").column("customer_id");
         });
         s.create_table("items", |t| {
             t.id();
-            t.big_integer("order_id");
+            t.bigint("order_id");
             t.string("sku").limit(16);
-            t.foreign_key("order_id", "orders", "id");
+            t.foreign_key("orders").column("order_id");
         });
     }
 }

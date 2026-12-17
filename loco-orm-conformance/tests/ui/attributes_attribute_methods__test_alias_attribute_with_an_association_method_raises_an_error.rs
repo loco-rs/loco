@@ -4,14 +4,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: Book)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<String>,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,

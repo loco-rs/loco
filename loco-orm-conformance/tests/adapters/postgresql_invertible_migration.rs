@@ -164,8 +164,8 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     // `AddAndValidateCheckConstraint#change`
     m.apply(|s| {
-        s.add_check_not_valid("settings", "positive_value", "value >= 0");
-        s.validate_check("settings", "positive_value");
+        s.add_check_constraint_not_valid("settings", "positive_value", "value >= 0");
+        s.validate_check_constraint("settings", "positive_value");
     })
     .await
     .unwrap_or_else(|e| panic!("AddAndValidateCheckConstraint: {e}"));
@@ -202,8 +202,8 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     // `AddAndValidateForeignKey#change`
     m.apply(|s| {
-        s.add_foreign_key_to("bars", "foos").validate(false);
-        s.validate_foreign_key_to("bars", "foos");
+        s.add_foreign_key("bars", "foos").validate(false);
+        s.validate_foreign_key("bars", "foos");
     })
     .await
     .unwrap_or_else(|e| panic!("AddAndValidateForeignKey: {e}"));

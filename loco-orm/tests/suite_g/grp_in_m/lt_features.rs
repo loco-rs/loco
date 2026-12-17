@@ -1,4 +1,4 @@
-//! Unit LT (D189): an explicit lock version (`expect_lock_version`), `touch` on a `#[morph_to]`,
+//! Unit LT (D189): an explicit lock version (`expect_lock_version`), `touch` on a `#[polymorphic]`,
 //! and managed timestamps already set when `before_create` runs. Runs on SQLite always and on
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §91 is `guide_lt_page`.
 
@@ -17,7 +17,7 @@ async fn connect(url: &str) -> Result<Db> {
     Db::connect_with(ConnectOptions::new(url).clock(FixedClock(at))).await
 }
 
-#[model(table = "lt_cars")]
+#[model(table_name = "lt_cars")]
 pub struct Car {
     pub id: Id<Car>,
     pub name: String,
@@ -27,7 +27,7 @@ pub struct Car {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(table = "lt_toys")]
+#[model(table_name = "lt_toys")]
 pub struct Toy {
     pub id: Id<Toy>,
     #[timestamp(updated)]
@@ -35,15 +35,15 @@ pub struct Toy {
 }
 
 /// `belongs_to :wheelable, polymorphic: true, touch: true`.
-#[model(table = "lt_wheels")]
+#[model(table_name = "lt_wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
-    #[morph_to(Car, Toy, touch)]
+    #[polymorphic(Car, Toy, touch)]
     pub wheelable: WheelWheelable,
 }
 
 /// `has_many :items, dependent: :destroy` over a shelf with a counter and a lock.
-#[model(table = "lt_shelves")]
+#[model(table_name = "lt_shelves")]
 #[has_many(items: Item, foreign_key = shelf_id, dependent = delete)]
 pub struct Shelf {
     pub id: Id<Shelf>,
@@ -54,7 +54,7 @@ pub struct Shelf {
 }
 
 /// `belongs_to :shelf, counter_cache: true`.
-#[model(table = "lt_items")]
+#[model(table_name = "lt_items")]
 #[belongs_to(shelf: Shelf, foreign_key = shelf_id, counter_cache = items_count)]
 pub struct Item {
     pub id: Id<Item>,
@@ -62,7 +62,7 @@ pub struct Item {
 }
 
 /// `before_create { self.born_at = created_at }`.
-#[model(table = "lt_people", callbacks)]
+#[model(table_name = "lt_people", callbacks)]
 pub struct Person {
     pub id: Id<Person>,
     pub born_at: Option<NaiveDateTime>,
@@ -191,7 +191,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 
     // A delete touches its target too (Rails touches on destroy).
     reset().await?;
-    db.transaction(async |tx| wheel.clone().delete(tx).await)
+    db.transaction(async |tx| wheel.clone().destroy(tx).await)
         .await?;
     assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
     assert_eq!(Car::find(car_id, db).await?.updated_at, before);
@@ -202,7 +202,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         let item = Item::new().shelf_id(shelf.id).create(tx).await?;
         let shelf = shelf.reload(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
-        item.delete(tx).await?;
+        item.destroy(tx).await?;
         let shelf = shelf.reload(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (0, 2));
 
@@ -211,7 +211,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         Item::new().shelf_id(owner.id).create(tx).await?;
         let owner = owner.reload(tx).await?;
         assert_eq!(owner.lock_version, 1);
-        owner.delete(tx).await?;
+        owner.destroy(tx).await?;
 
         // The managed timestamps are set when `before_create` runs.
         let person = Person::new().create(tx).await?;

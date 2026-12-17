@@ -2,19 +2,19 @@
 use loco_orm::prelude::*;
 use loco_orm::Graph;
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_one(first_person: Person, through = readers, source = person)]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "au_people")]
+#[model(table_name = "au_people")]
 pub struct Person {
     pub id: Id<Person>,
 }
 
-#[model(table = "au_readers")]
+#[model(table_name = "au_readers")]
 #[belongs_to(person: Person, foreign_key = person_id)]
 pub struct Reader {
     pub id: Id<Reader>,

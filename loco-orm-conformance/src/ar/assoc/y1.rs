@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Bird` (`bird.rb`): `validates_presence_of :name`.
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct YBird {
     pub id: Id<YBird>,
     #[validate(presence)]

@@ -11,7 +11,7 @@ use loco_orm::pg::*;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d971_kinds")]
+#[model(table_name = "d971_kinds")]
 pub struct Kind {
     pub id: Id<Kind>,
     pub name: String,

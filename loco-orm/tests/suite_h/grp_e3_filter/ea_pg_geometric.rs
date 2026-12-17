@@ -14,7 +14,7 @@ use loco_orm::raw;
 
 static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_geometric_LOCK");
 
-#[model(table = "ea_points")]
+#[model(table_name = "ea_points")]
 pub struct Pt {
     pub id: Id<Pt>,
     pub x: Option<Point>,
@@ -23,7 +23,7 @@ pub struct Pt {
     pub array_of_points: Option<Vec<Point>>,
 }
 
-#[model(table = "ea_geometrics")]
+#[model(table_name = "ea_geometrics")]
 pub struct Geo {
     pub id: Id<Geo>,
     pub a_line_segment: Option<LSeg>,
@@ -33,7 +33,7 @@ pub struct Geo {
     pub a_circle: Option<Circle>,
 }
 
-#[model(table = "ea_lines")]
+#[model(table_name = "ea_lines")]
 pub struct Ln {
     pub id: Id<Ln>,
     pub a_line: Option<Line>,
@@ -198,7 +198,7 @@ async fn point_values() {
     let p = p.change().x(moved).update(&db).await.unwrap();
     let p = Pt::find(p.id, &db).await.unwrap();
     assert_eq!(p.x, Some(Point::new(10.0, 25.0)));
-    assert!(!p.clone().change().is_changed());
+    assert!(!p.clone().change().has_changes_to_save());
     // test_array_assignment, test_string_assignment, test_empty_string_assignment.
     assert_eq!(Point::from([1.0, 2.0]), Point::new(1.0, 2.0));
     assert_eq!("(1, 2)".parse::<Point>().unwrap(), Point::new(1.0, 2.0));

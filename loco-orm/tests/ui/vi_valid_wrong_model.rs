@@ -2,13 +2,13 @@
 use loco_orm::prelude::*;
 use loco_orm::validate::Valid;
 
-#[model(table = "vi_posts")]
+#[model(table_name = "vi_posts")]
 #[has_many(notes: Reviewed, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "vi_reviews")]
+#[model(table_name = "vi_reviews")]
 pub struct Reviewed {
     pub id: Id<Reviewed>,
     pub post_id: Option<i64>,

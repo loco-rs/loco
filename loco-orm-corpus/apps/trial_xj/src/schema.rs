@@ -124,7 +124,7 @@ pub struct Project {
 #[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]
 pub struct Issue {
     pub id: Id<Issue>,
-    #[validate(length(min = 1, max = 200))]
+    #[validate(length(minimum = 1, maximum = 200))]
     pub title: String,
     pub description: Option<String>,
     pub state: IssueState,

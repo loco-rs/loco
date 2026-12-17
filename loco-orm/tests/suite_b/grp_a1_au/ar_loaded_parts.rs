@@ -6,14 +6,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "arp_authors")]
+#[model(table_name = "arp_authors")]
 #[has_many(books: Book)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "arp_books")]
+#[model(table_name = "arp_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,

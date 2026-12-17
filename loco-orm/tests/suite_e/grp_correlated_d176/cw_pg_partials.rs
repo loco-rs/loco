@@ -77,7 +77,7 @@ async fn cursor_reads_under_preventing_writes() {
     .unwrap();
 }
 
-#[model(table = "cw_cidrs")]
+#[model(table_name = "cw_cidrs")]
 pub struct Net {
     pub id: Id<Net>,
     pub net: Option<Cidr>,
@@ -97,12 +97,12 @@ async fn cidr_changed_with_nil_values() {
     )
     .await;
     let row = Net::new().create(&db).await.unwrap();
-    assert!(!row.clone().change().net(None).is_changed());
+    assert!(!row.clone().change().net(None).has_changes_to_save());
     let net: Cidr = "192.168.0.0/24".parse().unwrap();
-    assert!(row.clone().change().net(net).is_changed());
+    assert!(row.clone().change().net(net).has_changes_to_save());
     let saved = row.change().net(net).update(&db).await.unwrap();
-    assert!(!saved.clone().change().net(net).is_changed());
-    assert!(saved.change().net(None).is_changed());
+    assert!(!saved.clone().change().net(net).has_changes_to_save());
+    assert!(saved.change().net(None).has_changes_to_save());
     ddl(&db, &["DROP TABLE cw_cidrs"]).await;
 }
 
@@ -189,7 +189,7 @@ async fn reflected_tsvector_and_ltree_columns() {
     ddl(&db, &["DROP TABLE cw_reflect_ts"]).await;
 }
 
-#[model(table = "cw_inf")]
+#[model(table_name = "cw_inf")]
 pub struct Inf {
     pub id: Id<Inf>,
     pub name: String,

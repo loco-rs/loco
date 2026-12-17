@@ -94,7 +94,7 @@ fn network_text_forms() {
     assert!("zz:00:2b:01:02:03".parse::<MacAddr>().is_err());
 }
 
-#[model(table = "sr_shapes")]
+#[model(table_name = "sr_shapes")]
 pub struct Shape {
     pub id: Id<Shape>,
     pub name: String,

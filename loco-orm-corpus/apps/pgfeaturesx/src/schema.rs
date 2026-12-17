@@ -35,8 +35,8 @@ impl Change for CreatePgfeaturesx {
             });
             s.create_table("children", |t| {
                 t.id();
-                t.big_integer("parent_id");
-                t.foreign_key("parent_id", "parents", "id").deferrable();
+                t.bigint("parent_id");
+                t.foreign_key("parents").column("parent_id").deferrable();
             });
             s.create_table("labels", |t| {
                 t.id();

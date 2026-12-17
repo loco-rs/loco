@@ -222,7 +222,7 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
 }
 
 /// `Post` with `enumerate_columns_in_select_statements = true` (`#[model(enumerate_columns)]`).
-#[model(table = "posts", enumerate_columns)]
+#[model(table_name = "posts", enumerate_columns)]
 pub struct EnumeratedPost {
     pub id: Id<EnumeratedPost>,
     pub author_id: Option<i64>,

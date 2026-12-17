@@ -103,8 +103,8 @@ async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
         .await;
     check("L245", &pirate.is_ok());
     let pirate = pirate.unwrap();
-    check("L247", &!pirate.clone().change().is_changed());
-    check("L250", &!pirate.change().parrot_id(0).is_changed());
+    check("L247", &!pirate.clone().change().has_changes_to_save());
+    check("L250", &!pirate.change().parrot_id(0).has_changes_to_save());
 }
 
 #[tokio::test]
@@ -113,7 +113,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     let tx = cx.tx().await;
     let pirate = Pirate::new().create(&tx).await.unwrap();
     let change = pirate.clone().change();
-    check("L298", &!change.is_changed());
+    check("L298", &!change.has_changes_to_save());
     check(
         "L299",
         &change
@@ -124,7 +124,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     );
     check("L300", &catchphrase_changes(&change.changes()));
     let change = pirate.change().catchphrase("arrr");
-    check("L303", &change.is_changed());
+    check("L303", &change.has_changes_to_save());
     check("L304", &change.attribute_was(Pirate::catchphrase));
     check(
         "L305",
@@ -136,7 +136,7 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     );
     check("L306", &catchphrase_changes(&change.changes()));
     let saved = change.update(&tx).await.unwrap().change();
-    check("L309", &!saved.is_changed());
+    check("L309", &!saved.has_changes_to_save());
     check(
         "L310",
         &saved.changed().iter().map(|c| c.name()).collect::<Vec<_>>(),
@@ -155,7 +155,11 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
         .unwrap();
     check(
         "L412",
-        &pirate.clone().change().catchphrase("*hic*").is_changed(),
+        &pirate
+            .clone()
+            .change()
+            .catchphrase("*hic*")
+            .has_changes_to_save(),
     );
     // `reload` is a fresh find of the row.
     let reloaded = Pirate::query()
@@ -163,7 +167,7 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
         .sole(&tx)
         .await
         .unwrap();
-    check("L414", &!reloaded.change().is_changed());
+    check("L414", &!reloaded.change().has_changes_to_save());
 }
 
 // ---- saved changes (Person: lock_version, created_at, updated_at) -----------------------
@@ -487,7 +491,7 @@ async fn dirty__test_association_assignment_changes_foreign_key() {
     let parrot = Parrot::new().name("Lorre").create(&tx).await.unwrap();
     // `pirate.parrot = parrot` assigns the foreign key.
     let change = pirate.change().parrot_id(*parrot.id.get() as i32);
-    check("L336", &change.is_changed());
+    check("L336", &change.has_changes_to_save());
     check(
         "L337",
         &change
@@ -655,7 +659,7 @@ async fn dirty__test_changed_in_after_callbacks_returns_false() {
         .create(&tx)
         .await
         .unwrap();
-    check("L919", &!person.change().is_changed());
+    check("L919", &!person.change().has_changes_to_save());
 }
 
 /// `parrot.breed = :australian` after `create!(breed: :african)`: the change reads from African to
@@ -714,11 +718,11 @@ async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_w
         .create(&tx)
         .await
         .unwrap();
-    check("L465", &!topic.clone().change().is_changed());
+    check("L465", &!topic.clone().change().has_changes_to_save());
     let change = topic.change().content(doc(&[("a", "a"), ("b", "b")]));
-    check("L469", &change.is_changed());
+    check("L469", &change.has_changes_to_save());
     let saved = change.update(&tx).await.unwrap();
-    check("L473", &!saved.clone().change().is_changed());
+    check("L473", &!saved.clone().change().has_changes_to_save());
     check("L474", &content_key(&saved, "b"));
     let reloaded = CdTopic::find(saved.id, &tx).await.unwrap();
     check("L478", &content_key(&reloaded, "b"));
@@ -865,9 +869,9 @@ async fn dirty__test_reverted_changes_are_not_dirty() {
     let phrase = "shiver me timbers";
     let pirate = Pirate::new().catchphrase(phrase).create(&tx).await.unwrap();
     let change = pirate.change().catchphrase("*hic*");
-    check("L430", &change.is_changed());
+    check("L430", &change.has_changes_to_save());
     let change = change.catchphrase(phrase);
-    check("L432", &!change.is_changed());
+    check("L432", &!change.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -879,11 +883,11 @@ async fn dirty__test_reverted_changes_are_not_dirty_after_multiple_changes() {
     let mut change = pirate.change();
     for i in 0..10_usize {
         change = change.catchphrase("*hic*".repeat(i));
-        check(&format!("L440#{i}"), &change.is_changed());
+        check(&format!("L440#{i}"), &change.has_changes_to_save());
     }
-    check("L442", &change.is_changed());
+    check("L442", &change.has_changes_to_save());
     let change = change.catchphrase(phrase);
-    check("L444", &!change.is_changed());
+    check("L444", &!change.has_changes_to_save());
 }
 
 /// `parrot_id = 1` from NULL and back to NULL: neither it nor any other column is changed.
@@ -893,11 +897,11 @@ async fn dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_
     let tx = cx.tx().await;
     let pirate = Pirate::new().catchphrase("Yar!").create(&tx).await.unwrap();
     let change = pirate.change().parrot_id(Some(1));
-    check("L451", &change.is_changed());
+    check("L451", &change.has_changes_to_save());
     check("L452", &change.will_save_change_to(Pirate::parrot_id));
     check("L453", &!change.will_save_change_to(Pirate::catchphrase));
     let change = change.parrot_id(None);
-    check("L456", &!change.is_changed());
+    check("L456", &!change.has_changes_to_save());
     check("L457", &!change.will_save_change_to(Pirate::parrot_id));
     check("L458", &!change.will_save_change_to(Pirate::catchphrase));
 }

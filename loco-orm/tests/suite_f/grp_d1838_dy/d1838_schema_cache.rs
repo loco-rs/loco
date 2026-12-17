@@ -7,7 +7,7 @@ use loco_orm::raw;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-#[model(table = "d1838_sc")]
+#[model(table_name = "d1838_sc")]
 pub struct Sc {
     pub id: Id<Sc>,
     pub code: String,

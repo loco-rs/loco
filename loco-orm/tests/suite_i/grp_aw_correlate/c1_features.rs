@@ -18,14 +18,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "c1f_authors")]
+#[model(table_name = "c1f_authors")]
 #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "c1f_books")]
+#[model(table_name = "c1f_books")]
 #[belongs_to(author: Author)]
 #[has_many(taggings: Tagging, foreign_key = book_id)]
 #[has_many(tags: Tag, through = taggings)]
@@ -35,13 +35,13 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "c1f_tags")]
+#[model(table_name = "c1f_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "c1f_taggings")]
+#[model(table_name = "c1f_taggings")]
 #[belongs_to(book: Book)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -161,7 +161,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A loaded collection is a value: `size` answers from memory, `reload` reads again.
     let mut loaded = books.load(db).await?;
-    assert!(loaded.is_loaded());
+    assert!(loaded.loaded());
     assert_eq!(seen.take().len(), 1);
     assert_eq!(loaded.size(db).await?, 5);
     assert!(loaded.contains(&loaded.first().unwrap().clone()));
@@ -175,7 +175,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     loaded.append(fresh.clone());
     assert_eq!(loaded.len(), 6);
     loaded.reset();
-    assert!(!loaded.is_loaded());
+    assert!(!loaded.loaded());
     assert_eq!(loaded.size(db).await?, 6, "an unloaded collection counts");
     assert_eq!(loaded.reload(db).await?.len(), 6);
     loaded.remove(&fresh);

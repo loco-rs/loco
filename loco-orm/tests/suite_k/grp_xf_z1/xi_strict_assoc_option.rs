@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_sa_authors")]
+#[model(table_name = "xi_sa_authors")]
 #[has_many(books: Book, strict_loading)]
 #[has_many(notes: Note)]
 pub struct Author {
@@ -15,7 +15,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "xi_sa_books")]
+#[model(table_name = "xi_sa_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,
@@ -23,7 +23,7 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "xi_sa_notes")]
+#[model(table_name = "xi_sa_notes")]
 #[belongs_to(author: Author)]
 pub struct Note {
     pub id: Id<Note>,

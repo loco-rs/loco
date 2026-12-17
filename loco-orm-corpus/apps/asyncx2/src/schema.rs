@@ -14,7 +14,7 @@ impl Change for CreateTables {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(20);
             t.integer("views");
             t.boolean("published");
@@ -49,7 +49,7 @@ pub struct Post {
     pub published: bool,
 }
 
-#[model(table = "ghosts")]
+#[model(table_name = "ghosts")]
 pub struct Ghost {
     pub id: Id<Ghost>,
 }

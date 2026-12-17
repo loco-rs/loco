@@ -19,12 +19,12 @@ impl Change for CreateFixtures {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(60);
             t.integer("views");
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("tags", |t| {
             t.id();
@@ -86,7 +86,7 @@ pub struct Tag {
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
-    #[morph_to(Post, Author)]
+    #[polymorphic(Post, Author)]
     pub commentable: Commentable,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

@@ -21,7 +21,7 @@ impl Ser for Class {
 }
 
 /// The same table read as a time-zone-aware attribute.
-#[model(table = "postgresql_timestamp_with_zones")]
+#[model(table_name = "postgresql_timestamp_with_zones")]
 pub struct AwareStamp {
     pub id: Id<AwareStamp, i32>,
     pub time: Option<Attr<ZonedAttr>>,

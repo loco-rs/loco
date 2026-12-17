@@ -1,6 +1,6 @@
 //! `validations/uniqueness_validation_test.rb` (unit V1, D102).
 //!
-//! `validates_uniqueness_of` is `#[validate(unique)]` on a static model per variation
+//! `validates_uniqueness_of` is `#[validate(uniqueness)]` on a static model per variation
 //! (`ar::assoc::v1`). `valid?` is `validate_with(&tx)` (the rule queries, so it needs the
 //! executor); `save` / `create` run the same rule inside the write. Rails' STI `type`
 //! condition is the `type_` scope of the models that need it. The statement text is not

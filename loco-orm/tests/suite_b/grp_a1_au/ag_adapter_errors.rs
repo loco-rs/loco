@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_ad_authors")]
+#[model(table_name = "ag_ad_authors")]
 pub struct AdAuthor {
     pub id: Id<AdAuthor>,
     pub name: String,
     pub rank: i32,
 }
 
-#[model(table = "ag_ad_books")]
+#[model(table_name = "ag_ad_books")]
 pub struct AdBook {
     pub id: Id<AdBook>,
     pub author_id: Id<AdAuthor>,
@@ -79,7 +79,7 @@ async fn scenario(db: &Db, pg: bool) {
         .create(db)
         .await
         .unwrap();
-    let err = ann.delete(db).await.unwrap_err();
+    let err = ann.destroy(db).await.unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
 
     if pg {

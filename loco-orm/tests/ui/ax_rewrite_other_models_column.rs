@@ -1,12 +1,12 @@
 use loco_orm::prelude::*;
 
-#[model(table = "logins")]
+#[model(table_name = "logins")]
 pub struct Login {
     pub id: Id<Login>,
     pub token: Option<String>,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Member {
     pub id: Id<Member>,
     pub name: String,

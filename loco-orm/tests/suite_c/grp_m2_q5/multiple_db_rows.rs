@@ -15,14 +15,14 @@ use super::common;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "md_colleges")]
+#[model(table_name = "md_colleges")]
 #[has_many(courses: Course)]
 pub struct College {
     pub id: Id<College>,
     pub name: String,
 }
 
-#[model(table = "md_courses")]
+#[model(table_name = "md_courses")]
 #[belongs_to(college: College)]
 #[has_many(entrants: Entrant)]
 pub struct Course {
@@ -31,7 +31,7 @@ pub struct Course {
     pub name: String,
 }
 
-#[model(table = "md_entrants")]
+#[model(table_name = "md_entrants")]
 #[belongs_to(course: Course)]
 pub struct Entrant {
     pub id: Id<Entrant>,

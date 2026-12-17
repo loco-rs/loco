@@ -18,20 +18,20 @@ impl Change for CreateStiassoc {
             t.id();
             t.string("kind").limit(16).null();
             t.string("name").limit(32);
-            t.big_integer("keeper_id").null();
-            t.foreign_key("keeper_id", "keepers", "id");
+            t.bigint("keeper_id").null();
+            t.foreign_key("keepers").column("keeper_id");
         });
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(32);
             t.string("owner_type").limit(32);
-            t.big_integer("owner_id");
+            t.bigint("owner_id");
         });
         s.create_table("bones", |t| {
             t.id();
-            t.big_integer("dog_id");
+            t.bigint("dog_id");
             t.string("label").limit(32);
-            t.foreign_key("dog_id", "animals", "id");
+            t.foreign_key("animals").column("dog_id");
         });
     }
 }
@@ -66,7 +66,7 @@ pub struct Keeper {
     pub name: String,
 }
 
-#[model(table = "animals", sti(column = kind))]
+#[model(table_name = "animals", sti(column = kind))]
 #[belongs_to(keeper: Keeper)]
 #[has_many(toys: Toy, as = owner)]
 pub struct Animal {
@@ -76,7 +76,7 @@ pub struct Animal {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy], within = [Animal]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy], within = [Animal]))]
 #[belongs_to(keeper: Keeper)]
 #[has_many(bones: Bone, foreign_key = dog_id)]
 #[has_many(toys: Toy, as = owner)]
@@ -87,7 +87,7 @@ pub struct Dog {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat], within = [Animal]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Cat], within = [Animal]))]
 #[belongs_to(keeper: Keeper)]
 pub struct Cat {
     pub id: Id<Cat>,
@@ -108,6 +108,6 @@ pub struct Bone {
 pub struct Toy {
     pub id: Id<Toy>,
     pub name: String,
-    #[morph_to(Animal)]
+    #[polymorphic(Animal)]
     pub owner: Owner,
 }

@@ -55,9 +55,9 @@ pub struct Book {
 }
 
 /// A shape model: nothing is stored in it; its columns are the names of select-list aliases.
-#[model(table = "sx_lines")]
+#[model(table_name = "sx_lines")]
 pub struct Line {
-    #[key]
+    #[primary_key]
     pub book_id: Id<Book>,
     pub total: Decimal,
     pub shout: String,

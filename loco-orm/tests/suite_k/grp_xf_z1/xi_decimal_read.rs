@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
 
-#[model(table = "xi_decimal_lines")]
+#[model(table_name = "xi_decimal_lines")]
 pub struct Line {
     pub id: Id<Line>,
     #[column(decimal(8, 2))]

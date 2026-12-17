@@ -10,14 +10,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{add_days, count_distinct, count_of, date, select, val};
 
-#[model(table = "ds_hits")]
+#[model(table_name = "ds_hits")]
 pub struct Hit {
     pub id: Id<Hit>,
     pub visitor: i64,
     pub at: Timestamp,
 }
 
-#[model(table = "ds_days", key = none)]
+#[model(table_name = "ds_days", primary_key = none)]
 pub struct Day {
     pub day: Date,
 }

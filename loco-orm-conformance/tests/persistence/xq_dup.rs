@@ -7,9 +7,9 @@ use loco_orm_conformance::oracle::{check_err, check_held};
 use loco_orm_conformance::prelude::*;
 
 /// `Movie` (`movie.rb`): `validates_presence_of :name`.
-#[model(table = "movies")]
+#[model(table_name = "movies")]
 pub struct XqMovie {
-    #[key]
+    #[primary_key]
     pub movieid: i64,
     #[validate(presence)]
     pub name: Option<String>,
@@ -69,7 +69,7 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
 }
 
 /// `parrots_pirates`: a join table with no primary key.
-#[model(table = "parrots_pirates", key = none)]
+#[model(table_name = "parrots_pirates", primary_key = none)]
 pub struct XqParrotsPirate {
     pub parrot_id: Option<i64>,
     pub pirate_id: Option<i64>,
@@ -93,9 +93,9 @@ async fn dup__test_dup_without_primary_key() {
 }
 
 /// `Topic.validates_presence_of :title` (`repair_validations(Topic)`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct XqValidTopic {
-    #[key]
+    #[primary_key]
     pub id: i64,
     #[validate(presence)]
     pub title: Option<String>,

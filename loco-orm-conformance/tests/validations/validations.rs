@@ -279,7 +279,7 @@ async fn validations__test_numericality_validation_checks_against_raw_value() {
 // ---- numericality and a custom getter (unit XB, sprint) ---------------------------------------------------
 
 /// `PriceEstimate`: `validates_numericality_of :price`, and a getter that formats it.
-#[model(table = "price_estimates")]
+#[model(table_name = "price_estimates")]
 pub struct XbPriceEstimate {
     pub id: Id<XbPriceEstimate>,
     #[validate(numericality)]

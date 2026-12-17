@@ -50,7 +50,7 @@ pub struct Product {
 
 The table name is the snake_case plural of the struct name. The inflector is a fixed
 table compiled into the macro; when it guesses wrong, say so:
-`#[model(table = "sheep")]`.
+`#[model(table_name = "sheep")]`.
 
 ### 2.2 Schema conventions
 
@@ -79,7 +79,7 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
-- **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
+- **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[polymorphic]` field
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
   `deleted_at` marker (querying.md §115).
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
@@ -159,7 +159,7 @@ pub struct Book {
     pub id: Id<Book>,
     pub author_id: Id<Author>,
     pub supplier_id: Id<Supplier>,
-    #[validate(length(min = 1, max = 200))]
+    #[validate(length(minimum = 1, maximum = 200))]
     pub title: String,
     pub year_published: i32,
     pub isbn: String,
@@ -234,7 +234,7 @@ pub struct Review {
 #[model]
 pub struct Picture {
     pub id: Id<Picture>,
-    #[morph_to(Author, Book)]
+    #[polymorphic(Author, Book)]
     pub imageable: Imageable,
     pub name: String,
 }
@@ -256,7 +256,7 @@ pub struct Tag {
     pub name: String,
 }
 
-#[model(key = (book_id, tag_id))]
+#[model(primary_key = (book_id, tag_id))]
 #[belongs_to(book: Book)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -280,9 +280,9 @@ cloned, compared and pattern-matched; it carries no connection and no hidden sta
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "CUSTMAST")]
+#[model(table_name = "CUSTMAST")]
 pub struct LegacyCustomer {
-    #[key]
+    #[primary_key]
     #[column(name = "CUSTNO", char(8))]
     pub number: String,
     #[column(name = "CUST NAME", max_len = 40)]
@@ -296,8 +296,8 @@ pub struct LegacyCustomer {
 
 - `table = "…"` and `name = "…"` are used exactly as written and always quoted, so
   spaces, upper case and reserved words work.
-- `#[key]` marks a primary key that is not called `id`; `#[model(key = (a, b))]`
-  declares a composite key; `#[model(key = none)]` a table without one.
+- `#[primary_key]` marks a primary key that is not called `id`; `#[model(primary_key = (a, b))]`
+  declares a composite key; `#[model(primary_key = none)]` a table without one.
 - A field cannot be called `order`, `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
   or another model verb (a `settings` table's `key` column is the usual surprise; the
   column constant `LegacyCustomer::order` would collide with the method); rename the
@@ -309,29 +309,29 @@ pub struct LegacyCustomer {
 
 A database view is a model marked `view`. It reads like a table and cannot be
 written: `new`, `insert_all`, `change`, `update_all`, `delete_all` and `delete`
-do not compile. A view never assumes `id` is its key; mark the key with `#[key]`
+do not compile. A view never assumes `id` is its key; mark the key with `#[primary_key]`
 when the view exposes one, and `find` and `reload` work.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::Book};
 # fn main() {}
 /// `CREATE VIEW paperbacks AS SELECT name, status FROM books WHERE format = 'paperback'`
-#[model(view, table = "paperbacks")]
+#[model(view, table_name = "paperbacks")]
 pub struct Paperback {
     pub name: String,
     pub status: i32,
 }
 
 /// A view that exposes the table's key: mark it, a view never assumes `id`.
-#[model(view, table = "ebooks")]
+#[model(view, table_name = "ebooks")]
 pub struct Ebook {
-    #[key]
+    #[primary_key]
     pub id: Id<Book>,
     pub name: String,
 }
 ```
 
-A table without a primary key is `key = none`. It is written in bulk (`create`,
+A table without a primary key is `primary_key = none`. It is written in bulk (`create`,
 `insert_all`, `update_all`, `delete_all`) but has no `find`, `update` or `delete`
 of one record, and cannot be the source of a `has_many` or `has_one`.
 
@@ -339,7 +339,7 @@ of one record, and cannot be the source of a `has_many` or `has_one`.
 # use loco_orm::prelude::*;
 # fn main() {}
 /// An append-only log with no primary key.
-#[model(table = "events", key = none)]
+#[model(table_name = "events", primary_key = none)]
 pub struct Event {
     pub name: String,
     pub hits: i32,
@@ -527,7 +527,7 @@ let customer: Customer = customer.touch(db).await?;
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-#[model(table = "guide_articles")]
+#[model(table_name = "guide_articles")]
 pub struct Article {
     pub id: Id<Article>,
     pub title: String,
@@ -554,7 +554,7 @@ which role it plays, and then it is managed exactly as `created_at` / `updated_a
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-#[model(table = "guide_legacy_notes")]
+#[model(table_name = "guide_legacy_notes")]
 pub struct LegacyNote {
     pub id: Id<LegacyNote>,
     pub body: String,
@@ -596,7 +596,7 @@ counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-#[model(table = "w2c_gadgets")]
+#[model(table_name = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
     pub title: String,
@@ -615,9 +615,9 @@ it; a `Connection` is refused at compile time (see `tests/w2c_touch.rs`):
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "w2c_posts")]
+# #[model(table_name = "w2c_posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String, pub updated_at: Timestamp }
-#[model(table = "w2c_comments")]
+#[model(table_name = "w2c_comments")]
 #[belongs_to(post: Post, touch)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -627,7 +627,7 @@ pub struct Comment {
 
 # async fn run(db: &Db, post: Post) -> Result<()> {
 let comment = Comment::new().post_id(post.id).body("hi").create(db).await?; // post touched
-comment.delete(db).await?;                                                  // touched again
+comment.destroy(db).await?;                                                  // touched again
 # Ok(()) }
 ```
 
@@ -693,7 +693,7 @@ example to check that `find` now answers not-found.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-book.delete(db).await?;
+book.destroy(db).await?;
 
 let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_all(db).await?;
 # let _ = removed;
@@ -739,10 +739,10 @@ fn publish_window(v: &Validator<Article>) {
 #[model(validate = publish_window)]
 pub struct Article {
     pub id: Id<Article>,
-    #[validate(length(min = 1, max = 120))]
+    #[validate(length(minimum = 1, maximum = 120))]
     pub title: String,
     #[validate(format(with = is_slug, message = "must be lowercase letters, digits and dashes"))]
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     #[validate(range(min = 0))]
     pub position: i32,
@@ -784,7 +784,7 @@ same way: `errors.add(Review::rating, "must be 1 to 5")` for a column and
 The attributes above and these four methods are all built.
 
 There is no `save` / `save!` pair: one method returns `Result`, and `?` is the bang.
-`unique` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
+`uniqueness` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
 handle `Error::UniqueViolation`.
 
 ### Error kinds, relation errors and message text
@@ -866,7 +866,7 @@ handler needs no `if let` ladder:
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_profiles")]
+#[model(table_name = "guide_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub name: String,
@@ -905,7 +905,7 @@ left the column unset, before validation, and a value the caller sets wins:
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_documents")]
+#[model(table_name = "guide_documents")]
 pub struct Document {
     pub id: Id<Document>,
     #[column(generate = Uuid::new_v4)]
@@ -944,12 +944,12 @@ fn is_code(value: &str) -> bool {
     value.starts_with("c-")
 }
 
-#[model(table = "guide_tickets")]
+#[model(table_name = "guide_tickets")]
 pub struct Ticket {
     pub id: Id<Ticket>,
     #[validate(email(message = "needs to be a real address"))]
     pub contact: String,
-    #[validate(length(min = 3, message = "is too short to be a title"))]
+    #[validate(length(minimum = 3, message = "is too short to be a title"))]
     pub title: String,
     #[validate(format(with = is_code, message = "starts with c-"))]
     pub code: String,
@@ -974,7 +974,7 @@ names the new word):
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_subscribers", callbacks)]
+#[model(table_name = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -1011,7 +1011,7 @@ assert_eq!(subscriber.email, "ann@example.test");
 # Ok(()) }
 ```
 
-`before_create`, `before_update` and `before_delete` are synchronous and may reject:
+`before_create`, `before_update` and `before_destroy` are synchronous and may reject:
 the error comes back from the call unchanged, no statement is sent, and
 `Error::aborted::<Self>(op)` is the typed "halted" error (`save!` raising
 `RecordNotSaved` in Rails; its label is `aborted`). `after_write` is async, runs on the
@@ -1326,7 +1326,7 @@ argument you can read at the call site. Two databases are two `Db` values:
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_page_views")]
+#[model(table_name = "guide_page_views")]
 pub struct PageView {
     pub id: Id<PageView>,
     pub path: String,
@@ -1358,7 +1358,7 @@ The Rails sections of the multiple-databases guide, in this order:
 - **Connecting to databases without managing schema and migrations.** A `Db` never
   runs migrations on its own; a database you do not own (a reporting copy, a vendor's)
   is just a `Db` that no `Migrator` is pointed at. A model over it declares the table
-  it reads (`#[model(table = ..)]`, §4) and `db.schema()` reads the catalog (§11 of the
+  it reads (`#[model(table_name = ..)]`, §4) and `db.schema()` reads the catalog (§11 of the
   querying guide).
 - **Generators and migrations.** A migration is applied to the `Db` you hand the
   `Migrator`: `Migrator::new(&analytics, analytics_migrations).up()`. Keep one
@@ -1411,7 +1411,7 @@ pub struct Preferences {
     pub limit: Option<i64>,
 }
 
-#[model(table = "guide_accounts")]
+#[model(table_name = "guide_accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub name: String,
@@ -1441,7 +1441,7 @@ including a document with Unicode, a nested value and a `None` inside it.
 
 ## 16. UUID keys
 
-A model keyed by a `uuid` column says so with a `Uuid` field marked `#[key]`. Rails
+A model keyed by a `uuid` column says so with a `Uuid` field marked `#[primary_key]`. Rails
 lets PostgreSQL fill it (`id: :uuid`, `gen_random_uuid()`); the same works here with
 `#[column(default)]`, and anywhere else the application supplies the key. A key is never
 `#[column(generate = ..)]`: say `.id(Uuid::new_v4())` at the call.
@@ -1450,18 +1450,18 @@ lets PostgreSQL fill it (`id: :uuid`, `gen_random_uuid()`); the same works here 
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_owners")]
+#[model(table_name = "guide_owners")]
 #[has_many(pets: Pet)]
 pub struct Owner {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
 }
 
-#[model(table = "guide_pets")]
+#[model(table_name = "guide_pets")]
 #[belongs_to(owner: Owner)]
 pub struct Pet {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub owner_id: Uuid,
     pub name: String,
@@ -1534,12 +1534,12 @@ fn is_code(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
 }
 
-#[model(table = "guide_events", callbacks)]
+#[model(table_name = "guide_events", callbacks)]
 pub struct Event {
     pub id: Id<Event>,
-    #[validate(presence, length(min = 3, max = 40))]
+    #[validate(presence, length(minimum = 3, maximum = 40))]
     pub title: String,
-    #[validate(unique(case_insensitive, message = "is already booked"))]
+    #[validate(uniqueness(case_insensitive, message = "is already booked"))]
     pub slug: String,
     #[validate(range(min = 1, max = 500))]
     pub seats: i32,
@@ -1588,7 +1588,7 @@ and the counter calls do not (they have no row values to check).
 `Event::new()…skip_validation().create(db)`.
 
 *Checking validity.* `new.validate()` is `valid?` for every rule that needs no query and
-answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `unique` and answers
+answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `uniqueness` and answers
 `loco_orm::Result<()>`: the failure is `Error::Validation(errors)` (it can also be a database error), so
 match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed write is the same
 `Error::Validation(errors)`.
@@ -1602,8 +1602,8 @@ column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, 
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::error::ErrorKind;
-# #[model(table = "guide_checked")]
-# pub struct Checked { pub id: Id<Checked>, #[validate(length(min = 3))] pub title: String }
+# #[model(table_name = "guide_checked")]
+# pub struct Checked { pub id: Id<Checked>, #[validate(length(minimum = 3))] pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 let errors = Checked::new().title("ab").validate().unwrap_err();
 assert_eq!(errors.kinds_on(Checked::title).collect::<Vec<_>>(), [&ErrorKind::TooShort { count: 3 }]);
@@ -1622,12 +1622,12 @@ match Checked::new().title("ab").create(db).await {
 |---|---|---|
 | `presence` | `#[validate(presence)]` | not NULL, and not blank for a `String` |
 | `absence` | `#[validate(absence)]` | the opposite |
-| `length` | `length(min = .., max = .., is = ..)` | counts characters, not bytes |
+| `length` | `length(minimum = .., maximum = .., is = ..)` | counts characters, not bytes |
 | `numericality` | the column's number type, plus `numericality` on a number column | a NULL in a number column is `NotANumber` |
 | `comparison`, `numericality: { greater_than: }` | `range(min = .., max = ..)` for constants; a `chain.validate` rule for another column | `range` bounds are inclusive |
 | `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]` | the list is typed like the column; `#[db_enum]` columns need neither |
-| `format` | `format = path` with `fn(&str) -> bool`; `email`, `url`, `uuid` built in | no regexp literal: write the predicate, or call the `regex` crate in it |
-| `uniqueness` | `unique`, `unique(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
+| `format` | `format(with = "^[a-z]+$")` (a regex, checked at compile time), or `format = path` with `fn(&str) -> bool`; `email`, `url`, `uuid` built in | the regex is Rust `regex` syntax: `^`/`$` where Rails writes `\A`/`\z` |
+| `uniqueness` | `uniqueness`, `uniqueness(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
 | `acceptance` | a `bool` column and `custom = accepted` (above) | a terms-of-service tick that is not stored: check it in the handler |
 | `confirmation` | compare the two form fields in the handler; there is no virtual `_confirmation` attribute | the model has no attributes that are not columns |
 | `validates_associated` | `Graph::save` validates what it attaches (§51 of the querying guide); `validate`/`validate = false` on the relation | a loaded collection is never validated implicitly |
@@ -1640,7 +1640,7 @@ match Checked::new().title("ab").create(db).await {
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_subdomains")]
+#[model(table_name = "guide_subdomains")]
 pub struct Subdomain {
     pub id: Id<Subdomain>,
     #[validate(exclusion(list = ["www".to_string(), "us".to_string(), "ca".to_string()],
@@ -1720,7 +1720,7 @@ section follows the Rails callbacks guide. One model carries the examples:
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_orders", callbacks)]
+#[model(table_name = "guide_orders", callbacks)]
 pub struct PlacedOrder {
     pub id: Id<PlacedOrder>,
     pub reference: String,
@@ -1781,7 +1781,7 @@ The chain has a few more spellings of the same points, each a Rails option:
 | `before_validation`, `after_validation`, `validate` (the validation callbacks, §18) | `before_validation`, `after_validation`, `validate`; `_on(op)` for `on: :create` |
 | `before_save`, `around_save`, `after_save` | the same names |
 | `before_create`, `around_create`, `after_create` | the same names; `before_update` … for updates |
-| `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_delete` in the single-purpose form) |
+| `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_destroy` in the single-purpose form) |
 | `after_initialize`, `after_find` | `after_initialize`, `after_find`: for a record the ORM builds or reads |
 | `after_touch` | `after_touch`: after `touch` wrote the stamps |
 | *using a combination* (`before_save` and `after_save` that share a local) | `around_save`: its before half returns the closure that is its after half, and the local lives in the closure |
@@ -1792,7 +1792,7 @@ An `around_*` callback is the `yield` split in two:
 # fn main() {}
 # use loco_orm::prelude::*;
 # use std::time::Instant;
-# #[model(table = "guide_timed", callbacks)]
+# #[model(table_name = "guide_timed", callbacks)]
 # pub struct Timed { pub id: Id<Timed>, pub name: String }
 # fn took(_id: Id<Timed>, _since: Instant) {}
 impl Callbacks for Timed {
@@ -1831,7 +1831,7 @@ condition is the `if` inside the closure, where the compiler checks the names it
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-# #[model(table = "guide_conditional", callbacks)]
+# #[model(table_name = "guide_conditional", callbacks)]
 # pub struct Conditional { pub id: Id<Conditional>, pub state: String, pub total_cents: i64 }
 impl Callbacks for Conditional {
     fn callbacks(chain: &mut Chain<Self>) {
@@ -1911,7 +1911,7 @@ to reinterpret:
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[model(table = "guide_order_lines", key = (order_id, line_no))]
+#[model(table_name = "guide_order_lines", primary_key = (order_id, line_no))]
 pub struct OrderLine {
     pub order_id: i64,
     pub line_no: i64,
@@ -2034,7 +2034,7 @@ sets a column (to a value, an expression or NULL); `Record::related_through` is 
 ```rust
 # use loco_orm::prelude::*;
 # use loco_orm::raw;
-# #[model(table = "tl_widgets")]
+# #[model(table_name = "tl_widgets")]
 # pub struct Widget { pub id: Id<Widget>, pub name: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # #[tokio::main]
 # async fn main() -> Result<()> {
@@ -2070,7 +2070,7 @@ chain already in hand, so it skips the stages up to it.
   ```rust
   # use loco_orm::prelude::*;
   # use loco_orm::raw;
-  # #[model(table = "pw_notes")]
+  # #[model(table_name = "pw_notes")]
   # pub struct Note { pub id: Id<Note>, pub body: String }
   # #[tokio::main]
   # async fn main() -> Result<()> {
@@ -2092,7 +2092,7 @@ chain already in hand, so it skips the stages up to it.
   # use loco_orm::prelude::*;
   # use loco_orm::exec::Role;
   # use loco_orm::raw;
-  # #[model(table = "ro_notes")]
+  # #[model(table_name = "ro_notes")]
   # pub struct Note { pub id: Id<Note>, pub body: String }
   # #[tokio::main]
   # async fn main() -> Result<()> {
@@ -2212,7 +2212,7 @@ is gone (Rails freezes it), so keep what you need from it before `delete`.
 # async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
 let book = book.change().year_published(book.year_published + 1).update(db).await?;
 let gone = other.id;
-other.delete(db).await?;                         // `other` is moved; `gone` kept its id
+other.destroy(db).await?;                         // `other` is moved; `gone` kept its id
 let again = Book::find_by(Book::id.eq(gone), db).await?;
 # let _ = (book, again);
 # Ok(()) }
@@ -2286,4 +2286,4 @@ timestamp is rounded to the database's precision, so compare a value you read ba
 another read, not with the `at` you built.
 
 **Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: §115 of the
-querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_delete`).
+querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_destroy`).

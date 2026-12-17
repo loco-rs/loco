@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{max, seconds_between};
 
-#[model(table = "cs_visits")]
+#[model(table_name = "cs_visits")]
 pub struct Vis {
     pub id: Id<Vis>,
     pub started_at: Timestamp,
@@ -18,7 +18,7 @@ pub struct Vis {
     pub duration_s: Option<i64>,
 }
 
-#[model(table = "cs_evts")]
+#[model(table_name = "cs_evts")]
 pub struct Evt {
     pub id: Id<Evt>,
     pub vis_id: Id<Vis>,

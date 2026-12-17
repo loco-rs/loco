@@ -17,9 +17,9 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, Retry};
 use tokio::sync::Barrier;
 
-#[model(table = "srdl_stock")]
+#[model(table_name = "srdl_stock")]
 pub struct Stock {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub qty: i64,
 }

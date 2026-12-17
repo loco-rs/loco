@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "w2f_teams")]
+#[model(table_name = "w2f_teams")]
 #[has_one(captain: Player, foreign_key = team_id, dependent = nullify)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "w2f_tags_teams")]
 pub struct Team {
@@ -24,7 +24,7 @@ pub struct Team {
     pub name: String,
 }
 
-#[model(table = "w2f_players")]
+#[model(table_name = "w2f_players")]
 #[belongs_to(team: Team)]
 pub struct Player {
     pub id: Id<Player>,
@@ -32,7 +32,7 @@ pub struct Player {
     pub name: String,
 }
 
-#[model(table = "w2f_tags")]
+#[model(table_name = "w2f_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,

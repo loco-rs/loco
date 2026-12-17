@@ -9,13 +9,13 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxt_users")]
+#[model(table_name = "fxt_users")]
 pub struct User {
     pub id: Id<User>,
     pub name: String,
 }
 
-#[model(table = "fxt_posts")]
+#[model(table_name = "fxt_posts")]
 #[belongs_to(user: User)]
 pub struct Post {
     pub id: Id<Post>,

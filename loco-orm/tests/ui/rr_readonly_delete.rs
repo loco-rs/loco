@@ -1,7 +1,7 @@
 // A readonly row cannot be destroyed.
 use loco_orm::prelude::*;
 
-#[model(table = "rr_widgets")]
+#[model(table_name = "rr_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     pub name: String,
@@ -9,7 +9,7 @@ pub struct Widget {
 
 async fn write(db: &Db) -> Result<()> {
     let row = Widget::query().readonly().first(db).await?.unwrap();
-    row.delete(db).await?;
+    row.destroy(db).await?;
     Ok(())
 }
 

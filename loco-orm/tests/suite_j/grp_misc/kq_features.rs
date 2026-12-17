@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 
 /// Rails `ClothingItem` (`query_constraints :clothing_type, :color`): keyed by `id`, addressed by
 /// the two columns.
-#[model(table = "kq_clothing", query_constraints = (clothing_type, color))]
+#[model(table_name = "kq_clothing", query_constraints = (clothing_type, color))]
 pub struct Clothing {
     pub id: i64,
     pub clothing_type: String,
@@ -29,7 +29,7 @@ pub struct Clothing {
 
 /// Rails `Sharded::Comment` (`query_constraints :blog_id, :id`): `blog_id` is nullable, so a
 /// comment taken off its blog is still addressed (`blog_id IS NULL AND id = ?`).
-#[model(table = "kq_comments", query_constraints = (blog_id, id))]
+#[model(table_name = "kq_comments", query_constraints = (blog_id, id))]
 pub struct Comment {
     pub id: i64,
     pub blog_id: Option<i32>,
@@ -38,7 +38,7 @@ pub struct Comment {
 
 /// A composite key with a nullable component (`Sharded::Comment`: `blog_id` is NULL once the comment
 /// is taken off its blog). The table's own key is `id`; the model is addressed by `(blog_id, id)`.
-#[model(table = "kq_posts", key = (blog_id, id))]
+#[model(table_name = "kq_posts", primary_key = (blog_id, id))]
 pub struct Post {
     pub blog_id: Option<i32>,
     #[column(default)]
@@ -194,7 +194,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     );
     assert_eq!(Clothing::find(shirt.id, db).await?.color, "blue");
 
-    let (_, delete) = sent(&log, blue.delete(db)).await?;
+    let (_, delete) = sent(&log, blue.destroy(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "kq_clothing" WHERE {}"#, both(1))]
@@ -238,7 +238,7 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
         Comment::find(comment.id, db).await?.body.as_deref(),
         Some("Still great")
     );
-    let (_, delete) = sent(&log, renamed.delete(db)).await?;
+    let (_, delete) = sent(&log, renamed.destroy(db)).await?;
     assert!(
         delete[0].contains(r#""kq_comments"."blog_id" IS NULL"#),
         "{delete:?}"
@@ -249,14 +249,14 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
 
 /// A relation read from a create shape (Rails `Cpk::Book.new(id: [1, 10]).chapters`): the values the
 /// shape holds name the rows; a column the shape does not set reaches nothing.
-#[model(table = "kq_authors")]
+#[model(table_name = "kq_authors")]
 #[has_many(notes: Note, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<String>,
 }
 
-#[model(table = "kq_notes")]
+#[model(table_name = "kq_notes")]
 #[belongs_to(author: Author)]
 pub struct Note {
     pub id: Id<Note>,
@@ -265,7 +265,7 @@ pub struct Note {
 }
 
 /// A `disable_joins` through, read from a draft: one statement per link, no join.
-#[model(table = "kq_writers")]
+#[model(table_name = "kq_writers")]
 #[has_many(articles: Article, foreign_key = writer_id)]
 #[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
 #[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order(Article::id.desc()))]
@@ -274,14 +274,14 @@ pub struct Writer {
     pub id: Id<Writer>,
 }
 
-#[model(table = "kq_articles")]
+#[model(table_name = "kq_articles")]
 #[has_many(remarks: Remark, foreign_key = article_id)]
 pub struct Article {
     pub id: Id<Article>,
     pub writer_id: Id<Writer>,
 }
 
-#[model(table = "kq_remarks")]
+#[model(table_name = "kq_remarks")]
 pub struct Remark {
     pub id: Id<Remark>,
     pub article_id: Id<Article>,
@@ -289,14 +289,14 @@ pub struct Remark {
 
 /// A foreign key derived from `query_constraints` (Rails `derive_fk_query_constraints`): the key's place
 /// takes `<owner>_id` and the other constraint column keeps its name on the target.
-#[model(table = "kq_threads", query_constraints = (blog_id, id))]
+#[model(table_name = "kq_threads", query_constraints = (blog_id, id))]
 #[has_many(replies: Reply)]
 pub struct Thread {
     pub id: Id<Thread>,
     pub blog_id: i32,
 }
 
-#[model(table = "kq_replies")]
+#[model(table_name = "kq_replies")]
 pub struct Reply {
     pub id: Id<Reply>,
     pub blog_id: i32,
@@ -305,16 +305,16 @@ pub struct Reply {
 
 /// The same derivation over a key that is not called `id`: Rails names the foreign key
 /// `model_name.foreign_key`, so the target's column is `folder_id`, not `folder_folder_no`.
-#[model(table = "kq_folders", query_constraints = (shop_id, folder_no))]
+#[model(table_name = "kq_folders", query_constraints = (shop_id, folder_no))]
 #[has_many(items: FolderItem)]
 pub struct Folder {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub folder_no: i64,
     pub shop_id: i32,
 }
 
-#[model(table = "kq_folder_items")]
+#[model(table_name = "kq_folder_items")]
 pub struct FolderItem {
     pub id: Id<FolderItem>,
     pub shop_id: i32,
@@ -323,7 +323,7 @@ pub struct FolderItem {
 
 /// Guard rows of `Changes::cascade`: an owner whose link is its nullable `code`, children that are
 /// plain, scoped (`kind = 'keep'`) and polymorphic (`Mark` belongs to a `Bin` or a `Pallet`).
-#[model(table = "kq_bins")]
+#[model(table_name = "kq_bins")]
 #[has_many(parts: Part, foreign_key = bin_code, primary_key = code)]
 #[has_many(kept_parts: Part, foreign_key = bin_code, primary_key = code,
     scope = |q| q.filter(Part::kind.eq("keep")))]
@@ -333,34 +333,34 @@ pub struct Bin {
     pub code: Option<String>,
 }
 
-#[model(table = "kq_parts")]
+#[model(table_name = "kq_parts")]
 pub struct Part {
     pub id: Id<Part>,
     pub bin_code: Option<String>,
     pub kind: String,
 }
 
-#[model(table = "kq_pallets")]
+#[model(table_name = "kq_pallets")]
 #[has_many(marks: Mark, as = owner)]
 pub struct Pallet {
     pub id: Id<Pallet>,
 }
 
-#[model(table = "kq_marks")]
+#[model(table_name = "kq_marks")]
 pub struct Mark {
     pub id: Id<Mark>,
-    #[morph_to(Bin, Pallet)]
+    #[polymorphic(Bin, Pallet)]
     pub owner: Owner,
 }
 
 /// A belongs_to over a composite key whose foreign key is nullable, for `PartialRow::set`.
-#[model(table = "kq_posts2", key = (blog_id, id))]
+#[model(table_name = "kq_posts2", primary_key = (blog_id, id))]
 pub struct Post2 {
     pub blog_id: i32,
     pub id: i64,
 }
 
-#[model(table = "kq_remarks2")]
+#[model(table_name = "kq_remarks2")]
 #[belongs_to(post: Post2, foreign_key = (blog_id, post_id))]
 pub struct Remark2 {
     pub id: Id<Remark2>,
@@ -401,7 +401,7 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
         "{update:?}"
     );
     assert_eq!(moved.reload(db).await?, moved);
-    moved.delete(db).await?;
+    moved.destroy(db).await?;
     assert_eq!(Post::query().count(db).await?, 1);
     Ok(())
 }

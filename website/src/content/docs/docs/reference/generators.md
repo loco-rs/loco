@@ -159,7 +159,7 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 | `array` / `!` / `^` | `Option<Vec<T>>` (see below) | `t.array(.., \|e\| { e.<element>(); })` | **1** (element type) |
 | `enum` / `!` / `^` | `Option<T>` / `T` / `T`, where `T` is a `#[db_enum]` named model + column (`status` on `posts` → `PostStatus`) | `t.enum_text(.., ["draft", "published"])` | **1** (comma-separated values, e.g. `status:enum:draft,published`) |
 
-The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.unique()`. On text columns `!` and `^` also add `#[validate(presence)]` / `#[validate(unique)]` to the model field (`Column::orm_validate`). The calls come from `Column::orm_call` and `Column::orm_rust_type` in `loco-gen/src/column.rs`.
+The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.unique()`. On text columns `!` and `^` also add `#[validate(presence)]` / `#[validate(uniqueness)]` to the model field (`Column::orm_validate`). The calls come from `Column::orm_call` and `Column::orm_rust_type` in `loco-gen/src/column.rs`.
 
 `decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation.
 

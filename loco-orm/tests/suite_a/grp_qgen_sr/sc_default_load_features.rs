@@ -17,14 +17,14 @@ use loco_orm::Clause;
 use loco_orm::Dialect;
 
 /// `has_many :comments`, `default_scope { includes(:comments) }`.
-#[model(table = "sc_posts", default_load = [comments])]
+#[model(table_name = "sc_posts", default_load = [comments])]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "sc_comments")]
+#[model(table_name = "sc_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -38,7 +38,7 @@ fn with_approved_comments(q: Query<LivePost>) -> Query<LivePost> {
 }
 
 /// `default_scope { joins(:comments).where(comments: { body: "ok" }) }` over the same table.
-#[model(table = "sc_posts", default_scope = with_approved_comments)]
+#[model(table_name = "sc_posts", default_scope = with_approved_comments)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct LivePost {
     pub id: Id<LivePost>,
@@ -58,14 +58,14 @@ fn counting(q: Query<Note>) -> Query<Note> {
 }
 
 /// `Comment` whose default scope counts how often it is applied.
-#[model(table = "sc_comments", default_scope = counting)]
+#[model(table_name = "sc_comments", default_scope = counting)]
 pub struct Note {
     pub id: Id<Note>,
     pub post_id: Id<NotedPost>,
     pub body: String,
 }
 
-#[model(table = "sc_posts")]
+#[model(table_name = "sc_posts")]
 #[has_many(notes: Note, foreign_key = post_id)]
 pub struct NotedPost {
     pub id: Id<NotedPost>,

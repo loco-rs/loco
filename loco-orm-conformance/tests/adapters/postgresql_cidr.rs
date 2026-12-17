@@ -8,7 +8,7 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "cidr_rows")]
+#[model(table_name = "cidr_rows")]
 pub struct CidrRow {
     pub id: Id<CidrRow>,
     pub cidr_address: Option<Cidr>,
@@ -39,7 +39,9 @@ async fn changed(m: &Mig, old: Option<&str>, new: Option<&str>) -> bool {
         .create(m.db())
         .await
         .unwrap();
-    row.change().cidr_address(new.map(cidr)).is_changed()
+    row.change()
+        .cidr_address(new.map(cidr))
+        .has_changes_to_save()
 }
 
 #[tokio::test]

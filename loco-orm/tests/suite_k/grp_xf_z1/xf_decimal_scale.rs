@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Dialect};
 
-#[model(table = "xfd_prices")]
+#[model(table_name = "xfd_prices")]
 pub struct Price {
     pub id: Id<Price>,
     #[column(decimal(12, 2))]

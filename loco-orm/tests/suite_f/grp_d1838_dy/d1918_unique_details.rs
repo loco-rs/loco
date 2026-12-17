@@ -3,12 +3,12 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d1918_users")]
+#[model(table_name = "d1918_users")]
 pub struct User {
     pub id: Id<User>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: String,
-    #[validate(unique(scope = org))]
+    #[validate(uniqueness(scope = org))]
     pub handle: String,
     pub org: i64,
 }

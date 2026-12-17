@@ -15,9 +15,9 @@ for its model, in the order the rows must be written:
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # fn main() {}
-# #[model(table = "authors")]
+# #[model(table_name = "authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # #[belongs_to(author: Author)]
 # pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
 # fn build() -> Result<Fixtures> {
@@ -77,7 +77,7 @@ without the parenthesised type is an error.
 # pub struct Comment {
 #     pub id: Id<Comment>,
 #     pub body: String,
-#     #[morph_to(Post, Author)]
+#     #[polymorphic(Post, Author)]
 #     pub commentable: Commentable,
 # }
 # fn fixtures() -> Result<Fixtures> {
@@ -134,7 +134,7 @@ and `labels::<Model>()` lists a table's labels.
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # fn main() {}
-# #[model(table = "authors")]
+# #[model(table_name = "authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
 # async fn run(db: &Db, fx: Fixtures) -> Result<()> {
 let tx = db.begin().await?;     // dropped without commit = rolled back
@@ -196,9 +196,9 @@ key too. A list or map in a plain text column is written as its YAML (Rails' `wi
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
-# #[model(table = "cats")]
+# #[model(table_name = "cats")]
 # pub struct Cat { pub id: Id<Cat>, pub name: String }
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String }
 # async fn load(db_a: &Db, db_b: &Db) -> Result<()> {
 # let build = || -> Result<Fixtures> {
@@ -260,7 +260,7 @@ assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().fir
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # fn main() {}
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String }
 # fn f() -> loco_orm::Result<()> {
 let fx = Fixtures::new().table_as::<Post>("_fixture:\n  model_class: BadPostModel\n\nwelcome:\n  title: Welcome\n")?;

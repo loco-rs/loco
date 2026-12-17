@@ -4,15 +4,15 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
 }
 
 async fn twice(topic: Topic, db: &Db) -> Result<()> {
     db.transaction(async |tx| {
-        topic.delete(tx).await?;
-        topic.delete(tx).await
+        topic.destroy(tx).await?;
+        topic.destroy(tx).await
     })
     .await
 }

@@ -29,15 +29,15 @@ impl Ser for Class {
     }
 }
 
-#[model(table = "uuid_data_type")]
+#[model(table_name = "uuid_data_type")]
 pub struct UuidType {
     pub id: Id<UuidType>,
     pub guid: Option<Guid>,
 }
 
-#[model(table = "pg_uuids")]
+#[model(table_name = "pg_uuids")]
 pub struct PgUuid {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: Option<String>,
@@ -175,9 +175,9 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
         })
         .collect();
     let first = model.clone().change().guid(guid(swapped.as_str()));
-    check("L127", &!first.is_changed());
+    check("L127", &!first.has_changes_to_save());
     let second = model.change().guid(guid(format!("{{{swapped}}}")));
-    check("L130", &!second.is_changed());
+    check("L130", &!second.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -331,31 +331,31 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
 
 // ---- uuid-keyed models (PostgresqlUUIDTestInverseOf, PostgresqlUUIDTestDisableJoins) ------------
 
-#[model(table = "pg_uuid_forums")]
+#[model(table_name = "pg_uuid_forums")]
 #[has_many(posts: UForumPost)]
 #[has_many(comments_without_joins: UForumComment, through = posts, source = comments, disable_joins)]
 pub struct UForum {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: Option<String>,
 }
 
-#[model(table = "pg_uuid_posts")]
+#[model(table_name = "pg_uuid_posts")]
 #[belongs_to(forum: UForum, foreign_key = uuid_forum_id)]
 #[has_many(comments: UForumComment, foreign_key = uuid_post_id)]
 pub struct UForumPost {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub uuid_forum_id: Option<Uuid>,
     pub title: Option<String>,
 }
 
-#[model(table = "pg_uuid_comments")]
+#[model(table_name = "pg_uuid_comments")]
 #[belongs_to(post: UForumPost, foreign_key = uuid_post_id)]
 pub struct UForumComment {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub uuid_post_id: Option<Uuid>,

@@ -270,9 +270,9 @@ async fn k06(db: &Db) -> Value {
         .iter()
         .map(|a| (*a).clone())
         .collect::<Vec<Article>>());
-    let was_loaded = c.is_loaded();
+    let was_loaded = c.loaded();
     c.reset();
-    let after_reset_loaded = c.is_loaded();
+    let after_reset_loaded = c.loaded();
     c.load(db).await.unwrap();
     let after_reset = titles!(c.iter().cloned().collect::<Vec<Article>>());
     Article::new()

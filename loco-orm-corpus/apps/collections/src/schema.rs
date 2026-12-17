@@ -16,11 +16,11 @@ impl Change for CreateCollections {
         });
         s.create_table("books", |t| {
             t.id();
-            t.big_integer("shelf_id").null();
+            t.bigint("shelf_id").null();
             t.string("title").limit(32);
             t.integer("pages");
-            t.foreign_key("shelf_id", "shelves", "id");
-            t.check("chk_books_pages", "pages >= 0");
+            t.foreign_key("shelves").column("shelf_id");
+            t.check_constraint("chk_books_pages", "pages >= 0");
         });
         s.create_table("readers", |t| {
             t.id();
@@ -28,10 +28,10 @@ impl Change for CreateCollections {
         });
         s.create_table("loans", |t| {
             t.id();
-            t.big_integer("book_id");
-            t.big_integer("reader_id");
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("reader_id", "readers", "id");
+            t.bigint("book_id");
+            t.bigint("reader_id");
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("readers").column("reader_id");
         });
     }
 }

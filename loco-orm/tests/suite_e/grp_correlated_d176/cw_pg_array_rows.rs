@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "cw_arr_rows")]
+#[model(table_name = "cw_arr_rows")]
 pub struct Rows {
     pub id: Id<Rows>,
     pub grid: Vec<Vec<String>>,

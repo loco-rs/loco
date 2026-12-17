@@ -196,7 +196,7 @@ async fn t06(db: &Db) -> Value {
     }
     let before = count(db).await;
     let five = Issue::find(Id::new(5), db).await.unwrap();
-    five.delete(db).await.unwrap();
+    five.destroy(db).await.unwrap();
     let after_delete = count(db).await;
     let gone = Issue::find(Id::new(5), db).await.map_err(|e| label(&e));
     let live = Issue::query().count(db).await.unwrap();
@@ -242,7 +242,7 @@ async fn t07(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    c1.delete(db).await.unwrap();
+    c1.destroy(db).await.unwrap();
     let issues = Issue::query().order(Issue::id).all(db).await.unwrap();
     let live_rows: Vec<(Id<Issue>, i64)> = Comment::query()
         .group(Comment::issue_id)

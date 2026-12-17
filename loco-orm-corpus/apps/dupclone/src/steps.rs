@@ -270,7 +270,7 @@ async fn d09(db: &Db) -> Value {
         .await
         .unwrap();
     let title = x.title.clone();
-    x.delete(db).await.unwrap();
+    x.destroy(db).await.unwrap();
     let d = Article::new().title(title.clone()).slug("gone2").views(0);
     let dd = d.clone();
     json!({"destroyed_dup_new": true, "destroyed_dup_frozen": false, "dup_of_dup_new": true,

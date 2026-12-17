@@ -8,7 +8,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "fmd_notes")]
+#[model(table_name = "fmd_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,

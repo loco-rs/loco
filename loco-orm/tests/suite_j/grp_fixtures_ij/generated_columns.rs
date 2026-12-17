@@ -44,7 +44,7 @@ impl Change for Later {
     }
 }
 
-#[model(table = "gc_virtual_columns")]
+#[model(table_name = "gc_virtual_columns")]
 pub struct VirtualColumn {
     pub id: Id<VirtualColumn>,
     pub name: Option<String>,

@@ -20,7 +20,7 @@ use loco_orm::prelude::*;
 use loco_orm::Dialect;
 use loco_orm::{excluded, raw, ConnectOptions};
 
-#[model(table = "w2_books")]
+#[model(table_name = "w2_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub isbn: String,
@@ -30,7 +30,7 @@ pub struct Book {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "w2_docs")]
+#[model(table_name = "w2_docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub name: String,
@@ -41,7 +41,7 @@ pub struct Doc {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "w2_legacy")]
+#[model(table_name = "w2_legacy")]
 pub struct Legacy {
     pub id: Id<Legacy>,
     pub name: String,
@@ -52,7 +52,7 @@ pub struct Legacy {
     pub read_at: Option<Timestamp>,
 }
 
-#[model(table = "w2_plain")]
+#[model(table_name = "w2_plain")]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: String,
@@ -310,7 +310,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     );
     let touched = other.touch(db).await;
     assert!(matches!(touched, Err(Error::Stale { .. })), "{touched:?}");
-    let deleted = other.clone().delete(db).await;
+    let deleted = other.clone().destroy(db).await;
     assert!(matches!(deleted, Err(Error::Stale { .. })), "{deleted:?}");
     assert_eq!(Doc::find(first.id, db).await?.name, "spec v2");
 
@@ -345,8 +345,8 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     assert_eq!((now.hits, now.lock_version), (2, 5));
 
     // Deleting the current record works; deleting it twice is stale.
-    now.clone().delete(db).await?;
-    let gone = now.delete(db).await;
+    now.clone().destroy(db).await?;
+    let gone = now.destroy(db).await;
     assert!(matches!(gone, Err(Error::Stale { .. })), "{gone:?}");
     Ok(())
 }

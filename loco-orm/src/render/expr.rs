@@ -510,10 +510,10 @@ pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
         return;
     }
     // The ordinary case borrows both parts: no allocation per column.
-    if let Some((schema, table)) = name.split_once('.') {
-        out.ident(schema);
+    if let Some(dot) = name.bytes().position(|b| b == b'.') {
+        out.ident(&name[..dot]);
         out.push_char('.');
-        out.ident(table);
+        out.ident(&name[dot + 1..]);
     } else {
         out.ident(name);
     }

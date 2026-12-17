@@ -83,7 +83,7 @@ macro_rules! build_row {
             .await;
             let k: [&str; 7] = $keys;
             check_held(k[0], &["assert_queries_count"], sql.statements.is_empty());
-            check_held(k[1], &["refute_predicate"], !projects.is_loaded());
+            check_held(k[1], &["refute_predicate"], !projects.loaded());
             // The shape is not a stored row.
             check_held(
                 k[3],
@@ -124,14 +124,14 @@ build_row!(
 
 // ---- `DeveloperWithSymbolsForKeys` / `ProjectWithSymbolsForKeys` (keys given as symbols are typed columns here) ----
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: SymProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
 pub struct SymDeveloper {
     pub id: Id<SymDeveloper>,
     pub name: Option<String>,
 }
 
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: SymDeveloper, join_table = "developers_projects", foreign_key = "project_id", association_foreign_key = "developer_id")]
 pub struct SymProject {
     pub id: Id<SymProject>,
@@ -189,7 +189,7 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
 }
 
 /// `Project` with `has_and_belongs_to_many :developers, -> { order "developers.name desc, developers.id desc" }`: one text.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: SymDeveloper, join_table = "developers_projects", foreign_key = "project_id", association_foreign_key = "developer_id",
     scope = |q| q.order(loco_orm::sql::raw_expr::<i64>("developers.name desc, developers.id desc")))]
 pub struct OrdProject {

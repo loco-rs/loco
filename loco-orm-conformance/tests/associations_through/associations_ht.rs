@@ -958,7 +958,7 @@ async fn associations__has_many_through_associations__test_composite_primary_key
     check("L475", &reason);
 }
 
-/// `Reference.before_destroy` writes `person.update comments:` on the executor the delete runs on (`before_delete_in`).
+/// `Reference.before_destroy` writes `person.update comments:` on the executor the delete runs on (`before_destroy_in`).
 async fn job_count(tx: &Transaction<'_>) -> i64 {
     t4::Job::query().count(tx).await.unwrap()
 }

@@ -173,7 +173,7 @@ assert_eq!(attribute.0, every_byte);
 
 ## 4. Uniqueness and `DOWNCASE`
 
-`#[validate(unique)]` compares the *deterministic ciphertext*, so uniqueness holds on an
+`#[validate(uniqueness)]` compares the *deterministic ciphertext*, so uniqueness holds on an
 encrypted column. `const DOWNCASE: bool = true` folds case before encrypting, so `"Al"` and
 `"al"` collide (and equality queries are case-insensitive). `SUPPORT_UNENCRYPTED:
 Option<bool>` overrides the config per attribute (`Some(false)` rejects plaintext rows).
@@ -236,7 +236,7 @@ and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` fin
 #     const DETERMINISTIC: bool = true;
 #     fn encryptor() -> &'static Encryptor { keys() }
 # }
-# #[model(table = "books")]
+# #[model(table_name = "books")]
 # pub struct Book { pub id: Id<Book>, pub name: Option<Encrypted<Name>> }
 # async fn load(db: &Db) -> Result<()> {
 let fx = Fixtures::new()
@@ -358,7 +358,7 @@ impl TextCodec for Reverse {
 }
 assert_eq!(Reverse.encrypt("abc").unwrap(), "cba");
 assert_eq!(Reverse.decrypt("cba").unwrap(), "abc");
-assert!(Reverse.is_encrypted("cba"));
+assert!(Reverse.encrypted("cba"));
 ```
 
 ## 7. Not covered
@@ -392,7 +392,7 @@ An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The m
 # impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
 # pub struct Rand;
 # impl Scheme for Rand { const DETERMINISTIC: bool = false; fn encryptor() -> &'static Encryptor { keys() } }
-# #[model(table = "qc_enc_people")]
+# #[model(table_name = "qc_enc_people")]
 # pub struct Person {
 #     pub id: Id<Person>,
 #     pub name: String,
@@ -455,7 +455,7 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 # impl Scheme for NameFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
 # pub struct NameOriginal;
 # impl Scheme for NameOriginal { fn encryptor() -> &'static Encryptor { keys() } }
-# #[model(table = "qc_ic_people")]
+# #[model(table_name = "qc_ic_people")]
 # pub struct Person {
 #     pub id: Id<Person>,
 #     pub name: Option<Encrypted<NameFolded>>,
@@ -490,13 +490,13 @@ derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `rand
 `derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
 and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
 returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
-`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`TextEncryptor` is what `encrypts` calls, with `encrypted(stored)`. A `Message` takes headers with
 `add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
 `auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
 `EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
 `Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
 its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
-under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+under, `Encrypted::encrypted` and `Encrypted::decrypt_text` read a stored value, and
 `Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
 describes how a column is encrypted (deterministic, downcased).
 
@@ -613,7 +613,7 @@ protecting_encrypted_data_sync(|| {
 
 ## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
 
-The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
 
 Three things to know when the column text must equal Rails':
 

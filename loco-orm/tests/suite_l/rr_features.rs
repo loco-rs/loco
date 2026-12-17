@@ -45,7 +45,7 @@ fn shout(code: String) -> String {
     code.trim().to_uppercase()
 }
 
-#[model(table = "rr_widgets")]
+#[model(table_name = "rr_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     #[column(normalize = titlecase)]
@@ -61,19 +61,19 @@ pub struct Widget {
 }
 
 /// `Pet.attr_accessor(:nickname); validates_length_of(:nickname, minimum: 1)`.
-#[model(table = "rr_pets")]
+#[model(table_name = "rr_pets")]
 #[has_many(toys: Toy, foreign_key = pet_id)]
 #[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]
 pub struct Pet {
     pub id: Id<Pet>,
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub name: String,
     #[transient]
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub nickname: String,
 }
 
-#[model(table = "rr_toys")]
+#[model(table_name = "rr_toys")]
 #[belongs_to(pet: Pet, readonly)]
 pub struct Toy {
     pub id: Id<Toy>,
@@ -268,7 +268,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         .sole(db)
         .await?;
     assert_eq!(bulk.code, "BULK");
-    bulk.delete(db).await?;
+    bulk.destroy(db).await?;
     Ok(widget)
 }
 

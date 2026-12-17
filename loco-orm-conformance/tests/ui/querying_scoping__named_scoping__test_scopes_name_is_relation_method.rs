@@ -4,7 +4,7 @@
 // as `query.explain(..)` with the scope's arguments (D3116).
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
 }

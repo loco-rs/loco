@@ -17,7 +17,7 @@ use loco_orm::prelude::*;
 
 /// `Person` (`person.rb`): `has_many :readers`, `belongs_to :primary_contact` and `:number1_fan`
 /// (both the table itself, so each is read under the alias Rails gives it).
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: EaReader, foreign_key = person_id)]
 #[belongs_to(primary_contact: EaPerson, foreign_key = primary_contact_id)]
 #[belongs_to(number1_fan: EaPerson, foreign_key = number1_fan_id)]
@@ -50,7 +50,7 @@ pub struct EaPerson {
 crate::ser_model!(EaPerson);
 
 /// `Reader` (`reader.rb`) as `people` reads it.
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(person: EaPerson, foreign_key = person_id)]
 pub struct EaReader {
     pub id: Id<EaReader>,
@@ -68,7 +68,7 @@ loco_orm::alias!(pub Number1FansPeople = EaPerson as "number1_fans_people");
 // ---- ships / ship_parts: `<<` stamps `updated_at`, `clear` does not (D128, D575) ----------------
 
 /// `Ship` with every column of `ships`: `has_many :parts, class_name: "ShipPart"`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[has_many(parts: EaShipPart, foreign_key = ship_id)]
 pub struct EaShip {
     pub id: Id<EaShip>,
@@ -88,7 +88,7 @@ pub struct EaShip {
 crate::ser_model!(EaShip);
 
 /// `ShipPart` with `updated_at` managed (`belongs_to :ship`).
-#[model(table = "ship_parts")]
+#[model(table_name = "ship_parts")]
 #[belongs_to(ship: EaShip, foreign_key = ship_id)]
 pub struct EaShipPart {
     pub id: Id<EaShipPart>,
@@ -107,7 +107,7 @@ pub static FC_HISTORY: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::n
 /// A row of `ea_fc_children` whose `before_commit` raises, as Rails' stubbed `tx.commit` does
 /// (`def tx.commit = raise`): the `COMMIT` is not issued and the transaction rolls back.
 /// `after_commit` and `after_rollback` record what they hear.
-#[model(table = "ea_fc_children", callbacks)]
+#[model(table_name = "ea_fc_children", callbacks)]
 pub struct EaFcChild {
     pub id: Id<EaFcChild>,
     pub parent_id: i32,

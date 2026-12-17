@@ -15,7 +15,7 @@ pub fn destroyed_address_ids() -> Vec<i64> {
 }
 
 /// `AuthorAddress` (`author_address.rb`): `after_destroy` records the id.
-#[model(table = "author_addresses", callbacks)]
+#[model(table_name = "author_addresses", callbacks)]
 pub struct EAddress {
     pub id: Id<EAddress>,
 }
@@ -32,7 +32,7 @@ impl Callbacks for EAddress {
 
 /// `Author`: `belongs_to :author_address, dependent: :destroy`,
 /// `belongs_to :author_address_extra, dependent: :delete, class_name: "AuthorAddress"`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(author_address: EAddress, dependent = delete)]
 #[belongs_to(author_address_extra: EAddress, foreign_key = author_address_extra_id, dependent = delete_all)]
 pub struct EAuthor {
@@ -63,7 +63,7 @@ pub fn destroyed_account_ids(firm: i64) -> Vec<i64> {
 }
 
 /// `Account`: `after_destroy` records the id under its firm.
-#[model(table = "accounts", callbacks)]
+#[model(table_name = "accounts", callbacks)]
 pub struct EAccount {
     pub id: Id<EAccount>,
     pub firm_id: Option<i64>,
@@ -87,7 +87,7 @@ impl Callbacks for EAccount {
 }
 
 /// `Firm`: `has_one :account, dependent: :destroy`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: EAccount, foreign_key = firm_id, dependent = delete)]
 pub struct EFirm {
     pub id: Id<EFirm>,
@@ -98,7 +98,7 @@ pub struct EFirm {
 crate::ser_model!(EFirm);
 
 /// `ExclusivelyDependentFirm`: `has_one :account, dependent: :delete`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: EAccount, foreign_key = firm_id, dependent = delete_all)]
 pub struct EExclusiveFirm {
     pub id: Id<EExclusiveFirm>,
@@ -109,7 +109,7 @@ pub struct EExclusiveFirm {
 crate::ser_model!(EExclusiveFirm);
 
 /// `RestrictedWithExceptionFirm`: `has_one :account, dependent: :restrict_with_exception`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: EAccount, foreign_key = firm_id, dependent = restrict)]
 pub struct ERestrictedFirm {
     pub id: Id<ERestrictedFirm>,
@@ -137,7 +137,7 @@ impl<M: loco_orm::Model> crate::ser::Ser for AsClass<'_, M> {
 
 /// `Client`: `belongs_to :firm_with_primary_key, class_name: "Firm", primary_key: "name",
 /// foreign_key: "firm_name"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(firm_with_primary_key: crate::ar::assoc::Company, foreign_key = firm_name, primary_key = name)]
 #[belongs_to(firm_with_primary_key_symbols: crate::ar::assoc::Company, foreign_key = firm_name, primary_key = name)]
 pub struct PkClient {
@@ -160,7 +160,7 @@ crate::ser_model!(PkClient);
 
 /// `Firm`: `has_one :account_using_primary_key, primary_key: "firm_id"` and
 /// `has_one :account_using_foreign_and_primary_keys, foreign_key: "firm_name", primary_key: "name"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
 #[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id)]
 #[has_one(account_using_foreign_and_primary_keys: crate::ar::assoc::Account, foreign_key = firm_name, primary_key = name)]
@@ -183,7 +183,7 @@ pub struct PkFirm {
 crate::ser_model!(PkFirm);
 
 /// `Author`: `belongs_to :owned_essay, primary_key: :name, class_name: "Essay"`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(owned_essay: crate::schema::e::Essay, foreign_key = owned_essay_id, primary_key = name)]
 pub struct PkAuthor {
     pub id: Id<PkAuthor>,
@@ -198,7 +198,7 @@ crate::ser_model!(PkAuthor);
 
 /// `Reply`: `belongs_to :topic_with_primary_key, class_name: "Topic", primary_key: "title",
 /// foreign_key: "parent_title", counter_cache: "replies_count"`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic_with_primary_key: crate::ar::assoc::i2::Topic, foreign_key = parent_title, primary_key = title, counter_cache = replies_count)]
 pub struct PkReply {
     pub id: Id<PkReply>,
@@ -227,7 +227,7 @@ impl crate::ser::Ser for AsSubscriber<'_> {
 // ---- `has_one(.., touch)` (D170) --------------------------------------------------------------
 
 /// `Club`: `has_one :membership, touch: true`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_one(membership: EMembership, foreign_key = club_id, touch)]
 pub struct EClub {
     pub id: Id<EClub>,
@@ -237,7 +237,7 @@ pub struct EClub {
 crate::ser_model!(EClub);
 
 /// `Membership` with a managed `updated_at`.
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 pub struct EMembership {
     pub id: Id<EMembership>,
     pub joined_on: Option<NaiveDateTime>,
@@ -255,7 +255,7 @@ pub struct EMembership {
 crate::ser_model!(EMembership);
 
 /// `Comment`: `belongs_to :parent, class_name: "Comment", counter_cache: :children_count`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(parent: ETreeComment, foreign_key = parent_id, counter_cache = children_count)]
 pub struct ETreeComment {
     pub id: Id<ETreeComment>,

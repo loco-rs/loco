@@ -111,6 +111,27 @@ impl Post {
 `Post::find(id, db)` is the by-key finder and is already a `NotFound` (404) on a
 miss; append `.required()` to an `Option` finder for the same.
 
+**Named query conditions → scopes** (Rails `scope :published, -> { .. }`). Mark
+the functions `#[scope]` in a `#[scopes]` block and they chain:
+
+```rust
+#[scopes(crate = loco_rs::orm)]
+impl Post {
+    #[scope]
+    pub fn visible(q: Query<Post>) -> Query<Post> {
+        q.filter(Post::published.eq(true))
+    }
+    #[scope]
+    pub fn newest(q: Query<Post>) -> Query<Post> {
+        q.order(Post::created_at.desc())
+    }
+}
+// Post::visible().newest().limit(5).all(&ctx.db).await?
+```
+
+A scope cannot reuse a column's name (`Post::published` is the column). Outside
+the model's module, `use crate::models::post::PostScopes;` to chain.
+
 **State transitions consume `self`** and return the persisted record. A record
 is a value: `change()` says what changes, `update` writes it.
 
@@ -155,16 +176,16 @@ them. Do not duplicate a rule inline in a handler.
 #[model(crate = loco_rs::orm)]
 pub struct User {
     pub id: Id<User>,
-    #[validate(email, unique)]
+    #[validate(email, uniqueness)]
     pub email: String,
-    #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
+    #[validate(length(minimum = 2, message = "Name must be at least 2 characters long."))]
     pub name: String,
     // ...
 }
 ```
 
-`unique` queries the database inside the write. `record.validate()` runs the
-other rules without a database; `validate_with(&db)` includes `unique`. Derived
+`uniqueness` queries the database inside the write. `record.validate()` runs the
+other rules without a database; `validate_with(&db)` includes `uniqueness`. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
 (called on create when the field is not set) or, for logic, `#[model(callbacks)]`
 plus `impl Callbacks for Post`.

@@ -64,7 +64,7 @@ async fn associations__has_many_through_associations__test_has_many_through_uses
 
 // ---- a post whose author is set but not saved: through reads over the author (`Post.new.author = mary`) ----------------
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: XtBook, foreign_key = author_id)]
 #[has_many(subscriptions: XtSubscription, through = books, source = subscriptions)]
 pub struct XtAuthor {
@@ -72,7 +72,7 @@ pub struct XtAuthor {
     pub name: String,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: XtSubscription, foreign_key = book_id)]
 pub struct XtBook {
     pub id: Id<XtBook>,
@@ -80,7 +80,7 @@ pub struct XtBook {
     pub name: Option<String>,
 }
 
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 pub struct XtSubscription {
     pub id: Id<XtSubscription>,
     pub subscriber_id: Option<String>,
@@ -89,7 +89,7 @@ pub struct XtSubscription {
 loco_orm_conformance::ser_model!(XtSubscription);
 
 /// `Post` with `has_many :subscriptions, through: :author` (an author with `has_many :subscriptions, through: :books`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: XtAuthor)]
 #[has_many(subscriptions: XtSubscription, through = author, source = subscriptions)]
 pub struct XtPost {
@@ -183,7 +183,7 @@ async fn associations__has_many_through_associations__test_include_method_in_ass
     );
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: XtAPost, foreign_key = author_id)]
 #[has_many(comments: XtAComment, through = posts, source = comments)]
 pub struct XtAAuthor {
@@ -191,7 +191,7 @@ pub struct XtAAuthor {
     pub name: String,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: XtAComment, foreign_key = post_id)]
 pub struct XtAPost {
     pub id: Id<XtAPost>,
@@ -200,7 +200,7 @@ pub struct XtAPost {
     pub body: String,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct XtAComment {
     pub id: Id<XtAComment>,
     pub post_id: Option<Id<XtAPost>>,
@@ -226,7 +226,7 @@ async fn associations__has_many_through_associations__test_include_method_in_ass
 
 // ---- `organization.posts.build` through a has_one author ----------------------------------------------------------
 
-#[model(table = "organizations")]
+#[model(table_name = "organizations")]
 #[has_one(author: XtOrgAuthor, foreign_key = organization_id, primary_key = name)]
 #[has_many(posts: XtAPost, through = author, source = posts)]
 pub struct XtOrg {
@@ -234,7 +234,7 @@ pub struct XtOrg {
     pub name: Option<String>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: XtAPost, foreign_key = author_id)]
 pub struct XtOrgAuthor {
     pub id: Id<XtOrgAuthor>,
@@ -273,7 +273,7 @@ async fn associations__has_many_through_associations__test_build_for_has_many_th
 }
 
 /// `Post` with `has_many :books, through: :author` and `has_many :subscriptions, through: :books` (a through of a through).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: XtAuthor)]
 #[has_many(books: XtBook, through = author, source = books)]
 #[has_many(subscriptions: XtSubscription, through = books, source = subscriptions)]
@@ -333,7 +333,7 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
 
 // ---- one new member reached from two owners (`club.simple_members.build`, `program.members << member`) ---------------
 
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_many(program_offerings: XtOffering, foreign_key = club_id)]
 #[has_many(programs: XtProgram, through = program_offerings, source = program)]
 #[has_many(simple_memberships: XtMembership, foreign_key = club_id)]
@@ -343,13 +343,13 @@ pub struct XtClub {
     pub name: Option<String>,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct XtMember {
     pub id: Id<XtMember>,
     pub name: Option<String>,
 }
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: XtClub)]
 #[belongs_to(simple_member: XtMember, foreign_key = member_id)]
 pub struct XtMembership {
@@ -362,7 +362,7 @@ pub struct XtMembership {
     pub updated_at: Option<NaiveDateTime>,
 }
 
-#[model(table = "program_offerings")]
+#[model(table_name = "program_offerings")]
 #[belongs_to(club: XtClub)]
 #[belongs_to(program: XtProgram)]
 pub struct XtOffering {
@@ -371,7 +371,7 @@ pub struct XtOffering {
     pub program_id: Option<Id<XtProgram>>,
 }
 
-#[model(table = "programs")]
+#[model(table_name = "programs")]
 #[has_many(enrollments: XtEnrollment, foreign_key = program_id)]
 #[has_many(members: XtMember, through = enrollments, source = member)]
 pub struct XtProgram {
@@ -379,7 +379,7 @@ pub struct XtProgram {
     pub name: Option<String>,
 }
 
-#[model(table = "enrollments")]
+#[model(table_name = "enrollments")]
 #[belongs_to(program: XtProgram)]
 #[belongs_to(member: XtMember)]
 pub struct XtEnrollment {
@@ -430,7 +430,7 @@ async fn associations__has_many_through_associations__test_has_many_through_from
     );
 }
 
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[belongs_to(comment: XtAComment)]
 pub struct XtRating {
     pub id: Id<XtRating>,
@@ -479,7 +479,7 @@ loco_orm::alias!(
     pub PostsComments2 = loco_orm_conformance::ar::assoc::t3::Post as "posts_comments_2"
 );
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: loco_orm_conformance::ar::assoc::t3::Post, foreign_key = author_id)]
 #[has_many(comments_for_first_author: loco_orm_conformance::ar::assoc::t3::Comment, through = posts, source = comments,
     scope = |q| q.joins(loco_orm_conformance::ar::assoc::t3::Comment::post).filter(loco_orm_conformance::ar::assoc::t3::Post::author_id.eq(Id::<loco_orm_conformance::ar::assoc::t3::Author>::new(1))))]
@@ -516,9 +516,9 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 // ---- `Book has_many :subscribers, through: :subscriptions` over a subscriber keyed by `nick` (the test's anonymous classes) ----
 
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct XtSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -529,7 +529,7 @@ pub struct XtSubscriber {
     pub update_count: i32,
 }
 
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(subscriber: XtSubscriber, foreign_key = subscriber_id)]
 pub struct XtSub2 {
     pub id: Id<XtSub2>,
@@ -537,7 +537,7 @@ pub struct XtSub2 {
     pub book_id: Option<i32>,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: XtSub2, foreign_key = book_id)]
 #[has_many(subscribers: XtSubscriber, through = subscriptions, source = subscriber)]
 pub struct XtSBook {
@@ -611,7 +611,7 @@ async fn associations__has_many_through_associations__test_cpk_stale_target() {
     );
 }
 
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 #[has_one(book: loco_orm_conformance::ar::cr::CrBook, foreign_key = (shop_id, order_id))]
 #[has_many(chapters: loco_orm_conformance::ar::cr::CrChapter, through = book, source = chapters)]
 pub struct XtSingularOrder {

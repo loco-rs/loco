@@ -14,16 +14,16 @@ impl Change for CreateHabtm {
         });
         s.create_table("departments", |t| {
             t.id();
-            t.big_integer("school_id");
+            t.bigint("school_id");
             t.string("name").limit(20);
-            t.foreign_key("school_id", "schools", "id");
+            t.foreign_key("schools").column("school_id");
         });
         s.create_table("courses", |t| {
             t.id();
-            t.big_integer("department_id");
+            t.bigint("department_id");
             t.string("title").limit(20);
             t.boolean("active");
-            t.foreign_key("department_id", "departments", "id");
+            t.foreign_key("departments").column("department_id");
         });
         s.create_table("students", |t| {
             t.id();
@@ -31,8 +31,8 @@ impl Change for CreateHabtm {
         });
         // The Rails habtm join table: no primary key, no id column.
         s.create_table("courses_students", |t| {
-            t.big_integer("course_id");
-            t.big_integer("student_id");
+            t.bigint("course_id");
+            t.bigint("student_id");
         });
         s.create_table("tags", |t| {
             t.id();
@@ -40,9 +40,9 @@ impl Change for CreateHabtm {
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("tag_id");
+            t.bigint("tag_id");
             t.morph("taggable");
-            t.foreign_key("tag_id", "tags", "id");
+            t.foreign_key("tags").column("tag_id");
         });
     }
 }
@@ -118,12 +118,12 @@ pub struct Tag {
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Course, Student)]
+    #[polymorphic(Course, Student)]
     pub taggable: Taggable,
 }
 
 /// The habtm join table read as plain rows (the table has no key; the pair serves as one for reading).
-#[model(table = "courses_students", key = (course_id, student_id))]
+#[model(table_name = "courses_students", primary_key = (course_id, student_id))]
 pub struct Link {
     pub course_id: i64,
     pub student_id: i64,

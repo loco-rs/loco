@@ -93,13 +93,13 @@ async fn locking__test_lock_destroy() {
     check("L101", &p1.lock_version);
     check("L102", &p2.lock_version);
 
-    let destroyed = p2.delete(&tx).await;
+    let destroyed = p2.destroy(&tx).await;
     check_err("L104", &destroyed);
 
     // `assert p1.destroy` is the destroyed record: the row as it stood.
     let snapshot = People::find(Id::new(1), &tx).await.unwrap();
     check("L106", &snapshot);
-    p1.delete(&tx).await.unwrap();
+    p1.destroy(&tx).await.unwrap();
     // `frozen?` (L107) holds by construction, `delete` consumes the record; `destroyed?` is
     // the row being gone.
     let remaining = People::filter(People::id.eq(Id::new(1))).count(&tx).await;
@@ -346,7 +346,7 @@ async fn locking__test_destroy_stale_object() {
     let stale = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
     let stale_id = stale.id;
     t1.change().title("title2").update(&tx).await.unwrap();
-    let destroyed = stale.delete(&tx).await;
+    let destroyed = stale.destroy(&tx).await;
     check_err("L665", &destroyed);
     // `assert_not_predicate stale_object, :destroyed?`: the row is still there.
     let still = LockedWithoutDefault::find(stale_id, &tx).await;
@@ -444,13 +444,13 @@ async fn locking__test_non_integer_lock_destroy() {
         .unwrap();
     check("L67", &s1.lock_version);
     check("L68", &s2.lock_version);
-    let stale = s2.delete(&tx).await;
+    let stale = s2.destroy(&tx).await;
     check_err("L69", &stale);
 
     // `frozen?` and `destroyed?` (L72, L73) hold by construction: `delete` consumes the record.
     // `assert s1.destroy` is the destroyed record: the row as it stood.
     let snapshot = s1.clone();
-    s1.delete(&tx).await.unwrap();
+    s1.destroy(&tx).await.unwrap();
     check("L71", &snapshot);
     let found = LtStringKey::find(key, &tx).await;
     check_err("L74", &found);
@@ -493,7 +493,7 @@ async fn locking__test_polymorphic_destroy_with_dependencies_and_lock_version() 
     // `assert_difference "car.wheels.count", -1 { car.reload.destroy }`
     let car = car.reload(&tx).await.unwrap();
     let id = car.id;
-    car.delete(&tx).await.unwrap();
+    car.destroy(&tx).await.unwrap();
     let left = LtWheel::filter(LtWheel::wheelable.eq(LtWheelWheelable::from(id)))
         .count(&tx)
         .await;
@@ -589,7 +589,7 @@ async fn locking__test_destroy_dependents() {
     let (person_id, thing_id) = (p1.id, thing.id);
     // `assert p1.destroy`; `frozen?` (L639) holds by construction, `delete` consumes the record.
     let snapshot = p1.clone();
-    p1.delete(&tx).await.unwrap();
+    p1.destroy(&tx).await.unwrap();
     check("L638", &snapshot);
     check_err("L640", &LtDependentPerson::find(person_id, &tx).await);
     check_err("L641", &LtLegacyThing::find(thing_id, &tx).await);
@@ -977,7 +977,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
             .await?
             .into_vec()
             .remove(0);
-        wheel.delete(&tx).await?;
+        wheel.destroy(&tx).await?;
         car.reload(&tx).await
     })
     .await;

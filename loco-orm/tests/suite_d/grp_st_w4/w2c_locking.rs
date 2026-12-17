@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
 // guide: nullable lock
-#[model(table = "w2c_gadgets")]
+#[model(table_name = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
     pub title: String,
@@ -49,7 +49,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     assert_eq!(model, "Gadget");
     assert_eq!(action, "update");
     assert!(key.contains(&id.to_string()), "{key}");
-    assert!(matches!(other.delete(db).await, Err(Error::Stale { .. })));
+    assert!(matches!(other.destroy(db).await, Err(Error::Stale { .. })));
 
     let again = one.change().title("fourth").update(db).await?;
     assert_eq!(again.revision, Some(2));

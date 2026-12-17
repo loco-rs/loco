@@ -6,12 +6,12 @@ fn note(_: &Reader, _: Member<'_, Post>) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "au_readers")]
+#[model(table_name = "au_readers")]
 #[belongs_to(post: Post, foreign_key = post_id, before_add = note)]
 pub struct Reader {
     pub id: Id<Reader>,

@@ -2,7 +2,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: Comment)]
 #[belongs_to(author: Author)]
 pub struct Post {
@@ -10,14 +10,14 @@ pub struct Post {
     pub author_id: Id<Author>,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,

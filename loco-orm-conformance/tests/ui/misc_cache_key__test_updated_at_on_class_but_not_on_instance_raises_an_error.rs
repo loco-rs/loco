@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::CacheKey;
 
-#[model(table = "cache_me_with_versions", cache_versioning)]
+#[model(table_name = "cache_me_with_versions", cache_versioning)]
 pub struct CacheMeWithVersion {
     pub id: Id<CacheMeWithVersion>,
     pub created_at: Timestamp,

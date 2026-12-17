@@ -8,9 +8,9 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "srt_groups")]
+#[model(table_name = "srt_groups")]
 pub struct Grp {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub parent: Option<String>,
     pub label: String,

@@ -1,15 +1,15 @@
 use loco_orm::prelude::*;
 use loco_orm::sql::count;
 
-#[model(table = "ms_things")]
+#[model(table_name = "ms_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
 }
 
-#[model(table = "ms_tally")]
+#[model(table_name = "ms_tally")]
 pub struct Tally {
-    #[key]
+    #[primary_key]
     pub n: i64,
     pub label: String,
 }

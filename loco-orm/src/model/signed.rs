@@ -128,7 +128,7 @@ impl<M: crate::model::Model> crate::exec::SignedFamily for M {
         M::NAME
     }
     fn is_base() -> bool {
-        M::is_base_class()
+        M::base_class()
     }
     fn base_name() -> &'static str {
         M::base_class_name()

@@ -52,12 +52,12 @@ impl CompositeType for FullAddressType {
     }
 }
 
-#[model(table = "postgresql_composites")]
+#[model(table_name = "postgresql_composites")]
 pub struct PlainAddress {
     pub id: Id<PlainAddress>,
     pub address: Option<Composite<AsText>>,
 }
-#[model(table = "postgresql_composites")]
+#[model(table_name = "postgresql_composites")]
 pub struct TypedAddress {
     pub id: Id<TypedAddress>,
     pub address: Option<Composite<FullAddressType>>,

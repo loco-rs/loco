@@ -15,13 +15,13 @@ impl Change for CreateTables {
         s.create_table("ships", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
         });
         s.create_table("birds", |t| {
             t.id();
             t.string("name").limit(30).null();
             t.string("color").limit(30);
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
         });
     }
 }
@@ -36,7 +36,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "captains")]
+#[model(table_name = "captains")]
 #[has_one(ship: Ship, foreign_key = captain_id, autosave)]
 #[has_one(plain_ship: Ship, foreign_key = captain_id)]
 #[has_one(manual_ship: Ship, foreign_key = captain_id, autosave = false)]
@@ -50,7 +50,7 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(captain: Captain, autosave)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -59,7 +59,7 @@ pub struct Ship {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]

@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ea_cc_orders", key = (shop_id, id))]
+#[model(table_name = "ea_cc_orders", primary_key = (shop_id, id))]
 #[has_many(lines: CcLine, foreign_key = (shop_id, order_id))]
 pub struct CcOrder {
     pub shop_id: i32,
@@ -13,7 +13,7 @@ pub struct CcOrder {
     pub cc_lines_count: i32,
 }
 
-#[model(table = "ea_cc_lines")]
+#[model(table_name = "ea_cc_lines")]
 #[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
 pub struct CcLine {
     pub id: Id<CcLine>,
@@ -70,7 +70,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ),
         (1, 1, 1)
     );
-    a.delete(db).await?;
+    a.destroy(db).await?;
     assert_eq!(
         (
             count(db, 1, 1).await,

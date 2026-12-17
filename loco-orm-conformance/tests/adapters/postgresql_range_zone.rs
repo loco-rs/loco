@@ -18,7 +18,7 @@ use std::ops::Bound;
 
 const TZ: &str = "Pacific Time (US & Canada)";
 
-#[model(table = "postgresql_range_zones")]
+#[model(table_name = "postgresql_range_zones")]
 pub struct ZoneRange {
     pub id: Id<ZoneRange>,
     pub ts_range: Option<Attr<ZonedTsRangeAttr>>,

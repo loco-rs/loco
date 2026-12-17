@@ -19,7 +19,7 @@ use loco_orm::write::{HabtmOf, HasManyOf};
 use loco_orm::{habtm_join_table, raw, Dialect, RelationInfo};
 
 /// `has_many :posts`, `has_many :comments, through: :posts`, `has_one :essay, primary_key: :name`.
-#[model(table = "hb_authors")]
+#[model(table_name = "hb_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_one(essay: Essay, foreign_key = writer_name, primary_key = name)]
@@ -30,7 +30,7 @@ pub struct Author {
 
 /// `belongs_to :author`, `has_many :comments` (the foreign key is the model's own name),
 /// `has_and_belongs_to_many :tags`.
-#[model(table = "hb_posts")]
+#[model(table_name = "hb_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "hb_posts_tags")]
@@ -40,14 +40,14 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "hb_comments")]
+#[model(table_name = "hb_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Option<Id<Post>>,
     pub body: String,
 }
 
-#[model(table = "hb_tags")]
+#[model(table_name = "hb_tags")]
 #[has_and_belongs_to_many(posts: Post, join_table = "hb_posts_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
@@ -55,7 +55,7 @@ pub struct Tag {
 }
 
 /// `belongs_to :writer, primary_key: :name`.
-#[model(table = "hb_essays")]
+#[model(table_name = "hb_essays")]
 #[belongs_to(writer: Author, foreign_key = writer_name, primary_key = name)]
 pub struct Essay {
     pub id: Id<Essay>,

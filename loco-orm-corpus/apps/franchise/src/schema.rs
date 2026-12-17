@@ -74,7 +74,7 @@ pub struct Franchise {
     pub name: String,
 }
 
-#[model(key = (franchise_id, number))]
+#[model(primary_key = (franchise_id, number))]
 #[has_many(employees: Employee, foreign_key = (franchise_id, store_number), dependent = delete)]
 #[has_many(sales: Sale, foreign_key = (franchise_id, store_number), dependent = delete)]
 #[has_many(sale_items: SaleItem, through = sales, source = items)]
@@ -100,7 +100,7 @@ pub struct Employee {
     pub salary: i32,
 }
 
-#[model(key = (franchise_id, id))]
+#[model(primary_key = (franchise_id, id))]
 #[belongs_to(store: Store, foreign_key = (franchise_id, store_number))]
 #[has_many(items: SaleItem, foreign_key = (franchise_id, sale_id), dependent = delete)]
 pub struct Sale {

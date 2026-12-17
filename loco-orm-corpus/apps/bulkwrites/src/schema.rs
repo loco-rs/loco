@@ -19,11 +19,11 @@ impl Change for CreateBulkwrites {
         });
         s.create_table("orders", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.integer("total").default(0);
             t.string("status").limit(16);
             t.timestamp("updated_at");
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
         s.create_table("topics", |t| {
             t.id();

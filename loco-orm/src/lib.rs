@@ -145,7 +145,9 @@ pub mod warnings {
 }
 pub mod write;
 
-pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
+pub use loco_orm_macros::{
+    cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, Row,
+};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
 #[cfg(feature = "yaml")]
@@ -257,7 +259,7 @@ pub mod prelude {
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::write::{Graph, NestedMany};
-    pub use crate::{alias, cte, db_enum, model, projection, sti_enum, Row};
+    pub use crate::{alias, cte, db_enum, model, projection, scope, scopes, sti_enum, Row};
 
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
@@ -350,7 +352,7 @@ pub mod __private {
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::model::StiWithin;
-    pub use crate::model::{bind_is_blank, secure_token, __new_from_values, SecureToken};
+    pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
     pub use crate::model::{
         related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };
@@ -403,6 +405,7 @@ pub mod __private {
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };
+    pub use regex::Regex;
     pub use serde;
     pub use std::future::Future;
 }

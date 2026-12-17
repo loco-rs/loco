@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Graph;
 
-#[model(table = "xc_av_captains")]
+#[model(table_name = "xc_av_captains")]
 #[has_many(lax_birds: Bird, foreign_key = captain_id, autosave, validate = false)]
 #[has_many(quiet_birds: Bird, foreign_key = captain_id, validate = false)]
 pub struct Captain {
@@ -15,7 +15,7 @@ pub struct Captain {
     pub name: String,
 }
 
-#[model(table = "xc_av_birds")]
+#[model(table_name = "xc_av_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]

@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i32,
     pub id: i64,

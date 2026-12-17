@@ -13,7 +13,7 @@ use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::pg::Oid;
 use loco_orm::prelude::*;
 
-#[model(table = "postgresql_oids")]
+#[model(table_name = "postgresql_oids")]
 pub struct PostgresqlOid {
     pub id: Id<PostgresqlOid>,
     pub obj_id: Oid,

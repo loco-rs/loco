@@ -106,7 +106,7 @@ async fn s05(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    post.delete(db).await.unwrap();
+    post.destroy(db).await.unwrap();
     let after = PublishedPost::query().count(db).await.unwrap();
     json!({"before": before, "during": during, "stats": stats, "after": after})
 }

@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use serde_json::{json, Value};
 
-#[model(table = "in_lj_items")]
+#[model(table_name = "in_lj_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub payload: Option<LenientJson<Value>>,

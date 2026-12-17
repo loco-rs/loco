@@ -14,40 +14,45 @@ impl Change for CreateDbcascade {
         });
         s.create_table("kids_cascade", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Cascade)
                 .on_update(OnDelete::Cascade);
         });
         s.create_table("kids_nullify", |t| {
             t.id();
-            t.big_integer("parent_id").null();
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id").null();
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::SetNull);
         });
         s.create_table("kids_restrict", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Restrict)
                 .on_update(OnDelete::Restrict);
         });
         s.create_table("kids_noaction", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::NoAction);
         });
         s.create_table("kids_both", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("kids_deferred", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id").deferrable();
+            t.bigint("parent_id");
+            t.foreign_key("parents").column("parent_id").deferrable();
         });
     }
 }
@@ -69,37 +74,37 @@ pub struct Parent {
     pub name: String,
 }
 
-#[model(table = "kids_cascade")]
+#[model(table_name = "kids_cascade")]
 pub struct KidCascade {
     pub id: Id<KidCascade>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_nullify")]
+#[model(table_name = "kids_nullify")]
 pub struct KidNullify {
     pub id: Id<KidNullify>,
     pub parent_id: Option<Id<Parent>>,
 }
 
-#[model(table = "kids_restrict")]
+#[model(table_name = "kids_restrict")]
 pub struct KidRestrict {
     pub id: Id<KidRestrict>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_noaction")]
+#[model(table_name = "kids_noaction")]
 pub struct KidNoAction {
     pub id: Id<KidNoAction>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_both")]
+#[model(table_name = "kids_both")]
 pub struct KidBoth {
     pub id: Id<KidBoth>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_deferred")]
+#[model(table_name = "kids_deferred")]
 pub struct KidDeferred {
     pub id: Id<KidDeferred>,
     pub parent_id: Id<Parent>,

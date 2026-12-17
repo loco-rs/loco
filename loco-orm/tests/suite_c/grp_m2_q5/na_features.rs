@@ -13,7 +13,7 @@ use loco_orm::raw;
 use loco_orm::write::Graph;
 
 /// `has_one :current_membership` (a scope on `kind`), `has_one :club, through: :current_membership`.
-#[model(table = "na_members")]
+#[model(table_name = "na_members")]
 #[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]
 #[has_one(club: Club, through = current, source = club)]
 pub struct Member {
@@ -21,7 +21,7 @@ pub struct Member {
     pub name: String,
 }
 
-#[model(table = "na_memberships")]
+#[model(table_name = "na_memberships")]
 #[belongs_to(club: Club, foreign_key = club_id)]
 pub struct Membership {
     pub id: Id<Membership>,
@@ -30,7 +30,7 @@ pub struct Membership {
     pub kind: i32,
 }
 
-#[model(table = "na_clubs")]
+#[model(table_name = "na_clubs")]
 pub struct Club {
     pub id: Id<Club>,
     pub name: String,
@@ -38,7 +38,7 @@ pub struct Club {
 
 /// `has_many :items, inverse_of: :owner` with `accepts_nested_attributes_for :items`; the second
 /// relation is the same without `inverse_of`.
-#[model(table = "na_owners", params)]
+#[model(table_name = "na_owners", params)]
 #[has_many(items: Item, foreign_key = owner_id, inverse_of = owner, nested)]
 #[has_many(plain_items: Item, foreign_key = owner_id, nested)]
 pub struct Owner {
@@ -47,7 +47,7 @@ pub struct Owner {
 }
 
 /// `belongs_to :owner, inverse_of: :items` and `validates_presence_of :owner`.
-#[model(table = "na_items", params)]
+#[model(table_name = "na_items", params)]
 #[belongs_to(owner: Owner, foreign_key = owner_id, inverse_of = items)]
 pub struct Item {
     pub id: Id<Item>,

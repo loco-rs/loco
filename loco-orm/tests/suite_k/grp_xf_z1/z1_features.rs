@@ -20,7 +20,7 @@ use loco_orm::{
     TransactionKind, TransactionOutcome, UseContext,
 };
 
-#[model(table = "z1_shops")]
+#[model(table_name = "z1_shops")]
 #[has_many(items: Item)]
 #[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
 pub struct Shop {
@@ -28,7 +28,7 @@ pub struct Shop {
     pub name: String,
 }
 
-#[model(table = "z1_items")]
+#[model(table_name = "z1_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -37,7 +37,7 @@ pub struct Item {
 }
 
 /// A model with a default scope, for `Scoped::unscoped`.
-#[model(table = "z1_notes", default_scope = live)]
+#[model(table_name = "z1_notes", default_scope = live)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

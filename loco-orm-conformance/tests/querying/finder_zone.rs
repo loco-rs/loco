@@ -9,7 +9,7 @@ use loco_orm_conformance::ser::Ser;
 
 const TOPICS: &[&str] = &["topics"];
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct LocalTopic {
     pub id: Id<LocalTopic>,
     pub title: Option<String>,

@@ -1,7 +1,7 @@
 //! Unit BE (D395): the models of `add_cancelling_before_{destroy,save}_with_db_side_effect_to_topic`
 //! (`transactions_test.rb`): a `before_*` callback that runs `Book.create` and then
-//! `throw :abort`. The hook gets the executor of the write (`Callbacks::before_write_in`,
-//! `before_delete_in`), so the `Book` it creates is part of the write's transaction.
+//! `throw :abort`. The hook gets the executor of the write (`Callbacks::before_save_in`,
+//! `before_destroy_in`), so the `Book` it creates is part of the write's transaction.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use crate::schema::b::Book;
 
 /// `Topic` with `before_save { Book.create; throw :abort }`.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BeSaveTopic {
     pub id: Id<BeSaveTopic>,
     pub title: Option<String>,
@@ -17,7 +17,7 @@ pub struct BeSaveTopic {
 }
 
 impl Callbacks for BeSaveTopic {
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         op: Op,
         db: &E,
@@ -28,7 +28,7 @@ impl Callbacks for BeSaveTopic {
 }
 
 /// `Topic` with `before_destroy { Book.create; throw :abort }`.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BeDestroyTopic {
     pub id: Id<BeDestroyTopic>,
     pub title: Option<String>,
@@ -36,7 +36,7 @@ pub struct BeDestroyTopic {
 }
 
 impl Callbacks for BeDestroyTopic {
-    async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
         Book::new().create(db).await?;
         Err(Error::aborted::<Self>(Op::Delete))
     }
@@ -65,7 +65,7 @@ pub fn take_commits() -> Vec<String> {
 /// `TopicWithCallbacks` with `add_transaction_execution_blocks` and
 /// `after_commit_block(:create) { |r| r.save! }` (`transaction_callbacks_test.rb:215`): the
 /// hook writes on the pool once the transaction committed (`after_commit_in`).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BeCommitTopic {
     pub id: Id<BeCommitTopic>,
     pub title: Option<String>,
@@ -95,7 +95,7 @@ impl Callbacks for BeCommitTopic {
 /// `Class.new(TopicWithCallbacks) { validates :title, presence: true }` with
 /// `after_commit { |r| r.update(title: nil) if r.persisted? }`
 /// (`transaction_callbacks_test.rb:418`).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BeValidTopic {
     pub id: Id<BeValidTopic>,
     #[validate(presence)]
@@ -121,7 +121,7 @@ impl Callbacks for BeValidTopic {
 /// `TopicWithCallbacksOnMultipleActions` with
 /// `before_commit(if: :update_title) { |r| r.update(title: "before commit title") }`
 /// (`transaction_callbacks_test.rb:601`, `update_title` set).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BeBeforeCommitTopic {
     pub id: Id<BeBeforeCommitTopic>,
     pub title: Option<String>,
@@ -140,7 +140,7 @@ impl Callbacks for BeBeforeCommitTopic {
 
 /// `Company` with the virtual `attribute :metadata, :json` (base_test.rb:1599, D404). The virtual
 /// attribute is a `#[transient]` field: not a column, but listed by `Model::ATTRIBUTES`.
-#[model(table = "companies", alias_attribute(new_name = "name"))]
+#[model(table_name = "companies", alias_attribute(new_name = "name"))]
 pub struct BeAttrCompany {
     pub id: Id<BeAttrCompany>,
     #[column(name = "type")]
@@ -162,7 +162,7 @@ pub struct BeAttrCompany {
 
 /// `Frog` (`after_save { with_lock { } }`): the hook takes a row lock on the row it just stored
 /// (`Callbacks::after_write_in`, D404, `lock-in-hook`).
-#[model(table = "frogs", callbacks)]
+#[model(table_name = "frogs", callbacks)]
 pub struct BeFrog {
     pub id: Id<BeFrog>,
     pub name: Option<String>,
@@ -180,7 +180,7 @@ impl Callbacks for BeFrog {
 }
 
 /// `transaction_without_primary_keys` (`transactions_test.rb`): a table with no primary key.
-#[model(table = "transaction_without_primary_keys", key = none)]
+#[model(table_name = "transaction_without_primary_keys", primary_key = none)]
 pub struct BeKeyless {
     pub thing_id: Option<i32>,
 }

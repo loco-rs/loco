@@ -122,6 +122,26 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 
 mod migration_list;
 
+/// Rails `scope :published, -> { .. }`: on an `impl Model` block, every fn marked `#[scope]`
+/// (taking the query first and returning it) becomes a model static (`Post::published()`)
+/// and a method of the `PostScopes` extension trait on the query, so scopes chain:
+/// `Post::published().recent().limit(5)`. Option: `crate = path`.
+#[proc_macro_attribute]
+pub fn scopes(args: TokenStream, input: TokenStream) -> TokenStream {
+    match scopes::expand(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Marks a query fn of a `#[scopes]` block as a scope; on its own it is an error.
+#[proc_macro_attribute]
+pub fn scope(_args: TokenStream, item: TokenStream) -> TokenStream {
+    scopes::lone(item.into()).into()
+}
+
+mod scopes;
+
 /// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
 fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let item: ItemStruct = syn::parse2(input.clone())?;
@@ -146,7 +166,7 @@ fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let k = crate_tokens(krate.as_ref());
     let crate_arg = krate.as_ref().map(|path| quote!(, crate = #path));
-    let model_args = quote!(table = #name, view #crate_arg);
+    let model_args = quote!(table_name = #name, view #crate_arg);
     let model = model_impl(model_args, input)?;
     let ident = &item.ident;
     let p = quote!(#k::__private);
@@ -376,7 +396,7 @@ mod tests {
 
     const POST: &str = "pub struct Post { pub id: Id<Post>, \
         #[column(generate = Uuid::new_v4)] pub pid: Uuid, \
-        #[validate(email, length(min = 1, message = \"x\"))] pub title: String }";
+        #[validate(email, length(minimum = 1, message = \"x\"))] pub title: String }";
 
     /// `#[model(crate = ..)]`: the generated code names the ORM only through the given path.
     #[test]

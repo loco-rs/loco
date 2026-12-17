@@ -9,8 +9,7 @@
     clippy::too_many_lines
 )]
 
-#[path = "../w4_support/common.rs"]
-mod common;
+use crate::common;
 
 use std::sync::Mutex;
 
@@ -36,7 +35,7 @@ pub struct Spouse {
 }
 
 /// A user with two stores.
-#[model(table = "at_users")]
+#[model(table_name = "at_users")]
 pub struct Member {
     pub id: Id<Member>,
     pub name: Option<String>,
@@ -55,7 +54,7 @@ impl Member {
 
 /// Redacts one column and any column named `*token*`.
 #[model(
-    table = "at_logins",
+    table_name = "at_logins",
     filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
 )]
 pub struct Login {
@@ -66,7 +65,7 @@ pub struct Login {
 }
 
 /// The same table, filtering nothing (`filter_attributes = []`).
-#[model(table = "at_logins", filter_attributes = [])]
+#[model(table_name = "at_logins", filter_attributes = [])]
 pub struct OpenLogin {
     pub id: Id<OpenLogin>,
     pub name: Option<String>,
@@ -75,7 +74,7 @@ pub struct OpenLogin {
 }
 
 /// A model with the bare option: the process-wide default applies.
-#[model(table = "at_plain", filter_attributes)]
+#[model(table_name = "at_plain", filter_attributes)]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: Option<String>,

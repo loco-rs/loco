@@ -12,7 +12,7 @@ use loco_orm::constraints::{set_constraints, ConstraintMode};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xc_dc_authors")]
+#[model(table_name = "xc_dc_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,

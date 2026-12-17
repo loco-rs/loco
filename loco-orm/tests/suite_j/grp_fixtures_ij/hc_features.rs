@@ -22,7 +22,7 @@ use loco_orm::{
 
 // ---- nested attributes over a habtm ----------------------------------------------------------------
 
-#[model(table = "hcf_crews", params)]
+#[model(table_name = "hcf_crews", params)]
 #[has_and_belongs_to_many(members: Member, join_table = "hcf_crews_members", nested(allow_destroy, limit = 2))]
 #[has_and_belongs_to_many(rookies: Member, join_table = "hcf_crews_members", nested,
     scope = |q| q.filter(Member::rank.eq("rookie")))]
@@ -31,7 +31,7 @@ pub struct Crew {
     pub name: String,
 }
 
-#[model(table = "hcf_members", params)]
+#[model(table_name = "hcf_members", params)]
 #[has_and_belongs_to_many(crews: Crew, join_table = "hcf_crews_members")]
 pub struct Member {
     pub id: Id<Member>,
@@ -42,7 +42,7 @@ pub struct Member {
 
 // ---- set_ids in the update's transaction ------------------------------------------------------------
 
-#[model(table = "hcf_authors")]
+#[model(table_name = "hcf_authors")]
 #[has_many(posts: HcPost, foreign_key = author_id)]
 pub struct HcAuthor {
     pub id: Id<HcAuthor>,
@@ -50,7 +50,7 @@ pub struct HcAuthor {
     pub name: Option<String>,
 }
 
-#[model(table = "hcf_posts")]
+#[model(table_name = "hcf_posts")]
 pub struct HcPost {
     pub id: Id<HcPost>,
     pub author_id: Option<Id<HcAuthor>>,
@@ -59,14 +59,14 @@ pub struct HcPost {
 
 // ---- foreign_type / foreign_key on a morph_to and its `as` -------------------------------------------
 
-#[model(table = "hcf_images")]
+#[model(table_name = "hcf_images")]
 pub struct Image {
     pub id: Id<Image>,
-    #[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+    #[polymorphic(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
     pub imageable: Imageable,
 }
 
-#[model(table = "hcf_docs")]
+#[model(table_name = "hcf_docs")]
 #[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
 pub struct Doc {
     pub id: Id<Doc>,
@@ -75,7 +75,7 @@ pub struct Doc {
 
 // ---- composed_of, counter_cache(active = false), a keyless target ------------------------------------
 
-#[model(table = "hcf_places")]
+#[model(table_name = "hcf_places")]
 pub struct Place {
     pub id: Id<Place>,
     pub street: Option<String>,
@@ -114,7 +114,7 @@ impl Composed<Place> for Address {
     }
 }
 
-#[model(table = "hcf_places")]
+#[model(table_name = "hcf_places")]
 #[has_many(visits: Visit, foreign_key = place_id, counter_cache(active = false))]
 #[has_many(counted_visits: Visit, foreign_key = place_id, counter_cache(column = visits_count))]
 #[has_many(plain_visits: Visit, foreign_key = place_id)]
@@ -124,7 +124,7 @@ pub struct CountedPlace {
     pub visits_count: i32,
 }
 
-#[model(table = "hcf_visits")]
+#[model(table_name = "hcf_visits")]
 #[belongs_to(place: CountedPlace)]
 pub struct Visit {
     pub id: Id<Visit>,
@@ -132,14 +132,14 @@ pub struct Visit {
 }
 
 /// A join row with no key of its own.
-#[model(table = "hcf_links", key = none)]
+#[model(table_name = "hcf_links", primary_key = none)]
 #[belongs_to(place: Place, foreign_key = place_id)]
 pub struct Link {
     pub place_id: Id<Place>,
     pub other_id: i64,
 }
 
-#[model(table = "hcf_places")]
+#[model(table_name = "hcf_places")]
 #[has_many(links: Link, foreign_key = place_id)]
 pub struct LinkedPlace {
     pub id: Id<LinkedPlace>,

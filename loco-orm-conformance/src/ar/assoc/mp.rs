@@ -6,11 +6,11 @@ use loco_orm::prelude::*;
 
 /// `Sponsor` (`sponsors`): `belongs_to :sponsorable, polymorphic: true`, closed over `Author` and
 /// `Member`, the two types the tests preload through.
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct MpSponsor {
     pub id: Id<MpSponsor>,
     pub club_id: Option<i32>,
-    #[morph_to(MpAuthor = "Author", MpMember = "Member")]
+    #[polymorphic(MpAuthor = "Author", MpMember = "Member")]
     pub sponsorable: Option<MpSponsorable>,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
@@ -19,7 +19,7 @@ crate::ser_model!(MpSponsor);
 
 /// `Author`: `has_one :post`. A `Member` has no such association, so the preload names it under
 /// the `Author` variant only.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: MpPost, foreign_key = author_id)]
 #[has_many(essays: MpEssay, foreign_key = writer_id, primary_key = name, scope = |q| q.filter(MpEssay::writer_type.eq("Author")))]
 pub struct MpAuthor {
@@ -34,7 +34,7 @@ pub struct MpAuthor {
 crate::ser_model!(MpAuthor);
 
 /// `Post`: `belongs_to :author`, `has_one :first_comment, -> { order("id ASC") }`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: MpAuthor)]
 #[has_one(first_comment: MpComment, foreign_key = post_id, scope = |q| q.order(MpComment::id))]
 #[has_many(comments: MpPolyComment, foreign_key = post_id)]
@@ -64,7 +64,7 @@ pub struct MpPost {
 crate::ser_model!(MpPost);
 
 /// `Comment` (`comments`), read by `first_comment`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct MpComment {
     pub id: Id<MpComment>,
     pub post_id: Id<MpPost>,
@@ -94,7 +94,7 @@ pub struct MpComment {
 crate::ser_model!(MpComment);
 
 /// `Member`: `has_one :membership`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(membership: MpMembership, foreign_key = member_id)]
 pub struct MpMember {
     pub id: Id<MpMember>,
@@ -105,7 +105,7 @@ pub struct MpMember {
 }
 crate::ser_model!(MpMember);
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 pub struct MpMembership {
     pub id: Id<MpMembership>,
     pub club_id: Option<i64>,
@@ -114,7 +114,7 @@ pub struct MpMembership {
 crate::ser_model!(MpMembership);
 
 /// `Essay` (`essays`), written by an author by name (`has_many :essays, primary_key: :name`).
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct MpEssay {
     pub id: Id<MpEssay>,
     #[column(name = "type")]
@@ -130,7 +130,7 @@ crate::ser_model!(MpEssay);
 
 /// `Person` (`people`): the other type a comment's author can be. It has no `essays`, which is
 /// the point of the three-level row: the nested step names the `Author` variant only.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct MpPerson {
     pub id: Id<MpPerson>,
     pub first_name: String,
@@ -160,7 +160,7 @@ crate::ser_model!(MpPerson);
 
 /// `Comment` with `belongs_to :author, polymorphic: true` (optional), closed over `Author` and
 /// `Person`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct MpPolyComment {
     pub id: Id<MpPolyComment>,
     pub post_id: Id<MpPost>,
@@ -174,7 +174,7 @@ pub struct MpPolyComment {
     #[column(default)]
     pub children_count: Option<i32>,
     pub parent_id: Option<i32>,
-    #[morph_to(MpAuthor = "Author", MpPerson = "Person")]
+    #[polymorphic(MpAuthor = "Author", MpPerson = "Person")]
     pub author: Option<MpPolyCommentAuthor>,
     pub resource_id: Option<String>,
     pub resource_type: Option<String>,
@@ -191,38 +191,38 @@ crate::ser_model!(MpPolyComment);
 
 // ---- `EagerLoadPolyAssocsTest` (`eager_load_nested_include_test.rb`) --------------------------
 
-#[model(table = "circles")]
+#[model(table_name = "circles")]
 pub struct MpCircle {
     pub id: Id<MpCircle>,
 }
 crate::ser_model!(MpCircle);
 
-#[model(table = "squares")]
+#[model(table_name = "squares")]
 pub struct MpSquare {
     pub id: Id<MpSquare>,
 }
 crate::ser_model!(MpSquare);
 
-#[model(table = "triangles")]
+#[model(table_name = "triangles")]
 pub struct MpTriangle {
     pub id: Id<MpTriangle>,
 }
 crate::ser_model!(MpTriangle);
 
-#[model(table = "non_poly_ones")]
+#[model(table_name = "non_poly_ones")]
 pub struct MpNonPolyOne {
     pub id: Id<MpNonPolyOne>,
 }
 crate::ser_model!(MpNonPolyOne);
 
-#[model(table = "non_poly_twos")]
+#[model(table_name = "non_poly_twos")]
 pub struct MpNonPolyTwo {
     pub id: Id<MpNonPolyTwo>,
 }
 crate::ser_model!(MpNonPolyTwo);
 
 /// `PaintColor`: `belongs_to :non_poly, class_name: "NonPolyOne"`.
-#[model(table = "paint_colors")]
+#[model(table_name = "paint_colors")]
 #[belongs_to(non_poly: MpNonPolyOne, foreign_key = non_poly_one_id)]
 pub struct MpPaintColor {
     pub id: Id<MpPaintColor>,
@@ -231,7 +231,7 @@ pub struct MpPaintColor {
 crate::ser_model!(MpPaintColor);
 
 /// `PaintTexture`: `belongs_to :non_poly, class_name: "NonPolyTwo"`.
-#[model(table = "paint_textures")]
+#[model(table_name = "paint_textures")]
 #[belongs_to(non_poly: MpNonPolyTwo, foreign_key = non_poly_two_id)]
 pub struct MpPaintTexture {
     pub id: Id<MpPaintTexture>,
@@ -241,12 +241,12 @@ crate::ser_model!(MpPaintTexture);
 
 /// `ShapeExpression`: `belongs_to :shape, polymorphic: true` and `belongs_to :paint,
 /// polymorphic: true`.
-#[model(table = "shape_expressions")]
+#[model(table_name = "shape_expressions")]
 pub struct MpShapeExpression {
     pub id: Id<MpShapeExpression>,
-    #[morph_to(MpPaintColor = "PaintColor", MpPaintTexture = "PaintTexture")]
+    #[polymorphic(MpPaintColor = "PaintColor", MpPaintTexture = "PaintTexture")]
     pub paint: Option<MpPaint>,
-    #[morph_to(MpCircle = "Circle", MpSquare = "Square", MpTriangle = "Triangle")]
+    #[polymorphic(MpCircle = "Circle", MpSquare = "Square", MpTriangle = "Triangle")]
     pub shape: Option<MpShape>,
 }
 crate::ser_model!(MpShapeExpression);

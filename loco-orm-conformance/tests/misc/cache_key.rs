@@ -525,7 +525,7 @@ async fn collection_cache_key__test_destroy_all_will_update_cache_key() {
     let tx = cx.tx().await;
     let before = tx_err("cache_key", david().cache_key(&tx).await);
     for developer in tx_err("all", david().all(&tx).await) {
-        tx_err("delete", developer.delete(&tx).await);
+        tx_err("delete", developer.destroy(&tx).await);
     }
     let after = tx_err("cache_key", david().cache_key(&tx).await);
     check_instants(

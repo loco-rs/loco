@@ -95,7 +95,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     clients.build(CClient::new().type_("Client").name("Foo"));
-    check_held("L2312", &["refute_predicate"], !clients.is_loaded());
+    check_held("L2312", &["refute_predicate"], !clients.loaded());
     // `firm.clients.first; .second; .last`: with a new record in the target the association loads
     // once and the three reads index it.
     let (members, sql) = capture(async {
@@ -106,7 +106,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     })
     .await;
     check("L2314", &sql.statements.len());
-    check_held("L2320", &["assert_predicate"], clients.is_loaded());
+    check_held("L2320", &["assert_predicate"], clients.loaded());
     let _ = members;
 }
 
@@ -311,7 +311,7 @@ async fn associations__has_many_associations__test_taking_with_inverse_of() {
         XdInterest::find(Id::new(id), &tx)
             .await
             .unwrap()
-            .delete(&tx)
+            .destroy(&tx)
             .await
             .unwrap();
     }
@@ -392,14 +392,14 @@ async fn associations__has_many_associations__test_taking_with_a_number() {
     // `has_many :posts, -> { order(:id) }`; `bob.posts.build` leaves the collection unloaded.
     let mut posts = bob.assoc(XdAuthor::posts_by_id).collection();
     posts.build(XdPost::new());
-    check_held("L711", &["refute_predicate"], !posts.is_loaded());
+    check_held("L711", &["refute_predicate"], !posts.loaded());
     for (key, n) in [("L712", 1), ("L713", 2), ("L714", 3)] {
         let taken = posts.take(n, &tx).await.unwrap();
         check(key, &post_entries(&taken, &tx).await);
     }
     // `bob.posts.load`: the collection is loaded and the same members answer.
     posts.load(&tx).await.unwrap();
-    check_held("L718", &["assert_predicate"], posts.is_loaded());
+    check_held("L718", &["assert_predicate"], posts.loaded());
     for (key, n) in [("L719", 1), ("L720", 2), ("L721", 3)] {
         let taken = posts.take(n, &tx).await.unwrap();
         check(key, &post_entries(&taken, &tx).await);

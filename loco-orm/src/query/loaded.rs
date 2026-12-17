@@ -80,7 +80,7 @@ impl<T> Default for Loaded<T> {
 
 impl<T> Loaded<T> {
     /// Whether the rows are loaded (Rails `loaded?`).
-    pub const fn is_loaded(&self) -> bool {
+    pub const fn loaded(&self) -> bool {
         self.rows.is_some()
     }
 

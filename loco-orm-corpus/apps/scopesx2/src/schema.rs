@@ -14,12 +14,12 @@ impl Change for CreateScopesx2 {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(16);
             t.string("status").limit(16);
             t.integer("position");
             t.integer("price");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
     }
 }

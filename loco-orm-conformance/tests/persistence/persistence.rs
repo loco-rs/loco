@@ -337,7 +337,7 @@ async fn persistence__test_destroy_raises_record_not_found_exception() {
     // `Topic.destroy(99999)` finds, then deletes: the class-level verb is `find` +
     // `delete`, and it is `find` that raises.
     let destroyed = match Topic::find(Id::new(99999), &tx).await {
-        Ok(topic) => topic.delete(&tx).await,
+        Ok(topic) => topic.destroy(&tx).await,
         Err(e) => Err(e),
     };
     check_err("L966", &destroyed);
@@ -373,7 +373,7 @@ fn plain(c: &str) -> String {
 /// `defaults` as SQLite fills it: `random_number integer` holds `random()`, a 64-bit value,
 /// which the column's declared 32-bit width cannot read back (SPEC 9.6), so this model
 /// reads it as `i64`. Only the SQLite variant of the test uses it.
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DefaultRow {
     pub id: Id<DefaultRow>,
     #[column(default)]
@@ -882,7 +882,7 @@ async fn persistence__test_update_raises_record_not_found_exception() {
 async fn persistence__test_delete_doesnt_run_callbacks() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let deleted = first_topic(&tx).await.unwrap().delete(&tx).await;
+    let deleted = first_topic(&tx).await.unwrap().destroy(&tx).await;
     let _ = deleted;
     let second = Topic::find(Id::new(topics::SECOND), &tx)
         .await
@@ -1007,7 +1007,7 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
         let before = books(&tx).await?;
         // `Cpk::Book.destroy(id)` reads the row again (the recorded second `SELECT`) before deleting.
         let destroyed = CpkBook::find(book.key(), &tx).await?;
-        destroyed.clone().delete(&tx).await?;
+        destroyed.clone().destroy(&tx).await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
     })
@@ -1029,7 +1029,7 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
         let before = books(&tx).await?;
         let destroyed = CpkBook::find_many([first.key(), second.key()], &tx).await?;
         for book in destroyed.clone() {
-            book.delete(&tx).await?;
+            book.destroy(&tx).await?;
         }
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((destroyed, after - before))
@@ -1443,7 +1443,7 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
     let tx = cx.tx().await;
     let topic = Topic::find(Id::new(1), &tx).await.unwrap();
     let before = Topic::query().count(&tx).await.unwrap();
-    topic.delete(&tx).await.unwrap();
+    topic.destroy(&tx).await.unwrap();
     let after = Topic::query().count(&tx).await.unwrap();
     check("L930", &(after - before));
 }
@@ -1523,7 +1523,7 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
         .unwrap();
     check("L1398", &pending.attribute(Topic::author_name));
     check("L1399", &written.title);
-    check("L1400", &pending.is_changed());
+    check("L1400", &pending.has_changes_to_save());
     check("L1401", &pending.will_save_change_to(Topic::author_name));
     let reloaded = Topic::find(t.id, &tx).await.unwrap();
     check("L1404", &reloaded.author_name);
@@ -1570,7 +1570,7 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
     shown.content = shown.content.as_deref().map(plain);
     check(keys[0], &shown);
     let id = topic.id;
-    topic.delete(&tx).await.unwrap();
+    topic.destroy(&tx).await.unwrap();
     let found = Topic::find(id, &tx).await;
     check_err(keys[1], &found);
 }
@@ -1603,13 +1603,13 @@ async fn persistence__test_destroyed_returns_boolean() {
     let developer = Developer::query().first(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1489", &!row_exists(&tx, id).await);
-    developer.delete(&tx).await.unwrap();
+    developer.destroy(&tx).await.unwrap();
     check("L1491", &!row_exists(&tx, id).await);
 
     let developer = Developer::query().last(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1494", &!row_exists(&tx, id).await);
-    developer.delete(&tx).await.unwrap();
+    developer.destroy(&tx).await.unwrap();
     check("L1496", &!row_exists(&tx, id).await);
 }
 
@@ -1630,13 +1630,13 @@ async fn persistence__test_persisted_returns_boolean() {
     let developer = Developer::query().first(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1506", &row_exists(&tx, id).await);
-    developer.delete(&tx).await.unwrap();
+    developer.destroy(&tx).await.unwrap();
     check("L1508", &row_exists(&tx, id).await);
 
     let developer = Developer::query().last(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1511", &row_exists(&tx, id).await);
-    developer.delete(&tx).await.unwrap();
+    developer.destroy(&tx).await.unwrap();
     check("L1513", &row_exists(&tx, id).await);
 }
 
@@ -1653,7 +1653,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         .unwrap();
     let topic = topic.reload(&tx).await.unwrap();
     let change = topic.clone().change();
-    let changed: Vec<&str> = if change.is_changed() {
+    let changed: Vec<&str> = if change.has_changes_to_save() {
         vec!["content"]
     } else {
         vec![]
@@ -1667,7 +1667,7 @@ async fn clean_after_update_column(lines: [&str; 2]) {
         .await
         .unwrap();
     let topic = topic.reload(&tx).await.unwrap();
-    let changed: Vec<&str> = if topic.clone().change().is_changed() {
+    let changed: Vec<&str> = if topic.clone().change().has_changes_to_save() {
         vec!["content"]
     } else {
         vec![]
@@ -1691,7 +1691,7 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
     let tx = cx.tx().await;
     let developer = Developer::query().first(&tx).await.unwrap().unwrap();
     let snapshot = developer.clone();
-    developer.delete(&tx).await.unwrap();
+    developer.destroy(&tx).await.unwrap();
     let copy = Developer::new_from(&snapshot).create(&tx).await.unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
     // `destroyed?` of the copy: it was never deleted, its row exists (L722).

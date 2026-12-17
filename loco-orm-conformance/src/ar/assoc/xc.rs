@@ -8,7 +8,7 @@ use crate::ser::Ser;
 use loco_orm::prelude::*;
 use serde_json::Value;
 
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[has_many(taggings_with_no_tag: XcTagging, as = taggable,
     scope = |q| q.joins_sql("LEFT OUTER JOIN tags ON tags.id = taggings.tag_id").filter(loco_orm::raw::condition("tags.id IS NULL")))]
 pub struct XcRating {
@@ -18,12 +18,12 @@ pub struct XcRating {
 }
 crate::ser_model!(XcRating);
 
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct XcTagging {
     pub id: Id<XcTagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(XcRating = "Rating")]
+    #[polymorphic(XcRating = "Rating")]
     pub taggable: XcTaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -32,7 +32,7 @@ pub struct XcTagging {
 crate::ser_model!(XcTagging);
 
 /// `Client` read from `companies` (no associations).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct XcClient {
     pub id: Id<XcClient>,
     #[column(name = "type")]
@@ -52,7 +52,7 @@ pub struct XcClient {
 crate::ser_model!(XcClient);
 
 /// `Firm`: `has_many :clients_sorted_desc, -> { order "id DESC" }, class_name: "Client"`: the order is text.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients_sorted_desc: XcClient, foreign_key = firm_id,
     scope = |q| q.order(loco_orm::sql::raw_expr::<i64>("id DESC")))]
 pub struct XcFirm {
@@ -74,7 +74,7 @@ pub struct XcFirm {
 crate::ser_model!(XcFirm);
 
 /// `Author`: `has_many :posts_with_comments_sorted_by_comment_id, -> { includes(:comments).order("comments.id") }, class_name: "Post"`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts_with_comments_sorted_by_comment_id: crate::ar::assoc::k1::Post, foreign_key = author_id,
     scope = |q| q.left_joins(crate::ar::assoc::k1::Post::comments).order(crate::ar::assoc::k1::Comment::id))]
 #[has_many(posts: crate::ar::assoc::k1::Post, foreign_key = author_id)]
@@ -94,7 +94,7 @@ pub struct XcAuthor {
 crate::ser_model!(XcAuthor);
 
 /// `VerySpecialComment < Comment`, read from `comments`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: XcPost)]
 pub struct XcVsComment {
     pub id: Id<XcVsComment>,
@@ -126,7 +126,7 @@ crate::ser_model!(XcVsComment);
 
 /// `Post`: `has_one :very_special_comment_with_string_joins, -> { joins("JOIN posts AS p1 ON comments.post_id = p1.id")
 /// .where.not(p1: { id: 999999 }) }, class_name: "VerySpecialComment"`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(very_special_comment_with_string_joins: XcVsComment, foreign_key = post_id,
     scope = |q| q.filter(XcVsComment::type_.eq("VerySpecialComment"))
         .joins_sql("JOIN posts AS p1 ON comments.post_id = p1.id")

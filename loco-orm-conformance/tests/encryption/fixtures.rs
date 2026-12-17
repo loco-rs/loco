@@ -5,7 +5,7 @@ use loco_orm_conformance::prelude::*;
 
 use super::models::*;
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxBook {
     pub id: Id<FxBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
@@ -13,14 +13,14 @@ pub struct FxBook {
 }
 
 /// `encrypted_books` with its `json` column: `encrypts :metadata` stores the encrypted message as a JSON value.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxJsonBook {
     pub id: Id<FxJsonBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
     pub metadata: Option<EncryptedDocument<serde_json::Value, Plain>>,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxJsonRaw {
     pub id: Id<FxJsonRaw, i32>,
     pub metadata: Option<loco_orm::Json<serde_json::Value>>,
@@ -34,7 +34,7 @@ pickaxe:
     edition: 4
 ";
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxRaw {
     pub id: Id<FxRaw, i32>,
     pub name: Option<String>,
@@ -74,7 +74,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
     let (_, raw) = loaded(&tx, "awdr").await;
     check(
         "L12",
-        &Encrypted::<DetDown>::is_encrypted(raw.name.as_deref().unwrap()),
+        &Encrypted::<DetDown>::encrypted(raw.name.as_deref().unwrap()),
     );
 }
 
@@ -133,7 +133,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
         .unwrap()
         .0;
     let stored_text = stored.to_string();
-    check("L27", &Encrypted::<Plain>::is_encrypted(&stored_text));
+    check("L27", &Encrypted::<Plain>::encrypted(&stored_text));
     let json = book.metadata.unwrap().0;
     let decrypted: serde_json::Value =
         serde_json::from_str(&Encrypted::<Plain>::decrypt_text(&stored_text).unwrap()).unwrap();

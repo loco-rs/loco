@@ -140,7 +140,7 @@ async fn p05(db: &Db) -> Value {
     Article::find(1, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after = (
@@ -157,7 +157,7 @@ async fn p05(db: &Db) -> Value {
 }
 
 /// P06 `joins(:subject)`: Rails raises `EagerLoadPolymorphicError`. A typed join over a
-/// `#[morph_to]` field does not compile (no join method exists for it), so there is no runtime
+/// `#[polymorphic]` field does not compile (no join method exists for it), so there is no runtime
 /// refusal to print: the label is the one the compile error stands for.
 async fn p06(_db: &Db) -> Value {
     json!({"joins_subject": "EagerLoadPolymorphicError"})

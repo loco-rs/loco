@@ -1,11 +1,8 @@
 //! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
 
-#[allow(dead_code)]
-#[path = "../../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 
-#[path = "../../w4_support/common.rs"]
-mod common;
+use crate::common;
 #[allow(dead_code)]
 #[path = "../../w4_support/migrations/mod.rs"]
 mod migrations;
@@ -54,6 +51,9 @@ mod w2_features;
 mod w2a_persistence;
 mod w2c_locking;
 mod w2c_touch;
+mod w2e_rails_attr_names;
 mod w2e_validations;
+mod w2f_rails_migration_names;
+mod w2g_scopes;
 mod w4_drift;
 mod w4_macro;

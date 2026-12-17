@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "w1f_authors")]
+#[model(table_name = "w1f_authors")]
 #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 #[has_many(notes: Note, foreign_key = author_id, dependent = delete)]
 #[has_one(profile: Profile, foreign_key = author_id, dependent = delete)]
@@ -26,7 +26,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "w1f_books")]
+#[model(table_name = "w1f_books")]
 #[belongs_to(author: Author)]
 #[has_many(taggings: Tagging, foreign_key = book_id)]
 #[has_many(tags: Tag, through = taggings)]
@@ -36,27 +36,27 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "w1f_notes")]
+#[model(table_name = "w1f_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub author_id: Option<Id<Author>>,
     pub body: String,
 }
 
-#[model(table = "w1f_profiles")]
+#[model(table_name = "w1f_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub author_id: Option<Id<Author>>,
     pub bio: String,
 }
 
-#[model(table = "w1f_tags")]
+#[model(table_name = "w1f_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "w1f_taggings")]
+#[model(table_name = "w1f_taggings")]
 #[belongs_to(book: Book)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -182,8 +182,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(ann.assoc(Author::books).delete(&loose, db).await?, 1);
     let loose = Book::find(loose.id, db).await?;
     assert_eq!(loose.author_id, None);
-    // destroy removes the row: `child.delete(db)` (no `destroy` on the proxy).
-    sql_book.delete(db).await?;
+    // destroy removes the row: `child.destroy(db)` (no `destroy` on the proxy).
+    sql_book.destroy(db).await?;
     assert_eq!(titles(&ann, db).await?, ["Rust"]);
 
     // replace and set_ids: exactly the given rows belong to the owner afterwards.

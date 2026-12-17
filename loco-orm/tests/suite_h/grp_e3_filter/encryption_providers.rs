@@ -61,7 +61,7 @@ impl BinaryScheme for Blob {
     }
 }
 
-#[model(table = "prov_notes")]
+#[model(table_name = "prov_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: Option<Encrypted<Plain>>,
@@ -77,13 +77,13 @@ impl Scheme for DetScheme {
     }
 }
 
-#[model(table = "prov_dets")]
+#[model(table_name = "prov_dets")]
 pub struct Det {
     pub id: Id<Det>,
     pub name: Option<Encrypted<DetScheme>>,
 }
 
-#[model(table = "prov_notes")]
+#[model(table_name = "prov_notes")]
 pub struct NoteOnDisk {
     pub id: Id<NoteOnDisk>,
     pub body: Option<String>,

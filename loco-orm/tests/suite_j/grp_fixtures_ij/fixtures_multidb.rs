@@ -5,13 +5,13 @@ use loco_orm::fixtures::{FixtureSets, Fixtures};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "fxm_users")]
+#[model(table_name = "fxm_users")]
 pub struct User {
     pub id: Id<User>,
     pub name: String,
 }
 
-#[model(table = "fxm_dogs")]
+#[model(table_name = "fxm_dogs")]
 pub struct Dog {
     pub id: Id<Dog>,
     pub name: String,

@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 
 /// `College`: `has_many :students, -> { where(active: true) }, dependent: :destroy`
 /// (`dependent: :destroy` is `delete` here: through the target's own delete).
-#[model(table = "colleges")]
+#[model(table_name = "colleges")]
 #[has_many(students: SdStudent, foreign_key = college_id, dependent = delete, scope = |q| q.filter(SdStudent::active.eq(true)))]
 pub struct SdCollege {
     pub id: Id<SdCollege>,
@@ -17,7 +17,7 @@ pub struct SdCollege {
 crate::ser_model!(SdCollege);
 
 /// `Student` (`student.rb`) as the `students` table: `belongs_to :college`.
-#[model(table = "students")]
+#[model(table_name = "students")]
 #[belongs_to(college: SdCollege, foreign_key = college_id)]
 pub struct SdStudent {
     pub id: Id<SdStudent>,

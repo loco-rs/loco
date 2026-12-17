@@ -11,12 +11,12 @@ use loco_orm::messages::Messages;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "be_loc_pages")]
+#[model(table_name = "be_loc_pages")]
 pub struct Page {
     pub id: Id<Page>,
     #[validate(presence)]
     pub title: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
 }
 

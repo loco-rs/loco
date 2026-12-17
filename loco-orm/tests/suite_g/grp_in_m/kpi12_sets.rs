@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use loco_orm::{excluded, raw, ConnectOptions, Transact};
 
-#[model(table = "ks_items")]
+#[model(table_name = "ks_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub grp: i64,
@@ -20,14 +20,14 @@ pub struct Item {
     pub score: i32,
 }
 
-#[model(table = "ks_nodes")]
+#[model(table_name = "ks_nodes")]
 pub struct Node {
     pub id: Id<Node>,
     pub parent_id: Option<Id<Node>>,
     pub name: String,
 }
 
-#[model(table = "ks_parts")]
+#[model(table_name = "ks_parts")]
 pub struct Part {
     pub id: Id<Part>,
     pub code: String,
@@ -35,16 +35,16 @@ pub struct Part {
 }
 
 /// A CTE shape: per group, how many items.
-#[model(table = "ks_counts", key = none)]
+#[model(table_name = "ks_counts", primary_key = none)]
 pub struct Counts {
     pub grp: i64,
     pub n: i64,
 }
 
 /// A recursive CTE shape: a node and its parent.
-#[model(table = "ks_tree")]
+#[model(table_name = "ks_tree")]
 pub struct Tree {
-    #[key]
+    #[primary_key]
     pub id: Id<Node>,
     pub parent_id: Option<Id<Node>>,
 }

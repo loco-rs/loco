@@ -3,7 +3,7 @@
 //! - `composed_of` is `impl Composed<Customer> for Address` (`ar::assoc::q3`);
 //!   `where(address: addr)` is `filter(addr.matches())`, an array is
 //!   `filter(Cond::any_of(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
-//! - `implicit_order_column` is `#[model(implicit_order = [..])]`; `query_constraints` is the same
+//! - `implicit_order_column` is `#[model(implicit_order_column = [..])]`; `query_constraints` is the same
 //!   ordering columns (`none` ends the list).
 //!
 //! The fixture lookup `customers(:david)` is a statement of the recorded window, so these

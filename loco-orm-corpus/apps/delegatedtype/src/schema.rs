@@ -23,12 +23,12 @@ impl Change for CreateTables {
         s.create_table("receipts", |t| {
             t.id();
             t.string("entryable_type").limit(20);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
         });
         s.create_table("entries", |t| {
             t.id();
             t.string("entryable_type").limit(20);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
         });
     }
 }
@@ -43,38 +43,38 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "messages")]
+#[model(table_name = "messages")]
 pub struct Message {
     pub id: Id<Message>,
     pub subject: String,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 #[delegated_type(entryable(Message, Comment))]
 #[delegated_type(thing(Post), over = entryable)]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Comment, Post)]
+    #[polymorphic(Message, Comment, Post)]
     pub entryable: EntryEntryable,
 }
 
 /// `delegated_type :entryable, types: %w[Message Comment], dependent: :destroy`
-#[model(table = "receipts")]
+#[model(table_name = "receipts")]
 #[delegated_type(entryable(Message, Comment))]
 pub struct Receipt {
     pub id: Id<Receipt>,
-    #[morph_to(Message, Comment, dependent = delete)]
+    #[polymorphic(Message, Comment, dependent = delete)]
     pub entryable: ReceiptEntryable,
 }

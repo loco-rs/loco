@@ -4,14 +4,14 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(audit_logs: AuditLog, foreign_key = developer_id)]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: Option<String>,
 }
 
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: Developer)]
 pub struct AuditLog {
     pub id: Id<AuditLog>,

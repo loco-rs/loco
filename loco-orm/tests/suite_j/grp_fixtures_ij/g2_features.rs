@@ -20,7 +20,7 @@ static ROOM_HOOKS: AtomicUsize = AtomicUsize::new(0);
 /// The two dialect tests share the counters: one at a time.
 static ONE_AT_A_TIME: scratch::Serial = scratch::Serial::new("g2_features_ONE_AT_A_TIME");
 
-#[model(table = "g2_users", callbacks)]
+#[model(table_name = "g2_users", callbacks)]
 #[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
 pub struct User {
     pub id: Id<User>,
@@ -36,7 +36,7 @@ impl Callbacks for User {
     }
 }
 
-#[model(table = "g2_rooms", callbacks)]
+#[model(table_name = "g2_rooms", callbacks)]
 #[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
 pub struct Room {
     pub id: Id<Room>,
@@ -53,14 +53,14 @@ impl Callbacks for Room {
 }
 
 /// Keeps a room from being deleted (a foreign key with no cascade).
-#[model(table = "g2_notes")]
+#[model(table_name = "g2_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub room_id: Id<Room>,
 }
 
 /// Two rows that each `has_one` the other: `dependent` on both sides.
-#[model(table = "g2_twins")]
+#[model(table_name = "g2_twins")]
 #[has_one(other: Twin, foreign_key = other_id, dependent = delete)]
 pub struct Twin {
     pub id: Id<Twin>,
@@ -68,7 +68,7 @@ pub struct Twin {
 }
 
 /// A composite-key model walked in batches (`in_batches` / `find_each` over `(a, b)`).
-#[model(table = "g2_pairs", key = (a, b))]
+#[model(table_name = "g2_pairs", primary_key = (a, b))]
 pub struct Pair {
     pub a: i32,
     pub b: i64,
@@ -122,18 +122,18 @@ async fn guide_cascade_page(db: &Db) -> Result<()> {
         USER_HOOKS.load(Ordering::SeqCst),
         ROOM_HOOKS.load(Ordering::SeqCst),
     );
-    landlord.clone().delete(db).await?;
+    landlord.clone().destroy(db).await?;
     assert!(!user_there(db, landlord.id).await?);
     assert!(!room_there(db, room.id).await?);
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     assert_eq!(ROOM_HOOKS.load(Ordering::SeqCst) - rooms, 1);
     // The row is gone: deleting it again is `NotFound`, and so is a row never saved.
-    assert_eq!(not_found(landlord.clone().delete(db).await), "User");
+    assert_eq!(not_found(landlord.clone().destroy(db).await), "User");
     let never = User {
         id: Id::new(9_999_999),
         name: "Nobody".to_owned(),
     };
-    assert_eq!(not_found(never.delete(db).await), "User");
+    assert_eq!(not_found(never.destroy(db).await), "User");
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     Ok(())
 }
@@ -143,7 +143,7 @@ async fn rollback_check(db: &Db) -> Result<()> {
     let landlord = User::new().name("Grace").create(db).await?;
     let room = Room::new().landlord_id(landlord.id).create(db).await?;
     Note::new().room_id(room.id).create(db).await?;
-    assert!(landlord.clone().delete(db).await.is_err());
+    assert!(landlord.clone().destroy(db).await.is_err());
     assert!(user_there(db, landlord.id).await?);
     assert!(room_there(db, room.id).await?);
     Ok(())
@@ -154,7 +154,7 @@ async fn twins_check(db: &Db) -> Result<()> {
     let first = Twin::new().create(db).await?;
     let second = Twin::new().other_id(first.id).create(db).await?;
     let first = first.change().other_id(Some(second.id)).update(db).await?;
-    first.clone().delete(db).await?;
+    first.clone().destroy(db).await?;
     let left = Twin::query()
         .filter(Cond::any_of([
             Twin::id.eq(first.id),

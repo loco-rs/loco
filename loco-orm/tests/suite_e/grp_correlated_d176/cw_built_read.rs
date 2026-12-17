@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "cw_tags")]
+#[model(table_name = "cw_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,

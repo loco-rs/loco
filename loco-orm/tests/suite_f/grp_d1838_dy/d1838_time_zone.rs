@@ -9,13 +9,13 @@ use loco_orm::prelude::*;
 use loco_orm::rails_time::Zone;
 use loco_orm::raw;
 
-#[model(table = "d1838_zoned")]
+#[model(table_name = "d1838_zoned")]
 pub struct Zoned {
     pub id: Id<Zoned>,
     pub at: Timestamp,
 }
 
-#[model(table = "d1838_zoned_arr")]
+#[model(table_name = "d1838_zoned_arr")]
 pub struct ZonedArr {
     pub id: Id<ZonedArr>,
     pub ats: Vec<Timestamp>,
@@ -77,7 +77,7 @@ async fn scalar(db: &Db, ddl: &str) {
     let shown = pacific.local(row.at);
     assert_eq!(shown.to_rfc3339(), "2016-07-01T10:15:00-07:00");
     assert_eq!(shown.timezone().name(), "America/Los_Angeles");
-    assert!(!row.change().is_changed());
+    assert!(!row.change().has_changes_to_save());
 }
 
 async fn array(db: &Db, ddl: &str) {

@@ -116,12 +116,12 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
-    first.clone().delete(cx.db()).await.unwrap();
+    first.clone().destroy(cx.db()).await.unwrap();
     take_events();
     // The record is gone; destroying it again does nothing and fires nothing (Rails also
     // sets `abort_before_destroy`, which a deleted row cannot show).
     let tx = cx.db().begin().await.unwrap();
-    let _again = first.delete(&tx).await;
+    let _again = first.destroy(&tx).await;
     tx.commit().await.unwrap();
     check("L164", &on_ops(&take_events()));
 }
@@ -173,7 +173,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_destroy_after_tra
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    first.delete(cx.db()).await.unwrap();
+    first.destroy(cx.db()).await.unwrap();
     check("L189", &on_ops(&take_events()));
 }
 
@@ -226,7 +226,7 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
         .update(cx.db())
         .await
         .unwrap();
-    person.delete(cx.db()).await.unwrap();
+    person.destroy(cx.db()).await.unwrap();
     check("L586", &on_ops(&take_events()));
 }
 
@@ -239,7 +239,7 @@ async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
     check("L617", &names(take_events()));
     let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
     check("L622", &names(take_events()));
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     check("L626", &names(take_events()));
 }
 
@@ -255,8 +255,8 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_tr
     // same row inside the transaction of the first delete.
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let inner = clone.delete(tx).await;
-            let outer = topic.delete(tx).await;
+            let inner = clone.destroy(tx).await;
+            let outer = topic.destroy(tx).await;
             Ok((inner.is_ok(), outer.is_ok()))
         })
         .await
@@ -275,10 +275,10 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
         .await
         .unwrap();
     take_events();
-    topic.clone().delete(cx.db()).await.unwrap();
+    topic.clone().destroy(cx.db()).await.unwrap();
     // The second and third deletes find nothing to delete and fire nothing.
-    let _second = topic.delete(cx.db()).await;
-    let _third = clone.delete(cx.db()).await;
+    let _second = topic.destroy(cx.db()).await;
+    let _third = clone.destroy(cx.db()).await;
     check(
         "L801",
         &only(&take_events(), "commit:destroy", "commit_on_destroy"),
@@ -293,7 +293,7 @@ async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
         .await
         .unwrap();
     take_events();
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     // `topic_clone.save` finds the row gone: the update matches nothing.
     let _gone = clone
         .change()
@@ -318,7 +318,7 @@ async fn transaction_callbacks__test_callback_on_action_with_condition() {
     check("L886", &names(take_events()));
     let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
     check("L891", &names(take_events()));
-    topic.delete(cx.db()).await.unwrap();
+    topic.destroy(cx.db()).await.unwrap();
     check("L895", &names(take_events()));
 }
 
@@ -352,7 +352,7 @@ macro_rules! callback_order {
             let topic = $model::query().first(db).await.unwrap().unwrap();
             check($lines[2], &take_order());
 
-            topic.delete(db).await.unwrap();
+            topic.destroy(db).await.unwrap();
             check($lines[3], &take_order());
         }
     };
@@ -467,7 +467,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_t
     let cx = Cx::isolated(FIXTURES).await;
     let first = first(cx.db()).await;
     take_events();
-    rolled_back(&cx, async |tx| first.delete(tx).await.map(|_| ())).await;
+    rolled_back(&cx, async |tx| first.destroy(tx).await.map(|_| ())).await;
     let rollbacks: Vec<String> = take_events()
         .into_iter()
         .filter(|e| e.starts_with("rollback"))
@@ -586,8 +586,8 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
             .author_name("Test Author Clone")
             .update(tx)
             .await?;
-        clone.clone().delete(tx).await?;
-        let _gone = topic.clone().delete(tx).await;
+        clone.clone().destroy(tx).await?;
+        let _gone = topic.clone().destroy(tx).await;
         Ok(())
     })
     .await;
@@ -648,7 +648,7 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
         .is_ok_and(|t| t.title.as_deref() == Some("foo"));
     check("L428", &(kept && outcomes == ["validation"]));
     check("L429", &first.id.get());
-    stored.unwrap().delete(db).await.unwrap();
+    stored.unwrap().destroy(db).await.unwrap();
 }
 
 /// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
@@ -744,7 +744,7 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
                 .await?;
             TopicWithTitleHistory::find(id, tx)
                 .await?
-                .delete(tx)
+                .destroy(tx)
                 .await?;
             Ok(())
         })
@@ -767,7 +767,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             TopicWithTitleHistory::find(*topic.id.get(), tx)
                 .await?
-                .delete(tx)
+                .destroy(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic.change().title("two").update(tx).await.ok();
@@ -859,7 +859,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_first_to_save_wh
                 .await?;
             TopicWithTitleHistory::find(id, tx)
                 .await?
-                .delete(tx)
+                .destroy(tx)
                 .await?;
             Ok(())
         })
@@ -884,7 +884,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_i
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             TopicWithTitleHistory::find(*topic.id.get(), tx)
                 .await?
-                .delete(tx)
+                .destroy(tx)
                 .await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic.change().title("two").update(tx).await.ok();

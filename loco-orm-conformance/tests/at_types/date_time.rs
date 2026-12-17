@@ -51,7 +51,7 @@ async fn date_time__test_saves_both_date_and_time() {
 }
 
 /// `tasks` with `starting` as an instant (a `Timestamp`, not a wall time).
-#[model(table = "tasks")]
+#[model(table_name = "tasks")]
 pub struct LocalTask {
     pub id: Id<LocalTask>,
     pub starting: Option<Timestamp>,

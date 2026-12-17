@@ -4,13 +4,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "blogs")]
+#[model(table_name = "blogs")]
 #[has_many(qc_deprecated_posts: Post, query_constraints = (blog_id, blog_post_id))]
 pub struct Blog {
     pub id: Id<Blog>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(qc_deprecated_blog: Blog, query_constraints = (blog_id, blog_post_id))]
 pub struct Post {
     pub id: Id<Post>,

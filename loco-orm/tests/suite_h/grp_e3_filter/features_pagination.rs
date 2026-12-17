@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "fpg_items")]
+#[model(table_name = "fpg_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

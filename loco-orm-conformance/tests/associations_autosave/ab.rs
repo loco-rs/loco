@@ -1,6 +1,6 @@
 //! Unit AB (D200): the `autosave_association_test` and `belongs_to_associations_test`
-//! remainders that a feature of this unit (a counter cache on a `#[morph_to]`) or an earlier
-//! one (`touch` on a `#[morph_to]`, D189) made portable, and the two `should_not_load_the_
+//! remainders that a feature of this unit (a counter cache on a `#[polymorphic]`) or an earlier
+//! one (`touch` on a `#[polymorphic]`, D189) made portable, and the two `should_not_load_the_
 //! associated_model` rows that never had a function.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::ab::*;
@@ -139,7 +139,7 @@ async fn associations__belongs_to_associations__test_destroying_polymorphic_chil
     SponsorWithTouchInverse::find(sponsor.id, &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     let after = SponsorWithTouchInverse::query().count(&tx).await.unwrap() as i64;
@@ -291,7 +291,7 @@ async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cach
             .unwrap()
             .tags_count,
     );
-    tagging.delete(&tx).await.unwrap();
+    tagging.destroy(&tx).await.unwrap();
     check(
         "L337",
         &CountedTaggedPost::find(post.id, &tx)

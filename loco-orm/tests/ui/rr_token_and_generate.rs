@@ -5,7 +5,7 @@ fn mine() -> String {
     String::new()
 }
 
-#[model(table = "rr_widgets")]
+#[model(table_name = "rr_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     #[column(secure_token, generate = mine)]

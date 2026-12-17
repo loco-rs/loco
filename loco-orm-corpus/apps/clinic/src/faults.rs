@@ -166,7 +166,7 @@ async fn remove(db: &Db, hour: u32) {
         .await
         .expect("find")
         .expect("fault row");
-    row.delete(db).await.expect("cleanup");
+    row.destroy(db).await.expect("cleanup");
 }
 
 /// F2 the commit itself fails: the booking row refers to a patient that does not exist and

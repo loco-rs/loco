@@ -1,6 +1,6 @@
 //! Newcomer trial XJ (D1842). A soft `delete` is an `UPDATE`, so the record's
 //! `has_and_belongs_to_many` join rows stay and `restore` gives its labels back; only
-//! `force_delete` (and the delete of a model that is not soft) takes the join rows
+//! `force_destroy` (and the delete of a model that is not soft) takes the join rows
 //! (Rails: a soft delete written as `update` never runs the habtm `destroy` callback).
 //! Runs on SQLite always and on Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §115 is `guide_soft_delete_keeps_join_rows`.
@@ -11,7 +11,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xj_issues")]
+#[model(table_name = "xj_issues")]
 #[has_and_belongs_to_many(labels: Label, join_table = "xj_issues_labels")]
 pub struct Issue {
     pub id: Id<Issue>,
@@ -20,7 +20,7 @@ pub struct Issue {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "xj_labels")]
+#[model(table_name = "xj_labels")]
 #[has_and_belongs_to_many(issues: Issue, join_table = "xj_issues_labels")]
 pub struct Label {
     pub id: Id<Label>,
@@ -60,7 +60,7 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     issue.assoc(Issue::labels).push(&docs, db).await?;
     assert_eq!(join_rows(db).await?, 2);
 
-    issue.clone().delete(db).await?;
+    issue.clone().destroy(db).await?;
     // marked, hidden, and its join rows are still there
     assert!(Issue::find(issue.id, db).await.is_err());
     assert_eq!(join_rows(db).await?, 2);
@@ -83,15 +83,15 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     names.sort();
     assert_eq!(names, ["bug", "docs"]);
 
-    back.force_delete(db).await?;
+    back.force_destroy(db).await?;
     assert_eq!(join_rows(db).await?, 0);
     Ok(())
 }
 
-#[model(table = "xj_stickers")]
+#[model(table_name = "xj_stickers")]
 pub struct Sticker {
     pub id: Id<Sticker>,
-    #[morph_to(Issue, Label)]
+    #[polymorphic(Issue, Label)]
     pub subject: StickerSubject,
 }
 
@@ -102,7 +102,7 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     let gone = Issue::new().title("gone").create(db).await?;
     Sticker::new().subject(bug.id).create(db).await?;
     Sticker::new().subject(gone.id).create(db).await?;
-    gone.force_delete(db).await?;
+    gone.force_destroy(db).await?;
     let strict = Sticker::query().includes(Sticker::subject).all(db).await;
     assert!(matches!(strict, Err(Error::NotFound { .. })));
     let rows = Sticker::query()
@@ -120,7 +120,7 @@ fn anon(n: Option<String>) -> Option<String> {
     Some(if t.is_empty() { "anon".to_owned() } else { t })
 }
 
-#[model(table = "xj_profiles")]
+#[model(table_name = "xj_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     #[column(normalize = anon, apply_to_nil)]
@@ -145,7 +145,10 @@ async fn guide_apply_to_nil(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_pages", alias_attribute(heading = "title", reads = "hits"))]
+#[model(
+    table_name = "xj_pages",
+    alias_attribute(heading = "title", reads = "hits")
+)]
 pub struct Page {
     pub id: Id<Page>,
     pub title: String,
@@ -175,7 +178,7 @@ async fn guide_alias_attribute(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_locked", timestamps)]
+#[model(table_name = "xj_locked", timestamps)]
 pub struct Locked {
     pub id: Id<Locked>,
     pub n: i32,
@@ -196,7 +199,7 @@ async fn guide_stale_action(db: &Db) -> Result<()> {
         panic!("touch")
     };
     assert_eq!(action, "touch");
-    let Err(Error::Stale { action, .. }) = two.delete(db).await else {
+    let Err(Error::Stale { action, .. }) = two.destroy(db).await else {
         panic!("destroy")
     };
     assert_eq!(action, "destroy");
@@ -226,13 +229,13 @@ async fn guide_advisory_wait(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_owners")]
+#[model(table_name = "xj_owners")]
 #[has_many(things: Thing)]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "xj_things")]
+#[model(table_name = "xj_things")]
 #[belongs_to(owner: Owner)]
 pub struct Thing {
     pub id: Id<Thing>,

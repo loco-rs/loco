@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 mod models {
     use loco_orm::prelude::*;
 
-    #[model(table = "topics")]
+    #[model(table_name = "topics")]
     pub struct Topic {
         pub id: Id<Topic>,
         title: Option<String>,

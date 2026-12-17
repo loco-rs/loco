@@ -16,7 +16,7 @@ use loco_orm::sql::*;
 use loco_orm::{alias, raw, ConnectOptions, Dialect, Isolation, Json, TxOptions};
 use serde_json::json;
 
-#[model(table = "km_owners")]
+#[model(table_name = "km_owners")]
 #[has_many(notes: Note)]
 #[has_many(comments: Comment, as = commentable)]
 #[has_one(badge: Badge, as = badgeable)]
@@ -27,7 +27,7 @@ pub struct Owner {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "km_notes")]
+#[model(table_name = "km_notes")]
 #[belongs_to(owner: Owner, touch)]
 #[has_many(comments: Comment, as = commentable)]
 pub struct Note {
@@ -39,23 +39,23 @@ pub struct Note {
     pub meta: Json<serde_json::Value>,
 }
 
-#[model(table = "km_comments")]
+#[model(table_name = "km_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
-    #[morph_to(Owner, Note)]
+    #[polymorphic(Owner, Note)]
     pub commentable: Commentable,
 }
 
-#[model(table = "km_badges")]
+#[model(table_name = "km_badges")]
 pub struct Badge {
     pub id: Id<Badge>,
     pub label: String,
-    #[morph_to(Owner, Note)]
+    #[polymorphic(Owner, Note)]
     pub badgeable: Badgeable,
 }
 
-#[model(table = "km_staff")]
+#[model(table_name = "km_staff")]
 #[belongs_to(manager: Staff, foreign_key = manager_id)]
 #[has_many(reports: Staff, foreign_key = manager_id)]
 pub struct Staff {
@@ -67,14 +67,14 @@ pub struct Staff {
 alias!(pub Boss = Staff as "bosses");
 
 /// A model whose table is never created.
-#[model(table = "km_ghosts")]
+#[model(table_name = "km_ghosts")]
 pub struct Ghost {
     pub id: Id<Ghost>,
     pub name: String,
 }
 
 /// PostgreSQL only: an array column.
-#[model(table = "km_tagged")]
+#[model(table_name = "km_tagged")]
 pub struct Tagged {
     pub id: Id<Tagged>,
     pub name: String,
@@ -376,7 +376,7 @@ async fn db_only(db: &Db) -> Result<()> {
     assert!(ann_after > ann_before);
     assert_eq!(Owner::find(t_bob.id, db).await?.updated_at, bob_before);
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    note.delete(db).await?;
+    note.destroy(db).await?;
     assert!(Owner::find(t_ann.id, db).await?.updated_at > ann_after);
     clear(db).await?;
 

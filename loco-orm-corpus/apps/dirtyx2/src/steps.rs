@@ -144,7 +144,7 @@ async fn d01(db: &Db) -> Value {
         .score(10)
         .body(n.body.clone());
     let ch = c.changes();
-    json!({"has": c.is_changed(), "names": names(&ch), "changed": names(&ch), "to_save": dump(&ch), "changes": dump(&ch), "any": c.is_changed()})
+    json!({"has": c.has_changes_to_save(), "names": names(&ch), "changed": names(&ch), "to_save": dump(&ch), "changes": dump(&ch), "any": c.has_changes_to_save()})
 }
 
 async fn d02(db: &Db) -> Value {
@@ -481,7 +481,7 @@ async fn d16(db: &Db) -> Value {
         .score(12)
         .title("alpha")
         .body("first body");
-    json!({"first": first, "second": [second[0], second[1], second[2]], "no_op": [c.is_changed(), dump(&c.changes())]})
+    json!({"first": first, "second": [second[0], second[1], second[2]], "no_op": [c.has_changes_to_save(), dump(&c.changes())]})
 }
 
 async fn d17(db: &Db) -> Value {
@@ -504,7 +504,7 @@ async fn d18(db: &Db) -> Value {
     let c = n.change().will_change(Note::title);
     let state = json!([
         names(&c.changes()),
-        c.is_changed(),
+        c.has_changes_to_save(),
         dump(&c.changes()),
         c.will_save_change_to(Note::title)
     ]);

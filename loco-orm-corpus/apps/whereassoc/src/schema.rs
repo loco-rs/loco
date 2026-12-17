@@ -19,29 +19,29 @@ impl Change for CreateWhereassoc {
         });
         s.create_table("books", |t| {
             t.id();
-            t.big_integer("author_id");
-            t.big_integer("publisher_id").null();
+            t.bigint("author_id");
+            t.bigint("publisher_id").null();
             t.string("title").limit(30);
             t.integer("year");
             t.string("status").limit(14);
             t.index(&["author_id"][..]);
             t.index(&["publisher_id"][..]);
-            t.foreign_key("author_id", "authors", "id");
-            t.foreign_key("publisher_id", "publishers", "id");
+            t.foreign_key("authors").column("author_id");
+            t.foreign_key("publishers").column("publisher_id");
         });
         s.create_table("reviews", |t| {
             t.id();
-            t.big_integer("book_id");
+            t.bigint("book_id");
             t.integer("stars");
             t.index(&["book_id"][..]);
-            t.foreign_key("book_id", "books", "id");
+            t.foreign_key("books").column("book_id");
         });
         s.create_table("profiles", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("bio").limit(30);
             t.unique(&["author_id"][..]);
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("comments", |t| {
             t.id();
@@ -112,7 +112,7 @@ pub struct Profile {
 #[model]
 pub struct Comment {
     pub id: Id<Comment>,
-    #[morph_to(Book, Author)]
+    #[polymorphic(Book, Author)]
     pub commentable: Commentable,
     pub body: String,
 }

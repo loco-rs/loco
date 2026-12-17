@@ -31,7 +31,7 @@ impl Ser for Breed {
 }
 
 /// `LiveParrot < Parrot`: `has_and_belongs_to_many :treasures`, `:pirates`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
 #[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates", foreign_key = "parrot_id", association_foreign_key = "pirate_id")]
 #[belongs_to(killer: Pirate, foreign_key = killer_id)]
@@ -68,7 +68,7 @@ impl Ser for LiveParrot {
 }
 
 /// `Pirate`: `belongs_to :parrot`, `has_and_belongs_to_many :parrots`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[belongs_to(parrot: LiveParrot, foreign_key = parrot_id)]
 #[has_and_belongs_to_many(parrots: LiveParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id")]
 pub struct Pirate {
@@ -84,19 +84,19 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_and_belongs_to_many :parrots`.
-/// A treasure with no looter is not read through this model (an optional `#[morph_to]` is not
+/// A treasure with no looter is not read through this model (an optional `#[polymorphic]` is not
 /// built), only inserted by the fixtures.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct Treasure {
     pub id: Id<Treasure>,
     pub name: Option<String>,
-    #[morph_to(Pirate, LiveParrot = "Parrot")]
+    #[polymorphic(Pirate, LiveParrot = "Parrot")]
     pub looter: TreasureLooter,
 }
 crate::ser_model!(Treasure);
 
 /// The `treasures` table read as plain columns (a treasure with no looter has a NULL morph).
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct TreasureRow {
     pub id: Id<TreasureRow>,
     pub name: Option<String>,
@@ -106,7 +106,7 @@ pub struct TreasureRow {
 crate::ser_model!(TreasureRow);
 
 /// `Ship` (`ship.rb`: `self.record_timestamps = false`).
-#[model(table = "ships", record_timestamps = false)]
+#[model(table_name = "ships", record_timestamps = false)]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -128,7 +128,7 @@ pub struct Ship {
 crate::ser_model!(Ship);
 
 /// `Matey`: a table with no primary key (`pirate_id`, `target_id`, `weight`).
-#[model(table = "mateys", key = none)]
+#[model(table_name = "mateys", primary_key = none)]
 pub struct Matey {
     pub pirate_id: Option<i64>,
     pub target_id: Option<i64>,
@@ -138,7 +138,7 @@ crate::ser_model!(Matey);
 
 /// `Developer` (`developer.rb`): `has_and_belongs_to_many :shared_computers, class_name:
 /// "Computer"`; `alias_attribute :created_at, :legacy_created_at` is spelled out in the tests.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(shared_computers: Computer, join_table = "computers_developers", foreign_key = "developer_id", association_foreign_key = "computer_id")]
 pub struct Developer {
     pub id: Id<Developer>,
@@ -170,7 +170,7 @@ impl Ser for Developer {
 
 /// `Computer` (`computer.rb`): `belongs_to :developer, foreign_key: "developer"`, a relation
 /// named like its own column, so the column is read directly.
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 #[has_and_belongs_to_many(developers: Developer, join_table = "computers_developers", foreign_key = "computer_id", association_foreign_key = "developer_id")]
 pub struct Computer {
     pub id: Id<Computer>,
@@ -185,7 +185,7 @@ pub struct Computer {
 crate::ser_model!(Computer);
 
 /// The `computers_developers` join table, which has timestamps and no key.
-#[model(table = "computers_developers", key = none)]
+#[model(table_name = "computers_developers", primary_key = none)]
 pub struct ComputersDeveloper {
     pub computer_id: Option<i64>,
     pub developer_id: Option<i64>,
@@ -195,7 +195,7 @@ pub struct ComputersDeveloper {
 crate::ser_model!(ComputersDeveloper);
 
 /// `Doubloon < AbstractDoubloon`: `belongs_to :pirate` is declared on the abstract base class.
-#[model(table = "doubloons")]
+#[model(table_name = "doubloons")]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
 pub struct Doubloon {
     pub id: Id<Doubloon>,
@@ -205,7 +205,7 @@ pub struct Doubloon {
 crate::ser_model!(Doubloon);
 
 /// `Essay` (`essay.rb`), the target of `Author#owned_essay` by its `name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct Essay {
     pub id: Id<Essay>,
     pub name: Option<String>,
@@ -213,7 +213,7 @@ pub struct Essay {
 crate::ser_model!(Essay);
 
 /// `Author`: `belongs_to :owned_essay, primary_key: :name, class_name: "Essay"`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
 pub struct Author {
     pub id: Id<Author>,
@@ -223,7 +223,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `Admin::ClassNameThatDoesNotFollowCONVENTIONS1` (`self.table_name = "randomly_named_table2"`).
-#[model(table = "randomly_named_table2")]
+#[model(table_name = "randomly_named_table2")]
 pub struct RandomlyNamed {
     pub id: Id<RandomlyNamed>,
     pub some_attribute: Option<String>,
@@ -277,7 +277,7 @@ name_enum!(
 );
 
 /// The `books` table with the enums `other_books.yml` and `books.yml` name.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub author_id: Option<i64>,
@@ -303,7 +303,7 @@ pub mod cpk {
     // ---- `CompositePkFixturesTest` (`fixtures_test.rb:1778`) ----------------------------------
 
     /// `Order`: keyed by `(shop_id, id)`.
-    #[model(table = "cpk_orders", key = (shop_id, id))]
+    #[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
     pub struct Order {
         pub shop_id: i64,
         pub id: i64,
@@ -318,9 +318,9 @@ pub mod cpk {
     crate::ser_model!(Order);
 
     /// `Cpk::Author`.
-    #[model(table = "cpk_authors")]
+    #[model(table_name = "cpk_authors")]
     pub struct Author {
-        #[key]
+        #[primary_key]
         pub id: i64,
         pub name: Option<String>,
     }
@@ -328,7 +328,7 @@ pub mod cpk {
 
     /// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :author`, `belongs_to :order` over
     /// `[:shop_id, :order_id]`.
-    #[model(table = "cpk_books", key = (author_id, id))]
+    #[model(table_name = "cpk_books", primary_key = (author_id, id))]
     #[belongs_to(author: Author, foreign_key = author_id)]
     #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
     pub struct Book {
@@ -342,7 +342,7 @@ pub mod cpk {
     crate::ser_model!(Book);
 
     /// `Cpk::Review`: `belongs_to :book, foreign_key: [:author_id, :number]`.
-    #[model(table = "cpk_reviews")]
+    #[model(table_name = "cpk_reviews")]
     #[belongs_to(book: Book, foreign_key = (author_id, number))]
     pub struct Review {
         pub id: Id<Review>,
@@ -354,7 +354,7 @@ pub mod cpk {
     crate::ser_model!(Review);
 
     /// `Cpk::OrderAgreement`: `belongs_to :order, primary_key: :id`.
-    #[model(table = "cpk_order_agreements")]
+    #[model(table_name = "cpk_order_agreements")]
     #[belongs_to(order: Order, foreign_key = order_id, primary_key = id)]
     pub struct OrderAgreement {
         pub id: Id<OrderAgreement>,

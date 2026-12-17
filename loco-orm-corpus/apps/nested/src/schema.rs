@@ -16,33 +16,33 @@ impl Change for CreateNested {
             t.id();
             t.string("name").limit(30).null();
             t.string("color").limit(20);
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("parts", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("bird_id").null();
+            t.bigint("bird_id").null();
             t.index("bird_id");
         });
         for table in ["charms", "amulets"] {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30).null();
-                t.big_integer("captain_id").null();
+                t.bigint("captain_id").null();
                 t.index("captain_id");
             });
         }
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("ships", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("yards", |t| {
@@ -53,7 +53,7 @@ impl Change for CreateNested {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30);
-                t.big_integer("yard_id").null();
+                t.bigint("yard_id").null();
                 t.index("yard_id");
             });
         }
@@ -98,7 +98,7 @@ pub fn skip_toy(p: &ToyParams) -> bool {
     p.name.clone().flatten().as_deref() == Some("skip")
 }
 
-#[model(table = "captains", params)]
+#[model(table_name = "captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id,
            nested(allow_destroy, limit = 3, reject_all_blank, index_errors))]
 #[has_many(toys: Toy, foreign_key = captain_id, nested(reject_if = skip_toy))]
@@ -110,7 +110,7 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "birds", params)]
+#[model(table_name = "birds", params)]
 #[has_many(parts: Part, foreign_key = bird_id, nested(allow_destroy, index_errors))]
 pub struct Bird {
     pub id: Id<Bird>,
@@ -120,7 +120,7 @@ pub struct Bird {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "parts", params)]
+#[model(table_name = "parts", params)]
 pub struct Part {
     pub id: Id<Part>,
     #[validate(presence)]
@@ -128,7 +128,7 @@ pub struct Part {
     pub bird_id: Option<Id<Bird>>,
 }
 
-#[model(table = "toys", params)]
+#[model(table_name = "toys", params)]
 pub struct Toy {
     pub id: Id<Toy>,
     #[validate(presence)]
@@ -136,7 +136,7 @@ pub struct Toy {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "ships", params)]
+#[model(table_name = "ships", params)]
 #[belongs_to(captain: Captain, foreign_key = captain_id, nested)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -144,7 +144,7 @@ pub struct Ship {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "yards")]
+#[model(table_name = "yards")]
 #[has_many(sheds: Shed, foreign_key = yard_id, dependent = delete)]
 #[has_many(bins: Bin, foreign_key = yard_id, dependent = delete_all)]
 #[has_many(tags: Tag, foreign_key = yard_id, dependent = nullify)]
@@ -158,7 +158,7 @@ pub struct Yard {
 
 macro_rules! child {
     ($($m:ident => $t:literal),+) => {$(
-        #[model(table = $t)]
+        #[model(table_name = $t)]
         pub struct $m {
             pub id: Id<$m>,
             pub name: String,
@@ -168,14 +168,14 @@ macro_rules! child {
 }
 child!(Shed => "sheds", Bin => "bins", Tag => "tags", Lock => "locks", Dock => "docks", Peg => "pegs");
 
-#[model(table = "charms", params)]
+#[model(table_name = "charms", params)]
 pub struct Charm {
     pub id: Id<Charm>,
     pub name: Option<String>,
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "amulets", params)]
+#[model(table_name = "amulets", params)]
 pub struct Amulet {
     pub id: Id<Amulet>,
     pub name: Option<String>,

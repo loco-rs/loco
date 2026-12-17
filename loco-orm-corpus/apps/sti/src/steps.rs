@@ -273,7 +273,7 @@ async fn st13(db: &Db) -> Value {
         .unwrap();
     let n_before = Vehicle::query().count(db).await.unwrap();
     if let Some(AnyVehicle::SportsCar(s)) = any.into_iter().next() {
-        s.delete(db).await.unwrap();
+        s.destroy(db).await.unwrap();
     }
     json!({"before": n_before, "after": Vehicle::query().count(db).await.unwrap(), "cars_after": Car::query().count(db).await.unwrap()})
 }

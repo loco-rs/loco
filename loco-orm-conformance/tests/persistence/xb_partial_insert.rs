@@ -98,7 +98,7 @@ async fn persistence__test_update_columns_changing_id() {
 
 // ---- dirty state of a record that failed to save ---------------------------------------------
 
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct DirtyPirate {
     pub id: Id<DirtyPirate>,
     #[validate(presence)]
@@ -157,5 +157,5 @@ async fn touch_later__test_touch_later_dont_set_dirty_attributes() {
     let invoice = RrInvoice::new().create(&tx).await.unwrap();
     let touched = invoice.touch_later(&tx).await.unwrap();
     // `assert_not_predicate invoice, :changed?`: a changeset over the touched record has no change.
-    check("L28", &!touched.change().is_changed());
+    check("L28", &!touched.change().has_changes_to_save());
 }

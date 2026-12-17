@@ -10,7 +10,7 @@ pub struct Trash {
 
 #[allow(dead_code)]
 async fn case(db: &Db, trash: Trash) {
-    let _ = trash.force_delete(&db.replica()).await;
+    let _ = trash.force_destroy(&db.replica()).await;
 }
 
 fn main() {}

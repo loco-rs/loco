@@ -387,7 +387,7 @@ async fn nested_attributes__test_should_build_a_new_record_if_there_is_no_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.clone().delete(&tx).await.unwrap();
+    ship_.clone().destroy(&tx).await.unwrap();
     let graph =
         Graph::of(&pirate).nested(Pirate::ship, ship(r#"{"name": "Davy Jones Gold Dagger"}"#));
     // Nothing is stored until the graph is saved.
@@ -402,7 +402,7 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_there_is_no_id
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.clone().delete(&tx).await.unwrap();
+    ship_.clone().destroy(&tx).await.unwrap();
     Graph::of(&pirate)
         .nested(
             Pirate::ship,
@@ -419,7 +419,7 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_a_reject_if_pr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.clone().delete(&tx).await.unwrap();
+    ship_.clone().destroy(&tx).await.unwrap();
     Graph::of(&pirate)
         .nested(Pirate::ship, ship("{}"))
         .save(&tx)
@@ -521,7 +521,7 @@ async fn nested_attributes__test_should_destroy_an_existing_record_if_there_is_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.clone().delete(&tx).await.unwrap();
+    ship_.clone().destroy(&tx).await.unwrap();
     for (i, truth) in TRUTHY.iter().enumerate() {
         let made = pirate
             .assoc(Pirate::ship)
@@ -646,7 +646,7 @@ async fn nested_attributes__test_should_create_new_model_when_nothing_is_there_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.delete(&tx).await.unwrap();
+    ship_.destroy(&tx).await.unwrap();
     Graph::of(&pirate)
         .nested(Pirate::update_only_ship, ship(r#"{"name": "Mayflower"}"#))
         .save(&tx)
@@ -661,7 +661,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.delete(&tx).await.unwrap();
+    ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship)
         .create(Ship::new().name("Nights Dirty Lightning"), &tx)
@@ -680,7 +680,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.delete(&tx).await.unwrap();
+    ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship)
         .create(Ship::new().name("Nights Dirty Lightning"), &tx)
@@ -715,7 +715,7 @@ async fn nested_attributes__test_should_build_a_new_record_if_there_is_no_id_2()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.clone().delete(&tx).await.unwrap();
+    pirate.clone().destroy(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     let graph = Graph::of(&ship_).nested(Ship::pirate, pirate_p(r#"{"catchphrase": "Arr"}"#));
     check("L474", &(Pirate::query().count(&tx).await.unwrap() == 0));
@@ -735,7 +735,7 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_there_is_no_id
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     Graph::of(&ship_)
         .nested(
@@ -762,7 +762,7 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_a_reject_if_pr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     Graph::of(&ship_)
         .nested(Ship::pirate, pirate_p("{}"))
@@ -890,7 +890,7 @@ async fn nested_attributes__test_should_destroy_an_existing_record_if_there_is_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let mut ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     for (i, truth) in TRUTHY.iter().enumerate() {
         let made = Pirate::new().catchphrase("Arr").create(&tx).await.unwrap();
@@ -1020,7 +1020,7 @@ async fn nested_attributes__test_should_create_new_model_when_nothing_is_there_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.clone().delete(&tx).await.unwrap();
+    pirate.clone().destroy(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id, &tx).await.unwrap();
     let graph = Graph::of(&ship_).nested(
         Ship::update_only_pirate,
@@ -1036,7 +1036,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let made = Graph::of(&ship_)
         .nested(
             Ship::update_only_pirate,
@@ -1067,7 +1067,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let made = Graph::of(&ship_)
         .nested(
             Ship::update_only_pirate,
@@ -1101,7 +1101,7 @@ async fn nested_attributes__test_should_destroy_existing_when_update_only_is_tru
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
-    pirate.delete(&tx).await.unwrap();
+    pirate.destroy(&tx).await.unwrap();
     let made = Graph::of(&ship_)
         .nested(
             Ship::update_only_pirate_destroy,
@@ -1285,7 +1285,7 @@ async fn nested_attributes__test_should_ignore_new_associated_records_with_truth
     let tx = cx.tx().await;
     let (pirate, _, _) = pirate_with_birds(&tx).await;
     for bird in pirate.related(Pirate::birds).all(&tx).await.unwrap() {
-        bird.delete(&tx).await.unwrap();
+        bird.destroy(&tx).await.unwrap();
     }
     Graph::of(&pirate)
         .nested(
@@ -1452,7 +1452,7 @@ async fn nested_attributes__test_should_destroy_existing_when_update_only_is_tru
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
-    ship_.delete(&tx).await.unwrap();
+    ship_.destroy(&tx).await.unwrap();
     let made = pirate
         .assoc(Pirate::update_only_ship_destroy)
         .create(Ship::new().name("Nights Dirty Lightning"), &tx)
@@ -1495,8 +1495,8 @@ async fn nested_attributes__test_should_automatically_build_new_associated_model
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, one, two) = pirate_with_birds(&tx).await;
-    one.delete(&tx).await.unwrap();
-    two.delete(&tx).await.unwrap();
+    one.destroy(&tx).await.unwrap();
+    two.destroy(&tx).await.unwrap();
     let graph = Graph::of(&pirate).nested(
         Pirate::birds,
         birds(r#"{"foo": {"name": "Grace OMalley"}, "bar": {"name": "Privateers Greed"}}"#),

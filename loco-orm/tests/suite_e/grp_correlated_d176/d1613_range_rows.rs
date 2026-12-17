@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1613_spans")]
+#[model(table_name = "d1613_spans")]
 pub struct Span {
     pub id: Id<Span>,
     pub name: String,

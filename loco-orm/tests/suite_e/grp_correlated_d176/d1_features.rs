@@ -19,7 +19,7 @@ use loco_orm::Clause;
 use loco_orm::Dialect;
 
 /// A shelf of notes; a note belongs to a shelf.
-#[model(table = "d1_shelves")]
+#[model(table_name = "d1_shelves")]
 #[has_many(notes: Note)]
 pub struct Shelf {
     pub id: Id<Shelf>,
@@ -27,7 +27,7 @@ pub struct Shelf {
 }
 
 /// `default_scope { where(archived: false).order(:title) }` and an `all_queries` scope.
-#[model(table = "d1_notes", default_scope = live, default_scope = by_title)]
+#[model(table_name = "d1_notes", default_scope = live, default_scope = by_title)]
 #[belongs_to(shelf: Shelf)]
 pub struct Note {
     pub id: Id<Note>,

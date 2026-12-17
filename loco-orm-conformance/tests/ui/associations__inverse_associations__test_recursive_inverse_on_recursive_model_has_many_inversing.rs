@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "branches")]
+#[model(table_name = "branches")]
 #[belongs_to(branch: BrokenBranch, inverse_of = branch)]
 pub struct BrokenBranch {
     pub id: Id<BrokenBranch>,

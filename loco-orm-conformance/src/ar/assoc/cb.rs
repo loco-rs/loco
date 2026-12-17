@@ -51,7 +51,7 @@ fn after_remove(_: Owner<'_, CbProject>, d: Member<'_, CbDeveloper>) -> Result<(
 }
 
 /// `Project` (`project.rb`): `developers_with_callbacks`, the habtm with the four callbacks.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(
     developers_with_callbacks: CbDeveloper,
     join_table = "developers_projects",
@@ -68,7 +68,7 @@ pub struct CbProject {
 }
 crate::ser_model!(CbProject);
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct CbDeveloper {
     pub id: Id<CbDeveloper>,
     pub name: Option<String>,
@@ -96,9 +96,9 @@ fn check_pet_after(_: Owner<'_, CbTreasureAfter>, join: Member<'_, CbPetTreasure
 }
 
 /// `Pet`, keyed on `pet_id`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 pub struct CbPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<CbPet>,
     pub name: Option<String>,
     pub owner_id: Option<i64>,
@@ -111,7 +111,7 @@ pub struct CbPet {
 crate::ser_model!(CbPet);
 
 /// `PetTreasure`: `belongs_to :pet`.
-#[model(table = "pets_treasures")]
+#[model(table_name = "pets_treasures")]
 #[belongs_to(pet: CbPet, foreign_key = pet_id)]
 pub struct CbPetTreasure {
     pub id: Id<CbPetTreasure>,
@@ -122,7 +122,7 @@ pub struct CbPetTreasure {
 crate::ser_model!(CbPetTreasure);
 
 /// `SentientTreasure` with `before_add: :check_pet!` on the join association.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, before_add = check_pet)]
 #[has_many(pets: CbPet, through = pet_treasures, source = pet)]
 pub struct CbTreasure {
@@ -134,7 +134,7 @@ pub struct CbTreasure {
 crate::ser_model!(CbTreasure);
 
 /// `SentientTreasure` with `after_add: :check_pet!` on the join association.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, after_add = check_pet_after)]
 #[has_many(pets: CbPet, through = pet_treasures, source = pet)]
 pub struct CbTreasureAfter {
@@ -151,7 +151,7 @@ crate::ser_model!(CbTreasureAfter);
 pub static BULB_CAR_ID: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(None);
 
 /// `Car`: `has_one :bulb`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_one(bulb: CbBulb, foreign_key = car_id)]
 #[has_many(bulbs: CbBulb, foreign_key = car_id)]
 pub struct CbCar {
@@ -171,7 +171,7 @@ pub struct CbCar {
 crate::ser_model!(CbCar);
 
 /// `Bulb`: `after_initialize { @attributes_after_initialize = attributes.dup }`.
-#[model(table = "bulbs", callbacks)]
+#[model(table_name = "bulbs", callbacks)]
 #[belongs_to(car: CbCar, foreign_key = car_id)]
 pub struct CbBulb {
     #[column(name = "ID")]
@@ -195,7 +195,7 @@ impl Callbacks for CbBulb {
 // ---- `Comment.joins(:post).merge(Post.preload(:readers))` (relations_test.rb L711) ------------
 
 /// `Reader` of a `MpPost`.
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 pub struct MpReader {
     pub id: Id<MpReader>,
     pub post_id: i32,
@@ -207,7 +207,7 @@ pub struct MpReader {
 crate::ser_model!(MpReader);
 
 /// `Post`: `has_many :readers`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(readers: MpReader, foreign_key = post_id)]
 pub struct MpPost {
     pub id: Id<MpPost>,
@@ -217,7 +217,7 @@ pub struct MpPost {
 crate::ser_model!(MpPost);
 
 /// `Comment`: `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: MpPost)]
 pub struct MpComment {
     pub id: Id<MpComment>,

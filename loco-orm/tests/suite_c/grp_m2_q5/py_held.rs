@@ -43,7 +43,7 @@ impl AttributeType for Picky {
     }
 }
 
-#[model(table = "py_notes")]
+#[model(table_name = "py_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: Option<Attr<Picky>>,

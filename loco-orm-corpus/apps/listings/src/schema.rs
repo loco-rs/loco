@@ -20,18 +20,18 @@ impl Change for CreateListings {
         });
         s.create_table("listings", |t| {
             t.id();
-            t.big_integer("agent_id");
+            t.bigint("agent_id");
             t.string("title").limit(64);
             t.string("city").limit(32);
             t.string("kind").limit(16);
             t.integer("beds");
-            t.big_integer("price_cents");
+            t.bigint("price_cents");
             t.double("lat");
             t.double("lon");
             t.string("status").limit(16);
             t.timestamp("listed_at");
-            t.foreign_key("agent_id", "agents", "id");
-            t.check(
+            t.foreign_key("agents").column("agent_id");
+            t.check_constraint(
                 "chk_listings_status",
                 "status IN ('active','sold','withdrawn')",
             );
@@ -39,10 +39,10 @@ impl Change for CreateListings {
         });
         s.create_table("price_history", |t| {
             t.id();
-            t.big_integer("listing_id");
-            t.big_integer("price_cents");
+            t.bigint("listing_id");
+            t.bigint("price_cents");
             t.timestamp("changed_at");
-            t.foreign_key("listing_id", "listings", "id");
+            t.foreign_key("listings").column("listing_id");
             t.index(&["listing_id", "changed_at"][..]);
         });
         s.create_table("saved_searches", |t| {
@@ -63,20 +63,20 @@ impl Change for CreateListingsPg {
         s.enable_extension("btree_gist");
         s.create_table("availabilities", |t| {
             t.id();
-            t.big_integer("listing_id");
+            t.bigint("listing_id");
             t.string("kind").limit(16);
             t.tstzrange("period");
-            t.foreign_key("listing_id", "listings", "id");
+            t.foreign_key("listings").column("listing_id");
         });
         s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&")
             .using("gist")
             .name("ex_availabilities_overlap");
         s.create_table("listing_geo", |t| {
-            t.big_integer("listing_id");
+            t.bigint("listing_id");
             t.point("loc");
             t.box_("area");
             t.primary_key(["listing_id"]);
-            t.foreign_key("listing_id", "listings", "id");
+            t.foreign_key("listings").column("listing_id");
         });
     }
 }
@@ -110,7 +110,7 @@ pub struct Listing {
     pub listed_at: Timestamp,
 }
 
-#[model(table = "price_history")]
+#[model(table_name = "price_history")]
 pub struct PriceChange {
     pub id: Id<PriceChange>,
     pub listing_id: Id<Listing>,
@@ -118,7 +118,7 @@ pub struct PriceChange {
     pub changed_at: Timestamp,
 }
 
-#[model(table = "saved_searches")]
+#[model(table_name = "saved_searches")]
 pub struct SavedSearch {
     pub id: Id<SavedSearch>,
     pub owner: String,
@@ -137,9 +137,9 @@ pub struct Availability {
 }
 
 /// PostgreSQL only: where a listing is, and the box its neighbourhood covers.
-#[model(table = "listing_geo")]
+#[model(table_name = "listing_geo")]
 pub struct ListingGeo {
-    #[key]
+    #[primary_key]
     pub listing_id: Id<Listing>,
     pub loc: Point,
     pub area: Box2D,

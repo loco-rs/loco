@@ -66,7 +66,7 @@ pub struct Stamp {
     pub clock: Option<Time>,
 }
 
-#[model(table = "limits")]
+#[model(table_name = "limits")]
 pub struct Limit {
     pub id: Id<Limit>,
     pub name: String,

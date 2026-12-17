@@ -3,7 +3,7 @@
 use loco_orm::pg::PgRange;
 use loco_orm::prelude::*;
 
-#[model(table = "ranges")]
+#[model(table_name = "ranges")]
 pub struct Row {
     pub id: Id<Row>,
     pub int4_range: Option<PgRange<i32>>,

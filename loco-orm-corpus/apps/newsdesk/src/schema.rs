@@ -17,7 +17,7 @@ impl Change for CreateNewsdesk {
         });
         s.create_table("stories", |t| {
             t.id();
-            t.big_integer("desk_id");
+            t.bigint("desk_id");
             t.string("slug").limit(64);
             t.string("title").limit(200);
             t.text("body");
@@ -25,8 +25,8 @@ impl Change for CreateNewsdesk {
             t.integer("title_len").generated("LENGTH(title)");
             t.string("headline").generated("UPPER(title)");
             t.unique("slug");
-            t.foreign_key("desk_id", "desks", "id");
-            t.check("chk_stories_priority", "priority BETWEEN 0 AND 9");
+            t.foreign_key("desks").column("desk_id");
+            t.check_constraint("chk_stories_priority", "priority BETWEEN 0 AND 9");
         });
         s.on(Dialect::Postgres, |s| {
             s.execute(
@@ -81,14 +81,14 @@ pub struct Story {
     pub headline: Option<String>,
 }
 
-#[model(table = "editorial.bylines")]
+#[model(table_name = "editorial.bylines")]
 pub struct Byline {
     pub id: i64,
     pub story_id: i64,
     pub name: String,
 }
 
-#[model(table = "archive.stories")]
+#[model(table_name = "archive.stories")]
 pub struct Archived {
     pub id: i64,
     pub slug: String,

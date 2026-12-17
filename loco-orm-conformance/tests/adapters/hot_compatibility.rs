@@ -7,7 +7,7 @@ use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `Class.new(ActiveRecord::Base)` over `hot_compatibilities (foo, bar)`.
-#[model(table = "hot_compatibilities", select_star)]
+#[model(table_name = "hot_compatibilities", select_star)]
 pub struct HotCompatibility {
     pub id: Id<HotCompatibility>,
     pub foo: Option<String>,

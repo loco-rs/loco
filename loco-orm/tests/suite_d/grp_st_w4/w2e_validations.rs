@@ -28,10 +28,10 @@ fn not_reserved(value: &String) -> std::result::Result<(), String> {
     }
 }
 
-#[model(table = "w2e_posts")]
+#[model(table_name = "w2e_posts")]
 pub struct Post {
     pub id: Id<Post>,
-    #[validate(presence, length(min = 3, max = 10))]
+    #[validate(presence, length(minimum = 3, maximum = 10))]
     pub title: String,
     #[validate(format = is_slug, custom = not_reserved)]
     pub slug: Option<String>,

@@ -23,7 +23,7 @@ fn take() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(table = "xc_x3_tasks", callbacks)]
+#[model(table_name = "xc_x3_tasks", callbacks)]
 pub struct Task {
     pub id: Id<Task>,
     pub title: String,
@@ -67,7 +67,7 @@ impl Callbacks for Task {
     }
 }
 
-#[model(table = "xc_x3_owners", callbacks)]
+#[model(table_name = "xc_x3_owners", callbacks)]
 #[has_many(pets: Pet, foreign_key = owner_id, dependent = delete)]
 pub struct Owner {
     pub id: Id<Owner>,
@@ -84,7 +84,7 @@ impl Callbacks for Owner {
     }
 }
 
-#[model(table = "xc_x3_pets", callbacks)]
+#[model(table_name = "xc_x3_pets", callbacks)]
 #[belongs_to(owner: Owner, touch)]
 pub struct Pet {
     pub id: Id<Pet>,
@@ -156,7 +156,7 @@ async fn skip_runs_the_after_half_and_ends_as_a_halt() {
         .await
         .unwrap()
         .unwrap();
-    let err = stored.delete(&db).await.unwrap_err();
+    let err = stored.destroy(&db).await.unwrap_err();
     assert!(matches!(err, Error::NotDestroyed { .. }), "{err}");
     assert_eq!(
         take(),
@@ -178,7 +178,7 @@ async fn a_yielding_around_runs_both_halves() {
     let db = setup().await;
     let task = Task::new().title("ok").create(&db).await.unwrap();
     assert_eq!(take(), ["save:before", "before_save", "save:after:true"]);
-    task.delete(&db).await.unwrap();
+    task.destroy(&db).await.unwrap();
     assert_eq!(
         take(),
         ["destroy:before", "destroy:after:true", "after_destroy"]
@@ -202,7 +202,7 @@ async fn parent_touches_follow_the_models_own_callbacks() {
     assert_eq!(take(), ["pet:after_update", "owner:after_touch:o"]);
     pet.touch(&db).await.unwrap();
     assert_eq!(take(), ["pet:after_touch", "owner:after_touch:o"]);
-    pet.delete(&db).await.unwrap();
+    pet.destroy(&db).await.unwrap();
     assert_eq!(take(), ["pet:after_destroy", "owner:after_touch:o"]);
 }
 
@@ -220,6 +220,6 @@ async fn an_owner_being_destroyed_is_not_touched_by_its_pets() {
             .unwrap();
     }
     take();
-    owner.delete(&db).await.unwrap();
+    owner.destroy(&db).await.unwrap();
     assert_eq!(take(), ["pet:after_destroy", "pet:after_destroy"]);
 }

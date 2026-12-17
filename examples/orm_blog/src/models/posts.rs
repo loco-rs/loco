@@ -23,9 +23,9 @@ pub enum PostStatus {
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<User>,
-    #[validate(length(min = 1, max = 200))]
+    #[validate(length(minimum = 1, maximum = 200))]
     pub title: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     pub body: String,
     #[column(default)]

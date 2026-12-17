@@ -75,7 +75,7 @@ pub async fn migrate(db: &Db) {
     Migrator::new(db, all).up().await.expect("migrate");
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: Book)]
 #[has_many(published_books: PublishedBook, foreign_key = author_id)]
 pub struct Author {
@@ -83,7 +83,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: Author)]
 #[has_many(sales: Sale)]
 pub struct Book {
@@ -95,7 +95,7 @@ pub struct Book {
     pub published: bool,
 }
 
-#[model(table = "sales")]
+#[model(table_name = "sales")]
 #[belongs_to(book: Book)]
 pub struct Sale {
     pub id: Id<Sale>,
@@ -104,38 +104,38 @@ pub struct Sale {
 }
 
 /// A view: reads like a table, cannot be written (no `new`, `change`, `delete`...).
-#[model(view, table = "published_books")]
+#[model(view, table_name = "published_books")]
 #[belongs_to(author: Author)]
 pub struct PublishedBook {
-    #[key]
+    #[primary_key]
     pub id: Id<Book>,
     pub author_id: Id<Author>,
     pub title: String,
     pub price_cents: i32,
 }
 
-#[model(view, table = "author_stats")]
+#[model(view, table_name = "author_stats")]
 pub struct AuthorStat {
-    #[key]
+    #[primary_key]
     pub author_id: Id<Author>,
     pub author_name: String,
     pub books: i64,
     pub copies: i64,
 }
 
-#[model(view, table = "book_sales")]
+#[model(view, table_name = "book_sales")]
 #[belongs_to(book: Book)]
 pub struct BookSale {
-    #[key]
+    #[primary_key]
     pub book_id: Id<Book>,
     pub title: String,
     pub copies: i64,
 }
 
 /// Read through a materialized view (PostgreSQL): the rows of the last refresh.
-#[model(view, table = "book_revenue")]
+#[model(view, table_name = "book_revenue")]
 pub struct BookRevenue {
-    #[key]
+    #[primary_key]
     pub book_id: Id<Book>,
     pub revenue: i64,
 }

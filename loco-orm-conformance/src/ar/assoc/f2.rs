@@ -8,7 +8,7 @@
 //! - `dependent: :destroy` is `dependent = delete` (each child through its own delete, hooks and
 //!   dependents run); `:delete_all` is `delete_all`; Rails' `nil` is the absence of the option.
 //! - A callback that raises or aborts (`FunkyBulb`, `PostWithErrorDestroying`) is a
-//!   `before_delete` hook.
+//!   `before_destroy` hook.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -17,7 +17,7 @@ use loco_orm::prelude::*;
 
 /// `DependentFirm`: `has_one :account, dependent: :nullify` and `has_many :companies,
 /// foreign_key: "client_of", dependent: :nullify`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: DepAccount, foreign_key = firm_id, dependent = nullify)]
 #[has_many(companies: DepCompany, foreign_key = client_of, dependent = nullify)]
 pub struct DependentFirm {
@@ -29,7 +29,7 @@ pub struct DependentFirm {
 crate::ser_model!(DependentFirm);
 
 /// A whole `Account` row (compare it through `AsRails`).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct DepAccount {
     pub id: Id<DepAccount>,
     pub firm_id: Option<Id<DependentFirm>>,
@@ -42,7 +42,7 @@ pub struct DepAccount {
 crate::ser_model!(DepAccount);
 
 /// A whole `Company` row (compare it through `AsRails`).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct DepCompany {
     pub id: Id<DepCompany>,
     #[column(name = "type")]
@@ -65,7 +65,7 @@ crate::ser_model!(DepCompany);
 
 /// `RestrictedWithExceptionFirm`: `has_many :companies, foreign_key: "client_of", dependent:
 /// :restrict_with_exception` (its `has_one :account` is not read).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(companies: RestrictedChild, foreign_key = client_of, dependent = restrict)]
 pub struct RestrictedWithExceptionFirm {
     pub id: Id<RestrictedWithExceptionFirm>,
@@ -75,7 +75,7 @@ pub struct RestrictedWithExceptionFirm {
 }
 crate::ser_model!(RestrictedWithExceptionFirm);
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct RestrictedChild {
     pub id: Id<RestrictedChild>,
     pub name: Option<String>,
@@ -86,7 +86,7 @@ crate::ser_model!(RestrictedChild);
 // ---- Car, FunkyBulb, Engine ------------------------------------------------------------------
 
 /// `Car`: `has_many :funky_bulbs, dependent: :destroy` (`car.rb`), `has_many :engines`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(funky_bulbs: FunkyBulb, foreign_key = car_id)]
 #[has_many(engines: Engine, foreign_key = car_id)]
 pub struct Car {
@@ -107,7 +107,7 @@ crate::ser_model!(Car);
 
 /// `FunkyBulb < Bulb`: `before_destroy { raise "before_destroy was called" }`. The table's key
 /// column is `ID`.
-#[model(table = "bulbs", callbacks)]
+#[model(table_name = "bulbs", callbacks)]
 #[belongs_to(car: Car)]
 pub struct FunkyBulb {
     #[column(name = "ID")]
@@ -118,14 +118,14 @@ pub struct FunkyBulb {
 crate::ser_model!(FunkyBulb);
 
 impl Callbacks for FunkyBulb {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
 
 /// `Engine`: `belongs_to :my_car, class_name: "Car", foreign_key: "car_id", counter_cache:
 /// :engines_count`.
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 #[belongs_to(my_car: Car, foreign_key = car_id, counter_cache = engines_count)]
 pub struct Engine {
     pub id: Id<Engine>,
@@ -136,7 +136,7 @@ crate::ser_model!(Engine);
 // ---- Topic / Reply: counter cache over parent_id --------------------------------------------
 
 /// `Topic`: `has_many :replies, dependent: :destroy` over `parent_id`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: Reply, foreign_key = parent_id, dependent = delete)]
 pub struct Topic {
     pub id: Id<Topic>,
@@ -147,7 +147,7 @@ pub struct Topic {
 crate::ser_model!(Topic);
 
 /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct Reply {
     pub id: Id<Reply>,
@@ -161,7 +161,7 @@ crate::ser_model!(Reply);
 // ---- Post / Comment: a counter cache named `legacy_comments_count` ---------------------------
 
 /// `Post#comments` with the counter cache of `Comment#post` (`legacy_comments_count`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: CountedComment, foreign_key = post_id)]
 pub struct CountedPost {
     pub id: Id<CountedPost>,
@@ -171,7 +171,7 @@ pub struct CountedPost {
 }
 crate::ser_model!(CountedPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: CountedPost, counter_cache = legacy_comments_count)]
 pub struct CountedComment {
     pub id: Id<CountedComment>,
@@ -184,7 +184,7 @@ crate::ser_model!(CountedComment);
 
 /// `Ship#treasures` has a `treasures_count` column but no `counter_cache` option on
 /// `Treasure#ship`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[has_many(treasures: Treasure, foreign_key = ship_id)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -194,7 +194,7 @@ pub struct Ship {
 }
 crate::ser_model!(Ship);
 
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[belongs_to(ship: Ship)]
 pub struct Treasure {
     pub id: Id<Treasure>,
@@ -207,7 +207,7 @@ crate::ser_model!(Treasure);
 
 /// `AuthorWithErrorDestroyingAssociation`: `has_many :posts_with_error_destroying,
 /// dependent: :destroy`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts_with_error_destroying: PostWithErrorDestroying, foreign_key = author_id, dependent = delete)]
 pub struct AuthorWithErrorDestroyingAssociation {
     pub id: Id<AuthorWithErrorDestroyingAssociation>,
@@ -216,7 +216,7 @@ pub struct AuthorWithErrorDestroyingAssociation {
 crate::ser_model!(AuthorWithErrorDestroyingAssociation);
 
 /// `PostWithErrorDestroying`: `before_destroy -> { throw :abort }`.
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct PostWithErrorDestroying {
     pub id: Id<PostWithErrorDestroying>,
     pub author_id: Option<Id<AuthorWithErrorDestroyingAssociation>>,
@@ -225,7 +225,7 @@ pub struct PostWithErrorDestroying {
 crate::ser_model!(PostWithErrorDestroying);
 
 impl Callbacks for PostWithErrorDestroying {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

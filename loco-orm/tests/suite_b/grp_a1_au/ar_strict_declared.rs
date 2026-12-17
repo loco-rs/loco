@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::StrictLoadingAction;
 
-#[model(table = "sd_authors")]
+#[model(table_name = "sd_authors")]
 #[has_many(books: Book, strict_loading)]
 #[has_many(notes: Note)]
 pub struct Author {
@@ -17,7 +17,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "sd_books")]
+#[model(table_name = "sd_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,
@@ -25,21 +25,21 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "sd_notes")]
+#[model(table_name = "sd_notes")]
 #[belongs_to(author: Author)]
 pub struct Note {
     pub id: Id<Note>,
     pub author_id: Id<Author>,
 }
 
-#[model(table = "sd_tags", strict_loading_by_default)]
+#[model(table_name = "sd_tags", strict_loading_by_default)]
 pub struct Tag {
     pub id: Id<Tag>,
     pub label: String,
 }
 
 /// Strict by default, with an association that opts out (Rails `belongs_to :x, strict_loading: false`, D2807).
-#[model(table = "sd_memos", strict_loading_by_default)]
+#[model(table_name = "sd_memos", strict_loading_by_default)]
 #[belongs_to(author: Author, strict_loading = false)]
 pub struct Memo {
     pub id: Id<Memo>,

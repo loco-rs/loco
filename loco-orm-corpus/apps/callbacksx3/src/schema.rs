@@ -195,7 +195,7 @@ impl Callbacks for Parcel {
     }
 }
 
-#[model(table = "tasks", callbacks)]
+#[model(table_name = "tasks", callbacks)]
 pub struct Task {
     pub id: Id<Task>,
     pub title: String,

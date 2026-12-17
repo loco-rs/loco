@@ -18,7 +18,7 @@ use loco_orm::raw;
 use loco_orm::sql::max;
 use loco_orm::Dialect;
 
-#[model(table = "rq_books")]
+#[model(table_name = "rq_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: String,
@@ -26,14 +26,14 @@ pub struct Book {
 }
 
 /// Keyed by `(shop_id, id)`, as Rails' `Cpk::Order`.
-#[model(table = "rq_orders", key = (shop_id, id))]
+#[model(table_name = "rq_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i64,
     pub id: i64,
     pub status: String,
 }
 
-#[model(table = "rq_agreements")]
+#[model(table_name = "rq_agreements")]
 pub struct Agreement {
     pub id: Id<Agreement>,
     pub order_id: i64,

@@ -2,7 +2,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "funny_jokes")]
+#[model(table_name = "funny_jokes")]
 pub struct Joke {
     pub id: Id<Joke>,
     pub name: Option<String>,

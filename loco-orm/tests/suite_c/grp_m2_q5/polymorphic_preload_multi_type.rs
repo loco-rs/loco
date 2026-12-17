@@ -10,22 +10,22 @@ use loco_orm::{raw, Dialect, StatementEvent};
 
 use super::common;
 
-#[model(table = "pm_posts")]
+#[model(table_name = "pm_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "pm_items")]
+#[model(table_name = "pm_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
 }
 
-#[model(table = "pm_taggings")]
+#[model(table_name = "pm_taggings")]
 pub struct Tagging {
     pub id: Id<Tagging>,
-    #[morph_to(Post, Item)]
+    #[polymorphic(Post, Item)]
     pub taggable: Option<Taggable>,
 }
 

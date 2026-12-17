@@ -15,7 +15,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, Lockable, TxOptions};
 
-#[model(table = "kc_notes")]
+#[model(table_name = "kc_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub owner: String,
@@ -135,7 +135,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
 
     // write.delete, write.delete_all
     let aid = a.id;
-    a.delete(ex).await?;
+    a.destroy(ex).await?;
     assert!(matches!(
         Note::find(aid, ex).await,
         Err(loco_orm::Error::NotFound { .. })

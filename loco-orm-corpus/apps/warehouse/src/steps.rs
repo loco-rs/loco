@@ -385,16 +385,16 @@ async fn w06(db: &Db) -> Value {
 // W07-W09: multi-level BOM
 // ------------------------------------------------------------------------------------------
 
-#[model(table = "bom_walk")]
+#[model(table_name = "bom_walk")]
 pub struct Walk {
-    #[key]
+    #[primary_key]
     pub item_id: i64,
     pub qty: i32,
 }
 
-#[model(table = "bom_reach")]
+#[model(table_name = "bom_reach")]
 pub struct Reach {
-    #[key]
+    #[primary_key]
     pub item_id: i64,
 }
 

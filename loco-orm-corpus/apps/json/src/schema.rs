@@ -21,23 +21,23 @@ impl Change for CreateJson {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id").null();
+            t.bigint("author_id").null();
             t.string("title").limit(128);
             t.text("body").null();
             t.decimal("price", 8, 2).null();
             t.boolean("published").default(false);
             t.json("meta");
             t.timestamp("created_at");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("author_id").null();
+            t.bigint("post_id");
+            t.bigint("author_id").null();
             t.text("body");
             t.integer("score").null();
-            t.foreign_key("post_id", "posts", "id");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("posts").column("post_id");
+            t.foreign_key("authors").column("author_id");
         });
         s.on(Dialect::Postgres, |s| {
             s.execute(
@@ -104,9 +104,9 @@ pub struct Comment {
 
 /// PostgreSQL only: one jsonb document per post.
 #[derive(serde::Serialize)]
-#[model(table = "post_docs")]
+#[model(table_name = "post_docs")]
 pub struct PostDoc {
-    #[key]
+    #[primary_key]
     pub post_id: Id<Post>,
     pub doc: Json<serde_json::Value>,
 }

@@ -142,7 +142,7 @@ async fn associations__has_one_associations__test_dependence() {
     let account = firm.related(EFirm::account).first(&tx).await.unwrap();
     check("L240", &account.as_ref().map(AsRails));
     check("L242", &e3::destroyed_account_ids(1));
-    firm.delete(&tx).await.unwrap();
+    firm.destroy(&tx).await.unwrap();
     check("L245", &(EAccount::query().count(&tx).await.unwrap()));
     check("L246", &e3::destroyed_account_ids(1));
 }
@@ -159,7 +159,7 @@ async fn associations__has_one_associations__test_exclusive_dependence() {
         .unwrap();
     check("L253", &account.as_ref().map(AsRails));
     check("L254", &e3::destroyed_account_ids(9));
-    firm.delete(&tx).await.unwrap();
+    firm.destroy(&tx).await.unwrap();
     check("L257", &(EAccount::query().count(&tx).await.unwrap()));
     check("L258", &e3::destroyed_account_ids(9));
 }
@@ -175,7 +175,7 @@ async fn associations__has_one_associations__test_dependence_with_nil_associate(
         .await
         .unwrap();
     let whole = Company::find(*firm.id.get(), &tx).await;
-    firm.clone().delete(&tx).await.unwrap();
+    firm.clone().destroy(&tx).await.unwrap();
     check("L264", &whole.as_ref().ok().map(e3::AsClass));
 }
 
@@ -194,7 +194,7 @@ async fn associations__has_one_associations__test_restrict_with_exception() {
         .await
         .unwrap();
     check("L271", &Some(AsRails(&account)));
-    check_err("L273", &firm.clone().delete(&tx).await);
+    check_err("L273", &firm.clone().destroy(&tx).await);
     check(
         "L274",
         &ERestrictedFirm::query()
@@ -228,7 +228,7 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
             .unwrap()
             .map(|a| a.id.get().to_owned()),
     );
-    firm.delete(&tx).await.unwrap();
+    firm.destroy(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -252,7 +252,7 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
             .unwrap()
             .map(|a| a.id.get().to_owned()),
     );
-    firm.delete(&tx).await.unwrap();
+    firm.destroy(&tx).await.unwrap();
 }
 
 #[tokio::test]
@@ -278,7 +278,7 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_d
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let club = club_with_membership(&tx).await;
-    let (_, sql) = capture(club.delete(&tx)).await;
+    let (_, sql) = capture(club.destroy(&tx)).await;
     check("L849", &(sql.statements.len() + WRAP));
 }
 
@@ -359,7 +359,7 @@ async fn associations__has_one_associations__test_natural_assignment_to_nil_afte
         .unwrap()
         .unwrap();
     let old_id = old.id;
-    old.delete(&tx).await.unwrap();
+    old.destroy(&tx).await.unwrap();
     firm.assoc(WDependentFirm::account)
         .clear(&tx)
         .await
@@ -537,7 +537,7 @@ async fn associations__has_one_associations__test_dependency_should_halt_parent_
     };
     let before = count().await;
     // `assert_not author.destroy`: the book's `before_destroy` halts, the author stays.
-    author.delete(&tx).await.unwrap_err();
+    author.destroy(&tx).await.unwrap_err();
     check("L972", &(count().await - before));
 }
 

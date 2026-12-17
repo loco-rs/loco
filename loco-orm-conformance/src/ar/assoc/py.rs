@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 
 /// `Author` (`author.rb`), as a polymorphic target.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct PyAuthor {
     pub id: Id<PyAuthor>,
     pub name: String,
@@ -13,7 +13,7 @@ pub struct PyAuthor {
 crate::ser_model!(PyAuthor);
 
 /// `Company`, as a polymorphic target (its id equals `authors(:david)`'s).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct PyCompany {
     pub id: Id<PyCompany>,
     pub name: Option<String>,
@@ -21,12 +21,12 @@ pub struct PyCompany {
 crate::ser_model!(PyCompany);
 
 /// `Comment` with `belongs_to :author, polymorphic: true` (nullable columns).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct PyComment {
     pub id: Id<PyComment>,
     pub post_id: i32,
     pub body: String,
-    #[morph_to(PyAuthor = "Author", PyCompany = "Company")]
+    #[polymorphic(PyAuthor = "Author", PyCompany = "Company")]
     pub author: Option<PyCommentAuthor>,
 }
 crate::ser_model!(PyComment);
@@ -57,7 +57,7 @@ impl loco_orm::types::AttributeType for InvalidForDatabase {
 }
 
 /// `attribute :foo, invalid_type`, over a string column.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct PyInvalid {
     pub id: Id<PyInvalid>,
     pub inferred_string: Option<loco_orm::types::Attr<InvalidForDatabase>>,

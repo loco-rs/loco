@@ -31,7 +31,7 @@ impl Change for CreateValidations {
         });
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("org_id").null();
+            t.bigint("org_id").null();
             t.string("name").limit(20);
         });
         s.create_table("teams", |t| {
@@ -40,9 +40,9 @@ impl Change for CreateValidations {
         });
         s.create_table("players", |t| {
             t.id();
-            t.big_integer("team_id");
+            t.bigint("team_id");
             t.string("name").limit(20);
-            t.foreign_key("team_id", "teams", "id");
+            t.foreign_key("teams").column("team_id");
         });
     }
 }
@@ -82,16 +82,16 @@ fn active_only(_: &Draft<User>) -> Cond<User> {
 #[model]
 pub struct User {
     pub id: Id<User>,
-    #[validate(presence, format = email_shape, unique)]
+    #[validate(presence, format = email_shape, uniqueness)]
     pub email: String,
     pub org_id: i32,
-    #[validate(presence, length(min = 3, max = 12), unique(scope = org_id), custom = not_reserved)]
+    #[validate(presence, length(minimum = 3, maximum = 12), uniqueness(scope = org_id), custom = not_reserved)]
     pub handle: String,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub nick: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub code: Option<String>,
-    #[validate(unique(conditions = active_only))]
+    #[validate(uniqueness(conditions = active_only))]
     pub slug: Option<String>,
     #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
     pub age: Option<i32>,
@@ -99,7 +99,7 @@ pub struct User {
     pub kind: String,
     #[validate(exclusion = ["root".to_string()])]
     pub role: String,
-    #[validate(length(max = 20))]
+    #[validate(length(maximum = 20))]
     pub bio: Option<String>,
     #[validate(presence, on = create)]
     pub password: Option<String>,

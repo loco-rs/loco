@@ -2,7 +2,7 @@
 // be callable."). A loco-orm default scope is a function the model names; a `Query` value in its place is a type error (D3116).
 use loco_orm::prelude::*;
 
-#[model(table = "posts", default_scope = Post::filter(Post::id.eq(Id::new(1))))]
+#[model(table_name = "posts", default_scope = Post::filter(Post::id.eq(Id::new(1))))]
 pub struct Post {
     pub id: Id<Post>,
 }

@@ -1407,7 +1407,7 @@ async fn arel__attributes__attribute__test_type_casting_type_casts_when_given_an
 }
 
 /// `Table.new(:foo)` of the type-casting rows: an integer `id` and a text `other_id`.
-#[model(table = "foo")]
+#[model(table_name = "foo")]
 pub struct Foo {
     pub id: Id<Foo>,
     pub other_id: String,
@@ -1452,7 +1452,7 @@ async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a
 }
 
 /// A float column for the rows whose range ends at `Float::INFINITY` (the statement is only compiled).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct FloatUser {
     pub id: Id<FloatUser>,
     pub score: f64,

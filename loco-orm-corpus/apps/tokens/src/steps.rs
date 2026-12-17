@@ -319,7 +319,7 @@ async fn t12(db: &Db) -> Value {
 async fn t13(db: &Db) -> Value {
     let u = make("t13@x", "abc123", db).await;
     let sid = u.signed_id(db).unwrap();
-    u.delete(db).await.unwrap();
+    u.destroy(db).await.unwrap();
     let bang = match User::find_signed_or_fail(&sid, db).await {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
@@ -405,7 +405,7 @@ async fn t18(db: &Db) -> Value {
         Ok(_) => Value::Null,
         Err(_) => json!("invalid_signature"),
     };
-    u.delete(db).await.unwrap();
+    u.destroy(db).await.unwrap();
     let gone = match User::find_by_token_for_or_fail::<EmailConfirmation, _>(&tok, db).await {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),

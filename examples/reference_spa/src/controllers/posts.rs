@@ -92,7 +92,7 @@ async fn remove(
     let Some(post) = Post::find_by_id(id, &ctx.db).await? else {
         return Ok(not_found("post not found"));
     };
-    post.delete(&ctx.db).await?;
+    post.destroy(&ctx.db).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

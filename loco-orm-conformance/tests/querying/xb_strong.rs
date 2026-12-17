@@ -39,9 +39,9 @@ async fn calculations__test_having_with_strong_parameters() {
     check("L1515", &limits.get(2).copied().flatten());
 }
 
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
 }

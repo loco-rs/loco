@@ -7,8 +7,8 @@
 use loco_orm::prelude::*;
 
 // Table `dashboards` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "dashboards")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "dashboards")]
 // pub struct Dashboard {
 //     pub dashboard_id: Option<String>,
 //     pub name: Option<String>,
@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 // crate::ser_model!(Dashboard);
 
 /// Table `defaults` (postgres+sqlite).
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct Default {
     pub id: Id<Default>,
     pub virtual_stored_number: Option<i32>, // generated column (STORED); read-only in the database
@@ -58,7 +58,7 @@ pub struct Default {
 crate::ser_model!(Default);
 
 /// Table `departments` (postgres+sqlite).
-#[model(table = "departments")]
+#[model(table_name = "departments")]
 pub struct Department {
     pub id: Id<Department>,
     pub hotel_id: Option<i32>,
@@ -66,7 +66,7 @@ pub struct Department {
 crate::ser_model!(Department);
 
 /// Table `destroy_async_parent_soft_deletes` (postgres+sqlite).
-#[model(table = "destroy_async_parent_soft_deletes")]
+#[model(table_name = "destroy_async_parent_soft_deletes")]
 pub struct DestroyAsyncParentSoftDelete {
     pub id: Id<DestroyAsyncParentSoftDelete>,
     #[column(default)]
@@ -76,9 +76,9 @@ pub struct DestroyAsyncParentSoftDelete {
 crate::ser_model!(DestroyAsyncParentSoftDelete);
 
 /// Table `destroy_async_parents` (postgres+sqlite).
-#[model(table = "destroy_async_parents")]
+#[model(table_name = "destroy_async_parents")]
 pub struct DestroyAsyncParent {
-    #[key]
+    #[primary_key]
     pub parent_id: i64,
     pub name: Option<String>,
     #[column(default)]
@@ -87,7 +87,7 @@ pub struct DestroyAsyncParent {
 crate::ser_model!(DestroyAsyncParent);
 
 /// Table `developers` (postgres+sqlite).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: Option<String>,
@@ -104,8 +104,8 @@ pub struct Developer {
 crate::ser_model!(Developer);
 
 // Table `developers_projects` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "developers_projects")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "developers_projects")]
 // pub struct DevelopersProject {
 //     pub developer_id: i32,
 //     pub project_id: i32,
@@ -116,7 +116,7 @@ crate::ser_model!(Developer);
 // crate::ser_model!(DevelopersProject);
 
 /// Table `discounts` (postgres+sqlite).
-#[model(table = "discounts")]
+#[model(table_name = "discounts")]
 pub struct Discount {
     pub id: Id<Discount>,
     pub amount: Option<i32>,
@@ -124,7 +124,7 @@ pub struct Discount {
 crate::ser_model!(Discount);
 
 /// Table `dl_keyed_belongs_to_soft_deletes` (postgres+sqlite).
-#[model(table = "dl_keyed_belongs_to_soft_deletes")]
+#[model(table_name = "dl_keyed_belongs_to_soft_deletes")]
 pub struct DlKeyedBelongsToSoftDelete {
     pub id: Id<DlKeyedBelongsToSoftDelete>,
     pub destroy_async_parent_soft_delete_id: Option<i64>,
@@ -133,35 +133,35 @@ pub struct DlKeyedBelongsToSoftDelete {
 crate::ser_model!(DlKeyedBelongsToSoftDelete);
 
 /// Table `dl_keyed_belongs_tos` (postgres+sqlite).
-#[model(table = "dl_keyed_belongs_tos")]
+#[model(table_name = "dl_keyed_belongs_tos")]
 pub struct DlKeyedBelongsTo {
-    #[key]
+    #[primary_key]
     pub belongs_key: i64,
     pub destroy_async_parent_id: Option<i64>,
 }
 crate::ser_model!(DlKeyedBelongsTo);
 
 /// Table `dl_keyed_has_manies` (postgres+sqlite).
-#[model(table = "dl_keyed_has_manies")]
+#[model(table_name = "dl_keyed_has_manies")]
 pub struct DlKeyedHasMany {
-    #[key]
+    #[primary_key]
     pub many_key: i64,
     pub destroy_async_parent_id: Option<i64>,
 }
 crate::ser_model!(DlKeyedHasMany);
 
 /// Table `dl_keyed_has_many_throughs` (postgres+sqlite).
-#[model(table = "dl_keyed_has_many_throughs")]
+#[model(table_name = "dl_keyed_has_many_throughs")]
 pub struct DlKeyedHasManyThrough {
-    #[key]
+    #[primary_key]
     pub through_key: i64,
 }
 crate::ser_model!(DlKeyedHasManyThrough);
 
 /// Table `dl_keyed_has_ones` (postgres+sqlite).
-#[model(table = "dl_keyed_has_ones")]
+#[model(table_name = "dl_keyed_has_ones")]
 pub struct DlKeyedHasOne {
-    #[key]
+    #[primary_key]
     pub has_one_key: i64,
     pub destroy_async_parent_id: Option<i64>,
     pub destroy_async_parent_soft_delete_id: Option<i64>,
@@ -169,9 +169,9 @@ pub struct DlKeyedHasOne {
 crate::ser_model!(DlKeyedHasOne);
 
 /// Table `dl_keyed_joins` (postgres+sqlite).
-#[model(table = "dl_keyed_joins")]
+#[model(table_name = "dl_keyed_joins")]
 pub struct DlKeyedJoin {
-    #[key]
+    #[primary_key]
     pub joins_key: i64,
     pub destroy_async_parent_id: Option<i64>,
     pub dl_keyed_has_many_through_id: Option<i64>,
@@ -179,7 +179,7 @@ pub struct DlKeyedJoin {
 crate::ser_model!(DlKeyedJoin);
 
 /// Table `dog_lovers` (postgres+sqlite).
-#[model(table = "dog_lovers")]
+#[model(table_name = "dog_lovers")]
 pub struct DogLover {
     pub id: Id<DogLover>,
     #[column(default)]
@@ -192,7 +192,7 @@ pub struct DogLover {
 crate::ser_model!(DogLover);
 
 /// Table `dogs` (postgres+sqlite).
-#[model(table = "dogs")]
+#[model(table_name = "dogs")]
 pub struct Dog {
     pub id: Id<Dog>,
     pub trainer_id: Option<i32>,
@@ -203,7 +203,7 @@ pub struct Dog {
 crate::ser_model!(Dog);
 
 /// Table `doubloons` (postgres+sqlite).
-#[model(table = "doubloons")]
+#[model(table_name = "doubloons")]
 pub struct Doubloon {
     pub id: Id<Doubloon>,
     pub pirate_id: Option<i32>,
@@ -212,7 +212,7 @@ pub struct Doubloon {
 crate::ser_model!(Doubloon);
 
 /// Table `drink_designers` (postgres+sqlite).
-#[model(table = "drink_designers")]
+#[model(table_name = "drink_designers")]
 pub struct DrinkDesigner {
     pub id: Id<DrinkDesigner>,
     pub name: Option<String>,

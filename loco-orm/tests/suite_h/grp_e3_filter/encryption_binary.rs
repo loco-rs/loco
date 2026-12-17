@@ -24,25 +24,25 @@ impl Scheme for Rand {
     }
 }
 
-#[model(table = "bin_books")]
+#[model(table_name = "bin_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub logo: Option<EncryptedBytes<Rand>>,
 }
 
-#[model(table = "bin_books")]
+#[model(table_name = "bin_books")]
 pub struct RawBook {
     pub id: Id<RawBook>,
     pub logo: Option<Vec<u8>>,
 }
 
-#[model(table = "bin_lights")]
+#[model(table_name = "bin_lights")]
 pub struct Light {
     pub id: Id<Light>,
     pub logo: Option<EncryptedJson<Vec<String>, Rand>>,
 }
 
-#[model(table = "bin_lights")]
+#[model(table_name = "bin_lights")]
 pub struct RawLight {
     pub id: Id<RawLight>,
     pub logo: Option<Vec<u8>>,
@@ -80,7 +80,7 @@ async fn binary_round_trip(db: &Db) {
         let id = *rec.id.get();
         let stored = RawBook::find(Id::new(id), db).await.unwrap().logo.unwrap();
         assert_ne!(stored, part);
-        assert!(keys().is_encrypted(std::str::from_utf8(&stored).unwrap()));
+        assert!(keys().encrypted(std::str::from_utf8(&stored).unwrap()));
         assert_eq!(
             Book::find(Id::new(id), db).await.unwrap().logo.unwrap().0,
             part
@@ -98,7 +98,7 @@ async fn serialized_round_trip(db: &Db) {
         .unwrap();
     let id = *rec.id.get();
     let stored = RawLight::find(Id::new(id), db).await.unwrap().logo.unwrap();
-    assert!(keys().is_encrypted(std::str::from_utf8(&stored).unwrap()));
+    assert!(keys().encrypted(std::str::from_utf8(&stored).unwrap()));
     assert_eq!(
         Light::find(Id::new(id), db).await.unwrap().logo.unwrap().0,
         json

@@ -11,7 +11,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1603_articles")]
+#[model(table_name = "d1603_articles")]
 pub struct Article {
     pub id: Id<Article>,
     pub title: String,

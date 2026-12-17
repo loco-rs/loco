@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "sa_edges", key = none)]
+#[model(table_name = "sa_edges", primary_key = none)]
 pub struct Edge {
     pub source_id: i64,
     pub sink_id: i64,

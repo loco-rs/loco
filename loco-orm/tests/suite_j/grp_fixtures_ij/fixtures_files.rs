@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxf_things")]
+#[model(table_name = "fxf_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
@@ -17,7 +17,7 @@ pub struct Thing {
 }
 
 /// PostgreSQL only: a real array column read from a YAML sequence.
-#[model(table = "fxf_arrays")]
+#[model(table_name = "fxf_arrays")]
 pub struct Arr {
     pub id: Id<Arr>,
     pub tags: Vec<String>,

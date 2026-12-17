@@ -8,9 +8,9 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::{Attr, AttributeInput, UuidAttr};
 
-#[model(table = "be_pg_uuids")]
+#[model(table_name = "be_pg_uuids")]
 pub struct Item {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: Option<String>,

@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct XnFoo {
     pub id: Id<XnFoo>,
     pub happened_at: Option<NaiveDateTime>,
@@ -30,7 +30,7 @@ fn above_zero(v: &Decimal) -> std::result::Result<(), String> {
 }
 
 /// `unscaled_bank_balance` (precision 10), `equal_to: 10_000_000.12`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct XnPrecision10 {
     pub id: Id<XnPrecision10>,
     #[transient(decimal(precision = 10))]
@@ -39,7 +39,7 @@ pub struct XnPrecision10 {
 }
 
 /// `decimal_number_big_precision` (precision 20), `equal_to: 10_000_000.3`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct XnPrecision20 {
     pub id: Id<XnPrecision20>,
     #[transient(decimal(precision = 20))]
@@ -48,7 +48,7 @@ pub struct XnPrecision20 {
 }
 
 /// `bank_balance` (precision 10, scale 2), `greater_than: 10`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct XnScale2 {
     pub id: Id<XnScale2>,
     #[transient(decimal(precision = 10, scale = 2))]
@@ -57,7 +57,7 @@ pub struct XnScale2 {
 }
 
 /// `decimal_number` (no precision), `equal_to: 1_000_000_000.123454`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct XnNoPrecision {
     pub id: Id<XnNoPrecision>,
     #[transient(decimal)]
@@ -66,7 +66,7 @@ pub struct XnNoPrecision {
 }
 
 /// `bank_balance`, `greater_than: 0, allow_nil: true`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct XnAllowNil {
     pub id: Id<XnAllowNil>,
     #[column(decimal(10, 2))]
@@ -84,7 +84,7 @@ fn at_least_97_18(v: &Decimal) -> std::result::Result<(), String> {
 
 /// `attribute :wibble, :decimal, scale: 2, precision: 9`, `greater_than_or_equal_to: 97.18`
 /// (`validations_test.rb`, `test_numericality_validation_checks_against_raw_value`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct XnWibble {
     pub id: Id<XnWibble>,
     #[transient(decimal(precision = 9, scale = 2))]
@@ -93,7 +93,7 @@ pub struct XnWibble {
 }
 
 /// `foos(happened_at)` as a `timestamptz` (PostgreSQL `datetime_type = :timestamptz`).
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct XnFooTz {
     pub id: Id<XnFooTz>,
     pub happened_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -102,14 +102,14 @@ crate::ser_model!(XnFooTz);
 
 /// `has_many :books, dependent: :destroy_async, ensuring_owner_was: :destroyed?`
 /// (`has_many_associations_test.rb`, `test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async`).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: XnBook, foreign_key = author_id, dependent = destroy_async, ensuring_owner_was = loco_orm::destroyed)]
 pub struct XnShelf {
     pub id: Id<XnShelf>,
     pub name: Option<String>,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct XnBook {
     pub id: Id<XnBook, i32>,
     pub author_id: Option<Id<XnShelf>>,

@@ -17,7 +17,7 @@ use loco_orm::pg::*;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d960_things")]
+#[model(table_name = "d960_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
@@ -252,7 +252,7 @@ async fn infinity_round_trip() -> Result<()> {
     Ok(())
 }
 
-#[model(table = "d960_shapes")]
+#[model(table_name = "d960_shapes")]
 pub struct Shape {
     pub id: Id<Shape>,
     pub name: String,
@@ -654,7 +654,7 @@ fn operator_sql_snapshots() {
     );
 }
 
-#[model(table = "d960_stores")]
+#[model(table_name = "d960_stores")]
 pub struct Store {
     pub id: Id<Store>,
     pub name: String,

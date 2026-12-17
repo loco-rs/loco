@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_firms")]
+#[model(table_name = "ag_firms")]
 #[has_many(clients: Client, dependent = restrict_with_error)]
 #[has_one(account: Account, dependent = restrict_with_error)]
 pub struct Firm {
@@ -17,14 +17,14 @@ pub struct Firm {
     pub name: String,
 }
 
-#[model(table = "ag_clients")]
+#[model(table_name = "ag_clients")]
 #[belongs_to(firm: Firm)]
 pub struct Client {
     pub id: Id<Client>,
     pub firm_id: Id<Firm>,
 }
 
-#[model(table = "ag_accounts")]
+#[model(table_name = "ag_accounts")]
 #[belongs_to(firm: Firm)]
 pub struct Account {
     pub id: Id<Account>,
@@ -32,19 +32,19 @@ pub struct Account {
 }
 
 /// `has_many :tags, through: :links, dependent: :restrict_with_error`.
-#[model(table = "ag_docs")]
+#[model(table_name = "ag_docs")]
 #[has_many(links: Link)]
 #[has_many(tags: Tag, through = links, source = tag, dependent = restrict_with_error)]
 pub struct Doc {
     pub id: Id<Doc>,
 }
 
-#[model(table = "ag_tags")]
+#[model(table_name = "ag_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
 }
 
-#[model(table = "ag_links")]
+#[model(table_name = "ag_links")]
 #[belongs_to(doc: Doc)]
 #[belongs_to(tag: Tag)]
 pub struct Link {
@@ -88,11 +88,11 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         .name("Empty")
         .create(db)
         .await?
-        .delete(db)
+        .destroy(db)
         .await?;
 
     Client::new().firm_id(firm.id).create(db).await?;
-    let err = firm.clone().delete(db).await.unwrap_err();
+    let err = firm.clone().destroy(db).await.unwrap_err();
     let errors = err.validation().expect("a validation error");
     assert_eq!(
         errors.full_messages(),
@@ -106,7 +106,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         .delete_all(db)
         .await?;
     Account::new().firm_id(firm.id).create(db).await?;
-    let err = firm.clone().delete(db).await.unwrap_err();
+    let err = firm.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
@@ -116,7 +116,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     Account::filter(Account::firm_id.eq(firm.id))
         .delete_all(db)
         .await?;
-    firm.delete(db).await?;
+    firm.destroy(db).await?;
     assert_eq!(Firm::query().count(db).await?, 0);
 
     // through: the check runs on what the join reaches; a join row to a tag blocks, and none
@@ -124,7 +124,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     let doc = Doc::new().create(db).await?;
     let tag = Tag::new().create(db).await?;
     Link::new().doc_id(doc.id).tag_id(tag.id).create(db).await?;
-    let err = doc.clone().delete(db).await.unwrap_err();
+    let err = doc.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
@@ -133,7 +133,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(Doc::query().count(db).await?, 1);
     Link::filter(Link::doc_id.eq(doc.id)).delete_all(db).await?;
-    doc.delete(db).await?;
+    doc.destroy(db).await?;
     assert_eq!(Doc::query().count(db).await?, 0);
     Ok(())
 }

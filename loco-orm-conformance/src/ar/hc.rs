@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 /// `Pirate`: `has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots,
 /// allow_destroy: true, reject_if: proc(&:empty?)`; `parrots_limited` is the `limit: 2` the
 /// limit tests re-declare.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", nested(allow_destroy, reject_empty))]
 #[has_and_belongs_to_many(parrots_limited: Parrot, join_table = "parrots_pirates", nested(limit = 2, allow_destroy, reject_empty))]
 pub struct Pirate {
@@ -23,7 +23,7 @@ pub struct Pirate {
 }
 crate::ser_model!(Pirate);
 
-#[model(table = "parrots", params)]
+#[model(table_name = "parrots", params)]
 #[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
 pub struct Parrot {
     pub id: Id<Parrot>,
@@ -38,7 +38,7 @@ crate::ser_model!(Parrot);
 // ---- set_ids in the update's transaction (D223) ----------------------------------------------------
 
 /// `Author`: `validates_presence_of :name`, `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(edges: Edge, foreign_key = source_id)]
 pub struct Author {
@@ -51,7 +51,7 @@ crate::ser_model!(Author);
 use crate::ar::assoc::f1::Edge;
 
 /// `Post`: `belongs_to :author`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
@@ -66,10 +66,10 @@ crate::ser_model!(Post);
 /// foreign_key: :sponsorable_id` (`sponsor.rb`): the same two columns as `sponsorable`, named
 /// by the options. A Rust model field is one pair of columns, so the second reference over
 /// them is a second model over the table.
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct SponsorThing {
     pub id: Id<SponsorThing>,
-    #[morph_to(
+    #[polymorphic(
         crate::ar::assoc::t1::Member,
         crate::ar::assoc::t1::Author,
         foreign_type = sponsorable_type,
@@ -99,17 +99,17 @@ pub mod img {
 
     /// `Image`: `belongs_to :imageable, polymorphic: true, foreign_key: :imageable_identifier,
     /// foreign_type: :imageable_class`.
-    #[model(table = "images")]
+    #[model(table_name = "images")]
     pub struct Image {
         pub id: Id<Image>,
-        #[morph_to(Post, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+        #[polymorphic(Post, foreign_type = imageable_class, foreign_key = imageable_identifier)]
         pub imageable: Option<Imageable>,
     }
     crate::ser_model!(Image);
 
     /// `Post`: `has_many :taggings, as: :taggable`, `has_many :images, as: :imageable,
     /// foreign_key: :imageable_identifier, foreign_type: :imageable_class`, `has_many :readers`.
-    #[model(table = "posts")]
+    #[model(table_name = "posts")]
     #[has_many(taggings: Tagging, as = taggable)]
     #[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
     #[has_many(readers: Reader, foreign_key = post_id)]
@@ -142,15 +142,15 @@ pub mod img {
 pub use img::{Image, Post as ImagePost};
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct Tagging {
     pub id: Id<Tagging>,
-    #[morph_to(ImagePost)]
+    #[polymorphic(ImagePost)]
     pub taggable: Taggable,
 }
 crate::ser_model!(Tagging);
 
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 pub struct Reader {
     pub id: Id<Reader>,
     pub post_id: Id<ImagePost>,
@@ -161,7 +161,7 @@ crate::ser_model!(Reader);
 
 /// `has_many :books, foreign_key: "author_id", counter_cache: { active: false }`: the column
 /// is named (`books_count`) and not in use.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: InactiveBook, foreign_key = author_id, counter_cache(active = false))]
 pub struct CounterInactiveAuthor {
     pub id: Id<CounterInactiveAuthor>,
@@ -171,7 +171,7 @@ pub struct CounterInactiveAuthor {
 }
 crate::ser_model!(CounterInactiveAuthor);
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct InactiveBook {
     pub id: Id<InactiveBook>,
     pub author_id: Option<Id<CounterInactiveAuthor>>,
@@ -193,7 +193,7 @@ fn defaulty(query: Query<CountBulb>) -> Query<CountBulb> {
 }
 
 /// `Car`: `has_many :bulbs`, `has_many :awesome_bulbs, -> { awesome }`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(bulbs: CountBulb, foreign_key = car_id)]
 #[has_many(awesome_bulbs: CountBulb, foreign_key = car_id, scope = |q| q.filter(CountBulb::frickinawesome.eq(true)))]
 pub struct CountCar {
@@ -215,7 +215,7 @@ crate::ser_model!(CountCar);
 /// `Bulb`: `default_scope { where(name: "defaulty") }` and `after_create :record_count_after_create`,
 /// which counts the car's bulbs (`Bulb.unscoped { car&.bulbs&.count }`) as the database holds them
 /// inside the create.
-#[model(table = "bulbs", callbacks, default_scope = defaulty)]
+#[model(table_name = "bulbs", callbacks, default_scope = defaulty)]
 #[belongs_to(car: CountCar)]
 pub struct CountBulb {
     #[column(name = "ID")]
@@ -252,7 +252,7 @@ pub static ROLLBACK_ON_CREATE_CALLED: std::sync::atomic::AtomicI8 =
     std::sync::atomic::AtomicI8::new(-1);
 
 /// `Firm`: `has_many :clients`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients: RollbackClient, foreign_key = client_of, scope = |q| q.filter(RollbackClient::type_.eq("Client")))]
 pub struct RollbackFirm {
     pub id: Id<RollbackFirm>,
@@ -264,7 +264,7 @@ crate::ser_model!(RollbackFirm);
 
 /// `Client`: `after_save { raise ActiveRecord::Rollback if rollback_on_save }` and
 /// `after_rollback(on: :create) { |client| client.rollback_on_create_called = true }`.
-#[model(table = "companies", callbacks)]
+#[model(table_name = "companies", callbacks)]
 pub struct RollbackClient {
     pub id: Id<RollbackClient>,
     #[column(name = "type")]
@@ -300,7 +300,7 @@ impl Callbacks for RollbackClient {
 /// `has_many :references, -> { distinct }, through: :citations, source: :reference_of`. The ten
 /// `enum` attributes are stored as the integers and strings the table holds; a record is
 /// serialised through the harness's enum table, which names each by its Rails name.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(citations: BookCitation, foreign_key = book1_id)]
 #[has_many(references: EnumBook, through = citations, source = reference_of, scope = |q| q.distinct())]
 pub struct EnumBook {
@@ -347,7 +347,7 @@ pub struct EnumBook {
 crate::ser_model!(EnumBook);
 
 /// `Citation`: `belongs_to :reference_of, class_name: "Book", foreign_key: :book2_id`.
-#[model(table = "citations")]
+#[model(table_name = "citations")]
 #[belongs_to(reference_of: EnumBook, foreign_key = book2_id)]
 pub struct BookCitation {
     pub id: Id<BookCitation>,
@@ -359,7 +359,7 @@ crate::ser_model!(BookCitation);
 
 /// `Crisis` (`eager_singularization_test.rb`): `has_and_belongs_to_many :messes`. The tables
 /// are made by the test, as Rails' `setup` makes them.
-#[model(table = "crises")]
+#[model(table_name = "crises")]
 #[has_and_belongs_to_many(messes: Mess, join_table = "crises_messes")]
 pub struct Crisis {
     pub id: Id<Crisis>,
@@ -368,7 +368,7 @@ pub struct Crisis {
 crate::ser_model!(Crisis);
 
 /// `Mess`: `has_and_belongs_to_many :crises`.
-#[model(table = "messes")]
+#[model(table_name = "messes")]
 #[has_and_belongs_to_many(crises: Crisis, join_table = "crises_messes")]
 pub struct Mess {
     pub id: Id<Mess>,
@@ -378,7 +378,7 @@ crate::ser_model!(Mess);
 
 /// `Post` over every column of `posts`: a record is named by its stored class
 /// (`SpecialPost`), as Rails builds the instance.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct EagerPost {
     pub id: Id<EagerPost>,
     pub author_id: Option<i64>,
@@ -411,7 +411,7 @@ impl crate::ser::Ser for EagerPost {
 
 /// `Author`: `has_many :posts`, `has_many :other_posts, class_name: "Post"` and
 /// `has_many :special_posts` (`SpecialPost < Post`: the rows stored as that class).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: EagerPost, foreign_key = author_id)]
 #[has_many(other_posts: EagerPost, foreign_key = author_id)]
 #[has_many(special_posts: EagerPost, foreign_key = author_id, scope = |q| q.filter(EagerPost::type_.eq("SpecialPost")))]
@@ -428,7 +428,7 @@ crate::ser_model!(EagerAuthor);
 
 /// `Category`: `has_and_belongs_to_many :posts`, `:special_posts` and `:other_posts`, each
 /// `class_name: "Post"` over `categories_posts`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
 #[has_and_belongs_to_many(special_posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
 #[has_and_belongs_to_many(other_posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]

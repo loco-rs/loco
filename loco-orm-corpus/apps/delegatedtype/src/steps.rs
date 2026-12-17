@@ -95,7 +95,7 @@ async fn t07(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    e.delete(db).await.unwrap();
+    e.destroy(db).await.unwrap();
     let _ = Post::query().count(db).await;
     json!({"entries": Entry::query().count(db).await.unwrap(), "messages": Message::query().count(db).await.unwrap()})
 }
@@ -107,7 +107,7 @@ async fn t08(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    r.delete(db).await.unwrap();
+    r.destroy(db).await.unwrap();
     json!({"receipts": Receipt::query().count(db).await.unwrap(), "messages": Message::query().count(db).await.unwrap(),
            "comments": Comment::query().count(db).await.unwrap()})
 }

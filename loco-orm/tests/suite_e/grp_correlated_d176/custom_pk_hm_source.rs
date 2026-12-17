@@ -9,13 +9,13 @@ use loco_orm::{raw, Dialect};
 
 use super::common;
 
-#[model(table = "cp_authors")]
+#[model(table_name = "cp_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "cp_categorizations")]
+#[model(table_name = "cp_categorizations")]
 #[has_many(authors_using_custom_pk: Author, foreign_key = id, primary_key = category_id)]
 pub struct Categorization {
     pub id: Id<Categorization>,
@@ -23,7 +23,7 @@ pub struct Categorization {
     pub category_id: i64,
 }
 
-#[model(table = "cp_posts")]
+#[model(table_name = "cp_posts")]
 #[has_many(standard_categorizations: Categorization, foreign_key = post_id)]
 #[has_many(authors_using_custom_pk: Author, through = standard_categorizations, source = authors_using_custom_pk)]
 pub struct Post {

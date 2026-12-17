@@ -159,7 +159,7 @@ impl<'a> Generator<'a> {
             let ty = &field.ty;
             let column = &field.column;
             if let FieldKind::Morph(morph) = &field.kind {
-                // An optional `#[morph_to]`: the key enum, a model key, `Some(..)` or `None`.
+                // An optional `#[polymorphic]`: the key enum, a model key, `Some(..)` or `None`.
                 let key_enum = &morph.key_enum;
                 let first = &morph.targets[0].ty;
                 let null_logical = morph.logical(&p, first);
@@ -692,7 +692,7 @@ impl<'a> Generator<'a> {
         let mut setters = Vec::new();
         let mut values = Vec::new();
         // The `id` the params carries is the whole key, so a composite key's own `id` column
-        // (`key = (author_id, id)`) is that field, not a second one.
+        // (`primary_key = (author_id, id)`) is that field, not a second one.
         let key_id =
             |f: &FieldInfo| f.ident == "id" && self.composite.iter().any(|k| k.ident == f.ident);
         // `#[transient]` attributes ride along in the params (Rails `attr_accessor` assigned from the

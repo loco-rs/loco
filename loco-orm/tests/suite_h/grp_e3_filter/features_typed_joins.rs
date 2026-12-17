@@ -13,14 +13,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::*;
 
-#[model(table = "ftj_users")]
+#[model(table_name = "ftj_users")]
 #[has_many(posts: Post)]
 pub struct User {
     pub id: Id<User>,
     pub email: String,
 }
 
-#[model(table = "ftj_posts")]
+#[model(table_name = "ftj_posts")]
 #[belongs_to(user: User)]
 pub struct Post {
     pub id: Id<Post>,

@@ -16,6 +16,92 @@ use crate::error::Error;
 use crate::error::Result;
 use crate::types::Timestamp;
 
+/// The `Executor` methods every wrapper around one executor answers exactly as `self.inner` does.
+macro_rules! forward_core {
+    () => {
+        fn dialect(&self) -> Dialect {
+            self.inner.dialect()
+        }
+        fn now(&self) -> Timestamp {
+            self.inner.now()
+        }
+        fn __defer(&self, deferred: Deferred) -> Result<()> {
+            self.inner.__defer(deferred)
+        }
+        fn __deleting(&self) -> Option<&DeletingRows> {
+            self.inner.__deleting()
+        }
+        fn __destroyed(&self) -> Option<&DeletingRows> {
+            self.inner.__destroyed()
+        }
+        fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+            self.inner.__later(key, columns, statement)
+        }
+        fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+            self.inner.__take_later(key)
+        }
+        fn __in_transaction(&self) -> bool {
+            self.inner.__in_transaction()
+        }
+        fn transaction_uuid(&self) -> Option<String> {
+            self.inner.transaction_uuid()
+        }
+        fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
+            self.inner.transaction_isolation()
+        }
+        fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
+            self.inner.__tx_ref()
+        }
+        fn __in_block(&self) -> bool {
+            self.inner.__in_block()
+        }
+        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+            self.inner.__savepoint()
+        }
+        fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+            self.inner.__report(uses)
+        }
+        fn __instantiated(&self, model: &'static str, count: usize) {
+            self.inner.__instantiated(model, count);
+        }
+    };
+}
+
+/// [`forward_core!`] plus the pool and guard answers of a wrapper that holds no guard of its own.
+macro_rules! forward {
+    () => {
+        forward_core!();
+        fn __pool(&self) -> Option<&Db> {
+            self.inner.__pool()
+        }
+        fn __bulk_pool(&self) -> Option<&Db> {
+            self.inner.__bulk_pool()
+        }
+        fn __no_touch(&self, table: &str) -> bool {
+            self.inner.__no_touch(table)
+        }
+        fn __suppressed(&self, table: &str) -> bool {
+            self.inner.__suppressed(table)
+        }
+    };
+}
+
+/// [`forward!`] plus the verified-target and write-prevention answers of a plain pass-through.
+macro_rules! forward_all {
+    () => {
+        forward!();
+        fn __target_verified(&self, key: &str) -> bool {
+            self.inner.__target_verified(key)
+        }
+        fn __verified(&self, key: String) {
+            self.inner.__verified(key);
+        }
+        fn __preventing_writes(&self) -> bool {
+            self.inner.__preventing_writes()
+        }
+    };
+}
+
 macro_rules! guard {
     ($(#[$meta:meta])* $name:ident, $field:ident) => {
         $(#[$meta])*
@@ -44,56 +130,12 @@ macro_rules! guard {
         impl<E: Executor> sealed::Sealed for $name<'_, E> {}
 
         impl<E: Executor> Executor for $name<'_, E> {
-            fn dialect(&self) -> Dialect {
-                self.inner.dialect()
-            }
-            fn now(&self) -> Timestamp {
-                self.inner.now()
-            }
+            forward_core!();
             fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
                 self.inner.__fetch(statement)
             }
             fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
                 self.inner.__execute(statement)
-            }
-            fn __defer(&self, deferred: Deferred) -> Result<()> {
-                self.inner.__defer(deferred)
-            }
-            fn __deleting(&self) -> Option<&DeletingRows> {
-                self.inner.__deleting()
-            }
-            fn __destroyed(&self) -> Option<&DeletingRows> {
-                self.inner.__destroyed()
-            }
-            fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-                self.inner.__later(key, columns, statement)
-            }
-            fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-                self.inner.__take_later(key)
-            }
-            fn __in_transaction(&self) -> bool {
-                self.inner.__in_transaction()
-            }
-            fn transaction_uuid(&self) -> Option<String> {
-                self.inner.transaction_uuid()
-            }
-            fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
-                self.inner.transaction_isolation()
-            }
-            fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
-                self.inner.__tx_ref()
-            }
-            fn __in_block(&self) -> bool {
-                self.inner.__in_block()
-            }
-            fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-                self.inner.__savepoint()
-            }
-            fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-                self.inner.__report(uses)
-            }
-            fn __instantiated(&self, model: &'static str, count: usize) {
-                self.inner.__instantiated(model, count);
             }
             fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
                 self.inner.__hooks()
@@ -155,12 +197,6 @@ impl<'a, E: Executor> AsyncLoad<'a, E> {
 impl<E: Executor> sealed::Sealed for AsyncLoad<'_, E> {}
 
 impl<E: Executor> Executor for AsyncLoad<'_, E> {
-    fn dialect(&self) -> Dialect {
-        self.inner.dialect()
-    }
-    fn now(&self) -> Timestamp {
-        self.inner.now()
-    }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         statement.asynchronous = true;
         self.inner.__fetch(statement)
@@ -169,73 +205,13 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
         statement.asynchronous = true;
         self.inner.__execute(statement)
     }
-    fn __defer(&self, deferred: Deferred) -> Result<()> {
-        self.inner.__defer(deferred)
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        self.inner.__deleting()
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        self.inner.__destroyed()
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.inner.__later(key, columns, statement)
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.inner.__take_later(key)
-    }
-    fn __in_transaction(&self) -> bool {
-        self.inner.__in_transaction()
-    }
-    fn transaction_uuid(&self) -> Option<String> {
-        self.inner.transaction_uuid()
-    }
-    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
-        self.inner.transaction_isolation()
-    }
-
-    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
-        self.inner.__tx_ref()
-    }
-    fn __in_block(&self) -> bool {
-        self.inner.__in_block()
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        self.inner.__savepoint()
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.inner.__report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.inner.__instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.inner.__target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.inner.__verified(key);
-    }
-    fn __pool(&self) -> Option<&Db> {
-        self.inner.__pool()
-    }
-    fn __bulk_pool(&self) -> Option<&Db> {
-        self.inner.__bulk_pool()
-    }
-    fn __no_touch(&self, table: &str) -> bool {
-        self.inner.__no_touch(table)
-    }
-    fn __suppressed(&self, table: &str) -> bool {
-        self.inner.__suppressed(table)
-    }
-    fn __preventing_writes(&self) -> bool {
-        self.inner.__preventing_writes()
-    }
+    forward_all!();
 }
 
 impl<E: Primary> Primary for AsyncLoad<'_, E> {}
 impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
 
-/// The executor a `before_write_in` / `before_delete_in` hook receives (D395): the write path
+/// The executor a `before_save_in` / `before_destroy_in` hook receives (D395): the write path
 /// is generic over every [`Executor`], so the hook is handed this value wrapped around the
 /// one the write runs on. It answers every call as the inner executor does and counts as
 /// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.
@@ -252,79 +228,13 @@ impl<'a, E: Executor> AsPrimary<'a, E> {
 impl<E: Executor> sealed::Sealed for AsPrimary<'_, E> {}
 
 impl<E: Executor> Executor for AsPrimary<'_, E> {
-    fn dialect(&self) -> Dialect {
-        self.inner.dialect()
-    }
-    fn now(&self) -> Timestamp {
-        self.inner.now()
-    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         self.inner.__fetch(statement)
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         self.inner.__execute(statement)
     }
-    fn __defer(&self, deferred: Deferred) -> Result<()> {
-        self.inner.__defer(deferred)
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        self.inner.__deleting()
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        self.inner.__destroyed()
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.inner.__later(key, columns, statement)
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.inner.__take_later(key)
-    }
-    fn __in_transaction(&self) -> bool {
-        self.inner.__in_transaction()
-    }
-    fn transaction_uuid(&self) -> Option<String> {
-        self.inner.transaction_uuid()
-    }
-    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
-        self.inner.transaction_isolation()
-    }
-
-    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
-        self.inner.__tx_ref()
-    }
-    fn __in_block(&self) -> bool {
-        self.inner.__in_block()
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        self.inner.__savepoint()
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.inner.__report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.inner.__instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.inner.__target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.inner.__verified(key);
-    }
-    fn __pool(&self) -> Option<&Db> {
-        self.inner.__pool()
-    }
-    fn __bulk_pool(&self) -> Option<&Db> {
-        self.inner.__bulk_pool()
-    }
-    fn __no_touch(&self, table: &str) -> bool {
-        self.inner.__no_touch(table)
-    }
-    fn __suppressed(&self, table: &str) -> bool {
-        self.inner.__suppressed(table)
-    }
-    fn __preventing_writes(&self) -> bool {
-        self.inner.__preventing_writes()
-    }
+    forward_all!();
 }
 
 impl<E: Executor> Primary for AsPrimary<'_, E> {}
@@ -410,12 +320,6 @@ impl<'a, E: Executor> PreventWrites<'a, E> {
 impl<E: Executor> sealed::Sealed for PreventWrites<'_, E> {}
 
 impl<E: Executor> Executor for PreventWrites<'_, E> {
-    fn dialect(&self) -> Dialect {
-        self.inner.dialect()
-    }
-    fn now(&self) -> Timestamp {
-        self.inner.now()
-    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         let refused =
             self.active && (statement.locked || !is_read_statement(statement.sql.as_str()));
@@ -436,62 +340,12 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
             self.inner.__execute(statement).await
         }
     }
-    fn __defer(&self, deferred: Deferred) -> Result<()> {
-        self.inner.__defer(deferred)
-    }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        self.inner.__deleting()
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        self.inner.__destroyed()
-    }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.inner.__later(key, columns, statement)
-    }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.inner.__take_later(key)
-    }
-    fn __in_transaction(&self) -> bool {
-        self.inner.__in_transaction()
-    }
-    fn transaction_uuid(&self) -> Option<String> {
-        self.inner.transaction_uuid()
-    }
-    fn transaction_isolation(&self) -> Option<crate::exec::Isolation> {
-        self.inner.transaction_isolation()
-    }
-    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
-        self.inner.__tx_ref()
-    }
-    fn __in_block(&self) -> bool {
-        self.inner.__in_block()
-    }
-    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        self.inner.__savepoint()
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.inner.__report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.inner.__instantiated(model, count);
-    }
-    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
-        self.inner.__hooks()
-    }
-    fn __pool(&self) -> Option<&Db> {
-        self.inner.__pool()
-    }
-    fn __bulk_pool(&self) -> Option<&Db> {
-        self.inner.__bulk_pool()
-    }
-    fn __no_touch(&self, table: &str) -> bool {
-        self.inner.__no_touch(table)
-    }
-    fn __suppressed(&self, table: &str) -> bool {
-        self.inner.__suppressed(table)
-    }
     fn __preventing_writes(&self) -> bool {
         self.active
+    }
+    forward!();
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.inner.__hooks()
     }
 }
 

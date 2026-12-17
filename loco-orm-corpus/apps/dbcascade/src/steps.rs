@@ -133,7 +133,7 @@ async fn d05(db: &Db) -> Value {
 /// D06 the model's `dependent` and a database cascade on the same relation.
 async fn d06(db: &Db) -> Value {
     let p = Parent::find(5, db).await.unwrap();
-    let out = p.delete(db).await;
+    let out = p.destroy(db).await;
     json!({"delete": label(out), "parents": parents(db).await, "kids": rows!(KidBoth, db)})
 }
 

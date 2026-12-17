@@ -6,11 +6,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-#[path = "../faultproxy/mod.rs"]
-mod faultproxy;
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::faultproxy;
+use crate::scratch;
 
 use std::time::{Duration, Instant};
 
@@ -20,14 +17,14 @@ use loco_orm::error::Phase;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kt_devices")]
+#[model(table_name = "kt_devices")]
 pub struct Device {
     pub id: Id<Device>,
     pub serial: String,
     pub name: String,
 }
 
-#[model(table = "kt_readings")]
+#[model(table_name = "kt_readings")]
 pub struct Reading {
     pub id: Id<Reading>,
     pub device_id: i64,

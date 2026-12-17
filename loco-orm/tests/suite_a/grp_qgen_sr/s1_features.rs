@@ -17,7 +17,7 @@ use loco_orm::Dialect;
 
 // ---- 1. relation scopes ----------------------------------------------------------------
 
-#[model(table = "s1_authors")]
+#[model(table_name = "s1_authors")]
 #[has_many(posts: Post)]
 // A closure scope, typed: `q` is a `Query<Post>`.
 #[has_many(recent_posts: Post, scope = |q| q.order(Post::id.desc()))]
@@ -40,7 +40,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "s1_posts")]
+#[model(table_name = "s1_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 #[has_many(taggings: Tagging, as = taggable)]
@@ -58,7 +58,7 @@ impl Post {
     }
 }
 
-#[model(table = "s1_comments")]
+#[model(table_name = "s1_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -67,33 +67,33 @@ pub struct Comment {
     pub flagged: bool,
 }
 
-#[model(table = "s1_tags")]
+#[model(table_name = "s1_tags")]
 #[has_many(taggings: Tagging)]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "s1_taggings")]
+#[model(table_name = "s1_taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Post, Comment)]
+    #[polymorphic(Post, Comment)]
     pub taggable: Taggable,
 }
 
 // ---- 2. has_and_belongs_to_many ---------------------------------------------------------
 
 // The join table has no model: the relation names it.
-#[model(table = "s1_students")]
+#[model(table_name = "s1_students")]
 #[has_and_belongs_to_many(courses: Course, join_table = "s1_courses_students")]
 pub struct Student {
     pub id: Id<Student>,
     pub name: String,
 }
 
-#[model(table = "s1_courses")]
+#[model(table_name = "s1_courses")]
 #[has_and_belongs_to_many(students: Student, join_table = "s1_courses_students")]
 // Renamed join columns, and a scope on the target.
 #[has_and_belongs_to_many(
@@ -108,14 +108,14 @@ pub struct Course {
 
 // ---- 3. dependent on a through relation -------------------------------------------------
 
-#[model(table = "s1_patients")]
+#[model(table_name = "s1_patients")]
 #[has_many(appointments: Appointment)]
 pub struct Patient {
     pub id: Id<Patient>,
     pub name: String,
 }
 
-#[model(table = "s1_appointments")]
+#[model(table_name = "s1_appointments")]
 #[belongs_to(physician: Physician)]
 #[belongs_to(patient: Patient)]
 pub struct Appointment {
@@ -125,7 +125,7 @@ pub struct Appointment {
 }
 
 // One model per `dependent` mode over the same tables.
-#[model(table = "s1_physicians")]
+#[model(table_name = "s1_physicians")]
 #[has_many(appointments: Appointment)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = delete_all)]
 pub struct Physician {
@@ -133,7 +133,7 @@ pub struct Physician {
     pub name: String,
 }
 
-#[model(table = "s1_physicians")]
+#[model(table_name = "s1_physicians")]
 #[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = delete)]
 pub struct Surgeon {
@@ -141,7 +141,7 @@ pub struct Surgeon {
     pub name: String,
 }
 
-#[model(table = "s1_physicians")]
+#[model(table_name = "s1_physicians")]
 #[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = nullify)]
 pub struct Dentist {
@@ -149,7 +149,7 @@ pub struct Dentist {
     pub name: String,
 }
 
-#[model(table = "s1_physicians")]
+#[model(table_name = "s1_physicians")]
 #[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = restrict)]
 pub struct Vet {
@@ -502,7 +502,7 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(Course::query().count(db).await?, 2);
 
     // Deleting a record takes its join rows with it (Rails), not the other side.
-    ann.delete(db).await?;
+    ann.destroy(db).await?;
     assert_eq!(
         names(math.related(Course::students).all(db).await?),
         ["Zed"]
@@ -534,7 +534,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 3);
-    doc.delete(db).await?;
+    doc.destroy(db).await?;
     assert_eq!(Appointment::query().count(db).await?, 1);
     assert_eq!(Patient::query().count(db).await?, 2);
 
@@ -546,7 +546,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 2);
-    surgeon.delete(db).await?;
+    surgeon.destroy(db).await?;
     assert_eq!(Appointment::query().count(db).await?, 1);
 
     // nullify: the source key on the join row is cleared, the row stays. The
@@ -558,7 +558,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     // restrict: refused while a patient is reached through the join rows.
-    assert!(vet.delete(db).await.is_err());
+    assert!(vet.destroy(db).await.is_err());
     assert_eq!(Appointment::query().count(db).await?, 2);
     Ok(())
 }
@@ -696,7 +696,7 @@ async fn behaviour_postgres() -> Result<()> {
 )]
 mod guide43_0 {
     use loco_orm::prelude::*;
-    #[model(table = "g43_authors")]
+    #[model(table_name = "g43_authors")]
     #[has_many(posts: Post)]
     #[has_many(live_posts: Post, scope = Post::only_live)]
     #[has_many(recent_posts: Post, scope = |q| q.order(Post::id.desc()))]
@@ -706,7 +706,7 @@ mod guide43_0 {
         pub id: Id<Author>,
         pub name: String,
     }
-    #[model(table = "g43_posts")]
+    #[model(table_name = "g43_posts")]
     #[belongs_to(author: Author)]
     #[has_many(taggings: Tagging, as = taggable)]
     #[has_many(tags: Tag, through = taggings, source = tag)]
@@ -720,17 +720,17 @@ mod guide43_0 {
             q.filter(Post::live.eq(true))
         }
     }
-    #[model(table = "g43_tags")]
+    #[model(table_name = "g43_tags")]
     pub struct Tag {
         pub id: Id<Tag>,
         pub name: String,
     }
-    #[model(table = "g43_taggings")]
+    #[model(table_name = "g43_taggings")]
     #[belongs_to(tag: Tag)]
     pub struct Tagging {
         pub id: Id<Tagging>,
         pub tag_id: Id<Tag>,
-        #[morph_to(Post)]
+        #[polymorphic(Post)]
         pub taggable: Taggable,
     }
     async fn guide_scopes(db: &Db, ann: &Author) -> Result<()> {
@@ -759,13 +759,13 @@ mod guide43_0 {
 #[allow(dead_code, reason = "a compile-only guide snippet")]
 mod guide43_1 {
     use loco_orm::prelude::*;
-    #[model(table = "g43_students")]
+    #[model(table_name = "g43_students")]
     #[has_and_belongs_to_many(courses: Course, join_table = "g43_courses_students")]
     pub struct Student {
         pub id: Id<Student>,
         pub name: String,
     }
-    #[model(table = "g43_courses")]
+    #[model(table_name = "g43_courses")]
     #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
     pub struct Course {
         pub id: Id<Course>,

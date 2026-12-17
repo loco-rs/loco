@@ -55,7 +55,7 @@ async fn z01(db: &Db) -> Value {
     let created = take_log();
     let n = n.change().title("a2").update(db).await.unwrap();
     let updated = take_log();
-    n.delete(db).await.unwrap();
+    n.destroy(db).await.unwrap();
     let destroyed = take_log();
     json!({"create": created, "update": updated, "destroy": destroyed})
 }
@@ -80,7 +80,7 @@ async fn z02(db: &Db) -> Value {
             .update(tx)
             .await
             .unwrap();
-        n.delete(tx).await.unwrap();
+        n.destroy(tx).await.unwrap();
         Ok::<_, Error>(())
     })
     .await
@@ -113,7 +113,7 @@ async fn z03(db: &Db) -> Value {
     let update = take_log();
     let destroyed: Result<(), Error> = db
         .transaction(async |tx| {
-            existing.delete(tx).await.unwrap();
+            existing.destroy(tx).await.unwrap();
             Err(Error::RolledBack)
         })
         .await;
@@ -207,7 +207,7 @@ async fn z07(db: &Db) -> Value {
             let a = make(tx, "d1").await;
             let b = make(tx, "d2").await;
             b.change().title("d2b").update(tx).await.unwrap();
-            a.delete(tx).await.unwrap();
+            a.destroy(tx).await.unwrap();
             Err(Error::RolledBack)
         })
         .await;

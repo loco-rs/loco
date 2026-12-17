@@ -19,65 +19,65 @@ impl Change for CreateLms {
             t.string("slug").limit(32);
             t.string("title").limit(128);
             t.string("level").limit(12);
-            t.big_integer("prerequisite_id").null();
+            t.bigint("prerequisite_id").null();
             t.unique("slug");
-            t.foreign_key("prerequisite_id", "courses", "id");
-            t.check("chk_courses_level", "level IN ('beginner','advanced')");
+            t.foreign_key("courses").column("prerequisite_id");
+            t.check_constraint("chk_courses_level", "level IN ('beginner','advanced')");
         });
         s.create_table("modules", |t| {
             t.id();
-            t.big_integer("course_id");
+            t.bigint("course_id");
             t.integer("position");
             t.string("title").limit(128);
             t.integer("max_points");
             t.unique(&["course_id", "position"][..])
                 .name("ux_modules_pos");
-            t.foreign_key("course_id", "courses", "id");
+            t.foreign_key("courses").column("course_id");
         });
         s.create_table("enrollments", |t| {
             t.id();
-            t.big_integer("user_id");
-            t.big_integer("course_id");
+            t.bigint("user_id");
+            t.bigint("course_id");
             t.string("status").limit(12);
             t.timestamp("enrolled_at");
             t.timestamp("completed_at").null();
             t.unique(&["user_id", "course_id"][..])
                 .name("ux_enrollments");
-            t.foreign_key("user_id", "users", "id");
-            t.foreign_key("course_id", "courses", "id");
-            t.check(
+            t.foreign_key("users").column("user_id");
+            t.foreign_key("courses").column("course_id");
+            t.check_constraint(
                 "chk_enrollments_status",
                 "status IN ('active','completed','dropped')",
             );
         });
         s.create_table("module_progress", |t| {
-            t.big_integer("enrollment_id");
-            t.big_integer("module_id");
+            t.bigint("enrollment_id");
+            t.bigint("module_id");
             t.integer("points");
             t.integer("attempts");
             t.timestamp("touched_at");
             t.primary_key(["enrollment_id", "module_id"]);
-            t.foreign_key("enrollment_id", "enrollments", "id");
-            t.foreign_key("module_id", "modules", "id");
+            t.foreign_key("enrollments").column("enrollment_id");
+            t.foreign_key("modules").column("module_id");
         });
         s.create_table("quiz_attempts", |t| {
             t.id();
-            t.big_integer("enrollment_id");
-            t.big_integer("module_id");
+            t.bigint("enrollment_id");
+            t.bigint("module_id");
             t.jsonb("answers");
             t.integer("score");
             t.timestamp("submitted_at");
-            t.foreign_key("enrollment_id", "enrollments", "id");
-            t.foreign_key("module_id", "modules", "id");
+            t.foreign_key("enrollments").column("enrollment_id");
+            t.foreign_key("modules").column("module_id");
         });
         s.create_table("certificates", |t| {
             t.id();
-            t.big_integer("enrollment_id");
+            t.bigint("enrollment_id");
             t.string("code").limit(32);
             t.timestamp("issued_at");
             t.unique("enrollment_id");
             t.unique("code");
-            t.foreign_key("enrollment_id", "enrollments", "id");
+            t.foreign_key("enrollments").column("enrollment_id");
         });
     }
 }
@@ -127,7 +127,7 @@ pub struct Enrollment {
     pub completed_at: Option<Timestamp>,
 }
 
-#[model(table = "module_progress", key = (enrollment_id, module_id))]
+#[model(table_name = "module_progress", primary_key = (enrollment_id, module_id))]
 pub struct Progress {
     pub enrollment_id: Id<Enrollment>,
     pub module_id: Id<Module>,
@@ -136,7 +136,7 @@ pub struct Progress {
     pub touched_at: Timestamp,
 }
 
-#[model(table = "quiz_attempts")]
+#[model(table_name = "quiz_attempts")]
 pub struct Attempt {
     pub id: Id<Attempt>,
     pub enrollment_id: Id<Enrollment>,
@@ -155,9 +155,9 @@ pub struct Certificate {
 }
 
 /// CTE model for the prerequisite walks (L09-L11).
-#[model(table = "lineage")]
+#[model(table_name = "lineage")]
 pub struct Lineage {
-    #[key]
+    #[primary_key]
     pub id: Id<Course>,
     pub prerequisite_id: Option<Id<Course>>,
 }

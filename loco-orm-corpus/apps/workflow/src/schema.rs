@@ -20,13 +20,13 @@ impl Change for CreateWorkflow {
         });
         s.create_table("tasks", |t| {
             t.id();
-            t.big_integer("project_id");
+            t.bigint("project_id");
             t.string("title").limit(40);
             t.enum_text("state", ["todo", "doing", "done"]);
             t.integer("hours").default(0);
             t.timestamps();
             t.index(&["project_id"][..]);
-            t.foreign_key("project_id", "projects", "id");
+            t.foreign_key("projects").column("project_id");
         });
     }
 }
@@ -78,7 +78,7 @@ fn blank_title(p: &TaskParams) -> bool {
 #[has_many(tasks: Task, dependent = delete, nested(allow_destroy, limit = 4, reject_if = blank_title))]
 pub struct Project {
     pub id: Id<Project>,
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub name: String,
     pub status: Status,
     #[column(default)]

@@ -26,7 +26,7 @@ impl Change for CreateTables {
         s.create_table("notes", |t| {
             t.id();
             t.string("subject_type").limit(16);
-            t.big_integer("subject_id");
+            t.bigint("subject_id");
             t.string("body").limit(32);
         });
     }
@@ -71,7 +71,7 @@ pub struct Profile {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Author, Book)]
+    #[polymorphic(Author, Book)]
     pub subject: NoteSubject,
     pub body: String,
 }

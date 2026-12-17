@@ -369,6 +369,53 @@ fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
     Some((text, at))
 }
 
+/// [`inline_limit_view`] with its text kept: a statement sent again with the same text and limit
+/// (the shared text of a cached shape) reuses the rewritten text instead of building it.
+fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<str>, usize)> {
+    let sql = statement.sql.as_str();
+    let tail = |at: usize| match statement.binds.get(at) {
+        Some(Bind::I64(v)) => Some(*v),
+        _ => None,
+    };
+    let n = statement.binds.len();
+    let (limit, offset) = if sql.ends_with(" OFFSET ?") {
+        (n.checked_sub(2).and_then(tail), tail(n.wrapping_sub(1)))
+    } else {
+        (n.checked_sub(1).and_then(tail), None)
+    };
+    let found = memo.lock().ok().and_then(|memo| {
+        memo.iter().find_map(|(text, l, o, out)| {
+            (std::ptr::eq(text.as_str().as_ptr(), sql.as_ptr())
+                && text.as_str().len() == sql.len()
+                && *l == limit
+                && *o == offset)
+                .then(|| out.clone())
+        })
+    });
+    if let Some(out) = found {
+        return out;
+    }
+    let out = inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    if let Ok(mut memo) = memo.lock() {
+        if memo.len() >= 32 {
+            memo.clear();
+        }
+        memo.push((statement.sql.clone(), limit, offset, out.clone()));
+    }
+    out
+}
+
+/// Rewritten limit texts kept by a pool: the statement text (by address) and its limit and
+/// offset, then the text with them written in and how many binds it keeps.
+type LimitMemo = std::sync::Mutex<
+    Vec<(
+        crate::ast::SqlText,
+        Option<i64>,
+        Option<i64>,
+        Option<(Arc<str>, usize)>,
+    )>,
+>;
+
 /// Set once any statement touches connection-local state (TEMP objects, ATTACH/DETACH). A read
 /// connection of its own cannot see that state, so from then on every read stays on sqlx. It is
 /// process-wide and never cleared: the cheap, conservative choice.
@@ -1025,7 +1072,7 @@ mod fast_timestamp_tests {
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
-use loco_orm_sqlite_ffi::direct::{Cell, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
+use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
 pub(crate) enum SRow {
@@ -1040,7 +1087,7 @@ pub(crate) struct DirectRow {
 }
 
 impl DirectRow {
-    fn cell(&self, index: usize) -> Result<&Cell> {
+    fn cell(&self, index: usize) -> Result<CellRef<'_>> {
         let width = self.rows.width();
         if index >= width {
             return Err(fail(
@@ -1048,7 +1095,7 @@ impl DirectRow {
                 format!("column index {index} out of bounds (len {width})"),
             ));
         }
-        Ok(&self.rows.cells[self.at * width + index])
+        Ok(self.rows.get(self.at * width + index))
     }
 }
 
@@ -1128,7 +1175,7 @@ impl SRow {
                 .try_get_raw(index)
                 .map(|v| v.is_null())
                 .map_err(|e| fail(index, e)),
-            Self::Direct(row) => Ok(matches!(row.cell(index)?, Cell::Null)),
+            Self::Direct(row) => Ok(matches!(row.cell(index)?, CellRef::Null)),
         }
     }
 
@@ -1179,11 +1226,11 @@ impl SRow {
                 )))
             }
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(_) => Some(Cow::Borrowed("INTEGER")),
-                Cell::Real(_) => Some(Cow::Borrowed("REAL")),
-                Cell::Text(_) => Some(Cow::Borrowed("TEXT")),
-                Cell::Blob(_) => Some(Cow::Borrowed("BLOB")),
+                CellRef::Null => None,
+                CellRef::Int(_) => Some(Cow::Borrowed("INTEGER")),
+                CellRef::Real(_) => Some(Cow::Borrowed("REAL")),
+                CellRef::Text(_) => Some(Cow::Borrowed("TEXT")),
+                CellRef::Blob(_) => Some(Cow::Borrowed("BLOB")),
             }),
         }
     }
@@ -1196,11 +1243,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_possible_truncation)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v),
-                Cell::Real(f) => Some(*f as i64),
-                Cell::Text(t) => Some(atoi_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atoi_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v),
+                CellRef::Real(f) => Some(f as i64),
+                CellRef::Text(t) => Some(atoi_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atoi_prefix(b)),
             }),
         }
     }
@@ -1213,11 +1260,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_precision_loss)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v as f64),
-                Cell::Real(f) => Some(*f),
-                Cell::Text(t) => Some(atof_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atof_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v as f64),
+                CellRef::Real(f) => Some(f),
+                CellRef::Text(t) => Some(atof_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atof_prefix(b)),
             }),
         }
     }
@@ -1230,11 +1277,11 @@ impl SRow {
                 .map(|o| o.map(Cow::Borrowed))
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(Cow::Owned(v.to_string())),
-                Cell::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(*f))),
-                Cell::Text(t) => Some(Cow::Borrowed(&**t)),
-                Cell::Blob(b) => Some(Cow::Borrowed(
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(Cow::Owned(v.to_string())),
+                CellRef::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(f))),
+                CellRef::Text(t) => Some(Cow::Borrowed(t)),
+                CellRef::Blob(b) => Some(Cow::Borrowed(
                     std::str::from_utf8(b).map_err(|e| fail(index, e))?,
                 )),
             }),
@@ -1248,11 +1295,11 @@ impl SRow {
                 .try_get_unchecked::<Option<Vec<u8>>, _>(index)
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Blob(b) => Some(b.to_vec()),
-                Cell::Text(t) => Some(t.as_bytes().to_vec()),
-                Cell::Int(v) => Some(v.to_string().into_bytes()),
-                Cell::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(*f).into_bytes()),
+                CellRef::Null => None,
+                CellRef::Blob(b) => Some(b.to_vec()),
+                CellRef::Text(t) => Some(t.as_bytes().to_vec()),
+                CellRef::Int(v) => Some(v.to_string().into_bytes()),
+                CellRef::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(f).into_bytes()),
             }),
         }
     }
@@ -1267,6 +1314,7 @@ pub(crate) struct ReadPool {
     busy_ms: u32,
     cap: usize,
     idle: std::sync::Mutex<Vec<ReadConn>>,
+    limits: LimitMemo,
     opened: std::sync::atomic::AtomicUsize,
     broken: std::sync::atomic::AtomicBool,
 }
@@ -1377,6 +1425,7 @@ impl ReadPool {
                 (config.max_connections as usize).clamp(1, 8)
             },
             idle: std::sync::Mutex::new(Vec::new()),
+            limits: std::sync::Mutex::new(Vec::new()),
             opened: std::sync::atomic::AtomicUsize::new(0),
             broken: std::sync::atomic::AtomicBool::new(false),
         }))
@@ -1522,9 +1571,9 @@ impl Handle {
         {
             return None;
         }
-        let limited = inline_limit_view(statement);
+        let limited = inline_limit_shared(&pool.limits, statement);
         let (sql, binds): (&str, &[Bind]) = match &limited {
-            Some((text, keep)) => (text.as_str(), &statement.binds[..*keep]),
+            Some((text, keep)) => (&**text, &statement.binds[..*keep]),
             None => (statement.sql.as_str(), statement.binds.as_slice()),
         };
         let params = direct_params(binds)?;

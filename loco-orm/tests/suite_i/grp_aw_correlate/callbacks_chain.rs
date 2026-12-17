@@ -27,7 +27,7 @@ fn history() -> Vec<String> {
 }
 
 /// A note with a callback at every point.
-#[model(table = "a3f_notes", callbacks)]
+#[model(table_name = "a3f_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: Option<String>,
@@ -129,7 +129,7 @@ impl Callbacks for Note {
 }
 
 /// The same table, commit callbacks in definition order.
-#[model(table = "a3f_notes", callbacks)]
+#[model(table_name = "a3f_notes", callbacks)]
 pub struct Ordered {
     pub id: Id<Ordered>,
     pub title: Option<String>,
@@ -237,12 +237,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
 
     // Destroy.
-    Note::find(note.id, db).await?.delete(db).await?;
+    Note::find(note.id, db).await?.destroy(db).await?;
     history();
     assert_eq!(Note::query().count(db).await?, 0);
     let again = Note::new().title("again").create(db).await?;
     history();
-    again.delete(db).await?;
+    again.destroy(db).await?;
     assert_eq!(
         history(),
         [

@@ -523,7 +523,7 @@ async fn e14(db: &Db) -> Value {
     let one = Event::find(Id::new(2), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .err()
         .map(|e| label(&e));

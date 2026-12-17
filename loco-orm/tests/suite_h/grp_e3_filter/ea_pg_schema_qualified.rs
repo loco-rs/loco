@@ -10,19 +10,19 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Dialect};
 
-#[model(table = "ea23_q.Things")]
+#[model(table_name = "ea23_q.Things")]
 pub struct Capital {
     pub id: Id<Capital>,
     pub name: String,
 }
 
-#[model(table = "ea23_q.\"things.table\"")]
+#[model(table_name = "ea23_q.\"things.table\"")]
 pub struct Dotted {
     pub id: Id<Dotted>,
     pub name: String,
 }
 
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: String,

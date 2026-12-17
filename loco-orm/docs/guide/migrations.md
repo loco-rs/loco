@@ -94,7 +94,7 @@ name and return a `ColumnBuilder`:
 | Method | PostgreSQL | SQLite |
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
-| `small_integer`, `integer`, `big_integer` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
+| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
 | `float`, `double` | `real`, `double precision` | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
@@ -289,10 +289,10 @@ or check the table does not have is a configuration error, as it is an
 `ArgumentError` in Rails; an operation on a table that was never created is a
 database error.
 
-`t.check(name, sql)` and `s.add_check(table, name, sql)` add a named `CHECK`;
-`s.remove_check(table, name, sql)` takes the expression so it can be put back.
-`s.remove_check_if_exists(..)` skips a check that is not there.
-`t.foreign_key(columns, ref_table, ref_columns)` and `s.add_foreign_key(..)` return a
+`t.check_constraint(name, sql)` and `s.add_check_constraint(table, name, sql)` add a named `CHECK`;
+`s.remove_check_constraint(table, name, sql)` takes the expression so it can be put back.
+`s.remove_check_constraint_if_exists(..)` skips a check that is not there.
+`t.foreign_key(ref_table).column(columns).primary_key(ref_columns)` and `s.add_foreign_key(..)` return a
 `ForeignKeyBuilder` with `on_delete`, `on_update`, `name`, `deferrable()`
 (`DEFERRABLE INITIALLY DEFERRED`: checked at commit), `deferrable_immediate()`
 (checked per statement until the transaction defers it), `validate(false)`
@@ -300,11 +300,11 @@ database error.
 does), `if_not_exists()` and `if_exists()`. Deferrable keys work on both databases.
 `s.remove_foreign_key(..)` takes the same arguments.
 
-`s.add_foreign_key_to("books", "authors")` infers the columns the way Rails'
+`s.add_foreign_key("books", "authors")` infers the columns the way Rails'
 `add_foreign_key :books, :authors` does: `books.author_id` references `authors.id`.
 `.column(..)` and `.primary_key(..)` name either side; for a composite key,
 `.primary_key(["tenant_id", "id"])` alone infers `author_tenant_id` and `author_id`.
-`s.remove_foreign_key_to("books", "authors")` removes it; if the key to `authors` is
+`s.remove_foreign_key("books", "authors")` removes it; if the key to `authors` is
 on other columns, it is still the one removed.
 
 ```rust
@@ -319,13 +319,13 @@ s.create_table("events", |t| {
     });
     t.timestamps().null().precision(3);
 });
-s.add_foreign_key_to("books", "authors")
+s.add_foreign_key("books", "authors")
     .deferrable_immediate()
     .validate(false)
     .if_not_exists();
 s.change_table("books", |t| {
-    t.remove_check("pages_positive", "pages > 0");
-    t.remove_foreign_key_to("publishers");
+    t.remove_check_constraint("pages_positive", "pages > 0");
+    t.remove_foreign_key("publishers");
     t.remove_index("isbn");
 });
 # }
@@ -334,9 +334,9 @@ s.change_table("books", |t| {
 ### 3.7 Changing tables
 
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
-`t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check(name, sql)`,
-`t.remove_foreign_key(columns, ref_table, ref_columns)`,
-`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
+`t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check_constraint(name, sql)`,
+`t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
+`t.remove_foreign_key(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
 with so the inverse can put them back) and the three column changes of §3.8:
@@ -407,14 +407,14 @@ s.change_table("posts", |t| {
 
 ### 3.8 Changing columns
 
-`s.change_null(table, column, false)` makes a column `NOT NULL`;
+`s.change_column_null(table, column, false)` makes a column `NOT NULL`;
 `.backfill(value)` on the `ChangeNullBuilder` first replaces the `NULL`s. As in Rails'
 `change_column_null(table, column, true, value)`, a backfill given with `true` is used
 when the change is reverted, which makes the column `NOT NULL` again.
-`s.change_default(table, column, from, to)` changes the default. It takes both
-values, so it is always reversible (`change_default(table, column, 1)` with one value
+`s.change_column_default(table, column, from, to)` changes the default. It takes both
+values, so it is always reversible (`change_column_default(table, column, 1)` with one value
 does not compile). Rails' one-value
-`change_column_default(table, column, value)` is `s.change_default_to(table, column, value)`
+`change_column_default(table, column, value)` is `s.change_column_default_to(table, column, value)`
 (`t.change_default_to(column, value)` inside `change_table`): it records no old
 default, so reverting it fails with `Error::Irreversible`. SQLite rebuilds the table;
 PostgreSQL runs `ALTER COLUMN .. SET DEFAULT` (`DROP DEFAULT` for
@@ -455,8 +455,8 @@ struct Tune;
 impl Change for Tune {
     fn change(&self, s: &mut Schema) {
         // One value: irreversible. Give `from` too, and it can be reverted.
-        s.change_default_to("tallies", "votes", 5);
-        s.change_null("tallies", "label", false).backfill("none".to_owned());
+        s.change_column_default_to("tallies", "votes", 5);
+        s.change_column_null("tallies", "label", false).backfill("none".to_owned());
     }
 }
 # #[tokio::main]
@@ -511,7 +511,7 @@ table rebuild copies the values as they are.
 it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
 and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
 `s.drop_view(name, sql)`: redefine a view with a `drop_view` of the old SQL followed by a
-`create_view` of the new. A model over a view is `#[model(view, table = "..")]` with a `#[key]`
+`create_view` of the new. A model over a view is `#[model(view, table_name = "..")]` with a `#[primary_key]`
 (`PublishedBook::find` works, `new`, `change` and `delete` do not compile).
 
 `s.create_materialized_view(name, sql)` and `s.drop_materialized_view(name, sql)` are PostgreSQL
@@ -535,8 +535,8 @@ records operations for one dialect only.
 
 The runner reverts `change` by running the inverse of each operation in reverse
 order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_with`,
-`add_index` ↔ `remove_index`, `rename_*` swapped, `change_null` and
-`change_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
+`add_index` ↔ `remove_index`, `rename_*` swapped, `change_column_null` and
+`change_column_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
 and so on. Operations without enough information to invert — `drop_table`,
 `remove_column`, `change_column` without `.from`, `add_enum_value`, `execute` — make
 the revert fail with `Error::Irreversible { version, operation }` before any
@@ -894,7 +894,7 @@ The pieces the sections above use without naming, in one place.
   `unique_constraint_name` is `uniq_rails_` and a hash of the table and columns, and
   `exclusion_constraint_name` is `excl_rails_` and a hash of the table and expression. `Deferral` is the
   `DEFERRABLE INITIALLY IMMEDIATE` or `DEFERRABLE INITIALLY DEFERRED` they set.
-- **A reference by name.** `t.foreign_key_to("authors")` is a foreign key to `authors(id)` from
+- **A reference by name.** `t.foreign_key("authors")` is a foreign key to `authors(id)` from
   `author_id`. A polymorphic reference is a `MorphSpec`: `<name>_type`, `<name>_id` and an
   index unless `index(false)`. `TimestampsSpec` is `created_at` and `updated_at` added to, or
   removed from, an existing table; `Schema::remove_timestamps_with(..)` removes the ones defined
@@ -933,9 +933,9 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 ```rust
 # use loco_orm::prelude::*;
 # use loco_orm::raw;
-# #[model(table = "sr_authors")]
+# #[model(table_name = "sr_authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "sr_posts")]
+# #[model(table_name = "sr_posts")]
 # #[belongs_to(author: Author)]
 # pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub slug: String }
 # #[tokio::main]
@@ -1165,7 +1165,7 @@ its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `c
 ## 538. Constraint names are Rails' (XC, D1934)
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
-`rename_column`, as in Rails; `add_check(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
+`rename_column`, as in Rails; `add_check_constraint(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).
 
 ## 541. `references` types and `change_column` nullability (XC, D2203, D2204)
@@ -1177,7 +1177,7 @@ On SQLite Rails rebuilds the column from the given options only (a bare call dro
 
 ## 552. Booleans in DDL, and comments on SQLite (XC, D2206)
 
-A boolean default in a migration (`default(true)`, `change_default`, and the value `change_null(..).backfill(..)` writes) is
+A boolean default in a migration (`default(true)`, `change_column_default`, and the value `change_column_null(..).backfill(..)` writes) is
 `DEFAULT TRUE` / `DEFAULT FALSE` on SQLite, as Rails writes it; a query's bound boolean is still `1` / `0`. SQLite has no
 comments: a `create_table` comment, a column `comment(..)` and an index `comment(..)` are ignored there, while
 `change_column_comment` and `change_table_comment` raise (Rails: "SQLite3Adapter does not support changing column comments"). On

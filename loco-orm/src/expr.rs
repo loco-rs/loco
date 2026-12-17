@@ -272,6 +272,12 @@ impl<S> Not for Cond<S> {
 pub trait IntoCond<S, I>: Sized {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;
+    /// The condition's node when it is a plain one (no association test to join), read without
+    /// taking it.
+    #[doc(hidden)]
+    fn plain_node(&self) -> Option<&Node> {
+        None
+    }
     /// The condition with the association tests a `filter` joins split off (D1891).
     #[doc(hidden)]
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
@@ -286,6 +292,9 @@ pub struct Maybe<I>(PhantomData<fn() -> I>);
 impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
     fn into_cond_node(self) -> Node {
         self.node
+    }
+    fn plain_node(&self) -> Option<&Node> {
+        self.lifted.is_none().then_some(&self.node)
     }
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
         self.parts()
@@ -3214,7 +3223,7 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
 }
 
 /// [`split_key`] without the columns an ordinary model field already writes (`shared[at]`): a
-/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
+/// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
 #[doc(hidden)]
 #[must_use]
 pub fn split_key_owned(
@@ -3300,7 +3309,7 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
     morph_any_opt::<P>(refs.into_iter().map(Some).collect())
 }
 
-/// [`morph_any`] over references that may be `nil` (an optional `#[morph_to]`, D207): a `nil`
+/// [`morph_any`] over references that may be `nil` (an optional `#[polymorphic]`, D207): a `nil`
 /// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
 #[doc(hidden)]
 #[must_use]

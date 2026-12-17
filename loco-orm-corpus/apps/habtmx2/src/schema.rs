@@ -19,8 +19,8 @@ impl Change for CreateHabtmx2 {
         });
         // No key, no id: the Rails habtm join table, named and keyed by hand.
         s.create_table("authorships", |t| {
-            t.big_integer("writer_id");
-            t.big_integer("work_id");
+            t.bigint("writer_id");
+            t.bigint("work_id");
         });
     }
 }
@@ -57,7 +57,7 @@ impl Work {
     }
 }
 
-#[model(table = "authorships", key = (writer_id, work_id))]
+#[model(table_name = "authorships", primary_key = (writer_id, work_id))]
 pub struct Link {
     pub writer_id: i64,
     pub work_id: i64,

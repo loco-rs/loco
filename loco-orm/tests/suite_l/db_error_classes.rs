@@ -5,9 +5,7 @@
 //! one class it shares (a busy database is `StatementTimeout`, as in Rails) and that the others are not raised.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,9 +13,9 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, Lockable, Primary};
 use tokio::sync::Barrier;
 
-#[model(table = "dec_samples")]
+#[model(table_name = "dec_samples")]
 pub struct Sample {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub value: i32,
 }

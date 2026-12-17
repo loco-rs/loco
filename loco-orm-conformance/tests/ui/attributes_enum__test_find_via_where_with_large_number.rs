@@ -11,7 +11,7 @@ pub enum BStatus {
     Published = 9223372036854775808,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     pub status: Option<BStatus>,

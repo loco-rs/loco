@@ -51,7 +51,7 @@ async fn locking__test_delete_with_dirty_primary_key() {
     let person = DyPerson::find(Id::new(1), &tx).await.unwrap();
     #[allow(unused_variables)]
     let assigned = person.clone().change().rekey(Id::new(2));
-    person.delete(&tx).await.unwrap();
+    person.destroy(&tx).await.unwrap();
     // The assignment was never written: row 2 is the stored row 2 (David, lock 0), not a moved row 1.
     check("L224", &DyPerson::find(Id::new(2), &tx).await);
     check_err("L225", &DyPerson::find(Id::new(1), &tx).await);
@@ -65,7 +65,7 @@ async fn locking__test_destroy_with_dirty_primary_key() {
     #[allow(unused_variables)]
     let assigned = person.clone().change().rekey(Id::new(2));
     // `destroy` and `delete` are one verb here: the model has no callbacks to run.
-    person.delete(&tx).await.unwrap();
+    person.destroy(&tx).await.unwrap();
     check("L235", &DyPerson::find(Id::new(2), &tx).await);
     check_err("L236", &DyPerson::find(Id::new(1), &tx).await);
 }
@@ -93,7 +93,10 @@ async fn locking__test_touch_existing_lock_without_default_should_work_with_null
     keys.sort_unstable();
     check("L305", &keys);
     // `refute_predicate t1, :changed?`: a touch writes nothing but its stamps.
-    check("L303", &!touched.into_record().change().is_changed());
+    check(
+        "L303",
+        &!touched.into_record().change().has_changes_to_save(),
+    );
 }
 
 #[tokio::test]
@@ -153,7 +156,7 @@ async fn timestamp__test_touching_a_record_updates_its_timestamp() {
     );
     check("L44", &pending.attribute(DyDeveloper::salary));
     check("L45", &pending.will_save_change_to(DyDeveloper::salary));
-    check("L46", &pending.is_changed());
+    check("L46", &pending.has_changes_to_save());
     let changed: Vec<&str> = pending.changed().iter().map(|c| c.name()).collect();
     check("L47", &changed);
     check("L48", &touched.has_saved_changes());

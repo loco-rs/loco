@@ -29,7 +29,7 @@ async fn locking__test_removing_has_and_belongs_to_many_associations_upon_destro
     if rows.unwrap().is_empty() {
         panic!("the person has no treasure");
     }
-    person.clone().delete(&tx).await.unwrap();
+    person.clone().destroy(&tx).await.unwrap();
     // L576 `assert_empty p.treasures` on the destroyed person.
     let (rows, sql) = capture(person.related(RichPerson::treasures).all(&tx)).await;
     check_relation_sql("L576", &sql);

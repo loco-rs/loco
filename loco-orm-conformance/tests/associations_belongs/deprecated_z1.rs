@@ -263,7 +263,7 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_n
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.delete(&tx).await.unwrap();
+    bulb.destroy(&tx).await.unwrap();
     check("L2123", &reported(&drain(&uses), "Bulb", "car"));
 }
 
@@ -272,7 +272,7 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_d
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.delete(&tx).await.unwrap();
+    bulb.destroy(&tx).await.unwrap();
     check(
         "L2130",
         &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch),
@@ -386,7 +386,7 @@ async fn associations__has_many_associations__test_destroy_not_deprecated() {
     let car = first_car(&tx).await;
     let uses = watch(&cx);
     let id = car.id;
-    car.delete(&tx).await.unwrap();
+    car.destroy(&tx).await.unwrap();
     check("L3377", &reported(&drain(&uses), "Car", "tires"));
     check("L3380", &Car::find(id, &tx).await.is_err());
 }
@@ -398,7 +398,7 @@ async fn associations__has_many_associations__test_destroy_deprecated() {
     let car = first_car(&tx).await;
     let uses = watch(&cx);
     let id = car.id;
-    car.delete(&tx).await.unwrap();
+    car.destroy(&tx).await.unwrap();
     check(
         "L3384",
         &deprecated(
@@ -540,7 +540,7 @@ async fn associations__has_one_associations__test_parent_destroy_not_deprecated(
     create_bulb(&tx, &car, "for has_one deprecated test suite").await;
     let uses = watch(&cx);
     let id = car.id;
-    car.delete(&tx).await.unwrap();
+    car.destroy(&tx).await.unwrap();
     check("L1163", &reported(&drain(&uses), "Car", "bulb"));
     check("L1166", &Car::find(id, &tx).await.is_err());
 }
@@ -553,7 +553,7 @@ async fn associations__has_one_associations__test_parent_destroy_deprecated() {
     let bulb = create_bulb(&tx, &car, "for has_one deprecated test suite").await;
     let uses = watch(&cx);
     let (car_id, bulb_id) = (car.id, bulb.id);
-    car.delete(&tx).await.unwrap();
+    car.destroy(&tx).await.unwrap();
     check(
         "L1173",
         &deprecated(

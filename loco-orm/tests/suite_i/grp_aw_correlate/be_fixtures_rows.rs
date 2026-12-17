@@ -9,20 +9,20 @@ use loco_orm::fixtures::Fixtures;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bfr_authors")]
+#[model(table_name = "bfr_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "bfr_essays")]
+#[model(table_name = "bfr_essays")]
 pub struct Essay {
     pub id: Id<Essay>,
     pub name: String,
 }
 
 /// `belongs_to :owned_essay, primary_key: :name`: the reference holds the essay's `name`.
-#[model(table = "bfr_owners")]
+#[model(table_name = "bfr_owners")]
 #[belongs_to(essay: Essay, foreign_key = essay_name, primary_key = name)]
 pub struct Owner {
     pub id: Id<Owner>,
@@ -151,7 +151,7 @@ async fn symbol_keys_load_and_an_integer_label_interpolates() -> Result<()> {
     Ok(())
 }
 
-#[model(table = "bfr_cpk_orders", key = (shop_id, id))]
+#[model(table_name = "bfr_cpk_orders", primary_key = (shop_id, id))]
 pub struct CpkOrder {
     pub shop_id: i64,
     pub id: i64,

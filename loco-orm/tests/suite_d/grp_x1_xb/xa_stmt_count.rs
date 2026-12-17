@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "xa_counts")]
+#[model(table_name = "xa_counts")]
 pub struct Count {
     pub id: Id<Count>,
     pub code: String,

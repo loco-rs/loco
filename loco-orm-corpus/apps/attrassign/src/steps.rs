@@ -157,7 +157,7 @@ async fn a02(db: &Db) -> Value {
     let mut names: Vec<&str> = c.changed().iter().map(|c| c.name()).collect();
     names.sort_unstable();
     let pending = json!({
-        "changed": c.is_changed(),
+        "changed": c.has_changes_to_save(),
         "names": names,
         "changes": changes!(c),
         "name_was": c.attribute_was(Account::name),
@@ -189,12 +189,12 @@ async fn a03(db: &Db) -> Value {
         .name("Bo")
         .age(Some(28))
         .bio(Some(String::new()));
-    let (is, ch) = (c.is_changed(), changes!(c));
+    let (is, ch) = (c.has_changes_to_save(), changes!(c));
     let (r, v) = logged(db, c.update(db)).await;
     let noop = json!({"changed": is, "changes": ch, "save": pair(json!(true), v), "row": acct(&r.unwrap())});
     let row = find(db, 2).await;
     let c = row.change().nickname(Some("bo".to_owned())).nickname(None);
-    let is = c.is_changed();
+    let is = c.has_changes_to_save();
     let (r, v) = logged(db, c.update(db)).await;
     r.unwrap();
     json!({"noop": noop, "back": {"changed": is, "save": pair(json!(true), v)}})
@@ -470,7 +470,7 @@ async fn a14(db: &Db) -> Value {
         .age(Some(1))
         .name("Ada")
         .age(Some(36));
-    let reverted = json!({"changed": c.is_changed(), "changes": changes!(c)});
+    let reverted = json!({"changed": c.has_changes_to_save(), "changes": changes!(c)});
     let c = row.change().name("Y");
     drop(c);
     json!({"reverted": reverted, "restored": [row.name, false], "row": acct(&find(db, 1).await)})

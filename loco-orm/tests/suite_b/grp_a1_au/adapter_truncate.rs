@@ -10,13 +10,13 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Error};
 
-#[model(table = "tr_subscribers")]
+#[model(table_name = "tr_subscribers")]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub name: String,
 }
 
-#[model(table = "tr_movies")]
+#[model(table_name = "tr_movies")]
 pub struct Movie {
     pub id: Id<Movie>,
     pub name: String,

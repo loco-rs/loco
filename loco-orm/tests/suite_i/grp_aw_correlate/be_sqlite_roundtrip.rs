@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bsr_owners")]
+#[model(table_name = "bsr_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,

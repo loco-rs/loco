@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_people")]
+#[model(table_name = "xi_people")]
 #[belongs_to(boss: Person, foreign_key = boss_id)]
 #[has_many(reports: Person, foreign_key = boss_id)]
 pub struct Person {

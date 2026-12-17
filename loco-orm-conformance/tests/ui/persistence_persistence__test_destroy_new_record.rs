@@ -3,14 +3,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "clients")]
+#[model(table_name = "clients")]
 pub struct Client {
     pub id: Id<Client>,
     pub name: Option<String>,
 }
 
 async fn remove(db: &Db) -> Result<()> {
-    Client::new().name(Some("37signals".to_owned())).delete(db).await
+    Client::new().name(Some("37signals".to_owned())).destroy(db).await
 }
 
 fn main() {}

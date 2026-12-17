@@ -10,7 +10,7 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{DriftKind, Migrator};
 use loco_orm::prelude::*;
 
-#[model(table = "w4d_authors")]
+#[model(table_name = "w4d_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -21,7 +21,7 @@ pub struct Author {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "w4d_bad")]
+#[model(table_name = "w4d_bad")]
 pub struct Bad {
     pub id: Id<Bad>,
     pub name: Option<String>,
@@ -31,13 +31,13 @@ pub struct Bad {
     pub score: i32,
 }
 
-#[model(table = "w4d_nokey")]
+#[model(table_name = "w4d_nokey")]
 pub struct NoKey {
     pub id: Id<NoKey>,
     pub label: String,
 }
 
-#[model(table = "w4d_absent")]
+#[model(table_name = "w4d_absent")]
 pub struct Absent {
     pub id: Id<Absent>,
 }
@@ -59,7 +59,7 @@ fn schema(s: &mut Schema) {
         t.string("spare").null();
     });
     s.create_table("w4d_nokey", |t| {
-        t.big_integer("id");
+        t.bigint("id");
         t.string("label");
     });
 }

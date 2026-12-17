@@ -517,6 +517,17 @@ pub fn format_str(value: Option<&str>, ok: fn(&str) -> bool) -> Option<ErrorKind
     value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
 }
 
+/// `format(with = "regex")` on text (Rails `format: { with: /../ }`): the value must match. The
+/// macro checks the pattern when it expands, so a bad regex is a compile error. A NULL value
+/// passes.
+#[doc(hidden)]
+#[must_use]
+pub fn format_regex(value: Option<&str>, re: &regex::Regex) -> Option<ErrorKind> {
+    value
+        .is_some_and(|v| !re.is_match(v))
+        .then_some(ErrorKind::Invalid)
+}
+
 /// `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose
 /// labels are not empty. A NULL value passes (Rails' `allow_nil`); `presence` is its own rule.
 #[must_use]
@@ -760,8 +771,14 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// Whether the record is being created.
     #[must_use]
-    pub fn is_new(&self) -> bool {
+    pub fn new_record(&self) -> bool {
         self.draft.record().is_none()
+    }
+
+    /// Whether the record has a row (Rails `persisted?`): an update, not a create.
+    #[must_use]
+    pub fn persisted(&self) -> bool {
+        !self.new_record()
     }
 
     /// The stored row an update applies to; `None` while creating.

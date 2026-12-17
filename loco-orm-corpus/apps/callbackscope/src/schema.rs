@@ -20,10 +20,10 @@ impl Change for CreateCallbackscope {
         });
         s.create_table("parts", |t| {
             t.id();
-            t.big_integer("widget_id");
+            t.bigint("widget_id");
             t.string("label").limit(20);
             t.index(&["widget_id"][..]);
-            t.foreign_key("widget_id", "widgets", "id");
+            t.foreign_key("widgets").column("widget_id");
         });
     }
 }
@@ -52,7 +52,7 @@ pub enum WidgetKind {
     Gadget,
 }
 
-#[model(table = "widgets", sti(column = kind), callbacks)]
+#[model(table_name = "widgets", sti(column = kind), callbacks)]
 #[has_many(parts: Part, dependent = delete)]
 pub struct Widget {
     pub id: Id<Widget>,
@@ -63,7 +63,7 @@ pub struct Widget {
 }
 
 /// `class Gadget < Widget`: takes the callbacks of `Widget`, skips one by name, adds its own.
-#[model(table = "widgets", sti(column = kind, kinds = [WidgetKind::Gadget]), callbacks)]
+#[model(table_name = "widgets", sti(column = kind, kinds = [WidgetKind::Gadget]), callbacks)]
 pub struct Gadget {
     pub id: Id<Gadget>,
     pub name: String,

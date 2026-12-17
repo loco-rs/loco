@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "citexts")]
+#[model(table_name = "citexts")]
 pub struct CitextRow {
     pub id: Id<CitextRow>,
     pub cival: Option<Citext>,

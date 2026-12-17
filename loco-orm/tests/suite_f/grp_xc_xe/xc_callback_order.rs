@@ -24,7 +24,7 @@ fn take() -> Vec<&'static str> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(table = "xc_co_notes", callbacks)]
+#[model(table_name = "xc_co_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
@@ -136,7 +136,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             "after_save_3",
         ]
     );
-    note.delete(db).await.unwrap();
+    note.destroy(db).await.unwrap();
     assert_eq!(
         take(),
         [

@@ -49,8 +49,8 @@ impl Change for P {
             t.integer("a").null();
             t.integer("par").null();
         });
-        s.add_foreign_key("st_kid", "par", "st_par", "id");
-        s.add_check("st_kid", "pos", "a >= 0");
+        s.add_foreign_key("st_kid", "st_par").column("par");
+        s.add_check_constraint("st_kid", "pos", "a >= 0");
     }
 }
 
@@ -65,8 +65,8 @@ impl Change for Ren {
 struct Drop;
 impl Change for Drop {
     fn change(&self, s: &mut Schema) {
-        s.remove_check("st_kid2", "pos", "a >= 0");
-        s.remove_foreign_key("st_kid2", "owner", "st_par", "id");
+        s.remove_check_constraint("st_kid2", "pos", "a >= 0");
+        s.remove_foreign_key("st_kid2", "st_par").column("owner");
     }
 }
 

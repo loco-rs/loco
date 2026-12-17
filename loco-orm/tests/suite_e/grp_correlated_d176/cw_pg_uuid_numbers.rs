@@ -39,7 +39,7 @@ async fn ddl(db: &Db, statements: &[&str]) {
 
 // ---------------------------------------------------------------- UUIDType (uuid_data_type)
 
-#[model(table = "cw_uuid_types")]
+#[model(table_name = "cw_uuid_types")]
 pub struct UuidType {
     pub id: Id<UuidType>,
     pub guid: Option<Uuid>,
@@ -152,9 +152,13 @@ async fn uuid_change_format_does_not_mark_dirty() {
         let braced: Uuid = format!("{{{id}}}").parse().unwrap();
         let simple: Uuid = id.replace('-', "").parse().unwrap();
         for spelling in [upper, braced, simple] {
-            assert!(!model.clone().change().guid(spelling).is_changed());
+            assert!(!model.clone().change().guid(spelling).has_changes_to_save());
         }
-        assert!(model.clone().change().guid(Uuid::new_v4()).is_changed());
+        assert!(model
+            .clone()
+            .change()
+            .guid(Uuid::new_v4())
+            .has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[UT_SQLITE]).await;
@@ -167,10 +171,10 @@ async fn uuid_change_format_does_not_mark_dirty() {
 
 // ---------------------------------------------------------------- uniqueness
 
-#[model(table = "cw_uuid_uniq")]
+#[model(table_name = "cw_uuid_uniq")]
 pub struct UuidUniq {
     pub id: Id<UuidUniq>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub guid: Uuid,
 }
 
@@ -221,9 +225,9 @@ async fn uniqueness_validation_ignores_uuid() {
 
 // ---------------------------------------------------------------- id default override
 
-#[model(table = "cw_uuid_nodef")]
+#[model(table_name = "cw_uuid_nodef")]
 pub struct NoDefault {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
 }
@@ -278,30 +282,30 @@ async fn id_allows_default_override_via_nil() {
 
 // ---------------------------------------------------------------- disable_joins with uuid keys
 
-#[model(table = "cw_uuid_forums")]
+#[model(table_name = "cw_uuid_forums")]
 #[has_many(posts: Post)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(comments_without_joins: Comment, through = posts, source = comments, disable_joins)]
 pub struct Forum {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: Option<String>,
 }
 
-#[model(table = "cw_uuid_posts")]
+#[model(table_name = "cw_uuid_posts")]
 #[belongs_to(forum: Forum)]
 #[has_many(comments: Comment)]
 pub struct Post {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub forum_id: Option<Uuid>,
     pub title: Option<String>,
 }
 
-#[model(table = "cw_uuid_comments")]
+#[model(table_name = "cw_uuid_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub post_id: Option<Uuid>,
     pub content: Option<String>,
@@ -396,7 +400,7 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
 
 // ---------------------------------------------------------------- numbers
 
-#[model(table = "cw_numbers")]
+#[model(table_name = "cw_numbers")]
 pub struct Number {
     pub id: Id<Number>,
     pub single: f32,
@@ -431,9 +435,9 @@ async fn reassigning_infinity() {
             .change()
             .single(f32::INFINITY)
             .double(f64::NEG_INFINITY);
-        assert!(!same.is_changed());
+        assert!(!same.has_changes_to_save());
         // Control: it does see a real change.
-        assert!(rec.change().single(1.0).is_changed());
+        assert!(rec.change().single(1.0).has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[NUM_SQLITE]).await;
@@ -459,8 +463,8 @@ async fn reassigning_nan_not_marked_changed() {
         let rec = Number::find(rec.id, db).await.unwrap();
         assert!(rec.single.is_nan() && rec.double.is_nan());
         let same = rec.clone().change().single(f32::NAN).double(f64::NAN);
-        assert!(!same.is_changed());
-        assert!(rec.change().double(1.0).is_changed());
+        assert!(!same.has_changes_to_save());
+        assert!(rec.change().double(1.0).has_changes_to_save());
     }
     // SQLite has no NaN (it stores NaN as NULL, which `NOT NULL` refuses), so the
     // load-then-reassign premise exists on PostgreSQL only.

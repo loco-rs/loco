@@ -7,7 +7,7 @@ use crate::ar::rq::RqAuthor;
 
 /// `Book` (`book.rb`) with `belongs_to :author` and every column of its table; the integer-enum
 /// columns are plain integers here (the record serialiser names them by table and column).
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: RqAuthor, foreign_key = author_id)]
 pub struct HyBook {
     pub id: Id<HyBook, i32>,
@@ -55,7 +55,7 @@ crate::ser_model!(HyBook);
 // ---- `relation/select_test.rb`: the shapes a select list names its entries by -------------------
 
 /// `title` and `post_title`: `select("UPPER(title)" => :title, title: :post_title)`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct HySel {
     pub id: Id<HySel>,
     pub title: String,
@@ -64,7 +64,7 @@ pub struct HySel {
 crate::ser_model!(HySel);
 
 /// `select("UPPER(title)" => :from, title: :group)`: both names are reserved words.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct HyReserved {
     pub id: Id<HyReserved>,
     #[column(name = "from")]
@@ -75,7 +75,7 @@ pub struct HyReserved {
 crate::ser_model!(HyReserved);
 
 /// `posts: { title: :post_title }, comments: { body: :comment_body }`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct HyFew {
     pub id: Id<HyFew>,
     pub post_title: String,
@@ -84,7 +84,7 @@ pub struct HyFew {
 crate::ser_model!(HyFew);
 
 /// The two comment bodies of `comments` and `comments_with_extend`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct HyTwo {
     pub id: Id<HyTwo>,
     pub post_title: String,
@@ -101,7 +101,7 @@ loco_orm::alias!(
 // ---- `associations/eager_singularization_test.rb`: tables the test makes itself ---------------
 
 /// `EagerSingularizationTest::Virus`: `belongs_to :octopus` (table `viri`).
-#[model(table = "viri")]
+#[model(table_name = "viri")]
 #[belongs_to(octopus: Octopus, foreign_key = octopus_id)]
 pub struct Virus {
     pub id: Id<Virus>,
@@ -111,7 +111,7 @@ pub struct Virus {
 crate::ser_model!(Virus);
 
 /// `Octopus`: `has_one :virus` (table `octopi`).
-#[model(table = "octopi")]
+#[model(table_name = "octopi")]
 #[has_one(virus: Virus, foreign_key = octopus_id)]
 pub struct Octopus {
     pub id: Id<Octopus>,
@@ -120,7 +120,7 @@ pub struct Octopus {
 crate::ser_model!(Octopus);
 
 /// `Pass`: `belongs_to :bus`.
-#[model(table = "passes")]
+#[model(table_name = "passes")]
 #[belongs_to(bus: Bus, foreign_key = bus_id)]
 pub struct Pass {
     pub id: Id<Pass>,
@@ -130,7 +130,7 @@ pub struct Pass {
 crate::ser_model!(Pass);
 
 /// `Bus`: `has_many :passes` (table `buses`).
-#[model(table = "buses")]
+#[model(table_name = "buses")]
 #[has_many(passes: Pass, foreign_key = bus_id)]
 pub struct Bus {
     pub id: Id<Bus>,
@@ -140,7 +140,7 @@ crate::ser_model!(Bus);
 
 /// `Crisis` of this test: `has_many :analyses`, `:successes, through:`, `:dresses`,
 /// `:compresses, through:` (the habtm side is `hc::Crisis`).
-#[model(table = "crises")]
+#[model(table_name = "crises")]
 #[has_many(analyses: Analysis, foreign_key = crisis_id)]
 #[has_many(successes: Success, through = analyses, source = success)]
 #[has_many(dresses: Dress, foreign_key = crisis_id)]
@@ -152,7 +152,7 @@ pub struct SingCrisis {
 crate::ser_model!(SingCrisis);
 
 /// `Analysis`: `belongs_to :crisis`, `belongs_to :success`.
-#[model(table = "analyses")]
+#[model(table_name = "analyses")]
 #[belongs_to(crisis: SingCrisis, foreign_key = crisis_id)]
 #[belongs_to(success: Success, foreign_key = success_id)]
 pub struct Analysis {
@@ -163,7 +163,7 @@ pub struct Analysis {
 crate::ser_model!(Analysis);
 
 /// `Success`: `has_many :analyses`, `has_many :crises, through: :analyses`.
-#[model(table = "successes")]
+#[model(table_name = "successes")]
 #[has_many(analyses: Analysis, foreign_key = success_id)]
 #[has_many(crises: SingCrisis, through = analyses, source = crisis)]
 pub struct Success {
@@ -173,7 +173,7 @@ pub struct Success {
 crate::ser_model!(Success);
 
 /// `Dress`: `belongs_to :crisis`, `has_many :compresses`.
-#[model(table = "dresses")]
+#[model(table_name = "dresses")]
 #[belongs_to(crisis: SingCrisis, foreign_key = crisis_id)]
 #[has_many(compresses: Compress, foreign_key = dress_id)]
 pub struct Dress {
@@ -183,7 +183,7 @@ pub struct Dress {
 crate::ser_model!(Dress);
 
 /// `Compress`: `belongs_to :dress`.
-#[model(table = "compresses")]
+#[model(table_name = "compresses")]
 #[belongs_to(dress: Dress, foreign_key = dress_id)]
 pub struct Compress {
     pub id: Id<Compress>,
@@ -201,7 +201,7 @@ pub static CONTENT_DESTROYED: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 pub static POSITION_DESTROYED: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 
 /// `Content`: `has_one :content_position, dependent: :destroy`; `before_destroy` records the id.
-#[model(table = "content", callbacks)]
+#[model(table_name = "content", callbacks)]
 #[has_one(content_position: HyContentPosition, foreign_key = content_id, dependent = delete)]
 pub struct HyContent {
     pub id: Id<HyContent>,
@@ -224,7 +224,7 @@ impl Callbacks for HyContent {
 }
 
 /// `ContentPosition`: `belongs_to :content, dependent: :destroy`.
-#[model(table = "content_positions", callbacks)]
+#[model(table_name = "content_positions", callbacks)]
 #[belongs_to(content: HyContent, foreign_key = content_id, dependent = delete)]
 pub struct HyContentPosition {
     pub id: Id<HyContentPosition>,
@@ -247,7 +247,7 @@ impl Callbacks for HyContentPosition {
 // ---- `associations/required_test.rb`: tables the test makes itself ----------------------------
 
 /// `RequiredAssociationsTest::Parent`: `has_one :child`, not required.
-#[model(table = "parents")]
+#[model(table_name = "parents")]
 #[has_one(child: ReqChild, foreign_key = parent_id)]
 pub struct ReqParent {
     pub id: Id<ReqParent>,
@@ -256,7 +256,7 @@ crate::ser_model!(ReqParent);
 
 /// `Child`: `belongs_to :parent` with `belongs_to_required_by_default = false`: the column is
 /// nullable and the field an `Option`.
-#[model(table = "children")]
+#[model(table_name = "children")]
 #[belongs_to(parent: ReqParent, foreign_key = parent_id)]
 pub struct ReqChild {
     pub id: Id<ReqChild>,
@@ -265,7 +265,7 @@ pub struct ReqChild {
 crate::ser_model!(ReqChild);
 
 /// `subclass_of(Parent) { has_one :child, required: true, inverse_of: false }`.
-#[model(table = "parents")]
+#[model(table_name = "parents")]
 #[has_one(child: ReqOneChild, foreign_key = parent_id, required)]
 pub struct ReqOneParent {
     pub id: Id<ReqOneParent>,
@@ -273,7 +273,7 @@ pub struct ReqOneParent {
 crate::ser_model!(ReqOneParent);
 
 /// Its child: `children (parent_id)`.
-#[model(table = "children")]
+#[model(table_name = "children")]
 pub struct ReqOneChild {
     pub id: Id<ReqOneChild>,
     pub parent_id: Option<Id<ReqOneParent>>,
@@ -283,7 +283,7 @@ crate::ser_model!(ReqOneChild);
 // ---- `touch_later_test.rb`: `Node` and `Tree` with their touching `belongs_to` ------------------
 
 /// `Tree` (`tree.rb`): `updated_at` is stamped by a touch.
-#[model(table = "trees")]
+#[model(table_name = "trees")]
 pub struct HyTree {
     pub id: Id<HyTree>,
     pub name: Option<String>,
@@ -294,7 +294,7 @@ crate::ser_model!(HyTree);
 
 /// `Node` (`node.rb`): `belongs_to :tree, touch: true`, `belongs_to :parent, class_name: "Node",
 /// touch: true, optional: true`.
-#[model(table = "nodes")]
+#[model(table_name = "nodes")]
 #[belongs_to(tree: HyTree, foreign_key = tree_id, touch)]
 #[belongs_to(parent: HyNode, foreign_key = parent_id, touch)]
 pub struct HyNode {
@@ -319,7 +319,7 @@ pub mod refl {
 
     /// `Pirate` (`pirate.rb`): all 19 of its relations, in the file's order. The autosave ones are
     /// those `accepts_nested_attributes_for` makes; the rest carry no option.
-    #[model(table = "pirates")]
+    #[model(table_name = "pirates")]
     #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
     #[belongs_to(non_validated_parrot: Parrot, foreign_key = parrot_id)]
     #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave, validate)]
@@ -346,24 +346,24 @@ pub mod refl {
     crate::ser_model!(Pirate);
 
     /// `Treasure`: `belongs_to :looter, polymorphic: true`, `has_many :price_estimates, as: :estimate_of`.
-    #[model(table = "treasures")]
+    #[model(table_name = "treasures")]
     #[has_many(price_estimates: PriceEstimate, as = estimate_of)]
     pub struct Treasure {
         pub id: Id<Treasure>,
         pub name: Option<String>,
         #[column(name = "type")]
         pub type_: Option<String>,
-        #[morph_to(Pirate)]
+        #[polymorphic(Pirate)]
         pub looter: Looter,
         pub ship_id: Option<i64>,
     }
     crate::ser_model!(Treasure);
 
     /// `PriceEstimate`: `belongs_to :estimate_of, polymorphic: true`.
-    #[model(table = "price_estimates")]
+    #[model(table_name = "price_estimates")]
     pub struct PriceEstimate {
         pub id: Id<PriceEstimate>,
-        #[morph_to(Treasure)]
+        #[polymorphic(Treasure)]
         pub estimate_of: EstimateOf,
         pub price: Option<i32>,
         pub currency: Option<String>,
@@ -371,7 +371,7 @@ pub mod refl {
     crate::ser_model!(PriceEstimate);
 
     /// `Client`: the target of `Firm`'s relations (table `companies`).
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     pub struct Client {
         pub id: Id<Client>,
         pub firm_id: Option<Id<Firm>>,
@@ -381,7 +381,7 @@ pub mod refl {
     /// `Firm`: one relation of each kind per option set `ActiveRecord::Reflection.create(kind,
     /// name, nil, options, Firm)` is given: none, `validate: true`, `autosave: true`, and
     /// `autosave: true, validate: false`.
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     #[has_many(clients: Client, foreign_key = firm_id)]
     #[has_many(clients_validate: Client, foreign_key = firm_id, validate)]
     #[has_many(clients_autosave: Client, foreign_key = firm_id, autosave)]
@@ -406,7 +406,7 @@ pub mod refl {
 use crate::ar::cr::{CrAuthor, CrOrder};
 
 /// `Cpk::BookWithRequiredOrder`: `belongs_to :order, foreign_key: [:shop_id, :order_id], required`.
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 #[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), required)]
 pub struct BookWithRequiredOrder {
     pub author_id: Id<CrAuthor>,
@@ -418,7 +418,7 @@ pub struct BookWithRequiredOrder {
 crate::ser_model!(BookWithRequiredOrder);
 
 /// `Developer` as the required-parent tests read it: the columns Rails selects.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct RqDeveloper {
     pub id: Id<RqDeveloper>,
     pub name: Option<String>,
@@ -434,7 +434,7 @@ pub struct RqDeveloper {
 crate::ser_model!(RqDeveloper);
 
 /// `ShipRequired`: `self.table_name = "ships"`, `belongs_to :developer, required: true`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(developer: RqDeveloper, foreign_key = developer_id, required)]
 pub struct RqShip {
     pub id: Id<RqShip>,
@@ -452,7 +452,7 @@ pub struct RqShip {
 crate::ser_model!(RqShip);
 
 /// The `Temp` model of the test: the same with `belongs_to_required_validates_foreign_key = true`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(developer: RqDeveloper, foreign_key = developer_id, required = always)]
 pub struct RqShipAlways {
     pub id: Id<RqShipAlways>,
@@ -473,7 +473,7 @@ crate::ser_model!(RqShipAlways);
 // :category, author_favorites: :favorite_author)` (D242, `assoc-fixture-models`) ---------------
 
 /// `Author` with every column of `authors` and the three includes of the test.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: NiPost, foreign_key = author_id)]
 #[has_many(categorizations: NiCategorization, foreign_key = author_id)]
 #[has_many(author_favorites: NiAuthorFavorite, foreign_key = author_id)]
@@ -489,7 +489,7 @@ pub struct NiAuthor {
 crate::ser_model!(NiAuthor);
 
 /// `Post`: `has_many :comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: NiComment, foreign_key = post_id)]
 pub struct NiPost {
     pub id: Id<NiPost>,
@@ -500,7 +500,7 @@ pub struct NiPost {
 crate::ser_model!(NiPost);
 
 /// `Comment`: `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct NiComment {
     pub id: Id<NiComment>,
     pub post_id: Id<NiPost>,
@@ -509,7 +509,7 @@ pub struct NiComment {
 crate::ser_model!(NiComment);
 
 /// `Categorization`: `belongs_to :category`, `belongs_to :author`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: NiCategory, foreign_key = category_id)]
 pub struct NiCategorization {
     pub id: Id<NiCategorization>,
@@ -520,7 +520,7 @@ pub struct NiCategorization {
 crate::ser_model!(NiCategorization);
 
 /// `Category`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct NiCategory {
     pub id: Id<NiCategory>,
     pub name: String,
@@ -528,7 +528,7 @@ pub struct NiCategory {
 crate::ser_model!(NiCategory);
 
 /// `AuthorFavorite`: `belongs_to :favorite_author, class_name: "Author"`.
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(favorite_author: NiAuthor, foreign_key = favorite_author_id)]
 pub struct NiAuthorFavorite {
     pub id: Id<NiAuthorFavorite>,
@@ -540,7 +540,7 @@ crate::ser_model!(NiAuthorFavorite);
 // ---- cars with a bulb that cannot be destroyed (replace failure) -------------------------------
 
 /// `Car`: `has_many :failed_bulbs, class_name: "FailedBulb", dependent: :destroy` (`car.rb`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(failed_bulbs: HyFailedBulb, foreign_key = car_id, dependent = delete)]
 pub struct HyFailedCar {
     pub id: Id<HyFailedCar>,
@@ -563,7 +563,7 @@ fn hy_defaulty(q: Query<HyFailedBulb>) -> Query<HyFailedBulb> {
 }
 
 /// `FailedBulb < Bulb`: `before_destroy { throw(:abort) }`, over `Bulb`'s default scope.
-#[model(table = "bulbs", default_scope = hy_defaulty, callbacks)]
+#[model(table_name = "bulbs", default_scope = hy_defaulty, callbacks)]
 #[belongs_to(car: HyFailedCar, foreign_key = car_id)]
 pub struct HyFailedBulb {
     #[column(name = "ID")]
@@ -577,7 +577,7 @@ pub struct HyFailedBulb {
 crate::ser_model!(HyFailedBulb);
 
 impl Callbacks for HyFailedBulb {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

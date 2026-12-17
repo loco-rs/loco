@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Author`: `has_many :author_favorites` (the `AuthorFavoriteWithScope` class: a default order).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(author_favorites: AuthorFavorite, foreign_key = author_id, scope = |q| q.order(AuthorFavorite::id))]
 pub struct Author {
     pub id: Id<Author>,
@@ -15,7 +15,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `AuthorFavoriteWithScope` over `author_favorites`.
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 pub struct AuthorFavorite {
     pub id: Id<AuthorFavorite>,
     pub author_id: Option<Id<Author>>,
@@ -23,7 +23,7 @@ pub struct AuthorFavorite {
 crate::ser_model!(AuthorFavorite);
 
 /// `Post`: `belongs_to :author`, `has_many :author_favorites_with_scope, through: :author`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(author_favorites_with_scope: AuthorFavorite, through = author, source = author_favorites)]
 pub struct Post {

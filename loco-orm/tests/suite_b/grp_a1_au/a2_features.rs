@@ -19,7 +19,7 @@ use loco_orm::raw;
 use loco_orm::Destroy;
 use loco_orm::Graph;
 
-#[model(table = "a2f_captains")]
+#[model(table_name = "a2f_captains")]
 #[has_one(ship: Ship, foreign_key = captain_id, autosave)]
 #[has_one(plain_ship: Ship, foreign_key = captain_id)]
 #[has_one(manual_ship: Ship, foreign_key = captain_id, autosave = false)]
@@ -32,7 +32,7 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "a2f_ships")]
+#[model(table_name = "a2f_ships")]
 #[belongs_to(captain: Captain, autosave)]
 #[belongs_to(plain_captain: Captain, foreign_key = captain_id)]
 pub struct Ship {
@@ -42,7 +42,7 @@ pub struct Ship {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "a2f_birds")]
+#[model(table_name = "a2f_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]

@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fx_authors")]
+#[model(table_name = "fx_authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,
@@ -27,13 +27,13 @@ pub struct Author {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "fx_tags")]
+#[model(table_name = "fx_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "fx_posts")]
+#[model(table_name = "fx_posts")]
 #[belongs_to(author: Author)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "fx_posts_tags")]
 pub struct Post {
@@ -43,11 +43,11 @@ pub struct Post {
     pub meta: Json<serde_json::Value>,
 }
 
-#[model(table = "fx_comments")]
+#[model(table_name = "fx_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
-    #[morph_to(Post, Author)]
+    #[polymorphic(Post, Author)]
     pub commentable: Commentable,
 }
 
@@ -66,7 +66,7 @@ pub enum Status {
     Live = 2,
 }
 
-#[model(table = "fx_tickets")]
+#[model(table_name = "fx_tickets")]
 pub struct Ticket {
     pub id: Id<Ticket>,
     pub status: Status,

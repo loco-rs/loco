@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Dialect};
 
-#[model(table = "d262_nums")]
+#[model(table_name = "d262_nums")]
 pub struct Num {
     pub id: Id<Num>,
     pub name: String,
@@ -176,7 +176,7 @@ async fn unbounded_decimal_column_declares_numeric() {
 
 // -- 3. `belongs_to(touch)` inside a savepoint block is queued (touch-later) -----------------
 
-#[model(table = "d262_boards")]
+#[model(table_name = "d262_boards")]
 pub struct Board {
     pub id: Id<Board>,
     pub pinned_at: Option<NaiveDateTime>,
@@ -184,14 +184,14 @@ pub struct Board {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(table = "d262_pins")]
+#[model(table_name = "d262_pins")]
 #[belongs_to(board: Board, foreign_key = board_id, touch = pinned_at)]
 pub struct Pin {
     pub id: Id<Pin>,
     pub board_id: Option<Id<Board>>,
 }
 
-#[model(table = "d262_cards")]
+#[model(table_name = "d262_cards")]
 #[belongs_to(board: Board, foreign_key = board_id, touch)]
 pub struct Card {
     pub id: Id<Card>,
@@ -295,20 +295,20 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         );
 
         // A parent deleted in the transaction is not touched at its end.
-        let before_delete = board_updates();
+        let before_destroy = board_updates();
         let doomed = Board::new().create(&db).await.unwrap();
         let child = Card::new().board_id(doomed.id).create(&db).await.unwrap();
-        let before_delete = before_delete.max(board_updates());
+        let before_destroy = before_destroy.max(board_updates());
         db.transaction(async |tx| {
             child.touch(tx).await?;
-            doomed.clone().delete(tx).await?;
+            doomed.clone().destroy(tx).await?;
             Ok::<_, loco_orm::Error>(())
         })
         .await
         .unwrap();
         assert_eq!(
             board_updates(),
-            before_delete,
+            before_destroy,
             "no UPDATE of a deleted parent"
         );
 
@@ -322,7 +322,7 @@ async fn parent_touches_in_a_transaction_are_one_update() {
 
 // -- 6. a relation with `touch` and `counter_cache` is one `UPDATE` (counter-touch-merge) ----
 
-#[model(table = "d262_ct_topics")]
+#[model(table_name = "d262_ct_topics")]
 pub struct CtTopic {
     pub id: Id<CtTopic>,
     #[column(default)]
@@ -333,7 +333,7 @@ pub struct CtTopic {
     pub lock_version: i32,
 }
 
-#[model(table = "d262_ct_replies")]
+#[model(table_name = "d262_ct_replies")]
 #[belongs_to(topic: CtTopic, foreign_key = topic_id, counter_cache = replies_count, touch)]
 pub struct CtReply {
     pub id: Id<CtReply>,
@@ -409,7 +409,7 @@ async fn counter_and_touch_are_one_update() {
         assert_eq!(state(b.id).await, (1, 1));
 
         // Delete: one `UPDATE`.
-        moved.delete(&db).await.unwrap();
+        moved.destroy(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(

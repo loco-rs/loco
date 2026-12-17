@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `zines` (postgres+sqlite).
-#[model(table = "zines")]
+#[model(table_name = "zines")]
 pub struct Zine {
     pub id: Id<Zine>,
     pub title: Option<String>,

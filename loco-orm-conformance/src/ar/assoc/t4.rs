@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 // ---- books, subscriptions, subscribers (string key `nick`) -----------------------------------
 
 /// `Book`: `has_many :subscriptions`, `has_many :subscribers, through: :subscriptions`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: Subscription, foreign_key = book_id)]
 #[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber)]
 pub struct Book {
@@ -17,7 +17,7 @@ pub struct Book {
 crate::ser_model!(Book);
 
 /// `Subscription`: `belongs_to :subscriber, counter_cache: :books_count`, `belongs_to :book`.
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(subscriber: Subscriber, counter_cache = books_count)]
 #[belongs_to(book: Book)]
 pub struct Subscription {
@@ -28,10 +28,10 @@ pub struct Subscription {
 crate::ser_model!(Subscription);
 
 /// `Subscriber`, keyed on the string `nick`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 #[has_many(subscriptions: Subscription, foreign_key = subscriber_id)]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -46,7 +46,7 @@ crate::ser_model!(Subscriber);
 // ---- named categories: `belongs_to :named_category, primary_key: :name` ----------------------
 
 /// `Category`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct Category {
     pub id: Id<Category>,
     pub name: String,
@@ -59,7 +59,7 @@ crate::ser_model!(Category);
 
 /// `Categorization`: `belongs_to :author`, `belongs_to :named_category, class_name: "Category",
 /// primary_key: :name, foreign_key: :named_category_name`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author: Author)]
 #[belongs_to(named_category: Category, foreign_key = named_category_name, primary_key = name)]
 pub struct Categorization {
@@ -75,7 +75,7 @@ crate::ser_model!(Categorization);
 /// `Author`: `has_many :categorizations`, `has_many :named_categories, through: :categorizations`,
 /// `has_many :essays, primary_key: :name, as: :writer` (the `writer_type` / `writer_id` pair is
 /// read by the relation filter) and the categories and owners through them.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
 #[has_many(named_categories: Category, through = categorizations, source = named_category)]
 #[has_many(essays: Essay, foreign_key = writer_id, primary_key = name, scope = |q| q.filter(Essay::writer_type.eq("Author")))]
@@ -99,7 +99,7 @@ crate::ser_model!(Author);
 /// `Person`: `has_many :references`, `has_many :jobs, through: :references`, `has_many :agents`
 /// (`foreign_key: "primary_contact_id"`) and `has_many :agents_of_agents, through: :agents,
 /// source: :agents`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: Reference, foreign_key = person_id)]
 #[has_many(jobs: Job, through = references, source = job)]
 #[has_many(jobs_with_dependent_destroy: Job, through = references, source = job, dependent = delete)]
@@ -133,7 +133,7 @@ pub struct Person {
 crate::ser_model!(Person);
 
 /// A `jobs` row.
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub ideal_reference_id: Option<i32>,
@@ -141,7 +141,7 @@ pub struct Job {
 crate::ser_model!(Job);
 
 /// `Reference`: `belongs_to :person`, `belongs_to :job`.
-#[model(table = "references", callbacks)]
+#[model(table_name = "references", callbacks)]
 #[belongs_to(person: Person)]
 #[belongs_to(job: Job, foreign_key = job_id)]
 pub struct Reference {
@@ -156,7 +156,7 @@ crate::ser_model!(Reference);
 
 /// `people` without the `lock_version` column, so the hook's write is one statement and can run on
 /// whichever executor the delete runs on.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct PersonComments {
     pub id: Id<PersonComments>,
     pub comments: Option<String>,
@@ -168,7 +168,7 @@ pub static MAKE_COMMENTS: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 /// `before_destroy :make_comments`: `person.update comments: "Reference destroyed"` when
 /// `Reference.make_comments` is set. The hook writes on the executor the delete runs on.
 impl Callbacks for Reference {
-    async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
         if MAKE_COMMENTS.load(std::sync::atomic::Ordering::SeqCst)
             && let Some(person) = self.person_id
         {
@@ -185,10 +185,10 @@ impl Callbacks for Reference {
 // ---- companies, contracts, developers ----------------------------------------------------------
 
 /// `Developer`: `validates_length_of :name, within: 3..20`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct Developer {
     pub id: Id<Developer>,
-    #[validate(length(min = 3, max = 20))]
+    #[validate(length(minimum = 3, maximum = 20))]
     pub name: Option<String>,
     #[column(default)]
     pub salary: Option<i32>,
@@ -197,7 +197,7 @@ pub struct Developer {
 crate::ser_model!(Developer);
 
 /// `Company`: `has_many :contracts`, `has_many :developers, through: :contracts`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: Contract, foreign_key = company_id)]
 #[has_many(developers: Developer, through = contracts, source = developer)]
 #[has_many(strict_contracts: StrictContract, foreign_key = company_id)]
@@ -211,7 +211,7 @@ pub struct Company {
 crate::ser_model!(Company);
 
 /// `Contract`: the join of a company and a developer.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 #[belongs_to(developer: Developer)]
 #[belongs_to(company: Company)]
 pub struct Contract {
@@ -222,7 +222,7 @@ pub struct Contract {
 crate::ser_model!(Contract);
 
 /// `Contract.validate { |r| r.errors.add(:base, "Invalid Contract") }`.
-#[model(table = "contracts", callbacks)]
+#[model(table_name = "contracts", callbacks)]
 #[belongs_to(developer: Developer)]
 #[belongs_to(company: Company)]
 pub struct StrictContract {
@@ -242,7 +242,7 @@ impl Callbacks for StrictContract {
 
 /// `Post`: `has_many :readers`, `has_many :skimmers, -> { where skimmer: true }, class_name:
 /// "Reader"`, `has_many :impatient_people, through: :skimmers, source: :person`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(readers: PostReader, foreign_key = post_id)]
 #[has_many(skimmers: PostReader, foreign_key = post_id, scope = |q| q.filter(PostReader::skimmer.eq(true)))]
 #[has_many(impatient_people: ReaderPerson, through = skimmers, source = person)]
@@ -254,7 +254,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// A `readers` row.
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(person: ReaderPerson)]
 pub struct PostReader {
     pub id: Id<PostReader>,
@@ -265,7 +265,7 @@ pub struct PostReader {
 crate::ser_model!(PostReader);
 
 /// A `people` row read through `impatient_people`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct ReaderPerson {
     pub id: Id<ReaderPerson>,
     pub first_name: String,
@@ -279,9 +279,9 @@ crate::ser_model!(ReaderPerson);
 // ---- essays, owners: `primary_key: :name` with `as: :writer` -----------------------------------
 
 /// `Owner`: `belongs_to :essay, primary_key: :name`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct Owner {
-    #[key]
+    #[primary_key]
     pub owner_id: i64,
     pub name: Option<String>,
     #[timestamp(none)]
@@ -293,7 +293,7 @@ crate::ser_model!(Owner);
 
 /// `Essay`: `belongs_to :writer, primary_key: :name, polymorphic: true`, `belongs_to :category,
 /// primary_key: :name`, `has_one :owner, primary_key: :name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
 #[has_one(owner: Owner, foreign_key = essay_id, primary_key = name)]
 pub struct Essay {
@@ -309,7 +309,7 @@ crate::ser_model!(Essay);
 // ---- lazy readers: a source scope over a default scope ------------------------------------------
 
 /// `LazyReader`: `default_scope -> { where(skimmer: true) }`.
-#[model(table = "readers", default_scope = skimmers_only)]
+#[model(table_name = "readers", default_scope = skimmers_only)]
 pub struct LazyReader {
     pub id: Id<LazyReader>,
     pub post_id: Option<i64>,
@@ -326,7 +326,7 @@ fn skimmers_only(q: Query<LazyReader>) -> Query<LazyReader> {
 
 /// `Post`: `has_many :lazy_readers_skimmers_or_not, -> { where(skimmer: [true, false]) },
 /// class_name: "LazyReader"`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(lazy_readers_skimmers_or_not: LazyReader, foreign_key = post_id,
     scope = |q| q.rewhere(LazyReader::skimmer.in_list([true, false])))]
 pub struct LazyPost {
@@ -349,7 +349,7 @@ pub enum WhichTagged {
 }
 
 /// `Post` (the base of `TaggedPost`).
-#[model(table = "posts", sti(column = type_))]
+#[model(table_name = "posts", sti(column = type_))]
 pub struct TPost {
     pub id: Id<TPost>,
     pub title: String,
@@ -361,7 +361,7 @@ crate::ser_model!(TPost);
 
 /// `TaggedPost < Post`: `has_many :taggings` over the stored `TaggedPost` pair, `has_many
 /// :tags, through: :taggings`.
-#[model(table = "posts", sti(column = type_, kinds = [WhichTagged::TaggedPost], within = [TPost]))]
+#[model(table_name = "posts", sti(column = type_, kinds = [WhichTagged::TaggedPost], within = [TPost]))]
 #[has_many(taggings: Tagging, foreign_key = taggable_id,
     scope = |q| q.filter(Tagging::taggable_type.eq("TaggedPost")))]
 #[has_many(tags: Tag, through = taggings, source = tag)]
@@ -375,7 +375,7 @@ pub struct TaggedPost {
 crate::ser_model!(TaggedPost);
 
 /// A `tags` row.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,
@@ -385,7 +385,7 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// A `taggings` row, `taggable` left as the two columns.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
