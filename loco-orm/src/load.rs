@@ -1340,34 +1340,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
 ) -> &'static str {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
-    push_chain_joins(
-        ast,
-        R::hops(),
-        plural_name::<R>(),
-        left,
-        alias_target,
-        deleted,
-        from,
-        target_alias,
-    )
-}
-
-/// The joins of a relation's link chain `hops`, named `plural` where the chain ends. One body for
-/// every relation: only the chain and the name differ.
-#[allow(clippy::too_many_arguments)]
-fn push_chain_joins(
-    ast: &mut SelectAst,
-    mut hops: Vec<Hop>,
-    plural: &'static str,
-    left: bool,
-    alias_target: bool,
-    deleted: Option<Deleted>,
-    from: Option<&'static str>,
-    target_alias: Option<&'static str>,
-) -> &'static str {
     // A table the chain reaches again (the source table, or one a join already brought in)
     // is read under an alias, one per extra visit (`through-alias`). The target is the
     // table typed columns name, so it keeps its own name.
+    let mut hops = R::hops();
     apply_deleted(&mut hops, deleted);
     // The relation is already joined (Rails' JoinDependency merges `joins(:posts)` and
     // `left_outer_joins(:posts)` into one join, and the inner one wins): every link is a join
@@ -1447,7 +1423,7 @@ fn push_chain_joins(
             // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
             names[at] = target_alias.unwrap_or_else(|| {
                 rails_alias(
-                    &format!("{plural}_{}", hops[0].from_table),
+                    &format!("{}_{}", plural_name::<R>(), hops[0].from_table),
                     &used,
                 )
             });
@@ -1516,7 +1492,7 @@ fn push_chain_joins(
             });
         ast.joins.push(JoinAst {
             left,
-            assoc: (hop_at + 1 == hops.len()).then_some(plural),
+            assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             alias: (name != hop.to_table).then_some(name),
             ..plain_join(hop.to_table, on)
         });
@@ -4899,193 +4875,11 @@ fn windowed_per_parent(
     ast
 }
 
-/// What a hop-by-hop read found in `fetched`: the last stage's rows by the key they were reached
-/// from, one key map per earlier stage, and how the last link orders its rows.
-struct HopWalk<'a> {
-    finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, &'a crate::driver::Row)>>,
-    maps: Vec<crate::error::fx::FxHashMap<BindKey, Vec<Bind>>>,
-    ordered: bool,
-    distinct: bool,
-}
-
-/// Walks the stages of `hops` over `fetched`. One body for every relation: only `target` varies.
-fn walk_hops<'a>(
-    target: TargetMeta,
-    hops: &[Hop],
-    first_keys: &[Bind],
-    start: usize,
-    fetched: &'a Fetched,
-) -> Result<HopWalk<'a>> {
-    let last = hops.len() - 1;
-    let (levels, _) = walk_stages(target, hops, first_keys, fetched, start, last)?;
-    let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-    let width = target_slot(target, hops[last].to_table, hops[last].to_col)
-        .unwrap_or(target.columns.len());
-    let mut finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, &crate::driver::Row)>> =
-        Default::default();
-    for (index, row) in fetched
-        .rows(&stage_select(target, hops, last, None))
-        .enumerate()
-    {
-        if let Some(key) = decode_last(row, width)? {
-            finals.entry(bkey(&key)).or_default().push((index, row));
-        }
-    }
-    // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
-    // returned them when the scope has an order (`through_association.rb:33`).
-    let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
-    let distinct = hops.last().is_some_and(|h| h.scope.distinct);
-    let maps = levels
-        .into_iter()
-        .map(|pairs| {
-            let mut map: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
-            for (m, n) in pairs {
-                map.entry(bkey(&m)).or_default().push(n);
-            }
-            map
-        })
-        .collect();
-    Ok(HopWalk {
-        finals,
-        maps,
-        ordered,
-        distinct,
-    })
-}
-
-/// Asks for stage 0 and the follow-up that asks for each next stage once the one before is read,
-/// then plans the loads a link's scope names. One body for every relation: only `target` varies.
-fn plan_stages(
-    target: TargetMeta,
-    hops: Vec<Hop>,
-    first_keys: Vec<Bind>,
-    pool_keys: crate::error::fx::FxHashSet<BindKey>,
-    start: usize,
-    plan: &mut Plan,
-) -> (std::sync::Arc<std::sync::atomic::AtomicUsize>, usize) {
-    let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
-    let ask = {
-        let hops = hops.clone();
-        let stage = stage.clone();
-        move |fetched: Option<&Fetched>, plan: &mut Plan| {
-            use std::sync::atomic::Ordering;
-            let k = stage.load(Ordering::SeqCst);
-            if k >= hops.len() {
-                return;
-            }
-            let keys = if k == start {
-                first_keys.clone()
-            } else {
-                let Some(fetched) = fetched else { return };
-                match walk_stages(target, &hops, &first_keys, fetched, start, k) {
-                    Ok((_, keys)) => keys,
-                    // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
-                    Err(_) => Vec::new(),
-                }
-            };
-            let keys: Vec<Bind> = if k + 1 == hops.len() {
-                keys.into_iter()
-                    .filter(|key| !pool_keys.contains(&bkey(key)))
-                    .collect()
-            } else {
-                keys
-            };
-            if keys.is_empty() {
-                stage.store(hops.len(), Ordering::SeqCst);
-                return;
-            }
-            stage.store(k + 1, Ordering::SeqCst);
-            let build_hops = hops.clone();
-            plan.add(
-                stage_select(target, &hops, k, None),
-                keys,
-                Box::new(move |chunk| stage_select(target, &build_hops, k, Some(chunk))),
-            );
-        }
-    };
-    ask(None, plan);
-    let asked = stage.clone();
-    let last_stage = hops.len();
-    plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
-    // A link whose scope preloads (`-> { includes(:tagging) }`) plans those loads once its
-    // stage has been read.
-    for (at, hop) in hops.iter().enumerate() {
-        let Some(loads) = hop.scope.loads.clone() else {
-            continue;
-        };
-        let shape = stage_select(target, &hops, at, None);
-        let asked = stage.clone();
-        let done = std::sync::atomic::AtomicBool::new(false);
-        plan.follow(Box::new(move |fetched, plan| {
-            use std::sync::atomic::Ordering;
-            if done.load(Ordering::SeqCst)
-                || asked.load(Ordering::SeqCst) <= at
-                || !fetched.has(&shape)
-            {
-                return;
-            }
-            done.store(true, Ordering::SeqCst);
-            let rows: Vec<&crate::driver::Row> = fetched.rows(&shape).collect();
-            (loads.plan)(&rows, plan);
-        }));
-    }
-    (asked, last_stage)
-}
-
 impl<R, N> Include<R, N>
 where
     R: Relation,
     N: LoadSet<R::Target>,
 {
-    /// The pool rows as the `(target, owner key)` pairs the read paths return.
-    fn pool_rows(pooled: crate::error::fx::FxHashMap<R::Key, R::Target>) -> OwnedTargets<R> {
-        pooled
-            .into_iter()
-            .map(|(key, target)| (target, Some(key)))
-            .collect()
-    }
-
-    /// A relation that reaches one row from an owner (`has_one`, `belongs_to`) keeps the first row
-    /// read for each owner.
-    fn keep_first_per_owner(rows: &mut OwnedTargets<R>) {
-        if <R::Card as Cardinality>::SINGLE {
-            let mut seen = crate::error::fx::FxHashSet::default();
-            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
-        }
-    }
-
-    /// Adds the rows of `fetched` that this include's statement read for the `unique` keys.
-    fn read_wanted(
-        &self,
-        fetched: &Fetched,
-        unique: &[R::Key],
-        width: usize,
-        rows: &mut OwnedTargets<R>,
-    ) -> Result<()> {
-        let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
-        for row in fetched.rows(&self.shape()) {
-            let owner = <R::Key as SqlType>::decode(row, width)?;
-            if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
-                rows.push((<R::Target as Model>::__found(row, 0)?, owner));
-            }
-        }
-        Ok(())
-    }
-
-    /// A target read for `parent`, with the parent in its inverse slot (`inverse_of`) and its
-    /// nested values.
-    fn reach(
-        target: R::Target,
-        parent: &R::Source,
-        nested: <N as LoadSet<R::Target>>::Values,
-    ) -> Reached<R, N> {
-        <R::Inv as Inverse<R>>::found(&target, parent);
-        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-            target,
-            <R::Inv as Inverse<R>>::values::<N>(parent, nested),
-        )
-    }
-
     /// The statement this include sends, with one placeholder key: what a batch compares to merge
     /// includes (D422). An empty key list is the constant false and drops every other condition,
     /// so the shapes of two relations that differ only in their scope would be equal.
@@ -5239,7 +5033,13 @@ where
             for (parent, count) in parents.iter().zip(counts) {
                 let mut items: Vec<Reached<R, N>> = Vec::with_capacity(count);
                 for target in flat.by_ref().take(count) {
-                    items.push(Self::reach(target, parent, values[at].clone()));
+                    <R::Inv as Inverse<R>>::found(&target, parent);
+                    items.push(
+                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            target,
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
+                        ),
+                    );
                     at += 1;
                 }
                 out.push(<R::Card as Cardinality>::collect(
@@ -5350,14 +5150,82 @@ where
         let (start, first_keys) = self
             .middle_start(&owners)
             .unwrap_or_else(|| (0, owners.clone()));
-        let (asked, last_stage) = plan_stages(
-            TargetMeta::of::<R::Target>(),
-            hops,
-            first_keys,
-            pool_keys,
-            start,
-            plan,
-        );
+        let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
+        let ask = {
+            let hops = hops.clone();
+            let owners = first_keys;
+            let stage = stage.clone();
+            move |fetched: Option<&Fetched>, plan: &mut Plan| {
+                use std::sync::atomic::Ordering;
+                let k = stage.load(Ordering::SeqCst);
+                if k >= hops.len() {
+                    return;
+                }
+                let keys = if k == start {
+                    owners.clone()
+                } else {
+                    let Some(fetched) = fetched else { return };
+                    match walk_stages(
+                        TargetMeta::of::<R::Target>(),
+                        &hops,
+                        &owners,
+                        fetched,
+                        start,
+                        k,
+                    ) {
+                        Ok((_, keys)) => keys,
+                        // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
+                        Err(_) => Vec::new(),
+                    }
+                };
+                let keys: Vec<Bind> = if k + 1 == hops.len() {
+                    keys.into_iter()
+                        .filter(|key| !pool_keys.contains(&bkey(key)))
+                        .collect()
+                } else {
+                    keys
+                };
+                if keys.is_empty() {
+                    stage.store(hops.len(), Ordering::SeqCst);
+                    return;
+                }
+                stage.store(k + 1, Ordering::SeqCst);
+                let build_hops = hops.clone();
+                plan.add(
+                    stage_select(TargetMeta::of::<R::Target>(), &hops, k, None),
+                    keys,
+                    Box::new(move |chunk| {
+                        stage_select(TargetMeta::of::<R::Target>(), &build_hops, k, Some(chunk))
+                    }),
+                );
+            }
+        };
+        ask(None, plan);
+        let asked = stage.clone();
+        let last_stage = hops.len();
+        plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        // A link whose scope preloads (`-> { includes(:tagging) }`) plans those loads once its
+        // stage has been read.
+        for (at, hop) in hops.iter().enumerate() {
+            let Some(loads) = hop.scope.loads.clone() else {
+                continue;
+            };
+            let shape = stage_select(TargetMeta::of::<R::Target>(), &hops, at, None);
+            let asked = stage.clone();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst)
+                    || asked.load(Ordering::SeqCst) <= at
+                    || !fetched.has(&shape)
+                {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                let rows: Vec<&crate::driver::Row> = fetched.rows(&shape).collect();
+                (loads.plan)(&rows, plan);
+            }));
+        }
         if nested {
             // The relations nested under this one are asked for once the last stage is in
             // (Rails' `Preloader` takes the levels below a through together).
@@ -5389,9 +5257,15 @@ where
     /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
     fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, _) = self.split_pool(parents);
-        let mut rows = Self::pool_rows(pooled);
+        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+            .into_iter()
+            .map(|(key, target)| (target, Some(key)))
+            .collect();
         rows.extend(self.hop_rows(parents, fetched)?);
-        Self::keep_first_per_owner(&mut rows);
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
         Ok(rows)
     }
 
@@ -5416,29 +5290,55 @@ where
         let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
-        let HopWalk {
-            finals,
-            maps,
-            ordered,
-            distinct,
-        } = walk_hops(
+        let (levels, _) = walk_stages(
             TargetMeta::of::<R::Target>(),
             &hops,
             &first_keys,
-            start,
             fetched,
+            start,
+            last,
         )?;
-        let finals = finals
-            .into_iter()
-            .map(|(key, list)| {
-                let list: Result<Vec<(usize, R::Target)>> = list
-                    .into_iter()
-                    .map(|(index, row)| Ok((index, <R::Target as Model>::__found(row, 0)?)))
-                    .collect();
-                list.map(|list| (key, list))
-            })
-            .collect::<Result<crate::error::fx::FxHashMap<_, _>>>()?;
+        let decode_last = hops[last].key.ok_or_else(no_decoder)?;
+        let width = target_slot(
+            TargetMeta::of::<R::Target>(),
+            hops[last].to_table,
+            hops[last].to_col,
+        )
+        .unwrap_or(<R::Target as Model>::COLUMNS.len());
+        let mut finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, R::Target)>> =
+            Default::default();
+        for (index, row) in fetched
+            .rows(&stage_select(
+                TargetMeta::of::<R::Target>(),
+                &hops,
+                last,
+                None,
+            ))
+            .enumerate()
+        {
+            if let Some(key) = decode_last(row, width)? {
+                let name = bkey(&key);
+                finals
+                    .entry(name)
+                    .or_default()
+                    .push((index, <R::Target as Model>::__found(row, 0)?));
+            }
+        }
+        // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
+        // returned them when the scope has an order (`through_association.rb:33`).
+        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
+        let distinct = hops.last().is_some_and(|h| h.scope.distinct);
         let pooled = self.pool_by_key(&hops[last]);
+        let maps: Vec<crate::error::fx::FxHashMap<BindKey, Vec<Bind>>> = levels
+            .into_iter()
+            .map(|pairs| {
+                let mut map: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
+                for (m, n) in pairs {
+                    map.entry(bkey(&m)).or_default().push(n);
+                }
+                map
+            })
+            .collect();
         let mut rows = Vec::new();
         for (key, bind) in owner_keys {
             let mut at: Vec<Bind> = match (&skipped, &self.middle) {
@@ -5512,9 +5412,21 @@ where
     fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, unique) = self.split_pool(parents);
         let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
-        let mut rows = Self::pool_rows(pooled);
-        self.read_wanted(fetched, &unique, width, &mut rows)?;
-        Self::keep_first_per_owner(&mut rows);
+        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+            .into_iter()
+            .map(|(key, target)| (target, Some(key)))
+            .collect();
+        let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+        for row in fetched.rows(&self.shape()) {
+            let owner = <R::Key as SqlType>::decode(row, width)?;
+            if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+            }
+        }
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
         Ok(rows)
     }
 
@@ -5657,7 +5569,10 @@ where
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
             let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
-            let mut rows = Self::pool_rows(pooled);
+            let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+                .into_iter()
+                .map(|(key, target)| (target, Some(key)))
+                .collect();
             // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
             // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
             // link hands one row per owner on and the statement count is Rails' (D1860).
@@ -5687,7 +5602,13 @@ where
             } else if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
-                self.read_wanted(fetched, &unique, width, &mut rows)?;
+                let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+                for row in fetched.rows(&self.shape()) {
+                    let owner = <R::Key as SqlType>::decode(row, width)?;
+                    if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                        rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+                    }
+                }
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
@@ -5705,7 +5626,10 @@ where
             // A relation that reaches one row from an owner (`has_one`, `belongs_to`) keeps the
             // first row read for each owner, so the nested loads read that row's relations
             // only (Rails instantiates no record the `has_one` did not pick).
-            Self::keep_first_per_owner(&mut rows);
+            if <R::Card as Cardinality>::SINGLE {
+                let mut seen = crate::error::fx::FxHashSet::default();
+                rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+            }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = match planned {
                 Some(fetched) if self.nests_planned() => {
@@ -5741,7 +5665,13 @@ where
                         .remove(key)
                         .map(|rows| {
                             rows.into_iter()
-                                .map(|(target, nested)| Self::reach(target, parent, nested))
+                                .map(|(target, nested)| {
+                                    <R::Inv as Inverse<R>>::found(&target, parent);
+                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                                        target,
+                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested),
+                                    )
+                                })
                                 .collect()
                         })
                         .unwrap_or_default(),
@@ -5750,7 +5680,11 @@ where
                         .map(|rows| {
                             rows.iter()
                                 .map(|(target, nested)| {
-                                    Self::reach(target.clone(), parent, nested.clone())
+                                    <R::Inv as Inverse<R>>::found(target, parent);
+                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                                        target.clone(),
+                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested.clone()),
+                                    )
                                 })
                                 .collect()
                         })
@@ -5816,7 +5750,13 @@ where
             let mut out = Vec::with_capacity(parents.len());
             for (parent, span) in parents.iter().zip(spans) {
                 let items: Vec<Reached<R, N>> = span
-                    .map(|i| Self::reach(flat[i].clone(), parent, values[i].clone()))
+                    .map(|i| {
+                        <R::Inv as Inverse<R>>::found(&flat[i], parent);
+                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            flat[i].clone(),
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[i].clone()),
+                        )
+                    })
                     .collect();
                 out.push(<R::Card as Cardinality>::collect(
                     items,
