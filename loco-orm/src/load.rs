@@ -359,36 +359,43 @@ pub struct OptionalOne;
 #[doc(hidden)]
 pub struct Many;
 
+/// The rows of a relation to at most one record, shared by [`One`] and [`OptionalOne`].
+macro_rules! single_rows {
+    () => {
+        const SINGLE: bool = true;
+        type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
+        fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+            query.with_loads(M::__default_loads())
+        }
+        type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+        fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+            owner: Option<&I::Target>,
+            loads: L,
+        ) -> (Seeded<I>, L) {
+            (Seeded::lazy(owner), loads)
+        }
+        type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+        fn rows_in_n<R: Relation<Card = Self>>(
+            query: Query<R::Target>,
+            owner: Option<&R::Source>,
+        ) -> Self::RowsInN<R> {
+            Self::rows_in::<R>(query, owner)
+        }
+        type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+        fn rows_in<R: Relation<Card = Self>>(
+            query: Query<R::Target>,
+            owner: Option<&R::Source>,
+        ) -> Self::RowsIn<R> {
+            query.with_loads(<R::Inv as Inverse<R>>::lazy(
+                owner,
+                <R::Target as Model>::__default_loads(),
+            ))
+        }
+    };
+}
+
 impl Cardinality for One {
-    const SINGLE: bool = true;
-    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
-    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
-        query.with_loads(M::__default_loads())
-    }
-    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
-    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
-        owner: Option<&I::Target>,
-        loads: L,
-    ) -> (Seeded<I>, L) {
-        (Seeded::lazy(owner), loads)
-    }
-    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in_n<R: Relation<Card = Self>>(
-        query: Query<R::Target>,
-        owner: Option<&R::Source>,
-    ) -> Self::RowsInN<R> {
-        Self::rows_in::<R>(query, owner)
-    }
-    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(
-        query: Query<R::Target>,
-        owner: Option<&R::Source>,
-    ) -> Self::RowsIn<R> {
-        query.with_loads(<R::Inv as Inverse<R>>::lazy(
-            owner,
-            <R::Target as Model>::__default_loads(),
-        ))
-    }
+    single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
@@ -409,35 +416,7 @@ impl Cardinality for One {
 }
 
 impl Cardinality for OptionalOne {
-    const SINGLE: bool = true;
-    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
-    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
-        query.with_loads(M::__default_loads())
-    }
-    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
-    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
-        owner: Option<&I::Target>,
-        loads: L,
-    ) -> (Seeded<I>, L) {
-        (Seeded::lazy(owner), loads)
-    }
-    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in_n<R: Relation<Card = Self>>(
-        query: Query<R::Target>,
-        owner: Option<&R::Source>,
-    ) -> Self::RowsInN<R> {
-        Self::rows_in::<R>(query, owner)
-    }
-    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(
-        query: Query<R::Target>,
-        owner: Option<&R::Source>,
-    ) -> Self::RowsIn<R> {
-        query.with_loads(<R::Inv as Inverse<R>>::lazy(
-            owner,
-            <R::Target as Model>::__default_loads(),
-        ))
-    }
+    single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
         Some(item)

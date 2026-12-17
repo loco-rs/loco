@@ -232,6 +232,7 @@ since they restate the trait's own API.
 
 - `variant` **Annotate** — The `annotate` comments
 - `variant` **Distinct** — `SELECT DISTINCT`
+- `variant` **From** — The row source `from_raw` or `from_table` set (Rails `unscope(:from)`): the model's table again
 - `variant` **Group** — `GROUP BY` (Rails `unscope(:group)`)
 - `variant` **Having** — `HAVING` (of a grouped query)
 - `variant` **Limit** — `LIMIT`
