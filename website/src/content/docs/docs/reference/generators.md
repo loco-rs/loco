@@ -128,7 +128,7 @@ Every `field:type` argument to `model`/`migration`/`scaffold` is resolved in `lo
 
 Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alone, since `^` already implies non-null. On a parametrized type either flag may also ride on the base name ahead of the parameters — `decimal_len!:8:24` and `decimal_len:8:24!` are the same column.
 
-**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`big_integer`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
+**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`bigint`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
 
 | `type` (suffix variants) | Rust type | Migration column call | Arity |
 |---|---|---|---|
@@ -137,10 +137,10 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 | `text` / `text!` / `text^` | `Option<String>` / `String` / `String` | `t.text(..)` | — |
 | `small_int` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` | — |
 | `small_unsigned` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` — same as `small_int`, see below | — |
-| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `t.big_integer(..)` | — |
-| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `t.big_integer(..)` | — |
-| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `t.big_integer(..)` | — |
-| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `t.big_integer(..)` | — |
+| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
 | `float` / `!` / `^` | `Option<f32>` / `f32` / `f32` | `t.float(..)` | — |
 | `double` / `!` / `^` | `Option<f64>` / `f64` / `f64` | `t.double(..)` | — |
 | `decimal` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal_unbounded(..)` | — |
@@ -182,7 +182,7 @@ The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.big_integer()`, element type `i64`), matching the scalar `int` → `i64` change. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 

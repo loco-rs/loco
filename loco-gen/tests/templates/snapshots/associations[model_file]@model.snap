@@ -21,7 +21,7 @@ pub struct Post {
     pub id: Id<Post>,
     pub user_id: Id<User>,
     pub editor_id: Id<User>,
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub title: String,
     #[validate(presence)]
     pub body: String,

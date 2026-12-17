@@ -503,7 +503,7 @@ fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
         .expect("migration file");
     let mig = fs::read_to_string(mig).unwrap();
     assert!(
-        mig.contains(r#"t.big_integer("comments_count").default(0);"#),
+        mig.contains(r#"t.bigint("comments_count").default(0);"#),
         "{mig}"
     );
 }
