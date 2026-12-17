@@ -1,4 +1,4 @@
-error[E0599]: no method named `assign_attributes` found for struct `PersonChanges<T>` in the current scope
+error[E0599]: no method named `assign_attributes` found for struct `PersonChangeset<T>` in the current scope
   --> tests/ui/forbidden_attributes_protection__test_blank_attributes_should_not_raise.rs:18:29
    |
  6 | #[model(table_name = "people")]

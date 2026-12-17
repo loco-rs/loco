@@ -5,7 +5,7 @@ error[E0382]: borrow of moved value: `topic`
    |               ----- move occurs because `topic` has type `Topic`, which does not implement the `Copy` trait
 13 |     topic.destroy(db).await?;
    |           ----------- `topic` moved due to this method call
-14 |     topic.change().title("New Topic").update(db).await
+14 |     topic.change().set(Topic::title, "New Topic").update(db).await
    |     ^^^^^ value borrowed here after move
    |
 note: `destroy` takes ownership of the receiver `self`, which moves `topic`

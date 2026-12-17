@@ -13,7 +13,7 @@ pub struct Topic {
 }
 
 fn build() {
-    let _topic = Topic::new().content("string");
+    let _topic = Topic::new().set(Topic::content, "string");
 }
 
 fn main() {}

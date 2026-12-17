@@ -25,7 +25,7 @@ pub struct Region {
 }
 
 async fn assign(user: admin::RegionalUser, region: Region, db: &Db) -> Result<admin::RegionalUser> {
-    user.change().region_id(region.id).update(db).await
+    user.change().set(admin::RegionalUser::region_id, region.id).update(db).await
 }
 
 fn main() {}

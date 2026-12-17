@@ -16,7 +16,7 @@ pub struct Child {
 }
 
 async fn create(db: &Db) -> Result<Child> {
-    Child::new().create(db).await
+    Child::create(NewChild {}, db).await
 }
 
 fn main() {}

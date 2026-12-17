@@ -1,8 +1,8 @@
 error[E0277]: column `loco_orm::col::Col<PostgresqlEnum, __names::current_mood, 0, 1>` is `Mood`; it cannot be compared with `&str`
   --> tests/ui/adapters__postgresql__enum__test_invalid_enum_update.rs:22:5
    |
-22 |     record.change().current_mood("angry").update(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Mood` or an expression of that type
+22 |     record.change().set(PostgresqlEnum::current_mood, "angry").update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Mood` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<PostgresqlEnum, __names::current_mood, 0, 1>, Mood>` is not implemented for `&str`
    = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")

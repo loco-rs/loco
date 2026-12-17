@@ -1,5 +1,21 @@
-error[E0599]: no method named `color` found for struct `ReadonlyMinivanChanges<T>` in the current scope
- --> tests/ui/persistence_persistence__test_update_column_for_readonly_attribute.rs:9:30
+error[E0277]: cannot write column `loco_orm_conformance::ar::assoc::d2::readonly_minivan::__names::color` of `ReadonlyMinivan`: it has no setter
+ --> tests/ui/persistence_persistence__test_update_column_for_readonly_attribute.rs:9:34
   |
-9 |     let _ = minivan.change().color("black").update(tx).await;
-  |                              ^^^^^ method not found in `ReadonlyMinivanChanges<loco_orm::write::OneRow>`
+9 |     let _ = minivan.change().set(ReadonlyMinivan::color, "black").update(tx).await;
+  |                              --- ^^^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+  |                              |
+  |                              required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::col::WriteOk<ReadonlyMinivan, loco_orm_conformance::ar::assoc::d2::readonly_minivan::__names::color>` is not implemented for `loco_orm::col::Ro<String, loco_orm::types::Nullable>`
+help: the trait `loco_orm::col::WriteOk<M, L>` is implemented for `loco_orm::col::Rw<T, N>`
+ --> $WORKSPACE/loco-orm/src/col.rs
+  |
+  | impl<M, L, T: SqlType, N: Nullability> WriteOk<M, L> for Rw<T, N> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: required for `loco_orm::col::Col<ReadonlyMinivan, loco_orm_conformance::ar::assoc::d2::readonly_minivan::__names::color, 0, 3>` to implement `loco_orm::col::Settable`
+note: required by a bound in `ReadonlyMinivanChangeset::<T>::set`
+ --> crates/ar2/src/../../../src/ar/assoc/d2.rs
+  |
+  | #[model(table_name = "minivans")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ReadonlyMinivanChangeset::<T>::set`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

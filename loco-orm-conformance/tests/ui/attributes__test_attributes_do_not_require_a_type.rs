@@ -5,5 +5,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::models::Topic;
 
 fn main() {
-    let _ = Topic::new().title(1_i64);
+    let _ = Topic::new().set(Topic::title, 1_i64);
 }

@@ -6,9 +6,8 @@ error[E0277]: the trait bound `Option<()>: Column` is not satisfied
    |                          |
    |                          required by a bound introduced by this call
    |
-note: required by a bound in `NewTopic::<__State>::attribute`
-  --> tests/ui/attributes_attribute_methods__test_read_attribute_with_nil_should_not_asplode.rs:6:1
+note: required by a bound in `loco_orm::Build::<M>::attribute`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
    |
- 6 | #[model(table_name = "topics")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewTopic::<__State>::attribute`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |     pub fn attribute<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+   |                         ^^^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::attribute`

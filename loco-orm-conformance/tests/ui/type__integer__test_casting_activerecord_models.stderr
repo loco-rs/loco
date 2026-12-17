@@ -1,8 +1,8 @@
 error[E0277]: column `loco_orm::col::Col<Topic, __names::replies_count, 0, 1>` is `i32`; it cannot be compared with `Topic`
   --> tests/ui/type__integer__test_casting_activerecord_models.rs:13:5
    |
-13 |     topic.change().replies_count(other).update(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
+13 |     topic.change().set(Topic::replies_count, other).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
    |
 help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Topic, __names::replies_count, 0, 1>, i32>` is not implemented for `Topic`
   --> tests/ui/type__integer__test_casting_activerecord_models.rs:7:1

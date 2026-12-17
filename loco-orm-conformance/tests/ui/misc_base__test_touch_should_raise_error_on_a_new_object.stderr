@@ -1,38 +1,26 @@
-error[E0599]: the method `touch` exists for struct `NewCompany<()>`, but its trait bounds were not satisfied
+error[E0599]: the method `touch` exists for struct `loco_orm::Build<Company>`, but its trait bounds were not satisfied
   --> tests/ui/misc_base__test_touch_should_raise_error_on_a_new_object.rs:17:11
    |
- 8 | #[model(table_name = "companies")]
-   | ---------------------------------- method `touch` not found for this struct because `NewCompany<()>` doesn't implement `ChangeSet` or `Keyed`
-...
 17 |     draft.touch(tx).await
-   |           ^^^^^ method cannot be called on `NewCompany<()>` due to unsatisfied trait bounds
+   |           ^^^^^ method cannot be called on `loco_orm::Build<Company>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy 5 bounds
    |
    = note: the following trait bounds were not satisfied:
-           `<NewCompany<()> as ChangeSet>::Rows = ManyRows`
-           which is required by `NewCompany<()>: ChangeSetMany`
-           `NewCompany<()>: ChangeSet`
-           which is required by `NewCompany<()>: ChangeSetMany`
-           `NewCompany<()>: Keyed`
-           which is required by `NewCompany<()>: Record`
-           `<&NewCompany<()> as ChangeSet>::Rows = ManyRows`
-           which is required by `&NewCompany<()>: ChangeSetMany`
-           `&NewCompany<()>: ChangeSet`
-           which is required by `&NewCompany<()>: ChangeSetMany`
-           `<&mut NewCompany<()> as ChangeSet>::Rows = ManyRows`
-           which is required by `&mut NewCompany<()>: ChangeSetMany`
-           `&mut NewCompany<()>: ChangeSet`
-           which is required by `&mut NewCompany<()>: ChangeSetMany`
-note: the traits `ChangeSet` and `Keyed` must be implemented
-  --> $WORKSPACE/loco-orm/src/model.rs
-   |
-   | pub trait Keyed: Ordered {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^
-   |
-  ::: $WORKSPACE/loco-orm/src/write/changeset.rs
-   |
-   | pub trait ChangeSet: Sized + Send + Sync {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following traits define an item `touch`, perhaps you need to implement one of them:
-           candidate #1: `ChangeSetMany`
-           candidate #2: `Record`
+           `<loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `loco_orm::Build<Company>: ChangeSetMany`
+           `loco_orm::Build<Company>: ChangeSet`
+           which is required by `loco_orm::Build<Company>: ChangeSetMany`
+           `loco_orm::Build<Company>: Keyed`
+           which is required by `loco_orm::Build<Company>: Record`
+           `<&loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `&loco_orm::Build<Company>: ChangeSetMany`
+           `&loco_orm::Build<Company>: ChangeSet`
+           which is required by `&loco_orm::Build<Company>: ChangeSetMany`
+           `<&mut loco_orm::Build<Company> as ChangeSet>::Rows = ManyRows`
+           which is required by `&mut loco_orm::Build<Company>: ChangeSetMany`
+           `&mut loco_orm::Build<Company>: ChangeSet`
+           which is required by `&mut loco_orm::Build<Company>: ChangeSetMany`

@@ -27,7 +27,7 @@ pub struct Company {
 }
 
 fn run(owner: &Company) {
-    let _ = owner.assoc(Company::firm).build(Company::new().type_(WhichCompany::NoSuchKind));
+    let _ = owner.assoc(Company::firm).build(Company::new().set(Company::type_, WhichCompany::NoSuchKind));
 }
 
 fn main() {}

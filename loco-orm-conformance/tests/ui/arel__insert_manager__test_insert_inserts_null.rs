@@ -6,5 +6,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = User::new().id(None::<Id<User>>);
+    let _ = User::new().set(User::id, None::<Id<User>>);
 }

@@ -9,7 +9,7 @@ fn main() {
     let _ = User::query()
         .all_rows()
         .change()
-        .id(Id::<User>::new(1))
-        .name(Some("hello".to_owned()));
+        .set(User::id, Id::<User>::new(1))
+        .set(User::name, Some("hello".to_owned()));
 }
 // probe-expects: E0599

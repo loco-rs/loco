@@ -11,6 +11,6 @@ pub struct Topic {
 }
 
 fn main() {
-    let _ = Topic::new().title("Another New Topic").does_not_exist("test");
+    let _ = Topic::new().set(Topic::title, "Another New Topic").set(Topic::does_not_exist, "test");
 }
 // probe-expects: E0599

@@ -1,8 +1,8 @@
 error[E0277]: column `__names::name` is `Encrypted<Text>` and NOT NULL; it cannot take `EncryptedBinary<Binary>`
-  --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:31:39
+  --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:31:38
    |
-31 |     let _ = EncryptedBook::new().name(EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
-   |                                  ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a `Encrypted<Text>` value
+31 |     let _ = EncryptedBook::new().set(EncryptedBook::name, EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
+   |                                  --- ^^^^^^^^^^^^^^^^^^^ expected a `Encrypted<Text>` value
    |                                  |
    |                                  required by a bound introduced by this call
    |
@@ -13,12 +13,13 @@ help: the trait `Value<__names::name, Encrypted<Text>>` is not implemented for `
    | impl<X, S: BinaryScheme> Value<X, Self> for EncryptedBinary<S> {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `EncryptedBinary<Binary>`, found `Encrypted<Text>`
-note: required by a bound in `NewEncryptedBook::<__State>::name`
-  --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:24:1
+   = note: required for `EncryptedBinary<Binary>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<EncryptedBook, __names::name, 0, 1>, NotNull, ()>`
+   = note: required for `loco_orm::col::Col<EncryptedBook, __names::name, 0, 1>` to implement `loco_orm::write::SetKey<EncryptedBook, EncryptedBinary<Binary>, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
    |
-24 | #[model(table_name = "encrypted_books")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewEncryptedBook::<__State>::name`
-...
-27 |     pub name: Encrypted<Text>,
-   |         ---- required by a bound in this associated function
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

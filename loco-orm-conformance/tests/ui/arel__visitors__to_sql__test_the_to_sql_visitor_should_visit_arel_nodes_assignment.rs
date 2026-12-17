@@ -4,6 +4,6 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = User::query().change().id(Id::<User>::new(1));
+    let _ = User::query().change().set(User::id, Id::<User>::new(1));
 }
 // probe-expects: E0599

@@ -1,8 +1,8 @@
-error[E0599]: no method named `no_column_exists` found for struct `TopicChanges<T>` in the current scope
-  --> tests/ui/attributes_attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist.rs:15:20
+error[E0599]: no associated function or constant named `no_column_exists` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist.rs:15:31
    |
- 8 | #[model(table_name = "topics")]
-   | ------------------------------- method `no_column_exists` not found for this struct
+ 9 | pub struct Topic {
+   | ---------------- associated function or constant `no_column_exists` not found for this struct
 ...
-15 |     topic.change().no_column_exists("Hello!").update(db).await
-   |                    ^^^^^^^^^^^^^^^^ method not found in `TopicChanges<OneRow>`
+15 |     topic.change().set(Topic::no_column_exists, "Hello!").update(db).await
+   |                               ^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

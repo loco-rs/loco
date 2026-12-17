@@ -28,5 +28,5 @@ pub struct EncryptedBook {
 }
 
 fn main() {
-    let _ = EncryptedBook::new().name(EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
+    let _ = EncryptedBook::new().set(EncryptedBook::name, EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
 }
