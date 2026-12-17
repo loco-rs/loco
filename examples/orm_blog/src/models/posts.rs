@@ -181,10 +181,10 @@ impl Post {
             .transaction(async |tx| {
                 let slug = Self::free_slug(&params.title, tx).await?;
                 let post = Post::new()
-                    .author_id(author.id)
-                    .title(&params.title)
-                    .slug(slug)
-                    .body(&params.body)
+                    .set(Post::author_id, author.id)
+                    .set(Post::title, &params.title)
+                    .set(Post::slug, slug)
+                    .set(Post::body, &params.body)
                     .create(tx)
                     .await?;
                 let tags = Tag::find_or_create_all(&params.tags, tx).await?;
@@ -218,8 +218,8 @@ impl Post {
     /// `status = published`, `published_at = now` (the app's clock).
     pub async fn publish(self, db: &Db) -> orm::Result<Post> {
         self.change()
-            .status(PostStatus::Published)
-            .published_at(Some(db.now()))
+            .set(Post::status, PostStatus::Published)
+            .set(Post::published_at, Some(db.now()))
             .update(db)
             .await
     }
@@ -234,7 +234,7 @@ impl Post {
         let words = self.body.split_whitespace().count();
         let minutes = i32::try_from(words.div_ceil(200).max(1)).unwrap_or(i32::MAX);
         self.change()
-            .reading_minutes(Some(minutes))
+            .set(Post::reading_minutes, Some(minutes))
             .update(db)
             .await
     }

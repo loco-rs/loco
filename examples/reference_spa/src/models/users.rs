@@ -168,9 +168,9 @@ impl User {
         // `EntityAlreadyExists`. `transaction` lets the block fail with `ModelError`.
         db.transaction(async |tx| {
             Self::new()
-                .email(params.email.as_str())
-                .password(password_hash)
-                .name(params.name.as_str())
+                .set(User::email, params.email.as_str())
+                .set(User::password, password_hash)
+                .set(User::name, params.name.as_str())
                 .create(tx)
                 .await
                 .map_err(|err| match err {
@@ -195,8 +195,11 @@ impl User {
     /// when has DB query error
     pub async fn set_email_verification_sent(self, db: &Db) -> orm::Result<Self> {
         self.change()
-            .email_verification_sent_at(Some(db.now()))
-            .email_verification_token(Some(Uuid::new_v4().to_string()))
+            .set(User::email_verification_sent_at, Some(db.now()))
+            .set(
+                User::email_verification_token,
+                Some(Uuid::new_v4().to_string()),
+            )
             .update(db)
             .await
     }
@@ -209,8 +212,8 @@ impl User {
     /// when has DB query error
     pub async fn set_forgot_password_sent(self, db: &Db) -> orm::Result<Self> {
         self.change()
-            .reset_sent_at(Some(db.now()))
-            .reset_token(Some(Uuid::new_v4().to_string()))
+            .set(User::reset_sent_at, Some(db.now()))
+            .set(User::reset_token, Some(Uuid::new_v4().to_string()))
             .update(db)
             .await
     }
@@ -222,9 +225,9 @@ impl User {
     /// when has DB query error
     pub async fn verified(self, db: &Db) -> orm::Result<Self> {
         self.change()
-            .email_verified_at(Some(db.now()))
+            .set(User::email_verified_at, Some(db.now()))
             // Invalidate the verification token so it cannot be replayed after use.
-            .email_verification_token(None)
+            .set(User::email_verification_token, None)
             .update(db)
             .await
     }
@@ -238,9 +241,9 @@ impl User {
         let password = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
         Ok(self
             .change()
-            .password(password)
-            .reset_token(None)
-            .reset_sent_at(None)
+            .set(User::password, password)
+            .set(User::reset_token, None)
+            .set(User::reset_sent_at, None)
             .update(db)
             .await?)
     }
@@ -253,8 +256,8 @@ impl User {
         let random_str = hash::random_string(MAGIC_LINK_LENGTH as usize);
         let expired = db.now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
         self.change()
-            .magic_link_token(Some(random_str))
-            .magic_link_expiration(Some(expired))
+            .set(User::magic_link_token, Some(random_str))
+            .set(User::magic_link_expiration, Some(expired))
             .update(db)
             .await
     }
@@ -265,8 +268,8 @@ impl User {
     /// - Returns an error if database update fails
     pub async fn clear_magic_link(self, db: &Db) -> orm::Result<Self> {
         self.change()
-            .magic_link_token(None)
-            .magic_link_expiration(None)
+            .set(User::magic_link_token, None)
+            .set(User::magic_link_expiration, None)
             .update(db)
             .await
     }

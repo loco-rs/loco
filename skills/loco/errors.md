@@ -50,11 +50,11 @@ A few Rails names are answered by the compiler itself: the message is not
 
 | Compiler says | Write |
 |---|---|
-| a record has no `save`: it is a value, and a change is a statement | `post.change().title("x").update(db).await?`; `Post::new().title("x").create(db)` for a new row |
-| a record has no `update(db)`: say what changes first | `post.change().title("x").update(db).await?` |
+| a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update(db).await?`; `Post::new().set(Post::title, "x").create(db)` for a new row |
+| a record has no `update(db)`: say what changes first | `post.change().set(Post::title, "x").update(db).await?` |
 | `destroy_all` is not a method of the model | `Post::filter(..).delete_all(db)` (see §6 for deleting every row) |
 | `pluck` takes no column name text here | `Post::query().select(Post::title).all(db)`; `ids(db)` for ids |
-| a query has no `update_all(db)`: say what to set | `Post::filter(..).change().votes(0).update_all(db)` |
+| a query has no `update_all(db)`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all(db)` |
 
 The column operators (`eq`, `like`, `in_list`, `asc`, ...) are trait methods,
 and `loco_rs::prelude::*` imports those traits. Every file the generators write

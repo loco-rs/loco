@@ -126,8 +126,8 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 | `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page, db)` → `orm::Page<T>` |
 | `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
 | `.find_also_related(..)` / `.find_with_related(..)` | `.with(Post::user)` on the query (eager loading) |
-| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().title(t).create(db)` |
-| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().title(t).update(db)` |
+| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create(db)` |
+| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update(db)` |
 | `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy(db)` / `Post::filter(c).delete_all(db)` |
 | `db.transaction(\|txn\| Box::pin(async move { .. }))` | `db.transaction(async \|tx\| { .. })` |
 | `DbErr` / `ModelError::DbErr(e)` | `orm::Error` / `ModelError::Orm(e)` (boxed) |

@@ -20,9 +20,9 @@ pub struct Comment {
 impl Comment {
     pub async fn add(post: &Post, author: &User, body: &str, db: &Db) -> orm::Result<Comment> {
         Comment::new()
-            .post_id(post.id)
-            .author_id(author.id)
-            .body(body)
+            .set(Comment::post_id, post.id)
+            .set(Comment::author_id, author.id)
+            .set(Comment::body, body)
             .create(db)
             .await
     }
@@ -37,6 +37,6 @@ impl Comment {
     }
 
     pub async fn approve(self, db: &Db) -> orm::Result<Comment> {
-        self.change().approved(true).update(db).await
+        self.change().set(Comment::approved, true).update(db).await
     }
 }

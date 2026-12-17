@@ -1,5 +1,12 @@
 use async_trait::async_trait;
-use loco_rs::{auth::jwt, hash, prelude::{sql::{count, sum}, *}};
+use loco_rs::{
+    auth::jwt,
+    hash,
+    prelude::{
+        sql::{count, sum},
+        *,
+    },
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
@@ -72,9 +79,9 @@ impl User {
     pub async fn create_with_password(params: &RegisterParams, db: &Db) -> ModelResult<User> {
         let password = hash::hash_password(&params.password).map_err(ModelError::wrap)?;
         Ok(User::new()
-            .email(&params.email)
-            .password(password)
-            .name(&params.name)
+            .set(User::email, &params.email)
+            .set(User::password, password)
+            .set(User::name, &params.name)
             .create(db)
             .await?)
     }

@@ -139,8 +139,8 @@ is a value: `change()` says what changes, `update` writes it.
 impl Post {
     pub async fn publish(self, db: &Db) -> orm::Result<Self> {
         self.change()
-            .published(Some(true))
-            .published_at(Some(db.now()))
+            .set(Post::published, Some(true))
+            .set(Post::published_at, Some(db.now()))
             .update(db)
             .await
     }
@@ -148,7 +148,7 @@ impl Post {
 ```
 
 Call it as `post.publish(&ctx.db).await?`. Creation is
-`Post::new().title(..).user_id(user.id).create(db).await?`.
+`Post::new().set(Post::title, ..).set(Post::user_id, user.id).create(db).await?`.
 
 **Multi-statement invariants need a transaction.** A check-then-insert without
 one is a race, not a validation:
@@ -160,7 +160,7 @@ impl Post {
             if Self::find_by(Self::slug.eq(slug), tx).await?.is_some() {
                 return Err(ModelError::EntityAlreadyExists);
             }
-            Ok(Self::new().slug(slug).create(tx).await?)
+            Ok(Self::new().set(Self::slug, slug).create(tx).await?)
         })
         .await
     }

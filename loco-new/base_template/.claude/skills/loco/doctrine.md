@@ -68,7 +68,7 @@ that says what changes and returns the updated record:
 ```rust
 impl User {
     pub async fn verified(self, db: &Db) -> orm::Result<Self> {
-        self.change().email_verified_at(Some(db.now())).update(db).await
+        self.change().set(User::email_verified_at, Some(db.now())).update(db).await
     }
 }
 ```
@@ -287,7 +287,7 @@ If you produce any of these, the code is not idiomatic Loco:
 7. Check-then-insert with no transaction.
 8. Inline `if` validation duplicating a `#[validate]` rule.
 9. A field assigned on a record (`user.name = ..`) and expected to persist →
-   `user.change().name(..).update(db)`.
+   `user.change().set(User::name, ..).update(db)`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
 11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
     `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.

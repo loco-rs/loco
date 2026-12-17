@@ -53,8 +53,8 @@ async fn create_draft_rolls_back_as_a_whole() {
     // "go" and inserts a second "Go": the unique name refuses it after the post row was
     // written, so the transaction really rolls back.
     Tag::new()
-        .name("Go")
-        .slug("golang")
+        .set(Tag::name, "Go")
+        .set(Tag::slug, "golang")
         .create(db)
         .await
         .unwrap();
@@ -129,7 +129,10 @@ async fn published_page_filters_and_edges() {
     let none = Post::published_page(&Listing::default(), 1, 10, db)
         .await
         .unwrap();
-    assert_eq!((none.items.len(), none.total_items, none.total_pages), (0, 0, 0));
+    assert_eq!(
+        (none.items.len(), none.total_items, none.total_pages),
+        (0, 0, 0)
+    );
 
     for i in 0..5 {
         published(
@@ -262,7 +265,7 @@ async fn reading_time_rounds_up() {
     let post = draft(db, &ada, "Long", &[]).await;
     let long = post
         .change()
-        .body("word ".repeat(450))
+        .set(Post::body, "word ".repeat(450))
         .update(db)
         .await
         .unwrap();
