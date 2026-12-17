@@ -104,7 +104,7 @@ since they restate the trait's own API.
 - `enum` **RoundMode** — How `Func::RoundMode` settles the digits it drops
 - `struct` **Row** — One result row
 - `struct` **RowCursor** — Rows handed over one at a time (D927)
-- `struct` **SelectAst**` { table: &str, model: Option<&str>, kind: StatementKind, from: Option<Box<Self>>, from_table: Option<&str>, from_raw: Option<String>, alias: Option<&str>, columns: Vec<Node>, bare: bool, joins: Vec<JoinAst>, raw_joins: Vec<String>, filter: Option<Node>, group_by: Vec<Node>, having: Option<Node>, windows: Vec<(&str, WindowAst)>, order: Vec<OrderAst>, limit: Option<u64>, offset: Option<u64>, distinct: bool, distinct_on: Vec<Node>, all_rows: bool, lock: Option<LockAst>, set_ops: Vec<(SetOp, Self)>, ctes: Vec<CteAst>, tableless: bool, pending: Option<&str>, irreversible: Option<&str>, irreversible_text: Option<String>, eager_key: Option<&str>, references: Vec<String>, reverse_fallback: Option<(&str, Vec<OrderAst>)>, eager_lead: usize, extending: Vec<&str>, reordering: bool, readonly: Option<bool>, none: bool, invalid: Option<String>, strict_violation: Option<(&str, &str, &str)>, joins_collection: bool, skip_cache: bool, reports: Vec<AssociationUse>, annotations: Vec<&str>, optimizer_hints: Vec<&str>, narrowed: bool, probe: bool, unscoped: Vec<Clause>, unscoped_columns: Vec<(&str, &str)>, disabled: Option<Box<DisabledJoins>> }` — A `SELECT`
+- `struct` **SelectAst**` { table: &str, model: Option<&str>, kind: StatementKind, from: Option<Box<Self>>, from_table: Option<&str>, from_raw: Option<String>, alias: Option<&str>, columns: Vec<Node>, bare: bool, joins: Vec<JoinAst>, raw_joins: Vec<String>, filter: Option<Node>, group_by: Vec<Node>, having: Option<Node>, windows: Vec<(&str, WindowAst)>, order: Vec<OrderAst>, limit: Option<u64>, offset: Option<u64>, batch_size: Option<u64>, distinct: bool, distinct_on: Vec<Node>, all_rows: bool, lock: Option<LockAst>, set_ops: Vec<(SetOp, Self)>, ctes: Vec<CteAst>, tableless: bool, pending: Option<&str>, irreversible: Option<&str>, irreversible_text: Option<String>, eager_key: Option<&str>, references: Vec<String>, reverse_fallback: Option<(&str, Vec<OrderAst>)>, eager_lead: usize, extending: Vec<&str>, reordering: bool, readonly: Option<bool>, none: bool, invalid: Option<String>, strict_violation: Option<(&str, &str, &str)>, joins_collection: bool, skip_cache: bool, reports: Vec<AssociationUse>, annotations: Vec<&str>, optimizer_hints: Vec<&str>, narrowed: bool, probe: bool, unscoped: Vec<Clause>, unscoped_columns: Vec<(&str, &str)>, disabled: Option<Box<DisabledJoins>> }` — A `SELECT`
 - `enum` **SetOp** — A set operator between two selects (D71.6)
 - `trait` **ShapeRelations** — Relations between two shapes of the same type, and moving a shape
 - `struct` **SqlText** — Rendered SQL text
@@ -873,23 +873,6 @@ since they restate the trait's own API.
 ### `XmlText`
 
 - `fn` **is_well_formed_xml**`(self: Self) -> Cond<Self::Scope>` — Whether the text parses as an XML document or fragment
-## `array_text`
-
-- `struct` **ArrayText** — An array literal's delimiter
-- `enum` **ArrayValue** — One element of a PostgreSQL array in text form
-
-### `ArrayText`
-
-- `fn` **cast**`(self: &Self, text: &str) -> Vec<ArrayValue>` — What assigning the string `text` to an array attribute stores (Rails `OID::Array#cast`): the…
-- `fn` **deserialize**`(self: &Self, text: &str) -> Result<Vec<ArrayValue>>` — The elements of the array literal `text` (Rails `OID::Array#deserialize`)
-- `fn` **serialize**`(self: &Self, items: &[ArrayValue]) -> String` — The text of `items` as an array literal (Rails `OID::Array#serialize`)
-- `fn` **with_delimiter**`(delimiter: char) -> Self` — An array literal that separates its elements with `delimiter`
-
-### `ArrayValue`
-
-- `variant` **Array** — A nested array (a further dimension)
-- `variant` **Null** — `NULL`
-- `variant` **Text** — A string element
 ## `coded`
 
 - `trait` **Codec** — How a value is stored in a `text` column
@@ -910,125 +893,6 @@ since they restate the trait's own API.
 
 - `fn` **dump**`(value: &Self::Value) -> Hstore` — The store written for a value
 - `fn` **load**`(store: Hstore) -> Self::Value` — The value for a stored hstore
-## `connection_pool`
-
-- `struct` **ConnectionInfo**` { id: u64, in_use: bool, connected: bool, connection_age: Option<f64>, seconds_since_last_activity: Option<f64>, seconds_idle: f64, allow_preconnect: bool, verified: bool, pool_jitter: f64 }` — One slot of the pool (Rails: one connection of `pool.connections`)
-- `struct` **ConnectionPoolStat**` { size: Option<usize>, connections: usize, busy: usize, dead: usize, idle: usize, waiting: usize, checkout_timeout: Duration }` — Rails' `pool.stat`
-- `struct` **LeasedConnection** — A slot a task leased from the pool ([`PoolHandle::lease_connection`]…
-- `struct` **Maintenance** — A maintenance pass over the pool's idle connections, one connection per step (Rails…
-- `enum` **PermanentCheckout** — Rails `ActiveRecord.permanent_connection_checkout`: what `Base.connection` does when it would make…
-- `struct` **PoolConnection** — A slot checked out of the pool (Rails: a leased adapter)
-- `struct` **PoolHandle** — A handle on a [`Db`](crate::Db)'s pool
-- `struct` **RemovedConnection** — A connection taken out of the pool with [`PoolConnection::remove`]: nobody can check it out, but…
-- `fn` **permanent_connection_checkout**`() -> PermanentCheckout` — `ActiveRecord.permanent_connection_checkout`
-- `fn` **set_permanent_connection_checkout**`(mode: PermanentCheckout)` — Rails `ActiveRecord.permanent_connection_checkout = ..`
-
-### `LeasedConnection`
-
-- `fn` **close**`(self: &Self)` — Rails `connection.close`: the lease goes back to the pool
-- `fn` **commit_transaction**`(self: &Self) -> Result<()>` — Rails `connection.commit_transaction` of the pinned connection's outermost transaction
-- `fn` **connect**`(self: &Self) -> Result<()>` — Rails `connect!`
-- `fn` **connected**`(self: &Self) -> bool` — Rails `connected?`
-- `fn` **current_transaction**`(self: &Self) -> TransactionKind` — Rails `connection.current_transaction`
-- `fn` **id**`(self: &Self) -> u64` — The slot's number in [`PoolHandle::connections`]
-- `fn` **in_use**`(self: &Self) -> bool` — Rails `in_use?`
-- `fn` **info**`(self: &Self) -> Option<ConnectionInfo>` — The slot as the pool lists it now; `None` once it left the pool
-- `fn` **lock**`(self: &Self) -> Option<u64>` — Rails `connection.lock`: the number of the pin's lock, `None` for the `NullLock`
-- `fn` **role**`(self: &Self) -> String` — Rails `connection.role`: the pool's
-- `fn` **rollback_transaction**`(self: &Self) -> Result<()>` — Rails `connection.rollback_transaction` of the pinned connection's outermost transaction
-- `fn` **shard**`(self: &Self) -> String` — Rails `connection.shard`: the pool's
-
-### `Maintenance`
-
-- `fn` **pending**`(self: &Self) -> bool` — Whether another round is scheduled: true until a round finds nothing left to do
-- `fn` **run**`(self: &mut Self)` — Run the rounds until nothing is left (Rails with no async executor)
-- `fn` **step**`(self: &mut Self) -> bool` — One round: `true` when it maintained a connection
-
-### `PermanentCheckout`
-
-- `variant` **Allowed** — `true`: it is an alias of `lease_connection`
-- `variant` **Deprecated** — `:deprecated`: allowed, and reported ([`PoolHandle::connection`] says so)
-- `variant` **Disallowed** — `:disallowed`: an error
-
-### `PoolConnection`
-
-- `fn` **abandon**`(self: Self)` — A task that leased the slot and is gone without returning it (Rails: a dead thread): `stat` counts…
-- `fn` **active**`(self: &mut Self) -> bool` — Rails `active?`: the connection answers a ping
-- `fn` **allow_preconnect**`(self: &Self) -> bool` — Rails `allow_preconnect`
-- `fn` **backend_pid**`(self: &mut Self) -> Option<i64>` — The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the…
-- `fn` **connect**`(self: &mut Self) -> Result<()>` — Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while
-- `fn` **connected**`(self: &Self) -> bool` — Rails `connected?`
-- `fn` **id**`(self: &Self) -> u64` — The slot's number in [`PoolHandle::connections`]
-- `fn` **info**`(self: &Self) -> Option<ConnectionInfo>` — The slot as the pool lists it now
-- `fn` **remove**`(self: Self) -> RemovedConnection` — Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it
-
-### `PoolHandle`
-
-- **checkout**`(self: &Self) -> Result<PoolConnection>`
-- **connection**`(self: &Self, preventing_permanent: bool) -> Result<(LeasedConnection, bool)>`
-- **connections**`(self: &Self) -> Vec<ConnectionInfo>`
-- **disconnect**`(self: &Self) -> Result<()>`
-- **flush**`(self: &Self, minimum_idle: Option<f64>) -> usize`
-- **keep_alive**`(self: &Self, threshold: Option<Duration>) -> usize`
-- **lease_connection**`(self: &Self) -> Result<LeasedConnection>`
-- **mark_requires_reloading**`(self: &Self, id: u64)`
-- **preconnect**`(self: &Self) -> usize`
-- **prepopulate**`(self: &Self) -> usize`
-- **reap**`(self: &Self)`
-- **recycle**`(self: &Self) -> usize`
-- **release_connection**`(self: &Self)`
-- **retire_old_connections**`(self: &Self, max_age: Option<Duration>) -> usize`
-- **set_clock**`(self: &Self, clock: impl Trait)`
-- **stat**`(self: &Self) -> ConnectionPoolStat`
-- **with_connection**`(self: &Self, f: impl Trait) -> Result<R>`
-- **with_connection_preventing_permanent**`(self: &Self, f: impl Trait) -> Result<R>`
-
-#### `impl`
-
-- **activate**`(self: &Self)`
-- **activated**`(self: &Self) -> bool`
-- **active_connection**`(self: &Self) -> bool`
-- **automatic_reconnect**`(self: &Self) -> bool`
-- **checkin**`(self: &Self, conn: PoolConnection)`
-- **checkout_within**`(self: &Self, timeout: Duration) -> Result<PoolConnection>`
-- **clear_reloadable_connections**`(self: &Self) -> Result<()>`
-- **clear_reloadable_connections_all**`(self: &Self)`
-- **connected**`(self: &Self) -> bool`
-- **discard**`(self: &Self)`
-- **discarded**`(self: &Self) -> bool`
-- **disconnect_all**`(self: &Self)`
-- **env_name**`(self: &Self) -> String`
-- **flush_all**`(self: &Self) -> usize`
-- **inspect**`(self: &Self) -> String`
-- **maintainable**`(self: &Self) -> Arc<dyn Maintainable>`
-- **now**`(self: &Self) -> f64`
-- **permanent_lease**`(self: &Self) -> bool`
-- **pin_connection**`(self: &Self, lock_thread: bool) -> Result<()>`
-- **reaper_frequency**`(self: &Self) -> Option<f64>`
-- **remove_connection**`(self: &Self, conn: &LeasedConnection)`
-- **role**`(self: &Self) -> String`
-- **sequential_maintenance**`(self: &Self, select: impl Trait, visit: impl Trait) -> Maintenance`
-- **set_after_checkout**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
-- **set_automatic_reconnect**`(self: &Self, on: bool)`
-- **set_before_checkin**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
-- **set_before_connect**`(self: &Self, gate: Option<Arc<dyn Fn + Send + Sync>>)`
-- **set_checkout_timeout**`(self: &Self, timeout: Duration)`
-- **set_connected_since**`(self: &Self, id: u64, at: f64)`
-- **set_error_reporter**`(self: &Self, reporter: Option<Arc<dyn Fn + Send + Sync>>)`
-- **set_identity**`(self: &Self, env_name: &str, role: &str, shard: &str)`
-- **set_idle_since**`(self: &Self, id: u64, at: f64)`
-- **set_last_activity**`(self: &Self, id: u64, at: f64)`
-- **set_max_connections**`(self: &Self, max: Option<usize>)`
-- **set_on_disconnect**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
-- **set_pool_jitter**`(self: &Self, id: u64, jitter: f64)`
-- **shard**`(self: &Self) -> String`
-- **size**`(self: &Self) -> Option<usize>`
-- **unpin_connection**`(self: &Self) -> Result<bool>`
-
-### `RemovedConnection`
-
-- `fn` **close**`(self: &mut Self)` — Rails `connection.close` of a removed connection: the holder lets it go, and it is closed
-- `fn` **in_use**`(self: &Self) -> bool` — Rails `connection.in_use?` of a removed connection: held until closed
 ## `constraints`
 
 - `enum` **ConstraintMode** — When a deferrable constraint is checked
@@ -1201,7 +1065,6 @@ since they restate the trait's own API.
 - `fn` **named_with**`(self: Self, env: &str, name: &str, url: DatabaseUrl, replica: bool, extra: Vec<(String, Value)>) -> Self` — [`DatabaseConfigs::named_hidden`] with the keys the hash has beyond the connection settings…
 - `fn` **new**`() -> Self` — An empty set
 - `fn` **register_handler**`(self: Self, handler: impl Trait) -> Self` — Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may…
-- `fn` **rename_databases**`(self: &mut Self, env: &str, rename: impl Trait)` — Rails `configs_for(env_name:, include_hidden: true).each { |c| c._database = .. }`: give every…
 - `fn` **resolve**`(self: &Self, name: &str, url: Option<&str>) -> Result<DatabaseUrl>` — The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or a `url:`…
 - `fn` **resolve_all**`(self: &Self, current: &str, url: Option<&str>) -> Result<Vec<(String, DatabaseUrl)>>` — Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s alone: the…
 
@@ -1214,7 +1077,6 @@ since they restate the trait's own API.
 - `fn` **parse**`(url: &str) -> Result<Self>` — Parse `scheme://user:pass@host:port/database?key=value&..`, or the SQLite forms `sqlite3:///abs`…
 - `fn` **parse_any**`(url: &str, adapters: &Adapters) -> Result<Self>` — [`DatabaseUrl::parse_with`] for configuration: the adapter is named, not required to exist
 - `fn` **parse_with**`(url: &str, adapters: &Adapters) -> Result<Self>` — [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`
-- `fn` **set_database_name**`(self: &mut Self, name: &str)` — Rails `db_config._database=`: name the database, in the place it was named (`database`, else the…
 
 ### `DbConsoleCommand`
 
@@ -1225,7 +1087,6 @@ since they restate the trait's own API.
 - `fn` **database**`(self: &Self) -> Option<&str>` — The database it names
 - `fn` **dbconsole**`(self: &Self, options: &DbConsoleOptions) -> Result<DbConsoleCommand>` — The command `rails dbconsole` would run for this configuration
 - `fn` **hidden**`(self: &Self) -> bool` — A replica or a configuration without database tasks is hidden from `configs_for` unless asked for
-- `fn` **runs_database_tasks**`(self: &Self) -> bool` — Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned…
 
 ### `TestDatabases`
 
@@ -1291,7 +1152,6 @@ since they restate the trait's own API.
 ### `Encryptor`
 
 - `fn` **compress**`(self: &Self) -> bool` — Whether payloads over the threshold are compressed (Rails `encryptor.compress?`)
-- `fn` **compressor_id**`(self: &Self) -> TypeId` — The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]…
 - `fn` **content**`(self: &Self) -> &ContentEncryptor<Zlib>` — The content encryptor the scheme encrypts the payload with
 - `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying the current key then the retired ones
 - `fn` **decrypt_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Decrypt a MessagePack message
@@ -1607,7 +1467,6 @@ since they restate the trait's own API.
 - **full_messages**`(self: &Self) -> Vec<String>`
 - **full_messages_for**`(self: &Self, column: C) -> Vec<String>`
 - **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool`
-- **import**`(self: &mut Self, other: &Self, index: usize, column: Option<&str>) -> bool`
 - **is_empty**`(self: &Self) -> bool`
 - **iter**`(self: &Self) -> impl Trait`
 - **kinds_on**`(self: &Self, column: C) -> impl Trait`
@@ -1723,13 +1582,11 @@ since they restate the trait's own API.
 - `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and…
 - `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`, `EXPLAIN`…
 - `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash rule…
-- `fn` **redact_url**`(url: &str) -> String` — The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not…
 - `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends…
 - `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails…
 - `fn` **set_verbose_query_logs**`(value: bool)` — `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's source…
 - `fn` **sql_log_lines**`(entry: &SqlLogEntry, colorize: bool, source: Option<&str>) -> Vec<String>` — The lines Rails writes for a statement: the line itself, and, when verbose query logs are on, the…
 - `fn` **sql_log_lines_here**`(entry: &SqlLogEntry, colorize: bool) -> Vec<String>` — [`sql_log_lines`] with the source of the caller of this function
-- `fn` **strict_strings_by_default**`() -> bool` — The current process-wide `strict_strings` default
 - `fn` **verbose_query_logs**`() -> bool` — `ActiveRecord.verbose_query_logs`
 
 ### `AsDbError`
@@ -1760,22 +1617,20 @@ since they restate the trait's own API.
 
 - `fn` **cached**`(self: &Self, f: F) -> T` — Run `f` with reads cached again, over the same cache
 - `fn` **clear**`(self: &Self)` — Forget everything cached
-- `fn` **in_group**`(self: Self, group: &CacheGroup) -> Self` — Put this cache in `group` as well: a write through any member empties all of them
 - `fn` **on_hit**`(self: &Self, hook: F)` — Call `hook` for every read this cache answers without sending it, from every view of the cache…
 - `fn` **stats**`(self: &Self) -> CacheStats` — The counters, as they stand now
 - `fn` **uncached**`(self: &Self, f: F) -> T` — Run `f` with caching off: its reads go to the database and are not remembered
 
 ### `Cached<Db>`
 
-- `fn` **truncate**`(self: &Self, table: &str) -> Result<()>` — [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared
-- `fn` **truncate_tables**`(self: &Self, tables: &[&str]) -> Result<()>` — [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared
+- `fn` **truncate**`(self: &Self, table: impl Trait) -> Result<()>` — [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared
+- `fn` **truncate_tables**`(self: &Self, tables: &[impl Trait]) -> Result<()>` — [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared
 
 ### `Cached<E>`
 
 - `fn` **cached**`(self: &Self, f: F) -> T` — Run `f` with reads cached again, over the same cache
 - `fn` **clear**`(self: &Self)` — Forget everything cached
 - `fn` **finish**`(self: Self) -> CacheStats` — End the scope: forget everything cached (Rails clears the cache when a `cache` block ends) and…
-- `fn` **in_group**`(self: Self, group: &CacheGroup) -> Self` — Put this cache in `group` as well: a write through any member empties all of them
 - `fn` **inner**`(self: &Self) -> &E` — The wrapped executor
 - `fn` **is_empty**`(self: &Self) -> bool` — True when nothing is held
 - `fn` **is_enabled**`(self: &Self) -> bool` — Whether reads through this view are cached (inside [`uncached`](Self::uncached) they are not)
@@ -1788,7 +1643,6 @@ since they restate the trait's own API.
 - `fn` **uncached**`(self: &Self, f: F) -> T` — Run `f` with caching off: its reads go to the database and are not remembered
 - `fn` **uncached_clean**`(self: &Self, f: F) -> T` — [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'…
 - `fn` **with_capacity**`(inner: &E, capacity: usize) -> Self` — A fresh cache that keeps at most `capacity` statements, dropping the least recently used one beyond…
-- `fn` **with_setting**`(inner: &E, setting: QueryCacheSetting) -> Self` — A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a handle…
 
 ### `CallbackPhase`
 
@@ -1802,7 +1656,6 @@ since they restate the trait's own API.
 ### `ConnectOptions`
 
 - **message_verifiers**`(self: Self, verifiers: MessageVerifiers) -> Self`
-- **query_cache**`(self: Self, setting: QueryCacheSetting) -> Self`
 - **run_after_transaction_callbacks_in_order_defined**`(self: Self, on: bool) -> Self`
 - **run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: Self, on: bool) -> Self`
 - **schema_search_path**`(self: Self, schemas: &[&str]) -> Self`
@@ -1839,6 +1692,7 @@ since they restate the trait's own API.
 - **pragma**`(self: Self, name: impl Trait, value: impl Trait) -> Self`
 - **preconnect**`(self: Self, on: bool) -> Self`
 - **prepared_statements**`(self: Self, on: bool) -> Self`
+- **query_cache**`(self: Self, setting: QueryCacheSetting) -> Self`
 - **query_logs**`(self: Self, logs: QueryLogs) -> Self`
 - **read_only**`(self: Self, on: bool) -> Self`
 - **reaping_frequency**`(self: Self, every: Option<Duration>) -> Self`
@@ -1847,12 +1701,10 @@ since they restate the trait's own API.
 - **row_buffer_size**`(self: Self, n: usize) -> Self`
 - **schema_cache_path**`(self: Self, path: impl Trait) -> Self`
 - **schema_search_path_sql**`(self: Self, path: &str) -> Self`
-- **slot_keepalive**`(self: Self, after: Option<Duration>) -> Self`
 - **statement_cache_capacity**`(self: Self, n: usize) -> Self`
 - **statement_timeout**`(self: Self, d: Option<Duration>) -> Self`
 - **synchronous**`(self: Self, mode: Synchronous) -> Self`
 - **test_before_acquire**`(self: Self, on: bool) -> Self`
-- **unlimited_connections**`(self: Self, on: bool) -> Self`
 - **warnings**`(self: &Self) -> Vec<String>`
 
 ### `Connection`
@@ -1903,7 +1755,7 @@ since they restate the trait's own API.
 - **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>`
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
-- **columns_hash**`(self: &Self, table: &str) -> Result<Arc<Vec<CachedColumn>>>`
+- **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
 - **connect_with**`(options: ConnectOptions) -> Result<Self>`
 - **connected_to**`(self: &Self, role: Role) -> RoleDb`
 - **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
@@ -1917,7 +1769,7 @@ since they restate the trait's own API.
 - **on_transaction**`(self: &Self, hook: F)`
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **query_cache**`(self: &Self) -> Cached<Self>`
-- **reset_column_information**`(self: &Self, table: &str)`
+- **reset_column_information**`(self: &Self, table: impl Trait)`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
 - **set_query_logs**`(self: &Self, logs: QueryLogs)`
@@ -1944,8 +1796,8 @@ since they restate the trait's own API.
 - **clear_statement_cache**`(self: &Self)`
 - **close**`(self: &Self)`
 - **collation**`(self: &Self) -> Result<Option<String>>`
-- **column_names**`(self: &Self, table: &str) -> Result<Vec<String>>`
-- **columns_hash_cached**`(self: &Self, table: &str) -> bool`
+- **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
+- **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
 - **connect**`(url: &str) -> Result<Self>`
 - **connection_pool**`(self: &Self) -> PoolHandle`
 - **database_exists**`(url: &str) -> Result<bool>`
@@ -1958,7 +1810,6 @@ since they restate the trait's own API.
 - **dump_schema**`(self: &Self, options: &DumpOptions) -> Result<SchemaDump>`
 - **dump_schema_versions**`(self: &Self) -> Result<String>`
 - **flush_idle**`(self: &Self, keep: usize) -> usize`
-- **foreign_keys_enabled**`(self: &Self) -> bool`
 - **lease_slot**`(self: &Self, id: u64) -> Result<()>`
 - **log_statements**`(self: &Self)`
 - **now**`(self: &Self) -> Timestamp`
@@ -1971,7 +1822,6 @@ since they restate the trait's own API.
 - **prepared_statements**`(self: &Self) -> Vec<String>`
 - **prepared_statements_enabled**`(self: &Self) -> bool`
 - **prepopulate**`(self: &Self) -> Result<u32>`
-- **query_cache_setting**`(self: &Self) -> QueryCacheSetting`
 - **raw_connection**`(self: &Self) -> RawConnection<Self>`
 - **refresh_materialized_view**`(self: &Self, concurrently: bool) -> Result<()>`
 - **replica**`(self: &Self) -> Replica`
@@ -1988,7 +1838,6 @@ since they restate the trait's own API.
 - **set_run_after_transaction_callbacks_in_order_defined**`(self: &Self, on: bool)`
 - **set_run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: &Self, on: bool)`
 - **skip_callback**`(self: &Self, phase: CallbackPhase, name: &str)`
-- **subscribed**`(self: &Self, hook: impl Trait, fut: F) -> T`
 - **supports_concurrent_connections**`(self: &Self) -> bool`
 - **supports_extensions**`(self: &Self) -> bool`
 - **unprepared_statement**`(self: &Self, future: F) -> F::Output`
@@ -2045,7 +1894,6 @@ since they restate the trait's own API.
 - `fn` **new**`() -> Self` — No options: a plain `EXPLAIN`
 - `fn` **settings**`(self: Self) -> Self` — `:settings`
 - `fn` **summary**`(self: Self) -> Self` — `:summary`
-- `fn` **timing**`(self: Self) -> Self` — `:timing`
 - `fn` **verbose**`(self: Self) -> Self` — `:verbose`
 - `fn` **wal**`(self: Self) -> Self` — `:wal`
 - `fn` **word**`(self: Self, word: impl Trait) -> Self` — Any option word, as Rails takes a string (`"VERBOSE"`, `"FORMAT JSON"`, `"ANALYZE"`)
@@ -2140,7 +1988,6 @@ since they restate the trait's own API.
 
 - **abstract_class**`(self: &Self, base: Base) -> bool`
 - **application_record_class**`(self: &Self, base: Base) -> bool`
-- **cache_group**`(self: &Self) -> &CacheGroup`
 - **connect_writing_only**`(self: Self, base: Base, shard: ShardKey, db: Db) -> Self`
 - **connected**`(self: &Self, base: Base, shard: ShardKey) -> bool`
 - **connection_specification_name**`(self: &Self, base: Base) -> Base`
@@ -2170,7 +2017,6 @@ since they restate the trait's own API.
 - `fn` **delay**`(self: Self, delay: Duration) -> Self` — Rails `delay:`
 - `fn` **new**`(context: C) -> Self` — A resolver with Rails' default delay
 - `fn` **read**`(self: &Self, now: Timestamp) -> Scope` — Rails `resolver.read { .. }`: the scope of a read request (the replica when the last write is older…
-- `fn` **read_from_primary**`(self: &Self, now: Timestamp) -> bool` — Rails `read_from_primary?`: the last write is less than `delay` ago
 - `fn` **update_context**`(self: &mut Self, response: &mut Map<String, Value>)` — Rails `resolver.update_context(response)`
 - `fn` **write**`(self: &mut Self, now: Timestamp, body: F) -> T` — Rails `resolver.write { .. }`: run `body` with the writing scope (writes allowed), then record the…
 
@@ -2237,8 +2083,6 @@ since they restate the trait's own API.
 
 ### `Session<S>`
 
-- `fn` **convert_time_to_timestamp**`(time: Timestamp) -> i64` — Rails `Session.convert_time_to_timestamp`: milliseconds since the epoch
-- `fn` **convert_timestamp_to_time**`(timestamp: Option<i64>) -> Timestamp` — Rails `Session.convert_timestamp_to_time`: the epoch for no timestamp
 - `fn` **new**`(store: S) -> Self` — A session over `store`
 - `fn` **store**`(self: &Self) -> &S` — The store (Rails `session.session`)
 
@@ -2286,30 +2130,26 @@ since they restate the trait's own API.
 
 ### `StatementEvent`
 
-- **binds**`(self: &Self) -> &[Value]`
-- **name**`(self: &Self) -> Option<String>`
-
-#### `impl`
-
-- **allow_retry**`(self: &Self) -> bool`
-- **bind_names**`(self: &Self) -> Vec<Option<String>>`
-- **cached**`(self: &Self) -> bool`
-- **connection_pool**`(self: &Self) -> u64`
-- **dialect**`(self: &Self) -> Dialect`
-- **elapsed**`(self: &Self) -> Duration`
-- **error**`(self: &Self) -> Option<&Error>`
-- **is_async**`(self: &Self) -> bool`
-- **is_transaction_control**`(self: &Self) -> bool`
-- **kind**`(self: &Self) -> Option<StatementKind>`
-- **lock_wait**`(self: &Self) -> Option<Duration>`
-- **log_line**`(self: &Self) -> Option<String>`
-- **loggable_binds**`(self: &Self) -> String`
-- **operation**`(self: &Self) -> Operation`
-- **rows_affected**`(self: &Self) -> Option<u64>`
-- **rows_returned**`(self: &Self) -> Option<u64>`
-- **sql**`(self: &Self) -> &str`
-- **transaction**`(self: &Self) -> Option<u64>`
-- **type_casted_binds**`(self: &Self) -> Vec<Value>`
+- `fn` **allow_retry**`(self: &Self) -> bool` — Whether a connection error may be retried for this statement (Rails `payload[:allow_retry]`): true…
+- `fn` **bind_names**`(self: &Self) -> Vec<Option<String>>` — The column each bind belongs to, in bind order (`None` where the SQL does not say)
+- `fn` **binds**`(self: &Self) -> &[Value]` — The bound values, one per placeholder, in order
+- `fn` **cached**`(self: &Self) -> bool` — Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent
+- `fn` **connection_pool**`(self: &Self) -> u64` — The pool the statement went to (Rails `payload[:connection]`, compared with…
+- `fn` **dialect**`(self: &Self) -> Dialect` — The dialect it ran on
+- `fn` **elapsed**`(self: &Self) -> Duration` — How long the statement took, from just before it was sent until its result (every row, for a read)…
+- `fn` **error**`(self: &Self) -> Option<&Error>` — The error the statement failed with
+- `fn` **is_async**`(self: &Self) -> bool` — Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails…
+- `fn` **is_transaction_control**`(self: &Self) -> bool` — True for `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE SAVEPOINT` and `ROLLBACK TO SAVEPOINT`
+- `fn` **kind**`(self: &Self) -> Option<StatementKind>` — The statement's verb, when a model owns it
+- `fn` **lock_wait**`(self: &Self) -> Option<Duration>` — How long the statement waited for a pooled connection (Rails `payload[:lock_wait]`); `None` on a…
+- `fn` **log_line**`(self: &Self) -> Option<String>` — Rails' log line: `Book Load (0.3ms)  SELECT ...  [["id", 1]]`, `CACHE ` first for a statement the…
+- `fn` **loggable_binds**`(self: &Self) -> String` — The binds as Rails logs them: `[["id", 1], ["title", "x"]]`; binary values show their size, never…
+- `fn` **name**`(self: &Self) -> Option<String>` — Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`…
+- `fn` **operation**`(self: &Self) -> Operation` — What kind of statement this is
+- `fn` **rows_affected**`(self: &Self) -> Option<u64>` — The rows a write changed, as the database counts them; `None` for a read or a failed statement
+- `fn` **rows_returned**`(self: &Self) -> Option<u64>` — The rows a read returned; `None` for a statement run for its effect, or one that failed
+- `fn` **sql**`(self: &Self) -> &str` — The SQL text, with the dialect's placeholders (`?` or `$n`)
+- `fn` **transaction**`(self: &Self) -> Option<u64>` — The transaction the statement ran in (Rails `payload[:transaction]`): the `id` of the…
 
 ### `StrictLoadingAction`
 
@@ -2751,7 +2591,7 @@ since they restate the trait's own API.
 - **labels**`(self: &Self) -> Vec<&str>`
 - **load_each**`(self: &Self, dbs: &[(&str, &Db)]) -> Result<Vec<(&str, usize)>>`
 - **new**`() -> Self`
-- **raw_value**`(self: &Self, label: &str, column: &str) -> Option<Value>`
+- **raw_value**`(self: &Self, label: &str, column: impl Trait) -> Option<Value>`
 - **refer**`(self: Self, relation: R) -> Self`
 - **refer_morph**`(self: Self, key: &str, morph: P) -> Self`
 - **table_as**`(self: Self, yaml: &str) -> Result<Self>`
@@ -2772,7 +2612,6 @@ since they restate the trait's own API.
 - `trait` **Inspect** — What a model changes in its `inspect` text
 - `struct` **InspectList** — The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that was set…
 - `fn` **attribute**`(field: &str, bind: &Bind) -> String` — Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a NULL is…
-- `fn` **big_decimal**`(text: &str) -> String` — Ruby's `BigDecimal#inspect` of a decimal written as text (`34.15` is `0.3415e2`)
 - `fn` **class**`(db: &E) -> Result<String>` — Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or…
 - `fn` **float**`(v: f64) -> String` — Ruby's `Float#inspect`
 - `fn` **literal**`(bind: &Bind) -> String` — `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)` text
@@ -3375,7 +3214,6 @@ since they restate the trait's own API.
 - **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
 - **create_reported**`(config: &DbConfig) -> Result<TaskMessage>`
-- **current_environments**`(environment: &str, skip_test_database: bool) -> Vec<String>`
 - **db_dir**`(self: &Self) -> &Path`
 - **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
 - **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
@@ -3847,7 +3685,6 @@ since they restate the trait's own API.
 - `fn` **clear**`(self: &mut Self)` — Rails `clear!`
 - `fn` **clear_data_source_cache**`(self: &mut Self, table: &str)` — Rails `clear_data_source_cache!(name)`: forget what is known of one table (the next read asks again)
 - `fn` **columns**`(self: &mut Self, db: &Db, table: &str) -> Result<Vec<CachedColumn>>` — Rails `columns(table)` / `columns_hash(table)`
-- `fn` **columns_hash_cached**`(self: &Self, table: &str) -> bool` — Rails `columns_hash?(table)`
 - `fn` **data_source_exists**`(self: &mut Self, db: &Db, table: &str) -> Result<Option<bool>>` — Rails `data_source_exists?(name)`: `None` for an ignored table
 - `fn` **dump_to**`(self: &mut Self, db: &Db, path: &Path) -> Result<()>` — Rails `dump_to(filename)`: fill the cache from `db` ([`add_all`](Self::add_all)) and write it to…
 - `fn` **fetch_cast_type**`(self: &mut Self, db: &Db, table: &str, column: &str) -> Result<Option<String>>` — Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type…
@@ -4046,12 +3883,10 @@ since they restate the trait's own API.
 - `struct` **DbView**` { name: String, sql: String, materialized: bool }` — A view read back: the name and the `SELECT` it is defined by
 - `struct` **DbVirtualTable**` { name: String, module: String, values: Vec<String> }` — A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`
 - `enum` **PgKind** — A PostgreSQL-only column type the typed API has a value type for (D971): what [`DbColumn::pg_kind`]…
-- `struct` **PgType**` { oid: u32, name: String, delimiter: char, kind: PgTypeKind }` — One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`
-- `enum` **PgTypeKind** — What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a…
+- `struct` **PgType**` { oid: u32, name: String, delimiter: char }` — One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`
 - `struct` **PkSequence**` { column: String, schema: String, name: String }` — A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`)
 - `trait` **Reflect** — `db.schema()` on any executor: a pool, a transaction, a connection
 - `struct` **SchemaReader** — The reader behind `db.schema()`
-- `fn` **rails_type_of**`(sql_type: &str) -> String` — Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`])
 - `fn` **sqlite_cast_decimal**`(sql_type: &str, value: f64) -> Option<Decimal>` — Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` /…
 - `fn` **sqlite_lookup_limit**`(sql_type: &str) -> Option<u32>` — Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte…
 - `fn` **sqlite_lookup_type**`(sql_type: &str) -> Option<&str>` — Rails `connection.type_map.lookup(sql_type).type` for SQLite, whose declared types are looked up by…
@@ -4145,13 +3980,6 @@ since they restate the trait's own API.
 - `fn` **serialize_integer_array**`(self: &Self, values: &[i64]) -> Result<String>` — Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's…
 - `fn` **serialize_integer_range**`(self: &Self, lo: i64, hi: i64, exclude_end: bool) -> Result<String>` — Rails `type.serialize(lo..hi)` for an integer range: `[lo,hi]` (`[lo,hi)` when `exclude_end`)
 
-### `PgTypeKind`
-
-- `variant` **Array** — `type[]`
-- `variant` **Integer** — `int2` / `int4` / `int8`: the byte size of the limit
-- `variant` **Other** — Any other type: neither an integer, an array nor a range
-- `variant` **Range** — `int4range`, `daterange`,
-
 ### `PkSequence`
 
 - `fn` **qualified**`(self: &Self) -> String` — `"schema"."name"`, ready for `nextval` / `setval`
@@ -4159,10 +3987,6 @@ since they restate the trait's own API.
 ### `Reflect`
 
 - `fn` **schema**`(self: &Self) -> SchemaReader<Self>` — Read the live schema
-
-### `SchemaReader`
-
-- `fn` **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>` — Rails' `connection.columns(table)`, in table order
 
 ### `SchemaReader<E>`
 
@@ -4181,7 +4005,6 @@ since they restate the trait's own API.
 - **column_exists_of**`(self: &Self, column: C) -> Result<bool>`
 - **column_of**`(self: &Self, _column: C) -> Result<Option<DbColumn>>`
 - **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>`
-- **columns_if_exists**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>`
 - **columns_of**`(self: &Self) -> Result<Vec<DbColumn>>`
 - **copy_table**`(self: &Self, from: &str, to: &str, options: &CopyTable) -> Result<()>`
 - **ctype**`(self: &Self) -> Result<String>`
@@ -4218,7 +4041,6 @@ since they restate the trait's own API.
 - **schema_exists**`(self: &Self, name: &str) -> Result<bool>`
 - **schema_names**`(self: &Self) -> Result<Vec<String>>`
 - **sequence_name**`(self: &Self) -> Result<Option<String>>`
-- **sequence_name_of**`(self: &Self) -> Result<Option<String>>`
 - **serial_sequence**`(self: &Self, table: &str, column: &str) -> Result<Option<String>>`
 - **set_pk_sequence**`(self: &Self, table: &str, value: i64) -> Result<()>`
 - **table**`(self: &Self, name: &str) -> Result<Option<DbTable>>`
@@ -4227,7 +4049,6 @@ since they restate the trait's own API.
 - **table_exists_of**`(self: &Self) -> Result<bool>`
 - **tables**`(self: &Self) -> Result<Vec<String>>`
 - **unique_constraints**`(self: &Self, table: &str) -> Result<Vec<DbUnique>>`
-- **view_definitions**`(self: &Self) -> Result<Vec<DbView>>`
 - **view_exists**`(self: &Self, view: &str) -> Result<bool>`
 - **views**`(self: &Self) -> Result<Vec<String>>`
 - **virtual_tables**`(self: &Self) -> Result<Vec<DbVirtualTable>>`
@@ -4342,6 +4163,7 @@ since they restate the trait's own API.
 - **attributes_for_inspect**`() -> Option<Vec<ColumnRef<Self>>>`
 - **count_for**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
 - **destroy_all**`(db: &E) -> impl Trait`
+- **find_or_create_by**`(new: N, db: &E) -> impl Trait`
 - **left_joins**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
 - **pretty_print**`(self: &Self) -> String`
 - **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
@@ -4362,6 +4184,7 @@ since they restate the trait's own API.
 - **count**`(db: &E) -> impl Trait`
 - **count_for_keyed**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
 - **counter_cache_columns**`() -> Vec<&str>`
+- **create**`(new: N, db: &E) -> impl Trait`
 - **declared_query_constraints**`() -> Option<&[&str]>`
 - **delete_by**`(condition: C, db: &E) -> impl Trait`
 - **descends_from_base**`() -> bool`
@@ -4376,7 +4199,7 @@ since they restate the trait's own API.
 - **first**`(db: &E) -> impl Trait`
 - **fourth**`(db: &E) -> impl Trait`
 - **full_inspect**`(self: &Self) -> String`
-- **group**`(keys: G) -> Grouped<Self::QueryScope, Self>`
+- **group**`(keys: G) -> Grouped<Self::QueryScope, Self, G::Output>`
 - **has_attribute**`(name: &str) -> bool`
 - **inspect**`(self: &Self) -> String`
 - **inspect_class**`(db: &E) -> impl Trait`
@@ -4450,6 +4273,7 @@ since they restate the trait's own API.
 - **touch_later**`(self: &Self, db: &E) -> impl Trait`
 - **touch_saved**`(self: &Self, db: &E) -> impl Trait`
 - **try_destroy**`(self: &Self, db: &E) -> impl Trait`
+- **update**`(self: &Self, changes: C, db: &E) -> impl Trait`
 - **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
 - **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
 - **with_lock**`(self: &Self, db: &Db, f: F) -> impl Trait`
@@ -4521,43 +4345,6 @@ since they restate the trait's own API.
 - `fn` **dump_binds**`(binds: &[Bind], new_record: bool) -> Result<String>` — The YAML of column values in column order (`new_record` is true for a record not yet saved)
 - `fn` **load**`(text: &str) -> Result<M>` — `YAML.unsafe_load(text)` of a record dumped by Active Record 6.0 (the `attributes` format) or 7+
 - `fn` **load_binds**`(text: &str) -> Result<Vec<Bind>>` — The column values (in column order) a document holds, for a record that is not saved and so is not…
-## `multiparameter`
-
-- `enum` **Part** — One part of a multiparameter attribute
-- `type` **Parts** — The parts of one attribute by position (1-based); a blank value is `None`
-- `enum` **Stamp** — An assembled date and time: a plain wall reading, or one in a time zone
-- `enum` **Zone** — The zone the assembled wall time is read in
-- `fn` **assign_composed**`(attribute: &str, pairs: impl Trait, arity: usize) -> Result<Option<Vec<Option<String>>>, Errors>` — Assign a `composed_of` attribute from its `name(N)` pairs: the values in position order, for the…
-- `fn` **assign_date**`(attribute: &str, pairs: impl Trait) -> Result<Option<NaiveDate>, Errors>` — Assign a `date` attribute from its `name(Ni)` pairs (Rails…
-- `fn` **assign_datetime**`(attribute: &str, pairs: impl Trait, zone: Zone) -> Result<Option<Stamp>, Errors>` — Assign a `datetime` attribute from its `name(Ni)` pairs, read in `zone`
-- `fn` **assign_time**`(attribute: &str, pairs: impl Trait, zone: Zone) -> Result<Option<Stamp>, Errors>` — Assign a `time` attribute from its `name(Ni)` pairs: the date is 2000-01-01, read in `zone`
-- `fn` **date**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDate>, Errors>` — A `date` column (Rails `Type::Date`): `None` when the year, month or day is blank
-- `fn` **datetime**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDateTime>, Errors>` — A `datetime` column (Rails `Type::DateTime`): the hour and minute default to 0, a blank year, month…
-- `fn` **extract**`(pairs: impl Trait) -> Result<BTreeMap<String, Option<Parts>>, Errors>` — Group the `name(Ni)` pairs by attribute
-- `fn` **instant**`(stamp: NaiveDateTime, zone: DefaultTimezone) -> DateTime<Utc>` — The instant of a wall-clock reading in `zone` (`Time.local` when [`DefaultTimezone::Local`])
-- `fn` **positional**`(attribute: &str, parts: &Parts, arity: usize) -> Result<Vec<Option<String>>, Errors>` — The positional values of a `composed_of` attribute (`address(1)`, `address(2)` ..): the parts in…
-- `fn` **time_of_day**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveTime>, Errors>` — A `time` column (Rails `Type::Time`): the date is 2000-01-01, the hour and minute default to 0
-- `fn` **zoned**`(stamp: NaiveDateTime, zone: Tz) -> DateTime<Tz>` — The wall-clock reading in a time zone-aware attribute's zone (Rails `time_zone_aware_attributes`…
-
-### `Part`
-
-- `variant` **Float** — `(Nf)`
-- `variant` **Int** — `(Ni)`
-- `variant` **Text** — `(N)`: the text as given
-
-### `Stamp`
-
-- `variant` **Plain** — A `Time` with no zone of its own
-- `variant` **Zoned** — A `TimeWithZone`
-- `fn` **instant**`(self: &Self) -> DateTime<Utc>` — The instant (Rails `Time#utc`)
-- `fn` **is_utc**`(self: &Self) -> bool` — Rails `utc?`
-- `fn` **time_zone**`(self: &Self) -> Option<Tz>` — Rails `time_zone` (only a `TimeWithZone` answers to it)
-- `fn` **wall**`(self: &Self) -> NaiveDateTime` — The wall-clock reading (Rails `Time#time` for a zoned value)
-
-### `Zone`
-
-- `variant` **Aware** — `time_zone_aware_attributes` on: an `ActiveSupport::TimeWithZone` in `Time.zone` (a named zone…
-- `variant` **Default** — `ActiveRecord.default_timezone`, with `time_zone_aware_attributes` off (or the attribute listed in…
 ## `password`
 
 - `const` **DEFAULT_COST** — The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails'…
@@ -4595,41 +4382,6 @@ since they restate the trait's own API.
 
 - `fn` **authenticate**`(self: Self, record: &Self::Model, plain: &str) -> Option<&Self::Model>` — Rails `authenticate(password)`: the record when its digest matches, `None` otherwise (also for a…
 - `fn` **digest**`(self: Self, plain: &str) -> Result<String, ValidationErrors>` — The digest of `plain`: the value to write to the column (Rails `password=`)
-## `pool_settings`
-
-- `struct` **AsyncExecutors** — The async query executor setting and the global executor, as one value (Rails keeps them on…
-- `enum` **AsyncQueryExecutor** — Rails `ActiveRecord.async_query_executor`: what runs a pool's asynchronous queries
-- `enum` **FallbackPolicy** — What an executor does with a query it has no room for (Rails `fallback_policy`)
-- `struct` **PoolSettings**` { max_connections: Option<u32>, min_connections: u32, max_age: Option<Duration>, keepalive: Option<Duration>, checkout_timeout: Duration, reaping_frequency: Option<Duration>, idle_timeout: Option<Duration>, threads: Option<u32>, min_threads: u32, threads_disabled: bool, preconnect: bool, pool_jitter: f64 }` — Pool settings with Rails' defaults
-- `struct` **ThreadPool**` { min_length: u32, max_length: u32, max_queue: u32, fallback_policy: FallbackPolicy, id: u64 }` — A thread pool executor's configuration (Rails `Concurrent::ThreadPoolExecutor`): two executors are…
-
-### `AsyncExecutors`
-
-- `fn` **executor_for**`(self: &Self, settings: &PoolSettings) -> Option<ThreadPool>` — The executor a pool with these settings gets (Rails `ConnectionPool#build_async_executor`): `None`…
-- `fn` **kind**`(self: &Self) -> AsyncQueryExecutor` — Rails `ActiveRecord.async_query_executor`: the setting
-- `fn` **new**`(kind: AsyncQueryExecutor) -> Self` — The setting `kind`, with the default global concurrency (4)
-- `fn` **set_global_concurrency**`(self: &mut Self, n: u32) -> Result<()>` — Rails `ActiveRecord.global_executor_concurrency = n`
-
-### `AsyncQueryExecutor`
-
-- `variant` **GlobalThreadPool** — `:global_thread_pool`: one executor shared by every pool
-- `variant` **MultiThreadPool** — `:multi_thread_pool`: an executor for each pool that enables it (`max_threads > 0`)
-- `variant` **Null** — `nil`: no executor; an asynchronous query runs in the foreground
-
-### `FallbackPolicy`
-
-- `variant` **CallerRuns** — The caller runs the query itself
-
-### `PoolSettings`
-
-- `fn` **apply**`(self: &Self, options: ConnectOptions) -> ConnectOptions` — Copy the settings onto `options`
-- `fn` **from_pairs**`(pairs: &[(&str, Option<&str>)]) -> Result<Self>` — Build from a configuration's raw pairs
-- `fn` **max_queue**`(self: &Self) -> u32` — Callers allowed to wait for a connection: four per thread
-- `fn` **max_threads**`(self: &Self) -> u32` — Threads the pool is sized for: `max_threads` when set, else `max_connections`, or 5 when that is…
-
-### `ThreadPool`
-
-- `field` **id** — The executor's identity
 ## `present`
 
 - `trait` **Attribute** — A value an attribute predicate can be asked about: every column type and `Option` of one
@@ -4675,7 +4427,7 @@ since they restate the trait's own API.
 - `struct` **Partial** — A row read with a column list of its own (`select_partial`)
 - `struct` **PrimaryKey** — The default cursor: the model's primary key
 - `struct` **Query** — A query for `M` rows over scope `S` with the relations `L` loaded
-- `struct` **QueryValues**` { joins: Vec<&str>, left_outer_joins: Vec<&str>, references: Vec<String>, extending: Vec<&str>, annotate: Vec<&str>, optimizer_hints: Vec<&str>, unscope: Vec<Clause>, limit: Option<u64>, offset: Option<u64>, readonly: Option<bool>, distinct: Option<bool>, lock: Option<bool>, reordering: Option<bool>, skip_query_cache: Option<bool>, strict_loading: Option<bool>, reverse_order: Option<bool>, with: Vec<&str>, none: bool, table: Option<&str> }` — A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query
+- `struct` **QueryValues**` { joins: Vec<&str>, left_outer_joins: Vec<&str>, references: Vec<String>, extending: Vec<&str>, annotate: Vec<&str>, optimizer_hints: Vec<&str>, unscope: Vec<Clause>, limit: Option<u64>, offset: Option<u64>, readonly: Option<bool>, distinct: Option<bool>, lock: Option<bool>, reordering: Option<bool>, skip_query_cache: Option<bool>, strict_loading: Option<bool>, reverse_order: Option<bool>, with: Vec<&str>, none: bool }` — A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query
 - `struct` **ReadAs** — An expression read into a [`Partial`] row under an attribute of the model (Rails…
 - `trait` **ReadAsAttribute** — `.read_as(Model::attribute)` on every expression; see [`ReadAs`]
 - `struct` **Readonly** — A row read through [`Query::readonly`]
@@ -4765,27 +4517,41 @@ since they restate the trait's own API.
 
 - `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the conditions…
 
-### `Grouped<S, M>`
+### `Grouped<S, M, K>`
 
-- `fn` **change**`(self: Self) -> M::Changes` — A changeset for every row of every group that survives `HAVING`
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — Delete every row of every group that survives `HAVING`, and answer how many rows went…
-- `fn` **exists**`(self: Self, db: &E) -> Result<bool>` — Whether any group survives `HAVING` (Rails `group(..).exists?`)…
-- `fn` **force_delete_all**`(self: Self, db: &E) -> Result<u64>` — Really delete every row of every group that survives `HAVING` (§6.7): the grouped `delete_all` as a…
-- `fn` **group_values**`(self: &Self) -> Vec<String>` — Rails `group_values`: the columns the query groups by, by name
-- `fn` **having**`(self: Self, condition: C) -> Self` — `HAVING`: a condition over the groups
-- `fn` **is_empty**`(self: Self, db: &E) -> Result<bool>` — Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`)
-- `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` groups
-- `fn` **offset**`(self: Self, n: u64) -> Self` — Skip the first `n` groups (Rails `group(..).offset(n)`, D2117)
-- `fn` **order**`(self: Self, order: O) -> Self` — Add ordering terms (an aggregate or a grouped column), before or after `select`
-- `fn` **records**`(self: Self) -> Query<M, S>` — The grouped query as a query of whole records (Rails `Post.group(:id)`…
-- `fn` **regroup**`(self: Self, keys: G) -> Self` — Replace the grouping (Rails `regroup`): `group(a).regroup(b)` groups by `b` only
-- `fn` **select**`(self: Self, projection: P) -> Select<S, P::Output>` — What to return per group: grouped expressions and aggregates
-- `fn` **select_as**`(self: Self) -> Select<S, T>` — What to return per group, read into a `#[projection(M)]` struct (D1336)
-- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The SQL of the grouped query read as whole rows (no projection yet), with the values bound to its…
-- `fn` **unscope**`(self: Self, what: U) -> Self` — Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause…
-- `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the conditions…
 
-### `Grouped<S>`
+#### `impl`
+
+- **average**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>`
+- **count**`(self: Self, db: &E) -> Result<HashMap<K, i64>>`
+- **exists**`(self: Self, db: &E) -> Result<bool>`
+- **group_values**`(self: &Self) -> Vec<String>`
+- **having**`(self: Self, condition: C) -> Self`
+- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **limit**`(self: Self, n: u64) -> Self`
+- **maximum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>`
+- **minimum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>`
+- **offset**`(self: Self, n: u64) -> Self`
+- **order**`(self: Self, order: O) -> Self`
+- **records**`(self: Self) -> Query<M, S>`
+- **regroup**`(self: Self, keys: G) -> Grouped<S, M, G::Output>`
+- **select**`(self: Self, projection: P) -> Select<S, P::Output>`
+- **select_as**`(self: Self) -> Select<S, T>`
+- **sum**`(self: Self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type::Sum>>>`
+- **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
+- **unscope**`(self: Self, what: U) -> Self`
+- **unscope_group**`(self: Self) -> Query<M, S>`
+
+#### `impl where M: SoftDelete + Writable`
+
+- **force_delete_all**`(self: Self, db: &E) -> Result<u64>`
+
+#### `impl where M: Writable`
+
+- **change**`(self: Self) -> M::Changes`
+- **delete_all**`(self: Self, db: &E) -> Result<u64>`
+
+### `Grouped<S, S, K>`
 
 - `fn` **or**`(self: Self, other: Self) -> Self` — `self` or `other`: Rails `or` over grouped relations (`groups.having(a).or(groups.having(b))`)
 
@@ -4950,6 +4716,7 @@ since they restate the trait's own API.
 ### `Query`
 
 - **annotate**`(self: Self, note: A) -> Self`
+- **batch_size**`(self: Self, n: u64) -> Self`
 - **build**`(self: &Self, new: N) -> Built<M>`
 - **cache_key**`(self: &Self, db: &E) -> Result<String>`
 - **create**`(self: Self, new: N, db: &E) -> Result<M>`
@@ -4961,7 +4728,7 @@ since they restate the trait's own API.
 - **explain**`(self: Self, db: &E) -> Result<String>`
 - **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
 - **extending**`(self: Self) -> Self`
-- **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
+- **find_in_batches**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
 - **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
 - **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
 - **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
@@ -4969,7 +4736,7 @@ since they restate the trait's own API.
 - **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
 - **from_raw**`(self: Self, source: &str) -> Self`
 - **from_text**`(self: Self, source: impl Trait) -> Self`
-- **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>`
+- **in_batches**`(self: Self) -> InBatches<M, S, L>`
 - **in_order_of**`(self: Self, column: X, values: V) -> Self`
 - **includes**`(self: Self, preload: P) -> Query<M, S, P::Out>`
 - **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
@@ -5077,13 +4844,13 @@ since they restate the trait's own API.
 - **excluding_query**`(self: Self, other: Query<M, S2, L2>) -> Self`
 - **filter_keys**`(self: Self, keys: impl Trait) -> Self`
 - **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>`
-- **find_each**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
-- **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
+- **find_each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
+- **find_in_batches**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
 - **find_many**`(self: Self, wanted: I, db: &E) -> Result<Vec<L::Output>>`
 - **first_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
 - **ids**`(self: Self, db: &E) -> Result<Vec<M::Key>>`
 - **ids_async**`(self: Self, db: &E) -> Result<Loading<Vec<M::Key>>>`
-- **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>`
+- **in_batches**`(self: Self) -> InBatches<M, S, L>`
 - **last_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
 - **take_or_fail**`(self: Self, db: &E) -> Result<L::Output>`
 
@@ -5103,6 +4870,7 @@ since they restate the trait's own API.
 - **average**`(self: Self, expr: X, db: &E) -> Result<Option<f64>>`
 - **average_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<f64>>>`
 - **bare_select**`(self: Self) -> Self`
+- **batch_size**`(self: Self, n: u64) -> Self`
 - **calculate**`(self: Self, aggregate: Expr<Agg<Sc>, T, N>, db: &E) -> Result<Option<T>>`
 - **correlate**`(self: Self) -> Correlated<O, S::Plus>`
 - **count**`(self: Self, db: &E) -> Result<i64>`
@@ -5139,7 +4907,7 @@ since they restate the trait's own API.
 - **from_table**`(self: Self, name: &str) -> Self`
 - **from_text**`(self: Self, source: impl Trait) -> Self`
 - **full_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
-- **group**`(self: Self, keys: G) -> Grouped<S, M>`
+- **group**`(self: Self, keys: G) -> Grouped<S, M, G::Output>`
 - **group_by_relation**`(self: Self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>`
 - **group_records**`(self: Self, keys: G) -> Self`
 - **has_none**`(self: Self, db: &E) -> Result<bool>`
@@ -5686,7 +5454,6 @@ since they restate the trait's own API.
 - `fn` **project**`(self: Self, text: &str) -> Self` — A projection written as is
 - `fn` **set_projections**`(self: Self, texts: impl Trait) -> Self` — Replace the projections (Arel `projections=`)
 - `fn` **to_sql**`(self: &Self) -> String` — The statement as SQLite writes it, without running it
-- `fn` **to_sql_for**`(self: &Self, dialect: Dialect) -> String` — The statement on `dialect`, without running it: an `OFFSET` with no `LIMIT` is `LIMIT -1 OFFSET n`…
 - `fn` **try_to_sql_for**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is…
 - `fn` **where_sql**`(self: Self, text: &str) -> Self` — A condition written as SQL text, `AND`ed with the others (Arel `where`)
 
@@ -5993,7 +5760,6 @@ since they restate the trait's own API.
 - `fn` **came_from_user**`(self: &Self) -> bool` — Rails `<attr>_came_from_user?`
 - `fn` **from_database**`(raw: impl Trait, value: Option<T>) -> Self` — A value read from the database: its text, and no user
 - `fn` **from_user**`(raw: &str, cast: impl Trait) -> Self` — Text from a user (a request parameter) cast by `cast`
-- `fn` **into_value**`(self: Self) -> Option<T>` — The cast value, consumed
 - `fn` **value**`(self: &Self) -> &Option<T>` — The cast value (Rails `<attr>`)
 ## `types::registry`
 
@@ -6186,11 +5952,13 @@ since they restate the trait's own API.
 
 - `struct` **Attached** — One record attached under a relation of a graph that is being built, read back before the save…
 - `struct` **BelongsToOf** — What `record.assoc(Rel)` answers for a `belongs_to`
+- `struct` **Build** — A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the model's…
 - `struct` **Built** — A create shape with the association's key already set: `.create(&db)` inserts it
 - `trait` **BulkWrite** — A bulk write [`Collection::write`] can send: `insert_all(..)` and `upsert_all(..).on_conflict(..)..`
+- `trait` **ChangeRow** — The `PostChanges` struct `#[model]` generates: the columns an update sets, for…
 - `trait` **ChangeSet** — A model's changeset type: a [`Changes`] behind a newtype that carries the column setters
-- `trait` **ChangeSetMany** — The changeset of every row a query matches (`PostChanges<ManyRows>`)
-- `trait` **ChangeSetOne** — The changeset of one stored record (`PostChanges<OneRow>`)
+- `trait` **ChangeSetMany** — The changeset of every row a query matches (`PostChangeset<ManyRows>`)
+- `trait` **ChangeSetOne** — The changeset of one stored record (`PostChangeset<OneRow>`)
 - `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`
 - `trait` **CounterCache** — `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which Rails…
 - `trait` **CounterReset** — The counters to reset from a count of related rows: `()` (none), a has-many relation that names its…
@@ -6211,7 +5979,8 @@ since they restate the trait's own API.
 - `struct` **Nested** — The nested attributes of one relation, attached to a graph
 - `struct` **NestedError** — A child's failure seen from its owner (Rails `ActiveRecord::Associations::NestedError`)
 - `struct` **NestedMany** — The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position (…
-- `trait` **NewRow** — A finished create shape — every required column set — as one row of [`InsertMany`]
+- `trait` **NewRecord** — A finished create shape — every required column set — as one row of [`InsertMany`]
+- `trait` **NewRow**
 - `struct` **NewValues** — The columns a record that has no row yet will be written with (D209): a callback reads one the way…
 - `struct` **OneRow** — Changeset target: one stored record
 - `enum` **Owner** — The owner an association callback is told about: a record that is not written yet (the owner of a…
@@ -6233,7 +6002,6 @@ since they restate the trait's own API.
 ### `Attached`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
-- `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
 
 ### `Attached<T>`
 
@@ -6241,7 +6009,6 @@ since they restate the trait's own API.
 - `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or when the…
 - `fn` **marked_for_destruction**`(self: &Self) -> bool` — Whether the record is queued for destruction (Rails `marked_for_destruction?`)
 - `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
-- `fn` **persisted**`(self: &Self) -> bool` — Whether the entry names a stored row (Rails `persisted?`): the opposite of…
 
 ### `BelongsToOf`
 
@@ -6258,6 +6025,39 @@ since they restate the trait's own API.
 - `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `comment.reset_post`: forget the cached target
 - `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
 - `fn` **set_saved**`(self: &Self, target: &R::Target, db: &E) -> Result<Saved<R::Source>>` — [`set`](Self::set), and the result also says what the write changed (Rails `saved_changes`…
+
+### `Build`
+
+- `fn` **validate_children**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>` — `validate` and the children this record would be saved with, checked against their relations'…
+
+### `Build<M>`
+
+
+#### `impl where M: Model`
+
+- **attribute**`(self: &Self, column: C) -> Option<C::Type>`
+- **attribute_binds**`(self: &Self) -> Vec<Bind>`
+- **attribute_change**`(self: &Self, column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_change_key**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>`
+- **attribute_was_key**`(self: &Self, key: Key<M, T, V>) -> Option<V>`
+- **changes**`(self: &Self) -> Vec<AttributeChange<M>>`
+- **context**`(self: Self, context: impl Trait) -> Self`
+- **create**`(self: Self, db: &E) -> Result<M>`
+- **create_saved**`(self: Self, db: &E) -> Result<Saved<M>>`
+- **insert**`(self: Self, db: &E) -> Result<u64>`
+- **predicate**`(self: &Self, column: C) -> bool`
+- **present**`(self: &Self, column: C) -> bool`
+- **set**`(self: Self, key: K, value: V) -> Self`
+- **set_decimal**`(self: Self, column: C, value: impl Trait) -> Self`
+- **set_morph**`(self: Self, field: P, value: V) -> Self`
+- **skip_validation**`(self: Self) -> Self`
+- **validate**`(self: &Self) -> Result<(), ValidationErrors>`
+- **validate_children**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
+- **validate_children_in**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
+- **validate_with**`(self: &Self, db: &E) -> Result<()>`
+- **will_change**`(self: Self, column: C) -> Self`
+- **will_save_change_to**`(self: &Self, column: C) -> bool`
+- **will_save_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool`
 
 ### `Built<M>`
 
@@ -6398,7 +6198,6 @@ since they restate the trait's own API.
 
 ### `Entry<T>`
 
-- `fn` **is_built**`(self: &Self) -> bool` — Whether this is a new record
 - `fn` **stored**`(self: &Self) -> Option<&T>` — The stored row, if this is one
 
 ### `Graph`
@@ -6412,13 +6211,13 @@ since they restate the trait's own API.
 - `fn` **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self` — Hand the record this graph saves to `sibling`, so another attachment of the same owner can refer to…
 - `fn` **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>` — Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the row is…
 - `fn` **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>` — Attach a record to a `has_many … through` over one plain link (D209): the target is saved as…
-- `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().title("x"))`
+- `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().set(Post::title, "x"))`
 
 ### `Graph<M, ()>`
 
 - `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset when the graph…
 - `fn` **of**`(record: &M) -> Self` — A stored record without changes of its own (Rails `post.save` after building children)
-- `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().title("x"))`
+- `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().set(Post::title, "x"))`
 
 ### `Graph<M, K>`
 
@@ -6478,8 +6277,8 @@ since they restate the trait's own API.
 - `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
 - `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>` — Unlink `target` (`collection.delete`): its join rows go, the row stays
 - `fn` **delete_all_of**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Unlink every target in the list
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target matching `condition`, or a new one made from `new` with its join row
-- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target, or a new one made from `new` with its join row
+- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target matching `condition`, or a new one made from `new`…
+- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target, or a new one made from `new` (`comments.first_or_create`)
 - `fn` **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>` — The keys of the children (`comment_ids`)
 - `fn` **load**`(self: &Self, db: &E) -> Result<Collection<R>>` — Read the collection into a [`Collection`] value (`post.comments.load`)
 - `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<()>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
@@ -6713,7 +6512,6 @@ since they restate the trait's own API.
 ## `write::callbacks`
 
 - `type` **After** — A callback that sees the stored row
-- `type` **AfterWrite** — An `after_create` / `after_update` / `after_save` callback: the stored row and what the write…
 - `type` **Before** — A callback that may read and change what a write sets
 - `type` **Built** — `after_initialize` for a record an association builds: it sees the values the owner set (the…
 - `struct` **Chain** — The callbacks of one model, built once by…
@@ -6754,13 +6552,11 @@ since they restate the trait's own API.
 - **after_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **after_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
 - **around_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
-- **around_create_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_destroy_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_save**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_save_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
-- **around_update_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **autosave**`(self: &mut Self, _relation: R) -> &mut Self`
 - **before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **before_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self`
@@ -6922,13 +6718,11 @@ since they restate the trait's own API.
 - `fn` **attribute_changed**`(self: &Self, _column: C) -> bool` — Rails `title_changed?` for the column `C`
 - `fn` **attribute_was**`(self: &Self, name: &str) -> Option<Bind>` — Rails `attribute_was("name")`: the original value
 - `fn` **changed**`(self: &Self) -> bool` — Rails `changed?`
-- `fn` **changed_attributes**`(self: &Self) -> Vec<&str>` — The names of the attributes that differ from the original (Rails `changed`)
 - `fn` **changes**`(self: &Self) -> Vec<(&str, Bind, Bind)>` — Rails `changes`: `(name, was, now)` of every changed attribute
-- `fn` **changes_applied**`(self: &mut Self)` — Rails `changes_applied`: the current values become the original ones
 - `fn` **into_record**`(self: Self) -> M` — The record, dropping the snapshot
 - `fn` **new**`(record: M) -> Self` — Wrap `record`: its present values are the original ones
 - `fn` **normalize_changed_in_place**`(self: &mut Self)` — Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed…
-- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().x(..).update(db)` writes the…
+- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().set(..).update(db)` writes the…
 ## `zone`
 
 - `struct` **TimeWithZone** — `ActiveSupport::TimeWithZone`: an instant shown in a zone
