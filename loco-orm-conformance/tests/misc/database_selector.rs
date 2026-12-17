@@ -204,7 +204,7 @@ async fn database_selector__test_write_to_primary_and_update_custom_context() {
     check("L131", &role_ok);
     let mut response = serde_json::Map::new();
     resolver.update_context(&mut response);
-    check("L136", &*resolver.context().session.store());
+    check("L136", resolver.context().session.store());
     check(
         "L138",
         &(response.get("wrote_to_primary") == Some(&serde_json::Value::Bool(true))),
@@ -217,7 +217,7 @@ async fn database_selector__test_write_to_primary_with_exception() {
     let reg = registry(&cx);
     let reg = &reg;
     let mut resolver = Resolver::new(Session::new(None::<i64>));
-    check("L145", &*resolver.context().store());
+    check("L145", resolver.context().store());
     let found = resolver
         .write(now(), |scope| async move {
             let routed = writing(reg, &scope);
@@ -230,7 +230,7 @@ async fn database_selector__test_write_to_primary_with_exception() {
         .await;
     check_err("L148", &found.0.map(|_| ()));
     check("L155", &found.1);
-    check("L158", &*resolver.context().store());
+    check("L158", resolver.context().store());
 }
 
 #[tokio::test]
@@ -239,7 +239,7 @@ async fn database_selector__test_read_from_primary_with_options() {
     let reg = registry(&cx);
     let reg = &reg;
     let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
-    check("L165", &*resolver.context().store());
+    check("L165", resolver.context().store());
     let wrote = resolver
         .write(
             now(),
@@ -248,8 +248,8 @@ async fn database_selector__test_read_from_primary_with_options() {
         .await;
     check("L169", &wrote);
     check("L172", &wrote);
-    check("L175", &*resolver.context().store());
-    let read = writing(&reg, &resolver.read(now()));
+    check("L175", resolver.context().store());
+    let read = writing(reg, &resolver.read(now()));
     check("L179", &is_writing(&read));
     check("L182", &is_writing(&read));
 }
@@ -260,7 +260,7 @@ async fn database_selector__test_preventing_writes_turns_off_for_primary_write()
     let reg = registry(&cx);
     let reg = &reg;
     let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
-    check("L189", &*resolver.context().store());
+    check("L189", resolver.context().store());
     let wrote = resolver
         .write(
             now(),
@@ -269,8 +269,8 @@ async fn database_selector__test_preventing_writes_turns_off_for_primary_write()
         .await;
     check("L193", &wrote);
     check("L196", &wrote);
-    check("L199", &*resolver.context().store());
-    let read = writing(&reg, &resolver.read(now()));
+    check("L199", resolver.context().store());
+    let read = writing(reg, &resolver.read(now()));
     check("L204", &is_writing(&read));
     check("L205", &read.is_preventing_writes());
     let nested = resolver

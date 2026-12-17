@@ -23,7 +23,7 @@ async fn adapters__postgresql__array__test_datetime_with_timezone_awareness() {
         .await
         .unwrap();
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
-    with_zone(pacific.clone(), async {
+    with_zone(pacific, async {
         // `time_string = Time.current.to_s`: the instant Rails recorded, as Pacific wall time.
         let time_string = "2026-12-10 11:42:48 -0800";
         let element = Attr::<ZonedAttr>::cast(AttributeInput::from(time_string))

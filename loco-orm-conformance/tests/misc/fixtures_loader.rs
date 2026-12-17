@@ -244,21 +244,21 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .await
         .unwrap();
     let max = |ids: Vec<i64>| ids.into_iter().max().unwrap_or(0);
-    let a = max(Account::query()
+    let _a = max(Account::query()
         .all(&tx)
         .await
         .unwrap()
         .iter()
         .map(|r| *r.id.get())
         .collect());
-    let c = max(Company::query()
+    let _c = max(Company::query()
         .all(&tx)
         .await
         .unwrap()
         .iter()
         .map(|r| *r.id.get())
         .collect());
-    let k = max(Course::query()
+    let _k = max(Course::query()
         .all(&tx)
         .await
         .unwrap()

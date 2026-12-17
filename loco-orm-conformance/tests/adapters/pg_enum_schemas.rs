@@ -228,7 +228,7 @@ async fn adapters__postgresql__enum__test_schema_load_scoped_to_schemas() {
     );
     // Outside the schema: a connection searching `public`, so the table and the type are named with it.
     let outside = Db::connect_with(
-        loco_orm::ConnectOptions::new(&std::env::var("ORM_PG_URL").unwrap_or_default())
+        loco_orm::ConnectOptions::new(std::env::var("ORM_PG_URL").unwrap_or_default())
             .schema_search_path(&["public"]),
     )
     .await

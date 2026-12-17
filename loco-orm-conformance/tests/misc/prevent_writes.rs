@@ -52,9 +52,10 @@ async fn adapter_prevent_writes__test_preventing_writes_predicate() {
     let db = cx.db();
     // `refute_predicate` records whether the assertion held.
     check("L17", &!db.is_preventing_writes());
-    let g = db.preventing_writes();
-    check("L20", &g.is_preventing_writes());
-    drop(g);
+    {
+        let g = db.preventing_writes();
+        check("L20", &g.is_preventing_writes());
+    }
     check("L23", &!db.is_preventing_writes());
 }
 

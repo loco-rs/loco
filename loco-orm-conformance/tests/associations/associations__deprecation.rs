@@ -341,8 +341,8 @@ async fn warned(cx: &Cx, backtrace: bool) -> Vec<String> {
         .on_deprecated_association(move |_, message| sink.lock().unwrap().push(message.to_owned()));
     let tx = cx.tx().await;
     read_deprecated_tires(&tx).await.unwrap();
-    let seen = messages.lock().unwrap().clone();
-    seen
+
+    messages.lock().unwrap().clone()
 }
 
 const WARNING: &str = r"The association (DATS::)?Car#deprecated_tires is deprecated, the method deprecated_tires was invoked";

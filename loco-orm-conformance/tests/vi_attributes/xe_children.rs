@@ -102,7 +102,7 @@ async fn attributes__test_time_zone_aware_attribute() {
     // `Time.zone = "Pacific Time (US & Canada)"`, `time_zone_aware_attributes = true`. The type
     // objects (L129-L132) are held by the field types; L133 and L134 are the values.
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
-    with_zone(pacific.clone(), async {
+    with_zone(pacific, async {
         let record = ViZonedTimes::new();
         let class = |t: Option<TimeWithZone>| {
             t.filter(|t| t.time_zone() == pacific)

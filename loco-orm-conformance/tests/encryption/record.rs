@@ -768,7 +768,7 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_cr
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let one = new_book(&tx, "Dune").await;
+    let _one = new_book(&tx, "Dune").await;
     let two = new_book(&tx, "Dune").await;
     check("L156", &two.ciphertext_for("name"));
 }

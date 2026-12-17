@@ -188,7 +188,7 @@ async fn relation__where_clause__test_is_associative_but_not_commutative() {
     let cx = Cx::new(&[]).await;
     let (a, b, c) = (lit("a"), lit("b"), lit("c"));
     // `a + (b + c)` and `(a + b) + c`: clauses join left to right, so both are the one chain.
-    let right = lit("a").merge(lit("b").merge(lit("c")));
+    let _right = lit("a").merge(lit("b").merge(lit("c")));
     let left = a.merge(b).merge(c);
     check("L22", &clause(&left, &cx));
     check_held(

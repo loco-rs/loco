@@ -350,10 +350,7 @@ async fn adapters__postgresql__range__test_custom_range_values() {
     {
         check(
             key,
-            &rj(
-                &r[i].float_range.as_ref().map(|r| map_custom(r)),
-                Open::Float,
-            ),
+            &rj(&r[i].float_range.as_ref().map(map_custom), Open::Float),
         );
     }
 }

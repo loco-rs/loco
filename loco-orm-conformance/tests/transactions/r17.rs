@@ -86,7 +86,7 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
     let tx = cx.tx().await;
     let first = Topic::find(Id::new(1), &tx).await.unwrap();
     let second = Topic::find(Id::new(2), &tx).await.unwrap();
-    let before = count(&tx).await;
+    let _before = count(&tx).await;
     let mut ids = Vec::new();
     tx.transaction(async |sp| {
         let mut saved = Vec::new();

@@ -2,6 +2,7 @@
 //! subclass (D2621 follow-up). A model is one struct and has no subclass; the alias is a second
 //! const of the column on the model that is built, so the observable part of the Rails row is
 //! the value read through the alias.
+#![allow(non_upper_case_globals)]
 use loco_orm::prelude::*;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
