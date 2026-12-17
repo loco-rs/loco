@@ -3081,3 +3081,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3819 | Coordinator (17 Dec) | Run 159 gate waived: 3 pg flakes, non-regressions, green alone; ends when the suite_h schema-per-test fix and the serial pg group land | decisions/D3819.md |
 | D3818 | Coordinator (17 Dec) | verify V4 runs the timing-sensitive Postgres tests in a serial group after the parallel jobs | decisions/D3818.md |
 | D3820 | Coordinator (17 Dec) | verify.sh V5 runs loco-rs Postgres tests on the local server (LOCO_TEST_POSTGRES_URL); loco_rs_tally.py reports the fixed list loco_rs_no_docker.txt (48 Redis tests, the cap) as "not run: no Docker" when there is no Docker daemon; kpi.py records the count | decisions/D3820.md |
+| D390 | Coordinator | `scripts/orm/precheck.sh`: a fast pre-check every unit runs before its full verify (index row for the § D390 entry below, added 17 Dec so the ratchet finds it) | decisions/D390.md |
