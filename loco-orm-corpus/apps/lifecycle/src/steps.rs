@@ -168,7 +168,7 @@ async fn lc02(db: &Db) -> Value {
 async fn lc03(db: &Db) -> Value {
     let i = item(db, 2).await;
     i.change()
-        .flagged(!i.flagged)
+        .set(Item::flagged, !i.flagged)
         .skip_validation()
         .update(db)
         .await
@@ -180,26 +180,30 @@ async fn lc03(db: &Db) -> Value {
 async fn lc04(db: &Db) -> Value {
     let i = item(db, 3).await;
     i.change()
-        .title("")
+        .set(Item::title, "")
         .skip_validation()
         .update(db)
         .await
         .unwrap();
     let attribute = done(row(&item(db, 3).await));
     let i = item(db, 3).await;
-    let refused = i.change().title("").update(db).await.is_err();
+    let refused = i.change().set(Item::title, "").update(db).await.is_err();
     json!({"update_attribute": attribute, "update_refused": refused, "after": done(row(&item(db, 3).await))})
 }
 
 /// LC05: `update_column` / `update_columns`: no validation, no callbacks, no `updated_at`.
 async fn lc05(db: &Db) -> Value {
     let i = item(db, 4).await;
-    i.change().views(50).update_columns(db).await.unwrap();
+    i.change()
+        .set(Item::views, 50)
+        .update_columns(db)
+        .await
+        .unwrap();
     let one = done(row(&item(db, 4).await));
     let i = item(db, 4).await;
     i.change()
-        .title("")
-        .score(Some(3))
+        .set(Item::title, "")
+        .set(Item::score, Some(3))
         .update_columns(db)
         .await
         .unwrap();
@@ -241,7 +245,7 @@ async fn lc08(db: &Db) -> Value {
 
 /// LC09: a failed create: validation callbacks only, no statement.
 async fn lc09(db: &Db) -> Value {
-    let failed = Item::new().title("").create(db).await.is_err();
+    let failed = Item::new().set(Item::title, "").create(db).await.is_err();
     done(json!({"failed": failed, "items": Item::query().count(db).await.unwrap()}))
 }
 
@@ -257,7 +261,11 @@ async fn lc10(db: &Db) -> Value {
 /// LC11: a create in a transaction that rolls back: no row; the rollback callback.
 async fn lc11(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
-    let made = Item::new().title("ghost").create(&tx).await.unwrap();
+    let made = Item::new()
+        .set(Item::title, "ghost")
+        .create(&tx)
+        .await
+        .unwrap();
     let during = made.id.into_inner() > 0;
     tx.rollback().await.unwrap();
     done(
@@ -280,7 +288,11 @@ async fn lc12(db: &Db) -> Value {
 async fn lc13(db: &Db) -> Value {
     // `Item::new()` is a draft, not an `Item`: `new_record?` true, `persisted?` false, by type.
     let born = json!({"new_record": true, "persisted": false});
-    let created = Item::new().title("state").create_saved(db).await.unwrap();
+    let created = Item::new()
+        .set(Item::title, "state")
+        .create_saved(db)
+        .await
+        .unwrap();
     let previously_new = created.has_saved_changes();
     let made = created.into_record();
     let here = Item::find(made.id, db).await.is_ok();
@@ -291,7 +303,11 @@ async fn lc13(db: &Db) -> Value {
     let gone = Item::find(made_id, db).await.is_err();
     let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
     let tx = db.begin().await.unwrap();
-    let ghost = Item::new().title("g2").create(&tx).await.unwrap();
+    let ghost = Item::new()
+        .set(Item::title, "g2")
+        .create(&tx)
+        .await
+        .unwrap();
     tx.rollback().await.unwrap();
     let there = Item::find(ghost.id, db).await.is_ok();
     let rolled_back =

@@ -96,18 +96,18 @@ async fn d03(db: &Db) -> Value {
     let read = |s: &Story| json!([s.title_len, s.headline]);
     let before = Story::find(3, db).await.unwrap();
     let made = Story::new()
-        .desk_id(4)
-        .slug("gen-new")
-        .title("Gén-new")
-        .body("b")
-        .priority(0)
+        .set(Story::desk_id, 4)
+        .set(Story::slug, "gen-new")
+        .set(Story::title, "Gén-new")
+        .set(Story::body, "b")
+        .set(Story::priority, 0)
         .create(db)
         .await
         .unwrap();
     let made = Story::find(made.id, db).await.unwrap();
     Story::filter(Story::id.eq(made.id))
         .change()
-        .title("Gén-newer title")
+        .set(Story::title, "Gén-newer title")
         .update_all(db)
         .await
         .unwrap();
@@ -163,21 +163,21 @@ fn label(e: Error) -> String {
 /// D05 typed error classes: unique, foreign key, not null, check. Each leaves the tables as they were.
 async fn d05(db: &Db) -> Value {
     let unique = Story::new()
-        .desk_id(1)
-        .slug("eclair")
-        .title("dup")
-        .body("b")
-        .priority(0)
+        .set(Story::desk_id, 1)
+        .set(Story::slug, "eclair")
+        .set(Story::title, "dup")
+        .set(Story::body, "b")
+        .set(Story::priority, 0)
         .create(db)
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
     let fk = Story::new()
-        .desk_id(999)
-        .slug("fk-orphan")
-        .title("orphan")
-        .body("b")
-        .priority(0)
+        .set(Story::desk_id, 999)
+        .set(Story::slug, "fk-orphan")
+        .set(Story::title, "orphan")
+        .set(Story::body, "b")
+        .set(Story::priority, 0)
         .create(db)
         .await
         .map(|_| "ok".to_string())
@@ -190,11 +190,11 @@ async fn d05(db: &Db) -> Value {
     .map(|_| "ok".to_string())
     .unwrap_or_else(label);
     let check = Story::new()
-        .desk_id(1)
-        .slug("chk")
-        .title("bad priority")
-        .body("b")
-        .priority(10)
+        .set(Story::desk_id, 1)
+        .set(Story::slug, "chk")
+        .set(Story::title, "bad priority")
+        .set(Story::body, "b")
+        .set(Story::priority, 10)
         .create(db)
         .await
         .map(|_| "ok".to_string())
@@ -265,15 +265,15 @@ async fn d08(db: &Db) -> Value {
     }
     for (story, name) in [(1, "Ana"), (1, "Bo"), (4, "Cy")] {
         Byline::new()
-            .story_id(story)
-            .name(name)
+            .set(Byline::story_id, story)
+            .set(Byline::name, name)
             .create(db)
             .await
             .unwrap();
     }
     Byline::filter(Byline::name.eq("Bo"))
         .change()
-        .name("Bea")
+        .set(Byline::name, "Bea")
         .update_all(db)
         .await
         .unwrap();
@@ -299,10 +299,10 @@ async fn d09(db: &Db) -> Value {
         db.transaction(async |tx| {
             let s = Story::find(id, tx).await?;
             Archived::new()
-                .id(s.id)
-                .slug(s.slug.clone())
-                .title(s.title.clone())
-                .archived_at(at)
+                .set(Archived::id, s.id)
+                .set(Archived::slug, s.slug.clone())
+                .set(Archived::title, s.title.clone())
+                .set(Archived::archived_at, at)
                 .create(tx)
                 .await?;
             Story::filter(Story::id.eq(id)).delete_all(tx).await?;
@@ -327,7 +327,7 @@ async fn d09(db: &Db) -> Value {
 async fn d10(db: &Db) -> Value {
     Story::filter(Story::priority.lt(3))
         .change()
-        .priority(3)
+        .set(Story::priority, 3)
         .update_all(db)
         .await
         .unwrap();

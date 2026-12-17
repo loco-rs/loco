@@ -121,7 +121,7 @@ async fn foc(db: &Db, email: &str, name: &str, role: &str) -> Value {
         db,
         User::query().find_or_create_by(
             User::email.eq(email),
-            User::new().name(name).role(role),
+            User::new().set(User::name, name).set(User::role, role),
             db,
         ),
     )
@@ -144,7 +144,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Bo") & User::role.eq("member"),
-            User::new().email("unused@x.io"),
+            User::new().set(User::email, "unused@x.io"),
             db,
         ),
     )
@@ -155,7 +155,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Zed") & User::role.eq("guest"),
-            User::new().email("zed@x.io"),
+            User::new().set(User::email, "zed@x.io"),
             db,
         ),
     )
@@ -166,7 +166,9 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Cy") & User::age.is_null(),
-            User::new().email("unused@x.io").role("x"),
+            User::new()
+                .set(User::email, "unused@x.io")
+                .set(User::role, "x"),
             db,
         ),
     )
@@ -177,7 +179,9 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Nil") & User::age.is_null(),
-            User::new().email("nil@x.io").role("guest"),
+            User::new()
+                .set(User::email, "nil@x.io")
+                .set(User::role, "guest"),
             db,
         ),
     )
@@ -188,7 +192,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::email.eq("lg@x.io") & User::logins.eq(7),
-            User::new().name("Lg").role("member"),
+            User::new().set(User::name, "Lg").set(User::role, "member"),
             db,
         ),
     )
@@ -200,7 +204,7 @@ async fn f02(db: &Db) -> Value {
 
 async fn tag_foc(db: &Db, name: &str, kind: Option<&str>) -> (Result<(Tag, bool)>, Vec<String>) {
     let new = match kind {
-        Some(k) => Tag::new().kind(k),
+        Some(k) => Tag::new().set(Tag::kind, k),
         None => Tag::new(),
     };
     logged(
@@ -232,7 +236,7 @@ async fn cof(db: &Db, email: &str, name: &str, role: &str) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq(email),
-            User::new().name(name).role(role),
+            User::new().set(User::name, name).set(User::role, role),
             db,
         ),
     )
@@ -255,7 +259,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Dup"),
-            User::new().role("x"),
+            User::new().set(User::role, "x"),
             db,
         ),
     )
@@ -265,7 +269,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Ed"),
-            User::new().role("x"),
+            User::new().set(User::role, "x"),
             db,
         ),
     )
@@ -276,7 +280,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Nope"),
-            User::new().role("x"),
+            User::new().set(User::role, "x"),
             db,
         ),
     )
@@ -322,20 +326,20 @@ async fn f07(db: &Db) -> Value {
             let (a, ac) = User::query()
                 .create_or_find_by(
                     User::email.eq("cy@x.io"),
-                    User::new().name("Dup").role("x"),
+                    User::new().set(User::name, "Dup").set(User::role, "x"),
                     tx,
                 )
                 .await?;
             let b = User::new()
-                .email("tx@x.io")
-                .name("Tx")
-                .role("member")
+                .set(User::email, "tx@x.io")
+                .set(User::name, "Tx")
+                .set(User::role, "member")
                 .create(tx)
                 .await?;
             let (c, cc) = User::query()
                 .create_or_find_by(
                     User::email.eq("tx@x.io"),
-                    User::new().name("Dup").role("x"),
+                    User::new().set(User::name, "Dup").set(User::role, "x"),
                     tx,
                 )
                 .await?;
@@ -350,14 +354,14 @@ async fn f07(db: &Db) -> Value {
             User::query()
                 .create_or_find_by(
                     User::email.eq("rb@x.io"),
-                    User::new().name("Rb").role("member"),
+                    User::new().set(User::name, "Rb").set(User::role, "member"),
                     tx,
                 )
                 .await?;
             User::query()
                 .create_or_find_by(
                     User::email.eq("di@x.io"),
-                    User::new().name("Dup").role("x"),
+                    User::new().set(User::name, "Dup").set(User::role, "x"),
                     tx,
                 )
                 .await?;
@@ -389,7 +393,7 @@ async fn f08(db: &Db) -> Value {
         db,
         User::query().find_or_initialize_by(
             User::email.eq("flo@x.io"),
-            User::new().name("Dup"),
+            User::new().set(User::name, "Dup"),
             db,
         ),
     )
@@ -402,7 +406,9 @@ async fn f08(db: &Db) -> Value {
         db,
         User::query().find_or_initialize_by(
             User::email.eq("init@x.io"),
-            User::new().name("Init").role("member"),
+            User::new()
+                .set(User::name, "Init")
+                .set(User::role, "member"),
             db,
         ),
     )
@@ -436,29 +442,44 @@ fn created(r: Result<(User, bool)>, v: Vec<String>) -> Value {
 async fn f09(db: &Db) -> Value {
     let (r, v) = logged(
         db,
-        User::filter(User::role.eq("admin"))
-            .first_or_create(User::new().email("unused@x.io").name("Unused"), db),
+        User::filter(User::role.eq("admin")).first_or_create(
+            User::new()
+                .set(User::email, "unused@x.io")
+                .set(User::name, "Unused"),
+            db,
+        ),
     )
     .await;
     let admin = created(r, v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.eq("boss"))
-            .first_or_create(User::new().email("boss@x.io").name("Boss"), db),
+        User::filter(User::role.eq("boss")).first_or_create(
+            User::new()
+                .set(User::email, "boss@x.io")
+                .set(User::name, "Boss"),
+            db,
+        ),
     )
     .await;
     let boss = created(r, v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.eq("boss"))
-            .first_or_create(User::new().email("other@x.io").name("Other"), db),
+        User::filter(User::role.eq("boss")).first_or_create(
+            User::new()
+                .set(User::email, "other@x.io")
+                .set(User::name, "Other"),
+            db,
+        ),
     )
     .await;
     let boss_again = created(r, v);
     let (r, v) = logged(
         db,
         User::query().order(User::age.desc()).first_or_create(
-            User::new().email("unused2@x.io").name("Unused").role("x"),
+            User::new()
+                .set(User::email, "unused2@x.io")
+                .set(User::name, "Unused")
+                .set(User::role, "x"),
             db,
         ),
     )
@@ -466,8 +487,12 @@ async fn f09(db: &Db) -> Value {
     let oldest = created(r, v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.eq("ghost"))
-            .first_or_initialize(User::new().email("ghost@x.io").name("Ghost"), db),
+        User::filter(User::role.eq("ghost")).first_or_initialize(
+            User::new()
+                .set(User::email, "ghost@x.io")
+                .set(User::name, "Ghost"),
+            db,
+        ),
     )
     .await;
     let init = match r.unwrap() {
@@ -504,36 +529,57 @@ async fn f10(db: &Db) -> Value {
     }
     let (r, v) = logged(
         db,
-        User::filter(User::age.between(20, 30))
-            .first_or_initialize(User::new().email("r@x.io").name("R").role("m"), db),
+        User::filter(User::age.between(20, 30)).first_or_initialize(
+            User::new()
+                .set(User::email, "r@x.io")
+                .set(User::name, "R")
+                .set(User::role, "m"),
+            db,
+        ),
     )
     .await;
     let range = pair(shape(&r.unwrap()), v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.in_list(["a", "b"]))
-            .first_or_initialize(User::new().email("a@x.io").name("A"), db),
+        User::filter(User::role.in_list(["a", "b"])).first_or_initialize(
+            User::new().set(User::email, "a@x.io").set(User::name, "A"),
+            db,
+        ),
     )
     .await;
     let array = pair(shape(&r.unwrap()), v);
     let (r, v) = logged(
         db,
-        User::filter(User::age.gt(90))
-            .first_or_initialize(User::new().email("s@x.io").name("S").role("m"), db),
+        User::filter(User::age.gt(90)).first_or_initialize(
+            User::new()
+                .set(User::email, "s@x.io")
+                .set(User::name, "S")
+                .set(User::role, "m"),
+            db,
+        ),
     )
     .await;
     let sql = pair(shape(&r.unwrap()), v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.ne("member") & User::age.is_null())
-            .first_or_initialize(User::new().email("n@x.io").name("N").role("m"), db),
+        User::filter(User::role.ne("member") & User::age.is_null()).first_or_initialize(
+            User::new()
+                .set(User::email, "n@x.io")
+                .set(User::name, "N")
+                .set(User::role, "m"),
+            db,
+        ),
     )
     .await;
     let negated = pair(shape(&r.unwrap()), v);
     let (r, v) = logged(
         db,
-        User::filter(User::role.eq("vip") & User::age.eq(99))
-            .first_or_create(User::new().email("vip@x.io").name("Vip"), db),
+        User::filter(User::role.eq("vip") & User::age.eq(99)).first_or_create(
+            User::new()
+                .set(User::email, "vip@x.io")
+                .set(User::name, "Vip"),
+            db,
+        ),
     )
     .await;
     let (u, _) = r.unwrap();
@@ -717,7 +763,7 @@ async fn f15(db: &Db) -> Value {
 async fn f16(db: &Db) -> Value {
     User::filter(User::role.eq("member"))
         .change()
-        .logins(1)
+        .set(User::logins, 1)
         .no_touch()
         .update_all(db)
         .await
@@ -727,7 +773,10 @@ async fn f16(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("last@x.io"),
-            User::new().name("Last").role("guest").age(1),
+            User::new()
+                .set(User::name, "Last")
+                .set(User::role, "guest")
+                .set(User::age, 1),
             db,
         ),
     )

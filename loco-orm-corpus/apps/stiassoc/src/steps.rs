@@ -100,8 +100,8 @@ async fn s03(db: &Db) -> Value {
     let before = toy_rows(db).await;
     let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
     let made = Toy::new()
-        .name("new")
-        .owner(Id::<Animal>::new(2))
+        .set(Toy::name, "new")
+        .set_morph(Toy::owner, Id::<Animal>::new(2))
         .create(db)
         .await
         .unwrap();
@@ -143,15 +143,15 @@ async fn s04(db: &Db) -> Value {
 async fn s05(db: &Db) -> Value {
     let k3 = Keeper::find(Id::new(3), db).await.unwrap();
     k3.assoc(Keeper::dogs)
-        .create(Dog::new().name("new dog"), db)
+        .create(Dog::new().set(Dog::name, "new dog"), db)
         .await
         .unwrap();
     k3.assoc(Keeper::cats)
-        .create(Cat::new().name("new cat"), db)
+        .create(Cat::new().set(Cat::name, "new cat"), db)
         .await
         .unwrap();
     k3.assoc(Keeper::animals)
-        .create(Animal::new().name("new base"), db)
+        .create(Animal::new().set(Animal::name, "new base"), db)
         .await
         .unwrap();
     json!({

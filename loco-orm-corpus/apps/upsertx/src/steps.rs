@@ -27,11 +27,11 @@ pub const ALL: &[(&str, Step)] = &[
 macro_rules! part {
     ($sku:expr, $code:expr, $name:expr, $qty:expr, $price:expr) => {
         Part::new()
-            .sku($sku)
-            .code($code)
-            .name($name)
-            .qty($qty)
-            .price($price)
+            .set(Part::sku, $sku)
+            .set(Part::code, $code)
+            .set(Part::name, $name)
+            .set(Part::qty, $qty)
+            .set(Part::price, $price)
     };
 }
 

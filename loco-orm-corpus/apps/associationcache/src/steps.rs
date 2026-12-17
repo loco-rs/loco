@@ -88,7 +88,10 @@ async fn c02(db: &Db) -> Value {
     let mut c = posts.collection();
     c.load(db).await.unwrap();
     take();
-    let created = posts.create(Post::new().title("n1"), db).await.unwrap();
+    let created = posts
+        .create(Post::new().set(Post::title, "n1"), db)
+        .await
+        .unwrap();
     c.append(created.clone());
     let n_create = take();
     let size = c.size(db).await.unwrap();

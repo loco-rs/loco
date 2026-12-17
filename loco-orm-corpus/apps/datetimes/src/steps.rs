@@ -82,10 +82,10 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
 /// Y01 microseconds survive at precision 6, are cut at 3 and 0.
 async fn y01(db: &Db) -> Value {
     let draft = Event::new()
-        .name("usec")
-        .at(Some(at(2026, 3, 1, 12, 0, 0, 123_456_789)))
-        .at3(Some(at(2026, 3, 1, 12, 0, 0, 123_456_789)))
-        .at0(Some(at(2026, 3, 1, 12, 0, 0, 900_000_000)));
+        .set(Event::name, "usec")
+        .set(Event::at, Some(at(2026, 3, 1, 12, 0, 0, 123_456_789)))
+        .set(Event::at3, Some(at(2026, 3, 1, 12, 0, 0, 123_456_789)))
+        .set(Event::at0, Some(at(2026, 3, 1, 12, 0, 0, 900_000_000)));
     let assigned = json!([
         iso(&draft.attribute(Event::at)),
         iso(&draft.attribute(Event::at3)),
@@ -99,10 +99,10 @@ async fn y01(db: &Db) -> Value {
 /// Y02 truncation, not rounding, at every precision.
 async fn y02(db: &Db) -> Value {
     let e = Event::new()
-        .name("trunc")
-        .at(Some(at(2026, 3, 1, 12, 0, 59, 999_999_900)))
-        .at3(Some(at(2026, 3, 1, 12, 0, 59, 999_900_000)))
-        .at0(Some(at(2026, 3, 1, 12, 0, 59, 999_999_000)))
+        .set(Event::name, "trunc")
+        .set(Event::at, Some(at(2026, 3, 1, 12, 0, 59, 999_999_900)))
+        .set(Event::at3, Some(at(2026, 3, 1, 12, 0, 59, 999_900_000)))
+        .set(Event::at0, Some(at(2026, 3, 1, 12, 0, 59, 999_999_000)))
         .create(db)
         .await
         .unwrap();
@@ -114,44 +114,55 @@ async fn y02(db: &Db) -> Value {
 async fn y03(db: &Db) -> Value {
     let a_time = at(2026, 3, 1, 23, 59, 59, 0);
     let a = Event::new()
-        .name("convert")
-        .day(Some(a_time.date_naive()))
-        .at(Some(
-            NaiveDate::from_ymd_opt(2026, 3, 2)
-                .unwrap()
-                .and_hms_opt(0, 0, 0)
-                .unwrap()
-                .and_utc(),
-        ))
-        .clock(Some(at(2026, 3, 3, 12, 34, 56, 789_000_000).time()))
+        .set(Event::name, "convert")
+        .set(Event::day, Some(a_time.date_naive()))
+        .set(
+            Event::at,
+            Some(
+                NaiveDate::from_ymd_opt(2026, 3, 2)
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap()
+                    .and_utc(),
+            ),
+        )
+        .set(
+            Event::clock,
+            Some(at(2026, 3, 3, 12, 34, 56, 789_000_000).time()),
+        )
         .create(db)
         .await
         .unwrap();
     // strings, read the way Rails casts them: a date column keeps the date part, a datetime column
     // reads a bare date as midnight, a time column the time of day.
     let b = Event::new()
-        .name("strings")
-        .day(Some(
-            NaiveDate::parse_from_str(&"2026-03-05 10:00:00"[..10], "%Y-%m-%d").unwrap(),
-        ))
-        .at(Some(
-            NaiveDate::parse_from_str("2026-03-05", "%Y-%m-%d")
-                .unwrap()
-                .and_hms_opt(0, 0, 0)
-                .unwrap()
-                .and_utc(),
-        ))
-        .clock(Some(
-            NaiveTime::parse_from_str("12:34:56.789", "%H:%M:%S%.f").unwrap(),
-        ))
+        .set(Event::name, "strings")
+        .set(
+            Event::day,
+            Some(NaiveDate::parse_from_str(&"2026-03-05 10:00:00"[..10], "%Y-%m-%d").unwrap()),
+        )
+        .set(
+            Event::at,
+            Some(
+                NaiveDate::parse_from_str("2026-03-05", "%Y-%m-%d")
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap()
+                    .and_utc(),
+            ),
+        )
+        .set(
+            Event::clock,
+            Some(NaiveTime::parse_from_str("12:34:56.789", "%H:%M:%S%.f").unwrap()),
+        )
         .create(db)
         .await
         .unwrap();
     let t = at(2026, 3, 6, 8, 9, 10, 111_111_000);
     let c = Event::new()
-        .name("datetime_to_time")
-        .at(Some(t))
-        .clock(Some(t.time()))
+        .set(Event::name, "datetime_to_time")
+        .set(Event::at, Some(t))
+        .set(Event::clock, Some(t.time()))
         .create(db)
         .await
         .unwrap();
@@ -181,8 +192,8 @@ async fn y04(db: &Db) -> Value {
         ),
     ] {
         let e = Event::new()
-            .name(format!("clock-{k}"))
-            .clock(Some(t))
+            .set(Event::name, format!("clock-{k}"))
+            .set(Event::clock, Some(t))
             .create(db)
             .await
             .unwrap();
@@ -209,9 +220,12 @@ async fn y05(db: &Db) -> Value {
         .unwrap()
         .with_timezone(&Utc);
     let e = Event::new()
-        .name("tokyo")
-        .at(Some(assigned))
-        .day(Some(NaiveDate::from_ymd_opt(2026, 3, 10).unwrap()))
+        .set(Event::name, "tokyo")
+        .set(Event::at, Some(assigned))
+        .set(
+            Event::day,
+            Some(NaiveDate::from_ymd_opt(2026, 3, 10).unwrap()),
+        )
         .create(db)
         .await
         .unwrap();
@@ -252,9 +266,9 @@ async fn y06(db: &Db) -> Value {
         ("dst_f", at(2026, 3, 9, 4, 0, 0, 0)),
     ] {
         Event::new()
-            .name(n)
-            .at(Some(t))
-            .day(Some(t.date_naive()))
+            .set(Event::name, n)
+            .set(Event::at, Some(t))
+            .set(Event::day, Some(t.date_naive()))
             .create(db)
             .await
             .unwrap();

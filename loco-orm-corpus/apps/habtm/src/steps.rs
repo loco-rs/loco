@@ -135,9 +135,9 @@ async fn hb05(db: &Db) -> Value {
 async fn hb06(db: &Db) -> Value {
     // A new, inactive course in Maths with Ann in it as well as in Algebra: she is reached twice.
     let calculus = Course::new()
-        .department_id(Id::<Department>::new(1))
-        .title("Calculus")
-        .active(false)
+        .set(Course::department_id, Id::<Department>::new(1))
+        .set(Course::title, "Calculus")
+        .set(Course::active, false)
         .create(db)
         .await
         .unwrap();
@@ -255,7 +255,7 @@ async fn hb12(db: &Db) -> Value {
     let c = course(db, 3).await;
     let t = c
         .assoc(Course::tags)
-        .create(Tag::new().name("new"), db)
+        .create(Tag::new().set(Tag::name, "new"), db)
         .await
         .unwrap();
     let taggings = Tagging::filter(Tagging::tag_id.eq(t.id))

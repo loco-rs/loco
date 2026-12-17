@@ -146,8 +146,8 @@ fn take() -> Value {
 /// Find, insert, update and delete one note on `h`.
 async fn ops(h: &Db) {
     Note::find(Id::<Note>::new(1), h).await.unwrap();
-    let n = Note::new().body("tmp").create(h).await.unwrap();
-    let n = n.change().body("tmp2").update(h).await.unwrap();
+    let n = Note::new().set(Note::body, "tmp").create(h).await.unwrap();
+    let n = n.change().set(Note::body, "tmp2").update(h).await.unwrap();
     n.destroy(h).await.unwrap();
 }
 
@@ -282,7 +282,7 @@ async fn ql09(db: &Db) -> Value {
     Note::filter(Note::id.eq(Id::<Note>::new(99)))
         .annotate("update note")
         .change()
-        .body("x")
+        .set(Note::body, "x")
         .update_all(db)
         .await
         .unwrap();

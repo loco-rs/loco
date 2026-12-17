@@ -805,7 +805,11 @@ fn err_json(f: Fail) -> Value {
 }
 
 async fn expire<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Result<(), Fail> {
-    b.clone().change().status("expired").update(e).await?;
+    b.clone()
+        .change()
+        .set(Booking::status, "expired")
+        .update(e)
+        .await?;
     BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
         .delete_all(e)
         .await?;
@@ -815,8 +819,8 @@ async fn expire<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Re
 async fn cancel<E: Executor + InTransaction + Primary>(e: &E, b: &Booking) -> Result<(), Fail> {
     b.clone()
         .change()
-        .status("cancelled")
-        .cancelled_at(Some(ts(NOW)))
+        .set(Booking::status, "cancelled")
+        .set(Booking::cancelled_at, Some(ts(NOW)))
         .update(e)
         .await?;
     BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
@@ -894,9 +898,9 @@ async fn put_slots<E: Executor + InTransaction + Primary>(
 ) -> Result<(), Fail> {
     for s in needed {
         match BookingSlot::new()
-            .resource_id(res_id)
-            .slot_start(ts(*s))
-            .booking_id(booking_id)
+            .set(BookingSlot::resource_id, res_id)
+            .set(BookingSlot::slot_start, ts(*s))
+            .set(BookingSlot::booking_id, booking_id)
             .create(e)
             .await
         {
@@ -928,17 +932,17 @@ async fn book<E: Executor + InTransaction + Primary>(e: &E, r: Req<'_>) -> Resul
     let res_id = *r.res.id.get();
     claim(e, res_id, &p.slots).await?;
     let b = Booking::new()
-        .resource_id(res_id)
-        .service_id(*r.svc.id.get())
-        .customer_id(r.customer_id)
-        .series_id(r.series_id)
-        .starts_at(ts(p.start))
-        .ends_at(ts(p.ends))
-        .local_date(p.local_date)
-        .status(r.status)
-        .hold_expires_at(r.hold.map(ts))
-        .price(r.svc.price)
-        .external_calendar_id(Some(r.ext))
+        .set(Booking::resource_id, res_id)
+        .set(Booking::service_id, *r.svc.id.get())
+        .set(Booking::customer_id, r.customer_id)
+        .set(Booking::series_id, r.series_id)
+        .set(Booking::starts_at, ts(p.start))
+        .set(Booking::ends_at, ts(p.ends))
+        .set(Booking::local_date, p.local_date)
+        .set(Booking::status, r.status)
+        .set(Booking::hold_expires_at, r.hold.map(ts))
+        .set(Booking::price, r.svc.price)
+        .set(Booking::external_calendar_id, Some(r.ext))
         .create(e)
         .await?;
     put_slots(e, res_id, *b.id.get(), &p.slots).await?;
@@ -1175,8 +1179,8 @@ async fn b29(db: &Db) -> Value {
             let first = shape(&b, z);
             let b = b
                 .change()
-                .status("confirmed")
-                .hold_expires_at(None::<Timestamp>)
+                .set(Booking::status, "confirmed")
+                .set(Booking::hold_expires_at, None::<Timestamp>)
                 .update(tx)
                 .await?;
             Ok(json!([first, shape(&b, z)]))
@@ -1244,9 +1248,9 @@ async fn reschedule<E: Executor + InTransaction + Primary>(
     claim(e, *res.id.get(), &p.slots).await?;
     let b = b
         .change()
-        .starts_at(ts(p.start))
-        .ends_at(ts(p.ends))
-        .local_date(p.local_date)
+        .set(Booking::starts_at, ts(p.start))
+        .set(Booking::ends_at, ts(p.ends))
+        .set(Booking::local_date, p.local_date)
         .update(e)
         .await?;
     put_slots(e, *res.id.get(), *b.id.get(), &p.slots).await?;
@@ -1297,7 +1301,7 @@ async fn b33(db: &Db) -> Value {
     // someone else wrote the row after `mine` was read
     Booking::filter(Booking::id.eq(mine.id))
         .change()
-        .status(mine.status.clone())
+        .set(Booking::status, mine.status.clone())
         .update_all(db)
         .await
         .unwrap();
@@ -1375,9 +1379,9 @@ async fn b36(db: &Db) -> Value {
     let out: Result<Value, Fail> = db
         .transaction(async |tx| {
             Closure::new()
-                .location_id(*ldn.id.get())
-                .local_date(d(2026, 4, 3))
-                .reason("Good Friday")
+                .set(Closure::location_id, *ldn.id.get())
+                .set(Closure::local_date, d(2026, 4, 3))
+                .set(Closure::reason, "Good Friday")
                 .create(tx)
                 .await?;
             let rows = Booking::filter(
@@ -1457,7 +1461,10 @@ async fn b37(db: &Db) -> Value {
                     .await?;
                 for x in later {
                     let p = x.position - 1;
-                    x.change().position(p).update(tx).await?;
+                    x.change()
+                        .set(WaitlistEntry::position, p)
+                        .update(tx)
+                        .await?;
                 }
             }
             let mut list = Vec::new();
@@ -1477,8 +1484,8 @@ async fn b37(db: &Db) -> Value {
 
 async fn b38(db: &Db) -> Value {
     match Customer::new()
-        .email("Alice@Example.COM".to_lowercase())
-        .name("Alice Again")
+        .set(Customer::email, "Alice@Example.COM".to_lowercase())
+        .set(Customer::name, "Alice Again")
         .create(db)
         .await
     {

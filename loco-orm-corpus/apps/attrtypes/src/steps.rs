@@ -99,12 +99,16 @@ async fn t03(db: &Db) -> Value {
 /// T04 a value assigned as user input is serialized into the column.
 async fn t04(db: &Db) -> Value {
     let i = Item::new()
-        .price(cents("12.34"))
-        .tags(Attr::<CsvAttr>::cast("a,b").unwrap().unwrap())
-        .weight(Some(
-            Attr::<IntegerAttr<f64>>::cast("2.7").unwrap().unwrap(),
-        ))
-        .code(Attr::<CaselessAttr>::cast("Zed").unwrap().unwrap())
+        .set(Item::price, cents("12.34"))
+        .set(Item::tags, Attr::<CsvAttr>::cast("a,b").unwrap().unwrap())
+        .set(
+            Item::weight,
+            Some(Attr::<IntegerAttr<f64>>::cast("2.7").unwrap().unwrap()),
+        )
+        .set(
+            Item::code,
+            Attr::<CaselessAttr>::cast("Zed").unwrap().unwrap(),
+        )
         .create(db)
         .await
         .unwrap();
@@ -142,9 +146,9 @@ async fn t06(db: &Db) -> Value {
     let i = find(1, db).await;
     let same = i
         .change()
-        .price(cents("12.34"))
+        .set(Item::price, cents("12.34"))
         .will_save_change_to(Item::price);
-    let c = i.change().price(cents("12.35"));
+    let c = i.change().set(Item::price, cents("12.35"));
     let changes: Vec<Value> = c
         .changes()
         .iter()
@@ -164,11 +168,17 @@ async fn t07(db: &Db) -> Value {
     let i = find(1, db).await;
     let blind = i
         .change()
-        .code(Attr::<CaselessAttr>::cast("ABC").unwrap().unwrap())
+        .set(
+            Item::code,
+            Attr::<CaselessAttr>::cast("ABC").unwrap().unwrap(),
+        )
         .will_save_change_to(Item::code);
     let different = i
         .change()
-        .code(Attr::<CaselessAttr>::cast("xyz").unwrap().unwrap())
+        .set(
+            Item::code,
+            Attr::<CaselessAttr>::cast("xyz").unwrap().unwrap(),
+        )
         .will_save_change_to(Item::code);
     json!({"blind": blind, "different": different})
 }
@@ -178,7 +188,7 @@ async fn t08(db: &Db) -> Value {
     let i = find(3, db).await;
     let mut edited = i.tags.0.clone();
     edited.push("y".to_owned());
-    let c = i.change().tags(Attr(edited));
+    let c = i.change().set(Item::tags, Attr(edited));
     let detected = c.will_save_change_to(Item::tags);
     c.update(db).await.unwrap();
     json!({"detected": detected, "stored": raw_text(3, "tags", db).await, "reread": find(3, db).await.tags.0})
@@ -189,9 +199,10 @@ async fn t09(db: &Db) -> Value {
     let i = find(2, db).await;
     let before = i.weight.as_ref().map(|w| w.0);
     i.change()
-        .weight(Some(
-            Attr::<IntegerAttr<f64>>::cast("4.8").unwrap().unwrap(),
-        ))
+        .set(
+            Item::weight,
+            Some(Attr::<IntegerAttr<f64>>::cast("4.8").unwrap().unwrap()),
+        )
         .update(db)
         .await
         .unwrap();
@@ -219,7 +230,9 @@ async fn t10(_db: &Db) -> Value {
 async fn t11(_db: &Db) -> Value {
     let n = Item::new();
     let default = n.attribute(Item::note);
-    let assigned = Item::new().note("5".to_owned()).attribute(Item::note);
+    let assigned = Item::new()
+        .set(Item::note, "5".to_owned())
+        .attribute(Item::note);
     json!({
         "default": default, "assigned": assigned, "names": Item::attribute_names(),
         "in_attributes": Item::attribute_names().contains(&"note"),

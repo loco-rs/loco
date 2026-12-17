@@ -77,12 +77,12 @@ async fn add(
 ) -> Result<Account, Error> {
     let (folded, original) = Email::pair(email);
     Account::new()
-        .name(name)
-        .token(Encrypted::new(token))
-        .tier(Encrypted::new(tier))
-        .email(Some(folded))
-        .original_email(Some(original))
-        .pin(pin.map(Encrypted::new))
+        .set(Account::name, name)
+        .set(Account::token, Encrypted::new(token))
+        .set(Account::tier, Encrypted::new(tier))
+        .set(Account::email, Some(folded))
+        .set(Account::original_email, Some(original))
+        .set(Account::pin, pin.map(Encrypted::new))
         .create(db)
         .await
 }
@@ -201,7 +201,7 @@ async fn sc06(db: &Db) -> Value {
 async fn sc07(db: &Db) -> Value {
     let bob = by_name(db, "bob").await;
     bob.change()
-        .token(Encrypted::new("tok-b2-new"))
+        .set(Account::token, Encrypted::new("tok-b2-new"))
         .update(db)
         .await
         .unwrap();
@@ -209,7 +209,7 @@ async fn sc07(db: &Db) -> Value {
     let new = by_token(db, "tok-b2-new").await;
     let n = Account::filter(Account::tier.in_list(Encrypted::<Tier>::candidates("basic")))
         .change()
-        .tier(Encrypted::new("free"))
+        .set(Account::tier, Encrypted::new("free"))
         .update_all(db)
         .await
         .unwrap();
@@ -231,10 +231,13 @@ async fn sc08(db: &Db) -> Value {
 /// SC09: a row written under the previous key.
 async fn sc09(db: &Db) -> Value {
     OldAccount::new()
-        .name("oldie")
-        .token(Encrypted::new("tok-old-1"))
-        .tier(Encrypted::new("legacy"))
-        .recovery(Some(Encrypted::<OldRecovery>::new("blue heron")))
+        .set(OldAccount::name, "oldie")
+        .set(OldAccount::token, Encrypted::new("tok-old-1"))
+        .set(OldAccount::tier, Encrypted::new("legacy"))
+        .set(
+            OldAccount::recovery,
+            Some(Encrypted::<OldRecovery>::new("blue heron")),
+        )
         .create(db)
         .await
         .unwrap();
@@ -263,17 +266,23 @@ async fn sc10(db: &Db) -> Value {
     let before = a.prefs.as_ref().map(|p| p.0 .0.clone());
     let a = a
         .change()
-        .prefs(Some(AsText(Serialized(map(&[
-            ("units", "metric"),
-            ("tz", "UTC"),
-        ])))))
+        .set(
+            Account::prefs,
+            Some(AsText(Serialized(map(&[
+                ("units", "metric"),
+                ("tz", "UTC"),
+            ])))),
+        )
         .update(db)
         .await
         .unwrap();
     let set = a.prefs.as_ref().map(|p| p.0 .0.clone());
     let a = a
         .change()
-        .prefs(Some(AsText(Serialized(map(&[("units", "imperial")])))))
+        .set(
+            Account::prefs,
+            Some(AsText(Serialized(map(&[("units", "imperial")])))),
+        )
         .update(db)
         .await
         .unwrap();
@@ -293,7 +302,7 @@ async fn sc11(db: &Db) -> Value {
     p.insert("theme".into(), "dark".into());
     p.insert("lang".into(), "fr".into());
     a.change()
-        .profile(Some(AsText(Serialized(p))))
+        .set(Account::profile, Some(AsText(Serialized(p))))
         .update(db)
         .await
         .unwrap();
@@ -305,7 +314,7 @@ async fn sc11(db: &Db) -> Value {
         .unwrap_or_default();
     p.insert("theme".into(), "light".into());
     a.change()
-        .profile(Some(AsText(Serialized(p))))
+        .set(Account::profile, Some(AsText(Serialized(p))))
         .update(db)
         .await
         .unwrap();

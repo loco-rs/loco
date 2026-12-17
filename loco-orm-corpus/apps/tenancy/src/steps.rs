@@ -60,23 +60,27 @@ async fn t01(db: &Db, _: &str) -> Value {
 /// T02 writes are stamped with the tenant.
 async fn t02(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
-    let fresh = Member::query().build(Member::new().email("fresh").name("f"));
+    let fresh = Member::query().build(
+        Member::new()
+            .set(Member::email, "fresh")
+            .set(Member::name, "f"),
+    );
     let m = Member::new()
-        .email("cat@x.io")
-        .name("Cat")
+        .set(Member::email, "cat@x.io")
+        .set(Member::name, "Cat")
         .create(db)
         .await
         .unwrap();
     set_tenant(Some(2));
     Member::new()
-        .email("dee@x.io")
-        .name("Dee")
+        .set(Member::email, "dee@x.io")
+        .set(Member::name, "Dee")
         .create(db)
         .await
         .unwrap();
     let moved = Member::query()
         .change()
-        .name("renamed")
+        .set(Member::name, "renamed")
         .update_all(db)
         .await
         .unwrap();
@@ -123,12 +127,16 @@ fn errors(e: &loco_orm::Error) -> Value {
 /// T03 uniqueness is scoped to the tenant.
 async fn t03(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
-    let dup = Member::new().email("cat@x.io").name("Dup").create(db).await;
+    let dup = Member::new()
+        .set(Member::email, "cat@x.io")
+        .set(Member::name, "Dup")
+        .create(db)
+        .await;
     let same_tenant = json!([dup.is_ok(), dup.as_ref().err().map_or(json!([]), errors)]);
     set_tenant(Some(2));
     let other = Member::new()
-        .email("cat@x.io")
-        .name("Other")
+        .set(Member::email, "cat@x.io")
+        .set(Member::name, "Other")
         .create(db)
         .await;
     let other_tenant = json!([true, other.is_ok()]);
@@ -138,7 +146,7 @@ async fn t03(db: &Db, _: &str) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let taken = bob.change().email("ann@x.io").update(db).await;
+    let taken = bob.change().set(Member::email, "ann@x.io").update(db).await;
     let update_to_taken = json!([
         taken.is_ok(),
         taken.as_ref().err().map_or(json!([]), errors)
@@ -204,7 +212,7 @@ async fn t06(db: &Db, _: &str) -> Value {
         .await
         .unwrap();
     acme::Widget::new()
-        .name("new-acme_")
+        .set(acme::Widget::name, "new-acme_")
         .create(db)
         .await
         .unwrap();
@@ -221,7 +229,7 @@ async fn t06(db: &Db, _: &str) -> Value {
         .await
         .unwrap();
     beta::Widget::new()
-        .name("new-beta_")
+        .set(beta::Widget::name, "new-beta_")
         .create(db)
         .await
         .unwrap();
@@ -273,7 +281,7 @@ async fn t07(db: &Db, url: &str) -> Value {
             .unwrap()
             .0;
         Doc::new()
-            .title(format!("doc-{schema}"))
+            .set(Doc::title, format!("doc-{schema}"))
             .create(&tdb)
             .await
             .unwrap();

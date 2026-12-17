@@ -117,10 +117,10 @@ async fn gd01(db: &Db) -> Value {
         ),
     ] {
         Region::new()
-            .name(name)
-            .kind(kind)
-            .pop(pop)
-            .meta(Some(Json(meta)))
+            .set(Region::name, name)
+            .set(Region::kind, kind)
+            .set(Region::pop, pop)
+            .set(Region::meta, Some(Json(meta)))
             .create(db)
             .await
             .unwrap();
@@ -289,15 +289,18 @@ async fn gd06(db: &Db) -> Value {
     ];
     for (region, label, tags, scores, addr, net, token, attrs, mood) in rows {
         Site::new()
-            .region_id(Id::<Region>::new(region))
-            .label(label)
-            .tags(tags.iter().map(|s| s.to_string()).collect::<Vec<_>>())
-            .scores(scores.to_vec())
-            .addr(inet(addr))
-            .net(cidr(net))
-            .token(uuid(token))
-            .attrs(Json(attrs))
-            .mood(mood)
+            .set(Site::region_id, Id::<Region>::new(region))
+            .set(Site::label, label)
+            .set(
+                Site::tags,
+                tags.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            )
+            .set(Site::scores, scores.to_vec())
+            .set(Site::addr, inet(addr))
+            .set(Site::net, cidr(net))
+            .set(Site::token, uuid(token))
+            .set(Site::attrs, Json(attrs))
+            .set(Site::mood, mood)
             .create(db)
             .await
             .unwrap();
@@ -406,14 +409,14 @@ async fn gd12(db: &Db) -> Value {
     }
     let s = Site::find(Id::<Site>::new(1), db).await.unwrap();
     s.change()
-        .scores(vec![9, 9])
-        .mood(Mood::Closed)
+        .set(Site::scores, vec![9, 9])
+        .set(Site::mood, Mood::Closed)
         .update(db)
         .await
         .unwrap();
     let n = Site::filter(Site::tags.overlaps(["water"]))
         .change()
-        .mood(Mood::Closed)
+        .set(Site::mood, Mood::Closed)
         .update_all(db)
         .await
         .unwrap();

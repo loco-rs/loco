@@ -69,7 +69,12 @@ async fn i02(db: &Db) -> Value {
 
 /// I03 create through the namespaced subclass: the stored type is the full name.
 async fn i03(db: &Db) -> Value {
-    Boss::new().name("barb").level(6).create(db).await.unwrap();
+    Boss::new()
+        .set(Boss::name, "barb")
+        .set(Boss::level, 6)
+        .create(db)
+        .await
+        .unwrap();
     json!(stored(db).await)
 }
 
@@ -96,7 +101,7 @@ async fn i05(db: &Db) -> Value {
     wanda
         .becomes_as_changes::<Boss>()
         .unwrap()
-        .level(7)
+        .set(Boss::level, 7)
         .update(db)
         .await
         .unwrap();
@@ -110,8 +115,8 @@ async fn i05(db: &Db) -> Value {
 /// I06 `inheritance_column = nil`: `type` is an ordinary column, whatever it holds.
 async fn i06(db: &Db) -> Value {
     Note::new()
-        .r#type("Other::Thing")
-        .body("made")
+        .set(Note::r#type, "Other::Thing")
+        .set(Note::body, "made")
         .create(db)
         .await
         .unwrap();

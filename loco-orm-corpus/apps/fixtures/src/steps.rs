@@ -208,7 +208,7 @@ async fn f11(db: &Db) -> Value {
 async fn f12(db: &Db) -> Value {
     Post::filter(Post::id.eq(pid(identify("welcome"))))
         .change()
-        .title("changed")
+        .set(Post::title, "changed")
         .update_all(db)
         .await
         .unwrap();

@@ -129,7 +129,11 @@ async fn k07(db: &Db) -> Value {
             sink.lock().unwrap().push(event.sql().to_owned());
         }
     });
-    let made = Legacy::new().name("fresh").create(db).await.unwrap();
+    let made = Legacy::new()
+        .set(Legacy::name, "fresh")
+        .create(db)
+        .await
+        .unwrap();
     let insert = log.lock().unwrap().first().cloned().unwrap_or_default();
     let columns = insert
         .split_once('(')

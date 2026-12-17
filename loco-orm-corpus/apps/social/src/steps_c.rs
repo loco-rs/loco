@@ -106,7 +106,7 @@ where
 async fn like_once(db: &Db, user: i64, post: i64) -> Result<Value, String> {
     attempt(|| async {
         tx_run!(db, tx => {
-            let inserted = Like::upsert(Like::new().user_id(uid(user)).post_id(pid(post)))
+            let inserted = Like::upsert(Like::new().set(Like::user_id, uid(user)).set(Like::post_id, pid(post)))
                 .on_conflict((Like::user_id, Like::post_id))
                 .ignore()
                 .run(&tx)
@@ -161,10 +161,10 @@ pub async fn s34(_db: &Db) -> Value {
         attempt(|| async {
             tx_run!(d, tx => {
                 Follow::new()
-                    .follower_id(uid(a))
-                    .followee_id(uid(b))
-                    .status("accepted")
-                    .accepted_at(tx.now())
+                    .set(Follow::follower_id, uid(a))
+                    .set(Follow::followee_id, uid(b))
+                    .set(Follow::status, "accepted")
+                    .set(Follow::accepted_at, tx.now())
                     .create(&tx)
                     .await?;
                 bump_follow_counters(&tx, a, b).await?;

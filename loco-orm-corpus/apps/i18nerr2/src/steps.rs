@@ -41,26 +41,42 @@ fn show<M: Model>(m: &Messages, r: Result<(), ValidationErrors>) -> Value {
 }
 
 fn bad() -> Result<(), ValidationErrors> {
-    Post::new().title("").qty(0).status("x").validate()
+    Post::new()
+        .set(Post::title, "")
+        .set(Post::qty, 0)
+        .set(Post::status, "x")
+        .validate()
 }
 fn short() -> Result<(), ValidationErrors> {
-    Post::new().title("ab").qty(1).status("draft").validate()
+    Post::new()
+        .set(Post::title, "ab")
+        .set(Post::qty, 1)
+        .set(Post::status, "draft")
+        .validate()
 }
 fn long() -> Result<(), ValidationErrors> {
     Post::new()
-        .title("abcdefghijkl")
-        .qty(1)
-        .status("draft")
+        .set(Post::title, "abcdefghijkl")
+        .set(Post::qty, 1)
+        .set(Post::status, "draft")
         .validate()
 }
 fn comment() -> Result<(), ValidationErrors> {
-    Comment::new().body("").validate()
+    Comment::new().set(Comment::body, "").validate()
 }
 fn fine() -> Result<(), ValidationErrors> {
-    Post::new().title("fine").qty(1).status("live").validate()
+    Post::new()
+        .set(Post::title, "fine")
+        .set(Post::qty, 1)
+        .set(Post::status, "live")
+        .validate()
 }
 fn title_only() -> Result<(), ValidationErrors> {
-    Post::new().title("").qty(1).status("live").validate()
+    Post::new()
+        .set(Post::title, "")
+        .set(Post::qty, 1)
+        .set(Post::status, "live")
+        .validate()
 }
 
 async fn i01(_: &Db) -> Value {
@@ -175,7 +191,7 @@ async fn i09(_: &Db) -> Value {
 
 async fn i10(_: &Db) -> Value {
     let m = Messages::new();
-    json!({"string": show::<Memo>(&m, Memo::new().title("").qty(0).validate())})
+    json!({"string": show::<Memo>(&m, Memo::new().set(Memo::title, "").set(Memo::qty, 0).validate())})
 }
 
 async fn i11(_: &Db) -> Value {
@@ -185,9 +201,9 @@ async fn i11(_: &Db) -> Value {
         .attribute_message(Post::title, &ErrorKind::Blank, "(post) empty")
         .inherits::<FeaturedPost, Post>();
     let rec = FeaturedPost::new()
-        .title("")
-        .qty(1)
-        .status("live")
+        .set(FeaturedPost::title, "")
+        .set(FeaturedPost::qty, 1)
+        .set(FeaturedPost::status, "live")
         .validate();
     json!({"full": show::<FeaturedPost>(&m, rec),
         "human": [m.human_attribute_name(FeaturedPost::title), m.human_model_name::<FeaturedPost>()]})
@@ -299,10 +315,15 @@ async fn i17(_: &Db) -> Value {
     let m = Messages::new()
         .relation_name(Post::comments, "Remarks")
         .nested_attribute_name(Post::comments, "body", "Text");
-    let mut e = Graph::create(Post::new().title("fine").qty(1).status("live"))
-        .has_many(Post::comments, Comment::new().body(""))
-        .validate()
-        .expect_err("invalid child");
+    let mut e = Graph::create(
+        Post::new()
+            .set(Post::title, "fine")
+            .set(Post::qty, 1)
+            .set(Post::status, "live"),
+    )
+    .has_many(Post::comments, Comment::new().set(Comment::body, ""))
+    .validate()
+    .expect_err("invalid child");
     // `validates_associated :comments`, declared after the autosave.
     e.associated(Post::comments, [comment()]);
     let t = m.translate_in(Post::comments, &e);
@@ -311,7 +332,12 @@ async fn i17(_: &Db) -> Value {
 }
 
 async fn i18(db: &Db) -> Value {
-    let invalid = || Post::new().title("").qty(0).status("x");
+    let invalid = || {
+        Post::new()
+            .set(Post::title, "")
+            .set(Post::qty, 0)
+            .set(Post::status, "x")
+    };
     let text = |m: &Messages, r: Result<Post>| match r {
         Err(Error::Validation(e)) => m.record_invalid_message_of::<Post>(&m.translate::<Post>(&e)),
         other => format!("{other:?}"),

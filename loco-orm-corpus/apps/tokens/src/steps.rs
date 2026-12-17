@@ -42,10 +42,10 @@ fn digest_of(plain: &str) -> String {
 
 async fn make(email: &str, plain: &str, db: &Db) -> User {
     User::new()
-        .email(email)
-        .password_digest(Some(digest_of(plain)))
-        .created_at(now())
-        .updated_at(now())
+        .set(User::email, email)
+        .set(User::password_digest, Some(digest_of(plain)))
+        .set(User::created_at, now())
+        .set(User::updated_at, now())
         .create(db)
         .await
         .unwrap()
@@ -161,13 +161,14 @@ async fn t05(db: &Db) -> Value {
 /// T06 a second password attribute without validations.
 async fn t06(db: &Db) -> Value {
     let u = User::new()
-        .email("t06@x")
-        .password_digest(Some(digest_of("abc123")))
-        .recovery_password_digest(Some(
-            User::recovery_password_digest.digest("recover").unwrap(),
-        ))
-        .created_at(now())
-        .updated_at(now())
+        .set(User::email, "t06@x")
+        .set(User::password_digest, Some(digest_of("abc123")))
+        .set(
+            User::recovery_password_digest,
+            Some(User::recovery_password_digest.digest("recover").unwrap()),
+        )
+        .set(User::created_at, now())
+        .set(User::updated_at, now())
         .create(db)
         .await
         .unwrap();
@@ -200,7 +201,7 @@ async fn t07(db: &Db) -> Value {
     let saved = right.0;
     if saved {
         u.change()
-            .password_digest(Some(right.2.clone()))
+            .set(User::password_digest, Some(right.2.clone()))
             .update(db)
             .await
             .unwrap();
@@ -218,11 +219,11 @@ async fn t07(db: &Db) -> Value {
 async fn t08(db: &Db) -> Value {
     let u = make("t08@x", "abc123", db).await;
     let kept = User::new()
-        .email("t08b@x")
-        .token("t".repeat(24))
-        .password_digest(Some(digest_of("abc123")))
-        .created_at(now())
-        .updated_at(now())
+        .set(User::email, "t08b@x")
+        .set(User::token, "t".repeat(24))
+        .set(User::password_digest, Some(digest_of("abc123")))
+        .set(User::created_at, now())
+        .set(User::updated_at, now())
         .create(db)
         .await
         .unwrap();
@@ -362,12 +363,21 @@ async fn t15(db: &Db) -> Value {
 async fn t16(db: &Db) -> Value {
     let u = make("t16@x", "abc123", db).await;
     let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
-    let u = u.change().email("t16-new@x").update(db).await.unwrap();
+    let u = u
+        .change()
+        .set(User::email, "t16-new@x")
+        .update(db)
+        .await
+        .unwrap();
     let changed = User::find_by_token_for::<EmailConfirmation, _>(&tok, db)
         .await
         .unwrap()
         .map(|u| u.email);
-    u.change().email("t16@x").update(db).await.unwrap();
+    u.change()
+        .set(User::email, "t16@x")
+        .update(db)
+        .await
+        .unwrap();
     let restored = User::find_by_token_for::<EmailConfirmation, _>(&tok, db)
         .await
         .unwrap()
@@ -385,7 +395,7 @@ async fn t17(db: &Db) -> Value {
         .map(|u| u.email);
     let u = u
         .change()
-        .password_digest(Some(digest_of("another")))
+        .set(User::password_digest, Some(digest_of("another")))
         .update(db)
         .await
         .unwrap();

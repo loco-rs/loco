@@ -93,13 +93,13 @@ async fn m01(db: &Db) -> Value {
         })
         .collect();
     let mia = Patient::new()
-        .name("  Mia   Vale ")
+        .set(Patient::name, "  Mia   Vale ")
         .create(db)
         .await
         .unwrap();
     let dune = Physician::new()
-        .name("Dr Dune")
-        .specialty(Some("ortho".to_owned()))
+        .set(Physician::name, "Dr Dune")
+        .set(Physician::specialty, Some("ortho".to_owned()))
         .create(db)
         .await
         .unwrap();
@@ -143,7 +143,7 @@ async fn m02(db: &Db) -> Value {
             .await
             .unwrap()
             .change()
-            .ssn(Some(Encrypted::new(ssn)))
+            .set(Patient::ssn, Some(Encrypted::new(ssn)))
             .update(db)
             .await
             .unwrap();
@@ -154,26 +154,26 @@ async fn m02(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .ssn(Some(Encrypted::new("111-22-3333")))
+        .set(Patient::ssn, Some(Encrypted::new("111-22-3333")))
         .update(db)
         .await;
     let same = Patient::find(2, db)
         .await
         .unwrap()
         .change()
-        .ssn(Some(Encrypted::new("222-33-4444")))
+        .set(Patient::ssn, Some(Encrypted::new("222-33-4444")))
         .update(db)
         .await;
     let fresh = Patient::new()
-        .name("Nia Ford")
-        .ssn(Some(Encrypted::new("111-22-3333")))
+        .set(Patient::name, "Nia Ford")
+        .set(Patient::ssn, Some(Encrypted::new("111-22-3333")))
         .create(db)
         .await;
     Patient::find(1, db)
         .await
         .unwrap()
         .change()
-        .ssn(Some(Encrypted::new("444-55-6666")))
+        .set(Patient::ssn, Some(Encrypted::new("444-55-6666")))
         .update(db)
         .await
         .unwrap();
@@ -186,15 +186,20 @@ async fn m02(db: &Db) -> Value {
 async fn m03(db: &Db) -> Value {
     let before = patient_counts(db, &[1, 2]).await;
     let v = Visit::new()
-        .patient_id(pid(1))
-        .physician_id(Id::new(13))
-        .status(Status::Scheduled)
-        .fee_cents(9000)
+        .set(Visit::patient_id, pid(1))
+        .set(Visit::physician_id, Id::new(13))
+        .set(Visit::status, Status::Scheduled)
+        .set(Visit::fee_cents, 9000)
         .create(db)
         .await
         .unwrap();
     let created = patient_counts(db, &[1, 2]).await;
-    let v = v.change().patient_id(pid(2)).update(db).await.unwrap();
+    let v = v
+        .change()
+        .set(Visit::patient_id, pid(2))
+        .update(db)
+        .await
+        .unwrap();
     let moved = patient_counts(db, &[1, 2]).await;
     let lock = v.lock_version;
     v.destroy(db).await.unwrap();
@@ -218,14 +223,14 @@ async fn m03(db: &Db) -> Value {
 /// M04 polymorphic notes on a Patient (stored as its base class) and on a Visit.
 async fn m04(db: &Db) -> Value {
     let n1 = Note::new()
-        .noteable(NoteNoteable::Patient(pid(1)))
-        .body("fresh patient note")
+        .set_morph(Note::noteable, NoteNoteable::Patient(pid(1)))
+        .set(Note::body, "fresh patient note")
         .create(db)
         .await
         .unwrap();
     let n2 = Note::new()
-        .noteable(NoteNoteable::Visit(vid(1)))
-        .body("fresh visit note")
+        .set_morph(Note::noteable, NoteNoteable::Visit(vid(1)))
+        .set(Note::body, "fresh visit note")
         .create(db)
         .await
         .unwrap();
@@ -313,9 +318,9 @@ async fn m05(db: &Db) -> Value {
         .map(|p| json!([p.id.get(), codes(p.active_conditions())]))
         .collect();
     Diagnosis::new()
-        .patient_id(pid(7))
-        .condition_id(Id::new(6))
-        .active(true)
+        .set(Diagnosis::patient_id, pid(7))
+        .set(Diagnosis::condition_id, Id::new(6))
+        .set(Diagnosis::active, true)
         .create(db)
         .await
         .unwrap();
@@ -344,7 +349,7 @@ async fn m06(db: &Db) -> Value {
     let was = status_str(&v.status);
     let v = v
         .change()
-        .status(Status::Completed)
+        .set(Visit::status, Status::Completed)
         .update(db)
         .await
         .unwrap();
@@ -361,16 +366,23 @@ async fn m06(db: &Db) -> Value {
         out
     };
     let neg = Visit::new()
-        .patient_id(pid(5))
-        .physician_id(Id::new(13))
-        .status(Status::Scheduled)
-        .fee_cents(-5)
+        .set(Visit::patient_id, pid(5))
+        .set(Visit::physician_id, Id::new(13))
+        .set(Visit::status, Status::Scheduled)
+        .set(Visit::fee_cents, -5)
         .create(db)
         .await;
-    let short = Patient::new().name("ab").create(db).await;
-    let blank = Patient::new().name("   ").create(db).await;
-    let long = Patient::new().name("x".repeat(41)).create(db).await;
-    let ok = Patient::new().name("Zed   Hart").create(db).await.unwrap();
+    let short = Patient::new().set(Patient::name, "ab").create(db).await;
+    let blank = Patient::new().set(Patient::name, "   ").create(db).await;
+    let long = Patient::new()
+        .set(Patient::name, "x".repeat(41))
+        .create(db)
+        .await;
+    let ok = Patient::new()
+        .set(Patient::name, "Zed   Hart")
+        .create(db)
+        .await
+        .unwrap();
     take_history();
     json!({"completed_before": completed, "was": was, "now": now, "by_status": by_status,
            "negative_fee": outcome(&neg), "short": outcome(&short), "blank": outcome(&blank),
@@ -381,32 +393,41 @@ async fn m06(db: &Db) -> Value {
 async fn m07(db: &Db) -> Value {
     take_history();
     let created = Visit::new()
-        .patient_id(pid(5))
-        .physician_id(Id::new(14))
-        .status(Status::Scheduled)
-        .fee_cents(7000)
+        .set(Visit::patient_id, pid(5))
+        .set(Visit::physician_id, Id::new(14))
+        .set(Visit::status, Status::Scheduled)
+        .set(Visit::fee_cents, 7000)
         .create(db)
         .await
         .unwrap();
     let on_create = take_history();
-    let updated = created.change().fee_cents(7100).update(db).await.unwrap();
+    let updated = created
+        .change()
+        .set(Visit::fee_cents, 7100)
+        .update(db)
+        .await
+        .unwrap();
     let on_update = take_history();
     let done = updated
         .change()
-        .status(Status::Completed)
+        .set(Visit::status, Status::Completed)
         .update(db)
         .await
         .unwrap();
     take_history();
     let done_id = *done.id.get();
-    let halted = done.change().status(Status::Scheduled).update(db).await;
+    let halted = done
+        .change()
+        .set(Visit::status, Status::Scheduled)
+        .update(db)
+        .await;
     let on_halt = take_history();
     let stored = Visit::find(done_id, db).await.unwrap();
     let invalid = Visit::new()
-        .patient_id(pid(5))
-        .physician_id(Id::new(14))
-        .status(Status::Scheduled)
-        .fee_cents(-1)
+        .set(Visit::patient_id, pid(5))
+        .set(Visit::physician_id, Id::new(14))
+        .set(Visit::status, Status::Scheduled)
+        .set(Visit::fee_cents, -1)
         .create(db)
         .await;
     let on_invalid = take_history();
@@ -418,20 +439,20 @@ async fn m07(db: &Db) -> Value {
 async fn m08(db: &Db) -> Value {
     let a = Visit::find(5, db).await.unwrap();
     let b = Visit::find(5, db).await.unwrap();
-    let r1 = a.change().fee_cents(111).update(db).await;
-    let r2 = b.change().fee_cents(222).update(db).await;
+    let r1 = a.change().set(Visit::fee_cents, 111).update(db).await;
+    let r2 = b.change().set(Visit::fee_cents, 222).update(db).await;
     let after = Visit::find(5, db).await.unwrap();
     let c = Visit::find(5, db).await.unwrap();
     Note::new()
-        .noteable(NoteNoteable::Visit(vid(5)))
-        .body("locks")
+        .set_morph(Note::noteable, NoteNoteable::Visit(vid(5)))
+        .set(Note::body, "locks")
         .create(db)
         .await
         .unwrap();
     let bumped = Visit::find(5, db).await.unwrap();
-    let r3 = c.change().fee_cents(333).update(db).await;
+    let r3 = c.change().set(Visit::fee_cents, 333).update(db).await;
     let fresh = Visit::find(5, db).await.unwrap();
-    let r4 = fresh.change().fee_cents(444).update(db).await;
+    let r4 = fresh.change().set(Visit::fee_cents, 444).update(db).await;
     take_history();
     json!({"first": outcome(&r1), "second": outcome(&r2), "after": [after.fee_cents, after.lock_version],
            "after_note": [bumped.notes_count, bumped.lock_version], "stale_after_note": outcome(&r3),
@@ -459,7 +480,7 @@ async fn m09(db: &Db) -> Value {
         .find_each(db, async |v| {
             visited.push(*v.id.get());
             let fee = v.fee_cents + 10;
-            v.change().fee_cents(fee).update(db).await?;
+            v.change().set(Visit::fee_cents, fee).update(db).await?;
             Ok(())
         })
         .await

@@ -660,28 +660,28 @@ async fn create_page(
     };
     let position = siblings.maximum(Page::position, tx).await?.unwrap_or(0) + 1;
     let page = Page::new()
-        .site_id(site)
-        .parent_id(parent.map(Id::<Page>::new))
-        .slug(slug)
-        .path(path.clone())
-        .path_digest(digest(&path))
-        .depth(depth)
-        .position(position)
-        .title(title)
-        .status("draft")
-        .author_id(Some(author))
-        .template("default")
-        .metadata(loco_orm::Json(json!({})))
+        .set(Page::site_id, site)
+        .set(Page::parent_id, parent.map(Id::<Page>::new))
+        .set(Page::slug, slug)
+        .set(Page::path, path.clone())
+        .set(Page::path_digest, digest(&path))
+        .set(Page::depth, depth)
+        .set(Page::position, position)
+        .set(Page::title, title)
+        .set(Page::status, "draft")
+        .set(Page::author_id, Some(author))
+        .set(Page::template, "default")
+        .set(Page::metadata, loco_orm::Json(json!({})))
         .create(tx)
         .await?;
     let version = PageVersion::new()
-        .page_id(*page.id.get())
-        .version_number(1)
-        .title(title)
-        .body(body)
-        .body_format("markdown")
-        .author_id(Some(author))
-        .change_note(None)
+        .set(PageVersion::page_id, *page.id.get())
+        .set(PageVersion::version_number, 1)
+        .set(PageVersion::title, title)
+        .set(PageVersion::body, body)
+        .set(PageVersion::body_format, "markdown")
+        .set(PageVersion::author_id, Some(author))
+        .set(PageVersion::change_note, None)
         .create(tx)
         .await?;
     let vid = *version.id.get();
@@ -689,7 +689,7 @@ async fn create_page(
     // Rails `update_columns`: no lock bump.
     Page::filter(Page::id.eq(page.id))
         .change()
-        .current_version_id(Some(vid))
+        .set(Page::current_version_id, Some(vid))
         .keep_version()
         .update_all(tx)
         .await?;
@@ -732,19 +732,19 @@ async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) ->
                 .await?
                 .unwrap_or(0);
             let v = PageVersion::new()
-                .page_id(pid)
-                .version_number(n + 1)
-                .title(title)
-                .body(body)
-                .body_format("markdown")
-                .author_id(Some(author))
-                .change_note(None)
+                .set(PageVersion::page_id, pid)
+                .set(PageVersion::version_number, n + 1)
+                .set(PageVersion::title, title)
+                .set(PageVersion::body, body)
+                .set(PageVersion::body_format, "markdown")
+                .set(PageVersion::author_id, Some(author))
+                .set(PageVersion::change_note, None)
                 .create(tx)
                 .await?;
             let page = page
                 .change()
-                .title(title)
-                .current_version_id(Some(*v.id.get()))
+                .set(Page::title, title)
+                .set(Page::current_version_id, Some(*v.id.get()))
                 .update(tx)
                 .await?;
             Ok(json!({"version_number": n + 1, "lock_version": page.lock_version}))
@@ -817,15 +817,18 @@ async fn relocate(
         let d = t.depth - old_depth + new_depth;
         let changes = Page::filter(Page::id.eq(t.id))
             .change()
-            .path(new.clone())
-            .path_digest(digest(&new))
-            .depth(d)
-            .updated_at(now());
+            .set(Page::path, new.clone())
+            .set(Page::path_digest, digest(&new))
+            .set(Page::depth, d)
+            .set(Page::updated_at, now());
         if t.id == root_id {
             changes
-                .parent_id(parent)
-                .slug(slug.clone())
-                .position(new_position.map_or(page.position, |p| p as i32))
+                .set(Page::parent_id, parent)
+                .set(Page::slug, slug.clone())
+                .set(
+                    Page::position,
+                    new_position.map_or(page.position, |p| p as i32),
+                )
                 .update_all(tx)
                 .await?;
         } else {
@@ -843,13 +846,13 @@ async fn relocate(
 
 async fn add_redirect(tx: &Transaction<'_>, from: &str, to: &str) -> Result<(), E> {
     Redirect::new()
-        .site_id(1)
-        .from_path(from)
-        .from_path_digest(digest(from))
-        .to_path(to)
-        .status_code(301)
-        .hits(0)
-        .last_hit_at(None)
+        .set(Redirect::site_id, 1)
+        .set(Redirect::from_path, from)
+        .set(Redirect::from_path_digest, digest(from))
+        .set(Redirect::to_path, to)
+        .set(Redirect::status_code, 301)
+        .set(Redirect::hits, 0)
+        .set(Redirect::last_hit_at, None)
         .create(tx)
         .await?;
     Ok(())
@@ -925,9 +928,9 @@ async fn s29(db: &Db) -> Value {
             comments.delete_all(tx).await?;
             attachments
                 .change()
-                .attachable_type(None::<String>)
-                .attachable_id(None::<i64>)
-                .updated_at(now())
+                .set(Attachment::attachable_type, None::<String>)
+                .set(Attachment::attachable_id, None::<i64>)
+                .set(Attachment::updated_at, now())
                 .update_all(tx)
                 .await?;
             Page::filter(Page::id.eq(Id::<Page>::new(4)))
@@ -953,10 +956,10 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
         for id in &pages {
             Page::filter(Page::id.eq(Id::<Page>::new(*id)))
                 .change()
-                .status("published")
-                .published_at(Page::publish_at)
-                .publish_at(None::<Timestamp>)
-                .updated_at(now())
+                .set(Page::status, "published")
+                .set(Page::published_at, Page::publish_at)
+                .set(Page::publish_at, None::<Timestamp>)
+                .set(Page::updated_at, now())
                 .keep_version()
                 .update_all(tx)
                 .await?;
@@ -972,10 +975,10 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
         for id in &posts {
             Post::filter(Post::id.eq(Id::<Post>::new(*id)))
                 .change()
-                .status("published")
-                .published_at(Post::publish_at)
-                .publish_at(None::<Timestamp>)
-                .updated_at(now())
+                .set(Post::status, "published")
+                .set(Post::published_at, Post::publish_at)
+                .set(Post::publish_at, None::<Timestamp>)
+                .set(Post::updated_at, now())
                 .update_all(tx)
                 .await?;
         }
@@ -1001,8 +1004,8 @@ async fn s43(db: &Db) -> Value {
             for m in &moved {
                 repointed += Redirect::filter(Redirect::to_path.eq(m.old.clone()))
                     .change()
-                    .to_path(m.new.clone())
-                    .updated_at(now())
+                    .set(Redirect::to_path, m.new.clone())
+                    .set(Redirect::updated_at, now())
                     .update_all(tx)
                     .await?;
             }
@@ -1036,9 +1039,9 @@ async fn s32(db: &Db) -> Value {
         .with_timezone(&Utc);
         let r = Post::filter(Post::id.eq(Id::<Post>::new(3)))
             .change()
-            .status("scheduled")
-            .publish_at(Some(utc))
-            .updated_at(now())
+            .set(Post::status, "scheduled")
+            .set(Post::publish_at, Some(utc))
+            .set(Post::updated_at, now())
             .update_all(db)
             .await;
         if let Err(e) = r {
@@ -1061,8 +1064,8 @@ async fn s33(db: &Db) -> Value {
             let c = Comment::find(Id::<Comment>::new(5), tx).await?;
             Comment::filter(Comment::id.eq(c.id))
                 .change()
-                .status(1)
-                .updated_at(now())
+                .set(Comment::status, 1)
+                .set(Comment::updated_at, now())
                 .update_all(tx)
                 .await?;
             if c.commentable_type == "Post" {
@@ -1096,8 +1099,8 @@ async fn s34(db: &Db) -> Value {
             let updated = spam()
                 .filter(Comment::status.in_list([0i16, 1]))
                 .change()
-                .status(2)
-                .updated_at(now())
+                .set(Comment::status, 2)
+                .set(Comment::updated_at, now())
                 .update_all(tx)
                 .await?;
             for (post, n) in &per_post {
@@ -1137,7 +1140,7 @@ async fn s35(db: &Db) -> Value {
             .await?;
             Post::filter(Post::id.eq(Id::<Post>::new(post)))
                 .change()
-                .comments_count(cnt as i32)
+                .set(Post::comments_count, cnt as i32)
                 .update_all(tx)
                 .await?;
             let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
@@ -1167,10 +1170,10 @@ async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<()
     .await?;
     if !have {
         Tagging::new()
-            .tag_id(tag)
-            .taggable_type(ty)
-            .taggable_id(id)
-            .context("tags")
+            .set(Tagging::tag_id, tag)
+            .set(Tagging::taggable_type, ty)
+            .set(Tagging::taggable_id, id)
+            .set(Tagging::context, "tags")
             .create(tx)
             .await?;
         Tag::counters([Id::<Tag>::new(tag)])
@@ -1203,10 +1206,10 @@ async fn s36(db: &Db) -> Value {
                         Some(tag) => (tag, false),
                         None => (
                             Tag::new()
-                                .site_id(1)
-                                .name(nfc(name))
-                                .slug(slug.as_str())
-                                .taggings_count(0)
+                                .set(Tag::site_id, 1)
+                                .set(Tag::name, nfc(name))
+                                .set(Tag::slug, slug.as_str())
+                                .set(Tag::taggings_count, 0)
                                 .create(tx)
                                 .await?,
                             true,
@@ -1240,15 +1243,15 @@ async fn s38(db: &Db) -> Value {
             let mut out = Vec::new();
             for (name, ct, thumb, size) in uploads.iter() {
                 let made = Attachment::new()
-                    .site_id(1)
-                    .attachable_type(Some("Post".to_string()))
-                    .attachable_id(Some(2))
-                    .filename(*name)
-                    .content_type(*ct)
-                    .byte_size(*size)
-                    .checksum(empty_sum.as_str())
-                    .thumbnail(thumb.clone())
-                    .alt_text(None)
+                    .set(Attachment::site_id, 1)
+                    .set(Attachment::attachable_type, Some("Post".to_string()))
+                    .set(Attachment::attachable_id, Some(2))
+                    .set(Attachment::filename, *name)
+                    .set(Attachment::content_type, *ct)
+                    .set(Attachment::byte_size, *size)
+                    .set(Attachment::checksum, empty_sum.as_str())
+                    .set(Attachment::thumbnail, thumb.clone())
+                    .set(Attachment::alt_text, None)
                     .create(tx)
                     .await?;
                 let id = *made.id.get();
@@ -1281,8 +1284,8 @@ async fn s39(db: &Db) -> Value {
             // Rails `update_all`: the stamp is set by hand and the lock version stays.
             Page::filter(Page::id.eq(page_id))
                 .change()
-                .metadata(loco_orm::Json(doc))
-                .updated_at(now())
+                .set(Page::metadata, loco_orm::Json(doc))
+                .set(Page::updated_at, now())
                 .keep_version()
                 .update_all(tx)
                 .await?;
@@ -1337,10 +1340,10 @@ async fn s40(db: &Db) -> Value {
 async fn sp_tag(e: &impl Primary, k: i64) -> Result<(), E> {
     let name = format!("sp-{k}");
     Tag::new()
-        .site_id(1)
-        .name(name.as_str())
-        .slug(name.as_str())
-        .taggings_count(0)
+        .set(Tag::site_id, 1)
+        .set(Tag::name, name.as_str())
+        .set(Tag::slug, name.as_str())
+        .set(Tag::taggings_count, 0)
         .create(e)
         .await?;
     Ok(())
@@ -1529,10 +1532,10 @@ async fn s37(db: &Db) -> Value {
                         let ins: Result<Tag, E> = tx
                             .transaction(async |sp| {
                                 Ok(Tag::new()
-                                    .site_id(1)
-                                    .name("Concurrency")
-                                    .slug("concurrency")
-                                    .taggings_count(0)
+                                    .set(Tag::site_id, 1)
+                                    .set(Tag::name, "Concurrency")
+                                    .set(Tag::slug, "concurrency")
+                                    .set(Tag::taggings_count, 0)
                                     .create(sp)
                                     .await?)
                             })
@@ -1584,7 +1587,7 @@ async fn s42(db: &Db) -> Value {
                     .await?;
                 Redirect::filter(Redirect::id.eq(id))
                     .change()
-                    .last_hit_at(Some(now()))
+                    .set(Redirect::last_hit_at, Some(now()))
                     .update_all(db)
                     .await?;
                 Ok(())

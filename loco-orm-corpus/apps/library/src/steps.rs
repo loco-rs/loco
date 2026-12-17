@@ -157,18 +157,18 @@ async fn l07(db: &Db) -> Value {
                 return Ok(Err("conflict".to_string()));
             }
             let book_id = c.book_id;
-            c.change().status("loaned").update(tx).await?;
+            c.change().set(Copy::status, "loaned").update(tx).await?;
             let loan = Loan::new()
-                .copy_id(Id::new(copy))
-                .member_id(Id::new(member))
-                .loaned_at(loco_rs_now())
-                .due_on(day("2026-03-15"))
-                .fine(Decimal::ZERO)
+                .set(Loan::copy_id, Id::new(copy))
+                .set(Loan::member_id, Id::new(member))
+                .set(Loan::loaned_at, loco_rs_now())
+                .set(Loan::due_on, day("2026-03-15"))
+                .set(Loan::fine, Decimal::ZERO)
                 .create(tx)
                 .await?;
             Book::filter(Book::id.eq(book_id))
                 .change()
-                .loans_count(Book::loans_count + 1)
+                .set(Book::loans_count, Book::loans_count + 1)
                 .update_all(tx)
                 .await?;
             Ok(Ok(*loan.id.get()))
@@ -203,19 +203,19 @@ async fn l08(db: &Db) -> Value {
             let fine = Decimal::new(25, 2) * Decimal::from(late);
             loan.clone()
                 .change()
-                .returned_at(loco_rs_now())
-                .fine(fine)
+                .set(Loan::returned_at, loco_rs_now())
+                .set(Loan::fine, fine)
                 .update(tx)
                 .await?;
             Copy::find(loan.copy_id, tx)
                 .await?
                 .change()
-                .status("shelf")
+                .set(Copy::status, "shelf")
                 .update(tx)
                 .await?;
             Member::filter(Member::id.eq(loan.member_id))
                 .change()
-                .balance(Member::balance + fine)
+                .set(Member::balance, Member::balance + fine)
                 .update_all(tx)
                 .await?;
             let m = Member::find(loan.member_id, tx).await?;
@@ -229,9 +229,9 @@ async fn l08(db: &Db) -> Value {
 /// L09 duplicate hold -> unique_violation; cancel and re-place works.
 async fn l09(db: &Db) -> Value {
     let dup = Hold::new()
-        .book_id(Id::new(1))
-        .member_id(Id::new(3))
-        .placed_at(loco_rs_now())
+        .set(Hold::book_id, Id::new(1))
+        .set(Hold::member_id, Id::new(3))
+        .set(Hold::placed_at, loco_rs_now())
         .create(db)
         .await
         .err()
@@ -241,9 +241,9 @@ async fn l09(db: &Db) -> Value {
         .await
         .unwrap();
     let again = Hold::new()
-        .book_id(Id::new(1))
-        .member_id(Id::new(3))
-        .placed_at(loco_rs_now())
+        .set(Hold::book_id, Id::new(1))
+        .set(Hold::member_id, Id::new(3))
+        .set(Hold::placed_at, loco_rs_now())
         .create(db)
         .await
         .is_ok();
@@ -258,10 +258,14 @@ async fn l09(db: &Db) -> Value {
 async fn l10(db: &Db) -> Value {
     let a = Member::find(Id::new(2), db).await.unwrap();
     let b = Member::find(Id::new(2), db).await.unwrap();
-    a.change().name("Bobby").update(db).await.unwrap();
+    a.change()
+        .set(Member::name, "Bobby")
+        .update(db)
+        .await
+        .unwrap();
     let lost = b
         .change()
-        .name("Rob")
+        .set(Member::name, "Rob")
         .update(db)
         .await
         .err()
@@ -274,12 +278,12 @@ async fn l10(db: &Db) -> Value {
 async fn l11(db: &Db) -> Value {
     let m = |card: &str, name: &str| {
         Member::new()
-            .card_no(card)
-            .name(name)
-            .email(None::<String>)
-            .joined_on(today())
-            .balance(Decimal::ZERO)
-            .active(true)
+            .set(Member::card_no, card)
+            .set(Member::name, name)
+            .set(Member::email, None::<String>)
+            .set(Member::joined_on, today())
+            .set(Member::balance, Decimal::ZERO)
+            .set(Member::active, true)
     };
     Member::upsert(m("C-003", "Carol Renamed"))
         .on_conflict(Member::card_no)
@@ -333,7 +337,7 @@ async fn l12(db: &Db) -> Value {
         .map(|e| e.label().to_string());
     let n = Copy::filter(Copy::status.eq("shelf"))
         .change()
-        .status("lost")
+        .set(Copy::status, "lost")
         .update_all(db)
         .await
         .unwrap();
@@ -465,12 +469,12 @@ async fn l19(db: &Db) -> Value {
     let r: Result<(), Error> = db
         .transaction(async |tx| {
             Member::new()
-                .card_no("C-900")
-                .name("Ghost")
-                .email(None::<String>)
-                .joined_on(today())
-                .balance(Decimal::ZERO)
-                .active(true)
+                .set(Member::card_no, "C-900")
+                .set(Member::name, "Ghost")
+                .set(Member::email, None::<String>)
+                .set(Member::joined_on, today())
+                .set(Member::balance, Decimal::ZERO)
+                .set(Member::active, true)
                 .create(tx)
                 .await?;
             Copy::find(Id::new(9999), tx).await?;

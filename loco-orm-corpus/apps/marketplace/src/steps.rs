@@ -185,12 +185,12 @@ async fn m07(db: &Db) -> Value {
 
 async fn new_listing(db: &Db, title: &str, price: &str, weight: &str) -> Listing {
     Listing::new()
-        .seller_id(Id::new(1))
-        .title(title)
-        .price(d(price))
-        .weight(d(weight))
-        .tax_rate(d("0.0000"))
-        .stock(1)
+        .set(Listing::seller_id, Id::new(1))
+        .set(Listing::title, title)
+        .set(Listing::price, d(price))
+        .set(Listing::weight, d(weight))
+        .set(Listing::tax_rate, d("0.0000"))
+        .set(Listing::stock, 1)
         .create(db)
         .await
         .unwrap()
@@ -218,7 +218,11 @@ async fn m08(db: &Db) -> Value {
 /// M09 rounding on update through a record.
 async fn m09(db: &Db) -> Value {
     let l = Listing::find(Id::new(1), db).await.unwrap();
-    l.change().price(d("3.455")).update(db).await.unwrap();
+    l.change()
+        .set(Listing::price, d("3.455"))
+        .update(db)
+        .await
+        .unwrap();
     let back = Listing::find(Id::new(1), db).await.unwrap();
     json!(dec(back.price, 4))
 }
@@ -228,7 +232,7 @@ async fn m09(db: &Db) -> Value {
 async fn m10(db: &Db) -> Value {
     let n = Listing::filter(Listing::seller_id.eq(Id::new(3)))
         .change()
-        .price(Listing::price * d("1.1"))
+        .set(Listing::price, Listing::price * d("1.1"))
         .update_all(db)
         .await
         .unwrap();
@@ -251,7 +255,11 @@ async fn m11(db: &Db) -> Value {
             .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
         written += total;
         let id = *o.id.get();
-        o.change().total(total).update(db).await.unwrap();
+        o.change()
+            .set(Order::total, total)
+            .update(db)
+            .await
+            .unwrap();
         out.push(json!([id, dec(total, 2)]));
     }
     let sql_sum: Option<Decimal> = Order::query().sum(Order::total, db).await.unwrap();
@@ -340,12 +348,12 @@ async fn m15(db: &Db) -> Value {
 /// M16 a value that does not fit `decimal(12,2)`: PostgreSQL refuses it, SQLite stores it.
 async fn m16(db: &Db) -> Value {
     let made = Listing::new()
-        .seller_id(Id::new(1))
-        .title("huge")
-        .price(d("99999999999.99"))
-        .weight(d("1"))
-        .tax_rate(d("0"))
-        .stock(1)
+        .set(Listing::seller_id, Id::new(1))
+        .set(Listing::title, "huge")
+        .set(Listing::price, d("99999999999.99"))
+        .set(Listing::weight, d("1"))
+        .set(Listing::tax_rate, d("0"))
+        .set(Listing::stock, 1)
         .create(db)
         .await;
     match made {
@@ -358,12 +366,12 @@ async fn m16(db: &Db) -> Value {
 /// M17 the CHECK `price >= 0`.
 async fn m17(db: &Db) -> Value {
     let made = Listing::new()
-        .seller_id(Id::new(1))
-        .title("negative")
-        .price(d("-1.00"))
-        .weight(d("1"))
-        .tax_rate(d("0"))
-        .stock(1)
+        .set(Listing::seller_id, Id::new(1))
+        .set(Listing::title, "negative")
+        .set(Listing::price, d("-1.00"))
+        .set(Listing::weight, d("1"))
+        .set(Listing::tax_rate, d("0"))
+        .set(Listing::stock, 1)
         .create(db)
         .await;
     json!({"error": made.err().map(|e| e.label().to_string())})

@@ -136,15 +136,15 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
                 return Ok(Err("conflict"));
             }
             let a = Appointment::new()
-                .provider_id(provider)
-                .patient_id(*pt.id.get())
-                .starts_at(start)
-                .ends_at(end)
-                .status("booked".to_string())
-                .reason(Some("checkup".to_string()))
-                .cancelled_at(None)
-                .cancel_reason(None)
-                .created_at(now())
+                .set(Appointment::provider_id, provider)
+                .set(Appointment::patient_id, *pt.id.get())
+                .set(Appointment::starts_at, start)
+                .set(Appointment::ends_at, end)
+                .set(Appointment::status, "booked".to_string())
+                .set(Appointment::reason, Some("checkup".to_string()))
+                .set(Appointment::cancelled_at, None)
+                .set(Appointment::cancel_reason, None)
+                .set(Appointment::created_at, now())
                 .create(tx)
                 .await?;
             Ok(Ok(*a.id.get()))
@@ -229,9 +229,12 @@ async fn cancel(db: &Db, id: i64) -> Value {
                 return Ok(Err("conflict"));
             }
             a.change()
-                .status("cancelled".to_string())
-                .cancelled_at(Some(now()))
-                .cancel_reason(Some("patient request".to_string()))
+                .set(Appointment::status, "cancelled".to_string())
+                .set(Appointment::cancelled_at, Some(now()))
+                .set(
+                    Appointment::cancel_reason,
+                    Some("patient request".to_string()),
+                )
                 .update(tx)
                 .await?;
             Ok(Ok(()))
@@ -275,15 +278,18 @@ async fn c05(db: &Db) -> Value {
     let mk =
         |provider: i64, patient: i64, s: Timestamp, e: Timestamp, status: &str, cancelled: bool| {
             Appointment::new()
-                .provider_id(provider)
-                .patient_id(patient)
-                .starts_at(s)
-                .ends_at(e)
-                .status(status.to_string())
-                .reason(None)
-                .cancelled_at(if cancelled { Some(now()) } else { None })
-                .cancel_reason(None)
-                .created_at(now())
+                .set(Appointment::provider_id, provider)
+                .set(Appointment::patient_id, patient)
+                .set(Appointment::starts_at, s)
+                .set(Appointment::ends_at, e)
+                .set(Appointment::status, status.to_string())
+                .set(Appointment::reason, None)
+                .set(
+                    Appointment::cancelled_at,
+                    if cancelled { Some(now()) } else { None },
+                )
+                .set(Appointment::cancel_reason, None)
+                .set(Appointment::created_at, now())
         };
     let label = |r: Result<_, loco_orm::Error>| -> Value {
         match r {
@@ -355,7 +361,7 @@ async fn c09(db: &Db) -> Value {
     let swept =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
             .change()
-            .status("no_show".to_string())
+            .set(Appointment::status, "no_show".to_string())
             .update_all(db)
             .await
             .unwrap();
@@ -407,12 +413,15 @@ async fn c12(db: &Db) -> Value {
     for (mrn, name) in [("M0005", "Renamed Five"), ("M0500", "Brand New")] {
         Patient::upsert(
             Patient::new()
-                .mrn(mrn.to_string())
-                .name(name.to_string())
-                .email(None)
-                .born_on(chrono::NaiveDate::from_ymd_opt(1990, 1, 1).unwrap())
-                .created_at(now())
-                .updated_at(now()),
+                .set(Patient::mrn, mrn.to_string())
+                .set(Patient::name, name.to_string())
+                .set(Patient::email, None)
+                .set(
+                    Patient::born_on,
+                    chrono::NaiveDate::from_ymd_opt(1990, 1, 1).unwrap(),
+                )
+                .set(Patient::created_at, now())
+                .set(Patient::updated_at, now()),
         )
         .on_conflict(Patient::mrn)
         .set(Patient::name, name.to_string())
@@ -470,7 +479,11 @@ async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
             {
                 return Ok(Err("conflict"));
             }
-            a.change().starts_at(start).ends_at(end).update(tx).await?;
+            a.change()
+                .set(Appointment::starts_at, start)
+                .set(Appointment::ends_at, end)
+                .update(tx)
+                .await?;
             Ok(Ok(()))
         })
         .await;
@@ -533,12 +546,15 @@ async fn c16(db: &Db) -> Value {
         Err(e) => err(&e),
     };
     let idle = Patient::new()
-        .mrn("M0900".to_string())
-        .name("Idle".to_string())
-        .email(None)
-        .born_on(chrono::NaiveDate::from_ymd_opt(1980, 5, 5).unwrap())
-        .created_at(now())
-        .updated_at(now())
+        .set(Patient::mrn, "M0900".to_string())
+        .set(Patient::name, "Idle".to_string())
+        .set(Patient::email, None)
+        .set(
+            Patient::born_on,
+            chrono::NaiveDate::from_ymd_opt(1980, 5, 5).unwrap(),
+        )
+        .set(Patient::created_at, now())
+        .set(Patient::updated_at, now())
         .create(db)
         .await
         .unwrap();

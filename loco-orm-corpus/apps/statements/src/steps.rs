@@ -172,12 +172,22 @@ async fn st04(_db: &Db) -> Value {
 /// ST05: writes: placeholders when prepared, literals when not.
 async fn st05(_db: &Db) -> Value {
     let (db, seen) = session(true, None).await;
-    let w = Widget::new().name("p1").qty(7).create(&db).await.unwrap();
-    w.change().qty(8).update(&db).await.unwrap();
+    let w = Widget::new()
+        .set(Widget::name, "p1")
+        .set(Widget::qty, 7)
+        .create(&db)
+        .await
+        .unwrap();
+    w.change().set(Widget::qty, 8).update(&db).await.unwrap();
     let prepared = json!({"executed": taken(&seen).iter().map(|s| scrub(s)).collect::<Vec<_>>(), "registry": registry(&db).get("len")});
     let (db2, seen2) = session(false, None).await;
-    let w2 = Widget::new().name("p2").qty(7).create(&db2).await.unwrap();
-    w2.change().qty(9).update(&db2).await.unwrap();
+    let w2 = Widget::new()
+        .set(Widget::name, "p2")
+        .set(Widget::qty, 7)
+        .create(&db2)
+        .await
+        .unwrap();
+    w2.change().set(Widget::qty, 9).update(&db2).await.unwrap();
     let unprepared = json!({"executed": taken(&seen2).iter().map(|s| scrub(s)).collect::<Vec<_>>(), "registry": registry(&db2).get("len")});
     json!({"prepared": prepared, "unprepared": unprepared})
 }

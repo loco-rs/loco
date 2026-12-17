@@ -123,7 +123,11 @@ async fn l04(db: &Db) -> Value {
     db.with_lock(&item, TxOptions::new(), async |tx, outer: Item| {
         tx.with_lock(&outer, TxOptions::new(), async |tx2, inner: Item| {
             let balance = inner.balance + 1;
-            inner.change().balance(balance).update(tx2).await?;
+            inner
+                .change()
+                .set(Item::balance, balance)
+                .update(tx2)
+                .await?;
             Ok::<_, Error>(())
         })
         .await
@@ -139,8 +143,8 @@ async fn l04(db: &Db) -> Value {
 async fn l05(db: &Db) -> Value {
     let a = Item::find(3, db).await.unwrap();
     let b = a.clone();
-    let after = a.change().balance(31).update(db).await.unwrap();
-    let stale = b.clone().change().balance(32).update(db).await;
+    let after = a.change().set(Item::balance, 31).update(db).await.unwrap();
+    let stale = b.clone().change().set(Item::balance, 32).update(db).await;
     let del = b.destroy(db).await;
     let stored = Item::find(3, db).await.unwrap();
     json!({"rev": after.rev, "update": stale.err().map(|e| e.label().to_owned()),
@@ -150,38 +154,49 @@ async fn l05(db: &Db) -> Value {
 
 /// L06 the stale-object message text, for an update and a delete.
 async fn l06(db: &Db) -> Value {
-    let a = Item::new().name("f").create(db).await.unwrap();
+    let a = Item::new().set(Item::name, "f").create(db).await.unwrap();
     let b = a.clone();
-    a.clone().change().balance(1).update(db).await.unwrap();
-    let update = b.clone().change().balance(2).update(db).await;
+    a.clone()
+        .change()
+        .set(Item::balance, 1)
+        .update(db)
+        .await
+        .unwrap();
+    let update = b.clone().change().set(Item::balance, 2).update(db).await;
     let delete = b.destroy(db).await;
     json!({"update": update.err().map(|e| e.to_string()), "delete": delete.err().map(|e| e.to_string())})
 }
 
 /// L07 `update_columns` and `update_all` against the locking column: no bump, a stale copy still writes.
 async fn l07(db: &Db) -> Value {
-    let a = Item::new().name("g").create(db).await.unwrap();
+    let a = Item::new().set(Item::name, "g").create(db).await.unwrap();
     let id = a.id;
     let cols = a
         .clone()
         .change()
-        .balance(5)
+        .set(Item::balance, 5)
         .update_columns(db)
         .await
         .unwrap();
     let after_cols = Item::find(id, db).await.unwrap();
     // The copy `a` still holds rev 0: `update_columns` did not bump, so the optimistic write is fresh.
-    let fresh = a.clone().change().balance(6).update(db).await.unwrap();
+    let fresh = a
+        .clone()
+        .change()
+        .set(Item::balance, 6)
+        .update(db)
+        .await
+        .unwrap();
     let after_update = Item::find(id, db).await.unwrap();
     let all = Item::filter(Item::id.eq(id))
         .change()
-        .balance(7)
+        .set(Item::balance, 7)
         .update_all(db)
         .await
         .unwrap();
     let after_all = Item::find(id, db).await.unwrap();
     // `a` is now stale (rev 0 against 1).
-    let stale = a.change().balance(8).update(db).await;
+    let stale = a.change().set(Item::balance, 8).update(db).await;
     json!({
         "cols": [cols.balance, cols.rev, after_cols.rev],
         "update": [fresh.rev, after_update.rev],
@@ -192,24 +207,35 @@ async fn l07(db: &Db) -> Value {
 
 /// L08 locking across `reload`: a reload refreshes the version, the stale copy stays stale.
 async fn l08(db: &Db) -> Value {
-    let a = Item::new().name("h").create(db).await.unwrap();
+    let a = Item::new().set(Item::name, "h").create(db).await.unwrap();
     let id = a.id;
     let other = Item::find(id, db).await.unwrap();
-    other.change().balance(11).update(db).await.unwrap();
+    other
+        .change()
+        .set(Item::balance, 11)
+        .update(db)
+        .await
+        .unwrap();
     let stale = a
         .clone()
         .change()
-        .balance(12)
+        .set(Item::balance, 12)
         .update(db)
         .await
         .err()
         .map(|e| e.label().to_owned());
     let fresh = a.reload(db).await.unwrap();
-    let now = fresh.clone().change().balance(13).update(db).await.unwrap();
+    let now = fresh
+        .clone()
+        .change()
+        .set(Item::balance, 13)
+        .update(db)
+        .await
+        .unwrap();
     let again = fresh
         .clone()
         .change()
-        .balance(14)
+        .set(Item::balance, 14)
         .update(db)
         .await
         .err()

@@ -137,7 +137,12 @@ async fn x07(db: &Db) -> Value {
         let c = writer(db, 3).await;
         let made = c
             .assoc(Writer::works)
-            .create(Work::new().title("W5").published(true), db)
+            .create(
+                Work::new()
+                    .set(Work::title, "W5")
+                    .set(Work::published, true),
+                db,
+            )
             .await
             .unwrap();
         (c, made)

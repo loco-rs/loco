@@ -138,10 +138,10 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
             "waitlisted"
         };
         Enrollment::new()
-            .student_id(sid)
-            .course_id(cid)
-            .term(term.as_str())
-            .status(status)
+            .set(Enrollment::student_id, sid)
+            .set(Enrollment::course_id, cid)
+            .set(Enrollment::term, term.as_str())
+            .set(Enrollment::status, status)
             .insert(tx)
             .await?;
         Ok(status.to_string())
@@ -238,7 +238,10 @@ async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fai
         else {
             return Ok("not_enrolled".to_string());
         };
-        e.change().status("dropped").update(tx).await?;
+        e.change()
+            .set(Enrollment::status, "dropped")
+            .update(tx)
+            .await?;
         let next = Enrollment::filter(
             Enrollment::course_id.eq(cid)
                 & Enrollment::term.eq("2026S")
@@ -250,7 +253,10 @@ async fn drop_and_promote(db: &Db, name: &str, code: &str) -> Result<String, Fai
         match next {
             Some(w) => {
                 let who = w.student_id;
-                w.change().status("enrolled").update(tx).await?;
+                w.change()
+                    .set(Enrollment::status, "enrolled")
+                    .update(tx)
+                    .await?;
                 Ok(format!("promoted:{who}"))
             }
             None => Ok("no_waitlist".to_string()),
@@ -438,14 +444,14 @@ async fn l09(db: &Db) -> Value {
     let ana = stu(db, "Ana").await;
     let math = crs(db, "MATH101").await;
     json!({
-        "dup_email": tryit!(db, |tx| Student::new().email("ana@school.test").name("X").standing("good").insert(tx).await?),
-        "bad_standing": tryit!(db, |tx| Student::new().email("x@school.test").name("X").standing("expelled").insert(tx).await?),
-        "zero_credits": tryit!(db, |tx| Course::new().code("NEW1").title("New").credits(0).capacity(5).insert(tx).await?),
-        "self_prereq": tryit!(db, |tx| Prerequisite::new().course_id(math).required_id(math).min_grade(Decimal::new(200, 2)).insert(tx).await?),
-        "dup_prereq": tryit!(db, |tx| Prerequisite::new().course_id(2).required_id(1).min_grade(Decimal::new(100, 2)).insert(tx).await?),
-        "no_course": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(9999).term("2026S").status("enrolled").insert(tx).await?),
-        "grade_range": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(math).term("2030X").status("completed").grade(Some(Decimal::new(450, 2))).insert(tx).await?),
-        "bad_status": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(math).term("2030X").status("ghost").insert(tx).await?),
+        "dup_email": tryit!(db, |tx| Student::new().set(Student::email, "ana@school.test").set(Student::name, "X").set(Student::standing, "good").insert(tx).await?),
+        "bad_standing": tryit!(db, |tx| Student::new().set(Student::email, "x@school.test").set(Student::name, "X").set(Student::standing, "expelled").insert(tx).await?),
+        "zero_credits": tryit!(db, |tx| Course::new().set(Course::code, "NEW1").set(Course::title, "New").set(Course::credits, 0).set(Course::capacity, 5).insert(tx).await?),
+        "self_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, math).set(Prerequisite::required_id, math).set(Prerequisite::min_grade, Decimal::new(200, 2)).insert(tx).await?),
+        "dup_prereq": tryit!(db, |tx| Prerequisite::new().set(Prerequisite::course_id, 2).set(Prerequisite::required_id, 1).set(Prerequisite::min_grade, Decimal::new(100, 2)).insert(tx).await?),
+        "no_course": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, 9999).set(Enrollment::term, "2026S").set(Enrollment::status, "enrolled").insert(tx).await?),
+        "grade_range": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "completed").set(Enrollment::grade, Some(Decimal::new(450, 2))).insert(tx).await?),
+        "bad_status": tryit!(db, |tx| Enrollment::new().set(Enrollment::student_id, ana).set(Enrollment::course_id, math).set(Enrollment::term, "2030X").set(Enrollment::status, "ghost").insert(tx).await?),
     })
 }
 
@@ -484,10 +490,10 @@ async fn l11(db: &Db) -> Value {
             let rows =
                 [(cs, "enrolled"), (math, "enrolled"), (art, "waitlisted")].map(|(c, st)| {
                     Enrollment::new()
-                        .student_id(fay)
-                        .course_id(c)
-                        .term("2026S")
-                        .status(st)
+                        .set(Enrollment::student_id, fay)
+                        .set(Enrollment::course_id, c)
+                        .set(Enrollment::term, "2026S")
+                        .set(Enrollment::status, st)
                 });
             Ok(Enrollment::insert_all(rows)
                 .on_conflict_ignore()
@@ -611,8 +617,8 @@ async fn l15(db: &Db) -> Value {
     let finished =
         Enrollment::filter(Enrollment::course_id.eq(math3) & Enrollment::status.eq("enrolled"))
             .change()
-            .status("completed")
-            .grade(Some(Decimal::new(350, 2)))
+            .set(Enrollment::status, "completed")
+            .set(Enrollment::grade, Some(Decimal::new(350, 2)))
             .update_all(db)
             .await
             .unwrap();
@@ -623,8 +629,8 @@ async fn l15(db: &Db) -> Value {
                 Enrollment::course_id.eq(art) & Enrollment::status.eq("enrolled"),
             )
             .change()
-            .status("completed")
-            .grade(Some(Decimal::new(500, 2)))
+            .set(Enrollment::status, "completed")
+            .set(Enrollment::grade, Some(Decimal::new(500, 2)))
             .update_all(tx)
             .await?)
         })

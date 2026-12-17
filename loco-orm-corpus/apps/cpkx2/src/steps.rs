@@ -72,7 +72,13 @@ async fn d03(db: &Db) -> Value {
     let o = Order::find((3, 1), db).await.unwrap();
     let made = o
         .assoc(Order::books)
-        .create(Book::new().author_id(20).id(1).title("N"), db)
+        .create(
+            Book::new()
+                .set(Book::author_id, 20)
+                .set(Book::id, 1)
+                .set(Book::title, "N"),
+            db,
+        )
         .await
         .unwrap();
     let again = Book::find((20, 1), db).await.unwrap();
@@ -83,7 +89,12 @@ async fn d03(db: &Db) -> Value {
 /// D04 a three-column key: find, update, `ids`, destroy.
 async fn d04(db: &Db) -> Value {
     let t = Ticket::find((1, 1, 2), db).await.unwrap();
-    t.change().status("done").qty(9).update(db).await.unwrap();
+    t.change()
+        .set(Ticket::status, "done")
+        .set(Ticket::qty, 9)
+        .update(db)
+        .await
+        .unwrap();
     let after = Ticket::find((1, 1, 2), db).await.unwrap();
     let ids = Ticket::query()
         .order((Ticket::region_id, Ticket::shop_id, Ticket::id))
@@ -150,7 +161,7 @@ async fn d07(db: &Db) -> Value {
     Order::query()
         .filter_keys([(1, 3)])
         .change()
-        .total(77)
+        .set(Order::total, 77)
         .update_all(db)
         .await
         .unwrap();
@@ -164,7 +175,11 @@ async fn d08(db: &Db) -> Value {
     let (found, made_found) = Order::query()
         .find_or_create_by(
             Order::shop_id.eq(1) & Order::id.eq(1),
-            Order::new().shop_id(1).id(1).status("x").total(0),
+            Order::new()
+                .set(Order::shop_id, 1)
+                .set(Order::id, 1)
+                .set(Order::status, "x")
+                .set(Order::total, 0),
             db,
         )
         .await
@@ -172,7 +187,11 @@ async fn d08(db: &Db) -> Value {
     let (created, made_created) = Order::query()
         .find_or_create_by(
             Order::shop_id.eq(7) & Order::id.eq(7),
-            Order::new().shop_id(7).id(7).status("fresh").total(7),
+            Order::new()
+                .set(Order::shop_id, 7)
+                .set(Order::id, 7)
+                .set(Order::status, "fresh")
+                .set(Order::total, 7),
             db,
         )
         .await

@@ -53,8 +53,8 @@ async fn m01(db: &Db) -> Value {
     let mut out = Vec::new();
     for (post, tag) in [(1, 1), (1, 2), (2, 1), (2, 3)] {
         Tagging::new()
-            .post_id(Id::new(post))
-            .tag_id(Id::new(tag))
+            .set(Tagging::post_id, Id::new(post))
+            .set(Tagging::tag_id, Id::new(tag))
             .create(db)
             .await
             .unwrap();
@@ -90,14 +90,23 @@ async fn m02(db: &Db) -> Value {
 /// M03 reassigning the belongs_to.
 async fn m03(db: &Db) -> Value {
     let t = Tagging::new()
-        .post_id(Id::new(1))
-        .tag_id(Id::new(1))
+        .set(Tagging::post_id, Id::new(1))
+        .set(Tagging::tag_id, Id::new(1))
         .create(db)
         .await
         .unwrap();
-    let t = t.change().post_id(Id::new(2)).update(db).await.unwrap();
+    let t = t
+        .change()
+        .set(Tagging::post_id, Id::new(2))
+        .update(db)
+        .await
+        .unwrap();
     let after_post = snapshot("after_post", db).await;
-    t.change().tag_id(Id::new(3)).update(db).await.unwrap();
+    t.change()
+        .set(Tagging::tag_id, Id::new(3))
+        .update(db)
+        .await
+        .unwrap();
     let after_tag = snapshot("after_tag", db).await;
     let strip = |v: Value| json!({"posts": v["posts"], "tags": v["tags"]});
     json!({"after_post": strip(after_post), "after_tag": strip(after_tag)})

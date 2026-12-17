@@ -70,7 +70,7 @@ async fn c01(db: &Db) -> Value {
     let s1 = shelf(db, 1).await;
     let built = s1
         .assoc(Shelf::books)
-        .build(Book::new().title("new").pages(1));
+        .build(Book::new().set(Book::title, "new").set(Book::pages, 1));
     let built = json!({
         "persisted": false,
         "shelf_id": built.read(Book::shelf_id).map(Id::into_inner),
@@ -78,13 +78,13 @@ async fn c01(db: &Db) -> Value {
     });
     let created = s1
         .assoc(Shelf::books)
-        .create(Book::new().title("made").pages(5), db)
+        .create(Book::new().set(Book::title, "made").set(Book::pages, 5), db)
         .await
         .unwrap();
     let count = s1.related(Shelf::books).count(db).await.unwrap();
     let bad = s1
         .assoc(Shelf::books)
-        .create(Book::new().title("bad").pages(-1), db)
+        .create(Book::new().set(Book::title, "bad").set(Book::pages, -1), db)
         .await;
     let s2 = shelf(db, 2).await;
     let loose = Book::find(Id::new(5), db).await.unwrap();

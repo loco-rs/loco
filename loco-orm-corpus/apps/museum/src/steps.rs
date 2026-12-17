@@ -69,14 +69,14 @@ async fn table_counts(db: &Db) -> Value {
 /// museum.01 polymorphic: notes on two target types, filtered, loaded, read from the owning side.
 async fn m01(db: &Db) -> Value {
     Note::new()
-        .noteable(Id::<Gallery>::new(3))
-        .body("Empty for now")
+        .set_morph(Note::noteable, Id::<Gallery>::new(3))
+        .set(Note::body, "Empty for now")
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .noteable(Noteable::Artwork(Id::new(7)))
-        .body("Deaccession")
+        .set_morph(Note::noteable, Noteable::Artwork(Id::new(7)))
+        .set(Note::body, "Deaccession")
         .create(db)
         .await
         .unwrap();
@@ -127,11 +127,11 @@ async fn m02(db: &Db) -> Value {
         .unwrap();
     let paintings = Painting::query().count(db).await.unwrap();
     let new = Sculpture::new()
-        .gallery_id(Id::new(3))
-        .title("Kinetic")
-        .status(Status::Draft)
-        .year(1970)
-        .value(200)
+        .set(Sculpture::gallery_id, Id::new(3))
+        .set(Sculpture::title, "Kinetic")
+        .set(Sculpture::status, Status::Draft)
+        .set(Sculpture::year, 1970)
+        .set(Sculpture::value, 200)
         .create(db)
         .await
         .unwrap();
@@ -172,7 +172,12 @@ async fn m03(db: &Db) -> Value {
         .await
         .unwrap();
     let a6 = Artwork::find(6, db).await.unwrap();
-    let a6 = a6.change().status(Status::OnView).update(db).await.unwrap();
+    let a6 = a6
+        .change()
+        .set(Artwork::status, Status::OnView)
+        .update(db)
+        .await
+        .unwrap();
     let not_retired = Artwork::filter(Artwork::status.ne(Status::Retired))
         .count(db)
         .await
@@ -196,14 +201,14 @@ async fn m04(db: &Db) -> Value {
     let theirs = Artwork::find(4, db).await.unwrap();
     let first = mine
         .change()
-        .title("Composition 8")
+        .set(Artwork::title, "Composition 8")
         .update(db)
         .await
         .unwrap();
     let lost = theirs
         .clone()
         .change()
-        .title("Composition IX")
+        .set(Artwork::title, "Composition IX")
         .update(db)
         .await;
     let lost_delete = theirs.destroy(db).await;
@@ -271,7 +276,7 @@ async fn m07(db: &Db) -> Value {
     let written = Artwork::filter(Artwork::in_gallery(2))
         .batch_size(2)
         .in_batches()
-        .update_all(db, |c| c.value(1))
+        .update_all(db, |c| c.set(Artwork::value, 1))
         .await
         .unwrap();
     let deleted = Artwork::filter(Artwork::status.eq(Status::Retired))
@@ -295,17 +300,22 @@ async fn m07(db: &Db) -> Value {
 /// museum.08 touch: a child create, a child update and `touch` itself reach the parent's updated_at.
 async fn m08(db: &Db) -> Value {
     let made = Painting::new()
-        .gallery_id(Id::new(3))
-        .title("Fresco")
-        .status(Status::Draft)
-        .year(1500)
-        .value(10)
+        .set(Painting::gallery_id, Id::new(3))
+        .set(Painting::title, "Fresco")
+        .set(Painting::status, Status::Draft)
+        .set(Painting::year, 1500)
+        .set(Painting::value, 10)
         .create(db)
         .await
         .unwrap();
     let g3 = Gallery::find(3, db).await.unwrap();
     let a2 = Artwork::find(2, db).await.unwrap();
-    let a2 = a2.change().title("Haystacks II").update(db).await.unwrap();
+    let a2 = a2
+        .change()
+        .set(Artwork::title, "Haystacks II")
+        .update(db)
+        .await
+        .unwrap();
     let g1 = Gallery::find(1, db).await.unwrap();
     let a4 = Artwork::find(4, db).await.unwrap().touch(db).await.unwrap();
     let g2 = Gallery::find(2, db).await.unwrap();

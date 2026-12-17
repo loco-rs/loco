@@ -69,11 +69,11 @@ fn mood_name(m: Mood) -> &'static str {
 
 async fn entry(db: &Db, l: &str, mood: Option<Mood>, t: &[&str], s: &[i32], m: Vec<Mood>) {
     Entry::new()
-        .label(l)
-        .mood(mood)
-        .tags(tags(t))
-        .scores(s.to_vec())
-        .moods(m)
+        .set(Entry::label, l)
+        .set(Entry::mood, mood)
+        .set(Entry::tags, tags(t))
+        .set(Entry::scores, s.to_vec())
+        .set(Entry::moods, m)
         .create(db)
         .await
         .unwrap();
@@ -143,15 +143,15 @@ async fn t03(db: &Db) -> Value {
     }
     Entry::filter(Entry::label.eq("e1"))
         .change()
-        .tags(Entry::tags.array_append("z"))
-        .scores(Entry::scores.array_prepend(0))
+        .set(Entry::tags, Entry::tags.array_append("z"))
+        .set(Entry::scores, Entry::scores.array_prepend(0))
         .update_all(db)
         .await
         .unwrap();
     Entry::filter(Entry::label.eq("e3"))
         .change()
-        .tags(Entry::tags.array_remove("a"))
-        .scores(Entry::scores.array_cat(vec![9, 9]))
+        .set(Entry::tags, Entry::tags.array_remove("a"))
+        .set(Entry::scores, Entry::scores.array_cat(vec![9, 9]))
         .update_all(db)
         .await
         .unwrap();
@@ -222,9 +222,9 @@ async fn t05(db: &Db) -> Value {
         (2, "2026-05-04", "2026-05-06", 4, 8),
     ] {
         let r = Stay::new()
-            .room(room)
-            .during(PgRange::from(day(a)..day(b)))
-            .guests(PgRange::from(lo..hi))
+            .set(Stay::room, room)
+            .set(Stay::during, PgRange::from(day(a)..day(b)))
+            .set(Stay::guests, PgRange::from(lo..hi))
             .create(db)
             .await;
         results.push(match r {
@@ -270,7 +270,12 @@ async fn t06(db: &Db) -> Value {
         ),
         ("hour", PgInterval::hours(1)),
     ] {
-        Timing::new().label(l).span(span).create(db).await.unwrap();
+        Timing::new()
+            .set(Timing::label, l)
+            .set(Timing::span, span)
+            .create(db)
+            .await
+            .unwrap();
     }
     let back: Vec<Value> = Timing::query()
         .order(Timing::id)
@@ -299,8 +304,8 @@ async fn t07(db: &Db) -> Value {
     }
     for (l, c) in [("a", "10.50"), ("b", "1234.99"), ("c", "0.05")] {
         Price::new()
-            .label(l)
-            .cost(Money(c.parse().unwrap()))
+            .set(Price::label, l)
+            .set(Price::cost, Money(c.parse().unwrap()))
             .create(db)
             .await
             .unwrap();
@@ -332,9 +337,9 @@ async fn t08(db: &Db) -> Value {
         let addr: Inet = a.parse().unwrap();
         let net: Cidr = n.parse().unwrap();
         Host::new()
-            .label(l)
-            .addr(addr)
-            .net(net)
+            .set(Host::label, l)
+            .set(Host::addr, addr)
+            .set(Host::net, net)
             .create(db)
             .await
             .unwrap();
@@ -396,6 +401,10 @@ async fn t10(db: &Db) -> Value {
         return n_a();
     }
     let addr: Inet = "192.168.1.10/24".parse().unwrap();
-    InetMask::new().addr(addr).create(db).await.unwrap();
+    InetMask::new()
+        .set(InetMask::addr, addr)
+        .create(db)
+        .await
+        .unwrap();
     json!(texts(db, "SELECT addr::text FROM inet_masks ORDER BY id").await)
 }

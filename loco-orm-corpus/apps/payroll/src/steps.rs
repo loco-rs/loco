@@ -153,12 +153,12 @@ async fn close_period(db: &Db, pid: i64) -> Value {
                     continue;
                 };
                 Payslip::new()
-                    .employee_id(*e.id.get())
-                    .period_id(pid)
-                    .gross(c.gross)
-                    .deducted(c.deducted)
-                    .net(c.net)
-                    .created_at(now())
+                    .set(Payslip::employee_id, *e.id.get())
+                    .set(Payslip::period_id, pid)
+                    .set(Payslip::gross, c.gross)
+                    .set(Payslip::deducted, c.deducted)
+                    .set(Payslip::net, c.net)
+                    .set(Payslip::created_at, now())
                     .create(tx)
                     .await?;
                 n += 1;
@@ -166,8 +166,8 @@ async fn close_period(db: &Db, pid: i64) -> Value {
                 net += c.net;
             }
             p.change()
-                .status("closed".to_string())
-                .closed_at(Some(now()))
+                .set(PayPeriod::status, "closed".to_string())
+                .set(PayPeriod::closed_at, Some(now()))
                 .update(tx)
                 .await?;
             Ok(Ok((n, gross, net)))
@@ -302,11 +302,11 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
                 return Ok(Err("period_closed"));
             }
             let t = Timesheet::new()
-                .employee_id(emp)
-                .period_id(period)
-                .worked_on(day(worked_on))
-                .hours(hours)
-                .approved(true)
+                .set(Timesheet::employee_id, emp)
+                .set(Timesheet::period_id, period)
+                .set(Timesheet::worked_on, day(worked_on))
+                .set(Timesheet::hours, hours)
+                .set(Timesheet::approved, true)
                 .create(tx)
                 .await?;
             Ok(Ok(*t.id.get()))
@@ -350,11 +350,11 @@ async fn p07(db: &Db) -> Value {
                     return Ok(Err("no_open_period"));
                 };
                 Adjustment::new()
-                    .employee_id(emp)
-                    .source_period_id(source)
-                    .apply_period_id(*target.id.get())
-                    .hours_delta(delta)
-                    .note("correction".to_string())
+                    .set(Adjustment::employee_id, emp)
+                    .set(Adjustment::source_period_id, source)
+                    .set(Adjustment::apply_period_id, *target.id.get())
+                    .set(Adjustment::hours_delta, delta)
+                    .set(Adjustment::note, "correction".to_string())
                     .create(tx)
                     .await?;
                 let e = Employee::find(Id::new(emp), tx).await?;
@@ -554,12 +554,12 @@ async fn p12(db: &Db) -> Value {
 /// P13 a close that fails half way (a stray payslip already exists) rolls back entirely.
 async fn p13(db: &Db) -> Value {
     Payslip::new()
-        .employee_id(2)
-        .period_id(5)
-        .gross(Decimal::ONE)
-        .deducted(Decimal::ZERO)
-        .net(Decimal::ONE)
-        .created_at(now())
+        .set(Payslip::employee_id, 2)
+        .set(Payslip::period_id, 5)
+        .set(Payslip::gross, Decimal::ONE)
+        .set(Payslip::deducted, Decimal::ZERO)
+        .set(Payslip::net, Decimal::ONE)
+        .set(Payslip::created_at, now())
         .create(db)
         .await
         .unwrap();
@@ -576,7 +576,7 @@ async fn p13(db: &Db) -> Value {
 async fn p14(db: &Db) -> Value {
     Deduction::filter(Deduction::employee_id.eq(3) & Deduction::code.eq("health"))
         .change()
-        .amount(Decimal::new(999990000, 4))
+        .set(Deduction::amount, Decimal::new(999990000, 4))
         .update_all(db)
         .await
         .unwrap();
@@ -599,12 +599,12 @@ async fn p14(db: &Db) -> Value {
                 let r = tx
                     .transaction(async |sp| {
                         Payslip::new()
-                            .employee_id(*e.id.get())
-                            .period_id(6)
-                            .gross(c.gross)
-                            .deducted(c.deducted)
-                            .net(c.net)
-                            .created_at(now())
+                            .set(Payslip::employee_id, *e.id.get())
+                            .set(Payslip::period_id, 6)
+                            .set(Payslip::gross, c.gross)
+                            .set(Payslip::deducted, c.deducted)
+                            .set(Payslip::net, c.net)
+                            .set(Payslip::created_at, now())
                             .create(sp)
                             .await
                     })
@@ -615,8 +615,8 @@ async fn p14(db: &Db) -> Value {
                 }
             }
             p.change()
-                .status("closed".to_string())
-                .closed_at(Some(now()))
+                .set(PayPeriod::status, "closed".to_string())
+                .set(PayPeriod::closed_at, Some(now()))
                 .update(tx)
                 .await?;
             Ok::<_, loco_orm::Error>((paid, skipped))

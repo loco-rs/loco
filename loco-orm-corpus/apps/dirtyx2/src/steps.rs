@@ -140,16 +140,20 @@ async fn d01(db: &Db) -> Value {
     let c = n
         .clone()
         .change()
-        .title("gamma")
-        .score(10)
-        .body(n.body.clone());
+        .set(Note::title, "gamma")
+        .set(Note::score, 10)
+        .set(Note::body, n.body.clone());
     let ch = c.changes();
     json!({"has": c.has_changes_to_save(), "names": names(&ch), "changed": names(&ch), "to_save": dump(&ch), "changes": dump(&ch), "any": c.has_changes_to_save()})
 }
 
 async fn d02(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.clone().change().title("gamma").score(10);
+    let c = n
+        .clone()
+        .change()
+        .set(Note::title, "gamma")
+        .set(Note::score, 10);
     json!({"in_db": in_db(&c.changes()),
         "one": [opt(&c.attribute_was(Note::title).map(Some).unwrap_or(None)), json!(c.attribute_was(Note::body)), json!(c.attribute_was(Note::score))],
         "was": [json!(c.attribute_was(Note::title)), json!(c.attribute_was(Note::title)), json!(c.attribute_was(Note::score))],
@@ -158,7 +162,7 @@ async fn d02(db: &Db) -> Value {
 
 async fn d03(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.change().score(5);
+    let c = n.change().set(Note::score, 5);
     let (was, now) = c.attribute_change(Note::score).unwrap_or((None, None));
     let f = |x: i32| was == Some(x);
     let t = |x: i32| now == Some(x);
@@ -168,7 +172,11 @@ async fn d03(db: &Db) -> Value {
 
 async fn d04(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.change().title("x").score(9).body("z");
+    let c = n
+        .change()
+        .set(Note::title, "x")
+        .set(Note::score, 9)
+        .set(Note::body, "z");
     let c = c.restore(Note::title);
     let after_one = json!([json!(c.attribute(Note::title)), names(&c.changes())]);
     let c = c.restore(Note::score);
@@ -179,7 +187,11 @@ async fn d04(db: &Db) -> Value {
 
 async fn d05(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.change().title("kept").score(8).clear_change(Note::title);
+    let c = n
+        .change()
+        .set(Note::title, "kept")
+        .set(Note::score, 8)
+        .clear_change(Note::title);
     let state = json!([
         json!(c.attribute(Note::title)),
         names(&c.changes()),
@@ -229,12 +241,12 @@ async fn d06(db: &Db) -> Value {
     let c = n
         .clone()
         .change()
-        .title(format!("{orig}!"))
-        .body(format!("{} more", n.body));
+        .set(Note::title, format!("{orig}!"))
+        .set(Note::body, format!("{} more", n.body));
     let change = c.attribute_change(Note::title).map(|(a, b)| json!([a, b]));
     let changed = names(&c.changes());
     let was = c.attribute_was(Note::title);
-    let back = c.title(orig);
+    let back = c.set(Note::title, orig);
     json!({"changed": changed, "title_was": was, "change": change,
         "back": [back.will_save_change_to(Note::title), names(&back.changes())]})
 }
@@ -243,13 +255,13 @@ async fn d07(db: &Db) -> Value {
     let n = note(db, 1).await;
     let mut with_c = pj(n.meta.clone());
     with_c["c"] = json!(3);
-    let c = n.clone().change().meta(js(with_c));
+    let c = n.clone().change().set(Note::meta, js(with_c));
     let a = json!([
         c.will_save_change_to(Note::meta),
         pj(c.attribute_was(Note::meta))
     ]);
     let c = c.restore(Note::meta);
-    let c = c.meta(js(json!({"b": [1, 2], "a": 1})));
+    let c = c.set(Note::meta, js(json!({"b": [1, 2], "a": 1})));
     let b = json!([
         c.will_save_change_to(Note::meta),
         names(&c.changes())
@@ -259,16 +271,19 @@ async fn d07(db: &Db) -> Value {
             .is_empty()
             .then(Vec::<i32>::new)
     ]);
-    let c = c.meta(js(json!({"a": 1, "b": [2, 1]})));
+    let c = c.set(Note::meta, js(json!({"a": 1, "b": [2, 1]})));
     let ch = c
         .attribute_change(Note::meta)
         .map(|(x, y)| json!([pj(x), pj(y)]));
     let cc = json!([c.will_save_change_to(Note::meta), ch]);
-    let m = note(db, 3).await.change().meta(None::<Json<Value>>);
+    let m = note(db, 3)
+        .await
+        .change()
+        .set(Note::meta, None::<Json<Value>>);
     let mch = m
         .attribute_change(Note::meta)
         .map(|(x, y)| json!([pj(x), pj(y)]));
-    let e = note(db, 2).await.change().meta(js(json!({})));
+    let e = note(db, 2).await.change().set(Note::meta, js(json!({})));
     let ech = e
         .attribute_change(Note::meta)
         .map(|(x, y)| json!([pj(x), pj(y)]));
@@ -278,7 +293,10 @@ async fn d07(db: &Db) -> Value {
 
 async fn d08(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.clone().change().list(js(json!(["x", "y", "z"])));
+    let c = n
+        .clone()
+        .change()
+        .set(Note::list, js(json!(["x", "y", "z"])));
     let ch = c
         .attribute_change(Note::list)
         .map(|(x, y)| json!([pj(x), pj(y)]));
@@ -287,10 +305,10 @@ async fn d08(db: &Db) -> Value {
         pj(c.attribute_was(Note::list)),
         ch
     ]);
-    let c = c.list(js(json!(["x", "y"])));
+    let c = c.set(Note::list, js(json!(["x", "y"])));
     let b = json!([c.will_save_change_to(Note::list), names(&c.changes())]);
     let same = c.will_save_change_to(Note::list);
-    let c = c.list(js(json!(["y", "x"])));
+    let c = c.set(Note::list, js(json!(["y", "x"])));
     let r = c
         .attribute_change(Note::list)
         .map(|(x, y)| json!([pj(x), pj(y)]));
@@ -301,8 +319,8 @@ async fn d09(db: &Db) -> Value {
     let n = note(db, 1).await;
     let saved = n
         .change()
-        .title("delta")
-        .score(4)
+        .set(Note::title, "delta")
+        .set(Note::score, 4)
         .update_saved(db)
         .await
         .unwrap();
@@ -322,7 +340,12 @@ async fn d09(db: &Db) -> Value {
 
 async fn d10(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let saved = n.change().score(11).update_saved(db).await.unwrap();
+    let saved = n
+        .change()
+        .set(Note::score, 11)
+        .update_saved(db)
+        .await
+        .unwrap();
     let (a, b) = saved.saved_change_to(Note::score).unwrap_or((None, None));
     let title_changed = saved.saved_change_to_attribute(Note::title);
     json!({"to": [b == Some(11), b == Some(3)], "from": [a == Some(3), a == Some(4)],
@@ -332,24 +355,24 @@ async fn d10(db: &Db) -> Value {
 
 async fn d11(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.clone().change().score(3);
+    let c = n.clone().change().set(Note::score, 3);
     let a = c.will_save_change_to(Note::score);
-    let c = c.score(4);
+    let c = c.set(Note::score, 4);
     let b = json!([
         c.will_save_change_to(Note::score),
         c.attribute_change(Note::score).map(|(x, y)| json!([x, y]))
     ]);
     let c = c.restore(Note::score);
-    let c = c.ratio(0.5);
+    let c = c.set(Note::ratio, 0.5);
     let cc = c.will_save_change_to(Note::ratio);
-    let c = c.ratio(0.5000000001);
+    let c = c.set(Note::ratio, 0.5000000001);
     let d = c.will_save_change_to(Note::ratio);
     let c = c.restore(Note::ratio);
-    let c = c.price(Decimal::from_str_exact("1.5").unwrap());
+    let c = c.set(Note::price, Decimal::from_str_exact("1.5").unwrap());
     let e = c.will_save_change_to(Note::price);
-    let c = c.price(Decimal::from_str_exact("1.50").unwrap());
+    let c = c.set(Note::price, Decimal::from_str_exact("1.50").unwrap());
     let f = c.will_save_change_to(Note::price);
-    let c = c.price(Decimal::from_str_exact("1.501").unwrap());
+    let c = c.set(Note::price, Decimal::from_str_exact("1.501").unwrap());
     let g = json!([
         c.will_save_change_to(Note::price),
         c.attribute_change(Note::price)
@@ -360,35 +383,35 @@ async fn d11(db: &Db) -> Value {
 
 async fn d12(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.clone().change().title("");
+    let c = n.clone().change().set(Note::title, "");
     let a = json!([
         c.will_save_change_to(Note::title),
         c.attribute_change(Note::title).map(|(x, y)| json!([x, y]))
     ]);
-    let c = c.title(None::<String>);
+    let c = c.set(Note::title, None::<String>);
     let b = json!([
         c.will_save_change_to(Note::title),
         c.attribute_change(Note::title).map(|(x, y)| json!([x, y]))
     ]);
     let m = note(db, 3).await;
-    let mc = m.clone().change().title("");
+    let mc = m.clone().change().set(Note::title, "");
     let cc = json!([
         mc.will_save_change_to(Note::title),
         mc.attribute_change(Note::title).map(|(x, y)| json!([x, y]))
     ]);
-    let md = mc.title(None::<String>);
+    let md = mc.set(Note::title, None::<String>);
     json!({"to_empty": a, "to_nil": b, "nil_to_empty": cc, "nil_back": md.will_save_change_to(Note::title)})
 }
 
 async fn d13(db: &Db) -> Value {
     let n = note(db, 1).await;
     let mut out = Map::new();
-    let c = n.clone().change().done(false);
+    let c = n.clone().change().set(Note::done, false);
     out.insert(
         "false_again".into(),
         json!(c.will_save_change_to(Note::done)),
     );
-    let c = c.done(true);
+    let c = c.set(Note::done, true);
     out.insert(
         "to_true".into(),
         json!([
@@ -396,7 +419,7 @@ async fn d13(db: &Db) -> Value {
             c.attribute_change(Note::done).map(|(x, y)| json!([x, y]))
         ]),
     );
-    let c = c.done(None::<bool>);
+    let c = c.set(Note::done, None::<bool>);
     out.insert(
         "to_nil".into(),
         json!([
@@ -404,9 +427,9 @@ async fn d13(db: &Db) -> Value {
             c.attribute_change(Note::done).map(|(x, y)| json!([x, y]))
         ]),
     );
-    let m = note(db, 3).await.change().done(None::<bool>);
+    let m = note(db, 3).await.change().set(Note::done, None::<bool>);
     out.insert("nil_again".into(), json!(m.will_save_change_to(Note::done)));
-    let m = m.done(false);
+    let m = m.set(Note::done, false);
     out.insert(
         "nil_to_false".into(),
         json!([
@@ -423,29 +446,29 @@ async fn d14(db: &Db) -> Value {
     let iso = |c: Option<(Option<Date>, Option<Date>)>| {
         c.map(|(x, y)| json!([x.map(|v| v.to_string()), y.map(|v| v.to_string())]))
     };
-    let c = n.clone().change().due(d(2026, 1, 15));
+    let c = n.clone().change().set(Note::due, d(2026, 1, 15));
     let a = c.will_save_change_to(Note::due);
-    let c = c.due(d(2026, 1, 16));
+    let c = c.set(Note::due, d(2026, 1, 16));
     let b = json!([
         c.will_save_change_to(Note::due),
         iso(c.attribute_change(Note::due))
     ]);
-    let c = c.due(None::<Date>);
+    let c = c.set(Note::due, None::<Date>);
     let cc = json!([
         c.will_save_change_to(Note::due),
         iso(c.attribute_change(Note::due))
     ]);
-    let m = note(db, 2).await.change().due(d(2026, 3, 1));
+    let m = note(db, 2).await.change().set(Note::due, d(2026, 3, 1));
     json!({"same": a, "other": b, "nil": cc, "nil_to_date": [m.will_save_change_to(Note::due), iso(m.attribute_change(Note::due))]})
 }
 
 async fn d15(db: &Db) -> Value {
     let shape = Note::new()
-        .title("new")
-        .body("b")
-        .score(1)
-        .ratio(0.0)
-        .price(Decimal::ONE);
+        .set(Note::title, "new")
+        .set(Note::body, "b")
+        .set(Note::score, 1)
+        .set(Note::ratio, 0.0)
+        .set(Note::price, Decimal::ONE);
     let ch = shape.changes();
     let before = json!([
         true,
@@ -466,7 +489,12 @@ async fn d15(db: &Db) -> Value {
 
 async fn d16(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let saved = n.change().score(12).update_saved(db).await.unwrap();
+    let saved = n
+        .change()
+        .set(Note::score, 12)
+        .update_saved(db)
+        .await
+        .unwrap();
     let first = names(saved.saved_changes());
     let again = saved.into_record().change().update_saved(db).await.unwrap();
     let second = json!([
@@ -478,15 +506,19 @@ async fn d16(db: &Db) -> Value {
     let c = n
         .clone()
         .change()
-        .score(12)
-        .title("alpha")
-        .body("first body");
+        .set(Note::score, 12)
+        .set(Note::title, "alpha")
+        .set(Note::body, "first body");
     json!({"first": first, "second": [second[0], second[1], second[2]], "no_op": [c.has_changes_to_save(), dump(&c.changes())]})
 }
 
 async fn d17(db: &Db) -> Value {
     let n = note(db, 1).await;
-    let c = n.change().title("memory").score(99).clear_changes();
+    let c = n
+        .change()
+        .set(Note::title, "memory")
+        .set(Note::score, 99)
+        .clear_changes();
     let state = json!([
         json!(c.attribute(Note::title)),
         json!(c.attribute(Note::score)),

@@ -242,7 +242,7 @@ async fn settle<E: Primary>(e: &E, id: Id<Payment>) -> Result<Decimal> {
     let total = total.unwrap_or(Decimal::ZERO);
     Payment::filter(Payment::id.eq(id))
         .change()
-        .captured(total)
+        .set(Payment::captured, total)
         .update_all(e)
         .await?;
     Ok(total)
@@ -262,10 +262,10 @@ async fn capture(db: &Db, reference: &str, key: &str, amount: Decimal) -> (Captu
         return (c, false);
     }
     let made = Capture::new()
-        .payment_id(p.id)
-        .idem_key(key)
-        .amount(amount)
-        .created_at(now())
+        .set(Capture::payment_id, p.id)
+        .set(Capture::idem_key, key)
+        .set(Capture::amount, amount)
+        .set(Capture::created_at, now())
         .create(db)
         .await;
     match made {
@@ -304,10 +304,10 @@ async fn p07(db: &Db) -> Value {
     let attempt: Result<Decimal> = db
         .transaction(async |tx| {
             Capture::new()
-                .payment_id(p.id)
-                .idem_key("k-over")
-                .amount(d("100.00"))
-                .created_at(now())
+                .set(Capture::payment_id, p.id)
+                .set(Capture::idem_key, "k-over")
+                .set(Capture::amount, d("100.00"))
+                .set(Capture::created_at, now())
                 .create(tx)
                 .await?;
             settle(tx, p.id).await
@@ -342,20 +342,20 @@ async fn p08(db: &Db) -> Value {
 async fn p09(db: &Db) -> Value {
     Payment::filter(Payment::captured.gt(Decimal::ZERO) & Payment::captured.lt(Payment::amount))
         .change()
-        .status("partial")
+        .set(Payment::status, "partial")
         .update_all(db)
         .await
         .unwrap();
     Payment::filter(Payment::captured.eq(Payment::amount))
         .change()
-        .status("captured")
+        .set(Payment::status, "captured")
         .update_all(db)
         .await
         .unwrap();
     let voided =
         Payment::filter(Payment::reference.eq("p-009") & Payment::captured.eq(Decimal::ZERO))
             .change()
-            .status("void")
+            .set(Payment::status, "void")
             .update_all(db)
             .await
             .unwrap();
@@ -401,19 +401,19 @@ async fn p10(db: &Db) -> Value {
 /// P11 a payment in a currency with no rate converts to NULL, never to zero (a LEFT JOIN).
 async fn p11(db: &Db) -> Value {
     Currency::new()
-        .code("CHF")
-        .exponent(2)
+        .set(Currency::code, "CHF")
+        .set(Currency::exponent, 2)
         .create(db)
         .await
         .unwrap();
     Payment::new()
-        .reference("p-013")
-        .merchant("acme")
-        .currency("CHF")
-        .amount(d("10.0000"))
-        .captured(Decimal::ZERO)
-        .status("authorized")
-        .placed_on(day("2026-02-27"))
+        .set(Payment::reference, "p-013")
+        .set(Payment::merchant, "acme")
+        .set(Payment::currency, "CHF")
+        .set(Payment::amount, d("10.0000"))
+        .set(Payment::captured, Decimal::ZERO)
+        .set(Payment::status, "authorized")
+        .set(Payment::placed_on, day("2026-02-27"))
         .create(db)
         .await
         .unwrap();
@@ -443,42 +443,42 @@ async fn p11(db: &Db) -> Value {
 async fn p12(db: &Db) -> Value {
     let p = payment(db, "p-002").await;
     let fk = Capture::new()
-        .payment_id(Id::new(9999))
-        .idem_key("fk")
-        .amount(d("1"))
-        .created_at(now())
+        .set(Capture::payment_id, Id::new(9999))
+        .set(Capture::idem_key, "fk")
+        .set(Capture::amount, d("1"))
+        .set(Capture::created_at, now())
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let zero = Capture::new()
-        .payment_id(p.id)
-        .idem_key("zero")
-        .amount(d("0"))
-        .created_at(now())
+        .set(Capture::payment_id, p.id)
+        .set(Capture::idem_key, "zero")
+        .set(Capture::amount, d("0"))
+        .set(Capture::created_at, now())
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let rate = FxRate::new()
-        .currency("EUR")
-        .as_of(day("2026-02-27"))
-        .usd_per_unit(d("1.5"))
+        .set(FxRate::currency, "EUR")
+        .set(FxRate::as_of, day("2026-02-27"))
+        .set(FxRate::usd_per_unit, d("1.5"))
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let negative = FxRate::new()
-        .currency("EUR")
-        .as_of(day("2026-03-02"))
-        .usd_per_unit(d("-1"))
+        .set(FxRate::currency, "EUR")
+        .set(FxRate::as_of, day("2026-03-02"))
+        .set(FxRate::usd_per_unit, d("-1"))
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let over = Payment::filter(Payment::id.eq(p.id))
         .change()
-        .captured(d("1000"))
+        .set(Payment::captured, d("1000"))
         .update_all(db)
         .await
         .err()

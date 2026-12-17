@@ -79,7 +79,7 @@ async fn r02(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let a = joined.change().qty(9).update(db).await.unwrap();
+    let a = joined.change().set(Book::qty, 9).update(db).await.unwrap();
     let writable = Book::query()
         .readonly()
         .writable()
@@ -88,7 +88,12 @@ async fn r02(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let b = writable.change().title("renamed").update(db).await.unwrap();
+    let b = writable
+        .change()
+        .set(Book::title, "renamed")
+        .update(db)
+        .await
+        .unwrap();
     json!({"joined_qty": a.qty, "writable_title": b.title})
 }
 
@@ -113,17 +118,17 @@ async fn r04(db: &Db) -> Value {
     let ro = db.preventing_writes();
     let book = Book::find(Id::new(1), db).await.unwrap();
     let show = |e: &Error| json!({"label": e.label(), "message": rails_form(&e.to_string())});
-    let updated = book.clone().change().qty(1).update(&ro).await;
+    let updated = book.clone().change().set(Book::qty, 1).update(&ro).await;
     let deleted = book.destroy(&ro).await;
     let created = Book::new()
-        .author_id(Id::new(1))
-        .title("x")
+        .set(Book::author_id, Id::new(1))
+        .set(Book::title, "x")
         .create(&ro)
         .await;
     let update_all = Book::query()
         .all_rows()
         .change()
-        .qty(2)
+        .set(Book::qty, 2)
         .update_all(&ro)
         .await;
     let delete_all = Book::query().all_rows().delete_all(&ro).await;

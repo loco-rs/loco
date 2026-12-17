@@ -90,13 +90,20 @@ async fn f06(db: &Db) -> Value {
 /// F07 `find_or_initialize_by` with a block: a new record takes the block's values; an existing one is as stored.
 async fn f07(db: &Db) -> Value {
     let found = Item::query()
-        .find_or_initialize_by(Item::name.eq("ant"), Item::new().grp(9).qty(9), db)
+        .find_or_initialize_by(
+            Item::name.eq("ant"),
+            Item::new().set(Item::grp, 9).set(Item::qty, 9),
+            db,
+        )
         .await
         .unwrap();
     let built = Item::query()
         .find_or_initialize_by(
             Item::name.eq("gnu"),
-            Item::new().name("gnu").grp(7).qty(77),
+            Item::new()
+                .set(Item::name, "gnu")
+                .set(Item::grp, 7)
+                .set(Item::qty, 77),
             db,
         )
         .await
@@ -115,7 +122,10 @@ async fn f08(db: &Db) -> Value {
     let (made, created) = Item::query()
         .find_or_create_by(
             Item::name.eq("hen"),
-            Item::new().name("hen").grp(4).qty(70),
+            Item::new()
+                .set(Item::name, "hen")
+                .set(Item::grp, 4)
+                .set(Item::qty, 70),
             db,
         )
         .await
@@ -123,7 +133,10 @@ async fn f08(db: &Db) -> Value {
     let (again, created_again) = Item::query()
         .find_or_create_by(
             Item::name.eq("hen"),
-            Item::new().name("hen").grp(5).qty(71),
+            Item::new()
+                .set(Item::name, "hen")
+                .set(Item::grp, 5)
+                .set(Item::qty, 71),
             db,
         )
         .await
@@ -136,7 +149,10 @@ async fn f09(db: &Db) -> Value {
     let (made, created) = Item::query()
         .create_or_find_by(
             Item::name.eq("ibis"),
-            Item::new().name("ibis").grp(4).qty(80),
+            Item::new()
+                .set(Item::name, "ibis")
+                .set(Item::grp, 4)
+                .set(Item::qty, 80),
             db,
         )
         .await
@@ -144,7 +160,10 @@ async fn f09(db: &Db) -> Value {
     let (existing, created2) = Item::query()
         .create_or_find_by(
             Item::name.eq("ibis"),
-            Item::new().name("ibis").grp(6).qty(81),
+            Item::new()
+                .set(Item::name, "ibis")
+                .set(Item::grp, 6)
+                .set(Item::qty, 81),
             db,
         )
         .await

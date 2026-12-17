@@ -66,15 +66,15 @@ async fn z01(db: &Db) -> Value {
 async fn z02(db: &Db) -> Value {
     let mut out = serde_json::Map::new();
     let kid = Category::new()
-        .name("Bx")
-        .parent_id(Some(Id::new(8)))
+        .set(Category::name, "Bx")
+        .set(Category::parent_id, Some(Id::new(8)))
         .create(db)
         .await
         .unwrap();
     out.insert("after_create".into(), json!(counts(db).await));
     let a1a1 = Category::find(7, db).await.unwrap();
     a1a1.change()
-        .parent_id(Some(Id::new(5)))
+        .set(Category::parent_id, Some(Id::new(5)))
         .update(db)
         .await
         .unwrap();

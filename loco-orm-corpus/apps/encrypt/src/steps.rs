@@ -73,13 +73,13 @@ async fn add(
 ) -> Result<Person, Error> {
     let (folded, original) = Email::pair(email);
     Person::new()
-        .name(name)
-        .ssn(Encrypted::new(ssn))
-        .email(Some(folded))
-        .original_email(Some(original))
-        .nick(nick.map(Encrypted::new))
-        .bio(Encrypted::new(bio))
-        .note(note.map(Encrypted::new))
+        .set(Person::name, name)
+        .set(Person::ssn, Encrypted::new(ssn))
+        .set(Person::email, Some(folded))
+        .set(Person::original_email, Some(original))
+        .set(Person::nick, nick.map(Encrypted::new))
+        .set(Person::bio, Encrypted::new(bio))
+        .set(Person::note, note.map(Encrypted::new))
         .create(db)
         .await
 }
@@ -228,7 +228,7 @@ async fn en05(db: &Db) -> Value {
     let itself = alice
         .clone()
         .change()
-        .ssn(Encrypted::new("900-00-0001"))
+        .set(Person::ssn, Encrypted::new("900-00-0001"))
         .update(db)
         .await
         .map(|_| alice.clone());
@@ -239,10 +239,10 @@ async fn en05(db: &Db) -> Value {
 /// EN06: uniqueness against a previous-scheme row and a clear-text row.
 async fn en06(db: &Db) -> Value {
     OldPerson::new()
-        .name("oldie")
-        .ssn(Encrypted::<OldSsn>::new("700-00-0001"))
-        .bio(Encrypted::<Bio>::new("old bio"))
-        .note(Some(Encrypted::<OldNote>::new("old note")))
+        .set(OldPerson::name, "oldie")
+        .set(OldPerson::ssn, Encrypted::<OldSsn>::new("700-00-0001"))
+        .set(OldPerson::bio, Encrypted::<Bio>::new("old bio"))
+        .set(OldPerson::note, Some(Encrypted::<OldNote>::new("old note")))
         .create(db)
         .await
         .unwrap();
@@ -281,8 +281,8 @@ async fn en08(db: &Db) -> Value {
     let same = p
         .clone()
         .change()
-        .ssn(Encrypted::new("900-00-0003"))
-        .note(Some(Encrypted::new("n3")))
+        .set(Person::ssn, Encrypted::new("900-00-0003"))
+        .set(Person::note, Some(Encrypted::new("n3")))
         .update_saved(db)
         .await
         .unwrap();
@@ -290,7 +290,7 @@ async fn en08(db: &Db) -> Value {
     let changed = p
         .clone()
         .change()
-        .note(Some(Encrypted::new("n3 changed")))
+        .set(Person::note, Some(Encrypted::new("n3 changed")))
         .update_saved(db)
         .await
         .unwrap();
@@ -327,7 +327,7 @@ async fn en10(db: &Db) -> Value {
         let write = p
             .clone()
             .change()
-            .note(Some(Encrypted::new("x")))
+            .set(Person::note, Some(Encrypted::new("x")))
             .update(db)
             .await;
         (Encrypted::<Ssn>::encrypted(&p.ssn.0), write.is_err())

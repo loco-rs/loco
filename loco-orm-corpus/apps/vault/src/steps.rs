@@ -91,13 +91,13 @@ async fn add(
 ) -> Result<Member, Error> {
     let (folded, original) = Email::pair(email);
     Member::new()
-        .handle(handle)
-        .email(Some(folded))
-        .original_email(Some(original))
-        .ssn(Some(Encrypted::new(ssn)))
-        .notes(notes.map(Encrypted::new))
-        .plan(plan)
-        .created_at(now())
+        .set(Member::handle, handle)
+        .set(Member::email, Some(folded))
+        .set(Member::original_email, Some(original))
+        .set(Member::ssn, Some(Encrypted::new(ssn)))
+        .set(Member::notes, notes.map(Encrypted::new))
+        .set(Member::plan, plan)
+        .set(Member::created_at, now())
         .create(db)
         .await
 }
@@ -259,23 +259,28 @@ async fn v06(db: &Db) -> Value {
     let before = stored(db, "zoe").await.notes;
     let zoe = zoe
         .change()
-        .notes(Some(Encrypted::new("second note")))
+        .set(Member::notes, Some(Encrypted::new("second note")))
         .update(db)
         .await
         .unwrap();
     let after = stored(db, "zoe").await.notes;
-    let cleared = zoe.change().notes(None).update(db).await.unwrap();
+    let cleared = zoe
+        .change()
+        .set(Member::notes, None)
+        .update(db)
+        .await
+        .unwrap();
     let yan = by_handle(db, "yan")
         .await
         .change()
-        .notes(Some(Encrypted::new("added")))
+        .set(Member::notes, Some(Encrypted::new("added")))
         .update(db)
         .await
         .unwrap();
     let xia = by_handle(db, "xia")
         .await
         .change()
-        .notes(Some(Encrypted::new("")))
+        .set(Member::notes, Some(Encrypted::new("")))
         .update(db)
         .await
         .unwrap();
@@ -320,11 +325,11 @@ async fn v09(db: &Db) -> Value {
         ("rot-2", "700-00-0002", None),
     ] {
         OldKeyMember::new()
-            .handle(h)
-            .ssn(Some(Encrypted::<OldSsn>::new(ssn)))
-            .notes(notes.map(Encrypted::<OldNotes>::new))
-            .plan("free")
-            .created_at(now())
+            .set(OldKeyMember::handle, h)
+            .set(OldKeyMember::ssn, Some(Encrypted::<OldSsn>::new(ssn)))
+            .set(OldKeyMember::notes, notes.map(Encrypted::<OldNotes>::new))
+            .set(OldKeyMember::plan, "free")
+            .set(OldKeyMember::created_at, now())
             .create(db)
             .await
             .unwrap();
@@ -349,11 +354,11 @@ async fn v10(db: &Db) -> Value {
     let raw = without_encryption(async { by_handle(db, "zoe").await }).await;
     let plain = without_encryption(async {
         Member::new()
-            .handle("plain-1")
-            .ssn(Some(Encrypted::new("800-00-0001")))
-            .notes(Some(Encrypted::new("clear text")))
-            .plan("free")
-            .created_at(now())
+            .set(Member::handle, "plain-1")
+            .set(Member::ssn, Some(Encrypted::new("800-00-0001")))
+            .set(Member::notes, Some(Encrypted::new("clear text")))
+            .set(Member::plan, "free")
+            .set(Member::created_at, now())
             .create(db)
             .await
             .unwrap()

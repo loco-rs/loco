@@ -123,8 +123,17 @@ fn code_of(s: &Shipment) -> Value {
 async fn l04(db: &Db) -> Value {
     let mine = Shipment::find(1, db).await.unwrap();
     let theirs = Shipment::find(1, db).await.unwrap();
-    let a = mine.change().status("picked_up").update(db).await.unwrap();
-    let lost = theirs.change().status("cancelled").update(db).await;
+    let a = mine
+        .change()
+        .set(Shipment::status, "picked_up")
+        .update(db)
+        .await
+        .unwrap();
+    let lost = theirs
+        .change()
+        .set(Shipment::status, "cancelled")
+        .update(db)
+        .await;
     let lost_label = match &lost {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
@@ -133,7 +142,7 @@ async fn l04(db: &Db) -> Value {
     let fresh = Shipment::find(1, db).await.unwrap();
     let b = fresh
         .change()
-        .status("in_transit")
+        .set(Shipment::status, "in_transit")
         .update(db)
         .await
         .unwrap();
@@ -185,7 +194,7 @@ async fn l06(db: &Db) -> Value {
         .transaction(async |tx| {
             let n = Shipment::filter(Shipment::id.in_list(ids.clone()))
                 .change()
-                .status("picked_up")
+                .set(Shipment::status, "picked_up")
                 .update_all(tx)
                 .await?;
             let rows: Vec<Shipment> = Shipment::filter(Shipment::id.in_list(ids.clone()))
@@ -252,17 +261,17 @@ async fn l08(db: &Db) -> Value {
         .unwrap();
     let ship = Shipment::find(5, db).await.unwrap();
     Event::new()
-        .subject(ship.id)
-        .kind("scan")
-        .note(Some("hub FRA".to_owned()))
-        .occurred_at(now())
+        .set_morph(Event::subject, ship.id)
+        .set(Event::kind, "scan")
+        .set(Event::note, Some("hub FRA".to_owned()))
+        .set(Event::occurred_at, now())
         .create(db)
         .await
         .unwrap();
     Event::new()
-        .subject(Subject::Location(loc(2)))
-        .kind("closure")
-        .occurred_at(now())
+        .set_morph(Event::subject, Subject::Location(loc(2)))
+        .set(Event::kind, "closure")
+        .set(Event::occurred_at, now())
         .create(db)
         .await
         .unwrap();
@@ -285,11 +294,11 @@ async fn l09(db: &Db) -> Value {
         .await
         .unwrap();
     let dup = Shipment::new()
-        .tracking("LG-0003")
-        .origin_id(loc(1))
-        .destination_id(loc(2))
-        .status("created")
-        .weight_kg(Decimal::new(100, 2))
+        .set(Shipment::tracking, "LG-0003")
+        .set(Shipment::origin_id, loc(1))
+        .set(Shipment::destination_id, loc(2))
+        .set(Shipment::status, "created")
+        .set(Shipment::weight_kg, Decimal::new(100, 2))
         .create(db)
         .await;
     json!({"error": dup.err().map(|e| e.label())})
@@ -300,11 +309,11 @@ async fn l10(db: &Db) -> Value {
     let rows: Vec<_> = (0..4)
         .map(|n| {
             Shipment::new()
-                .tracking(format!("LG-1{n:03}"))
-                .origin_id(loc(1 + n))
-                .destination_id(loc(8))
-                .status("created")
-                .weight_kg(Decimal::new(250 + n * 10, 2))
+                .set(Shipment::tracking, format!("LG-1{n:03}"))
+                .set(Shipment::origin_id, loc(1 + n))
+                .set(Shipment::destination_id, loc(8))
+                .set(Shipment::status, "created")
+                .set(Shipment::weight_kg, Decimal::new(250 + n * 10, 2))
         })
         .collect();
     let stored = db

@@ -171,10 +171,10 @@ async fn j07(db: &Db) -> Value {
     let mut out = Vec::new();
     for d in docs {
         let created = Post::new()
-            .title("doc")
-            .published(false)
-            .meta(Json(d.clone()))
-            .created_at(db.now())
+            .set(Post::title, "doc")
+            .set(Post::published, false)
+            .set(Post::meta, Json(d.clone()))
+            .set(Post::created_at, db.now())
             .create(db)
             .await
             .unwrap();
@@ -185,7 +185,7 @@ async fn j07(db: &Db) -> Value {
     let mut p = Post::find(Id::new(2), db).await.unwrap();
     p = p
         .change()
-        .meta(Json(json!({"replaced": true})))
+        .set(Post::meta, Json(json!({"replaced": true})))
         .update(db)
         .await
         .unwrap();
@@ -249,8 +249,8 @@ async fn j11(db: &Db) -> Value {
     }
     let doc = json!({"a": 1, "b": [true, null, {"c": "d"}], "z": {"y": {"x": 0.5}}});
     PostDoc::new()
-        .post_id(Id::new(1))
-        .doc(Json(doc.clone()))
+        .set(PostDoc::post_id, Id::new(1))
+        .set(PostDoc::doc, Json(doc.clone()))
         .create(db)
         .await
         .unwrap();

@@ -79,10 +79,26 @@ async fn t05(_db: &Db) -> Value {
 
 /// T06 creating entries through each delegate: the stored type and key.
 async fn t06(db: &Db) -> Value {
-    let m = Message::new().subject("new msg").create(db).await.unwrap();
-    let c = Comment::new().body("new comment").create(db).await.unwrap();
-    let em = Entry::new().entryable(m.id).create(db).await.unwrap();
-    let ec = Entry::new().entryable(c.id).create(db).await.unwrap();
+    let m = Message::new()
+        .set(Message::subject, "new msg")
+        .create(db)
+        .await
+        .unwrap();
+    let c = Comment::new()
+        .set(Comment::body, "new comment")
+        .create(db)
+        .await
+        .unwrap();
+    let em = Entry::new()
+        .set_morph(Entry::entryable, m.id)
+        .create(db)
+        .await
+        .unwrap();
+    let ec = Entry::new()
+        .set_morph(Entry::entryable, c.id)
+        .create(db)
+        .await
+        .unwrap();
     json!({"entry_message": [em.entryable_class().name(), em.message_id().map(|i| *i.get())],
            "entry_comment": [ec.entryable_class().name(), ec.comment_id().map(|i| *i.get())],
            "counts": [Entry::query().count(db).await.unwrap(), Message::query().count(db).await.unwrap(), Comment::query().count(db).await.unwrap()]})

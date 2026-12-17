@@ -99,17 +99,17 @@ async fn v05(db: &Db) -> Value {
         AuthorStat::find(Id::new(3), db).await.unwrap().books,
     );
     let book = Book::new()
-        .author_id(Id::new(3))
-        .title("Eta")
-        .price_cents(900)
-        .published(true)
+        .set(Book::author_id, Id::new(3))
+        .set(Book::title, "Eta")
+        .set(Book::price_cents, 900)
+        .set(Book::published, true)
         .create(db)
         .await
         .unwrap();
     Sale::new()
-        .book_id(book.id)
-        .qty(5)
-        .sold_on(Date::from_ymd_opt(2026, 3, 1).unwrap())
+        .set(Sale::book_id, book.id)
+        .set(Sale::qty, 5)
+        .set(Sale::sold_on, Date::from_ymd_opt(2026, 3, 1).unwrap())
         .create(db)
         .await
         .unwrap();
@@ -118,7 +118,11 @@ async fn v05(db: &Db) -> Value {
         AuthorStat::find(Id::new(3), db).await.unwrap().books,
         BookSale::find(book.id, db).await.unwrap().copies,
     );
-    book.change().published(false).update(db).await.unwrap();
+    book.change()
+        .set(Book::published, false)
+        .update(db)
+        .await
+        .unwrap();
     let after = PublishedBook::query().count(db).await.unwrap();
     json!({"before": [before.0, before.1], "during": [during.0, during.1, during.2], "after": after})
 }
@@ -240,9 +244,9 @@ async fn v11(db: &Db) -> Value {
     }
     let before = total(db).await;
     Sale::new()
-        .book_id(Id::new(4))
-        .qty(1)
-        .sold_on(Date::from_ymd_opt(2026, 3, 2).unwrap())
+        .set(Sale::book_id, Id::new(4))
+        .set(Sale::qty, 1)
+        .set(Sale::sold_on, Date::from_ymd_opt(2026, 3, 2).unwrap())
         .create(db)
         .await
         .unwrap();

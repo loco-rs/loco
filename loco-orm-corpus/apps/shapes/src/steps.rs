@@ -62,9 +62,9 @@ fn bits(f: f64) -> String {
 
 async fn word(db: &Db, name: &str, alt: Option<&str>, body: Option<&str>) -> Id<Word> {
     Word::new()
-        .name(name)
-        .alt(alt.map(str::to_string))
-        .body(body.map(str::to_string))
+        .set(Word::name, name)
+        .set(Word::alt, alt.map(str::to_string))
+        .set(Word::body, body.map(str::to_string))
         .create(db)
         .await
         .unwrap()
@@ -247,13 +247,13 @@ async fn h05(db: &Db) -> Value {
         .rev()
         .collect();
     let too_long = Word::new()
-        .name("x".repeat(256))
+        .set(Word::name, "x".repeat(256))
         .create(db)
         .await
         .map(|_| "created".to_string())
         .unwrap_or_else(err);
     let exact = Word::new()
-        .name("y".repeat(255))
+        .set(Word::name, "y".repeat(255))
         .create(db)
         .await
         .map(|w| w.name.len())
@@ -264,7 +264,7 @@ async fn h05(db: &Db) -> Value {
 
 macro_rules! num {
     ($tag:expr) => {
-        Num::new().tag($tag).tiny(0)
+        Num::new().set(Num::tag, $tag).set(Num::tiny, 0)
     };
 }
 
@@ -273,20 +273,20 @@ async fn h06(db: &Db) -> Value {
     let bigs = [i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX - 1, i64::MAX];
     let mut ids = vec![];
     for b in bigs {
-        ids.push(num!("big").big(b).create(db).await.unwrap().id);
+        ids.push(num!("big").set(Num::big, b).create(db).await.unwrap().id);
     }
     let a = Num::new()
-        .tag("mid")
-        .mid(i32::MIN)
-        .tiny(i16::MIN)
+        .set(Num::tag, "mid")
+        .set(Num::mid, i32::MIN)
+        .set(Num::tiny, i16::MIN)
         .create(db)
         .await
         .unwrap()
         .id;
     let b = Num::new()
-        .tag("mid")
-        .mid(i32::MAX)
-        .tiny(i16::MAX)
+        .set(Num::tag, "mid")
+        .set(Num::mid, i32::MAX)
+        .set(Num::tiny, i16::MAX)
         .create(db)
         .await
         .unwrap()
@@ -313,25 +313,25 @@ async fn h06(db: &Db) -> Value {
         .unwrap();
     let over = Num::filter(Num::id.eq(ids[6]))
         .change()
-        .big(Num::big + 1)
+        .set(Num::big, Num::big + 1)
         .update_all(db)
         .await
         .map_err(err);
     let under = Num::filter(Num::id.eq(ids[0]))
         .change()
-        .big(Num::big - 1)
+        .set(Num::big, Num::big - 1)
         .update_all(db)
         .await
         .map_err(err);
     let tiny_over = Num::filter(Num::id.eq(b))
         .change()
-        .tiny(Num::tiny + 1)
+        .set(Num::tiny, Num::tiny + 1)
         .update_all(db)
         .await
         .map_err(err);
     let mid_over = Num::filter(Num::id.eq(b))
         .change()
-        .mid(Num::mid + 1)
+        .set(Num::mid, Num::mid + 1)
         .update_all(db)
         .await
         .map_err(err);
@@ -432,7 +432,7 @@ async fn h07(db: &Db) -> Value {
     ];
     let mut ids = vec![];
     for a in amts {
-        ids.push(num!("amt").amt(d(a)).create(db).await.unwrap().id);
+        ids.push(num!("amt").set(Num::amt, d(a)).create(db).await.unwrap().id);
     }
     let wides = [
         "123456789012345678.1234567891",
@@ -441,7 +441,14 @@ async fn h07(db: &Db) -> Value {
         "999999999999999999.9999999999",
     ];
     for w in wides {
-        ids.push(num!("wide").wide(d(w)).create(db).await.unwrap().id);
+        ids.push(
+            num!("wide")
+                .set(Num::wide, d(w))
+                .create(db)
+                .await
+                .unwrap()
+                .id,
+        );
     }
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let back: Vec<_> = base()
@@ -506,11 +513,11 @@ async fn h08(db: &Db) -> Value {
     ];
     let mut ids = vec![];
     for x in ds {
-        ids.push(num!("d").d(x).create(db).await.unwrap().id);
+        ids.push(num!("d").set(Num::d, x).create(db).await.unwrap().id);
     }
     let fs = [0.1_f32, 16777217.0, 3.4e38, 1e-45, -2.5];
     for x in fs {
-        ids.push(num!("r").r(x).create(db).await.unwrap().id);
+        ids.push(num!("r").set(Num::r, x).create(db).await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let dd: Vec<String> = base()
@@ -559,8 +566,8 @@ async fn h09(db: &Db) -> Value {
     for s in stamps {
         ids.push(
             Moment::new()
-                .tag("at")
-                .at(ts(s))
+                .set(Moment::tag, "at")
+                .set(Moment::at, ts(s))
                 .create(db)
                 .await
                 .unwrap()
@@ -626,8 +633,8 @@ async fn h10(db: &Db) -> Value {
         let v = chrono::NaiveDateTime::parse_from_str(l, "%Y-%m-%d %H:%M:%S%.f").unwrap();
         ids.push(
             Moment::new()
-                .tag("local")
-                .local(v)
+                .set(Moment::tag, "local")
+                .set(Moment::local, v)
                 .create(db)
                 .await
                 .unwrap()
@@ -637,8 +644,8 @@ async fn h10(db: &Db) -> Value {
     for dd in days {
         ids.push(
             Moment::new()
-                .tag("day")
-                .on_date(day(dd))
+                .set(Moment::tag, "day")
+                .set(Moment::on_date, day(dd))
                 .create(db)
                 .await
                 .unwrap()
@@ -647,7 +654,15 @@ async fn h10(db: &Db) -> Value {
     }
     for t in &tods[..3] {
         let v = chrono::NaiveTime::parse_from_str(t, "%H:%M:%S%.f").unwrap();
-        ids.push(Moment::new().tag("tod").tod(v).create(db).await.unwrap().id);
+        ids.push(
+            Moment::new()
+                .set(Moment::tag, "tod")
+                .set(Moment::tod, v)
+                .create(db)
+                .await
+                .unwrap()
+                .id,
+        );
     }
     let base = || Moment::filter(Moment::id.in_list(ids.clone()));
     let l: Vec<String> = base()
@@ -756,7 +771,7 @@ async fn h12(db: &Db) -> Value {
     for m in [Some(1), None, Some(3), None, Some(-5)] {
         let mut n = num!("nul");
         if let Some(v) = m {
-            n = n.mid(v);
+            n = n.set(Num::mid, v);
         }
         ids.push(n.create(db).await.unwrap().id);
     }
@@ -807,7 +822,7 @@ async fn h12(db: &Db) -> Value {
 async fn h13(db: &Db) -> Value {
     let mut ids = vec![];
     for i in 0..5 {
-        ids.push(num!("page").mid(i).create(db).await.unwrap().id);
+        ids.push(num!("page").set(Num::mid, i).create(db).await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone())).order(Num::mid);
     let pick = |q: Vec<Num>| q.into_iter().map(|n| n.mid).collect::<Vec<_>>();
@@ -831,11 +846,16 @@ async fn h14(db: &Db) -> Value {
     let id = word(db, "mover", Some(""), Some("b")).await;
     let w = Word::find(id, db).await.unwrap();
     let step1 = Word::find(id, db).await.unwrap().alt;
-    let w = w.change().alt(None::<String>).update(db).await.unwrap();
+    let w = w
+        .change()
+        .set(Word::alt, None::<String>)
+        .update(db)
+        .await
+        .unwrap();
     let step2 = Word::find(id, db).await.unwrap().alt;
     let w = w
         .change()
-        .alt(Some("x".to_string()))
+        .set(Word::alt, Some("x".to_string()))
         .update(db)
         .await
         .unwrap();
@@ -843,7 +863,7 @@ async fn h14(db: &Db) -> Value {
     let _ = w;
     let n = Word::filter(Word::id.eq(id))
         .change()
-        .body(None::<String>)
+        .set(Word::body, None::<String>)
         .update_all(db)
         .await
         .unwrap();

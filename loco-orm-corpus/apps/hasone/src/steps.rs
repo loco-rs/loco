@@ -41,7 +41,7 @@ async fn h01(db: &Db) -> Value {
     let a = Account::find(Id::new(1), db).await.unwrap();
     let (new, _old) = a
         .assoc(Account::profile)
-        .create(Profile::new().bio("two"), db)
+        .create(Profile::new().set(Profile::bio, "two"), db)
         .await
         .map(|p| (p.bio, ()))
         .unwrap();
@@ -52,7 +52,7 @@ async fn h01(db: &Db) -> Value {
 async fn h02(db: &Db) -> Value {
     let a = Account::find(Id::new(1), db).await.unwrap();
     a.assoc(Account::badge)
-        .create(Badge::new().label("y"), db)
+        .create(Badge::new().set(Badge::label, "y"), db)
         .await
         .unwrap();
     let rows = Badge::query().order(Badge::id).all(db).await.unwrap();
@@ -66,7 +66,7 @@ async fn h02(db: &Db) -> Value {
 async fn h03(db: &Db) -> Value {
     let a = Account::find(Id::new(1), db).await.unwrap();
     a.assoc(Account::note)
-        .create(Note::new().text("y"), db)
+        .create(Note::new().set(Note::text, "y"), db)
         .await
         .unwrap();
     let rows = Note::query().order(Note::id).all(db).await.unwrap();
@@ -81,7 +81,7 @@ async fn h04(db: &Db) -> Value {
     let a = Account::find(Id::new(3), db).await.unwrap();
     let created = a
         .assoc(Account::guard)
-        .create(Guard::new().text("g2"), db)
+        .create(Guard::new().set(Guard::text, "g2"), db)
         .await
         .map(|g| g.text)
         .map_err(|e| format!("{e}"));
@@ -136,7 +136,11 @@ async fn h07(db: &Db) -> Value {
 
 /// H08 a required belongs_to: "Account must exist".
 async fn h08(db: &Db) -> Value {
-    let e = Badge::new().label("z").create(db).await.unwrap_err();
+    let e = Badge::new()
+        .set(Badge::label, "z")
+        .create(db)
+        .await
+        .unwrap_err();
     let messages = match &e {
         Error::Validation(v) => v.full_messages(),
         other => vec![format!("{other}")],
@@ -146,8 +150,8 @@ async fn h08(db: &Db) -> Value {
 
 /// H09 autosave: a new owner saves its new child; a stored owner does not save an edited child.
 async fn h09(db: &Db) -> Value {
-    let a = Graph::create(Account::new().name("auto"))
-        .has_one(Account::profile, Profile::new().bio("child"))
+    let a = Graph::create(Account::new().set(Account::name, "auto"))
+        .has_one(Account::profile, Profile::new().set(Profile::bio, "child"))
         .save(db)
         .await
         .unwrap();
@@ -168,7 +172,7 @@ async fn h09(db: &Db) -> Value {
     Graph::of(&a)
         .has_one(
             Account::profile,
-            Graph::update(child.change().bio("edited")),
+            Graph::update(child.change().set(Profile::bio, "edited")),
         )
         .save(db)
         .await
@@ -194,7 +198,7 @@ async fn h10(db: &Db) -> Value {
         .map(|p| p.bio);
     Profile::filter(Profile::account_id.eq(Id::new(2)))
         .change()
-        .bio("ext")
+        .set(Profile::bio, "ext")
         .update_all(db)
         .await
         .unwrap();

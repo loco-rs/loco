@@ -438,15 +438,15 @@ async fn enqueue<E: Primary>(
     key: Option<&str>,
 ) -> Job {
     Job::new()
-        .queue_id(qid(db, queue).await)
-        .job_class(class.to_string())
-        .args(args)
-        .priority(0)
-        .status(status.to_string())
-        .run_at(run_at)
-        .attempts(0)
-        .max_attempts(25)
-        .idempotency_key(key.map(str::to_string))
+        .set(Job::queue_id, qid(db, queue).await)
+        .set(Job::job_class, class.to_string())
+        .set(Job::args, args)
+        .set(Job::priority, 0)
+        .set(Job::status, status.to_string())
+        .set(Job::run_at, run_at)
+        .set(Job::attempts, 0)
+        .set(Job::max_attempts, 25)
+        .set(Job::idempotency_key, key.map(str::to_string))
         .create(db)
         .await
         .unwrap()
@@ -525,32 +525,32 @@ async fn j20(db: &Db) -> Value {
     let q = qid(db, "imports").await;
     db.transaction(async |tx| {
         let b = Batch::new()
-            .label("bulk-import-1".to_string())
-            .total_jobs(0)
-            .pending_jobs(0)
-            .failed_jobs(0)
-            .on_finish_class(None::<String>)
-            .finished_at(None::<NaiveDateTime>)
+            .set(Batch::label, "bulk-import-1".to_string())
+            .set(Batch::total_jobs, 0)
+            .set(Batch::pending_jobs, 0)
+            .set(Batch::failed_jobs, 0)
+            .set(Batch::on_finish_class, None::<String>)
+            .set(Batch::finished_at, None::<NaiveDateTime>)
             .create(tx)
             .await?;
         let bid = *b.id.get();
         let rows = (1..=5000i64).map(|i| {
             Job::new()
-                .queue_id(q)
-                .job_class("Imports::RowJob".to_string())
-                .args(json!({"row": i}))
-                .priority((i % 3) as i16)
-                .status("ready".to_string())
-                .run_at(now())
-                .attempts(0)
-                .max_attempts(25)
-                .batch_id(bid)
+                .set(Job::queue_id, q)
+                .set(Job::job_class, "Imports::RowJob".to_string())
+                .set(Job::args, json!({"row": i}))
+                .set(Job::priority, (i % 3) as i16)
+                .set(Job::status, "ready".to_string())
+                .set(Job::run_at, now())
+                .set(Job::attempts, 0)
+                .set(Job::max_attempts, 25)
+                .set(Job::batch_id, bid)
         });
         Job::insert_all(rows).run(tx).await?;
         b.change()
-            .total_jobs(5000)
-            .pending_jobs(5000)
-            .failed_jobs(0)
+            .set(Batch::total_jobs, 5000)
+            .set(Batch::pending_jobs, 5000)
+            .set(Batch::failed_jobs, 0)
             .update(tx)
             .await?;
         Ok::<_, loco_orm::Error>(())
@@ -578,15 +578,15 @@ async fn j21(db: &Db) -> Value {
     let q = qid(db, "imports").await;
     let rows = (51..=250i64).map(|k| {
         Job::new()
-            .queue_id(q)
-            .job_class("Imports::RowJob".to_string())
-            .args(json!({"n": k}))
-            .priority(0)
-            .status("ready".to_string())
-            .run_at(now())
-            .attempts(0)
-            .max_attempts(25)
-            .idempotency_key(Some(format!("dup:{k}")))
+            .set(Job::queue_id, q)
+            .set(Job::job_class, "Imports::RowJob".to_string())
+            .set(Job::args, json!({"n": k}))
+            .set(Job::priority, 0)
+            .set(Job::status, "ready".to_string())
+            .set(Job::run_at, now())
+            .set(Job::attempts, 0)
+            .set(Job::max_attempts, 25)
+            .set(Job::idempotency_key, Some(format!("dup:{k}")))
     });
     let inserted = Job::insert_all(rows)
         .on_conflict_ignore()
@@ -606,7 +606,7 @@ async fn j22(db: &Db) -> Value {
     let n = Job::filter(Job::status.eq("scheduled".to_string()))
         .filter(Job::run_at.le(now()))
         .change()
-        .status("ready".to_string())
+        .set(Job::status, "ready".to_string())
         .touch()
         .update_all(db)
         .await
@@ -622,8 +622,8 @@ async fn j23(db: &Db) -> Value {
     let ids: Vec<Job> = blocked.clone().all(db).await.unwrap();
     let n = blocked
         .change()
-        .status("ready".to_string())
-        .run_at(now())
+        .set(Job::status, "ready".to_string())
+        .set(Job::run_at, now())
         .touch()
         .update_all(db)
         .await
@@ -704,10 +704,10 @@ async fn claim<E: Primary>(
         // SQLite serialises writers so this never fires there): skip it, as Ruby does.
         let j = match j
             .change()
-            .status("claimed".to_string())
-            .locked_by(Some(worker.to_string()))
-            .locked_at(Some(now()))
-            .attempts(attempt)
+            .set(Job::status, "claimed".to_string())
+            .set(Job::locked_by, Some(worker.to_string()))
+            .set(Job::locked_at, Some(now()))
+            .set(Job::attempts, attempt)
             .update(db)
             .await
         {
@@ -716,11 +716,11 @@ async fn claim<E: Primary>(
             Err(e) => panic!("claim: {e}"),
         };
         JobExecution::new()
-            .job_id(j.id)
-            .attempt(attempt)
-            .worker_name(worker.to_string())
-            .started_at(now())
-            .outcome("running".to_string())
+            .set(JobExecution::job_id, j.id)
+            .set(JobExecution::attempt, attempt)
+            .set(JobExecution::worker_name, worker.to_string())
+            .set(JobExecution::started_at, now())
+            .set(JobExecution::outcome, "running".to_string())
             .create(db)
             .await
             .unwrap();
@@ -742,9 +742,9 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
     };
     let class = b.on_finish_class.clone();
     b.change()
-        .pending_jobs(pending)
-        .failed_jobs(failed)
-        .finished_at(finished)
+        .set(Batch::pending_jobs, pending)
+        .set(Batch::failed_jobs, failed)
+        .set(Batch::finished_at, finished)
         .update(db)
         .await
         .unwrap();
@@ -780,11 +780,11 @@ async fn end_execution<E: Primary>(
         .unwrap();
     let d = duration.unwrap_or_else(|| ms(ex.started_at));
     ex.change()
-        .outcome(outcome.to_string())
-        .finished_at(Some(now()))
-        .duration_ms(Some(d))
-        .error_class(err.map(|e| e.0.to_string()))
-        .error_message(err.map(|e| e.1.to_string()))
+        .set(JobExecution::outcome, outcome.to_string())
+        .set(JobExecution::finished_at, Some(now()))
+        .set(JobExecution::duration_ms, Some(d))
+        .set(JobExecution::error_class, err.map(|e| e.0.to_string()))
+        .set(JobExecution::error_message, err.map(|e| e.1.to_string()))
         .update(db)
         .await
         .unwrap();
@@ -797,11 +797,11 @@ async fn complete<E: Primary>(db: &E, key: &str) -> Job {
     let batch = j.batch_id;
     let j = j
         .change()
-        .status("succeeded".to_string())
-        .result(Some(json!({"ok": true})))
-        .finished_at(Some(now()))
-        .locked_by(None::<String>)
-        .locked_at(None::<NaiveDateTime>)
+        .set(Job::status, "succeeded".to_string())
+        .set(Job::result, Some(json!({"ok": true})))
+        .set(Job::finished_at, Some(now()))
+        .set(Job::locked_by, None::<String>)
+        .set(Job::locked_at, None::<NaiveDateTime>)
         .update(db)
         .await
         .unwrap();
@@ -859,18 +859,21 @@ async fn fail<E: Primary>(db: &E, key: &str, class: &str, msg: &str) -> Job {
     let n = i64::from(j.attempts);
     let ch = j
         .change()
-        .locked_by(None::<String>)
-        .locked_at(None::<NaiveDateTime>)
-        .last_error(Some(last));
+        .set(Job::locked_by, None::<String>)
+        .set(Job::locked_at, None::<NaiveDateTime>)
+        .set(Job::last_error, Some(last));
     let j = if exhausted {
-        ch.status("failed".to_string())
-            .finished_at(Some(now()))
+        ch.set(Job::status, "failed".to_string())
+            .set(Job::finished_at, Some(now()))
             .update(db)
             .await
             .unwrap()
     } else {
-        ch.status("scheduled".to_string())
-            .run_at(now() + chrono::Duration::seconds(n.pow(4) + 15))
+        ch.set(Job::status, "scheduled".to_string())
+            .set(
+                Job::run_at,
+                now() + chrono::Duration::seconds(n.pow(4) + 15),
+            )
             .update(db)
             .await
             .unwrap()
@@ -918,7 +921,7 @@ async fn j29(db: &Db) -> Value {
         .filter(Job::status.eq("failed".to_string()))
         .filter(Job::finished_at.lt(now() - chrono::Duration::days(30)))
         .change()
-        .status("discarded".to_string())
+        .set(Job::status, "discarded".to_string())
         .touch()
         .update_all(db)
         .await
@@ -932,10 +935,10 @@ async fn j30(db: &Db) -> Value {
     let max = j.attempts + 1;
     let j = j
         .change()
-        .status("ready".to_string())
-        .run_at(now())
-        .finished_at(None::<NaiveDateTime>)
-        .max_attempts(max)
+        .set(Job::status, "ready".to_string())
+        .set(Job::run_at, now())
+        .set(Job::finished_at, None::<NaiveDateTime>)
+        .set(Job::max_attempts, max)
         .update(db)
         .await
         .unwrap();
@@ -950,8 +953,8 @@ async fn j31(db: &Db) -> Value {
         let j = find_job(db, key).await;
         let r = j
             .change()
-            .status("cancelled".to_string())
-            .finished_at(Some(now()))
+            .set(Job::status, "cancelled".to_string())
+            .set(Job::finished_at, Some(now()))
             .expect_lock_version(expect)
             .update(db)
             .await;
@@ -987,18 +990,18 @@ async fn j32(db: &Db) -> Value {
                     let ch = j
                         .clone()
                         .change()
-                        .locked_by(None::<String>)
-                        .locked_at(None::<NaiveDateTime>);
+                        .set(Job::locked_by, None::<String>)
+                        .set(Job::locked_at, None::<NaiveDateTime>);
                     if j.attempts >= j.max_attempts {
-                        ch.status("failed".to_string())
-                            .finished_at(Some(now()))
+                        ch.set(Job::status, "failed".to_string())
+                            .set(Job::finished_at, Some(now()))
                             .update(tx)
                             .await?;
                         terminal(tx, batch, "failed").await;
                         f += 1;
                     } else {
-                        ch.status("ready".to_string())
-                            .run_at(now())
+                        ch.set(Job::status, "ready".to_string())
+                            .set(Job::run_at, now())
                             .update(tx)
                             .await?;
                         r += 1;
@@ -1058,7 +1061,12 @@ async fn j34(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let q = q.change().paused(true).update(db).await.unwrap();
+    let q = q
+        .change()
+        .set(Queue::paused, true)
+        .update(db)
+        .await
+        .unwrap();
     let got = db
         .transaction(async |tx| Ok::<_, loco_orm::Error>(claim(tx, "w-live-2", &["low"], 1).await))
         .await
@@ -1077,26 +1085,26 @@ async fn j35(db: &Db) -> Value {
                     .await?
                     .unwrap();
                 let ex = RecurringExecution::new()
-                    .recurring_task_id(*t.id.get())
-                    .scheduled_at(now())
-                    .job_id(None::<i64>)
+                    .set(RecurringExecution::recurring_task_id, *t.id.get())
+                    .set(RecurringExecution::scheduled_at, now())
+                    .set(RecurringExecution::job_id, None::<i64>)
                     .create(tx)
                     .await?;
                 let q = Queue::find(Id::new(t.queue_id), tx).await?;
                 let j = Job::new()
-                    .queue_id(t.queue_id)
-                    .job_class(t.job_class.clone())
-                    .args(t.args.clone())
-                    .priority(0)
-                    .status("ready".to_string())
-                    .run_at(now())
-                    .attempts(0)
-                    .max_attempts(25)
-                    .idempotency_key(None::<String>)
+                    .set(Job::queue_id, t.queue_id)
+                    .set(Job::job_class, t.job_class.clone())
+                    .set(Job::args, t.args.clone())
+                    .set(Job::priority, 0)
+                    .set(Job::status, "ready".to_string())
+                    .set(Job::run_at, now())
+                    .set(Job::attempts, 0)
+                    .set(Job::max_attempts, 25)
+                    .set(Job::idempotency_key, None::<String>)
                     .create(tx)
                     .await?;
-                ex.change().job_id(Some(jid(&j))).update(tx).await?;
-                t.clone().change().last_enqueued_at(Some(now())).update(tx).await?;
+                ex.change().set(RecurringExecution::job_id, Some(jid(&j))).update(tx).await?;
+                t.clone().change().set(RecurringTask::last_enqueued_at, Some(now())).update(tx).await?;
                 Ok::<_, loco_orm::Error>(json!({"key": key, "job_class": t.job_class, "queue": q.name, "run_at": ts(j.run_at)}))
             })
             .await
@@ -1129,39 +1137,39 @@ async fn j37(db: &Db) -> Value {
     // step claims three fresh jobs itself and does not depend on the run order.
     let keys = ["j37:dead-1", "j37:live", "j37:dead-2"];
     let batch = Batch::new()
-        .label("j37-batch".to_string())
-        .total_jobs(3)
-        .pending_jobs(3)
-        .failed_jobs(0)
-        .on_finish_class(None::<String>)
-        .finished_at(None::<NaiveDateTime>)
+        .set(Batch::label, "j37-batch".to_string())
+        .set(Batch::total_jobs, 3)
+        .set(Batch::pending_jobs, 3)
+        .set(Batch::failed_jobs, 0)
+        .set(Batch::on_finish_class, None::<String>)
+        .set(Batch::finished_at, None::<NaiveDateTime>)
         .create(db)
         .await
         .unwrap();
     let qid_default = qid(db, "default").await;
     for key in keys {
         let j = Job::new()
-            .queue_id(qid_default)
-            .job_class("Seed::ClaimedJob".to_string())
-            .args(json!({}))
-            .priority(0)
-            .status("claimed".to_string())
-            .run_at(now())
-            .attempts(1)
-            .max_attempts(25)
-            .locked_by(Some("w-j37".to_string()))
-            .locked_at(Some(now()))
-            .idempotency_key(Some(key.to_string()))
-            .batch_id(Some(*batch.id.get()))
+            .set(Job::queue_id, qid_default)
+            .set(Job::job_class, "Seed::ClaimedJob".to_string())
+            .set(Job::args, json!({}))
+            .set(Job::priority, 0)
+            .set(Job::status, "claimed".to_string())
+            .set(Job::run_at, now())
+            .set(Job::attempts, 1)
+            .set(Job::max_attempts, 25)
+            .set(Job::locked_by, Some("w-j37".to_string()))
+            .set(Job::locked_at, Some(now()))
+            .set(Job::idempotency_key, Some(key.to_string()))
+            .set(Job::batch_id, Some(*batch.id.get()))
             .create(db)
             .await
             .unwrap();
         JobExecution::new()
-            .job_id(j.id)
-            .attempt(1)
-            .worker_name("w-j37".to_string())
-            .started_at(now())
-            .outcome("running".to_string())
+            .set(JobExecution::job_id, j.id)
+            .set(JobExecution::attempt, 1)
+            .set(JobExecution::worker_name, "w-j37".to_string())
+            .set(JobExecution::started_at, now())
+            .set(JobExecution::outcome, "running".to_string())
             .create(db)
             .await
             .unwrap();
@@ -1175,11 +1183,11 @@ async fn j37(db: &Db) -> Value {
                         let j = complete(sp, key).await;
                         if key == "j37:live" {
                             JobExecution::new()
-                                .job_id(j.id)
-                                .attempt(j.attempts)
-                                .worker_name("dup".to_string())
-                                .started_at(now())
-                                .outcome("ok".to_string())
+                                .set(JobExecution::job_id, j.id)
+                                .set(JobExecution::attempt, j.attempts)
+                                .set(JobExecution::worker_name, "dup".to_string())
+                                .set(JobExecution::started_at, now())
+                                .set(JobExecution::outcome, "ok".to_string())
                                 .create(sp)
                                 .await?;
                         }
@@ -1210,23 +1218,23 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
     // One queue per call: a full run executes J38 and J39 on the same database.
     let qname = format!("drain-{tasks}");
     let q = Queue::new()
-        .name(qname.clone())
-        .paused(false)
-        .max_concurrency(None::<i32>)
+        .set(Queue::name, qname.clone())
+        .set(Queue::paused, false)
+        .set(Queue::max_concurrency, None::<i32>)
         .create(db)
         .await
         .unwrap();
     Job::insert_all((1..=2000).map(|i| {
         Job::new()
-            .queue_id(*q.id.get())
-            .job_class("Drain::Job".to_string())
-            .args(json!({"n": i}))
-            .priority(0)
-            .status("ready".to_string())
-            .run_at(now())
-            .attempts(0)
-            .max_attempts(25)
-            .idempotency_key(None::<String>)
+            .set(Job::queue_id, *q.id.get())
+            .set(Job::job_class, "Drain::Job".to_string())
+            .set(Job::args, json!({"n": i}))
+            .set(Job::priority, 0)
+            .set(Job::status, "ready".to_string())
+            .set(Job::run_at, now())
+            .set(Job::attempts, 0)
+            .set(Job::max_attempts, 25)
+            .set(Job::idempotency_key, None::<String>)
     }))
     .run(db)
     .await
@@ -1244,10 +1252,10 @@ async fn drain(db: &Db, tasks: usize, per_tx: usize) -> Value {
                             end_execution(tx, j, "ok", None, Some(0)).await;
                             j.clone()
                                 .change()
-                                .status("succeeded".to_string())
-                                .finished_at(Some(now()))
-                                .locked_by(None::<String>)
-                                .locked_at(None::<NaiveDateTime>)
+                                .set(Job::status, "succeeded".to_string())
+                                .set(Job::finished_at, Some(now()))
+                                .set(Job::locked_by, None::<String>)
+                                .set(Job::locked_at, None::<NaiveDateTime>)
                                 .update(tx)
                                 .await?;
                         }
@@ -1349,9 +1357,9 @@ async fn j41(db: &Db) -> Value {
                 return Ok::<_, loco_orm::Error>("duplicate");
             }
             let ex = RecurringExecution::new()
-                .recurring_task_id(*t.id.get())
-                .scheduled_at(tick)
-                .job_id(None::<i64>)
+                .set(RecurringExecution::recurring_task_id, *t.id.get())
+                .set(RecurringExecution::scheduled_at, tick)
+                .set(RecurringExecution::job_id, None::<i64>)
                 .create(tx)
                 .await?;
             let j = enqueue(
@@ -1364,7 +1372,10 @@ async fn j41(db: &Db) -> Value {
                 None,
             )
             .await;
-            ex.change().job_id(Some(jid(&j))).update(tx).await?;
+            ex.change()
+                .set(RecurringExecution::job_id, Some(jid(&j)))
+                .update(tx)
+                .await?;
             Ok("created")
         })
         .await
@@ -1399,15 +1410,15 @@ async fn j42(db: &Db) -> Value {
             }
             // `?`, not the unwrapping `enqueue` helper: the losing racers see a unique violation.
             Job::new()
-                .queue_id(qid(tx, "default").await)
-                .job_class("Race::Job".to_string())
-                .args(json!({}))
-                .priority(0)
-                .status("ready".to_string())
-                .run_at(now())
-                .attempts(0)
-                .max_attempts(25)
-                .idempotency_key(Some("race:1".to_string()))
+                .set(Job::queue_id, qid(tx, "default").await)
+                .set(Job::job_class, "Race::Job".to_string())
+                .set(Job::args, json!({}))
+                .set(Job::priority, 0)
+                .set(Job::status, "ready".to_string())
+                .set(Job::run_at, now())
+                .set(Job::attempts, 0)
+                .set(Job::max_attempts, 25)
+                .set(Job::idempotency_key, Some("race:1".to_string()))
                 .create(tx)
                 .await?;
             Ok("created")
@@ -1436,18 +1447,18 @@ async fn j43(db: &Db) -> Value {
             let attempt = j.attempts + 1;
             let j = j
                 .change()
-                .status("claimed".to_string())
-                .locked_by(Some("w-crash".to_string()))
-                .locked_at(Some(now()))
-                .attempts(attempt)
+                .set(Job::status, "claimed".to_string())
+                .set(Job::locked_by, Some("w-crash".to_string()))
+                .set(Job::locked_at, Some(now()))
+                .set(Job::attempts, attempt)
                 .update(tx)
                 .await?;
             JobExecution::new()
-                .job_id(j.id)
-                .attempt(attempt)
-                .worker_name("w-crash".to_string())
-                .started_at(now())
-                .outcome("running".to_string())
+                .set(JobExecution::job_id, j.id)
+                .set(JobExecution::attempt, attempt)
+                .set(JobExecution::worker_name, "w-crash".to_string())
+                .set(JobExecution::started_at, now())
+                .set(JobExecution::outcome, "running".to_string())
                 .create(tx)
                 .await?;
             Err::<(), _>(loco_orm::Error::RolledBack)
@@ -1496,7 +1507,7 @@ async fn j44(db: &Db) -> Value {
                 TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
                 async |tx| {
                     let j = find_job(tx, "anchor:ready-1").await;
-                    j.change().priority(5).update(tx).await?;
+                    j.change().set(Job::priority, 5).update(tx).await?;
                     Ok::<_, loco_orm::Error>(())
                 },
             )
@@ -1525,18 +1536,18 @@ async fn j44(db: &Db) -> Value {
                 let attempt = j.attempts + 1;
                 let j = j
                     .change()
-                    .status("claimed".to_string())
-                    .locked_by(Some("w-skip".to_string()))
-                    .locked_at(Some(now()))
-                    .attempts(attempt)
+                    .set(Job::status, "claimed".to_string())
+                    .set(Job::locked_by, Some("w-skip".to_string()))
+                    .set(Job::locked_at, Some(now()))
+                    .set(Job::attempts, attempt)
                     .update(tx)
                     .await?;
                 JobExecution::new()
-                    .job_id(j.id)
-                    .attempt(attempt)
-                    .worker_name("w-skip".to_string())
-                    .started_at(now())
-                    .outcome("running".to_string())
+                    .set(JobExecution::job_id, j.id)
+                    .set(JobExecution::attempt, attempt)
+                    .set(JobExecution::worker_name, "w-skip".to_string())
+                    .set(JobExecution::started_at, now())
+                    .set(JobExecution::outcome, "running".to_string())
                     .create(tx)
                     .await?;
                 Ok::<_, loco_orm::Error>(jid(&j) != jid(&anchor))
