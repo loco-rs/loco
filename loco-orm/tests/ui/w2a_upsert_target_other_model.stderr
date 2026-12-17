@@ -1,10 +1,10 @@
 error[E0271]: type mismatch resolving `<Col<Shop, name, 0, 1> as Column>::Model == Book`
-  --> tests/ui/w2a_upsert_target_other_model.rs:16:61
+  --> tests/ui/w2a_upsert_target_other_model.rs:16:72
    |
-16 |     let _ = Book::upsert(Book::new().isbn("1")).on_conflict(Shop::name);
-   |                                                 ----------- ^^^^^^^^^^ expected `Book`, found `Shop`
-   |                                                 |
-   |                                                 required by a bound introduced by this call
+16 |     let _ = Book::upsert(Book::new().set(Book::isbn, "1")).on_conflict(Shop::name);
+   |                                                            ----------- ^^^^^^^^^^ expected `Book`, found `Shop`
+   |                                                            |
+   |                                                            required by a bound introduced by this call
    |
    = note: required for `loco_orm::col::Col<Shop, shop::__names::name, 0, 1>` to implement `loco_orm::upsert::ColumnSet<Book>`
 note: required by a bound in `Upsert::<M, R>::on_conflict`

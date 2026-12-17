@@ -10,7 +10,7 @@ pub struct Captain {
 
 impl Callbacks for Captain {
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        Captain::new().name("again").create(db).await?;
+        Captain::new().set(Captain::name, "again").create(db).await?;
         Ok(())
     }
 }

@@ -1,16 +1,16 @@
-error[E0599]: no method named `titel` found for struct `PostChanges<T>` in the current scope
- --> tests/ui/p2_unknown_change_setter.rs:5:27
+error[E0599]: no associated function or constant named `titel` found for struct `Post` in the current scope
+ --> tests/ui/p2_unknown_change_setter.rs:5:37
   |
-5 |     let _ = post.change().titel("x");
-  |                           ^^^^^
+5 |     let _ = post.change().set(Post::titel, "x");
+  |                                     ^^^^^ associated function or constant not found in `Post`
   |
  ::: tests/ui/support/models.rs
   |
-  | #[model]
-  | -------- method `titel` not found for this struct
+  | pub struct Post {
+  | --------------- associated function or constant `titel` not found for this struct
   |
-help: there is a method `title` with a similar name
+help: there is an associated constant `title` with a similar name
   |
-5 -     let _ = post.change().titel("x");
-5 +     let _ = post.change().title("x");
+5 -     let _ = post.change().set(Post::titel, "x");
+5 +     let _ = post.change().set(Post::title, "x");
   |

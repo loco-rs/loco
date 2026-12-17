@@ -2,7 +2,7 @@
 //! model's metadata; values are always binds.
 
 mod build;
-pub use build::{Build, BuildValue};
+pub use build::{put_morph, Build, BuildValue, SetKey};
 mod changeset;
 pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
 mod assoc;
@@ -96,15 +96,6 @@ use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
-
-/// Create-shape state: the required column has a value.
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct Set;
-/// Create-shape state: the required column has no value yet.
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct Unset;
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
     if M::SELECT_STAR {
@@ -2396,7 +2387,7 @@ fn column_slots<M: Model>(
 }
 
 /// A finished create shape — every required column set — as one row of
-/// [`InsertMany`]. `#[model]` implements it for `NewPost` and `PostDraft<..>`; it is what
+/// [`InsertMany`]. `#[model]` implements it for `NewPost`; it is what
 /// `Post::create` and `Post::insert_all` take.
 /// The `NewPost` struct `#[model]` generates: the columns it was given are what
 /// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.

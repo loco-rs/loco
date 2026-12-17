@@ -9,5 +9,5 @@ pub struct Price {
 }
 
 fn main() {
-    let _ = Price::new().amount(true);
+    let _ = Price::new().set(Price::amount, true);
 }

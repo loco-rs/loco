@@ -7,9 +7,11 @@ use crate::col::Virtual;
 use crate::error::{ErrorKind, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
-use crate::model::{Column, Model, Morph};
+use crate::load::Relation;
+use crate::model::{Column, Keyed, Model, Morph};
 use crate::types::{Bind, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
+use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 use crate::Result;
@@ -46,15 +48,45 @@ pub trait BuildValue<C: Column, N, W> {
     fn build_bind(self) -> Bind;
 }
 
-impl<C: Column<Null = NotNull>, V: Value<C, C::Type>> BuildValue<C, NotNull, ()> for V {
+impl<C: Column<Null = NotNull>, V: Value<C::Label, C::Type>> BuildValue<C, NotNull, ()> for V {
     fn build_bind(self) -> Bind {
-        Value::<C, C::Type>::into_bind(self)
+        Value::<C::Label, C::Type>::into_bind(self)
     }
 }
 
 impl<C: Column<Null = Nullable>, V: Assign<C, W>, W> BuildValue<C, Nullable, W> for V {
     fn build_bind(self) -> Bind {
         Assign::<C, W>::assign_bind(self)
+    }
+}
+
+/// What `.set(key, value)` takes: a column and a value for it, or a `belongs_to` and the record it
+/// points at. A `has_one` keeps its key on the other row, and a `#[polymorphic]` reference is
+/// [`set_morph`](Build::set_morph). `W` is an inferred witness.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`.set` takes a column of `{M}` and a value, or a `belongs_to` of `{M}` and `&record`",
+    label = "not a column of `{M}`, nor a `belongs_to` given a `&` of its target",
+    note = "a `has_one` keeps its key on the other row; a polymorphic reference is `.set_morph`"
+)]
+pub trait SetKey<M, V, W> {
+    #[doc(hidden)]
+    fn __put(self, value: V, values: &mut Vec<(&'static str, Bind)>);
+}
+
+impl<C: Column, V: BuildValue<C, C::Null, W>, W> SetKey<C::Model, V, (W,)> for C {
+    fn __put(self, value: V, values: &mut Vec<(&'static str, Bind)>) {
+        values.push((C::NAME, value.build_bind()));
+    }
+}
+
+impl<'t, R> SetKey<R::Source, &'t R::Target, ()> for R
+where
+    R: Relation + for<'a> Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
+    R::Target: Keyed,
+{
+    fn __put(self, target: &'t R::Target, values: &mut Vec<(&'static str, Bind)>) {
+        values.extend(linked_sets::<R>(&one_hop::<R>(), target));
     }
 }
 
@@ -68,14 +100,14 @@ impl<M: Model> Build<M> {
         }
     }
 
-    /// Set a column (Rails `post.title = ..`). A later call for the same column wins.
-    pub fn set<C, V, W>(mut self, column: C, value: V) -> Self
+    /// Set a column (Rails `post.title = ..`), or point a `belongs_to` at a record (Rails
+    /// `book.author = author`: its foreign key columns take the record's key). A later call for
+    /// the same column wins.
+    pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
     where
-        C: Column<Model = M>,
-        V: BuildValue<C, C::Null, W>,
+        K: SetKey<M, V, W>,
     {
-        let _ = column;
-        self.values.push((C::NAME, value.build_bind()));
+        key.__put(value, &mut self.values);
         self
     }
 
@@ -87,29 +119,7 @@ impl<M: Model> Build<M> {
         V: MorphAssign<P::Key, W>,
     {
         let _ = field;
-        let shared = P::SHARED.iter().any(|shared| *shared);
-        match value.into_morph() {
-            Some(key) => {
-                let (stored, id) = P::__parts(key);
-                self.values
-                    .push((P::TYPE_COLUMN, Bind::Text(stored.to_string())));
-                if shared {
-                    let own = split_key_owned(P::ID_COLUMNS, P::SHARED, id);
-                    self.values.extend(own);
-                } else {
-                    self.values.extend(split_key(P::ID_COLUMNS, id));
-                }
-            }
-            None => {
-                self.values
-                    .push((P::TYPE_COLUMN, Bind::Null(LogicalType::Text)));
-                for (at, column) in P::ID_COLUMNS.iter().enumerate() {
-                    if !P::SHARED.get(at).copied().unwrap_or(false) {
-                        self.values.push((column, Bind::Null(P::NULL_ID)));
-                    }
-                }
-            }
-        }
+        put_morph::<P>(&mut self.values, value.into_morph());
         self
     }
 
@@ -387,6 +397,32 @@ impl<M: Model> Valid for Build<M> {
             Ok(())
         } else {
             Err(errors)
+        }
+    }
+}
+
+/// The pairs a polymorphic reference writes: its kind and its key, or NULL for both.
+#[doc(hidden)]
+pub fn put_morph<P: Morph>(values: &mut Vec<(&'static str, Bind)>, key: Option<P::Key>) {
+    let shared = P::SHARED.iter().any(|shared| *shared);
+    match key {
+        Some(key) => {
+            let (stored, id) = P::__parts(key);
+            values.push((P::TYPE_COLUMN, Bind::Text(stored.to_string())));
+            if shared {
+                let own = split_key_owned(P::ID_COLUMNS, P::SHARED, id);
+                values.extend(own);
+            } else {
+                values.extend(split_key(P::ID_COLUMNS, id));
+            }
+        }
+        None => {
+            values.push((P::TYPE_COLUMN, Bind::Null(LogicalType::Text)));
+            for (at, column) in P::ID_COLUMNS.iter().enumerate() {
+                if !P::SHARED.get(at).copied().unwrap_or(false) {
+                    values.push((column, Bind::Null(P::NULL_ID)));
+                }
+            }
         }
     }
 }

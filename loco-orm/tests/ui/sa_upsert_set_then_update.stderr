@@ -1,7 +1,7 @@
 error[E0599]: the method `update` exists for struct `UpsertOn<Book, Setting, Single>`, but its trait bounds were not satisfied
   --> tests/ui/sa_upsert_set_then_update.rs:17:10
    |
-14 |       let _ = Book::upsert(Book::new().name("Perelandra").isbn("1974522598"))
+14 |       let _ = Book::upsert(Book::new().set(Book::name, "Perelandra").set(Book::isbn, "1974522598"))
    |  _____________-
 15 | |         .on_conflict(Book::isbn)
 16 | |         .set(Book::name, "x")
@@ -20,20 +20,16 @@ error[E0599]: the method `update` exists for struct `UpsertOn<Book, Setting, Sin
    |
    = note: the following trait bounds were not satisfied:
            `Setting: loco_orm::upsert::CanCopy`
-           `UpsertOn<Book, Setting, Single>: Model`
-           which is required by `UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
            `<UpsertOn<Book, Setting, Single> as ChangeSet>::Rows = OneRow`
            which is required by `UpsertOn<Book, Setting, Single>: ChangeSetOne`
            `UpsertOn<Book, Setting, Single>: ChangeSet`
            which is required by `UpsertOn<Book, Setting, Single>: ChangeSetOne`
-           `&UpsertOn<Book, Setting, Single>: Model`
-           which is required by `&UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
+           `UpsertOn<Book, Setting, Single>: Keyed`
+           which is required by `UpsertOn<Book, Setting, Single>: Record`
            `<&UpsertOn<Book, Setting, Single> as ChangeSet>::Rows = OneRow`
            which is required by `&UpsertOn<Book, Setting, Single>: ChangeSetOne`
            `&UpsertOn<Book, Setting, Single>: ChangeSet`
            which is required by `&UpsertOn<Book, Setting, Single>: ChangeSetOne`
-           `&mut UpsertOn<Book, Setting, Single>: Model`
-           which is required by `&mut UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
            `<&mut UpsertOn<Book, Setting, Single> as ChangeSet>::Rows = OneRow`
            which is required by `&mut UpsertOn<Book, Setting, Single>: ChangeSetOne`
            `&mut UpsertOn<Book, Setting, Single>: ChangeSet`

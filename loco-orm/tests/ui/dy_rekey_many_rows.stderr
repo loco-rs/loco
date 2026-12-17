@@ -4,7 +4,7 @@ error[E0277]: `rekey` changes one row's key; on many rows use `rekey_with`
 5 |     let _ = Post::query().all_rows().change().rekey(Id::<Post>::new(1));
   |                                               ^^^^^ a query matches many rows, which have no single key to set
   |
-help: the trait `write::changeset::RekeyNeedsOneRow` is not implemented for `PostChanges<ManyRows>`
+help: the trait `write::changeset::RekeyNeedsOneRow` is not implemented for `PostChangeset<ManyRows>`
  --> tests/ui/support/models.rs
   |
   | #[model]

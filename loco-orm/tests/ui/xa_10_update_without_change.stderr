@@ -1,20 +1,75 @@
-error[E0277]: a record has no `update(db)`: say what changes first
+error[E0277]: the trait bound `&loco_orm::Db: ChangeRow<Post>` is not satisfied
  --> tests/ui/xa_10_update_without_change.rs:7:18
   |
 7 |     let _ = post.update(db).await;
-  |                  ^^^^^^ no such method
+  |                  ^^^^^^ the trait `ChangeRow<Post>` is not implemented for `&loco_orm::Db`
   |
-help: the trait `loco_orm::model::hints::NoUpdateOnRecord` is not implemented for `Post`
+help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
  --> tests/ui/support/models.rs
   |
-  | pub struct Post {
-  | ^^^^^^^^^^^^^^^
-  = note: write `post.change().title("x").update(db).await?` (Rails `post.update(title: "x")`)
-note: required by a bound in `loco_orm::model::hints::RailsMethods::update`
- --> src/model/hints.rs
+  | #[model]
+  | ^^^^^^^^
+note: required by a bound in `Record::update::{anon_assoc#0}`
+ --> src/model.rs
   |
-  |     fn update<A>(self, _db: A) -> Ready<Result<()>>
+  |         C: crate::write::ChangeRow<Self>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update::{anon_assoc#0}`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+ --> tests/ui/xa_10_update_without_change.rs:7:18
+  |
+7 |     let _ = post.update(db).await;
+  |                  ^^^^^^---- argument #2 of type `&_` is missing
+  |
+note: method defined here
+ --> src/model.rs
+  |
+  |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+  |        ^^^^^^
+help: provide the argument
+  |
+7 |     let _ = post.update(db, /* db */).await;
+  |                           ++++++++++
+
+error[E0277]: the trait bound `&loco_orm::Db: ChangeRow<Post>` is not satisfied
+ --> tests/ui/xa_10_update_without_change.rs:7:13
+  |
+7 |     let _ = post.update(db).await;
+  |             ^^^^^^^^^^^^^^^ the trait `ChangeRow<Post>` is not implemented for `&loco_orm::Db`
+  |
+help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+note: required by a bound in `loco_orm::Record::update`
+ --> src/model.rs
+  |
+  |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
   |        ------ required by a bound in this associated function
-  |     where
-  |         Self: NoUpdateOnRecord,
-  |               ^^^^^^^^^^^^^^^^ required by this bound in `RailsMethods::update`
+...
+  |         C: crate::write::ChangeRow<Self>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&loco_orm::Db: ChangeRow<Post>` is not satisfied
+ --> tests/ui/xa_10_update_without_change.rs:7:29
+  |
+7 |     let _ = post.update(db).await;
+  |                             ^^^^^ the trait `ChangeRow<Post>` is not implemented for `&loco_orm::Db`
+  |
+help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+note: required by a bound in `loco_orm::Record::update`
+ --> src/model.rs
+  |
+  |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+  |        ------ required by a bound in this associated function
+...
+  |         C: crate::write::ChangeRow<Self>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

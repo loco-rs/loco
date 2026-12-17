@@ -1,41 +1,5 @@
-error[E0277]: cannot create `User`: required column `user::__names::name` (`std::string::String`) is not set
- --> tests/ui/p4_user_missing_name.rs:5:43
+error[E0063]: missing field `name` in initializer of `NewUser`
+ --> tests/ui/p4_user_missing_name.rs:5:26
   |
-5 |     let _ = User::new().email("e@x.test").create(db).await;
-  |                                           ^^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<User, user::__names::name, std::string::String>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewUser::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `User`: required column `user::__names::name` (`std::string::String`) is not set
- --> tests/ui/p4_user_missing_name.rs:5:13
-  |
-5 |     let _ = User::new().email("e@x.test").create(db).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<User, user::__names::name, std::string::String>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewUser::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `User`: required column `user::__names::name` (`std::string::String`) is not set
- --> tests/ui/p4_user_missing_name.rs:5:54
-  |
-5 |     let _ = User::new().email("e@x.test").create(db).await;
-  |                                                      ^^^^^ set this column before `.create(..)`
-  |
-  = help: the trait `loco_orm::col::IsSet<User, user::__names::name, std::string::String>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewUser::<(S0, S1)>::create`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+5 |     let _ = User::create(NewUser { email: "e@x.test".into() }, db).await;
+  |                          ^^^^^^^ missing `name`

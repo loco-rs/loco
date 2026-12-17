@@ -3442,9 +3442,9 @@ Each probe must fail to compile with an error whose **first line** names the col
 | p1 | `Post::votes.gt("ten")` | `&str: Operand<post::votes, i32>` | ``column `post::__names::votes` is `i32`; it cannot be compared with `&str` `` |
 | p2 | `Post::vots` | — | rustc's own: no associated item named `vots` … (with its "similar name" help) |
 | p3 | `Post::filter(User::name.eq("x"))` | `User: Within<Post, _>` | `` `User` is not part of this query (scope `Post`); join it or use a relation condition `` |
-| p4 | `Post::new().user_id(id).create(&db)` | `NewPost<Missing<..>>` has no `create` | `` cannot create `Post`: required column `post::__names::title` (`String`) is not set `` |
+| p4 | `NewPost { user_id: id, body: None, votes: None, published_at: None }` | E0063 on the struct literal | `` missing field `title` in initializer of `NewPost` `` |
 | p5 | `post.comments()` without `with` | `L: Has<post::comments, _>` | `` relation `post::comments` is not loaded; add `.includes(Post::comments)` to the query `` |
-| p6 | `Post::new().title(None)` | `Option<_>: Value<post::title, String>` | ``column `post::__names::title` is `String` and NOT NULL; it cannot take `Option<_>` `` |
+| p6 | `Post::new().set(Post::title, None)` | `Option<_>: Value<post::title, String>` | ``column `post::__names::title` is `String` and NOT NULL; it cannot take `Option<_>` `` |
 | p7 | `Post::created_at.gt(5)` | `{integer}: Operand<post::created_at, DateTime<Utc>>` | ``column `post::__names::created_at` is `DateTime<Utc>`; it cannot be compared with `{integer}` `` |
 
 p3 names the model and the scope rather than the column: the failing obligation is

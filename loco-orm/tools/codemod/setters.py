@@ -43,7 +43,7 @@ BUILD = {'set', 'set_morph', 'set_decimal', 'set_some', 'context', 'skip_validat
          'lock_version'}
 # With --fallback, chain links on models missing from the dump are assumed to be setters
 # unless they look like builder options.
-NOT_SETTER = re.compile(r'^(expect_|with_|without_|on_|touch|validate|lock|returning)')
+NOT_SETTER = re.compile(r'^(expect_|with_|without_|on_|touch|validate|lock|returning|update|create|insert|save|set|run|skip_)')
 KNOWN = {k for k in dump}
 FN = {'plain': 'set', 'morph': 'set_morph', 'decimal': 'set_decimal'}
 
@@ -105,7 +105,7 @@ unresolved = []
 
 def site(f, ln, model, meth, text, start, chain_re):
     r = resolve(model, meth, text)
-    if not r and args.fallback:
+    if not r and args.fallback and not NOT_SETTER.match(meth):
         r = ('plain', meth)
         unresolved.append((f, ln, model, meth, 'fallback'))
     if not r:

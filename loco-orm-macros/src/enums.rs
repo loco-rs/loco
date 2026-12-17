@@ -384,6 +384,21 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
     let mut item: ItemEnum = syn::parse2(input)?;
+    // A serde derive names the variants as they are stored (`InProgress` is `"in_progress"`).
+    let has = |a: &syn::Attribute, what: &str| a.to_token_stream().to_string().contains(what);
+    let serde = item
+        .attrs
+        .iter()
+        .any(|a| a.path().is_ident("derive") && (has(a, "Serialize") || has(a, "Deserialize")));
+    if serde
+        && !item
+            .attrs
+            .iter()
+            .any(|a| a.path().is_ident("serde") && has(a, "rename_all"))
+    {
+        item.attrs
+            .push(syn::parse_quote!(#[serde(rename_all = "snake_case")]));
+    }
     let krate = crate_tokens(krate.as_ref());
     let p = quote!(#krate::__private);
     let name = item.ident.clone();

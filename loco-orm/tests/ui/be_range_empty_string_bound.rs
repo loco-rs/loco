@@ -10,5 +10,5 @@ pub struct Row {
 }
 
 fn main() {
-    let _ = Row::new().tz_range(PgRange::from(String::new()..String::from("z")));
+    let _ = Row::new().set(Row::tz_range, PgRange::from(String::new()..String::from("z")));
 }
