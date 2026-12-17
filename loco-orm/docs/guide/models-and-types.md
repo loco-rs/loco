@@ -87,7 +87,7 @@ over the same table that names its own kind and its descendants'. A subtype's ev
 kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -109,7 +109,7 @@ pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let rex = Dog::new().set(Dog::name, "Rex").create(db).await?;          // kind = 'Dog'
 let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
@@ -140,7 +140,7 @@ is the tested version of the first two.
 `impl Composed<Model> for Value`; `filter` takes its conditions, which are the ones Rails builds for
 `where(address: addr)`, `where(address: [a, b])` and `where(address: nil)`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -180,11 +180,23 @@ leaves the key out (Rails' `["author_name", nil]`), which is also how a composit
 `query_constraints` list orders: name its columns. The same order is what `find_by`, `reverse_order`,
 `nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table_name = "notes", implicit_order_column = [title, author])]   // ORDER BY title, author, id
-pub struct Note { /* .. */ }
+pub struct Note { /* .. */
+#     pub id: Id<Note>,
+#     pub title: String,
+#     pub author: String,
+}
 #[model(table_name = "plain", implicit_order_column = [title, none])]     // ORDER BY title
-pub struct Plain { /* .. */ }
+pub struct Plain { /* .. */
+#     pub id: Id<Plain>,
+#     pub title: String,
+}
+# fn main() {}
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
@@ -216,7 +228,11 @@ A table keyed by two to four columns (`PRIMARY KEY (author_id, id)`) is a model 
 the struct's field order. The key of such a model is the tuple of its field types, and every
 method that takes a key takes the plain tuple:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table_name = "books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i64,
@@ -224,14 +240,17 @@ pub struct Book {
     pub title: String,
 }
 
-let book = Book::new().author_id(1).id(2).title("Beta").create(db).await?; // components are required columns
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+let book = Book::new().set(Book::author_id, 1).set(Book::id, 2).set(Book::title, "Beta").create(db).await?; // components are required columns
 let found = Book::find((1, 2), db).await?;                     // WHERE author_id = 1 AND id = 2
 let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
 let has = Book::query().contains((1, 2), db).await?;           // Rails `include?` / `member?`
 let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
-let renamed = found.change().title("Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
+let renamed = found.change().set(Book::title, "Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
 renamed.reload(db).await?;
 renamed.destroy(db).await?;
+# Ok(()) }
 ```
 
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
@@ -245,7 +264,11 @@ Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]
 whose explicit discriminants are the stored integers. Every variant names its integer; a
 missing, non-literal or repeated discriminant is a compile error.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[db_enum(int)]
 pub enum LastRead {
     Unread = 0,
@@ -261,7 +284,9 @@ pub struct Book {
     pub before: Option<LastRead>,        // Rails' `forgotten: nil` is NULL
 }
 
-Book::new().title("A").last_read(LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+Book::new().set(Book::title, "A").set(Book::last_read, LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
 Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHERE last_read = ?  [2]
 Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
 let states: Vec<LastRead> = Book::query()
@@ -269,6 +294,7 @@ let states: Vec<LastRead> = Book::query()
     .order(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 Comparing the column to a string (`Book::last_read.eq("read")`) does not compile, and neither does
@@ -289,7 +315,7 @@ are the owner's and map onto the target's key in key order; on a `has_many` / `h
 and map onto the owner's key. The number of fields must equal the width of the key and each field must have the key
 component's type, or the model does not compile:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -400,7 +426,7 @@ message, its purpose and its expiry), base64url, compared in constant time. The 
 you pass in (the Loco app builds it from `ctx.config` and gives it to the pool); loco-orm never
 reads an environment variable. A pool with no secret answers `Error::Configuration`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -421,7 +447,7 @@ db.set_message_verifiers(MessageVerifiers::new("another secret")?);
 no `signed_id`, and a keyless model has no `find_signed`, so Rails' "Cannot get a signed_id for a new
 record" and `UnknownPrimaryKey` do not compile.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -454,7 +480,7 @@ the per-call callback. `MessageVerifiers::new(root).for_model::<User>(verifier)`
 **Generated tokens.** A token definition is a type declared for its model; the data its block returns
 is embedded and checked again on use, so a changed password digest ends a password-reset token.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -506,7 +532,7 @@ Rails' `query_constraints :clothing_type, :color` names the columns a *row is ad
 `update`, `reload`, `delete` and `destroy`, while the primary key (`id`) stays what `find` and
 associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -541,7 +567,11 @@ A constraint field may be nullable. `Sharded::Comment` is `query_constraints :bl
 loses its `blog_id` when it is taken off its post; the row stays addressable, matched with
 `IS NULL`:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table_name = "sharded_comments", query_constraints = (blog_id, id))]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -549,7 +579,10 @@ pub struct Comment {
     pub body: Option<String>,
 }
 
+# fn main() {}
+# async fn run(db: &Db, comment: Comment) -> Result<()> {
 comment.reload(db).await?;      // WHERE blog_id IS NULL AND id = ?   once blog_id is None
+# Ok(()) }
 ```
 
 A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
@@ -604,7 +637,7 @@ the changeset, `cascade(relation)`: after the owner's `UPDATE`, in the same tran
 relation's rows get the new key (`UPDATE .. SET fk = new WHERE fk = old`). It runs only when a
 column of the link moved.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -638,7 +671,7 @@ A `has_one … through` may end on a `has_many` source; it reads the first row, 
 the link in the middle is itself a `has_one`, a preload keeps that link's first row per owner
 before the next hop, so it never reads the rest.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -732,9 +765,27 @@ assert!(!found.predicate(Item::active));           // and is not true
 # Ok(()) }
 ```
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use loco_orm::{sql, Attribute};
+# #[model(table_name = "at_items")]
+# pub struct Item {
+#     pub id: Id<Item>,
+#     pub title: Option<String>,
+#     pub qty: Option<i32>,
+#     pub ratio: Option<f64>,
+#     pub active: Option<bool>,
+#     pub born: Option<Date>,
+#     pub at: Option<NaiveDateTime>,
+#     pub doc: Option<serde_json::Value>,
+# }
+# fn main() {}
+# async fn run(db: Db) -> Result<()> {
 for (value, expected) in [(None, false), (Some(0), false), (Some(1), true)] {
-    let row = Item::new().qty(value).create(&db).await?;
+    let row = Item::new().set(Item::qty, value).create(&db).await?;
     assert_eq!(Item::find(row.id, &db).await?.predicate(Item::qty), expected);
 }
 let rows = Item::query()
@@ -742,6 +793,7 @@ let rows = Item::query()
     .all(&db)
     .await?;
 assert!(!rows[0].1.predicate() && rows[0].2.predicate());
+# Ok(()) }
 ```
 
 **Assigning a value object.** `composed_of` could be read (`Address::compose(&row)`) and filtered
@@ -763,7 +815,7 @@ converter; here the call does not compile. `compose_none` takes no input, so no 
 (`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
 and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -840,7 +892,7 @@ let cleared = saved.change().compose_none::<Address>().update(db).await?;
 # Ok(()) }
 ```
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -983,7 +1035,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 | `saved_change_to_color` | `saved.saved_key_change(Member::COLOR)` |
 | `color_before_last_save` | `saved.key_before_last_save(Member::COLOR)` |
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1033,7 +1085,7 @@ document: replacing the whole document with one that reads the same color change
 assigning the stored value back changes neither. A NULL document reads as `T::default()` (Rails' empty store), so
 `Member::new()` has `attribute_was_key(COLOR) == None` (the column is unchanged) and nullifying the store is `(Some("black"), None)`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1081,7 +1133,7 @@ value shows as `[FILTERED]`; NULL is never filtered. The redacting `Debug` is op
 with the process-wide default (below); `filter_attributes = [..]` lists the model's own filters, which replace the
 default; `filter_attributes = []` filters nothing.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1112,7 +1164,7 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 | a proc | `AttrFilter::rewrite::<M>(\|column, text\| ..)`: the typed `ColumnRef<M>` and the value's `Debug` text; the result is printed as is |
 | `ActiveRecord::Base.filter_attributes = [..]` | `filter::set_default([..])`, a guard that restores the previous default when dropped (`.keep()` leaves it set) |
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1169,7 +1221,13 @@ assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `ra
 An enum default (`enum :status, .., default: :published`) and `attribute :status, default: 2` are the same
 `#[column(initial = f)]` of section 146: `new()` already holds the value.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[db_enum]
+# pub enum Status { Draft, Published }
 fn published() -> Status { Status::Published }
 
 #[model(table_name = "books")]
@@ -1178,7 +1236,9 @@ pub struct Book {
     #[column(initial = published)]
     pub status: Option<Status>,
 }
-assert_eq!(Book::new().get(Book::status), Some(Status::Published));
+# fn main() {
+assert_eq!(Book::new().attribute(Book::status), Some(Status::Published));
+# }
 ```
 
 A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; the oracle prints it as
@@ -1190,7 +1250,7 @@ A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model
 model (there is no class-level setting to flip in a test; a second model over the same table has the other
 setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1215,17 +1275,26 @@ table when the query has a limit, an offset or `DISTINCT`). `collection_cache_ve
 sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
 from them:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table_name = "bm_notes")]
+# pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
 Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
 let rows = Note::query().load_keyed(db).await?;
 rows.cache_key();                                      // no statement
+# Ok(()) }
 ```
 
 `to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
 characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1250,7 +1319,11 @@ Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to
 `authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
 empty password answers `None` without a statement; a call with no conditions or no password does not compile:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
@@ -1259,11 +1332,14 @@ pub struct User {
     #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
 }
 
-let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+let user = User::new().set(User::token, "t").set(User::password_digest, User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
 User::password_digest.authenticate(&user, "abc123");            // Some(&user)
 User::query()
     .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
     .await?;                                                     // Some(user)
+# Ok(()) }
 ```
 
 `tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
@@ -1410,7 +1486,7 @@ subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-a
 A model has no `to_json`: derive `serde::Serialize` and, when a response needs fewer columns, wrap the value in
 `Serializable` and name columns and relations by their typed constants.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1608,7 +1684,7 @@ is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its
 `quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
 64 bits unless the switch is false.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1730,7 +1806,11 @@ Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold
 A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
 still filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[db_enum]
 pub enum Kind {
     #[stored("Car")]
@@ -1739,6 +1819,7 @@ pub enum Kind {
     #[stored("Lorry")]
     Truck,
 }
+# fn main() {}
 ```
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
@@ -1768,13 +1849,18 @@ scale: an assigned value is rounded to `s` digits, half away from zero (`BigDeci
 not banker's rounding), on `create`, `update` and `insert_all`. The record `create` returns holds the rounded value. NULL stays
 NULL. Without the attribute a `Decimal` is stored as given (an unbounded `numeric`, `t.decimal_unbounded`).
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model]
 pub struct Price {
     pub id: Id<Price>,
     #[column(decimal(12, 2))]
     pub amount: Decimal,
 }
+# fn main() {}
 ```
 
 The precision (`p`) is not checked here: PostgreSQL refuses an overflowing `numeric(p, s)` itself (`value_out_of_range`) and
@@ -1791,10 +1877,11 @@ instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
 
 ```rust
 use loco_orm::rails_time::Zone;
+# fn main() -> Result<(), loco_orm::rails_time::ZoneError> {
 let pacific = Zone::named("America/Los_Angeles")?;
 let stored = pacific.parse("2016-07-01 10:15:00")?;            // assign: read in the zone, 17:15 UTC
 assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // read: shown in the zone
-# Ok::<(), loco_orm::rails_time::ZoneError>(())
+# Ok(()) }
 ```
 
 `parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
@@ -1806,15 +1893,23 @@ earlier one and one that never happens moves on by the gap. Names are IANA. Test
 Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
 is the key `EnumLabels` answers with (`label()`, `from_label`, `LABELS`, the mapping `Post.tags`). A variant without `#[label]` keeps the stored text as its key.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[db_enum]
 pub enum Tag {
     #[stored("r")] #[label("red")]  Red,
     #[stored("b")] #[label("blue")] Blue,
 }
+# #[model(table_name = "items")]
+# pub struct Item { pub id: Id<Item>, pub tag: Tag }
+# fn main() {
 Tag::from_label("red");   // Some(Tag::Red)
 Tag::Red.as_db();         // "r": what the column holds (`DbEnum`)
-Item::filter(Item::tag.eq(Tag::Red))   // WHERE tag = 'r'
+Item::filter(Item::tag.eq(Tag::Red));   // WHERE tag = 'r'
+# }
 ```
 
 An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
