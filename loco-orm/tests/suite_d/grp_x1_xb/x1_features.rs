@@ -147,7 +147,7 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("x1_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
@@ -266,7 +266,7 @@ async fn remote_databases_are_left_alone() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_databases() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("x1_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
@@ -320,7 +320,7 @@ async fn truncate_resets_counters_and_ignores_foreign_keys() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

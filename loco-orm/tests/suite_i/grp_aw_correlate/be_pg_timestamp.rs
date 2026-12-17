@@ -26,7 +26,7 @@ fn utc(y: i32, m: u32, d: u32) -> Timestamp {
 
 #[tokio::test]
 async fn timestamp_infinity_and_bc() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_timestamp: ORM_PG_URL is not set; skipped");
         return Ok(());
     };

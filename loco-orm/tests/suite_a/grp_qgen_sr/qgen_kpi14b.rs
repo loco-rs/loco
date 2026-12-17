@@ -417,7 +417,7 @@ async fn random_relation_reads_agree() {
     let sqlite = Db::connect("sqlite::memory:").await.unwrap();
     let lite = round(&sqlite, Dialect::Sqlite, trees(), base()).await;
     eprintln!("qgen-b: sqlite ok, {} trees", lite.len());
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("qgen-b: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

@@ -14,7 +14,7 @@ pub struct Number {
 
 #[tokio::test]
 async fn numbers() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

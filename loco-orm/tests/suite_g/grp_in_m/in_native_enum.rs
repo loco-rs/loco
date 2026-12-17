@@ -52,7 +52,7 @@ async fn exercise(db: &Db) {
 
 #[tokio::test]
 async fn postgres_native_enum() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();
@@ -98,7 +98,7 @@ pub struct MoodSet {
 
 #[tokio::test]
 async fn postgres_native_enum_arrays() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

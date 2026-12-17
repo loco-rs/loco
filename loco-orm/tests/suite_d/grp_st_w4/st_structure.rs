@@ -95,7 +95,7 @@ async fn sqlite_structure_round_trip() {
 
 #[tokio::test]
 async fn postgres_structure_round_trip() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

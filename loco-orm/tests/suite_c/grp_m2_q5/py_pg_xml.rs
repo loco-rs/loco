@@ -45,7 +45,7 @@ async fn setup(db: &Db) {
 
 #[tokio::test]
 async fn xml_round_trips_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

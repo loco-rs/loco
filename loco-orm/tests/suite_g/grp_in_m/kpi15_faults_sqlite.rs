@@ -26,7 +26,7 @@ fn sqlite_url(tag: &str) -> (String, scratch::Scratch) {
 }
 
 fn pg_url() -> Option<String> {
-    let url = std::env::var("ORM_PG_URL").ok();
+    let url = crate::common::pg_url().ok();
     if url.is_none() {
         eprintln!("kpi15_faults_sqlite: ORM_PG_URL is not set; the PostgreSQL run is skipped");
     }

@@ -266,7 +266,7 @@ async fn each_db(
         raw::execute(SQLITE_DDL).run(&db).await.unwrap();
         out.push(("sqlite", db));
     }
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+    if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kc_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
@@ -649,7 +649,7 @@ async fn stmt_cache_evict() {
 // ---- C.tz.non_utc: the session time zone is not UTC (PostgreSQL)
 #[tokio::test]
 async fn tz_non_utc() {
-    if std::env::var("ORM_PG_URL").is_err() {
+    if crate::common::pg_server_url().is_err() {
         return;
     }
     let tz = |o: ConnectOptions| {

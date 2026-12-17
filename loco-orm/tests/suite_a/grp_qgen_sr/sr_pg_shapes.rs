@@ -123,7 +123,7 @@ impl Change for Create {
 
 #[tokio::test]
 async fn pg_shapes() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("sr_pg_shapes: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

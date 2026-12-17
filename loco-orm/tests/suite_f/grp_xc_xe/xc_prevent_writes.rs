@@ -10,7 +10,7 @@ use loco_orm::raw;
 
 #[tokio::test]
 async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

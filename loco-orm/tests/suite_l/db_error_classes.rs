@@ -219,7 +219,7 @@ async fn setup_table(db: &Db) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("db_error_classes: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

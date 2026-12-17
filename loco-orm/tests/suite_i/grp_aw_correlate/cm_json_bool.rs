@@ -54,7 +54,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
 async fn bool_at_on_both_dialects() -> Result<()> {
     let db = Db::connect_with(ConnectOptions::new("sqlite::memory:")).await?;
     checks(&db, "CREATE TABLE cm_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, doc TEXT NOT NULL)").await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("cm_json_bool: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

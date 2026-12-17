@@ -80,7 +80,7 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("sr_deadlock: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

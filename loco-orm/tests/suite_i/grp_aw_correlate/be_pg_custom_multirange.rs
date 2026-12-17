@@ -33,7 +33,7 @@ fn span(lo: &str, hi: &str) -> PgRange<CustomRange<Words>> {
 
 #[tokio::test]
 async fn merges_and_round_trips() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_custom_multirange: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

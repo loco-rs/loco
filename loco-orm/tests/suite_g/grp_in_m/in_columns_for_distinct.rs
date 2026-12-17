@@ -46,7 +46,7 @@ fn rails_cases() {
 async fn runs_on_both_dialects() {
     use loco_orm::{raw, Db};
     let mut urls = vec!["sqlite::memory:".to_string()];
-    if let Ok(u) = std::env::var("ORM_PG_URL") {
+    if let Ok(u) = crate::common::pg_url() {
         urls.push(u);
     }
     for url in urls {

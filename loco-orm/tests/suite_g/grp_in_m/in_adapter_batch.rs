@@ -30,7 +30,7 @@ impl Change for Limits {
 #[tokio::test]
 async fn text_and_binary_limits() {
     let mut urls = vec!["sqlite::memory:".to_string()];
-    if let Ok(u) = std::env::var("ORM_PG_URL") {
+    if let Ok(u) = crate::common::pg_url() {
         urls.push(u);
     }
     for url in urls {
@@ -89,7 +89,7 @@ pub struct AbNumber {
 #[tokio::test]
 async fn reassigning_nan_and_infinity_is_not_a_change() {
     let mut urls = vec!["sqlite::memory:".to_string()];
-    if let Ok(u) = std::env::var("ORM_PG_URL") {
+    if let Ok(u) = crate::common::pg_url() {
         urls.push(u);
     }
     for url in urls {

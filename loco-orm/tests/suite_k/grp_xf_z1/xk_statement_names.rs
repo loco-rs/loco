@@ -80,7 +80,7 @@ async fn bulk_write_statement_names() {
     .await
     .unwrap();
     names(&db).await;
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await.unwrap();
         raw::execute("DROP TABLE IF EXISTS xk_names_books")
             .run(&db)

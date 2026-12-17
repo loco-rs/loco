@@ -36,7 +36,7 @@ async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
     raw::execute("CREATE TABLE ks_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, qty INTEGER NOT NULL)")
         .run(&db).await.unwrap();
     out.push(("sqlite", db));
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         let schema = format!("ks_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))

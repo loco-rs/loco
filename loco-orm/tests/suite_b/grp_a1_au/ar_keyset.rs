@@ -345,7 +345,7 @@ async fn keyset_walks_equal_the_ordered_list() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     every_check(&db).await?;
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
             raw::execute(statement).run(&db).await?;

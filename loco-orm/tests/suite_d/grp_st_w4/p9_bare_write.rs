@@ -624,7 +624,7 @@ async fn p9_bare_write() -> Result<()> {
     let db = Db::connect(&url).await?;
     run(&db, true).await?;
     pinned(&db).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("p9_bare_write: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

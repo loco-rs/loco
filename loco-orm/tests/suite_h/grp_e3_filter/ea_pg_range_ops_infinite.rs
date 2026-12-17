@@ -25,7 +25,7 @@ fn d(n: i64) -> Infinitable<Decimal> {
 
 #[tokio::test]
 async fn infinite_range_operators() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_range_ops_infinite: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

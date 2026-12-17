@@ -25,7 +25,7 @@ async fn sqlite() -> Db {
 static PG_LOCK: scratch::Serial = scratch::Serial::new("ar_prevent_writes_rows_PG_LOCK");
 
 async fn pg() -> Option<Db> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_server_url().ok()?;
     let db = Db::connect(&url).await.unwrap();
     for s in [
         "DROP TABLE IF EXISTS ar_pw",

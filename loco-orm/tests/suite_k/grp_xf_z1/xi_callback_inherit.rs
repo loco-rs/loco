@@ -158,7 +158,7 @@ async fn both_dialects() -> Result<()> {
         &["CREATE TABLE xi_ci_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, qty INTEGER NOT NULL, note TEXT, kind TEXT)"],
     )
     .await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("xi_callback_inherit: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

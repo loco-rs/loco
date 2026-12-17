@@ -354,7 +354,7 @@ async fn random_bulk_writes_agree() {
             eprintln!("{}", l.0);
         }
     }
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("qgen-c: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

@@ -121,7 +121,7 @@ async fn setup(db: &Db, models: bool) {
 
 #[tokio::test]
 async fn schema_qualified_reflection_and_search_path() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -227,7 +227,7 @@ async fn schema_qualified_reflection_and_search_path() {
 
 #[tokio::test]
 async fn schema_qualified_models_where_pluck_and_counts() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

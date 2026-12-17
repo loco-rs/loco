@@ -16,7 +16,7 @@ use loco_orm::NaiveDateTime;
 static PG_LOCK: scratch::Serial = scratch::Serial::new("cw_pg_partials_PG_LOCK");
 
 async fn pg() -> Option<Db> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_url().ok()?;
     Some(Db::connect(&url).await.unwrap())
 }
 

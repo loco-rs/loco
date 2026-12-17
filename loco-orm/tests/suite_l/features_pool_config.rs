@@ -60,7 +60,7 @@ async fn max_connections_and_acquire_timeout_bound_the_pool() -> Result<()> {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
     }
     result?;
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         every_check(&url).await?;
     }
     Ok(())

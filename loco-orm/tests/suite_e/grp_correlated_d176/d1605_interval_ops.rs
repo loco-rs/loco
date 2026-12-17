@@ -58,7 +58,7 @@ fn sql_snapshots() {
 
 #[tokio::test]
 async fn interval_ops() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1605_interval_ops: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

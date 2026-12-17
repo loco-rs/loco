@@ -30,7 +30,7 @@ pub struct Plain {
 
 #[tokio::test]
 async fn schema_qualified_rows() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("ea_pg_schema_qualified: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

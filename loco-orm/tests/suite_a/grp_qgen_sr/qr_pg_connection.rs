@@ -11,7 +11,7 @@ use loco_orm::sql::{select, val};
 use loco_orm::{pg, raw, ConnectOptions, Db, Error, SessionValue};
 
 fn url() -> Option<String> {
-    std::env::var("ORM_PG_URL").ok()
+    crate::common::pg_url().ok()
 }
 
 async fn show(db: &Db, name: &str) -> String {

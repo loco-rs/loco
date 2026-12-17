@@ -219,7 +219,7 @@ pub struct Zoned {
 
 async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_range_text: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

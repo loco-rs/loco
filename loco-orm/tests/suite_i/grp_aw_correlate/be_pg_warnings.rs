@@ -56,7 +56,7 @@ impl Seen {
 }
 
 async fn connect() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_warnings: ORM_PG_URL is not set; skipped");
         return None;
     };
@@ -273,7 +273,7 @@ async fn stream_path() {
 /// through `COPY` (threshold 2), and not when the policy is `Ignore`.
 #[tokio::test]
 async fn copy_path() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_warnings: ORM_PG_URL is not set; skipped");
         return;
     };

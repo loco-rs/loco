@@ -108,7 +108,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn create_or_find_by_validation() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     run(&db, &SQLITE_DDL).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("xe_find_create: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

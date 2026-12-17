@@ -46,7 +46,7 @@ async fn columns(db: &Db, sqlite: bool) -> Vec<(String, String, String)> {
     let sql = if sqlite {
         "SELECT name, CAST(\"notnull\" AS TEXT), COALESCE(dflt_value, '~') FROM pragma_table_info('xc_cc_items') WHERE name <> 'id' ORDER BY cid"
     } else {
-        "SELECT column_name::text, is_nullable::text, COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'xc_cc_items' AND column_name <> 'id' ORDER BY ordinal_position"
+        "SELECT column_name::text, is_nullable::text, COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'xc_cc_items' AND column_name <> 'id' ORDER BY ordinal_position"
     };
     raw::query::<(String, String, String)>(sql)
         .all(db)
@@ -68,7 +68,7 @@ async fn sqlite_change_column_keeps() {
 
 #[tokio::test]
 async fn postgres_change_column_keeps() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

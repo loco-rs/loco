@@ -105,7 +105,7 @@ async fn previous_value_is_put_back() {
 
 #[tokio::test]
 async fn postgres_refuses_shared_cache() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let e = Db::connect_with(ConnectOptions::new(url).shared_cache(true)).await;

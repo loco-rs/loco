@@ -99,7 +99,7 @@ async fn sqlite() -> Result<()> {
 
 #[tokio::test]
 async fn postgres() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1156_promotion: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

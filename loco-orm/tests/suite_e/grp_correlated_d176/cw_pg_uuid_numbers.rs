@@ -24,7 +24,7 @@ async fn sqlite() -> Db {
 }
 
 async fn pg() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("cw_pg_uuid_numbers: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

@@ -60,7 +60,7 @@ fn sql_on_both_dialects() -> Result<()> {
 
 #[tokio::test]
 async fn varchar_array_and_custom_range_operators() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1617_fleet_ops: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

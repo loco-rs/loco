@@ -126,7 +126,7 @@ async fn frozen(name: &str) -> Vec<Db> {
     )
     .await
     .unwrap()];
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
             .run(&admin)

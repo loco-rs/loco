@@ -36,7 +36,7 @@ fn string_casts() {
 
 #[tokio::test]
 async fn postgres_datetime_infinity() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

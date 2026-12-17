@@ -44,7 +44,7 @@ async fn sqlite_still_refuses_a_nonfinite_default() {
 
 #[tokio::test]
 async fn pg_applies_them() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

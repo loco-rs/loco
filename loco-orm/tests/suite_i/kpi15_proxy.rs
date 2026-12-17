@@ -28,7 +28,7 @@ async fn rig(table: &str) -> Option<Rig> {
 }
 
 async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("kpi15_proxy: ORM_PG_URL is not set; skipped");
         return None;
     };

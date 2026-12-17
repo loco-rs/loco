@@ -74,6 +74,76 @@ pub async fn pg(name: &str) -> Option<Db> {
     )
 }
 
+/// `ORM_PG_URL` with its `search_path` set to a fresh schema of this call's own, then `public`
+/// (where the extensions live). Tests read Postgres through this, never the variable itself, so
+/// nothing they create lands in `public`; `no_test_reads_orm_pg_url_directly` enforces it.
+/// The schema is `orm_iso_<pid>`, one per test process (as `public` was shared before); the first
+/// call drops those whose process is gone and puts the shared extensions back in `public`.
+pub fn pg_url() -> Result<String, std::env::VarError> {
+    static URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let url = pg_server_url()?;
+    Ok(URL.get_or_init(|| make_iso_schema(url)).clone())
+}
+
+fn make_iso_schema(url: String) -> String {
+    let pid = std::process::id();
+    let name = format!("orm_iso_{pid}");
+    let admin_url = url.clone();
+    let schema = name.clone();
+    // The caller may be inside a runtime that must not block on itself: do the DDL on a
+    // thread with a runtime of its own.
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async move {
+                let admin = Db::connect(&admin_url).await.unwrap();
+                let stale: Vec<(String,)> = raw::query(
+                    "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'orm\\_iso\\_%'",
+                )
+                .all(&admin)
+                .await
+                .unwrap_or_default();
+                for (s,) in stale {
+                    let owner = s.split('_').nth(2).and_then(|p| p.parse::<u32>().ok());
+                    if owner.is_some_and(|p| {
+                        p == pid || !std::path::Path::new(&format!("/proc/{p}")).exists()
+                    }) {
+                        // Another process may be sweeping it too.
+                        let _ = raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
+                            .run(&admin)
+                            .await;
+                    }
+                }
+                // A test that drops and re-enables an extension re-creates it in its own schema;
+                // the sweep above dropped those, so later processes find them in `public` again.
+                for ext in ["hstore", "ltree", "citext", "pgcrypto", "uuid-ossp"] {
+                    let _ = raw::execute(&format!(
+                        "CREATE EXTENSION IF NOT EXISTS \"{ext}\" SCHEMA public"
+                    ))
+                    .run(&admin)
+                    .await;
+                }
+                raw::execute(&format!("CREATE SCHEMA {schema}"))
+                    .run(&admin)
+                    .await
+                    .unwrap();
+                admin.close().await;
+            });
+    })
+    .join()
+    .unwrap();
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}options=-c%20search_path%3D{name}%2Cpublic")
+}
+
+/// The bare `ORM_PG_URL`, for a test that makes its own database or schema and writes nothing
+/// to `public`.
+pub fn pg_server_url() -> Result<String, std::env::VarError> {
+    std::env::var("ORM_PG_URL")
+}
+
 /// SQLite, then Postgres when configured.
 pub async fn dbs(name: &str) -> Vec<Db> {
     let mut out = vec![sqlite().await];

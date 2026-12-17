@@ -49,7 +49,7 @@ async fn sqlite_ignores_driver_flags() {
 
 #[tokio::test]
 async fn postgres_schema_selection_and_driver_flags() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

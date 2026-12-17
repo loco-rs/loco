@@ -56,7 +56,7 @@ async fn fresh(db: &Db) {
 
 #[tokio::test]
 async fn serial_ltree_citext_money_interval_dump_round_trip() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -125,7 +125,7 @@ async fn serial_ltree_citext_money_interval_dump_round_trip() {
 /// is decided by the sequence name Postgres would give, cut at 63 bytes.
 #[tokio::test]
 async fn serial_dump_with_collided_and_long_sequence_names() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

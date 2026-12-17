@@ -17,7 +17,7 @@ pub struct ArrRow {
 }
 
 async fn db() -> Option<Db> {
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_url().ok()?;
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS ag_arr_rows",

@@ -55,7 +55,7 @@ async fn sqlite_ignores_options_and_resolves_relative_paths() {
 
 #[tokio::test]
 async fn postgres_creates_with_typed_options() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

@@ -51,7 +51,7 @@ async fn a_lost_connection_is_retried_only_when_allowed_and_in_time() {
 async fn advisory_locks_follow_the_option_on_postgres() {
     let lite = Db::connect("sqlite::memory:").await.unwrap();
     assert!(!lite.advisory_locks_enabled());
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -65,7 +65,7 @@ async fn advisory_locks_follow_the_option_on_postgres() {
 
 #[tokio::test]
 async fn a_rollback_error_invalidates_a_postgres_transaction() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

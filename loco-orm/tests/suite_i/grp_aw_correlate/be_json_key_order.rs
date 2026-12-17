@@ -52,7 +52,7 @@ async fn json_object_keys_keep_insertion_order() -> Result<()> {
         true,
     )
     .await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_json_key_order: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

@@ -61,7 +61,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
 async fn nullable_lock_version_on_both_dialects() -> Result<()> {
     let db = Db::connect_with(ConnectOptions::new("sqlite::memory:")).await?;
     checks(&db, SQLITE_DDL).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("w2c_locking: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

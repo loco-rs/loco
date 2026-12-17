@@ -25,7 +25,7 @@ fn parse_accepts_label_paths_only() {
 
 #[tokio::test]
 async fn ltree_round_trip_and_operators() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

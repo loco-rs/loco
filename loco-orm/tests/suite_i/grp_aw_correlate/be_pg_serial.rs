@@ -20,7 +20,7 @@ async fn flags(db: &Db, table: &str) -> Vec<(String, String, bool)> {
 
 #[tokio::test]
 async fn serial_is_decided_by_the_sequence_name() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("be_pg_serial: ORM_PG_URL is not set; skipped");
         return Ok(());
     };
