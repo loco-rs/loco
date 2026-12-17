@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace select_inline -> Result<String> with Ok("xyzzy".into())
+@@ -86,17 +86,17 @@
+     inner.columns = columns;
+     inner.group_by = Vec::new();
+     inner.distinct = true;
+     Ok((select(&inner, dialect)?, key_at))
+ }
+ 
+ /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
+ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
+-    select::select_inline(ast, dialect)
++    Ok("xyzzy".into()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// A raw fragment's text with its binds written in place as literals and no parentheses
+ /// (Rails `sanitize_sql_array`).
+ pub fn sanitize_fragment(
+     text: &str,
+     binds: &[crate::types::Bind],
+     dialect: Dialect,
