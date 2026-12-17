@@ -28,7 +28,7 @@ async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joi
     let tx = cx.tx().await;
     DeveloperFilteredOnJoins::query()
         .change()
-        .set(DeveloperFilteredOnJoins::salary, Some(65000))
+        .salary(Some(65000))
         .update_all(&tx)
         .await
         .unwrap();
@@ -70,7 +70,7 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
     let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
     CwDeveloper::query()
         .create_with_nested(CwDeveloper::projects, params)
-        .create(CwDeveloper::new().set(CwDeveloper::name, "Aaron"), &tx)
+        .create(CwDeveloper::new().name("Aaron"), &tx)
         .await
         .unwrap();
     let after = CwProject::query().count(&tx).await.unwrap();
@@ -109,7 +109,7 @@ async fn dup__test_dup_with_default_scope() {
     // a row's own value wins over the default scope's, and the row keeps it (a `dup` is the same values).
     // `Built` is not `Clone` (it is the values a row will start with, not a record), so there is
     // no `dup` to call: the row's values are what a copy would carry.
-    let new = DsTopic::query().build(DsTopic::new().set(DsTopic::approved, false));
+    let new = DsTopic::query().build(DsTopic::new().approved(false));
     check("L172", &new.get(DsTopic::approved));
 }
 

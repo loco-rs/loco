@@ -271,7 +271,7 @@ async fn relation__mutation__test_regroup() {
 #[tokio::test]
 async fn relation__mutation__test_create_with() {
     let _cx = Cx::new(&[]).await;
-    let q = FakeKlass::query().create_with(FakeKlass::new().set(FakeKlass::foo, "bar"));
+    let q = FakeKlass::query().create_with(FakeKlass::new().foo("bar"));
     let values: serde_json::Map<String, serde_json::Value> = q
         .create_with_values()
         .into_iter()

@@ -16,9 +16,9 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_adding_b
     let no_of_projects = Project::query().count(&tx).await.unwrap();
     let one = Project::find(1, &tx).await.unwrap();
     // `aredridel.projects.concat([Project.find(1), Project.new("name" => "Projekt")])`: nothing is stored yet.
-    let graph = Graph::create(Developer::new().set(Developer::name, "Aredridel"))
+    let graph = Graph::create(Developer::new().name("Aredridel"))
         .habtm(Developer::projects, Graph::of(&one))
-        .habtm(Developer::projects, Project::new().set(Project::name, "Projekt"));
+        .habtm(Developer::projects, Project::new().name("Projekt"));
     check_held(
         "L256",
         &["refute_predicate"],
@@ -53,9 +53,9 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_on_new
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let action_controller = Project::find(2, &tx).await.unwrap();
-    let matz = Graph::create(Developer::new().set(Developer::name, "Matz"))
+    let matz = Graph::create(Developer::new().name("Matz"))
         .habtm(Developer::projects, Graph::of(&action_controller))
-        .habtm(Developer::projects, Project::new().set(Project::name, "ActionWebSearch"))
+        .habtm(Developer::projects, Project::new().name("ActionWebSearch"))
         .save(&tx)
         .await
         .unwrap();
@@ -143,8 +143,8 @@ async fn associations__has_and_belongs_to_many_associations__test_symbols_as_key
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `project.developers << developer; project.save!` on two new records.
-    let project = Graph::create(SymProject::new().set(SymProject::name, "Rails Testing"))
-        .habtm(SymProject::developers, SymDeveloper::new().set(SymDeveloper::name, "David"))
+    let project = Graph::create(SymProject::new().name("Rails Testing"))
+        .habtm(SymProject::developers, SymDeveloper::new().name("David"))
         .save(&tx)
         .await
         .unwrap();
@@ -178,10 +178,10 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `child = SubDeveloper.new(name: "Aredridel"); child.special_projects << SpecialProject.new(..); child.save`
-    let saved = Graph::create(Developer::new().set(Developer::name, "Aredridel"))
+    let saved = Graph::create(Developer::new().name("Aredridel"))
         .habtm(
             Developer::special_projects,
-            SpecialProject::new().set(SpecialProject::name, "Special Project"),
+            SpecialProject::new().name("Special Project"),
         )
         .save(&tx)
         .await;
@@ -216,9 +216,9 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.new(name: "Marcel", salary: 75000)` with two projects built on it, then saved.
-    let marcel = Graph::create(Developer::new().set(Developer::name, "Marcel").set(Developer::salary, 75000))
-        .habtm(Developer::projects, Project::new().set(Project::name, "Make bed"))
-        .habtm(Developer::projects, Project::new().set(Project::name, "Lie in it"))
+    let marcel = Graph::create(Developer::new().name("Marcel").salary(75000))
+        .habtm(Developer::projects, Project::new().name("Make bed"))
+        .habtm(Developer::projects, Project::new().name("Lie in it"))
         .save(&tx)
         .await
         .unwrap();
@@ -252,8 +252,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_collecti
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let devel = Developer::new().set(Developer::name, "Fred Wu").create(&tx).await.unwrap();
-    let grimetime = Project::new().set(Project::name, "Grimetime").create(&tx).await.unwrap();
+    let devel = Developer::new().name("Fred Wu").create(&tx).await.unwrap();
+    let grimetime = Project::new().name("Grimetime").create(&tx).await.unwrap();
     devel
         .assoc(Developer::projects)
         .push(&grimetime, &tx)
@@ -276,13 +276,13 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
     for i in (0..4).rev() {
         developers.push(
             Developer::new()
-                .set(Developer::name, format!("JME {i}"))
+                .name(format!("JME {i}"))
                 .create(&tx)
                 .await
                 .unwrap(),
         );
     }
-    let new_project = Graph::create(Project::new().set(Project::name, "Grimetime"))
+    let new_project = Graph::create(Project::new().name("Grimetime"))
         .set_ids(Project::developers, [developers[0].id, developers[1].id])
         .habtm(Project::non_unique_developers, Graph::of(&developers[2]))
         .habtm(Project::non_unique_developers, Graph::of(&developers[3]));
@@ -355,7 +355,7 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
         .unwrap();
     // `project.developers << jamis; project.save!`, and the project's `after_create` adds David. A model's hooks hold no
     // connection here, so the second link is written with the first, in the one save.
-    let project = Graph::create(Project::new().set(Project::name, "Cooking with Bertie"))
+    let project = Graph::create(Project::new().name("Cooking with Bertie"))
         .habtm(Project::developers, Graph::of(&jamis))
         .habtm(Project::developers, Graph::of(&david))
         .save(&tx)

@@ -23,8 +23,8 @@ const FIXTURES: &[&str] = &[
 async fn setup(tx: &Transaction<'_>) -> Member {
     let member = Member::find(1, tx).await.unwrap();
     MemberDetail::new()
-        .set(MemberDetail::member_id, Some(member.id))
-        .set(MemberDetail::organization_id, Some(Id::new(467_475_935)))
+        .member_id(Some(member.id))
+        .organization_id(Some(Id::new(467_475_935)))
         .create(tx)
         .await
         .unwrap();
@@ -101,19 +101,19 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Firm::new()
-        .set(Firm::name, "Adequate Holdings")
+        .name("Adequate Holdings")
         .create(&tx)
         .await
         .unwrap();
     let project = Project::new()
-        .set(Project::name, "Project 1")
-        .set(Project::firm_id, Some(firm.id))
+        .name("Project 1")
+        .firm_id(Some(firm.id))
         .create(&tx)
         .await
         .unwrap();
     Developer::new()
-        .set(Developer::name, "Gorbypuff")
-        .set(Developer::firm_id, Some(firm.id))
+        .name("Gorbypuff")
+        .firm_id(Some(firm.id))
         .create(&tx)
         .await
         .unwrap();

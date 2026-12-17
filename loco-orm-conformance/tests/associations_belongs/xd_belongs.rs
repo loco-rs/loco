@@ -46,15 +46,15 @@ async fn associations__belongs_to_associations__test_build_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let client = Client::new()
-        .set(Client::type_, "Client")
-        .set(Client::name, "Client Company")
+        .type_("Client")
+        .name("Client Company")
         .create(&tx)
         .await
         .unwrap();
     // `client.build_firm { |f| f.name = "Agency Company" }`: the block is the builder's call.
     let firm = client
         .assoc(Client::firm)
-        .build(Company::new().set(Company::name, "Agency Company"));
+        .build(Company::new().name("Agency Company"));
     check("L1510", &firm.get(Company::name));
 }
 
@@ -73,7 +73,7 @@ async fn associations__belongs_to_associations__test_reloading_the_belonging_obj
     check("L492", &account.firm().map(|f| f.name.clone()));
     Company::filter(Company::id.eq(account.firm().unwrap().id))
         .change()
-        .set(Company::name, "ODEGY")
+        .name("ODEGY")
         .update_all(&tx)
         .await
         .unwrap();
@@ -101,7 +101,7 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     check("L529", &account.firm().map(|f| f.name.clone()));
     Company::filter(Company::id.eq(account.firm().unwrap().id))
         .change()
-        .set(Company::name, "ODEGY")
+        .name("ODEGY")
         .update_all(&tx)
         .await
         .unwrap();
@@ -122,10 +122,10 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = LineItem::new().create(&tx).await.unwrap();
-    let invoice = Invoice::new().set(Invoice::balance, 0).create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
     let item = item
         .change()
-        .set(LineItem::invoice_id, invoice.id)
+        .invoice_id(invoice.id)
         .update(&tx)
         .await
         .unwrap();
@@ -140,15 +140,15 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = LineItem::new().create(&tx).await.unwrap();
-    let invoice = Invoice::new().set(Invoice::balance, 0).create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
     let item = item
         .change()
-        .set(LineItem::invoice_id, invoice.id)
+        .invoice_id(invoice.id)
         .update(&tx)
         .await
         .unwrap();
     // `line_item.invoice = nil` (unsaved) then `touch`: the removed parent is touched as well.
-    let (_, sql) = capture(item.change().set(LineItem::invoice_id, None).update(&tx)).await;
+    let (_, sql) = capture(item.change().invoice_id(None).update(&tx)).await;
     check("L863", &(sql.statements.len() + WRAP));
 }
 
@@ -158,16 +158,16 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = LineItem::new().create(&tx).await.unwrap();
-    let invoice = Invoice::new().set(Invoice::balance, 0).create(&tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(&tx).await.unwrap();
     let item = item
         .change()
-        .set(LineItem::invoice_id, invoice.id)
+        .invoice_id(invoice.id)
         .update(&tx)
         .await
         .unwrap();
-    let other = Invoice::new().set(Invoice::balance, 0).create(&tx).await.unwrap();
+    let other = Invoice::new().balance(0).create(&tx).await.unwrap();
     // `line_item.invoice = Invoice.create!` (unsaved) then `touch`: both parents are touched.
-    let (_, sql) = capture(item.change().set(LineItem::invoice_id, other.id).update(&tx)).await;
+    let (_, sql) = capture(item.change().invoice_id(other.id).update(&tx)).await;
     check("L901", &(sql.statements.len() + WRAP));
 }
 
@@ -197,7 +197,7 @@ async fn associations__belongs_to_associations__test_reloading_association_with_
     // `client.client_of = first_firm.id; firm.reload`
     let client = client
         .change()
-        .set(Client::client_of, Id::new(FIRST_FIRM))
+        .client_of(Id::new(FIRST_FIRM))
         .update(&tx)
         .await
         .unwrap();
@@ -212,8 +212,8 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let client = PkClient::new()
-        .set(PkClient::type_, "Client")
-        .set(PkClient::name, "Primary key client")
+        .type_("Client")
+        .name("Primary key client")
         .create(&tx)
         .await
         .unwrap();
@@ -221,7 +221,7 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     // column (`firm_name`) holds the firm's `name`, the target's `primary_key`.
     let (client, _apple) = client
         .assoc(PkClient::firm_with_primary_key)
-        .create(Company::new().set(Company::name, "Apple"), &tx)
+        .create(Company::new().name("Apple"), &tx)
         .await
         .unwrap();
     check("L469", &client.firm_name);
@@ -322,10 +322,10 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     check("L573", &loaded.sponsorable().map(|_| 1));
     check("L575", &loaded.sponsorable().map(|_| 1));
     // `sponsor.sponsorable = Member.new(..)`: the association's class is `Member`.
-    let member = AhMember::new().set(AhMember::name, "Bert").create(&tx).await.unwrap();
+    let member = AhMember::new().name("Bert").create(&tx).await.unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
-        .set_morph(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
+        .sponsorable(AgSponsorable::AhMember(member.id))
         .update_all(&tx)
         .await
         .unwrap();
@@ -358,7 +358,7 @@ async fn associations__belongs_to_associations__test_assigning_nil_on_an_associa
     let tx = cx.tx().await;
     let book = BBook::new().create(&tx).await.unwrap();
     let citation = BCitation::new()
-        .set(BCitation::book1_id, book.id)
+        .book1_id(book.id)
         .create(&tx)
         .await
         .unwrap();

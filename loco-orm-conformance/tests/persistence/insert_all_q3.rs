@@ -12,7 +12,7 @@ const FIXTURES: &[&str] = &["books"];
 async fn insert_all__test_insert_all_returns_nothing_if_returning_is_empty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_all([Book::new().set(Book::name, "Rework").set(Book::author_id, 1)])
+    let inserted = Book::insert_all([Book::new().name("Rework").author_id(1)])
         .run(&tx)
         .await;
     // One row went in and nothing came back: no column is listed.
@@ -25,7 +25,7 @@ async fn insert_all__test_insert_all_returns_requested_fields() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Value only: loco-orm's `RETURNING` lists every column, Rails' lists `id, name`.
-    let rows = Book::insert_all([Book::new().set(Book::name, "Rework").set(Book::author_id, 1)])
+    let rows = Book::insert_all([Book::new().name("Rework").author_id(1)])
         .returning(&tx)
         .await;
     check(
@@ -42,8 +42,8 @@ async fn insert_all__test_insert_all_will_raise_if_duplicates_are_skipped_only_f
     // `unique_by: :index_books_on_author_id_and_name`: only a clash on that index is skipped;
     // the row's id 1 clashes on the key, which raises.
     let row = Book::new()
-        .set(Book::id, Id::new(1))
-        .set(Book::name, "Agile Web Development with Rails");
+        .id(Id::new(1))
+        .name("Agile Web Development with Rails");
     let inserted = Book::upsert(row)
         .on_conflict((Book::author_id, Book::name))
         .ignore()
@@ -62,10 +62,10 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
         .unwrap();
     Book::upsert(
         Book::new()
-            .set(Book::name, "Out of the Silent Planet")
-            .set(Book::author_id, 7)
-            .set(Book::isbn, "1974522598")
-            .set(Book::published_on, date),
+            .name("Out of the Silent Planet")
+            .author_id(7)
+            .isbn("1974522598")
+            .published_on(date),
     )
     .on_conflict(Book::id)
     .update_all_columns()
@@ -76,9 +76,9 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
     // the second row has no `published_on`, so the index does not apply and a row is added.
     Book::upsert(
         Book::new()
-            .set(Book::name, "Perelandra")
-            .set(Book::author_id, 7)
-            .set(Book::isbn, "1974522598"),
+            .name("Perelandra")
+            .author_id(7)
+            .isbn("1974522598"),
     )
     .on_conflict(Book::isbn)
     .target_where(Book::published_on.is_not_null())
@@ -108,10 +108,10 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     // The recorded days are `1.days.ago`, `2.days.ago`, `3.days.ago` of the recording date.
     let row = |city: &str, logdate, t, s| {
         Measurement::new()
-            .set(Measurement::city_id, city)
-            .set(Measurement::logdate, logdate)
-            .set(Measurement::peaktemp, t)
-            .set(Measurement::unitsales, s)
+            .city_id(city)
+            .logdate(logdate)
+            .peaktemp(t)
+            .unitsales(s)
     };
     Measurement::upsert_all([
         row("1", day(1, 12), 1, 1),

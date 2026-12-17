@@ -28,7 +28,7 @@ async fn attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_
     }
     let _cx = Cx::new(&[]).await;
     // `subclass.build(id: 123_456)`, then `object.id_value`.
-    let object = AtTopic::new().set(AtTopic::id, Id::new(123_456));
+    let object = AtTopic::new().id(Id::new(123_456));
     check("L1521", &object.attribute(AtTopic::id_value));
 }
 
@@ -40,6 +40,6 @@ async fn attribute_methods__test_alias_attribute_method_on_a_sti_class_is_availa
     }
     let _cx = Cx::new(&[]).await;
     // `subsubclass.build(body: "Text")`, then `comment.text`.
-    let comment = AtAliasComment::new().set(AtAliasComment::body, "Text");
+    let comment = AtAliasComment::new().body("Text");
     check("L1611", &comment.attribute(AtAliasComment::text));
 }

@@ -180,7 +180,7 @@ async fn persistence__test_returns_object_even_if_validations_failed() {
         .unwrap();
     let tried = ValidDeveloper::query()
         .order(ValidDeveloper::id)
-        .try_update(&tx, |c| c.set(ValidDeveloper::salary, Some(1_000_000)))
+        .try_update(&tx, |c| c.salary(Some(1_000_000)))
         .await
         .unwrap();
     let returned: Vec<ValidDeveloper> = tried.iter().map(|(d, _)| d.clone()).collect();
@@ -283,7 +283,7 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
         OwnerGraph::of(&owner)
             .has_many(
                 MiOwner::pets,
-                OwnerGraph::update(pet.change().set(MiPet::name, "Alfred").no_touch()),
+                OwnerGraph::update(pet.change().name("Alfred").no_touch()),
             )
             .save(sp)
             .await

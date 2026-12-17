@@ -171,7 +171,7 @@ async fn relations__test_count_explicit_columns() {
     Post::query()
         .all_rows()
         .change()
-        .set(Post::legacy_comments_count, None)
+        .legacy_comments_count(None)
         .update_all(&tx)
         .await
         .unwrap();

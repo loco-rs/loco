@@ -33,8 +33,8 @@ async fn calculations__test_should_group_by_multiple_fields_when_table_name_is_t
     let tx = cx.tx().await;
     for _ in 0..2 {
         TooLong::new()
-            .set(TooooooooooooooooooooooooooooooooooLongTableName::toooooooo_long_a_id, 1)
-            .set(TooooooooooooooooooooooooooooooooooLongTableName::toooooooo_long_b_id, 2)
+            .toooooooo_long_a_id(1)
+            .toooooooo_long_b_id(2)
             .create(&tx)
             .await
             .unwrap();
@@ -70,7 +70,7 @@ async fn calculations__test_should_calculate_against_given_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = Developer::new()
-        .set(Developer::name, "developer")
+        .name("developer")
         .create(&tx)
         .await
         .unwrap();
@@ -79,8 +79,8 @@ async fn calculations__test_should_calculate_against_given_relation() {
     for message in ["Computer created", "first log", "second log"] {
         logs.push(
             AuditLog::new()
-                .set(AuditLog::message, message)
-                .set(AuditLog::developer_id, developer.id)
+                .message(message)
+                .developer_id(developer.id)
                 .create(&tx)
                 .await
                 .unwrap(),
@@ -296,7 +296,7 @@ async fn calculations__test_should_count_scoped_select_with_options() {
     Account::query()
         .all_rows()
         .change()
-        .set(Account::credit_limit, None::<i32>)
+        .credit_limit(None::<i32>)
         .update_all(&tx)
         .await
         .unwrap();
@@ -312,8 +312,8 @@ async fn calculations__test_should_count_scoped_select_with_options() {
         .await
         .unwrap()
         .unwrap();
-    last.change().set(Account::credit_limit, 49).update(&tx).await.unwrap();
-    first.change().set(Account::credit_limit, 51).update(&tx).await.unwrap();
+    last.change().credit_limit(49).update(&tx).await.unwrap();
+    first.change().credit_limit(51).update(&tx).await.unwrap();
     let n = Account::filter(Account::credit_limit.ge(50))
         .select(Account::credit_limit)
         .count_values(&tx)
@@ -402,7 +402,7 @@ async fn calculations__test_pluck_type_cast() {
 async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = Company::new().set(Company::name, "test").create(&tx).await.unwrap();
+    let company = Company::new().name("test").create(&tx).await.unwrap();
     // `Contract#update_metadata` (before_save): the JSON the callback writes.
     let metadata = serde_json::json!({
         "code": format!("{:08x}", company.id.into_inner()),
@@ -411,9 +411,9 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
     })
     .to_string();
     let contract = Contract::new()
-        .set(Contract::company_id, company.id)
-        .set(Contract::developer_id, Id::new(7))
-        .set(Contract::metadata, metadata)
+        .company_id(company.id)
+        .developer_id(Id::new(7))
+        .metadata(metadata)
         .create(&tx)
         .await
         .unwrap();
@@ -455,7 +455,7 @@ async fn company_with_five_contracts(tx: &Transaction<'_>, scope: Option<[i64; 2
     .unwrap();
     for _ in 0..5 {
         Contract::new()
-            .set(Contract::company_id, company.id)
+            .company_id(company.id)
             .create(tx)
             .await
             .unwrap();
@@ -480,7 +480,7 @@ async fn calculations__test_ids_on_relation() {
         .unwrap()
         .unwrap();
     Contract::new()
-        .set(Contract::company_id, company.id)
+        .company_id(company.id)
         .create(&tx)
         .await
         .unwrap();
@@ -522,12 +522,12 @@ async fn calculations__test_ids_with_polymorphic_relation_join() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let part = ShipPart::new()
-        .set(ShipPart::name, "has trinket")
+        .name("has trinket")
         .create(&tx)
         .await
         .unwrap();
     Trinket::new()
-        .set_morph(Trinket::looter, TrinketLooter::from(part.id))
+        .looter(TrinketLooter::from(part.id))
         .create(&tx)
         .await
         .unwrap();
@@ -588,7 +588,7 @@ async fn calculations__test_ids_with_includes_and_non_primary_key_order() {
     for (n, company) in companies.iter().enumerate() {
         Company::filter(Company::id.eq(company.id))
             .change()
-            .set(Company::rating, i64::try_from(n).unwrap() + 2)
+            .rating(i64::try_from(n).unwrap() + 2)
             .update_all(&tx)
             .await
             .unwrap();
@@ -632,7 +632,7 @@ async fn calculations__test_ids_with_includes_and_table_scope() {
         .unwrap()
         .unwrap();
     let contract = Contract::new()
-        .set(Contract::company_id, company.id)
+        .company_id(company.id)
         .create(&tx)
         .await
         .unwrap();
@@ -656,7 +656,7 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
         .unwrap()
         .unwrap();
     let contract = Contract::new()
-        .set(Contract::company_id, company.id)
+        .company_id(company.id)
         .create(&tx)
         .await
         .unwrap();

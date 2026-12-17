@@ -67,7 +67,7 @@ async fn attribute_methods__test_undeclared_attribute_method_does_not_affect_res
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::new().set(AtTopic::title, "Budget").create(&tx).await.unwrap();
+    let topic = AtTopic::new().title("Budget").create(&tx).await.unwrap();
     let methods = AttributeMethods::<AtTopic>::new();
     check("L685", &methods.responds_to("title"));
     check("L686", &methods.call(&topic, "title", &[]).unwrap());
@@ -80,7 +80,7 @@ async fn attribute_methods__test_declared_prefixed_attribute_method_affects_resp
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::new().set(AtTopic::title, "Budget").create(&tx).await.unwrap();
+    let topic = AtTopic::new().title("Budget").create(&tx).await.unwrap();
     for prefix in ["default_", "title_"] {
         let methods = AttributeMethods::<AtTopic>::new().prefix(prefix, echo());
         let meth = format!("{prefix}title");
@@ -94,7 +94,7 @@ async fn attribute_methods__test_declared_suffixed_attribute_method_affects_resp
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::new().set(AtTopic::title, "Budget").create(&tx).await.unwrap();
+    let topic = AtTopic::new().title("Budget").create(&tx).await.unwrap();
     for suffix in ["_default", "_title_default", "_it!", "_candidate=", "able?"] {
         let methods = AttributeMethods::<AtTopic>::new().suffix(suffix, echo());
         let meth = format!("title{suffix}");
@@ -108,7 +108,7 @@ async fn attribute_methods__test_declared_affixed_attribute_method_affects_respo
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let topic = AtTopic::new().set(AtTopic::title, "Budget").create(&tx).await.unwrap();
+    let topic = AtTopic::new().title("Budget").create(&tx).await.unwrap();
     for (prefix, suffix) in [
         ("mark_", "_for_update"),
         ("reset_", "!"),

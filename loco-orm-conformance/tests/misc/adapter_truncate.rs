@@ -69,7 +69,7 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
     // `Movie.delete_all`, then `reset_pk_sequence! "movies"`.
     Movy::query().all_rows().delete_all(db).await.unwrap();
     db.schema().reset_pk_sequence("movies").await.unwrap();
-    let movie = Movy::new().set(Movy::name, "fight club").create(db).await.unwrap();
+    let movie = Movy::new().name("fight club").create(db).await.unwrap();
     check("L528", &movie.movieid);
 }
 
@@ -84,8 +84,8 @@ async fn adapter__test_reset_table_with_non_integer_pk() {
     db.schema().reset_pk_sequence("subscribers").await.unwrap();
     // `sub.id = "bob drake"; assert_nothing_raised { sub.save! }`: the key is the text `nick`.
     let saved = Subscriber::new()
-        .set(Subscriber::nick, "bob drake")
-        .set(Subscriber::name, "robert drake")
+        .nick("bob drake")
+        .name("robert drake")
         .create(db)
         .await;
     check("L536", &saved.is_ok());

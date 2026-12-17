@@ -118,7 +118,7 @@ async fn adapters__postgresql__bytea__test_write_value() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = ByteaDataType::new()
-        .set(ByteaDataType::payload, Some(vec![0x1f]))
+        .payload(Some(vec![0x1f]))
         .create(cx.db())
         .await
         .unwrap();
@@ -141,7 +141,7 @@ async fn adapters__postgresql__bytea__test_write_binary() {
         .unwrap();
     check("L100", &(data.len() > 1));
     let record = ByteaDataType::new()
-        .set(ByteaDataType::payload, Some(data))
+        .payload(Some(data))
         .create(cx.db())
         .await
         .unwrap();
@@ -167,7 +167,7 @@ async fn adapters__postgresql__bytea__test_write_nil() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = ByteaDataType::new()
-        .set(ByteaDataType::payload, None)
+        .payload(None)
         .create(cx.db())
         .await
         .unwrap();
@@ -194,7 +194,7 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_value() {
     setup(&cx).await;
     // `@type.deserialize(data)` of binary data is the same bytes: stored and read back.
     let record = ByteaDataType::new()
-        .set(ByteaDataType::payload, Some(vec![0x1f, 0x8b]))
+        .payload(Some(vec![0x1f, 0x8b]))
         .create(cx.db())
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn adapters__postgresql__bytea__test_type_case_nil() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = ByteaDataType::new()
-        .set(ByteaDataType::payload, None)
+        .payload(None)
         .create(cx.db())
         .await
         .unwrap();

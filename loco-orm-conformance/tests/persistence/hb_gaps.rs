@@ -13,8 +13,8 @@ async fn locking__test_removing_has_and_belongs_to_many_associations_upon_destro
     let tx = cx.tx().await;
     // Rails' person is the fourth of the run: its id is in the recorded statements.
     let person = RichPerson::new()
-        .set(RichPerson::id, Id::<RichPerson>::new(4))
-        .set(RichPerson::first_name, "Jon")
+        .id(Id::<RichPerson>::new(4))
+        .first_name("Jon")
         .create(&tx)
         .await
         .unwrap();

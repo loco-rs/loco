@@ -83,7 +83,7 @@ async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pepper = Vegetable::new()
-        .set(Vegetable::name, "Red Pepper")
+        .name("Red Pepper")
         .create(&tx)
         .await
         .unwrap();
@@ -121,7 +121,7 @@ async fn inheritance__test_alt_inheritance_find_all() {
 async fn inheritance__test_inheritance_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::new().set(Firm::name, "Next Angle").create(&tx).await.unwrap();
+    let firm = Firm::new().name("Next Angle").create(&tx).await.unwrap();
     check(
         "L269",
         &AnyCompany::find(company(firm.id.into_inner()), &tx).await,
@@ -132,7 +132,7 @@ async fn inheritance__test_inheritance_save() {
 async fn inheritance__test_alt_inheritance_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cabbage = Cabbage::new().set(Cabbage::name, "Savoy").create(&tx).await.unwrap();
+    let cabbage = Cabbage::new().name("Savoy").create(&tx).await.unwrap();
     check(
         "L277",
         &AnyVegetable::find(vegetable(cabbage.id.into_inner()), &tx).await,
@@ -182,7 +182,7 @@ async fn inheritance__test_update_all_within_inheritance() {
     // `Client` is what keeps the firms out.
     Client::query()
         .change()
-        .set(Client::name, "I am a client")
+        .name("I am a client")
         .update_all(&tx)
         .await
         .unwrap();
@@ -201,7 +201,7 @@ async fn inheritance__test_alt_update_all_within_inheritance() {
     let tx = cx.tx().await;
     Cabbage::query()
         .change()
-        .set(Cabbage::name, "the cabbage")
+        .name("the cabbage")
         .update_all(&tx)
         .await
         .unwrap();

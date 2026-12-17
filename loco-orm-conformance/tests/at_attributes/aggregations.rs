@@ -193,7 +193,7 @@ async fn aggregations__test_reloaded_instance_refreshes_aggregations() {
     Customer::query()
         .all_rows()
         .change()
-        .set(Customer::gps_location, Some("24x113".to_owned()))
+        .gps_location(Some("24x113".to_owned()))
         .update_all(&tx)
         .await
         .expect("update_all");
@@ -217,7 +217,7 @@ async fn aggregations__test_allow_nil_address_loaded_when_only_some_attributes_a
     zaphod
         .clone()
         .change()
-        .set(Customer::address_street, None)
+        .address_street(None)
         .update(&tx)
         .await
         .expect("update");

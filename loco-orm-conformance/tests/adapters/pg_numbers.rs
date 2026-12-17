@@ -52,15 +52,15 @@ async fn adapters__postgresql__numbers__test_update() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = PostgresqlNumber::new()
-        .set(PostgresqlNumber::single, 123.456)
-        .set(PostgresqlNumber::double, 123_456.789)
+        .single(123.456)
+        .double(123_456.789)
         .create(cx.db())
         .await
         .unwrap();
     record
         .change()
-        .set(PostgresqlNumber::single, 789.012)
-        .set(PostgresqlNumber::double, 789_012.345)
+        .single(789.012)
+        .double(789_012.345)
         .update(cx.db())
         .await
         .unwrap();
@@ -78,16 +78,16 @@ async fn adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = PostgresqlNumber::new()
-        .set(PostgresqlNumber::single, f32::INFINITY)
-        .set(PostgresqlNumber::double, f64::NEG_INFINITY)
+        .single(f32::INFINITY)
+        .double(f64::NEG_INFINITY)
         .create(cx.db())
         .await
         .unwrap();
     let record = PostgresqlNumber::find(record.id, cx.db()).await.unwrap();
     let same = record
         .change()
-        .set(PostgresqlNumber::single, f32::INFINITY)
-        .set(PostgresqlNumber::double, f64::NEG_INFINITY);
+        .single(f32::INFINITY)
+        .double(f64::NEG_INFINITY);
     check("L57", &!same.has_changes_to_save());
 }
 
@@ -99,12 +99,12 @@ async fn adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_recor
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let record = PostgresqlNumber::new()
-        .set(PostgresqlNumber::single, f32::NAN)
-        .set(PostgresqlNumber::double, f64::NAN)
+        .single(f32::NAN)
+        .double(f64::NAN)
         .create(cx.db())
         .await
         .unwrap();
     let record = PostgresqlNumber::find(record.id, cx.db()).await.unwrap();
-    let same = record.change().set(PostgresqlNumber::single, f32::NAN).set(PostgresqlNumber::double, f64::NAN);
+    let same = record.change().single(f32::NAN).double(f64::NAN);
     check("L65", &!same.has_changes_to_save());
 }

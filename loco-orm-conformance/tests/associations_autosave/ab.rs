@@ -41,17 +41,17 @@ const WRAP: usize = 2;
 async fn autosave_association__test_should_not_load_the_associated_model_4() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().set(Pirate::catchphrase, CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     Ship::new()
-        .set(Ship::name, "Nights Dirty Lightning")
-        .set(Ship::pirate_id, pirate.id)
+        .name("Nights Dirty Lightning")
+        .pirate_id(pirate.id)
         .create(&tx)
         .await
         .unwrap();
     // `@pirate.catchphrase = "Arr"; @pirate.save!` under `assert_queries_count(3)`: the save is
     // one `UPDATE` in its own transaction; the has_one ship is not read.
     let (saved, sql) =
-        capture(Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")).save(&tx)).await;
+        capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
     saved.unwrap();
     check("L1797", &(sql.statements.len() + WRAP));
 }
@@ -60,17 +60,17 @@ async fn autosave_association__test_should_not_load_the_associated_model_4() {
 async fn autosave_association__test_should_not_load_the_associated_model_5() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().set(Pirate::catchphrase, CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     let ship = Ship::new()
-        .set(Ship::name, "Nights Dirty Lightning")
-        .set(Ship::pirate_id, pirate.id)
+        .name("Nights Dirty Lightning")
+        .pirate_id(pirate.id)
         .create(&tx)
         .await
         .unwrap();
     // `@ship.name = "The Vile Serpent"; @ship.save!` under `assert_queries_count(3)`: one
     // `UPDATE`; the belongs_to pirate is not read.
     let (saved, sql) =
-        capture(Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent")).save(&tx)).await;
+        capture(Graph::update(ship.clone().change().name("The Vile Serpent")).save(&tx)).await;
     saved.unwrap();
     check("L1999", &(sql.statements.len() + WRAP));
 }
@@ -101,7 +101,7 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
     // more (`post.reload.tags_count` / `comment.reload.tags_count` after the write).
     let moved = tagging
         .change()
-        .set_morph(CountingTagging::taggable, CountingTaggingTaggable::CountedTaggedComment(comment.id))
+        .taggable(CountingTaggingTaggable::CountedTaggedComment(comment.id))
         .update(&tx)
         .await
         .unwrap();
@@ -111,7 +111,7 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
     // `tagging.taggable_type = "Post"; tagging.taggable_id = post.id; tagging.save!`: back.
     moved
         .change()
-        .set_morph(CountingTagging::taggable, CountingTaggingTaggable::CountedTaggedPost(post.id))
+        .taggable(CountingTaggingTaggable::CountedTaggedPost(post.id))
         .update(&tx)
         .await
         .unwrap();
@@ -128,9 +128,9 @@ async fn associations__belongs_to_associations__test_destroying_polymorphic_chil
     // An explicit key leaves the table's PostgreSQL sequence where it was (a sequence is not
     // rolled back with the transaction, and `test_polymorphic_with_custom_primary_key` reads the
     // first value of the same one).
-    let toy = Toy::new().set(Toy::toy_id, Id::new(900)).create(&tx).await.unwrap();
+    let toy = Toy::new().toy_id(Id::new(900)).create(&tx).await.unwrap();
     let sponsor = SponsorWithTouchInverse::new()
-        .set_morph(SponsorWithTouchInverse::sponsorable, toy.toy_id)
+        .sponsorable(toy.toy_id)
         .create(&tx)
         .await
         .unwrap();
@@ -168,7 +168,7 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     // the loaded account is unchanged and is not written.
     let renamed = format!("{}-changed", firm.name.clone().unwrap());
     let (saved, sql) = capture(
-        Graph::update(firm.clone().change().set(Firm::name, renamed))
+        Graph::update(firm.clone().change().name(renamed))
             .has_one(Firm::account, Graph::of(&account))
             .save(&tx),
     )
@@ -187,7 +187,7 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     check("L280", &sql.statements.len());
     // `firm = Firm.first.dup; firm.account = Account.first; firm.save!`: the new firm is
     // inserted and the existing account moves to it.
-    let copy = || Firm::new().set(Firm::type_, "Firm").set(Firm::name, firm.name.clone().unwrap());
+    let copy = || Firm::new().type_("Firm").name(firm.name.clone().unwrap());
     let (saved, sql) = capture(
         Graph::create(copy())
             .has_one(Firm::account, Graph::of(&account))
@@ -201,7 +201,7 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
         Graph::create(copy())
             .has_one(
                 Firm::account,
-                Account::new().set(Account::credit_limit, account.credit_limit.unwrap()),
+                Account::new().credit_limit(account.credit_limit.unwrap()),
             )
             .save(&tx),
     )
@@ -220,13 +220,13 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
         .run(&tx)
         .await
         .unwrap();
-    let pirate = Pirate::new().set(Pirate::catchphrase, CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     let mut birds = Vec::new();
     for i in 0..3 {
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, format!("unique_birds_{i}")), &tx)
+                .create(Bird::new().name(format!("unique_birds_{i}")), &tx)
                 .await
                 .unwrap(),
         );
@@ -237,7 +237,7 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
         .has_many(Pirate::birds, Destroy(birds[0].clone()))
         .has_many(
             Pirate::birds,
-            Bird::new().set(Bird::name, birds[0].name.clone().unwrap()),
+            Bird::new().name(birds[0].name.clone().unwrap()),
         )
         .save(&tx)
         .await
@@ -281,7 +281,7 @@ async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cach
     // `posts(:welcome).taggings.create(tag: tags(:general))`
     let tagging = post
         .assoc(CountedTaggedPost::taggings)
-        .create(CountingTagging::new().set(CountingTagging::tag_id, Id::<AbTag>::new(1)), &tx)
+        .create(CountingTagging::new().tag_id(Id::<AbTag>::new(1)), &tx)
         .await
         .unwrap();
     check(
@@ -309,7 +309,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     // `post.tags.create!(name: "doomed")`
     let tag = post
         .assoc(CountedTaggedPost::tags)
-        .create(AbTag::new().set(AbTag::name, "doomed"), &tx)
+        .create(AbTag::new().name("doomed"), &tx)
         .await
         .unwrap();
     let before = CountedTaggedPost::find(post.id, &tx)
@@ -360,7 +360,7 @@ async fn autosave_association__test_errors_should_be_indexed_when_passed_as_arra
     );
     check(
         "L605",
-        &(peg_kinds(Graph::create(TuningPeg::new().set(TuningPeg::pitch, 440.0)).validate()).is_none()),
+        &(peg_kinds(Graph::create(TuningPeg::new().pitch(440.0)).validate()).is_none()),
     );
     let errors = guitar_with_pegs!().validate().unwrap_err();
     check(
@@ -415,7 +415,7 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_passed
     );
     check(
         "L652",
-        &(peg_kinds(Graph::create(TuningPeg::new().set(TuningPeg::pitch, 440.0)).validate()).is_none()),
+        &(peg_kinds(Graph::create(TuningPeg::new().pitch(440.0)).validate()).is_none()),
     );
     let errors = guitar_with_pegs!().validate().unwrap_err();
     check(
@@ -443,30 +443,30 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().set(Pirate::catchphrase, CATCH).create(&tx).await.unwrap();
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     let mut birds = Vec::new();
     for name in ["Posideons Killer", "Killer bandita Dionne"] {
         birds.push(
             pirate
                 .assoc(Pirate::birds)
-                .create(Bird::new().set(Bird::name, name), &tx)
+                .create(Bird::new().name(name), &tx)
                 .await
                 .unwrap(),
         );
     }
     let (saved, sql) =
-        capture(Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr")).save(&tx)).await;
+        capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
     let pirate = saved.unwrap();
     check("L2164", &(sql.statements.len() + WRAP));
     let (saved, sql) = capture(
         Graph::update(pirate.change().catchphrase("Yarr"))
             .has_many(
                 Pirate::birds,
-                Graph::update(birds[0].clone().change().set(Bird::name, "Grace OMalley")),
+                Graph::update(birds[0].clone().change().name("Grace OMalley")),
             )
             .has_many(
                 Pirate::birds,
-                Graph::update(birds[1].clone().change().set(Bird::name, "Privateers Greed")),
+                Graph::update(birds[1].clone().change().name("Privateers Greed")),
             )
             .save(&tx),
     )

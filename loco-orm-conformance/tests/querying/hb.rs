@@ -18,12 +18,12 @@ async fn relation__delete_all__test_delete_all_return_value_ignores_cascades() {
     .await;
     let tx = cx.tx().await;
     let student = h1::Student::new()
-        .set(Student::name, "Ruy Rocha")
+        .name("Ruy Rocha")
         .create(&tx)
         .await
         .unwrap();
     let lesson = h1::Lesson::new()
-        .set(Lesson::name, "Anything Possible")
+        .name("Anything Possible")
         .create(&tx)
         .await
         .unwrap();

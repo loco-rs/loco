@@ -26,8 +26,8 @@ fn any_within(outcome: &Outcome) -> bool {
 async fn validations__length_validation__test_validates_size_of_association() {
     let _cx = Cx::new(&[]).await;
     // `validates_size_of :pets, minimum: 1` on `Owner.new("name" => "nopets")`.
-    let owner = || VaOwner::new().set(VaOwner::name, "nopets");
-    let apet = [VaPet::new().set(VaPet::name, "apet")];
+    let owner = || VaOwner::new().name("nopets");
+    let apet = [VaPet::new().name("apet")];
     let o = owner().validate_children(VaOwner::pets.holding(&apet[..0]));
     check("L20", &o.is_ok());
     check("L21", &any(&o));
@@ -44,11 +44,11 @@ async fn validations__length_validation__test_validates_size_of_association() {
 async fn validations__length_validation__test_validates_size_of_association_using_within() {
     let _cx = Cx::new(&[]).await;
     // `within: 1..2`.
-    let owner = || VaOwnerWithin::new().set(VaOwnerWithin::name, "nopets");
+    let owner = || VaOwnerWithin::new().name("nopets");
     let pets = [
-        VaPet::new().set(VaPet::name, "apet"),
-        VaPet::new().set(VaPet::name, "apet"),
-        VaPet::new().set(VaPet::name, "apet"),
+        VaPet::new().name("apet"),
+        VaPet::new().name("apet"),
+        VaPet::new().name("apet"),
     ];
     let none = owner().validate_children(VaOwnerWithin::pets.holding(&pets[..0]));
     check("L29", &none.is_ok());
@@ -67,8 +67,8 @@ async fn validations__length_validation__test_validates_size_of_association_usin
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association_utf8() {
     let _cx = Cx::new(&[]).await;
-    let owner = || VaOwner::new().set(VaOwner::name, "あいうえおかきくけこ");
-    let pets = [VaPet::new().set(VaPet::name, "あいうえおかきくけこ")];
+    let owner = || VaOwner::new().name("あいうえおかきくけこ");
+    let pets = [VaPet::new().name("あいうえおかきくけこ")];
     let none = owner().validate_children(VaOwner::pets.holding(&pets[..0]));
     check("L43", &none.is_ok());
     check("L44", &any(&none));

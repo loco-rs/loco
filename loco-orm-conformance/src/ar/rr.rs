@@ -318,7 +318,7 @@ impl Callbacks for RrUserWithNotification {
             return Ok(());
         }
         match RrNotification::new()
-            .set(RrNotification::message, "A new user has been created.")
+            .message("A new user has been created.")
             .create(db)
             .await
         {

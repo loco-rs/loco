@@ -58,21 +58,21 @@ async fn validations__uniqueness_validation__test_validate_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let title = "I'm uniqué!";
-    let t = UniqTopic::new().set(UniqTopic::title, title).create(&tx).await;
+    let t = UniqTopic::new().title(title).create(&tx).await;
     check("L95", &t.is_ok());
     let t = t.unwrap();
     // `t.content = ..; t.save`: the record does not collide with itself.
-    let again = t.change().set(UniqTopic::content, "Remaining unique").update(&tx).await;
+    let again = t.change().content("Remaining unique").update(&tx).await;
     check("L98", &again.is_ok());
 
-    let invalid = UniqTopic::new().set(UniqTopic::title, title).validate_with(&tx).await;
+    let invalid = UniqTopic::new().title(title).validate_with(&tx).await;
     check("L101", &invalid.is_ok());
-    let saved = UniqTopic::new().set(UniqTopic::title, title).create(&tx).await;
+    let saved = UniqTopic::new().title(title).create(&tx).await;
     check("L102", &saved.is_ok());
     check("L103", &msgs(&saved, UniqTopic::title));
 
     let renamed = UniqTopic::new()
-        .set(UniqTopic::title, "Now I am really also unique")
+        .title("Now I am really also unique")
         .create(&tx)
         .await;
     check("L106", &renamed.is_ok());
@@ -95,8 +95,8 @@ async fn validations__uniqueness_validation__test_validates_uniqueness_with_nil_
 async fn validations__uniqueness_validation__test_validates_uniqueness_with_validates() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    UniqTopic::new().set(UniqTopic::title, "abc").create(&tx).await.unwrap();
-    let t2 = UniqTopic::new().set(UniqTopic::title, "abc").validate_with(&tx).await;
+    UniqTopic::new().title("abc").create(&tx).await.unwrap();
+    let t2 = UniqTopic::new().title("abc").validate_with(&tx).await;
     check("L144", &t2.is_err());
     check("L145", &msgs(&t2, UniqTopic::title));
 }
@@ -106,7 +106,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_when_integ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let entry = BigIntTest::new()
-        .set(BigIntTest::engines_count, 2_147_483_648)
+        .engines_count(2_147_483_648)
         .create(&tx)
         .await;
     check("L150", &msgs(&entry, BigIntTest::engines_count));
@@ -118,7 +118,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_when_integ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let entry = BigIntReverseTest::new()
-        .set(BigIntReverseTest::engines_count, 2_147_483_648)
+        .engines_count(2_147_483_648)
         .create(&tx)
         .await;
     check("L155", &msgs(&entry, BigIntReverseTest::engines_count));
@@ -128,12 +128,12 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_when_integ
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = Topic::new().set(Topic::title, "I'm unique!").create(&tx).await.unwrap();
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
     let reply = |title: &str, content: &str, parent: i32| {
         UniqReply::new()
-            .set(UniqReply::title, title)
-            .set(UniqReply::content, content)
-            .set(UniqReply::parent_id, parent)
+            .title(title)
+            .content(content)
+            .parent_id(parent)
     };
     let r1 = reply("r1", "hello world", topic_id(&t)).create(&tx).await;
     check("L171", &r1.is_ok());
@@ -145,7 +145,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope
     check("L177", &r2.is_ok());
 
     let t2 = Topic::new()
-        .set(Topic::title, "I'm unique too!")
+        .title("I'm unique too!")
         .create(&tx)
         .await
         .unwrap();
@@ -158,18 +158,18 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_objec
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope: :topic` is the `parent_id` it is made of.
-    let t = Topic::new().set(Topic::title, "I'm unique!").create(&tx).await.unwrap();
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
     let r1 = UniqReply::new()
-        .set(UniqReply::title, "r1")
-        .set(UniqReply::content, "hello world")
-        .set(UniqReply::parent_id, topic_id(&t))
+        .title("r1")
+        .content("hello world")
+        .parent_id(topic_id(&t))
         .create(&tx)
         .await;
     check("L216", &r1.is_ok());
     let r2 = UniqReply::new()
-        .set(UniqReply::title, "r2")
-        .set(UniqReply::content, "hello world")
-        .set(UniqReply::parent_id, topic_id(&t))
+        .title("r2")
+        .content("hello world")
+        .parent_id(topic_id(&t))
         .create(&tx)
         .await;
     check("L219", &r2.is_ok());
@@ -181,23 +181,23 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_polym
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope: :writer` on a polymorphic belongs_to is `writer_id` and `writer_type`.
-    let author = EssayAuthor::new().set(EssayAuthor::name, "Sergey").create(&tx).await.unwrap();
+    let author = EssayAuthor::new().name("Sergey").create(&tx).await.unwrap();
     let person = loco_orm_conformance::ar::Person::new()
-        .set(Person::first_name, "Sergey")
+        .first_name("Sergey")
         .create(&tx)
         .await
         .unwrap();
     let e1 = UniqEssay::new()
-        .set(UniqEssay::name, "Essay")
-        .set(UniqEssay::writer_id, author.id.get().to_string())
-        .set(UniqEssay::writer_type, "Author")
+        .name("Essay")
+        .writer_id(author.id.get().to_string())
+        .writer_type("Author")
         .create(&tx)
         .await;
     check("L230", &e1.is_ok());
     let e2 = UniqEssay::new()
-        .set(UniqEssay::name, "Essay")
-        .set(UniqEssay::writer_id, person.id.get().to_string())
-        .set(UniqEssay::writer_type, "Person")
+        .name("Essay")
+        .writer_id(person.id.get().to_string())
+        .writer_type("Person")
         .create(&tx)
         .await;
     check("L233", &e2.is_ok());
@@ -208,16 +208,16 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_objec
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates_uniqueness_of(:topic)` is the foreign key `parent_id`.
-    let t = Topic::new().set(Topic::title, "I'm unique!").create(&tx).await.unwrap();
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
     let r1 = UniqReplyTopic::new()
-        .set(UniqReplyTopic::title, "r1")
-        .set(UniqReplyTopic::parent_id, topic_id(&t))
+        .title("r1")
+        .parent_id(topic_id(&t))
         .create(&tx)
         .await;
     check("L251", &r1.is_ok());
     let r2 = UniqReplyTopic::new()
-        .set(UniqReplyTopic::title, "r2")
-        .set(UniqReplyTopic::parent_id, topic_id(&t))
+        .title("r2")
+        .parent_id(topic_id(&t))
         .create(&tx)
         .await;
     check("L254", &r2.is_ok());
@@ -228,17 +228,17 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = Topic::new()
-        .set(Topic::title, "The earth is actually flat!")
+        .title("The earth is actually flat!")
         .create(&tx)
         .await
         .unwrap();
     let reply = |email: &str, name: &str, content: &str| {
         UniqReplyScoped::new()
-            .set(UniqReplyScoped::author_name, name)
-            .set(UniqReplyScoped::author_email_address, email)
-            .set(UniqReplyScoped::title, "You're joking!")
-            .set(UniqReplyScoped::content, content)
-            .set(UniqReplyScoped::parent_id, topic_id(&t))
+            .author_name(name)
+            .author_email_address(email)
+            .title("You're joking!")
+            .content(content)
+            .parent_id(topic_id(&t))
     };
     let mail = "jeremy@rubyonrails.com";
     let alt = "jeremy_alt_email@rubyonrails.com";
@@ -258,7 +258,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope
     // `r3.author_name = "jj"` then save, then back to `jeremy`: the stored row collides.
     let r3 = reply(alt, "jj", "It's cubic").create(&tx).await;
     check("L290", &r3.is_ok());
-    let back = r3.unwrap().change().set(UniqReplyScoped::author_name, "jeremy").update(&tx).await;
+    let back = r3.unwrap().change().author_name("jeremy").update(&tx).await;
     check("L293", &back.is_ok());
 }
 
@@ -273,7 +273,7 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
         ("L344", "I'm %"),
         ("L347", "I'm uniqu_!"),
     ] {
-        let saved = UniqTopic::new().set(UniqTopic::title, title).create(&tx).await;
+        let saved = UniqTopic::new().title(title).create(&tx).await;
         check(key, &saved.is_ok());
     }
 }
@@ -293,13 +293,13 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_by_default
     check(
         "L371",
         &UniqEmailTopic::new()
-            .set(UniqEmailTopic::author_email_address, david)
+            .author_email_address(david)
             .validate_with(&tx)
             .await
             .is_ok(),
     );
     let saved = UniqEmailTopic::new()
-        .set(UniqEmailTopic::author_email_address, david)
+        .author_email_address(david)
         .create(&tx)
         .await;
     check("L372", &saved.is_ok());
@@ -307,13 +307,13 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_by_default
     check(
         "L380",
         &UniqEmailTopic::new()
-            .set(UniqEmailTopic::author_email_address, "David@loudthinking.com")
+            .author_email_address("David@loudthinking.com")
             .validate_with(&tx)
             .await
             .is_ok(),
     );
     let saved = UniqEmailTopic::new()
-        .set(UniqEmailTopic::author_email_address, "David@loudthinking.com")
+        .author_email_address("David@loudthinking.com")
         .create(&tx)
         .await;
     check("L381", &saved.is_ok());
@@ -326,14 +326,14 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = UniqTopicNullOk::new()
-        .set(UniqTopicNullOk::title, "I'm unique!")
+        .title("I'm unique!")
         .create(&tx)
         .await;
     check("L392", &t.is_ok());
     let again = t
         .unwrap()
         .change()
-        .set(UniqTopicNullOk::content, "Remaining unique")
+        .content("Remaining unique")
         .update(&tx)
         .await;
     check("L395", &again.is_ok());
@@ -342,9 +342,9 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
         ("L398", "L399", "L400", "L401", "L402", "I'M UNIQUE!"),
         ("L405", "L406", "L407", "L408", "L409", "I'M uNiQUe!"),
     ] {
-        let valid = UniqTopicNullOk::new().set(UniqTopicNullOk::title, title).validate_with(&tx).await;
+        let valid = UniqTopicNullOk::new().title(title).validate_with(&tx).await;
         check(valid_key, &valid.is_ok());
-        let saved = UniqTopicNullOk::new().set(UniqTopicNullOk::title, title).create(&tx).await;
+        let saved = UniqTopicNullOk::new().title(title).create(&tx).await;
         check(save_key, &saved.is_ok());
         check(title_key, &msgs(&saved, UniqTopicNullOk::title));
         check(parent_key, &msgs(&saved, UniqTopicNullOk::parent_id));
@@ -358,7 +358,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_non_s
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The fixture row holds `value = 1000`.
-    let i1 = UniqWarehouseThing::new().set(UniqWarehouseThing::value, 1000).create(&tx).await;
+    let i1 = UniqWarehouseThing::new().value(1000).create(&tx).await;
     check("L423", &i1.is_ok());
     check("L424", &!msgs(&i1, UniqWarehouseThing::value).is_empty());
 }
@@ -369,7 +369,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_colum
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `key` is quoted: validating a record on it raises nothing.
-    let g = UniqGuid::new().set(UniqGuid::key_, "foo").validate_with(&tx).await;
+    let g = UniqGuid::new().key_("foo").validate_with(&tx).await;
     check("L443", &!g.is_ok());
 }
 
@@ -380,13 +380,13 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_limit
     // Event.title has limit 5: SQLite does not truncate, Postgres raises `ValueTooLong`.
     match Dialect::current() {
         Dialect::Sqlite => {
-            let e1 = UniqEvent::new().set(UniqEvent::title, "abcdefgh").create(&tx).await;
+            let e1 = UniqEvent::new().title("abcdefgh").create(&tx).await;
             check("L451", &e1.is_ok());
-            let e2 = UniqEvent::new().set(UniqEvent::title, "abcdefgh").create(&tx).await;
+            let e2 = UniqEvent::new().title("abcdefgh").create(&tx).await;
             check("L454", &e2.is_ok());
         }
         Dialect::Postgres => {
-            let e = UniqEvent::new().set(UniqEvent::title, "abcdefgh").create(&tx).await;
+            let e = UniqEvent::new().title("abcdefgh").create(&tx).await;
             check_err("L456", &e);
         }
     }
@@ -399,13 +399,13 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_limit
     let title = "一二三四五六七八";
     match Dialect::current() {
         Dialect::Sqlite => {
-            let e1 = UniqEvent::new().set(UniqEvent::title, title).create(&tx).await;
+            let e1 = UniqEvent::new().title(title).create(&tx).await;
             check("L470", &e1.is_ok());
-            let e2 = UniqEvent::new().set(UniqEvent::title, title).create(&tx).await;
+            let e2 = UniqEvent::new().title(title).create(&tx).await;
             check("L473", &e2.is_ok());
         }
         Dialect::Postgres => {
-            let e = UniqEvent::new().set(UniqEvent::title, title).create(&tx).await;
+            let e = UniqEvent::new().title(title).create(&tx).await;
             check_err("L475", &e);
         }
     }
@@ -420,14 +420,14 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_existin
     let key = *event.id.get() as i32;
     let sti = "TopicWithUniqEvent";
     let first = UniqEventTopic::new()
-        .set(UniqEventTopic::parent_id, key)
-        .set(UniqEventTopic::type_, sti)
+        .parent_id(key)
+        .type_(sti)
         .create(&tx)
         .await;
     check("L551", &first.is_ok());
     let dup = UniqEventTopic::new()
-        .set(UniqEventTopic::parent_id, key)
-        .set(UniqEventTopic::type_, sti)
+        .parent_id(key)
+        .type_(sti)
         .validate_with(&tx)
         .await;
     check("L554", &dup.is_err());
@@ -439,7 +439,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_empty_r
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = UniqEventTopic::new()
-        .set(UniqEventTopic::type_, "TopicWithUniqEvent")
+        .type_("TopicWithUniqEvent")
         .validate_with(&tx)
         .await;
     check("L560", &topic.is_ok());
@@ -452,7 +452,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_after
     let tx = cx.tx().await;
     // The `after_create` saves again, naming the author after the title.
     let topic = UniqAfterCreateTopic::new()
-        .set(UniqAfterCreateTopic::title, "Title1")
+        .title("Title1")
         .create(&tx)
         .await;
     let named = topic.as_ref().is_ok_and(|t| {
@@ -462,7 +462,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_after
     });
     check("L618", &named);
     let topic2 = UniqAfterCreateTopic::new()
-        .set(UniqAfterCreateTopic::title, "Title1")
+        .title("Title1")
         .validate_with(&tx)
         .await;
     check("L621", &topic2.is_err());
@@ -478,12 +478,12 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_uuid() {
     let tx = cx.tx().await;
     // Updating a uuid-keyed record does not trip its own uniqueness rule.
     let item = UuidValidatingItem::new()
-        .set(UuidValidatingItem::uuid, Uuid::from_u128(0x5eed_0000_0000_4000_8000_0000_0000_0001))
-        .set(UuidValidatingItem::title, "item2")
+        .uuid(Uuid::from_u128(0x5eed_0000_0000_4000_8000_0000_0000_0001))
+        .title("item2")
         .create(&tx)
         .await
         .unwrap();
-    let updated = item.change().set(UuidValidatingItem::title, "item2-title2").update(&tx).await;
+    let updated = item.change().title("item2-title2").update(&tx).await;
     check("L633", &errors_of(&updated));
 }
 
@@ -491,12 +491,12 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_uuid() {
 async fn validations__uniqueness_validation__test_validate_uniqueness_regular_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let item = CoolTopic::new().set(CoolTopic::title, "MyItem").create(&tx).await;
+    let item = CoolTopic::new().title("MyItem").create(&tx).await;
     check("L638", &errors_of(&item));
     let item = item.unwrap();
     let item2 = CoolTopic::new()
-        .set(CoolTopic::id, Id::new(*item.id.get()))
-        .set(CoolTopic::title, "MyItem2")
+        .id(Id::new(*item.id.get()))
+        .title("MyItem2")
         .validate_with(&tx)
         .await;
     check("L641", &item2.is_err());
@@ -508,7 +508,7 @@ async fn validations__uniqueness_validation__test_new_record() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
-    let (_, sql) = capture(async { QlTopic::new().set(QlTopic::title, "abc").validate_with(db).await }).await;
+    let (_, sql) = capture(async { QlTopic::new().title("abc").validate_with(db).await }).await;
     check("L667", &sql.statements.len());
 }
 
@@ -521,7 +521,7 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute_
     let t = QlTopic::new().create(db).await.unwrap();
     check("L699", &t.title);
     // The unchanged `NULL` title is checked again: a unique index lets two `NULL`s through.
-    let (_, sql) = capture(async { t.change().set(QlTopic::author_name, "John").validate_with(db).await }).await;
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
     check("L701", &sql.statements.len());
 }
 
@@ -531,18 +531,18 @@ async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_
     let tx = cx.tx().await;
     // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
     LessonKeyboard::new()
-        .set(LessonKeyboard::key_number, 1)
-        .set(LessonKeyboard::name, "Keyboard #1")
+        .key_number(1)
+        .name("Keyboard #1")
         .create(&tx)
         .await
         .unwrap();
     LessonWithUniqKeyboard::new()
-        .set(LessonWithUniqKeyboard::name, "Keyboard #1")
+        .name("Keyboard #1")
         .create(&tx)
         .await
         .unwrap();
     let another = LessonWithUniqKeyboard::new()
-        .set(LessonWithUniqKeyboard::name, "Keyboard #1")
+        .name("Keyboard #1")
         .validate_with(&tx)
         .await;
     check("L795", &another.is_err());
@@ -559,21 +559,21 @@ async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() 
     )
     .await;
     let t = QlTopicScoped::new()
-        .set(QlTopicScoped::title, "abc")
-        .set(QlTopicScoped::author_name, "John")
+        .title("abc")
+        .author_name("John")
         .create(db)
         .await
         .unwrap();
     let (_, sql) = capture(async {
         t.clone()
             .change()
-            .set(QlTopicScoped::content, "hello world")
+            .content("hello world")
             .validate_with(db)
             .await
     })
     .await;
     check("L805", &sql.statements.len());
-    let (_, sql) = capture(async { t.change().set(QlTopicScoped::author_name, "Amy").validate_with(db).await }).await;
+    let (_, sql) = capture(async { t.change().author_name("Amy").validate_with(db).await }).await;
     check("L810", &sql.statements.len());
 }
 
@@ -584,24 +584,24 @@ async fn validations__uniqueness_validation__test_uniqueness_validation_for_mode
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let one = Book::new()
-        .set(MiBookUniqueRevision::author_id, 1)
-        .set(MiBookUniqueRevision::id, 42)
-        .set(MiBookUniqueRevision::title, "Author 1's book")
-        .set(MiBookUniqueRevision::revision, 36)
+        .author_id(1)
+        .id(42)
+        .title("Author 1's book")
+        .revision(36)
         .create(&tx)
         .await
         .unwrap();
     let two = Book::new()
-        .set(MiBookUniqueRevision::author_id, 2)
-        .set(MiBookUniqueRevision::id, 42)
-        .set(MiBookUniqueRevision::title, "Author 2's book")
-        .set(MiBookUniqueRevision::revision, 37)
+        .author_id(2)
+        .id(42)
+        .title("Author 2's book")
+        .revision(37)
         .create(&tx)
         .await
         .unwrap();
     check("L850", &two.revision);
     let before = two.clone().change().validate_with(&tx).await.is_ok();
-    let taken = two.change().set(MiBookUniqueRevision::revision, one.revision).validate_with(&tx).await;
+    let taken = two.change().revision(one.revision).validate_with(&tx).await;
     check(
         "L852",
         &serde_json::json!({ "from": before, "to": taken.is_ok() }),
@@ -612,7 +612,7 @@ async fn validations__uniqueness_validation__test_uniqueness_validation_for_mode
 async fn validations__uniqueness_validation__test_validates_uniqueness_with_newline_chars() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = UniqTopicCi::new().set(UniqTopicCi::title, "new\nline").create(&tx).await;
+    let t = UniqTopicCi::new().title("new\nline").create(&tx).await;
     check("L162", &t.is_ok());
 }
 
@@ -623,10 +623,10 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     let new = |title: Option<&str>, parent: Option<i32>| {
         let mut t = UniqTopicCiNullOk::new();
         if let Some(title) = title {
-            t = t.set(UniqTopicCiNullOk::title, title);
+            t = t.title(title);
         }
         if let Some(parent) = parent {
-            t = t.set(UniqTopicCiNullOk::parent_id, parent);
+            t = t.parent_id(parent);
         }
         t
     };
@@ -635,7 +635,7 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     let again = t
         .unwrap()
         .change()
-        .set(UniqTopicCiNullOk::content, "Remaining unique")
+        .content("Remaining unique")
         .update(&tx)
         .await;
     check("L303", &again.is_ok());
@@ -698,7 +698,7 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
         ("L357", "I'm %"),
         ("L360", "I'm uniqu_!"),
     ] {
-        let saved = UniqTopicCi::new().set(UniqTopicCi::title, title).create(&tx).await;
+        let saved = UniqTopicCi::new().title(title).create(&tx).await;
         check(key, &saved.is_ok());
     }
 }
@@ -714,21 +714,21 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_
     let tx = cx.tx().await;
     let content = "a barrel of fun";
     let r1 = MiUniqueReply::new()
-        .set(MiUniqueReply::type_, "UniqueReply")
-        .set(MiUniqueReply::content, content)
+        .type_("UniqueReply")
+        .content(content)
         .create(&tx)
         .await;
     check("L261", &r1.is_ok());
     let r2 = SillyUniqueReply::new()
-        .set(SillyUniqueReply::type_, "SillyUniqueReply")
-        .set(SillyUniqueReply::content, content)
+        .type_("SillyUniqueReply")
+        .content(content)
         .validate_with(&tx)
         .await;
     check("L264", &r2.is_ok());
     // Only `UniqueReply` and its subclasses carry the rule.
     let r3 = MiPlainReply::new()
-        .set(MiPlainReply::type_, "Reply")
-        .set(MiPlainReply::content, content)
+        .type_("Reply")
+        .content(content)
         .create(&tx)
         .await;
     check("L269", &r3.is_ok());
@@ -742,15 +742,15 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let w1 = MiWizard::new()
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Ankh-Morpork")
+        .name("Rincewind")
+        .city("Ankh-Morpork")
         .create(&tx)
         .await;
     check("L487", &w1.is_ok());
 
     let w2 = MiWizard::new()
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Quirm")
+        .name("Rincewind")
+        .city("Quirm")
         .validate_with(&tx)
         .await;
     check("L491", &w2.is_ok());
@@ -758,9 +758,9 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
     check("L493", &msgs(&w2, MiWizard::name));
 
     let w3 = MiWizard::new()
-        .set(MiWizard::type_, "Conjurer")
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Quirm")
+        .type_("Conjurer")
+        .name("Rincewind")
+        .city("Quirm")
         .validate_with(&tx)
         .await;
     check("L496", &w3.is_ok());
@@ -768,17 +768,17 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
     check("L498", &msgs(&w3, MiWizard::name));
 
     let w4 = MiWizard::new()
-        .set(MiWizard::type_, "Conjurer")
-        .set(MiWizard::name, "The Amazing Bonko")
-        .set(MiWizard::city, "Quirm")
+        .type_("Conjurer")
+        .name("The Amazing Bonko")
+        .city("Quirm")
         .create(&tx)
         .await;
     check("L501", &w4.is_ok());
 
     let w5 = MiWizard::new()
-        .set(MiWizard::type_, "Thaumaturgist")
-        .set(MiWizard::name, "The Amazing Bonko")
-        .set(MiWizard::city, "Lancre")
+        .type_("Thaumaturgist")
+        .name("The Amazing Bonko")
+        .city("Lancre")
         .validate_with(&tx)
         .await;
     check("L504", &w5.is_ok());
@@ -786,9 +786,9 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
     check("L506", &msgs(&w5, MiWizard::name));
 
     let w6 = MiWizard::new()
-        .set(MiWizard::type_, "Thaumaturgist")
-        .set(MiWizard::name, "Mustrum Ridcully")
-        .set(MiWizard::city, "Quirm")
+        .type_("Thaumaturgist")
+        .name("Mustrum Ridcully")
+        .city("Quirm")
         .validate_with(&tx)
         .await;
     check("L509", &w6.is_ok());
@@ -806,26 +806,26 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_condi
     let tx = cx.tx().await;
     // `conditions: -> { where(approved: true) }`: only approved topics count.
     VaCondTopic::new()
-        .set(VaCondTopic::title, "I'm a topic")
-        .set(VaCondTopic::approved, true)
+        .title("I'm a topic")
+        .approved(true)
         .create(&tx)
         .await
         .unwrap();
     VaCondTopic::new()
-        .set(VaCondTopic::title, "I'm an unapproved topic")
-        .set(VaCondTopic::approved, false)
+        .title("I'm an unapproved topic")
+        .approved(false)
         .create(&tx)
         .await
         .unwrap();
     let t3 = VaCondTopic::new()
-        .set(VaCondTopic::title, "I'm a topic")
-        .set(VaCondTopic::approved, true)
+        .title("I'm a topic")
+        .approved(true)
         .validate_with(&tx)
         .await;
     check("L520", &t3.is_ok());
     let t4 = VaCondTopic::new()
-        .set(VaCondTopic::title, "I'm an unapproved topic")
-        .set(VaCondTopic::approved, false)
+        .title("I'm an unapproved topic")
+        .approved(false)
         .validate_with(&tx)
         .await;
     check("L523", &t4.is_ok());
@@ -842,20 +842,20 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_condi
         .and_hms_opt(12, 0, 0)
         .unwrap();
     let todays = VaDayTopic::new()
-        .set(VaDayTopic::title, "Highlights of the Day")
-        .set(VaDayTopic::written_on, midday)
+        .title("Highlights of the Day")
+        .written_on(midday)
         .create(&tx)
         .await;
     check("L540", &todays.is_ok());
     let duplicate = VaDayTopic::new()
-        .set(VaDayTopic::title, "Highlights of the Day")
-        .set(VaDayTopic::written_on, midday + chrono::Duration::minutes(1))
+        .title("Highlights of the Day")
+        .written_on(midday + chrono::Duration::minutes(1))
         .validate_with(&tx)
         .await;
     check("L543", &duplicate.is_err());
     let tomorrows = VaDayTopic::new()
-        .set(VaDayTopic::title, "Highlights of the Day")
-        .set(VaDayTopic::written_on, midday + chrono::Duration::days(1))
+        .title("Highlights of the Day")
+        .written_on(midday + chrono::Duration::days(1))
         .validate_with(&tx)
         .await;
     check("L546", &tomorrows.is_ok());
@@ -866,8 +866,8 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute(
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
-    let t = QlTopic::new().set(QlTopic::title, "abc").create(db).await.unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopic::author_name, "John").validate_with(db).await }).await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
     check("L678", &sql.statements.len());
 }
 
@@ -876,8 +876,8 @@ async fn validations__uniqueness_validation__test_changing_unique_attribute() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
-    let t = QlTopic::new().set(QlTopic::title, "abc").create(db).await.unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopic::title, "abc v2").validate_with(db).await }).await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
     check("L689", &sql.statements.len());
 }
 
@@ -887,11 +887,11 @@ async fn validations__uniqueness_validation__test_conditions() {
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
     let t = QlTopicConditions::new()
-        .set(QlTopicConditions::title, "abc")
+        .title("abc")
         .create(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopicConditions::title, "abc v2").validate_with(db).await }).await;
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
     check("L712", &sql.statements.len());
 }
 
@@ -901,11 +901,11 @@ async fn validations__uniqueness_validation__test_case_sensitive() {
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
     let t = QlTopicCaseSensitive::new()
-        .set(QlTopicCaseSensitive::title, "abc")
+        .title("abc")
         .create(db)
         .await
         .unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopicCaseSensitive::title, "abc v2").validate_with(db).await }).await;
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
     check("L723", &sql.statements.len());
 }
 
@@ -918,8 +918,8 @@ async fn validations__uniqueness_validation__test_partial_index() {
         "CREATE UNIQUE INDEX topics_index ON topics (title) WHERE approved",
     )
     .await;
-    let t = QlTopic::new().set(QlTopic::title, "abc").create(db).await.unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopic::author_name, "John").validate_with(db).await }).await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
     check("L736", &sql.statements.len());
 }
 
@@ -928,8 +928,8 @@ async fn validations__uniqueness_validation__test_non_unique_index() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE INDEX topics_index ON topics (title)").await;
-    let t = QlTopic::new().set(QlTopic::title, "abc").create(db).await.unwrap();
-    let (_, sql) = capture(async { t.change().set(QlTopic::author_name, "John").validate_with(db).await }).await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
     check("L747", &sql.statements.len());
 }
 
@@ -943,21 +943,21 @@ async fn validations__uniqueness_validation__test_scope() {
     )
     .await;
     let t = QlTopicScoped::new()
-        .set(QlTopicScoped::title, "abc")
-        .set(QlTopicScoped::author_name, "John")
+        .title("abc")
+        .author_name("John")
         .create(db)
         .await
         .unwrap();
     let (_, sql) = capture(async {
         t.clone()
             .change()
-            .set(QlTopicScoped::content, "hello world")
+            .content("hello world")
             .validate_with(db)
             .await
     })
     .await;
     check("L758", &sql.statements.len());
-    let (_, sql) = capture(async { t.change().set(QlTopicScoped::author_name, "Amy").validate_with(db).await }).await;
+    let (_, sql) = capture(async { t.change().author_name("Amy").validate_with(db).await }).await;
     check("L763", &sql.statements.len());
 }
 
@@ -966,17 +966,17 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (parent_id)").await;
-    let e1 = QlEvent::new().set(QlEvent::title, "abc").create(db).await.unwrap();
-    let e2 = QlEvent::new().set(QlEvent::title, "cde").create(db).await.unwrap();
+    let e1 = QlEvent::new().title("abc").create(db).await.unwrap();
+    let e2 = QlEvent::new().title("cde").create(db).await.unwrap();
     let t = QlTopicWithEvent::new()
-        .set(QlTopicWithEvent::parent_id, *e1.id.get() as i32)
+        .parent_id(*e1.id.get() as i32)
         .create(db)
         .await
         .unwrap();
     let (_, sql) = capture(async {
         t.clone()
             .change()
-            .set(QlTopicWithEvent::content, "hello world")
+            .content("hello world")
             .validate_with(db)
             .await
     })
@@ -984,7 +984,7 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
     check("L777", &sql.statements.len());
     let (_, sql) = capture(async {
         t.change()
-            .set(QlTopicWithEvent::parent_id, *e2.id.get() as i32)
+            .parent_id(*e2.id.get() as i32)
             .validate_with(db)
             .await
     })
@@ -1002,13 +1002,13 @@ async fn validations__uniqueness_validation__test_index_of_columns_list_and_extr
     )
     .await;
     let t = QlTopic::new()
-        .set(QlTopic::title, "abc")
-        .set(QlTopic::author_name, "John")
+        .title("abc")
+        .author_name("John")
         .create(db)
         .await
         .unwrap();
     let (_, sql) =
-        capture(async { t.change().set(QlTopic::content, "hello world").validate_with(db).await }).await;
+        capture(async { t.change().content("hello world").validate_with(db).await }).await;
     check("L821", &sql.statements.len());
 }
 
@@ -1026,13 +1026,13 @@ async fn validations__uniqueness_validation__test_expression_index() {
     )
     .await;
     let t = QlTopic::new()
-        .set(QlTopic::title, "abc")
-        .set(QlTopic::author_name, "John")
+        .title("abc")
+        .author_name("John")
         .create(db)
         .await
         .unwrap();
     let (_, sql) =
-        capture(async { t.change().set(QlTopic::content, "hello world").validate_with(db).await }).await;
+        capture(async { t.change().content("hello world").validate_with(db).await }).await;
     check("L834", &sql.statements.len());
 }
 
@@ -1045,11 +1045,11 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
     // `Topic.create!("title" => 101)`: the title is `"101"`.
     let title = 101.to_string();
     UniqTopic::new()
-        .set(UniqTopic::title, title.clone())
+        .title(title.clone())
         .create(&tx)
         .await
         .unwrap();
-    let second = UniqTopic::new().set(UniqTopic::title, title).validate_with(&tx).await;
+    let second = UniqTopic::new().title(title).validate_with(&tx).await;
     check("L417", &second.is_err());
     check("L418", &msgs(&second, UniqTopic::title));
 }
@@ -1062,14 +1062,14 @@ async fn validations__uniqueness_validation__test_validates_uniqueness_inside_sc
     // uniqueness check, so the same title under another author is still a duplicate. A scope is a
     // query here and `validate_with` takes none, so the two steps run as they are.
     let t1 = UniqTopic::new()
-        .set(UniqTopic::title, "I'm unique!")
-        .set(UniqTopic::author_name, "Mary")
+        .title("I'm unique!")
+        .author_name("Mary")
         .create(&tx)
         .await;
     check("L432", &t1.is_ok());
     let t2 = UniqTopic::new()
-        .set(UniqTopic::title, "I'm unique!")
-        .set(UniqTopic::author_name, "David")
+        .title("I'm unique!")
+        .author_name("David")
         .validate_with(&tx)
         .await;
     check("L434", &t2.is_err());

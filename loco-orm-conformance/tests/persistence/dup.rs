@@ -91,7 +91,7 @@ async fn dup__test_dup_attributes_are_independent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut topic = first_topic(&tx).await;
-    let draft = Topic::new_from(&topic).set(Topic::author_name, "meow");
+    let draft = Topic::new_from(&topic).author_name("meow");
     topic.author_name = Some("Aaron".to_owned());
     check("L100", &topic.author_name);
     check("L101", &Topic::query().build(draft).get(Topic::author_name));
@@ -168,7 +168,7 @@ async fn dup__test_dup_topics_are_independent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
-    let draft = Topic::new_from(&topic).set(Topic::author_name, "meow");
+    let draft = Topic::new_from(&topic).author_name("meow");
     check("L90", &topic_changes(&draft.changes()));
 }
 

@@ -41,8 +41,8 @@ async fn associations__test_belongs_to_a_cpk_model_by_id_attribute() {
     let tx = cx.tx().await;
     // `cpk_groceries_order_1`; the agreement names the order by its `id` alone.
     let agreement = CrOrderAgreement::new()
-        .set(CrOrderAgreement::order_id, Some(GROCERIES_ORDER))
-        .set(CrOrderAgreement::signature, "signed")
+        .order_id(Some(GROCERIES_ORDER))
+        .signature("signed")
         .create(&tx)
         .await
         .unwrap();
@@ -143,16 +143,16 @@ async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     CrCar::new()
-        .set(CrCar::make, "Tesla")
-        .set(CrCar::model, "Model S")
+        .make("Tesla")
+        .model("Model S")
         .create(&tx)
         .await
         .unwrap();
     let review = CrCarReview::new()
-        .set(CrCarReview::car_make, "Tesla")
-        .set(CrCarReview::car_model, "Model S")
-        .set(CrCarReview::comment, "Great car!")
-        .set(CrCarReview::rating, 5)
+        .car_make("Tesla")
+        .car_model("Model S")
+        .comment("Great car!")
+        .rating(5)
         .create(&tx)
         .await
         .unwrap();
@@ -173,8 +173,8 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
         .unwrap();
     for _ in 0..2 {
         CrOrderAgreement::new()
-            .set(CrOrderAgreement::order_id, Some(GROCERIES_ORDER))
-            .set(CrOrderAgreement::signature, "signed")
+            .order_id(Some(GROCERIES_ORDER))
+            .signature("signed")
             .create(&tx)
             .await
             .unwrap();
@@ -210,9 +210,9 @@ async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints
         .unwrap();
     let parent = AgShParent::ShBlogPost(CompositeKey((GREAT_POST_BLOG, GREAT_POST)));
     let child = AgShPost::new()
-        .set(AgShPost::title, "Child post")
-        .set(AgShPost::blog_id, parent_post.blog_id)
-        .set_morph(AgShPost::parent, parent)
+        .title("Child post")
+        .blog_id(parent_post.blog_id)
+        .parent(parent)
         .create(&tx)
         .await
         .unwrap();
@@ -254,9 +254,9 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
         .assoc(CrOrder::books)
         .build(
             CrBook::new()
-                .set(CrBook::author_id, Id::new(979_687_674))
-                .set(CrBook::id, 4)
-                .set(CrBook::title, "Book"),
+                .author_id(Id::new(979_687_674))
+                .id(4)
+                .title("Book"),
         )
         .create(&tx)
         .await
@@ -280,9 +280,9 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
         .assoc(KqNonCpkOrder::books_with_composite_primary_key)
         .build(
             KqBookWithNonCpkOrder::new()
-                .set(KqBookWithNonCpkOrder::author_id, 979_687_674)
-                .set(KqBookWithNonCpkOrder::id, 4)
-                .set(KqBookWithNonCpkOrder::title, "Book"),
+                .author_id(979_687_674)
+                .id(4)
+                .title("Book"),
         )
         .create(&tx)
         .await

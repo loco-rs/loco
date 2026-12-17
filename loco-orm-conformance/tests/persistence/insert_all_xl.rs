@@ -11,7 +11,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let row = || CkCart::new().set(CkCart::id, 2).set(CkCart::shop_id, 1).set(CkCart::title, "My cart");
+    let row = || CkCart::new().id(2).shop_id(1).title("My cart");
     let inserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .ignore()

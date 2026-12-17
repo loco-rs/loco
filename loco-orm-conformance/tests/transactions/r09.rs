@@ -41,7 +41,7 @@ async fn transactions__test_restore_custom_primary_key_after_rollback() {
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
     let before = Movy::query().all(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Movy::new().set(Movy::name, "foo").create(sp).await).await;
+    rollback_after(&tx, async |sp| Movy::new().name("foo").create(sp).await).await;
     let after = Movy::query().all(&tx).await.unwrap();
     check(
         "L1236",
@@ -157,7 +157,7 @@ async fn transactions__test_read_attribute_with_custom_primary_key_after_rollbac
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
     let before = Movy::query().all(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Movy::new().set(Movy::name, "foo").create(sp).await).await;
+    rollback_after(&tx, async |sp| Movy::new().name("foo").create(sp).await).await;
     let after = Movy::query().all(&tx).await.unwrap();
     check(
         "L1282",

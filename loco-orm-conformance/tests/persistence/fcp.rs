@@ -50,7 +50,7 @@ async fn persistence__test_update_uses_query_constraints_config() {
     let item = green_t_shirt(&tx).await;
     let (updated, sql) = capture(
         item.change()
-            .set(FcpClothing::description, "Lovely green t-shirt")
+            .description("Lovely green t-shirt")
             .update(&tx),
     )
     .await;
@@ -71,7 +71,7 @@ async fn persistence__test_save_uses_query_constraints_config() {
     // `description = ..; save`: the changeset is the pending assignment.
     let (saved, sql) = capture(
         item.change()
-            .set(FcpClothing::description, "Lovely green t-shirt")
+            .description("Lovely green t-shirt")
             .update(&tx),
     )
     .await;
@@ -171,7 +171,7 @@ async fn persistence__test_update_attribute_uses_query_constraints_config() {
     let item = green_t_shirt(&tx).await;
     let (updated, sql) = capture(
         item.change()
-            .set(FcpClothing::description, "Lovely green t-shirt")
+            .description("Lovely green t-shirt")
             .update(&tx),
     )
     .await;
@@ -191,8 +191,8 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
     let item = green_t_shirt(&tx).await;
     let (updated, sql) = capture(
         item.change()
-            .set(FcpClothing::color, "blue")
-            .set(FcpClothing::description, "Now it's a blue t-shirt")
+            .color("blue")
+            .description("Now it's a blue t-shirt")
             .update(&tx),
     )
     .await;
@@ -232,7 +232,7 @@ async fn stored(title: &str, tx: &Transaction<'_>) -> bool {
 async fn persistence__test_build_through_factory_with_block() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().set(Topic::title, "New Topic").set(Topic::author_name, "David");
+    let topic = Topic::new().title("New Topic").author_name("David");
     check("L652", &topic.attribute(Topic::title));
     check("L653", &topic.attribute(Topic::author_name));
     check("L654", &!stored("New Topic", &tx).await);
@@ -245,7 +245,7 @@ async fn persistence__test_build_many_through_factory_with_block() {
     // `Topic.build([{ "title" => "first" }, { "title" => "second" }]) { |t| t.author_name = "David" }`
     let topics: Vec<_> = ["first", "second"]
         .into_iter()
-        .map(|title| Topic::new().set(Topic::title, title).set(Topic::author_name, "David"))
+        .map(|title| Topic::new().title(title).author_name("David"))
         .collect();
     check("L661", &topics.len());
     check("L662", &!stored("first", &tx).await);
@@ -263,9 +263,9 @@ async fn persistence__test_populates_non_primary_key_autoincremented_column_for_
     // Rails stamps `created_at` / `updated_at`; the unmanaged columns are given here.
     let now = tx.now().naive_utc();
     let order = FcpOrder::new()
-        .set(FcpOrder::shop_id, 111_222)
-        .set(FcpOrder::created_at, now)
-        .set(FcpOrder::updated_at, now)
+        .shop_id(111_222)
+        .created_at(now)
+        .updated_at(now)
         .create(&tx)
         .await
         .unwrap();
@@ -289,7 +289,7 @@ async fn persistence__test_update_after_create() {
     let cx = Cx::new(FIXTURES_TOPICS).await;
     let tx = cx.tx().await;
     let created = FcpAfterCreateTopic::new()
-        .set(FcpAfterCreateTopic::title, "Another New Topic")
+        .title("Another New Topic")
         .create(&tx)
         .await
         .unwrap();
@@ -305,14 +305,14 @@ async fn persistence__test_update_attribute_after_update() {
     let cx = Cx::new(FIXTURES_TOPICS).await;
     let tx = cx.tx().await;
     let created = FcpAfterUpdateTopic::new()
-        .set(FcpAfterUpdateTopic::title, "New Topic")
+        .title("New Topic")
         .create(&tx)
         .await
         .unwrap();
     created
         .clone()
         .change()
-        .set(FcpAfterUpdateTopic::title, "Another Topic")
+        .title("Another Topic")
         .update(&tx)
         .await
         .unwrap();

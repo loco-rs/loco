@@ -6,7 +6,7 @@ use loco_orm_conformance::prelude::*;
 /// `setup`: a saved pirate with `Bird1` and `Bird2`; the callback log starts empty.
 async fn pirate_with_two_birds(tx: &Transaction<'_>) -> (AuPirate, Vec<AuBird>) {
     let pirate = AuPirate::new()
-        .set(AuPirate::catchphrase, "Don't call me!")
+        .catchphrase("Don't call me!")
         .create(tx)
         .await
         .unwrap();
@@ -14,8 +14,8 @@ async fn pirate_with_two_birds(tx: &Transaction<'_>) -> (AuPirate, Vec<AuBird>) 
     for name in ["Bird1", "Bird2"] {
         birds.push(
             AuBird::new()
-                .set(AuBird::name, name)
-                .set(AuBird::pirate_id, pirate.id)
+                .name(name)
+                .pirate_id(pirate.id)
                 .create(tx)
                 .await
                 .unwrap(),

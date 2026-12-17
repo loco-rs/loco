@@ -91,14 +91,14 @@ async fn car_with_bulbs_from(
     }
     let car = HmCar::new().create(tx).await.unwrap();
     let bulb1 = HmBulb::new()
-        .set(HmBulb::car_id, car.id)
-        .set(HmBulb::name, "defaulty")
+        .car_id(car.id)
+        .name("defaulty")
         .create(tx)
         .await
         .unwrap();
     let bulb2 = HmBulb::new()
-        .set(HmBulb::car_id, car.id)
-        .set(HmBulb::name, other)
+        .car_id(car.id)
+        .name(other)
         .create(tx)
         .await
         .unwrap();
@@ -152,7 +152,7 @@ async fn associations__has_many_associations__test_does_not_duplicate_associatio
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
     let speedometer = HSpeedometer::new()
-        .set(HSpeedometer::speedometer_id, "4")
+        .speedometer_id("4")
         .create(&tx)
         .await
         .unwrap();
@@ -160,9 +160,9 @@ async fn associations__has_many_associations__test_does_not_duplicate_associatio
         .related(HSpeedometer::minivans)
         .create(
             HMinivan::new()
-                .set(HMinivan::minivan_id, "a-van-red")
-                .set(HMinivan::name, "a van")
-                .set(HMinivan::color, "red"),
+                .minivan_id("a-van-red")
+                .name("a van")
+                .color("red"),
             &tx,
         )
         .await
@@ -308,7 +308,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_o
         .await
         .unwrap()
         .unwrap();
-    first.change().set(HmComment::post_id, post2.id).update(&tx).await.unwrap();
+    first.change().post_id(post2.id).update(&tx).await.unwrap();
     check("L1531", &counted(&tx, post1.id).await);
     check("L1532", &counted(&tx, post2.id).await);
 
@@ -319,7 +319,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_o
         .await
         .unwrap()
         .unwrap();
-    back.change().set(HmComment::post_id, post1.id).update(&tx).await.unwrap();
+    back.change().post_id(post1.id).update(&tx).await.unwrap();
     check("L1535", &counted(&tx, post1.id).await);
     check("L1536", &counted(&tx, post2.id).await);
 }
@@ -331,17 +331,17 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
     // `Topic#author_email_address` defaults to `test@test.com` (`topic.rb`).
     let new = |title: &str| {
         HmTopic::new()
-            .set(HmTopic::title, title)
-            .set(HmTopic::author_email_address, TOPIC_EMAIL)
-            .set(HmTopic::written_on, topic_written_on())
+            .title(title)
+            .author_email_address(TOPIC_EMAIL)
+            .written_on(topic_written_on())
     };
     let topic = new("neat and simple").create(&tx).await.unwrap();
     let reply = topic
         .assoc(HmTopic::replies)
         .create(
             new("neat and simple")
-                .set(HmTopic::content, "still digging it")
-                .set(HmTopic::type_, "Reply"),
+                .content("still digging it")
+                .type_("Reply"),
             &tx,
         )
         .await
@@ -350,8 +350,8 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
         .assoc(HmTopic::replies)
         .create(
             new("neat and simple")
-                .set(HmTopic::content, "ain't complaining")
-                .set(HmTopic::type_, "Reply"),
+                .content("ain't complaining")
+                .type_("Reply"),
             &tx,
         )
         .await
@@ -464,10 +464,10 @@ async fn associations__has_many_associations__test_joining_through_a_polymorphic
         .unwrap()
         .unwrap();
     HmEssay::new()
-        .set(HmEssay::type_, "TypedEssay")
-        .set(HmEssay::category_id, category.name.clone())
-        .set(HmEssay::writer_id, writer.name.clone().unwrap())
-        .set(HmEssay::writer_type, "Human")
+        .type_("TypedEssay")
+        .category_id(category.name.clone())
+        .writer_id(writer.name.clone().unwrap())
+        .writer_type("Human")
         .create(&tx)
         .await
         .unwrap();
@@ -485,7 +485,7 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
     // here and the row `first_or_create` makes reads it back.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = HmCar::new().set(HmCar::name, "honda").create(&tx).await.unwrap();
+    let car = HmCar::new().name("honda").create(&tx).await.unwrap();
     let (bulb, _) = car
         .related(HmCar::all_bulbs)
         .filter(HmBulb::name.eq("headlight"))
@@ -502,13 +502,13 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = HmTaggedPost::new()
-        .set(HmTaggedPost::title, "title")
-        .set(HmTaggedPost::body, "bar")
+        .title("title")
+        .body("bar")
         .create(&tx)
         .await
         .unwrap();
     let tag = loco_orm_conformance::schema::t::Tag::new()
-        .set(Tag::name, "foo")
+        .name("foo")
         .create(&tx)
         .await
         .unwrap();
@@ -593,7 +593,7 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
     // slice, and the recorded value is the statement count of each read.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    HmCar::new().set(HmCar::name, "honda").create(&tx).await.unwrap();
+    HmCar::new().name("honda").create(&tx).await.unwrap();
     let car = HmCar::query()
         .order(HmCar::id)
         .includes(HmCar::bulbs)
@@ -708,8 +708,8 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_p
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
-    let good = AuRaiseClient::new().set(AuRaiseClient::type_, "Client").set(AuRaiseClient::name, "Good");
-    let bad = AuRaiseClient::new().set(AuRaiseClient::type_, "Client").set(AuRaiseClient::name, "Bad");
+    let good = AuRaiseClient::new().type_("Client").name("Good");
+    let bad = AuRaiseClient::new().type_("Client").name("Bad");
     let saved = Graph::of(&firm)
         .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
         .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
@@ -737,7 +737,7 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     clients
         .replace_with(
             &none,
-            [AuRaiseClient::new().set(AuRaiseClient::type_, "Client").set(AuRaiseClient::name, "Good")],
+            [AuRaiseClient::new().type_("Client").name("Good")],
             &tx,
         )
         .await
@@ -747,7 +747,7 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     let failed = clients
         .replace_with(
             &none,
-            [AuRaiseClient::new().set(AuRaiseClient::type_, "Client").set(AuRaiseClient::name, "Bad")],
+            [AuRaiseClient::new().type_("Client").name("Bad")],
             &tx,
         )
         .await;
@@ -857,7 +857,7 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     let post = post
         .clone()
         .change()
-        .set(CountedTaggedPost::taggings_with_delete_all_count, post.tags_count)
+        .taggings_with_delete_all_count(post.tags_count)
         .update(&tx)
         .await
         .unwrap();
@@ -895,7 +895,7 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     let post = post
         .clone()
         .change()
-        .set(CountedTaggedPost::taggings_with_destroy_count, post.tags_count)
+        .taggings_with_destroy_count(post.tags_count)
         .update(&tx)
         .await
         .unwrap();
@@ -938,9 +938,9 @@ async fn associations__has_many_associations__test_restrict_with_error() {
     use loco_orm_conformance::ar::assoc::f2::RestrictedChild;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::new().set(AgRestrictedErrorMany::name, "restrict").create(&tx).await.unwrap();
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
     firm.assoc(Firm::companies)
-        .create(RestrictedChild::new().set(RestrictedChild::name, "child"), &tx)
+        .create(RestrictedChild::new().name("child"), &tx)
         .await
         .unwrap();
     check(
@@ -983,9 +983,9 @@ async fn associations__has_many_associations__test_restrict_with_error_with_loca
     let tx = cx.tx().await;
     // `activerecord.attributes.restricted_with_error_firm.companies: "client companies"`
     let messages = Messages::new().relation_name(Firm::companies, "client companies");
-    let firm = Firm::new().set(AgRestrictedErrorMany::name, "restrict").create(&tx).await.unwrap();
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
     firm.assoc(Firm::companies)
-        .create(RestrictedChild::new().set(RestrictedChild::name, "child"), &tx)
+        .create(RestrictedChild::new().name("child"), &tx)
         .await
         .unwrap();
     check(
@@ -1053,7 +1053,7 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
     // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
     let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
     let relation = CrBook::new()
-        .set(CrBook::author_id, Id::new(1))
+        .author_id(Id::new(1))
         .related(CrBook::chapters);
     let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
     let sql = Sql {
@@ -1245,7 +1245,7 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
         .unwrap();
     let post_key = i32::try_from(*post.id.get()).unwrap();
     post.change()
-        .set(PlainPost::type_, Some("PostWithSpecialCategorization".to_owned()))
+        .type_(Some("PostWithSpecialCategorization".to_owned()))
         .update(&tx)
         .await
         .unwrap();
@@ -1257,7 +1257,7 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
         .unwrap();
     categorization
         .change()
-        .set(PostCategorization::special, Some(true))
+        .special(Some(true))
         .update(&tx)
         .await
         .unwrap();
@@ -1293,7 +1293,7 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
     let tx = cx.tx().await;
     let car = HyFailedCar::new().create(&tx).await.unwrap();
     let original = HyFailedBulb::new()
-        .set(HyFailedBulb::car_id, car.id)
+        .car_id(car.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1328,7 +1328,7 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = HmRejectedTopic::new()
-        .set(HmRejectedTopic::approved, true)
+        .approved(true)
         .create(&tx)
         .await
         .unwrap();
@@ -1384,12 +1384,12 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let bulb = HmBulb::new()
-        .set(HmBulb::name, "defaulty")
+        .name("defaulty")
         .create(&tx)
         .await
         .expect("ok");
     let tire = AuTire::new().create(&tx).await.expect("ok");
-    let car = Graph::create(AuCar::new().set(AuCar::name, "honda"))
+    let car = Graph::create(AuCar::new().name("honda"))
         .has_many(AuCar::bulbs, Graph::of(&bulb))
         .has_many(AuCar::tires, Graph::of(&tire))
         .save_saved(&tx)
@@ -1413,11 +1413,11 @@ async fn associations__has_many_associations__test_association_size_calculation_
     let tx = cx.tx().await;
     // `Firm.has_many :developers_with_select, -> { select("id, name, first_name") }`: `size`
     // counts the rows without reading them.
-    let firm = MgFirm::new().set(MgFirm::name, "Firm").create(&tx).await.unwrap();
+    let firm = MgFirm::new().name("Firm").create(&tx).await.unwrap();
     for _ in 0..5 {
         MgDeveloper::new()
-            .set(MgDeveloper::name, "Developer")
-            .set(MgDeveloper::firm_id, firm.id)
+            .name("Developer")
+            .firm_id(firm.id)
             .create(&tx)
             .await
             .unwrap();
@@ -1589,11 +1589,11 @@ async fn associations__has_many_associations__test_async_load_has_many() {
 async fn associations__has_many_associations__test_has_many_build_with_options() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let college = SdCollege::new().set(SdCollege::name, "UFMT").create(&tx).await.unwrap();
+    let college = SdCollege::new().name("UFMT").create(&tx).await.unwrap();
     SdStudent::new()
-        .set(SdStudent::active, true)
-        .set(SdStudent::college_id, college.id)
-        .set(SdStudent::name, "Sarah")
+        .active(true)
+        .college_id(college.id)
+        .name("Sarah")
         .create(&tx)
         .await
         .unwrap();

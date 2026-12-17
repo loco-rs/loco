@@ -44,7 +44,7 @@ async fn core__test_inspect_new_instance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .set(Topic::author_email_address, "test@test.com")
+        .author_email_address("test@test.com")
         .unsaved(&tx)
         .await
         .unwrap();

@@ -21,20 +21,20 @@ async fn relations__test_first_or_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let parrot = green()
-        .first_or_create(YBird::new().set(YBird::name, "parrot"), &tx)
+        .first_or_create(YBird::new().name("parrot"), &tx)
         .await;
     check("L1389", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1390", &parrot.name);
     check("L1391", &parrot.color);
     let same = green()
-        .first_or_create(YBird::new().set(YBird::name, "parakeet"), &tx)
+        .first_or_create(YBird::new().name("parakeet"), &tx)
         .await;
     check("L1395", &same.is_ok());
     check("L1396", &same.map(|(b, _)| b).ok());
     let canary = YBird::query()
         .filter(YBird::color.is_distinct_from("green"))
-        .first_or_create(YBird::new().set(YBird::name, "canary"), &tx)
+        .first_or_create(YBird::new().name("canary"), &tx)
         .await
         .unwrap()
         .0;
@@ -58,7 +58,7 @@ async fn relations__test_first_or_create_with_array() {
     let tx = cx.tx().await;
     let several = green()
         .first_or_create_many(
-            [YBird::new().set(YBird::name, "parrot"), YBird::new().set(YBird::name, "parakeet")],
+            [YBird::new().name("parrot"), YBird::new().name("parakeet")],
             &tx,
         )
         .await
@@ -68,7 +68,7 @@ async fn relations__test_first_or_create_with_array() {
     }
     let same = green()
         .first_or_create_many(
-            [YBird::new().set(YBird::name, "hummingbird"), YBird::new().set(YBird::name, "macaw")],
+            [YBird::new().name("hummingbird"), YBird::new().name("macaw")],
             &tx,
         )
         .await
@@ -81,14 +81,14 @@ async fn relations__test_first_or_create_bang_with_valid_options() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let parrot = green()
-        .first_or_create(YBird::new().set(YBird::name, "parrot"), &tx)
+        .first_or_create(YBird::new().name("parrot"), &tx)
         .await;
     check("L1440", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1441", &parrot.name);
     check("L1442", &parrot.color);
     let same = green()
-        .first_or_create(YBird::new().set(YBird::name, "parakeet"), &tx)
+        .first_or_create(YBird::new().name("parakeet"), &tx)
         .await;
     check("L1446", &same.is_ok());
     check("L1447", &same.map(|(b, _)| b).ok());
@@ -99,7 +99,7 @@ async fn relations__test_first_or_create_bang_with_invalid_options() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let r = green()
-        .first_or_create(YBird::new().set(YBird::pirate_id, 1), &tx)
+        .first_or_create(YBird::new().pirate_id(1), &tx)
         .await;
     check_err("L1451", &r);
 }
@@ -118,7 +118,7 @@ async fn relations__test_first_or_create_bang_with_invalid_block() {
     let tx = cx.tx().await;
     // `first_or_create! { |bird| bird.pirate_id = 1 }`: the block runs only when a row is built.
     let r = green()
-        .first_or_create_with(|| YBird::new().set(YBird::pirate_id, 1), &tx)
+        .first_or_create_with(|| YBird::new().pirate_id(1), &tx)
         .await;
     check_err("L1476", &r);
 }
@@ -129,7 +129,7 @@ async fn relations__test_first_or_create_bang_with_valid_array() {
     let tx = cx.tx().await;
     let several = green()
         .first_or_create_many(
-            [YBird::new().set(YBird::name, "parrot"), YBird::new().set(YBird::name, "parakeet")],
+            [YBird::new().name("parrot"), YBird::new().name("parakeet")],
             &tx,
         )
         .await
@@ -139,7 +139,7 @@ async fn relations__test_first_or_create_bang_with_valid_array() {
     }
     let same = green()
         .first_or_create_many(
-            [YBird::new().set(YBird::name, "hummingbird"), YBird::new().set(YBird::name, "macaw")],
+            [YBird::new().name("hummingbird"), YBird::new().name("macaw")],
             &tx,
         )
         .await
@@ -154,7 +154,7 @@ async fn relations__test_first_or_create_bang_with_invalid_array() {
     // The second element has no name: the call raises.
     let r = green()
         .first_or_create_many(
-            [YBird::new().set(YBird::name, "parrot"), YBird::new().set(YBird::pirate_id, 1)],
+            [YBird::new().name("parrot"), YBird::new().pirate_id(1)],
             &tx,
         )
         .await;
@@ -193,7 +193,7 @@ async fn relations__test_find_or_create_by_with_block() {
     check("L1575", &none);
     // The block sets `color`: it is the `new` argument.
     let bird = YBird::query()
-        .find_or_create_by(YBird::name.eq("bob"), YBird::new().set(YBird::color, "blue"), &tx)
+        .find_or_create_by(YBird::name.eq("bob"), YBird::new().color("blue"), &tx)
         .await;
     check("L1580", &bird.is_ok());
     let (bird, _) = bird.unwrap();

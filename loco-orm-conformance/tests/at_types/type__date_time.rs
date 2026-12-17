@@ -10,7 +10,7 @@ async fn type__date_time__test_datetime_seconds_precision_applied_to_timestamp()
     // `Task.create!(starting: ::Time.now)`: the instant has nanoseconds; the column keeps
     // microseconds, and the record `create!` answers must agree with the reloaded one.
     let p = Task::new()
-        .set(Task::starting, chrono::Utc::now().naive_utc())
+        .starting(chrono::Utc::now().naive_utc())
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

@@ -26,14 +26,14 @@ async fn associations__eager_load_nested_include__test_include_query() {
     for i in 0..50 {
         colors.push(
             MpPaintColor::new()
-                .set(MpPaintColor::non_poly_one_id, ones[i].id)
+                .non_poly_one_id(ones[i].id)
                 .create(&tx)
                 .await
                 .unwrap(),
         );
         textures.push(
             MpPaintTexture::new()
-                .set(MpPaintTexture::non_poly_two_id, twos[i].id)
+                .non_poly_two_id(twos[i].id)
                 .create(&tx)
                 .await
                 .unwrap(),
@@ -41,14 +41,14 @@ async fn associations__eager_load_nested_include__test_include_query() {
     }
     for i in 0..100usize {
         let shape = match i % 3 {
-            0 => MpShapeExpression::new().set_morph(MpShapeExpression::shape, circles[i % 50].id),
-            1 => MpShapeExpression::new().set_morph(MpShapeExpression::shape, squares[i % 50].id),
-            _ => MpShapeExpression::new().set_morph(MpShapeExpression::shape, triangles[i % 50].id),
+            0 => MpShapeExpression::new().shape(circles[i % 50].id),
+            1 => MpShapeExpression::new().shape(squares[i % 50].id),
+            _ => MpShapeExpression::new().shape(triangles[i % 50].id),
         };
         let paint = if i % 2 == 0 {
-            shape.set_morph(MpShapeExpression::paint, colors[i % 50].id)
+            shape.paint(colors[i % 50].id)
         } else {
-            shape.set_morph(MpShapeExpression::paint, textures[i % 50].id)
+            shape.paint(textures[i % 50].id)
         };
         paint.create(&tx).await.unwrap();
     }
@@ -107,20 +107,20 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
     // `Author.create!(name: "Davey McDave")`, a post, a comment, and a categorization of the
     // post by the author under the first category; the author has no `author_favorites`.
     let author = NiAuthor::new()
-        .set(NiAuthor::name, "Davey McDave")
+        .name("Davey McDave")
         .create(&tx)
         .await
         .unwrap();
     let post = NiPost::new()
-        .set(NiPost::author_id, author.id)
-        .set(NiPost::title, "Davey Speaks")
-        .set(NiPost::body, "Expressive wordage")
+        .author_id(author.id)
+        .title("Davey Speaks")
+        .body("Expressive wordage")
         .create(&tx)
         .await
         .unwrap();
     NiComment::new()
-        .set(NiComment::post_id, post.id)
-        .set(NiComment::body, "Inflammatory doublespeak")
+        .post_id(post.id)
+        .body("Inflammatory doublespeak")
         .create(&tx)
         .await
         .unwrap();
@@ -130,9 +130,9 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .await
         .unwrap();
     NiCategorization::new()
-        .set(NiCategorization::post_id, post.id)
-        .set(NiCategorization::author_id, author.id)
-        .set(NiCategorization::category_id, category.map(|c| c.id))
+        .post_id(post.id)
+        .author_id(author.id)
+        .category_id(category.map(|c| c.id))
         .create(&tx)
         .await
         .unwrap();

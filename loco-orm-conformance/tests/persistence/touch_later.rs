@@ -18,7 +18,7 @@ async fn touch_later__test_touching_three_deep() {
     let then = tx.now().naive_utc() - chrono::Duration::days(1);
     Tree::filter(Tree::id.eq(Id::new(1)))
         .change()
-        .set(Tree::updated_at, then)
+        .updated_at(then)
         .update_all(&tx)
         .await
         .unwrap();
@@ -28,14 +28,14 @@ async fn touch_later__test_touching_three_deep() {
         Id::new(nodes::CHILD_ONE_OF_A),
     ]))
     .change()
-    .set(Node::updated_at, then)
+    .updated_at(then)
     .update_all(&tx)
     .await
     .unwrap();
     // `Node.create! parent: nodes(:child_one_of_a), tree: trees(:root)`.
     HyNode::new()
-        .set(HyNode::parent_id, Some(Id::new(nodes::CHILD_ONE_OF_A)))
-        .set(HyNode::tree_id, Some(Id::new(1)))
+        .parent_id(Some(Id::new(nodes::CHILD_ONE_OF_A)))
+        .tree_id(Some(Id::new(1)))
         .create(&tx)
         .await
         .unwrap();

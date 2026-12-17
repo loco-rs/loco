@@ -13,14 +13,14 @@ use loco_orm_conformance::prelude::*;
 /// `Namespaced::Post.create(..)` and `post.create_tagging!` (the setup).
 async fn setup(tx: &Transaction<'_>) -> XiNsTagging {
     let post = XiNsPostFull::new()
-        .set(XiNsPostFull::title, "Great stuff")
-        .set(XiNsPostFull::body, "This is not")
-        .set(XiNsPostFull::author_id, 1)
+        .title("Great stuff")
+        .body("This is not")
+        .author_id(1)
         .create(tx)
         .await
         .unwrap();
     XiNsTagging::new()
-        .set_morph(XiNsTagging::taggable, XiNsTaggingTaggable::XiNsPostFull(post.id))
+        .taggable(XiNsTaggingTaggable::XiNsPostFull(post.id))
         .create(tx)
         .await
         .unwrap()

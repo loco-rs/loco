@@ -45,7 +45,7 @@ async fn persistence__test_becomes_initializes_missing_attributes() {
     // `Company.new(name: "GrowingCompany")`: a saved row stands for the new one, which a
     // changeset cannot be turned into another model.
     let company = BecomesCompany::new()
-        .set(BecomesCompany::name, "GrowingCompany")
+        .name("GrowingCompany")
         .create(&tx)
         .await
         .unwrap();

@@ -144,7 +144,7 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
 ) {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = hc::CountCar::new().set(CountCar::name, "honda").create(&tx).await.unwrap();
+    let car = hc::CountCar::new().name("honda").create(&tx).await.unwrap();
     let exotic = || {
         car.related(hc::CountCar::bulbs)
             .filter(hc::CountBulb::name.eq("exotic"))
@@ -162,7 +162,7 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     let created = exotic().create(hc::CountBulb::new(), &tx).await.unwrap();
     check("L243", &created.name);
     check("L244", &count_after_create());
-    let named = || hc::CountBulb::new().set(CountBulb::name, "exotic");
+    let named = || hc::CountBulb::new().name("exotic");
     let built = car.assoc(hc::CountCar::bulbs).build(named());
     check("L247", &built.get(hc::CountBulb::name));
     let created = car
@@ -177,7 +177,7 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
         .await
         .unwrap();
     check("L253", &created.name);
-    let not_awesome = || hc::CountBulb::new().set(CountBulb::frickinawesome, false);
+    let not_awesome = || hc::CountBulb::new().frickinawesome(false);
     let built = car.assoc(hc::CountCar::awesome_bulbs).build(not_awesome());
     check("L256", &built.get(hc::CountBulb::frickinawesome));
     let created = car
@@ -200,8 +200,8 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = hc::RollbackFirm::new()
-        .set(RollbackFirm::type_, "Firm")
-        .set(RollbackFirm::name, "A New Firm, Inc")
+        .type_("Firm")
+        .name("A New Firm, Inc")
         .create(&tx)
         .await
         .unwrap();
@@ -223,7 +223,7 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
     let created = tx
         .transaction::<_, _, loco_orm::Error>(async |sp| {
             firm.assoc(hc::RollbackFirm::clients)
-                .create(hc::RollbackClient::new().set(RollbackClient::name, "New Client"), sp)
+                .create(hc::RollbackClient::new().name("New Client"), sp)
                 .await
         })
         .await;
@@ -257,7 +257,7 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     };
     let before = references().await.unwrap();
     let book = hc::EnumBook::new()
-        .set(EnumBook::name, "Getting Real")
+        .name("Getting Real")
         .create(&tx)
         .await
         .unwrap();

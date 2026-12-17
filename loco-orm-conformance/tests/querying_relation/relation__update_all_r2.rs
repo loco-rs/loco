@@ -11,7 +11,7 @@ async fn relation__update_all__test_update_all_with_non_standard_table_name() {
     // `update_all(["value = ?", 0])` is `change().value(0)`.
     let n = WarehouseThing::filter(WarehouseThing::id.eq(Id::new(1)))
         .change()
-        .set(WarehouseThing::value, 0)
+        .value(0)
         .update_all(&tx)
         .await;
     check("L46", &n.map(|n| i64::try_from(n).unwrap()));
@@ -52,7 +52,7 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     );
     let n = limited()
         .change()
-        .set(Post::body, "bulk update!")
+        .body("bulk update!")
         .update_all(&tx)
         .await;
     check("L513", &n.map(|n| i64::try_from(n).unwrap()));

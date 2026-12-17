@@ -101,20 +101,20 @@ async fn relations__test_preloading_with_associations_and_merges() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = MpPost::new()
-        .set(MpPost::title, "Uhuu")
-        .set(MpPost::body, "body")
+        .title("Uhuu")
+        .body("body")
         .create(&tx)
         .await
         .unwrap();
     let _reader = MpReader::new()
-        .set(MpReader::post_id, i32::try_from(*post.id.get()).unwrap())
-        .set(MpReader::person_id, 1)
+        .post_id(i32::try_from(*post.id.get()).unwrap())
+        .person_id(1)
         .create(&tx)
         .await
         .unwrap();
     let comment = MpComment::new()
-        .set(MpComment::post_id, post.id)
-        .set(MpComment::body, "body")
+        .post_id(post.id)
+        .body("body")
         .create(&tx)
         .await
         .unwrap();

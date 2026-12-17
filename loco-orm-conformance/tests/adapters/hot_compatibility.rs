@@ -51,7 +51,7 @@ async fn hot_compatibility__test_insert_after_remove_column() {
     check("L36", &(HotCompatibility::COLUMNS.len() as i64));
     // but we can create a record so long as we do not reference the removed column
     let record = HotCompatibility::new()
-        .set(HotCompatibility::foo, "foo")
+        .foo("foo")
         .create(cx.db())
         .await
         .unwrap();
@@ -64,7 +64,7 @@ async fn hot_compatibility__test_update_after_remove_column() {
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     let record = HotCompatibility::new()
-        .set(HotCompatibility::foo, "foo")
+        .foo("foo")
         .create(cx.db())
         .await
         .unwrap();
@@ -73,7 +73,7 @@ async fn hot_compatibility__test_update_after_remove_column() {
     check("L49", &(HotCompatibility::COLUMNS.len() as i64));
     let record = HotCompatibility::find(record.id, cx.db()).await.unwrap();
     check("L52", &record.foo);
-    record.change().set(HotCompatibility::foo, "bar").update(cx.db()).await.unwrap();
+    record.change().foo("bar").update(cx.db()).await.unwrap();
     let id = record.id;
     let record = HotCompatibility::find(id, cx.db()).await.unwrap();
     check("L56", &record.foo);
@@ -87,7 +87,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     let record = HotCompatibility::new()
-        .set(HotCompatibility::bar, "bar")
+        .bar("bar")
         .create(cx.db())
         .await
         .unwrap();
@@ -136,7 +136,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     let record = HotCompatibility::new()
-        .set(HotCompatibility::bar, "bar")
+        .bar("bar")
         .create(cx.db())
         .await
         .unwrap();

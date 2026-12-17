@@ -48,27 +48,27 @@ async fn associations__test_preload_group_with_klass() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let published_author = PublishedAuthor::new()
-        .set(PublishedAuthor::name, "PublishedAuthor")
+        .name("PublishedAuthor")
         .create(&tx)
         .await
         .unwrap();
     PublishedBook::new()
-        .set(PublishedBook::name, "PublishedBook")
-        .set(PublishedBook::author_id, *published_author.id.get())
-        .set(PublishedBook::isbn, "12345")
+        .name("PublishedBook")
+        .author_id(*published_author.id.get())
+        .isbn("12345")
         .create(&tx)
         .await
         .unwrap();
     let author = Author::new()
-        .set(Author::name, "Author")
-        .set(Author::published_author_id, published_author.id)
+        .name("Author")
+        .published_author_id(published_author.id)
         .create(&tx)
         .await
         .unwrap();
     loco_orm_conformance::ar::as_::Book::new()
-        .set(Book::name, "Book")
-        .set(Book::author_id, *author.id.get())
-        .set(Book::isbn, "67890")
+        .name("Book")
+        .author_id(*author.id.get())
+        .isbn("67890")
         .create(&tx)
         .await
         .unwrap();
@@ -117,8 +117,8 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     let mary = find("Mary").await;
     let bob = find("Bob").await;
     XdAuthorFavorite::new()
-        .set(XdAuthorFavorite::author_id, mary.id)
-        .set(XdAuthorFavorite::favorite_author_id, bob.id)
+        .author_id(mary.id)
+        .favorite_author_id(bob.id)
         .create(&tx)
         .await
         .unwrap();
@@ -174,7 +174,7 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
         .unwrap();
     // `Postesque.create(author: Author.last)`: `author_id` is a string column holding the id.
     let postesque = XdPostesque::new()
-        .set(XdPostesque::author_id, last.id.to_string())
+        .author_id(last.id.to_string())
         .create(&tx)
         .await
         .unwrap();

@@ -164,7 +164,7 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
             Account::query().all_rows().delete_all(tx).await.unwrap();
             tx.schema().reset_pk_sequence("accounts").await.unwrap();
             Account::new()
-                .set(Account::credit_limit, 50)
+                .credit_limit(50)
                 .create(tx)
                 .await
                 .unwrap()
@@ -176,7 +176,7 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
             Company::query().all_rows().delete_all(tx).await.unwrap();
             tx.schema().reset_pk_sequence("companies").await.unwrap();
             Company::new()
-                .set(Company::name, "RoR Consulting")
+                .name("RoR Consulting")
                 .create(tx)
                 .await
                 .unwrap()
@@ -188,7 +188,7 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
             Course::query().all_rows().delete_all(tx).await.unwrap();
             tx.schema().reset_pk_sequence("courses").await.unwrap();
             Course::new()
-                .set(Course::name, "Test")
+                .name("Test")
                 .create(tx)
                 .await
                 .unwrap()
@@ -266,7 +266,7 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .map(|r| *r.id.get())
         .collect());
     let ai = *Account::new()
-        .set(Account::credit_limit, 50)
+        .credit_limit(50)
         .create(&tx)
         .await
         .unwrap()
@@ -274,7 +274,7 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .get();
     check("L749", &ai);
     let ci = *Company::new()
-        .set(Company::name, "RoR Consulting")
+        .name("RoR Consulting")
         .create(&tx)
         .await
         .unwrap()
@@ -282,7 +282,7 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .get();
     check("L749", &ci);
     let ki = *Course::new()
-        .set(Course::name, "Test")
+        .name("Test")
         .create(&tx)
         .await
         .unwrap()

@@ -78,14 +78,14 @@ async fn setup_data_for_habtm_case(tx: &Transaction<'_>) -> (Country, Treaty) {
         .await
         .unwrap();
     let country = Country::new()
-        .set(Country::country_id, "c1")
-        .set(Country::name, "India")
+        .country_id("c1")
+        .name("India")
         .create(tx)
         .await
         .unwrap();
     let treaty = Treaty::new()
-        .set(Treaty::treaty_id, "t1")
-        .set(Treaty::name, "peace")
+        .treaty_id("t1")
+        .name("peace")
         .create(tx)
         .await
         .unwrap();
@@ -300,7 +300,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_multipl
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aredridel = Developer::new()
-        .set(Developer::name, "Aredridel")
+        .name("Aredridel")
         .create(&tx)
         .await
         .unwrap();
@@ -335,7 +335,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_a_colle
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aredridel = Developer::new()
-        .set(Developer::name, "Aredridel")
+        .name("Aredridel")
         .create(&tx)
         .await
         .unwrap();
@@ -854,8 +854,8 @@ async fn associations__has_and_belongs_to_many_associations__test_include_return
     let tx = cx.tx().await;
     let project = Project::find(1, &tx).await.unwrap();
     let developer = Developer::new()
-        .set(Developer::name, "Bryan")
-        .set(Developer::salary, 50_000)
+        .name("Bryan")
+        .salary(50_000)
         .create(&tx)
         .await
         .unwrap();
@@ -919,12 +919,12 @@ async fn associations__has_and_belongs_to_many_associations__test_update_columns
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::new()
-        .set(Project::name, "Special Project")
-        .set(Project::type_, "SpecialProject")
+        .name("Special Project")
+        .type_("SpecialProject")
         .create(&tx)
         .await
         .unwrap();
-    let developer = Developer::new().set(Developer::name, "Kano").create(&tx).await;
+    let developer = Developer::new().name("Kano").create(&tx).await;
     check("L661", &developer.is_ok());
     let developer = developer.unwrap();
     developer
@@ -935,7 +935,7 @@ async fn associations__has_and_belongs_to_many_associations__test_update_columns
     developer
         .clone()
         .change()
-        .set(Developer::name, "Bruza")
+        .name("Bruza")
         .update(&tx)
         .await
         .unwrap();
@@ -1024,12 +1024,12 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_ids_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let student = Student::new()
-        .set(Student::name, "Alberto Almagro")
+        .name("Alberto Almagro")
         .create(&tx)
         .await
         .unwrap();
     student.related(Student::lessons).ids(&tx).await.unwrap();
-    let lesson = Lesson::new().set(Lesson::name, "DSI").create(&tx).await.unwrap();
+    let lesson = Lesson::new().name("DSI").create(&tx).await.unwrap();
     student
         .assoc(Student::lessons)
         .push(&lesson, &tx)
@@ -1099,7 +1099,7 @@ async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_s
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::find(1, &tx).await.unwrap();
-    let high_id_jamis = Developer::new().set(Developer::name, "Jamis").create(&tx).await.unwrap();
+    let high_id_jamis = Developer::new().name("Jamis").create(&tx).await.unwrap();
     project
         .assoc(Project::developers)
         .push(&high_id_jamis, &tx)
@@ -1150,7 +1150,7 @@ async fn associations__has_and_belongs_to_many_associations__test_create() {
     let devel = Developer::find(1, &tx).await.unwrap();
     let projects = devel.assoc(Developer::projects);
     let proj = projects
-        .create(Project::new().set(Project::name, "Projekt"), &tx)
+        .create(Project::new().name("Projekt"), &tx)
         .await
         .unwrap();
     check("L350", &!projects.collection().loaded());
@@ -1322,7 +1322,7 @@ async fn associations__has_and_belongs_to_many_associations__test_creation_respe
     // `build(body: " ")` then `save`: the title comes from the relation's `where(title: ..)`.
     let post = posts
         .create(
-            loco_orm_conformance::ar::assoc::c2::CHPost::new().set(CHPost::body, " "),
+            loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" "),
             &tx,
         )
         .await;
@@ -1330,7 +1330,7 @@ async fn associations__has_and_belongs_to_many_associations__test_creation_respe
     check("L364", &post.unwrap().title);
     let another = posts
         .create(
-            loco_orm_conformance::ar::assoc::c2::CHPost::new().set(CHPost::body, " "),
+            loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" "),
             &tx,
         )
         .await
@@ -1377,7 +1377,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap();
     project
         .assoc(Project::developers)
-        .create(Developer::new().set(Developer::name, "Sean").set(Developer::salary, 50000), &tx)
+        .create(Developer::new().name("Sean").salary(50000), &tx)
         .await
         .unwrap();
     check(
@@ -1403,8 +1403,8 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
         .unwrap()
         .unwrap();
     let special = JsProject::new()
-        .set(JsProject::name, "Special Project")
-        .set(JsProject::type_, Some("SpecialProject".to_owned()))
+        .name("Special Project")
+        .type_(Some("SpecialProject".to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -1464,7 +1464,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
     let david = Developer::find(1, &tx).await.unwrap();
     let action_controller = Project::find(2, &tx).await.unwrap();
     let web_search = Project::new()
-        .set(Project::name, "ActionWebSearch")
+        .name("ActionWebSearch")
         .create(&tx)
         .await
         .unwrap();
@@ -1488,7 +1488,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
 async fn associations__has_and_belongs_to_many_associations__test_assign_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::new().set(Developer::name, "Joe").create(&tx).await.unwrap();
+    let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
     developer
         .assoc(Developer::projects)
         .set_ids([Id::new(1), Id::new(2)], &tx)
@@ -1515,7 +1515,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
     // list is the two real ids.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::new().set(Developer::name, "Joe").create(&tx).await.unwrap();
+    let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
     developer
         .assoc(Developer::projects)
         .set_ids([Id::new(1), Id::new(2)], &tx)
@@ -1617,12 +1617,12 @@ async fn associations__has_and_belongs_to_many_associations__test_alternate_data
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let professor = AuProfessor::new()
-        .set(AuProfessor::name, "Plum".to_owned())
+        .name("Plum".to_owned())
         .create(&tx)
         .await
         .unwrap();
     let course = AuCourse::new()
-        .set(AuCourse::name, "Forensics".to_owned())
+        .name("Forensics".to_owned())
         .create(&tx)
         .await
         .unwrap();
@@ -1664,7 +1664,7 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
         .unwrap()
         .unwrap();
     let sp = JsSpecialProject::new()
-        .set(JsSpecialProject::name, "omg")
+        .name("omg")
         .create(&tx)
         .await
         .unwrap();
@@ -1738,8 +1738,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     BmaComputersDeveloper::new()
-        .set(BmaComputersDeveloper::developer_id, Some(1))
-        .set(BmaComputersDeveloper::computer_id, Some(536_958_526))
+        .developer_id(Some(1))
+        .computer_id(Some(536_958_526))
         .create(&tx)
         .await
         .unwrap();
@@ -1884,6 +1884,6 @@ async fn associations__has_and_belongs_to_many_associations__test_updating_attri
         .await
         .unwrap()
         .unwrap();
-    let saved = welcome.change().set(MsPost::title, "Something else").update(&tx).await;
+    let saved = welcome.change().title("Something else").update(&tx).await;
     check("L674", &saved.is_ok());
 }

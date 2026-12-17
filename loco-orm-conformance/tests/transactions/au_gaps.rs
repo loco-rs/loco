@@ -12,7 +12,7 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
     let tx = cx.tx().await;
     let book = NqOwnedBook::new().create(&tx).await.unwrap();
-    let graph = Graph::create(NqFullAuthor::new().set(NqFullAuthor::name, "DHH"))
+    let graph = Graph::create(NqFullAuthor::new().name("DHH"))
         .has_many(NqFullAuthor::books, Graph::of(&book));
     tx.transaction(async |sp| {
         graph.save_ref(sp).await?;

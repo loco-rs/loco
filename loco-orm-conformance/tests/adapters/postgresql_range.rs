@@ -883,7 +883,7 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range() {
     // `1..100` is stored as `[1, 101)`
     let range = PgRange::new(Included(1), Included(100));
     let _record = PostgresqlRange::new()
-        .set(PostgresqlRange::int4_range, range.clone())
+        .int4_range(range.clone())
         .create(m.db())
         .await
         .unwrap();
@@ -903,7 +903,7 @@ async fn adapters__postgresql__range__test_where_by_attribute_with_range_in_arra
     let m = setup().await;
     let range = PgRange::new(Included(1), Included(100));
     let _record = PostgresqlRange::new()
-        .set(PostgresqlRange::int4_range, range.clone())
+        .int4_range(range.clone())
         .create(m.db())
         .await
         .unwrap();
@@ -924,7 +924,7 @@ async fn adapters__postgresql__range__test_update_all_with_ranges() {
     PostgresqlRange::new().create(m.db()).await.unwrap();
     PostgresqlRange::filter(PostgresqlRange::id.ne(Id::new(0)))
         .change()
-        .set(PostgresqlRange::int8_range, PgRange::new(Included(1_i64), Included(100)))
+        .int8_range(PgRange::new(Included(1_i64), Included(100)))
         .update_all(m.db())
         .await
         .unwrap();
@@ -943,9 +943,9 @@ async fn adapters__postgresql__range__test_endless_range_values() {
     }
     let m = setup().await;
     let made = PostgresqlRange::new()
-        .set(PostgresqlRange::int4_range, PgRange::new(Included(1), Unbounded))
-        .set(PostgresqlRange::int8_range, PgRange::new(Included(10_i64), Unbounded))
-        .set(PostgresqlRange::float_range, PgRange::new(Included(CustomRange(0.5)), Unbounded))
+        .int4_range(PgRange::new(Included(1), Unbounded))
+        .int8_range(PgRange::new(Included(10_i64), Unbounded))
+        .float_range(PgRange::new(Included(CustomRange(0.5)), Unbounded))
         .create(m.db())
         .await
         .unwrap();
@@ -968,9 +968,9 @@ async fn adapters__postgresql__range__test_infinity_values() {
     // `-Float::INFINITY..0` is beginless; Rails writes the infinite bounds of a float range as no bound
     // (`to_nil_if_infinity`), which is the unbounded range here.
     let made = PostgresqlRange::new()
-        .set(PostgresqlRange::int4_range, PgRange::new(Included(1), Unbounded))
-        .set(PostgresqlRange::int8_range, PgRange::new(Unbounded, Included(0_i64)))
-        .set(PostgresqlRange::float_range, PgRange::new(Unbounded, Unbounded))
+        .int4_range(PgRange::new(Included(1), Unbounded))
+        .int8_range(PgRange::new(Unbounded, Included(0_i64)))
+        .float_range(PgRange::new(Unbounded, Unbounded))
         .create(m.db())
         .await
         .unwrap();

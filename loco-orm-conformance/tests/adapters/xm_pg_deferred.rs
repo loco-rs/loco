@@ -18,8 +18,8 @@ async fn fk_names(db: &loco_orm::Db) -> (String, String) {
 
 async fn create_author(tx: &loco_orm::Transaction<'_>) -> loco_orm::Result<()> {
     Author::new()
-        .set(Author::author_address_id, -1)
-        .set(Author::name, "John Doe")
+        .author_address_id(-1)
+        .name("John Doe")
         .create(tx)
         .await
         .map(|_| ())

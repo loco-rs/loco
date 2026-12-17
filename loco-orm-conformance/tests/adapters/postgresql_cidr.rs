@@ -35,12 +35,12 @@ async fn adapters__postgresql__cidr__test_type_casting_ipaddr_for_database() {
 /// `type.changed?(old, new, "")`: a row holding `old`, a changeset setting `new`.
 async fn changed(m: &Mig, old: Option<&str>, new: Option<&str>) -> bool {
     let row = CidrRow::new()
-        .set(CidrRow::cidr_address, old.map(cidr))
+        .cidr_address(old.map(cidr))
         .create(m.db())
         .await
         .unwrap();
     row.change()
-        .set(CidrRow::cidr_address, new.map(cidr))
+        .cidr_address(new.map(cidr))
         .has_changes_to_save()
 }
 

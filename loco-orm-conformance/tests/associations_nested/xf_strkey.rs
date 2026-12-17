@@ -20,14 +20,14 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     let parent = XfSParent::new()
-        .set(XfSParent::code, "P1".to_owned())
+        .code("P1".to_owned())
         .create(cx.db())
         .await
         .unwrap();
     let kid = XfSKid::new()
-        .set(XfSKid::code, "ABC1X".to_owned())
-        .set(XfSKid::name, "Nights Dirty Lightning")
-        .set(XfSKid::parent_code, parent.code.clone())
+        .code("ABC1X".to_owned())
+        .name("Nights Dirty Lightning")
+        .parent_code(parent.code.clone())
         .create(cx.db())
         .await
         .unwrap();
@@ -49,15 +49,15 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     let parent = XfSParent::new()
-        .set(XfSParent::code, "ABC1X".to_owned())
-        .set(XfSParent::name, "Aye")
+        .code("ABC1X".to_owned())
+        .name("Aye")
         .create(cx.db())
         .await
         .unwrap();
     let kid = XfSKid::new()
-        .set(XfSKid::code, "K1".to_owned())
-        .set(XfSKid::name, "Nights Dirty Lightning")
-        .set(XfSKid::parent_code, parent.code.clone())
+        .code("K1".to_owned())
+        .name("Nights Dirty Lightning")
+        .parent_code(parent.code.clone())
         .create(cx.db())
         .await
         .unwrap();
@@ -79,7 +79,7 @@ async fn nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_a
     let cx = Cx::isolated(&[]).await;
     tables(&cx).await;
     let parent = XfSParent::new()
-        .set(XfSParent::code, "P1".to_owned())
+        .code("P1".to_owned())
         .create(cx.db())
         .await
         .unwrap();
@@ -88,9 +88,9 @@ async fn nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_a
         ("ABC2X", "Killer bandita Dionne"),
     ] {
         XfSKid::new()
-            .set(XfSKid::code, code.to_owned())
-            .set(XfSKid::name, name)
-            .set(XfSKid::parent_code, parent.code.clone())
+            .code(code.to_owned())
+            .name(name)
+            .parent_code(parent.code.clone())
             .create(cx.db())
             .await
             .unwrap();

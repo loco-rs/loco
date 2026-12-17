@@ -211,20 +211,20 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::new()
-        .set(Post::title, "haha")
-        .set(Post::body, "huhu")
+        .title("haha")
+        .body("huhu")
         .create(&tx)
         .await
         .unwrap();
     let comment = Comment::new()
-        .set(Comment::post_id, post.id)
-        .set(Comment::body, "hu")
+        .post_id(post.id)
+        .body("hu")
         .create(&tx)
         .await
         .unwrap();
     for _ in 0..3 {
         Rating::new()
-            .set(Rating::comment_id, Some(comment.id))
+            .comment_id(Some(comment.id))
             .create(&tx)
             .await
             .unwrap();

@@ -17,7 +17,7 @@ async fn clear(cx: &Cx) {
 async fn arel__insert_manager__test_insert_takes_a_list_of_lists() {
     let cx = Cx::arel().await;
     clear(&cx).await;
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).set(User::name, "aaron").insert(cx.db())).await;
+    let (n, sql) = capture(User::new().id(Id::new(1)).name("aaron").insert(cx.db())).await;
     n.expect("insert");
     check_sql("L116", &sql);
     clear(&cx).await;
@@ -27,7 +27,7 @@ async fn arel__insert_manager__test_insert_takes_a_list_of_lists() {
 async fn arel__insert_manager__test_insert_defaults_the_table() {
     let cx = Cx::arel().await;
     clear(&cx).await;
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).set(User::name, "aaron").insert(cx.db())).await;
+    let (n, sql) = capture(User::new().id(Id::new(1)).name("aaron").insert(cx.db())).await;
     n.expect("insert");
     check_sql("L125", &sql);
     clear(&cx).await;
@@ -50,7 +50,7 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
     let cx = Cx::arel().await;
     clear(&cx).await;
     let rows =
-        [(1, "aaron"), (2, "david")].map(|(id, name)| User::new().set(User::id, Id::new(id)).set(User::name, name));
+        [(1, "aaron"), (2, "david")].map(|(id, name)| User::new().id(Id::new(id)).name(name));
     let (n, sql) = capture(
         cx.db()
             .transaction(async |tx| User::insert_all(rows).run(tx).await),
@@ -74,7 +74,7 @@ async fn arel__insert_manager__test_insert_inserts_time() {
         Date::from_ymd_opt(2026, 12, 2).expect("date"),
         Time::from_hms_opt(17, 1, 52).expect("time"),
     );
-    let (_n, sql) = capture(UserStamp::new().set(UserStamp::created_at, at).insert(cx.db())).await;
+    let (_n, sql) = capture(UserStamp::new().created_at(at).insert(cx.db())).await;
     check_sql_pinned("L106", &sql);
     clear(&cx).await;
 }
@@ -84,7 +84,7 @@ async fn arel__insert_manager__test_insert_noop_for_empty_list() {
     let cx = Cx::arel().await;
     clear(&cx).await;
     // An empty second `insert []` adds nothing; the typed form is the one-column row.
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
     n.expect("insert");
     check_sql("L135", &sql);
     clear(&cx).await;

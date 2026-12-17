@@ -17,7 +17,7 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
     // `after_write`, placed in that order).
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let saved = Graph::create(AuCbPerson::new().set(AuCbPerson::first_name, "foo"))
+    let saved = Graph::create(AuCbPerson::new().first_name("foo"))
         .has_many(AuCbPerson::references, AuReference::new())
         .save(&tx)
         .await
@@ -42,7 +42,7 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
     // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let company = Graph::create(BkCompany::new().set(BkCompany::id, Id::new(16)).set(BkCompany::name, "test"))
+    let company = Graph::create(BkCompany::new().id(Id::new(16)).name("test"))
         .save(&tx)
         .await;
     check("L914", &company.is_ok());
@@ -63,7 +63,7 @@ async fn autosave_association__test_callbacks_firing_order_on_create() {
     let tx = cx.tx().await;
     take_log();
     Graph::create(AuEye::new())
-        .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
         .save(&tx)
         .await
         .expect("ok");
@@ -78,7 +78,7 @@ async fn autosave_association__test_callbacks_firing_order_on_update() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let eye = Graph::create(AuEye::new())
-        .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
         .save(&tx)
         .await
         .expect("ok");
@@ -90,7 +90,7 @@ async fn autosave_association__test_callbacks_firing_order_on_update() {
         .expect("ok");
     take_log();
     Graph::of(&eye)
-        .has_one(AuEye::iris, Graph::update(iris.change().set(AuIris::color, "green")))
+        .has_one(AuEye::iris, Graph::update(iris.change().color("green")))
         .save(&tx)
         .await
         .expect("ok");
@@ -107,7 +107,7 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
     let tx = cx.tx().await;
     take_log();
     let eye = Graph::create(AuEye::new())
-        .has_one(AuEye::iris, AuIris::new().set(AuIris::color, "honey"))
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
         .save(&tx)
         .await
         .expect("ok");
@@ -120,7 +120,7 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
         .unwrap()
         .expect("ok");
     Graph::of(&eye)
-        .has_one(AuEye::iris, Graph::update(iris.change().set(AuIris::color, "blue")))
+        .has_one(AuEye::iris, Graph::update(iris.change().color("blue")))
         .save(&tx)
         .await
         .expect("ok");
@@ -136,10 +136,10 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
     let tx = cx.tx().await;
     let post = Graph::create(
         PostWithAfterCreate::new()
-            .set(PostWithAfterCreate::title, "Captain Murphy")
-            .set(PostWithAfterCreate::body, "is back"),
+            .title("Captain Murphy")
+            .body("is back"),
     )
-    .has_many(PostWithAfterCreate::comments, AuComment::new().set(AuComment::body, "foo"))
+    .has_many(PostWithAfterCreate::comments, AuComment::new().body("foo"))
     .save(&tx)
     .await
     .expect("saved");
@@ -157,12 +157,12 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = AuDestroyByParentAuthor::new()
-        .set(AuDestroyByParentAuthor::name, "Test".to_owned())
+        .name("Test".to_owned())
         .create(&tx)
         .await
         .unwrap();
     let book = AuDestroyByParentBook::new()
-        .set(AuDestroyByParentBook::author_id, Some(author.id))
+        .author_id(Some(author.id))
         .create(&tx)
         .await
         .unwrap();
@@ -179,12 +179,12 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = AuDestroyByParentAuthor::new()
-        .set(AuDestroyByParentAuthor::name, "Test".to_owned())
+        .name("Test".to_owned())
         .create(&tx)
         .await
         .unwrap();
     let book = AuDestroyByParentBook::new()
-        .set(AuDestroyByParentBook::author_id, Some(author.id))
+        .author_id(Some(author.id))
         .create(&tx)
         .await
         .unwrap();

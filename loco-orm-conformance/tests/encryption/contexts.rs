@@ -17,8 +17,8 @@ const CLEAR: &str = "Some encrypted post title";
 /// The `setup` of `contexts_test.rb`: one encrypted post and its stored title.
 async fn setup(tx: &Transaction<'_>) -> (EncPost, String) {
     let post = EncPost::new()
-        .set(EncPost::title, Encrypted::new(CLEAR))
-        .set(EncPost::body, Encrypted::new("Some body"))
+        .title(Encrypted::new(CLEAR))
+        .body(Encrypted::new("Some body"))
         .create(tx)
         .await
         .unwrap();
@@ -66,7 +66,7 @@ async fn encryption__contexts__test_with_encryption_context_lets_you_override_pr
         let read = EncPost::find(post.id, &tx).await.unwrap();
         check_held("L20", &["assert_equal"], read.title.0 == cipher);
         read.change()
-            .set(EncPost::title, Encrypted::new("Some new title"))
+            .title(Encrypted::new("Some new title"))
             .update(&tx)
             .await
             .unwrap();
@@ -119,7 +119,7 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
         let read = EncPost::find(post.id, &tx).await.unwrap();
         check_held("L56", &["assert_equal"], read.title.0 == cipher);
         read.change()
-            .set(EncPost::title, Encrypted::new("Some new title"))
+            .title(Encrypted::new("Some new title"))
             .update(&tx)
             .await
             .unwrap()
@@ -135,7 +135,7 @@ async fn encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_e
     let tx = cx.tx().await;
     let made = without_encryption(async {
         EncBook::new()
-            .set(EncBook::name, Some(Encrypted::new("Dune")))
+            .name(Some(Encrypted::new("Dune")))
             .create(&tx)
             .await
     })
@@ -162,7 +162,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = EncBook::new()
-        .set(EncBook::name, Some(Encrypted::new("Dune")))
+        .name(Some(Encrypted::new("Dune")))
         .create(&tx)
         .await
         .unwrap();
@@ -201,7 +201,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_will_raise_a_valid
     protecting_encrypted_data(async {
         let r = post
             .change()
-            .set(EncPost::title, Encrypted::new("Some new title"))
+            .title(Encrypted::new("Some new title"))
             .update(&tx)
             .await;
         check_err("L100", &r);

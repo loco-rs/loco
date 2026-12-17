@@ -68,7 +68,7 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
             LongSqlite::query()
                 .all_rows()
                 .change()
-                .set(LongSqlite::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 
+                .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa(
                     LongSqlite::credit_limit,
                 )
                 .update_all(&tx)
@@ -85,7 +85,7 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
             LongPostgres::query()
                 .all_rows()
                 .change()
-                .set(LongPostgres::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 
+                .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa(
                     LongPostgres::credit_limit,
                 )
                 .update_all(&tx)

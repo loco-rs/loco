@@ -181,9 +181,9 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_
     for (title, count) in [("low", 0), ("mid", 3), ("high", 9)] {
         created.push(
             RqPost::new()
-                .set(RqPost::title, title)
-                .set(RqPost::body, "x")
-                .set(RqPost::legacy_comments_count, count)
+                .title(title)
+                .body("x")
+                .legacy_comments_count(count)
                 .create(&tx)
                 .await
                 .unwrap(),

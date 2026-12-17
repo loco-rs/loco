@@ -186,7 +186,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_insert_statement_node(
 ) {
     let cx = Cx::arel().await;
-    let (n, _sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, _sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
     n.expect("insert");
     loco_orm_conformance::oracle::check_held("L127", &["assert_equal"], !retryable_once());
 }
@@ -198,7 +198,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let update = User::query()
         .all_rows()
         .change()
-        .set(User::name, Some("x".to_string()));
+        .name(Some("x".to_string()));
     let (n, _sql) = capture(update.update_all(cx.db())).await;
     n.expect("update");
     loco_orm_conformance::oracle::check_held("L136", &["assert_equal"], !retryable_once());

@@ -460,15 +460,15 @@ async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::new()
-        .set(Post::title, "First Post")
-        .set(Post::body, "Blah blah blah.")
+        .title("First Post")
+        .body("Blah blah blah.")
         .create(&tx)
         .await
         .unwrap();
     let (comment, _) = post
         .related(Post::comments)
         .filter(Comment::body.eq("First comment!"))
-        .first_or_create(Comment::new().set(Comment::body, "First comment!"), &tx)
+        .first_or_create(Comment::new().body("First comment!"), &tx)
         .await
         .unwrap();
     check("L267", &comment.body);
@@ -654,8 +654,8 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
         .assoc(AgDev::comments)
         .create(
             AgDevComment::new()
-                .set(AgDevComment::post_id, *post.id.get())
-                .set(AgDevComment::body, "I'm Jamis"),
+                .post_id(*post.id.get())
+                .body("I'm Jamis"),
             &tx,
         )
         .await
@@ -668,7 +668,7 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
     let comment_2 = dev
         .assoc(AgDev::comments)
         .create(
-            AgDevComment::new().set(AgDevComment::post_id, *post.id.get()).set(AgDevComment::body, "I'm John"),
+            AgDevComment::new().post_id(*post.id.get()).body("I'm John"),
             &tx,
         )
         .await

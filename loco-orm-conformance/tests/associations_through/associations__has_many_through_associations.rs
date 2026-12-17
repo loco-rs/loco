@@ -115,7 +115,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     let person = PersonDestroyJobs::find(1, &tx).await.unwrap();
     // A reference which is not linked to a job is not destroyed.
     S1Reference::new()
-        .set(Reference::person_id, Some(1))
+        .person_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
@@ -143,7 +143,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     let tx = cx.tx().await;
     let person = PersonDeleteAllJobs::find(1, &tx).await.unwrap();
     S1Reference::new()
-        .set(Reference::person_id, Some(1))
+        .person_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
@@ -246,8 +246,8 @@ async fn associations__has_many_through_associations__test_has_many_association_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::new()
-        .set(Post::title, "TITLE")
-        .set(Post::body, "BODY")
+        .title("TITLE")
+        .body("BODY")
         .create(&tx)
         .await
         .unwrap();
@@ -267,16 +267,16 @@ async fn associations__has_many_through_associations__test_has_many_association_
     let tx = cx.tx().await;
     let mary = Author::find(2, &tx).await.unwrap();
     let post = Post::new()
-        .set(Post::author_id, mary.id)
-        .set(Post::title, "TITLE")
-        .set(Post::body, "BODY")
+        .author_id(mary.id)
+        .title("TITLE")
+        .body("BODY")
         .create(&tx)
         .await
         .unwrap();
     for favorite in 1..=3 {
         AuthorFavorite::new()
-            .set(AuthorFavorite::author_id, mary.id)
-            .set(AuthorFavorite::favorite_author_id, favorite)
+            .author_id(mary.id)
+            .favorite_author_id(favorite)
             .create(&tx)
             .await
             .unwrap();
@@ -321,10 +321,10 @@ async fn associations__has_many_through_associations__test_collection_exists() {
     let tx = cx.tx().await;
     let mary = Author::find(2, &tx).await.unwrap();
     // `Category.create!(author_ids: [..])` writes the join row.
-    let category = Category::new().set(Category::name, "Primary").create(&tx).await.unwrap();
+    let category = Category::new().name("Primary").create(&tx).await.unwrap();
     Categorization::new()
-        .set(Categorization::author_id, mary.id)
-        .set(Categorization::category_id, category.id)
+        .author_id(mary.id)
+        .category_id(category.id)
         .create(&tx)
         .await
         .unwrap();
@@ -367,7 +367,7 @@ async fn associations__has_many_through_associations__test_can_update_through_as
         .unwrap();
     check(
         "L1108",
-        &post.change().set(Post::title, "Can write").update(&tx).await.is_ok(),
+        &post.change().title("Can write").update(&tx).await.is_ok(),
     );
 }
 
@@ -479,40 +479,40 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let owner = S1Owner::new()
-        .set(Owner::owner_id, Id::new(9001))
-        .set(Owner::name, "Rainbow Unicat")
+        .owner_id(Id::new(9001))
+        .name("Rainbow Unicat")
         .create(&tx)
         .await
         .unwrap();
     let pet = S1Pet::new()
-        .set(Pet::pet_id, Id::new(9001))
-        .set(Pet::owner_id, Some(owner.owner_id))
+        .pet_id(Id::new(9001))
+        .owner_id(Some(owner.owner_id))
         .create(&tx)
         .await
         .unwrap();
     for _ in 0..1 {
         HmtPerson::new()
-            .set(Person::first_name, "dummy")
+            .first_name("dummy")
             .create(&tx)
             .await
             .unwrap();
     }
     let person = HmtPerson::new()
-        .set(Person::first_name, "Gaga")
+        .first_name("Gaga")
         .create(&tx)
         .await
         .unwrap();
     let treasure = S1Treasure::new()
-        .set_morph(Treasure::looter, Looter::from(person.id))
+        .looter(Looter::from(person.id))
         .create(&tx)
         .await
         .unwrap();
     let non_looted = S1LootRow::new().create(&tx).await.unwrap();
     for t in [*treasure.id.get(), *non_looted.id.get()] {
         S1PetTreasure::new()
-            .set(PetTreasure::pet_id, Some(pet.pet_id))
-            .set(PetTreasure::treasure_id, Some(Id::new(t)))
-            .set(PetTreasure::rainbow_color, Some("Ultra violet indigo".into()))
+            .pet_id(Some(pet.pet_id))
+            .treasure_id(Some(Id::new(t)))
+            .rainbow_color(Some("Ultra violet indigo".into()))
             .create(&tx)
             .await
             .unwrap();
@@ -645,13 +645,13 @@ async fn associations__has_many_through_associations__test_delete_all_on_associa
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = WPost::new()
-        .set(WPost::title, "Rails 6")
-        .set(WPost::body, "")
+        .title("Rails 6")
+        .body("")
         .create(&tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"), &tx)
+        .create(WPerson::new().first_name("Jeb"), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people).clear(&tx).await.unwrap();
@@ -666,7 +666,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
     let post = WPost::find(2, &tx).await.unwrap();
     let peeps = post.related(WPost::people).count(&tx).await.unwrap();
     post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "foo"), &tx)
+        .create(WPerson::new().first_name("foo"), &tx)
         .await
         .unwrap();
     check(
@@ -736,13 +736,13 @@ async fn associations__has_many_through_associations__test_destroy_all_on_associ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = WPost::new()
-        .set(WPost::title, "Rails 6")
-        .set(WPost::body, "")
+        .title("Rails 6")
+        .body("")
         .create(&tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"), &tx)
+        .create(WPerson::new().first_name("Jeb"), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
@@ -758,14 +758,14 @@ async fn associations__has_many_through_associations__test_destroy_on_associatio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = WPost::new()
-        .set(WPost::title, "Rails 6")
-        .set(WPost::body, "")
+        .title("Rails 6")
+        .body("")
         .create(&tx)
         .await
         .unwrap();
     let person = post
         .assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"), &tx)
+        .create(WPerson::new().first_name("Jeb"), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
@@ -781,14 +781,14 @@ async fn associations__has_many_through_associations__test_delete_on_association
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = WPost::new()
-        .set(WPost::title, "Rails 6")
-        .set(WPost::body, "")
+        .title("Rails 6")
+        .body("")
         .create(&tx)
         .await
         .unwrap();
     let person = post
         .assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"), &tx)
+        .create(WPerson::new().first_name("Jeb"), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
@@ -929,8 +929,8 @@ async fn associations__has_many_through_associations__test_through_record_is_bui
     // join row, as `create_with` takes it.
     post.assoc(WPost::people)
         .create_with(
-            WPerson::new().set(WPerson::first_name, "Jeb"),
-            WReader::new().set(WReader::skimmer, true),
+            WPerson::new().first_name("Jeb"),
+            WReader::new().skimmer(true),
             &tx,
         )
         .await
@@ -952,7 +952,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
     let tx = cx.tx().await;
     let post = WPost::find(2, &tx).await.unwrap();
     post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "foo"), &tx)
+        .create(WPerson::new().first_name("foo"), &tx)
         .await
         .unwrap();
     check(
@@ -970,7 +970,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
     let post = post.unwrap();
     // `assert_queries_count(4)` of the create counts the savepoint: not checked.
     post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"), &tx)
+        .create(WPerson::new().first_name("Jeb"), &tx)
         .await
         .unwrap();
     let (people, sql) = capture(post.related(WPost::people).all(&tx)).await;
@@ -1075,8 +1075,8 @@ async fn associations__has_many_through_associations__test_insert_records_via_ha
     let club = CClub::new().create(&tx).await.unwrap();
     let member = CMember::new().create(&tx).await.unwrap();
     CMembership::new()
-        .set(CMembership::club_id, Some(club.id))
-        .set(CMembership::member_id, Some(member.id))
+        .club_id(Some(club.id))
+        .member_id(Some(member.id))
         .create(&tx)
         .await
         .unwrap();
@@ -1100,8 +1100,8 @@ async fn associations__has_many_through_associations__test_insert_records_via_ha
     let club = CClub::new().create(&tx).await.unwrap();
     let member = CMember::new().create(&tx).await.unwrap();
     CMembership::new()
-        .set(CMembership::club_id, Some(club.id))
-        .set(CMembership::member_id, Some(member.id))
+        .club_id(Some(club.id))
+        .member_id(Some(member.id))
         .create(&tx)
         .await
         .unwrap();
@@ -1208,7 +1208,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .unwrap();
     let before = firm.related(CCompany::developers).count(&tx).await.unwrap();
     firm.assoc(CCompany::developers)
-        .create(HDeveloper::new().set(Developer::name, "dev").set(Developer::salary, 1000), &tx)
+        .create(HDeveloper::new().name("dev").salary(1000), &tx)
         .await
         .unwrap();
     check(
@@ -1230,7 +1230,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .unwrap();
     let before = firm.related(CCompany::developers).count(&tx).await.unwrap();
     firm.assoc(CCompany::developers)
-        .create(HDeveloper::new().set(Developer::name, "dev").set(Developer::salary, 1000), &tx)
+        .create(HDeveloper::new().name("dev").salary(1000), &tx)
         .await
         .unwrap();
     check(
@@ -1293,12 +1293,12 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let club = SuperClub::new()
-            .set(SuperClub::name, "Fight Club")
+            .name("Fight Club")
             .create(&tx)
             .await
             .unwrap();
         let member = EnMember::new()
-            .set(EnMember::name, "Tyler Durden")
+            .name("Tyler Durden")
             .create(&tx)
             .await
             .unwrap();
@@ -1369,7 +1369,7 @@ async fn associations__has_many_through_associations__test_has_many_through_belo
     check("L1227", &first);
     Post::filter(Post::id.eq(post.id))
         .change()
-        .set(Post::author_id, Some(Id::new(DAVID)))
+        .author_id(Some(Id::new(DAVID)))
         .update_all(&tx)
         .await
         .unwrap();

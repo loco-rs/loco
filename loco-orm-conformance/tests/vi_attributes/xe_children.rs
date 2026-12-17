@@ -16,7 +16,7 @@ pub struct ViGrandchild {
 #[tokio::test]
 async fn attributes__test_children_inherit_custom_properties() {
     let _cx = Cx::new(&[]).await;
-    let data = ViOverloaded::new().set(ViOverloaded::overloaded_float, Attr::cast("4.4").unwrap().unwrap());
+    let data = ViOverloaded::new().overloaded_float(Attr::cast("4.4").unwrap().unwrap());
     check(
         "L171",
         &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
@@ -26,7 +26,7 @@ async fn attributes__test_children_inherit_custom_properties() {
 #[tokio::test]
 async fn attributes__test_children_can_override_parents() {
     let _cx = Cx::new(&[]).await;
-    let data = ViGrandchild::new().set(ViGrandchild::overloaded_float, Attr::cast("4.4").unwrap().unwrap());
+    let data = ViGrandchild::new().overloaded_float(Attr::cast("4.4").unwrap().unwrap());
     check(
         "L177",
         &data.attribute(ViGrandchild::overloaded_float).map(|a| a.0),
@@ -193,7 +193,7 @@ pub struct ViTopicChild {
 #[tokio::test]
 async fn attributes__test_attributes_added_after_subclasses_load_are_inherited() {
     let _cx = Cx::new(&[]).await;
-    let child = ViTopicChild::new().set(ViTopicChild::foo, "bar");
+    let child = ViTopicChild::new().foo("bar");
     check(
         "L305",
         &child

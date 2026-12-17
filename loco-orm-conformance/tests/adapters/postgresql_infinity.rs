@@ -61,7 +61,7 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_float_c
     }
     let m = with_table().await;
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::float, Some(f64::INFINITY))
+        .float(Some(f64::INFINITY))
         .create(m.db())
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_floa
     let r = PostgresqlInfinity::new().create(m.db()).await.unwrap();
     PostgresqlInfinity::filter(PostgresqlInfinity::id.ne(Id::new(0)))
         .change()
-        .set(PostgresqlInfinity::float, Some(f64::INFINITY))
+        .float(Some(f64::INFINITY))
         .update_all(m.db())
         .await
         .unwrap();
@@ -91,13 +91,13 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_datetim
     }
     let m = with_table().await;
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, "infinity".parse::<Infinitable<NaiveDateTime>>().ok())
+        .datetime("infinity".parse::<Infinitable<NaiveDateTime>>().ok())
         .create(m.db())
         .await
         .unwrap();
     check("L49", &inf(&reload(&m, r.id).await.datetime));
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
+        .datetime(Some(Infinitable::Infinity))
         .create(m.db())
         .await
         .unwrap();
@@ -111,13 +111,13 @@ async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_date_co
     }
     let m = with_table().await;
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::date, "infinity".parse::<Infinitable<Date>>().ok())
+        .date("infinity".parse::<Infinitable<Date>>().ok())
         .create(m.db())
         .await
         .unwrap();
     check("L59", &inf(&reload(&m, r.id).await.date));
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::date, Some(Infinitable::Infinity))
+        .date(Some(Infinitable::Infinity))
         .create(m.db())
         .await
         .unwrap();
@@ -133,7 +133,7 @@ async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_date
     let r = PostgresqlInfinity::new().create(m.db()).await.unwrap();
     PostgresqlInfinity::filter(PostgresqlInfinity::id.ne(Id::new(0)))
         .change()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
+        .datetime(Some(Infinitable::Infinity))
         .update_all(m.db())
         .await
         .unwrap();
@@ -149,7 +149,7 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
     let m = with_table().await;
     let now = chrono::Utc::now().naive_utc();
     let _r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Finite(now)))
+        .datetime(Some(Infinitable::Finite(now)))
         .create(m.db())
         .await
         .unwrap();
@@ -173,7 +173,7 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
     // `Date.current`: the day the trace was recorded, so the record compares equal on any later day.
     let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 10).unwrap();
     let _r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::date, Some(Infinitable::Finite(today)))
+        .date(Some(Infinitable::Finite(today)))
         .create(m.db())
         .await
         .unwrap();
@@ -227,14 +227,14 @@ async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_c
     // value is `Infinitable::Infinity` either way (a zone is applied to finite times only).
     let m = with_table().await;
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, "infinity".parse::<Infinitable<NaiveDateTime>>().ok())
+        .datetime("infinity".parse::<Infinitable<NaiveDateTime>>().ok())
         .create(m.db())
         .await
         .unwrap();
     check("L79", &inf(&r.datetime));
     check("L80", &inf(&reload(&m, r.id).await.datetime));
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
+        .datetime(Some(Infinitable::Infinity))
         .create(m.db())
         .await
         .unwrap();
@@ -242,7 +242,7 @@ async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_c
     check("L84", &inf(&reload(&m, r.id).await.datetime));
     // `BigDecimal::INFINITY`: kept as given by Rails; here the same infinite value.
     let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
+        .datetime(Some(Infinitable::Infinity))
         .create(m.db())
         .await
         .unwrap();

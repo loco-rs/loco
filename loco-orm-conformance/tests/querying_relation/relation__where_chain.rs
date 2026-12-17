@@ -497,8 +497,8 @@ mod r3 {
         // records all three statements.
         let author = CrAuthor::new().create(&tx).await.unwrap();
         CrBook::new()
-            .set(CrBook::author_id, author.id)
-            .set(CrBook::id, 2)
+            .author_id(author.id)
+            .id(2)
             .create(&tx)
             .await
             .unwrap();
@@ -523,8 +523,8 @@ mod r3 {
         let tx = cx.tx().await;
         // `Cpk::Book.create!(id: [1, 2])`: author 1 does not exist; Rails records both statements.
         CrBook::new()
-            .set(CrBook::author_id, Id::new(1))
-            .set(CrBook::id, 2)
+            .author_id(Id::new(1))
+            .id(2)
             .create(&tx)
             .await
             .unwrap();

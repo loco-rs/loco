@@ -18,8 +18,8 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     let tx = cx.tx().await;
     let post = without_encryption(async {
         EncPost::new()
-            .set(EncPost::title, Encrypted::new("The Starfleet is here!"))
-            .set(EncPost::body, Encrypted::new("take cover!"))
+            .title(Encrypted::new("The Starfleet is here!"))
+            .body(Encrypted::new("take cover!"))
             .create(&tx)
             .await
             .unwrap()
@@ -31,7 +31,7 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     // It will encrypt on saving.
     let post = post
         .change()
-        .set(EncPost::title, Encrypted::new("Other title"))
+        .title(Encrypted::new("Other title"))
         .update(&tx)
         .await
         .unwrap();
@@ -63,8 +63,8 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     let tx = cx.tx().await;
     let post = without_encryption(async {
         EncPost::new()
-            .set(EncPost::title, Encrypted::new("The Starfleet is here!"))
-            .set(EncPost::body, Encrypted::new("take cover!"))
+            .title(Encrypted::new("The Starfleet is here!"))
+            .body(Encrypted::new("take cover!"))
             .create(&tx)
             .await
             .unwrap()
@@ -97,7 +97,7 @@ fn aeb(line: &str, occ: usize, clear: &[u8], stored: &[u8], read: &[u8]) {
 
 async fn binary_book(tx: &Transaction<'_>, clear: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
     let book = LogoBook::new()
-        .set(LogoBook::logo, Some(EncryptedBinary::new(clear)))
+        .logo(Some(EncryptedBinary::new(clear)))
         .create(tx)
         .await
         .unwrap();
@@ -194,8 +194,8 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
         let rows: Vec<_> = (0..10)
             .map(|index| {
                 EncPost::new()
-                    .set(EncPost::title, Encrypted::new(format!("Article {index} (thread {label})")))
-                    .set(EncPost::body, Encrypted::new(format!("Body {index} (thread {label})")))
+                    .title(Encrypted::new(format!("Article {index} (thread {label})")))
+                    .body(Encrypted::new(format!("Body {index} (thread {label})")))
             })
             .collect();
         EncPost::insert_all(rows).run(tx).await.unwrap();

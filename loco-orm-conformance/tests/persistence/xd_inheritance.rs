@@ -45,14 +45,14 @@ async fn inheritance__test_sti_with_custom_type() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     XdStartup::new()
-        .set(XdStartup::name, "a Startup")
-        .set(XdStartup::type_, XdOmgKind::Startup)
+        .name("a Startup")
+        .type_(XdOmgKind::Startup)
         .create(&tx)
         .await
         .unwrap();
     XdEmpire::new()
-        .set(XdEmpire::name, "an Empire")
-        .set(XdEmpire::type_, XdOmgKind::Empire)
+        .name("an Empire")
+        .type_(XdOmgKind::Empire)
         .create(&tx)
         .await
         .unwrap();
@@ -75,13 +75,13 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let startup = XdStartup::new()
-        .set(XdStartup::name, "a Startup")
-        .set(XdStartup::type_, XdOmgKind::Startup)
+        .name("a Startup")
+        .type_(XdOmgKind::Startup)
         .create(&tx)
         .await
         .unwrap();
     let sponsor = XdOmgSponsor::new()
-        .set_morph(XdOmgSponsor::sponsorable, XdOmgSponsorable::XdStartup(startup.id))
+        .sponsorable(XdOmgSponsorable::XdStartup(startup.id))
         .create(&tx)
         .await
         .unwrap();

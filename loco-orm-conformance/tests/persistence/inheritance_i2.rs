@@ -104,8 +104,8 @@ async fn inheritance__test_inheritance_without_mapping() {
         &serde_json::json!({ "__class": found.as_ref().map(|_| "SpecialSubscriber").unwrap_or("error") }),
     );
     let made = SpecialSubscriber::new()
-        .set(SpecialSubscriber::nick, "roger".to_owned())
-        .set(SpecialSubscriber::name, "And breaaaaathe!")
+        .nick("roger".to_owned())
+        .name("And breaaaaathe!")
         .create(&tx)
         .await;
     check("L492", &made.is_ok());
@@ -124,9 +124,9 @@ async fn inheritance__test_class_with_blank_sti_name() {
         .unwrap()
         .unwrap();
     let dup = MiBlankCompany::new()
-        .set(MiBlankCompany::type_, "  ")
-        .set(MiBlankCompany::firm_id, first.firm_id)
-        .set(MiBlankCompany::name, first.name.clone())
+        .type_("  ")
+        .firm_id(first.firm_id)
+        .name(first.name.clone())
         .create(&tx)
         .await
         .unwrap();
@@ -176,7 +176,7 @@ async fn inheritance__test_complex_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let very_special = VerySpecialClient::new()
-        .set(VerySpecialClient::name, "veryspecial")
+        .name("veryspecial")
         .create(&tx)
         .await
         .unwrap();
@@ -229,7 +229,7 @@ async fn inheritance__test_alt_complex_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let king_cole = KingCole::new()
-        .set(KingCole::name, "uniform heads")
+        .name("uniform heads")
         .create(&tx)
         .await
         .unwrap();
@@ -345,7 +345,7 @@ async fn inheritance__test_inheritance_new_with_subclass() {
         "L292",
         &class(
             &Firm::new()
-                .set(Firm::type_, WhichCompany::Firm)
+                .type_(WhichCompany::Firm)
                 .create(&tx)
                 .await
                 .unwrap(),
@@ -367,7 +367,7 @@ async fn inheritance__test_where_create_with_subclass() {
     let tx = cx.tx().await;
     check(
         "L302",
-        &class(&Firm::new().set(Firm::name, "Basecamp").create(&tx).await.unwrap()),
+        &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()),
     );
 }
 
@@ -377,7 +377,7 @@ async fn inheritance__test_where_create_bang_with_subclass() {
     let tx = cx.tx().await;
     check(
         "L307",
-        &class(&Firm::new().set(Firm::name, "Basecamp").create(&tx).await.unwrap()),
+        &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()),
     );
 }
 
@@ -385,8 +385,8 @@ async fn inheritance__test_where_create_bang_with_subclass() {
 async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let phone = ProductType::new().set(ProductType::name, "Phone").create(&tx).await.unwrap();
-    let saved = ShopProduct::new().set(ShopProduct::type_id, phone.id).create(&tx).await;
+    let phone = ProductType::new().name("Phone").create(&tx).await.unwrap();
+    let saved = ShopProduct::new().type_id(phone.id).create(&tx).await;
     check("L541", &saved.is_ok());
 }
 
@@ -397,7 +397,7 @@ async fn inheritance__test_different_namespace_subclass_should_load_correctly_wi
     let tx = cx.tx().await;
     // `with_store_full_sti_class`: the stored `type` is the full `Namespaced::Company`.
     let item = NamespacedCompany::new()
-        .set(NamespacedCompany::name, "Wolverine 2")
+        .name("Wolverine 2")
         .create(&tx)
         .await
         .unwrap();
@@ -483,7 +483,7 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default() {
     check("L551", &class);
     let (ty, class) = defaulted(
         DefaultedCompany::new()
-            .set(DefaultedCompany::firm_name, "Shri Hans Plastic")
+            .firm_name("Shri Hans Plastic")
             .create(&tx)
             .await
             .unwrap(),
@@ -503,7 +503,7 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default() {
     check("L559", &class);
     let (ty, class) = defaulted(
         DefaultedCompany::new()
-            .set(DefaultedCompany::type_, Some(DefaultedKind::Client))
+            .type_(Some(DefaultedKind::Client))
             .create(&tx)
             .await
             .unwrap(),
@@ -574,7 +574,7 @@ async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
     check("L597", &class);
     let (ty, class) = startup(
         StartupCompany::new()
-            .set(StartupCompany::type_, Some(StartupKind::Empire))
+            .type_(Some(StartupKind::Empire))
             .create(&tx)
             .await
             .unwrap(),

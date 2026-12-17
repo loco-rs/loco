@@ -14,13 +14,13 @@ const FIXTURES: &[&str] = &["speedometers", "minivans"];
 async fn create_array(cx: &Cx, l_size: &str, l_names: &str, l_colors: &str) {
     let tx = cx.tx().await;
     let speedometer = HSpeedometer::new()
-        .set(HSpeedometer::speedometer_id, "a")
+        .speedometer_id("a")
         .create(&tx)
         .await
         .unwrap();
     let data = [
-        HMinivan::new().set(HMinivan::name, "first"),
-        HMinivan::new().set(HMinivan::name, "second"),
+        HMinivan::new().name("first"),
+        HMinivan::new().name("second"),
     ];
     speedometer
         .related(HSpeedometer::minivans)

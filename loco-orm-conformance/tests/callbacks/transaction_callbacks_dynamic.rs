@@ -41,13 +41,13 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     declare(db, "after_commit_on_update_1", &history);
     declare(db, "after_commit_on_update_2", &history);
 
-    let topic = Topic::new().set(Topic::title, "New topic").create(db).await.unwrap();
+    let topic = Topic::new().title("New topic").create(db).await.unwrap();
     check("L1071", &seen(&history));
 
     topic
         .clone()
         .change()
-        .set(Topic::title, "Updated topic 1")
+        .title("Updated topic 1")
         .update(db)
         .await
         .unwrap();
@@ -56,17 +56,17 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     db.skip_callback::<Topic>(CallbackPhase::AfterCommit, "after_commit_on_update_2");
     topic
         .change()
-        .set(Topic::title, "Updated topic 2")
+        .title("Updated topic 2")
         .update(db)
         .await
         .unwrap();
     check("L1080", &seen(&history));
 
     declare(db, "after_commit_on_update_2", &history);
-    let topic = Topic::new().set(Topic::title, "New topic").create(db).await.unwrap();
+    let topic = Topic::new().title("New topic").create(db).await.unwrap();
     topic
         .change()
-        .set(Topic::title, "Updated topic 3")
+        .title("Updated topic 3")
         .update(db)
         .await
         .unwrap();

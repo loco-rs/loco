@@ -30,7 +30,7 @@ async fn associations__required__test_belongs_to_associations_can_be_optional_by
     // `model.new(parent: Parent.new).save`: a new parent and the child that points at it.
     let parent = ReqParent::new().create(cx.db()).await.unwrap();
     let adopted = ReqChild::new()
-        .set(ReqChild::parent_id, Some(parent.id))
+        .parent_id(Some(parent.id))
         .create(cx.db())
         .await;
     check("L37", &adopted.is_ok());

@@ -36,7 +36,7 @@ async fn foos(first: Option<u32>, second: Option<u32>) -> Mig {
 async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment() {
     let m = foos(Some(0), Some(6)).await;
     let time = with_nanos(123_456_789);
-    let foo = ViFooP0P6::new().set(ViFooP0P6::created_at, time).set(ViFooP0P6::updated_at, time);
+    let foo = ViFooP0P6::new().created_at(time).updated_at(time);
     check(
         "L39",
         &foo.attribute(ViFooP0P6::created_at).map(|t| t.nanosecond()),
@@ -55,7 +55,7 @@ async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment
 async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment() {
     let m = foos(None, Some(6)).await;
     let time = with_nanos(123);
-    let foo = ViFooNoPrecision::new().set(ViFooNoPrecision::created_at, time).set(ViFooNoPrecision::updated_at, time);
+    let foo = ViFooNoPrecision::new().created_at(time).updated_at(time);
     check(
         "L58",
         &foo.attribute(ViFooNoPrecision::created_at)
@@ -84,8 +84,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
         .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
         .expect("a valid time");
     ViFooP0P4::new()
-        .set(ViFooP0P4::created_at, date)
-        .set(ViFooP0P4::updated_at, date)
+        .created_at(date)
+        .updated_at(date)
         .create(m.db())
         .await
         .expect("ok");
@@ -153,8 +153,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
         .expect("a valid time")
         .and_utc();
     ViFooTz::new()
-        .set(ViFooTz::created_at, date)
-        .set(ViFooTz::updated_at, date)
+        .created_at(date)
+        .updated_at(date)
         .create(m.db())
         .await
         .expect("ok");
@@ -303,10 +303,10 @@ async fn date_time_precision__test_writing_a_blank_attribute() {
     use loco_orm_conformance::ar::assoc::xn::XnFoo;
     let m = foos_happened_at().await;
     // `Foo.create!(happened_at: nil)` and `happened_at: ""`: a blank string casts to nil.
-    let nil = XnFoo::new().set(XnFoo::happened_at, None).create(m.db()).await.unwrap();
+    let nil = XnFoo::new().happened_at(None).create(m.db()).await.unwrap();
     check("L180", &nil.happened_at);
     let blank = XnFoo::new()
-        .set(XnFoo::happened_at, cast::datetime("").map(|t| t.naive_utc()))
+        .happened_at(cast::datetime("").map(|t| t.naive_utc()))
         .create(m.db())
         .await
         .unwrap();
@@ -320,7 +320,7 @@ async fn date_time_precision__test_writing_a_date_attribute() {
     // `happened_at: Date.new(2001, 2, 3)`: a date written to a datetime column is midnight of it.
     let date = NaiveDate::from_ymd_opt(2001, 2, 3).unwrap();
     let made = XnFoo::new()
-        .set(XnFoo::happened_at, date.and_hms_opt(0, 0, 0).unwrap())
+        .happened_at(date.and_hms_opt(0, 0, 0).unwrap())
         .create(m.db())
         .await
         .unwrap();
@@ -352,13 +352,13 @@ async fn date_time_precision__test_writing_a_blank_attribute_timestamptz() {
         return;
     };
     let nil = XnFooTz::new()
-        .set(XnFooTz::happened_at, None)
+        .happened_at(None)
         .create(m.db())
         .await
         .unwrap();
     check("L200", &nil.happened_at);
     let blank = XnFooTz::new()
-        .set(XnFooTz::happened_at, cast::datetime(""))
+        .happened_at(cast::datetime(""))
         .create(m.db())
         .await
         .unwrap();
@@ -373,7 +373,7 @@ async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
     };
     let date = NaiveDate::from_ymd_opt(2001, 2, 3).unwrap();
     let made = XnFooTz::new()
-        .set(XnFooTz::happened_at, date.and_hms_opt(0, 0, 0).unwrap().and_utc())
+        .happened_at(date.and_hms_opt(0, 0, 0).unwrap().and_utc())
         .create(m.db())
         .await
         .unwrap();
@@ -426,8 +426,8 @@ async fn zone_aware_precision(keys: [&str; 7], timestamptz: bool) {
         );
         let given = |t: TimeWithZone| Attr::<ZonedAttr>::cast(t).unwrap().unwrap();
         ZoneFoo::new()
-            .set(ZoneFoo::created_at, given(date))
-            .set(ZoneFoo::updated_at, given(date))
+            .created_at(given(date))
+            .updated_at(given(date))
             .create(m.db())
             .await
             .expect("ok");
@@ -496,7 +496,7 @@ async fn date_time_precision__test_writing_a_time_with_zone_attribute_timestampt
         let now = pacific.show(chrono::Utc::now());
         let cast = Attr::<ZonedAttr>::cast(now).unwrap().unwrap().0;
         check("L224", &cast.zone());
-        let _ = ZoneHappened::new().set(ZoneHappened::happened_at, Attr::<ZonedAttr>::cast(now).unwrap().unwrap());
+        let _ = ZoneHappened::new().happened_at(Attr::<ZonedAttr>::cast(now).unwrap().unwrap());
     })
     .await;
 }

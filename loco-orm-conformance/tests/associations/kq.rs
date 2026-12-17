@@ -58,9 +58,9 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     // `Cpk::NonCpkBook.create!(id: 1, author_id: 2, non_cpk_order: Cpk::NonCpkOrder.new)`
     let order = KqNonCpkOrder::new().create(&tx).await.unwrap();
     let book = KqNonCpkBook::new()
-        .set(KqNonCpkBook::author_id, 2)
-        .set(KqNonCpkBook::id, 1)
-        .set(KqNonCpkBook::order_id, Some(order.id))
+        .author_id(2)
+        .id(1)
+        .order_id(Some(order.id))
         .create(&tx)
         .await
         .unwrap();
@@ -79,8 +79,8 @@ async fn associations__has_one_associations__test_nullification_on_cpk_associati
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Cpk::Book.create!(id: [1, 2])`, `Cpk::Book.create!(id: [3, 4])`
-    let book = KqBook::new().set(KqBook::author_id, 1).set(KqBook::id, 2).create(&tx).await.unwrap();
-    let other_book = KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4).create(&tx).await.unwrap();
+    let book = KqBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let other_book = KqBook::new().author_id(3).id(4).create(&tx).await.unwrap();
     // `Cpk::OrderWithNullifiedBook.create!(book: book)`: the order's `shop_id` is NULL.
     let order = KqNullifyingOrder::new().create(&tx).await.unwrap();
     order
@@ -126,7 +126,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_explicit_co
     // `order = cpk_book.build_order_explicit_fk_pk; order.shop_id = 123; cpk_book.save`
     let (cpk_book, _order) = cpk_book
         .assoc(KqBook::order_explicit_fk_pk)
-        .create(KqOrder::new().set(KqOrder::shop_id, Some(123)), &tx)
+        .create(KqOrder::new().shop_id(Some(123)), &tx)
         .await
         .unwrap();
     check("L385", &cpk_book.order_id);
@@ -147,20 +147,20 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
     let tx = cx.tx().await;
     // `Cpk::Book.create!(id: [1, 10], title: ..)` and its chapter
     let book = CrBook::new()
-        .set(CrBook::author_id, Id::new(1))
-        .set(CrBook::id, 10)
-        .set(CrBook::title, "Some book")
+        .author_id(Id::new(1))
+        .id(10)
+        .title("Some book")
         .create(&tx)
         .await
         .unwrap();
     book.assoc(CrBook::chapters)
-        .create(CrChapter::new().set(CrChapter::id, 100).set(CrChapter::title, "Some chapter"), &tx)
+        .create(CrChapter::new().id(100).title("Some chapter"), &tx)
         .await
         .unwrap();
     // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
     let held = CrBook::new()
-        .set(CrBook::author_id, Id::new(1))
-        .set(CrBook::id, 10)
+        .author_id(Id::new(1))
+        .id(10)
         .related(CrBook::chapters)
         .all(&tx)
         .await
@@ -174,22 +174,22 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Cpk::Order.create!(id: [1, 10])`, `order.create_book!(id: [1, 100], title: "Some book")`
-    let order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 10).create(&tx).await.unwrap();
+    let order = CrOrder::new().shop_id(1).id(10).create(&tx).await.unwrap();
     order
         .assoc(CrOrder::book)
         .create(
             CrBook::new()
-                .set(CrBook::author_id, Id::new(1))
-                .set(CrBook::id, 100)
-                .set(CrBook::title, "Some book"),
+                .author_id(Id::new(1))
+                .id(100)
+                .title("Some book"),
             &tx,
         )
         .await
         .unwrap();
     // `Cpk::Order.new(id: [1, 10]).book`
     let found = CrOrder::new()
-        .set(CrOrder::shop_id, 1)
-        .set(CrOrder::id, 10)
+        .shop_id(1)
+        .id(10)
         .related(CrOrder::book)
         .first(&tx)
         .await
@@ -202,21 +202,21 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 10).create(&tx).await.unwrap();
+    let order = CrOrder::new().shop_id(1).id(10).create(&tx).await.unwrap();
     order
         .assoc(CrOrder::book)
         .create(
             CrBook::new()
-                .set(CrBook::author_id, Id::new(1))
-                .set(CrBook::id, 100)
-                .set(CrBook::title, "Some book"),
+                .author_id(Id::new(1))
+                .id(100)
+                .title("Some book"),
             &tx,
         )
         .await
         .unwrap();
     // `Cpk::Order.new(shop_id: 1).book`: no `id`, so no row.
     let found = CrOrder::new()
-        .set(CrOrder::shop_id, 1)
+        .shop_id(1)
         .related(CrOrder::book)
         .first(&tx)
         .await
@@ -229,14 +229,14 @@ async fn associations__has_many_through_associations__test_loading_cpk_associati
 ) {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().set(CrOrder::shop_id, 1).create(&tx).await.unwrap();
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
     // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
     let book = KqBookWithOrderAgreements::new()
-        .set(KqBookWithOrderAgreements::author_id, 1)
-        .set(KqBookWithOrderAgreements::id, 2)
+        .author_id(1)
+        .id(2)
         .set(KqBookWithOrderAgreements::order, &order);
     CrOrderAgreement::new()
-        .set(CrOrderAgreement::order_id, Some(order.id))
+        .order_id(Some(order.id))
         .create(&tx)
         .await
         .unwrap();

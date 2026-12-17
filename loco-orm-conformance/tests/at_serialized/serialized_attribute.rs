@@ -38,7 +38,7 @@ async fn serialized_attribute__test_serialized_attribute() {
     let tx = cx.tx().await;
     // `Topic.serialize("content", type: MyObject)`; `Topic.create("content" => myobj)`.
     let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
+        .content(Json(mine()))
         .create(&tx)
         .await
         .unwrap();
@@ -69,7 +69,7 @@ async fn serialized_attribute__test_serialized_attribute_in_base_class() {
     let tx = cx.tx().await;
     let hash = hash_of([("content1", json!("value1")), ("content2", json!("value2"))]);
     let important_topic = ImportantTopic::new()
-        .set(ImportantTopic::content, Json(hash))
+        .content(Json(hash))
         .create(&tx)
         .await
         .unwrap();
@@ -86,7 +86,7 @@ async fn serialized_attribute__test_serialized_attributes_from_database_on_subcl
     // `ImportantTopic.new(content: ..)` reads the unsaved record; the builder is read through
     // the row `create` returns.
     let t = ImportantTopic::new()
-        .set(ImportantTopic::content, Json(hash))
+        .content(Json(hash))
         .create(&tx)
         .await
         .unwrap();
@@ -110,7 +110,7 @@ async fn serialized_attribute__test_serialized_json_attribute_returns_unserializ
         "body": my_post.body,
     });
     let t = AnyTopic::new()
-        .set(AnyTopic::content, Json(doc))
+        .content(Json(doc))
         .create(&tx)
         .await
         .unwrap();
@@ -142,7 +142,7 @@ async fn serialized_attribute__test_json_read_db_null() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let id = AnyTopic::new()
-        .set(AnyTopic::content, None::<Json<Value>>)
+        .content(None::<Json<Value>>)
         .create(&tx)
         .await
         .unwrap()
@@ -168,7 +168,7 @@ async fn serialized_attribute__test_serialized_attribute_declared_in_subclass() 
         ("important2", json!("value2")),
     ]);
     let important_topic = ImportantTopic::new()
-        .set(ImportantTopic::important, Json(hash))
+        .important(Json(hash))
         .create(&tx)
         .await
         .unwrap();
@@ -190,7 +190,7 @@ async fn serialized_attribute__test_serialized_time_attribute() {
     let tx = cx.tx().await;
     let myobj = NaiveDateTime::parse_from_str("2008-01-01 01:00:00", "%Y-%m-%d %H:%M:%S").unwrap();
     let topic = TimeTopic::new()
-        .set(TimeTopic::content, Json(myobj))
+        .content(Json(myobj))
         .create(&tx)
         .await
         .unwrap();
@@ -203,7 +203,7 @@ async fn serialized_attribute__test_serialized_string_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = AnyTopic::new()
-        .set(AnyTopic::content, Json(json!("Yes")))
+        .content(Json(json!("Yes")))
         .create(&tx)
         .await
         .unwrap();
@@ -224,7 +224,7 @@ async fn serialized_attribute__test_nil_not_serialized_without_class_constraint(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = AnyTopic::new()
-        .set(AnyTopic::content, None::<Json<Value>>)
+        .content(None::<Json<Value>>)
         .create(&tx)
         .await
         .unwrap();
@@ -248,7 +248,7 @@ async fn serialized_attribute__test_nil_not_serialized_with_class_constraint() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = HashTopic::new()
-        .set(HashTopic::content, None::<Serialized<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .create(&tx)
         .await
         .unwrap();
@@ -273,7 +273,7 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
+        .content(Json(mine()))
         .create(&tx)
         .await
         .unwrap();
@@ -295,7 +295,7 @@ async fn serialized_attribute__test_serialized_attribute_with_class_constraint()
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("blue"))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(settings))
+        .content(Serialized(settings))
         .create(&tx)
         .await
         .unwrap();
@@ -316,7 +316,7 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_array() {
     let tx = cx.tx().await;
     let settings: Array = vec![json!({ "color": "green" })];
     TextArrayTopic::new()
-        .set(TextArrayTopic::content, AsText(Json(settings.clone())))
+        .content(AsText(Json(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -334,7 +334,7 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash() {
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
     TextHashTopic::new()
-        .set(TextHashTopic::content, AsText(Serialized(settings.clone())))
+        .content(AsText(Serialized(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -352,7 +352,7 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_a
     let tx = cx.tx().await;
     let settings = hash_of([("color", json!("green"))]);
     TextHashTopic::new()
-        .set(TextHashTopic::content, AsText(Serialized(settings.clone())))
+        .content(AsText(Serialized(settings.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -388,7 +388,7 @@ async fn serialized_attribute__test_serialized_default_class() {
     content.insert("beer".to_owned(), json!("MadridRb"));
     let saved = topic
         .change()
-        .set(EmptyHashTopic::content, Json(content))
+        .content(Json(content))
         .update(&tx)
         .await
         .unwrap();
@@ -420,7 +420,7 @@ async fn serialized_attribute__test_serialized_boolean_value_true() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = AnyTopic::new()
-        .set(AnyTopic::content, Json(json!(true)))
+        .content(Json(json!(true)))
         .create(&tx)
         .await
         .unwrap();
@@ -440,7 +440,7 @@ async fn serialized_attribute__test_serialized_boolean_value_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = AnyTopic::new()
-        .set(AnyTopic::content, Json(json!(false)))
+        .content(Json(json!(false)))
         .create(&tx)
         .await
         .unwrap();
@@ -462,7 +462,7 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
     let tx = cx.tx().await;
     // `with_timezone_config aware_attributes: true` has no counterpart: no cast depends on it.
     let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
+        .content(Json(mine()))
         .create(&tx)
         .await
         .unwrap();
@@ -492,7 +492,7 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     let tx = cx.tx().await;
     let content = hash_of([("zomg", json!(true))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
@@ -507,14 +507,14 @@ async fn serialized_attribute__test_serialized_column_should_unserialize_after_u
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = AnyTopic::new()
-        .set(AnyTopic::content, Json(json!("first")))
+        .content(Json(json!("first")))
         .create(&tx)
         .await
         .unwrap();
     check("L360", &t.content);
     let t = t
         .change()
-        .set(AnyTopic::content, Json(json!(["second"])))
+        .content(Json(json!(["second"])))
         .update(&tx)
         .await
         .unwrap();
@@ -528,14 +528,14 @@ async fn serialized_attribute__test_serialized_column_should_unserialize_after_u
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = AnyTopic::new()
-        .set(AnyTopic::content, Json(json!("first")))
+        .content(Json(json!("first")))
         .create(&tx)
         .await
         .unwrap();
     check("L369", &t.content);
     let t = t
         .change()
-        .set(AnyTopic::content, Json(json!("second")))
+        .content(Json(json!("second")))
         .update(&tx)
         .await
         .unwrap();
@@ -549,7 +549,7 @@ async fn serialized_attribute__test_nil_is_not_changed_when_serialized_with_a_cl
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = ArrayTopic::new().create(&tx).await.unwrap();
-    let change = topic.change().set(ArrayTopic::content, None::<Json<Array>>);
+    let change = topic.change().content(None::<Json<Array>>);
     check("L381", &!change.will_save_change_to(ArrayTopic::content));
 }
 
@@ -559,7 +559,7 @@ async fn serialized_attribute__test_newly_emptied_serialized_hash_is_changed() {
     let tx = cx.tx().await;
     let things = hash_of([("things", json!("stuff"))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(things))
+        .content(Serialized(things))
         .create(&tx)
         .await
         .unwrap();
@@ -567,7 +567,7 @@ async fn serialized_attribute__test_newly_emptied_serialized_hash_is_changed() {
     content.remove("things");
     let topic = topic
         .change()
-        .set(HashTopic::content, Serialized(content))
+        .content(Serialized(content))
         .update(&tx)
         .await
         .unwrap();
@@ -582,8 +582,8 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
     let value: Array = vec![json!("Fée")];
     // `serialize :binary_content, type: Array`: the blob is the Array's document.
     let model = ArrayTopic::new()
-        .set(ArrayTopic::binary_content, SerializedBlob(value.clone()))
-        .set(ArrayTopic::content, Json(value.clone()))
+        .binary_content(SerializedBlob(value.clone()))
+        .content(Json(value.clone()))
         .create(&tx)
         .await
         .unwrap();
@@ -591,12 +591,12 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
     let change = model
         .clone()
         .change()
-        .set(ArrayTopic::binary_content, SerializedBlob(value.clone()));
+        .binary_content(SerializedBlob(value.clone()));
     check(
         "L409",
         &!change.will_save_change_to(ArrayTopic::binary_content),
     );
-    let change = model.change().set(ArrayTopic::content, Json(value));
+    let change = model.change().content(Json(value));
     check("L412", &!change.will_save_change_to(ArrayTopic::content));
 }
 
@@ -606,7 +606,7 @@ async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstr
     let tx = cx.tx().await;
     let foo = hash_of([("foo", json!(1))]);
     TextAbstractSubTopic::new()
-        .set(TextAbstractSubTopic::content, AsText(Json(foo.clone())))
+        .content(AsText(Json(foo.clone())))
         .create(&tx)
         .await
         .unwrap();
@@ -634,13 +634,13 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null() {
     let tx = cx.tx().await;
     let content = hash_of([("foo", json!("bar"))]);
     let topic = BinaryArrayHashTopic::new()
-        .set(BinaryArrayHashTopic::content, Serialized(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
     topic
         .change()
-        .set(BinaryArrayHashTopic::content, None::<Serialized<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .update(&tx)
         .await
         .unwrap();
@@ -661,7 +661,7 @@ async fn serialized_attribute__test_serialized_attribute_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = StringTopic::new()
-        .set(StringTopic::content, Json("value1".to_owned()))
+        .content(Json("value1".to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -684,13 +684,13 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
     let tx = cx.tx().await;
     let content = hash_of([("foo", json!("bar"))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
     topic
         .change()
-        .set(HashTopic::content, None::<Serialized<Hash>>)
+        .content(None::<Serialized<Hash>>)
         .update(&tx)
         .await
         .unwrap();
@@ -719,7 +719,7 @@ async fn serialized_attribute__test_serialized_attributes_from_database_on_subcl
     let tx = cx.tx().await;
     let hash = hash_of([("foo", json!("bar"))]);
     let t = ImportantTopic::new()
-        .set(ImportantTopic::content, Json(hash))
+        .content(Json(hash))
         .create(&tx)
         .await
         .unwrap();
@@ -734,7 +734,7 @@ async fn serialized_attribute__test_serialized_attribute_on_alias_attribute_2() 
     let tx = cx.tx().await;
     let myobj = hash_of([("somevalue", json!("thevalue"))]);
     let topic = AliasHashTopic::new()
-        .set(AliasHashTopic::object, Json(myobj))
+        .object(Json(myobj))
         .create(&tx)
         .await
         .unwrap();
@@ -749,7 +749,7 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
     let tx = cx.tx().await;
     let content = hash_of([("zomg", json!(true))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(content))
+        .content(Serialized(content))
         .create(&tx)
         .await
         .unwrap();
@@ -765,7 +765,7 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
     let tx = cx.tx().await;
     let myobj = hash_of([("somevalue", json!("thevalue"))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(myobj))
+        .content(Serialized(myobj))
         .create(&tx)
         .await
         .unwrap();
@@ -787,7 +787,7 @@ async fn serialized_attribute__test_should_raise_exception_on_serialized_attribu
     let tx = cx.tx().await;
     let myobj = hash_of([("somevalue", json!("thevalue"))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(myobj))
+        .content(Serialized(myobj))
         .create(&tx)
         .await
         .unwrap();
@@ -810,16 +810,16 @@ async fn serialized_attribute__test_changed_in_place_compare_deserialized_repres
     let tx = cx.tx().await;
     let ab = hash_of([("a", json!(1)), ("b", json!(2))]);
     let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(ab.clone()))
+        .content(Serialized(ab.clone()))
         .create(&tx)
         .await
         .unwrap();
-    let change = topic.clone().change().set(HashTopic::content, Serialized(ab));
+    let change = topic.clone().change().content(Serialized(ab));
     check("L734", &!change.will_save_change_to(HashTopic::content));
     let ba = hash_of([("b", json!(2)), ("a", json!(1))]);
-    let change = topic.clone().change().set(HashTopic::content, Serialized(ba));
+    let change = topic.clone().change().content(Serialized(ba));
     check("L737", &!change.will_save_change_to(HashTopic::content));
-    let change = topic.change().set(HashTopic::content, Serialized(Hash::new()));
+    let change = topic.change().content(Serialized(Hash::new()));
     check("L740", &change.will_save_change_to(HashTopic::content));
 }
 
@@ -828,7 +828,7 @@ async fn serialized_attribute__test_decorated_type_with_type_for_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = EncryptedTopic::new()
-        .set(EncryptedTopic::content, Attr::<Encrypted<JsonText>>(json!({"trial": true})))
+        .content(Attr::<Encrypted<JsonText>>(json!({"trial": true})))
         .create(&tx)
         .await
         .unwrap();
@@ -840,7 +840,7 @@ async fn serialized_attribute__test_decorated_type_with_decorator_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = EncryptedTopic::new()
-        .set(EncryptedTopic::content, Attr::<Encrypted<JsonText>>(json!({"trial": true})))
+        .content(Attr::<Encrypted<JsonText>>(json!({"trial": true})))
         .create(&tx)
         .await
         .unwrap();
@@ -853,12 +853,12 @@ async fn serialized_attribute__test_mutation_detection_does_not_double_serialize
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = LayeredTopic::new()
-        .set(LayeredTopic::content, Attr::<Layered>("bar".to_owned()))
+        .content(Attr::<Layered>("bar".to_owned()))
         .create(&tx)
         .await
         .unwrap();
     let held = topic.content.clone();
-    let change = topic.change().set(LayeredTopic::content, held);
+    let change = topic.change().content(held);
     check("L564", &!change.will_save_change_to(LayeredTopic::content));
 }
 
@@ -867,11 +867,11 @@ async fn serialized_attribute__test_changed_in_place_compare_serialized_represen
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ab = || Json(vec![("a".to_owned(), 1_i64), ("b".to_owned(), 2)]);
-    let topic = OrderedTopic::new().set(OrderedTopic::content, ab()).create(&tx).await.unwrap();
-    let change = topic.clone().change().set(OrderedTopic::content, ab());
+    let topic = OrderedTopic::new().content(ab()).create(&tx).await.unwrap();
+    let change = topic.clone().change().content(ab());
     check("L723", &!change.will_save_change_to(OrderedTopic::content));
     let ba = Json(vec![("b".to_owned(), 2_i64), ("a".to_owned(), 1)]);
-    let change = topic.change().set(OrderedTopic::content, ba);
+    let change = topic.change().content(ba);
     check("L726", &change.will_save_change_to(OrderedTopic::content));
 }
 
@@ -885,7 +885,7 @@ async fn serialized_attribute__test_serialize_with_coder() {
     // assertions Rails recorded (`kind_of`, `equal`) are opaque Ruby objects, so the check is the
     // value itself: the codec's `dump` writes the text and its `load` rebuilds the object.
     let topic = CoderTopic::new()
-        .set(CoderTopic::content, Coded::<MyCoder>(MyCoderValue("my value".to_owned())))
+        .content(Coded::<MyCoder>(MyCoderValue("my value".to_owned())))
         .create(&tx)
         .await
         .unwrap();
@@ -913,12 +913,12 @@ async fn serialized_attribute__test_values_cast_from_nil_are_persisted_as_nil() 
     macro_rules! scenario {
         ($topic:ident) => {{
             $topic::new()
-                .set($topic::content, Serialized(Hash::new()))
+                .content(Serialized(Hash::new()))
                 .create(&tx)
                 .await
                 .unwrap();
             $topic::new()
-                .set($topic::content, None::<Serialized<Hash>>)
+                .content(None::<Serialized<Hash>>)
                 .create(&tx)
                 .await
                 .unwrap();
@@ -1011,10 +1011,10 @@ async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_
     let tx = cx.tx().await;
     let insures = vec!["life".to_owned()];
     let person = SerializedPerson::new()
-        .set(SerializedPerson::first_name, "David")
-        .set(SerializedPerson::insures, loco_orm::types::Attr(insures.clone()))
-        .set(SerializedPerson::created_at, NaiveDateTime::default())
-        .set(SerializedPerson::updated_at, NaiveDateTime::default())
+        .first_name("David")
+        .insures(loco_orm::types::Attr(insures.clone()))
+        .created_at(NaiveDateTime::default())
+        .updated_at(NaiveDateTime::default())
         .create(&tx)
         .await;
     check("L333", &person.is_ok());
@@ -1028,7 +1028,7 @@ async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_
 async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
     let _cx = Cx::new(FIXTURES).await;
     // `Topic.serialize :content, coder: JSON`; `orig = Topic.new(content: { foo: :bar })`; `clone = orig.dup`.
-    let orig = AnyTopic::new().set(AnyTopic::content, Json(json!({"foo": "bar"})));
+    let orig = AnyTopic::new().content(Json(json!({"foo": "bar"})));
     let clone = orig.clone();
     check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
 }
@@ -1039,7 +1039,7 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
     // `Topic.serialize(:content)` is a declaration of the model's field type: loading the schema
     // is not part of it, and building the typed write sends nothing.
     let (_, sql) = capture(async {
-        let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
+        let _ = MyTopic::new().content(Json(mine()));
     })
     .await;
     check_held("L37", &["assert_no_queries"], sql.statements.is_empty());
@@ -1052,7 +1052,7 @@ async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
     // `alias_attribute :object, :content; serialize :object, type: MyObject`: the alias is another
     // name for the same column, so the field is `content` itself.
     let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
+        .content(Json(mine()))
         .create(&tx)
         .await
         .unwrap();

@@ -60,7 +60,7 @@ async fn associations__has_many_associations__test_building_the_associated_objec
     let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::companies)
-        .build(SbCompany::new().set(SbCompany::type_, SbKind::Client));
+        .build(SbCompany::new().type_(SbKind::Client));
     check("L371", &class(built.get(SbCompany::type_)));
 }
 
@@ -92,7 +92,7 @@ async fn associations__has_one_associations__test_building_the_associated_object
     let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::account)
-        .build(SbCompany::new().set(SbCompany::type_, SbKind::Client));
+        .build(SbCompany::new().type_(SbKind::Client));
     check("L341", &class(built.get(SbCompany::type_)));
 }
 
@@ -124,6 +124,6 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     let owner = SbCompany::find(Id::new(1), &tx).await.unwrap();
     let built = owner
         .assoc(SbCompany::firm)
-        .build(SbCompany::new().set(SbCompany::type_, SbKind::Firm));
+        .build(SbCompany::new().type_(SbKind::Firm));
     check("L452", &class(built.get(SbCompany::type_)));
 }

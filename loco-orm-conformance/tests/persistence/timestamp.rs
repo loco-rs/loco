@@ -39,7 +39,7 @@ async fn stale_developer(tx: &Transaction<'_>) -> TouchDeveloper {
     let developer = TouchDeveloper::first(tx).await.unwrap().unwrap();
     developer
         .change()
-        .set(TouchDeveloper::legacy_updated_at, Some(earlier()))
+        .legacy_updated_at(Some(earlier()))
         .update(tx)
         .await
         .unwrap()
@@ -71,7 +71,7 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
             .run(&tx)
             .await?;
         TimestampAttributePost::new()
-            .set(TimestampAttributePost::id, Id::new(1))
+            .id(Id::new(1))
             .create(&tx)
             .await
     })
@@ -104,7 +104,7 @@ async fn timestamp__test_saving_a_changed_record_updates_its_timestamp() {
     let previously_updated_at = stamp(developer.legacy_updated_at);
     let saved = developer
         .change()
-        .set(TouchDeveloper::name, "Jack Bauer")
+        .name("Jack Bauer")
         .update(&tx)
         .await
         .unwrap()
@@ -148,7 +148,7 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_
     let tx = cx.tx().await;
     // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
     let developer = LtSaveMutating::new()
-        .set(LtSaveMutating::legacy_updated_at, Some(earlier()))
+        .legacy_updated_at(Some(earlier()))
         .create(&tx)
         .await
         .unwrap();
@@ -177,7 +177,7 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_updat
     let tx = cx.tx().await;
     // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
     let developer = LtUpdateMutating::new()
-        .set(LtUpdateMutating::legacy_updated_at, Some(earlier()))
+        .legacy_updated_at(Some(earlier()))
         .create(&tx)
         .await
         .unwrap();
@@ -206,7 +206,7 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_u
     let tx = cx.tx().await;
     // `klass.create!`, with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
     let developer = LtNoopDeveloper::new()
-        .set(LtNoopDeveloper::legacy_updated_at, Some(earlier()))
+        .legacy_updated_at(Some(earlier()))
         .create(&tx)
         .await
         .unwrap();
@@ -236,7 +236,7 @@ async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touchi
     let owner = owner_of(&pet, &tx).await;
     let previously_owner_updated_at = stamp(owner.updated_at);
     pet.change()
-        .set(LtPet::name, "Fluffy the Third")
+        .name("Fluffy the Third")
         .update(&tx)
         .await
         .unwrap();
@@ -283,13 +283,13 @@ async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter
         .unwrap();
     let owner = owner
         .change()
-        .set(LtCountedOwner::happy_at, Some(earlier()))
-        .set(LtCountedOwner::updated_at, Some(earlier()))
+        .happy_at(Some(earlier()))
+        .updated_at(Some(earlier()))
         .update(&tx)
         .await
         .unwrap();
     let previously_owner_updated_at = stamp(owner.updated_at);
-    pet.change().set(LtCountedPet::name, "I'm a parrot").update(&tx).await.unwrap();
+    pet.change().name("I'm a parrot").update(&tx).await.unwrap();
     let owner = owner.reload(&tx).await.unwrap();
     check_instants(
         "L372",
@@ -309,7 +309,7 @@ async fn timestamp__test_touching_a_record_touches_parent_record_and_grandparent
     let time = earlier();
     let owner = owner
         .change()
-        .set(LtOwner::updated_at, Some(time))
+        .updated_at(Some(time))
         .update(&tx)
         .await
         .unwrap();
@@ -324,9 +324,9 @@ async fn timestamp__test_touching_a_record_touches_polymorphic_record() {
     let tx = cx.tx().await;
     let toy = LtToy::first(&tx).await.unwrap().unwrap();
     let time = earlier();
-    let toy = toy.change().set(LtToy::updated_at, time).update(&tx).await.unwrap();
+    let toy = toy.change().updated_at(time).update(&tx).await.unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(toy.toy_id))
+        .wheelable(LtTouchWheelWheelable::from(toy.toy_id))
         .create(&tx)
         .await
         .unwrap();
@@ -344,10 +344,10 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
     let toy2 = LtToy::find(Id::new(2), &tx).await.unwrap();
     let new_pet = LtPet::find(toy2.pet_id.unwrap(), &tx).await.unwrap();
     let time = earlier();
-    let old_pet = old_pet.change().set(LtPet::updated_at, time).update(&tx).await.unwrap();
-    let new_pet = new_pet.change().set(LtPet::updated_at, time).update(&tx).await.unwrap();
+    let old_pet = old_pet.change().updated_at(time).update(&tx).await.unwrap();
+    let new_pet = new_pet.change().updated_at(time).update(&tx).await.unwrap();
     toy1.change()
-        .set(LtToy::pet_id, Some(new_pet.pet_id))
+        .pet_id(Some(new_pet.pet_id))
         .update(&tx)
         .await
         .unwrap();
@@ -365,17 +365,17 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
     let car1 = LtCar::find(Id::new(1), &tx).await.unwrap();
     let car2 = LtCar::find(Id::new(2), &tx).await.unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(car1.id))
+        .wheelable(LtTouchWheelWheelable::from(car1.id))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
     let car1 = car1.reload(&tx).await.unwrap();
-    let car1 = car1.change().set(LtCar::updated_at, time).update(&tx).await.unwrap();
-    let car2 = car2.change().set(LtCar::updated_at, time).update(&tx).await.unwrap();
+    let car1 = car1.change().updated_at(time).update(&tx).await.unwrap();
+    let car2 = car2.change().updated_at(time).update(&tx).await.unwrap();
     wheel
         .change()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(car2.id))
+        .wheelable(LtTouchWheelWheelable::from(car2.id))
         .update(&tx)
         .await
         .unwrap();
@@ -393,17 +393,17 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
     let car = LtCar::find(Id::new(1), &tx).await.unwrap();
     let toy = LtToy::find(Id::new(3), &tx).await.unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(car.id))
+        .wheelable(LtTouchWheelWheelable::from(car.id))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
     let car = car.reload(&tx).await.unwrap();
-    let car = car.change().set(LtCar::updated_at, time).update(&tx).await.unwrap();
-    let toy = toy.change().set(LtToy::updated_at, time).update(&tx).await.unwrap();
+    let car = car.change().updated_at(time).update(&tx).await.unwrap();
+    let toy = toy.change().updated_at(time).update(&tx).await.unwrap();
     wheel
         .change()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(toy.toy_id))
+        .wheelable(LtTouchWheelWheelable::from(toy.toy_id))
         .update(&tx)
         .await
         .unwrap();
@@ -420,8 +420,8 @@ async fn timestamp__test_clearing_association_touches_the_old_record() {
     let toy = LtToy::find(Id::new(1), &tx).await.unwrap();
     let pet = LtPet::find(toy.pet_id.unwrap(), &tx).await.unwrap();
     let time = earlier();
-    let pet = pet.change().set(LtPet::updated_at, time).update(&tx).await.unwrap();
-    toy.change().set(LtToy::pet_id, None).update(&tx).await.unwrap();
+    let pet = pet.change().updated_at(time).update(&tx).await.unwrap();
+    toy.change().pet_id(None).update(&tx).await.unwrap();
     let pet = pet.reload(&tx).await.unwrap();
     check_instants("L516", Instants::NotEqual, time, pet.updated_at);
 }
@@ -431,7 +431,7 @@ async fn timestamp__test_timestamp_column_values_are_present_in_create_callbacks
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let person = LtBornPerson::new()
-        .set(LtBornPerson::first_name, "David")
+        .first_name("David")
         .create(&tx)
         .await
         .unwrap()
@@ -446,13 +446,13 @@ async fn timestamp__test_timestamp_column_values_are_present_in_update_callbacks
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let person = LtBornOnUpdate::new()
-        .set(LtBornOnUpdate::first_name, "David")
+        .first_name("David")
         .create(&tx)
         .await
         .unwrap();
     let person = person
         .change()
-        .set(LtBornOnUpdate::first_name, "John")
+        .first_name("John")
         .update(&tx)
         .await
         .unwrap()
@@ -467,7 +467,7 @@ async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks()
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let person = LtBornSaved::new()
-        .set(LtBornSaved::first_name, "David")
+        .first_name("David")
         .create(&tx)
         .await
         .unwrap()
@@ -481,19 +481,19 @@ async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks()
 async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
     let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2).create(&tx).await.unwrap();
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
     let book = CrBook::new()
-        .set(CrBook::author_id, Id::new(3))
-        .set(CrBook::id, 4)
-        .set(CrBook::order_id, Some(2))
-        .set(CrBook::shop_id, Some(1))
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
-    let order = order.change().set(CrOrder::updated_at, time).update(&tx).await.unwrap();
+    let order = order.change().updated_at(time).update(&tx).await.unwrap();
     book.change()
-        .set(CrBook::title, "Updated Title")
+        .title("Updated Title")
         .update(&tx)
         .await
         .unwrap();
@@ -505,17 +505,17 @@ async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
 async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent() {
     let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2).create(&tx).await.unwrap();
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
     let book = CrBook::new()
-        .set(CrBook::author_id, Id::new(3))
-        .set(CrBook::id, 4)
-        .set(CrBook::order_id, Some(2))
-        .set(CrBook::shop_id, Some(1))
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
-    let order = order.change().set(CrOrder::updated_at, time).update(&tx).await.unwrap();
+    let order = order.change().updated_at(time).update(&tx).await.unwrap();
     book.destroy(&tx).await.unwrap();
     let order = order.reload(&tx).await.unwrap();
     check_instants("L599", Instants::NotEqual, time, order.updated_at);
@@ -526,26 +526,26 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
 ) {
     let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
     let tx = cx.tx().await;
-    let old_order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2).create(&tx).await.unwrap();
-    let new_order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 3).create(&tx).await.unwrap();
+    let old_order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let new_order = CrOrder::new().shop_id(1).id(3).create(&tx).await.unwrap();
     let book = CrBook::new()
-        .set(CrBook::author_id, Id::new(3))
-        .set(CrBook::id, 4)
-        .set(CrBook::order_id, Some(2))
-        .set(CrBook::shop_id, Some(1))
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
     let old_order = old_order
         .change()
-        .set(CrOrder::updated_at, time)
+        .updated_at(time)
         .update(&tx)
         .await
         .unwrap();
     let new_order = new_order
         .change()
-        .set(CrOrder::updated_at, time)
+        .updated_at(time)
         .update(&tx)
         .await
         .unwrap();
@@ -564,26 +564,26 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
 ) {
     let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
     let tx = cx.tx().await;
-    let old_order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2).create(&tx).await.unwrap();
-    let new_order = CrOrder::new().set(CrOrder::shop_id, 3).set(CrOrder::id, 4).create(&tx).await.unwrap();
+    let old_order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let new_order = CrOrder::new().shop_id(3).id(4).create(&tx).await.unwrap();
     let book = CrBook::new()
-        .set(CrBook::author_id, Id::new(3))
-        .set(CrBook::id, 4)
-        .set(CrBook::order_id, Some(2))
-        .set(CrBook::shop_id, Some(1))
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
         .create(&tx)
         .await
         .unwrap();
     let time = earlier();
     let old_order = old_order
         .change()
-        .set(CrOrder::updated_at, time)
+        .updated_at(time)
         .update(&tx)
         .await
         .unwrap();
     let new_order = new_order
         .change()
-        .set(CrOrder::updated_at, time)
+        .updated_at(time)
         .update(&tx)
         .await
         .unwrap();
@@ -652,8 +652,8 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
     let first = TouchDeveloper::first(&tx).await.unwrap().unwrap();
     let stale = first
         .change()
-        .set(TouchDeveloper::legacy_updated_at, Some(earlier()))
-        .set(TouchDeveloper::legacy_updated_on, Some(earlier()))
+        .legacy_updated_at(Some(earlier()))
+        .legacy_updated_on(Some(earlier()))
         .update(&tx)
         .await
         .unwrap()

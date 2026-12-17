@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 async fn dirty__test_virtual_attribute_will_change() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let parrot = LiveParrot::new().set(LiveParrot::name, "Ruby").create(&tx).await.unwrap();
+    let parrot = LiveParrot::new().name("Ruby").create(&tx).await.unwrap();
     let change = parrot
         .change()
         .will_change(LiveParrot::cancel_save_from_callback);
@@ -32,7 +32,7 @@ async fn dirty__test_field_named_field() {
 #[tokio::test]
 async fn dirty__test_attribute_changed_doesn_t_compute_in_place_changes_for_unrelated_attributes() {
     let _cx = Cx::new(&[]).await;
-    let model = VirtualPerson::new().set(VirtualPerson::first_name, "Jim");
+    let model = VirtualPerson::new().first_name("Jim");
     check_held(
         "L763",
         &["assert_predicate"],
@@ -45,7 +45,7 @@ async fn dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_a
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let record = VirtualPerson::new()
-        .set(VirtualPerson::first_name, "Sean")
+        .first_name("Sean")
         .will_change(VirtualPerson::non_persisted_attribute);
     check_held(
         "L775",
@@ -60,7 +60,7 @@ async fn dirty__test_virtual_attributes_are_not_written_with_partial_writes_off(
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let created = VirtualPerson::new()
-        .set(VirtualPerson::first_name, "Sean")
+        .first_name("Sean")
         .will_change(VirtualPerson::non_persisted_attribute)
         .create(&tx)
         .await;

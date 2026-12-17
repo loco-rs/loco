@@ -274,7 +274,7 @@ mod r3 {
         let tx = cx.tx().await;
         let loaded = base().order(Topic::id.asc()).all(&tx).await.unwrap();
         Topic::new()
-            .set(Topic::author_email_address, "test@test.com")
+            .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
@@ -710,13 +710,13 @@ mod r3 {
         Topic::query().all_rows().delete_all(&tx).await.unwrap();
         check("L304", &!Topic::query().many(&tx).await.unwrap());
         Topic::new()
-            .set(Topic::author_email_address, "test@test.com")
+            .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
         check("L306", &!Topic::query().many(&tx).await.unwrap());
         Topic::new()
-            .set(Topic::author_email_address, "test@test.com")
+            .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
@@ -740,7 +740,7 @@ mod r3 {
         Topic::query().all_rows().delete_all(&tx).await.unwrap();
         check("L614", &!Topic::query().exactly_one(&tx).await.unwrap());
         Topic::new()
-            .set(Topic::author_email_address, "test@test.com")
+            .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
@@ -934,8 +934,8 @@ mod r3 {
             .await
             .unwrap();
         RComment::new()
-            .set(RComment::body, "My new comment")
-            .set(RComment::post_id, post.id)
+            .body("My new comment")
+            .post_id(post.id)
             .create(&tx)
             .await
             .unwrap();

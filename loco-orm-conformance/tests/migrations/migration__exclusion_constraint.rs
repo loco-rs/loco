@@ -232,14 +232,14 @@ async fn migration__exclusion_constraint__test_added_exclusion_constraint_ensure
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));
     Invoice::new()
-        .set(Invoice::start_date, day(2020, 1, 1))
-        .set(Invoice::end_date, day(2021, 1, 1))
+        .start_date(day(2020, 1, 1))
+        .end_date(day(2021, 1, 1))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let r = Invoice::new()
-        .set(Invoice::start_date, day(2020, 12, 31))
-        .set(Invoice::end_date, day(2021, 1, 1))
+        .start_date(day(2020, 12, 31))
+        .end_date(day(2021, 1, 1))
         .create(m.db())
         .await;
     check_err("L158", &r);
@@ -261,8 +261,8 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));
     let invoice = Invoice::new()
-        .set(Invoice::start_date, day(2020, 1, 1))
-        .set(Invoice::end_date, day(2021, 1, 1))
+        .start_date(day(2020, 1, 1))
+        .end_date(day(2021, 1, 1))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
@@ -271,8 +271,8 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
         .db()
         .transaction(async |tx| {
             Invoice::new()
-                .set(Invoice::start_date, day(2020, 12, 31))
-                .set(Invoice::end_date, day(2021, 1, 1))
+                .start_date(day(2020, 12, 31))
+                .end_date(day(2021, 1, 1))
                 .create(tx)
                 .await
                 .map(|_| ())
@@ -288,14 +288,14 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
                 .run(tx)
                 .await?;
             Invoice::new()
-                .set(Invoice::start_date, day(2020, 12, 31))
-                .set(Invoice::end_date, day(2021, 1, 1))
+                .start_date(day(2020, 12, 31))
+                .end_date(day(2021, 1, 1))
                 .create(tx)
                 .await?;
             invoice
                 .clone()
                 .change()
-                .set(Invoice::end_date, day(2020, 12, 31))
+                .end_date(day(2020, 12, 31))
                 .update(tx)
                 .await?;
             Err(loco_orm::Error::Configuration("Rollback".to_owned()))
@@ -355,21 +355,21 @@ async fn migration__exclusion_constraint__test_exclusion_constraint_violation_on
     .await
     .unwrap_or_else(|e| panic!("add_exclusion_constraint: {e}"));
     Invoice::new()
-        .set(Invoice::start_date, day(2020, 1, 1))
-        .set(Invoice::end_date, day(2021, 1, 1))
+        .start_date(day(2020, 1, 1))
+        .end_date(day(2021, 1, 1))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let invoice = Invoice::new()
-        .set(Invoice::start_date, day(2022, 1, 1))
-        .set(Invoice::end_date, day(2023, 1, 1))
+        .start_date(day(2022, 1, 1))
+        .end_date(day(2023, 1, 1))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Invoice.create: {e}"));
     let r = invoice
         .change()
-        .set(Invoice::start_date, day(2020, 12, 31))
-        .set(Invoice::end_date, day(2021, 1, 1))
+        .start_date(day(2020, 12, 31))
+        .end_date(day(2021, 1, 1))
         .update(m.db())
         .await;
     check_err("L207", &r);

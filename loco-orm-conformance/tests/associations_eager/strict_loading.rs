@@ -27,10 +27,10 @@ async fn first_developer(tx: &Transaction<'_>) -> StrictDeveloper {
 }
 
 async fn mentored(tx: &Transaction<'_>) {
-    let mentor = Mentor::new().set(Mentor::name, "Mentor").create(tx).await.unwrap();
+    let mentor = Mentor::new().name("Mentor").create(tx).await.unwrap();
     let dev = first_developer(tx).await;
     dev.change()
-        .set(StrictDeveloper::mentor_id, Some(mentor.id))
+        .mentor_id(Some(mentor.id))
         .update(tx)
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn shipped(tx: &Transaction<'_>) {
         .unwrap()
         .unwrap();
     ship.change()
-        .set(Ship::developer_id, Some(dev.id))
+        .developer_id(Some(dev.id))
         .update(tx)
         .await
         .unwrap();
@@ -118,8 +118,8 @@ async fn logged(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     for _ in 0..3 {
         AuditLog::new()
-            .set(AuditLog::message, "I am message")
-            .set(AuditLog::developer_id, dev.id)
+            .message("I am message")
+            .developer_id(dev.id)
             .create(tx)
             .await
             .unwrap();
@@ -233,8 +233,8 @@ async fn strict_loading__test_strict_loading_has_one_reload() {
     let tx = cx.tx().await;
     let dev = first_developer(&tx).await;
     let ship = Ship::new()
-        .set(Ship::name, "The Great Ship")
-        .set(Ship::developer_id, Some(dev.id))
+        .name("The Great Ship")
+        .developer_id(Some(dev.id))
         .create(&tx)
         .await
         .unwrap();
@@ -541,8 +541,8 @@ async fn audit_logs(tx: &Transaction<'_>) {
         .unwrap();
     for _ in 0..3 {
         PlainLog::new()
-            .set(PlainLog::message, "I am message")
-            .set(PlainLog::developer_id, dev.id)
+            .message("I am message")
+            .developer_id(dev.id)
             .create(tx)
             .await
             .unwrap();
@@ -591,8 +591,8 @@ async fn strict_loading__test_strict_loading_is_ignored_in_validation_context() 
         .unwrap();
     check_held("L191", &["assert_predicate"], developer.is_strict_loading());
     let created = RequiredLog::new()
-        .set(RequiredLog::developer_id, developer.id)
-        .set(RequiredLog::message, "i am a message")
+        .developer_id(developer.id)
+        .message("i am a message")
         .create(&tx)
         .await;
     check_held("L193", &["assert_nothing_raised"], created.is_ok());
@@ -612,7 +612,7 @@ async fn strict_loading__test_strict_loading_with_reflection_is_ignored_in_valid
     check_held("L202", &["assert_predicate"], developer.is_strict_loading());
     let saved = developer
         .assoc(SbdDeveloper::required_audit_logs)
-        .create(RequiredLog::new().set(RequiredLog::message, "I am message"), &tx)
+        .create(RequiredLog::new().message("I am message"), &tx)
         .await;
     saved.unwrap();
 }
@@ -625,7 +625,7 @@ async fn strict_loading__test_strict_loading_on_concat_is_ignored() {
     let developer = first_developer(&tx).await.strict_loading();
     let added = developer
         .assoc(StrictDeveloper::audit_logs)
-        .create(AuditLog::new().set(AuditLog::message, "message"), &tx)
+        .create(AuditLog::new().message("message"), &tx)
         .await;
     check_held("L213", &["assert_nothing_raised"], added.is_ok());
 }
@@ -638,7 +638,7 @@ async fn strict_loading__test_strict_loading_on_build_is_ignored() {
     let developer = first_developer(&tx).await.strict_loading();
     let built = developer
         .assoc(StrictDeveloper::audit_logs)
-        .build(AuditLog::new().set(AuditLog::message, "message"));
+        .build(AuditLog::new().message("message"));
     check_held(
         "L222",
         &["assert_nothing_raised"],
@@ -653,8 +653,8 @@ async fn strict_loading__test_strict_loading_on_writer_is_ignored() {
     let tx = cx.tx().await;
     let developer = first_developer(&tx).await.strict_loading();
     let log = AuditLog::new()
-        .set(AuditLog::message, "message")
-        .set(AuditLog::developer_id, developer.id)
+        .message("message")
+        .developer_id(developer.id)
         .create(&tx)
         .await
         .unwrap();
@@ -671,7 +671,7 @@ async fn strict_loading__test_strict_loading_can_be_turned_off_on_an_association
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mentor = Mentor::new().set(Mentor::name, "Mentor").create(&tx).await.unwrap();
+    let mentor = Mentor::new().name("Mentor").create(&tx).await.unwrap();
     let developer = MentoredDeveloper::query()
         .order(MentoredDeveloper::id)
         .first(&tx)
@@ -680,7 +680,7 @@ async fn strict_loading__test_strict_loading_can_be_turned_off_on_an_association
         .unwrap();
     let developer = developer
         .change()
-        .set(MentoredDeveloper::mentor_id, Some(mentor.id))
+        .mentor_id(Some(mentor.id))
         .update(&tx)
         .await
         .unwrap();
@@ -775,9 +775,9 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager
 /// sends no statement and there is no lazy read for a strict mark to refuse.
 async fn draft_collection(_cx: &Cx) -> bool {
     let (graph, sql) = capture(async {
-        Graph::create(StrictDeveloper::new().set(StrictDeveloper::name, "draft")).has_many(
+        Graph::create(StrictDeveloper::new().name("draft")).has_many(
             StrictDeveloper::audit_logs,
-            AuditLog::new().set(AuditLog::message, "message"),
+            AuditLog::new().message("message"),
         )
     })
     .await;
@@ -815,11 +815,11 @@ async fn strict_loading__test_strict_loading_with_has_one_through_does_not_preve
     use loco_orm_conformance::ar::assoc::xi::{GComputer, GDeveloper, GFirm};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let saved = Graph::create(GFirm::new().set(GFirm::name, "SuperFirm"))
+    let saved = Graph::create(GFirm::new().name("SuperFirm"))
         .has_one(
             GFirm::lead_developer,
-            Graph::create(GDeveloper::new().set(GDeveloper::name, "Joe"))
-                .has_one(GDeveloper::computer, GComputer::new().set(GComputer::extended_warranty, 1)),
+            Graph::create(GDeveloper::new().name("Joe"))
+                .has_one(GDeveloper::computer, GComputer::new().extended_warranty(1)),
         )
         .save(&tx)
         .await;

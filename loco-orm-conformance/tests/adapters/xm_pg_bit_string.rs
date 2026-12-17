@@ -127,8 +127,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let r = PostgresqlBitString::new()
-        .set(PostgresqlBitString::a_bit, bits("00001010"))
-        .set(PostgresqlBitString::a_bit_varying, bits("0101"))
+        .a_bit(bits("00001010"))
+        .a_bit_varying(bits("0101"))
         .create(cx.db())
         .await
         .unwrap();
@@ -141,8 +141,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     );
     let r = r
         .change()
-        .set(PostgresqlBitString::a_bit, bits("11111111"))
-        .set(PostgresqlBitString::a_bit_varying, bits("0xF"))
+        .a_bit(bits("11111111"))
+        .a_bit_varying(bits("0xF"))
         .update(cx.db())
         .await
         .unwrap();

@@ -38,7 +38,7 @@ pub enum StatusWithId {
 async fn enum__test_validation_with_validate_true_option() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    let named = |n: &str| ValidatedBook::new().set(ValidatedBook::status, Status1::from_name(n));
+    let named = |n: &str| ValidatedBook::new().status(Status1::from_name(n));
     check("L323", &named("proposed").validate().is_ok());
     check("L326", &named("written").validate().is_ok());
     check("L329", &ValidatedBook::new().validate().is_err());
@@ -49,7 +49,7 @@ async fn enum__test_validation_with_validate_true_option() {
 async fn enum__test_validation_with_validate_hash_option() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    let named = |n: &str| NilOkBook::new().set(NilOkBook::status, Status1::from_name(n));
+    let named = |n: &str| NilOkBook::new().status(Status1::from_name(n));
     check("L342", &named("proposed").validate().is_ok());
     check("L345", &named("written").validate().is_ok());
     check("L348", &NilOkBook::new().validate().is_ok());

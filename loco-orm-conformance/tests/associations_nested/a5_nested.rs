@@ -23,7 +23,7 @@ async fn pirate_with_hierarchy(
     tx: &Transaction<'_>,
 ) -> (NestedPirate, NestedShip, NestedPart, NestedTrinket) {
     let pirate = NestedPirate::new()
-        .set(NestedPirate::catchphrase, "My baby takes tha mornin' train!")
+        .catchphrase("My baby takes tha mornin' train!")
         .create(tx)
         .await
         .unwrap();
@@ -35,7 +35,7 @@ async fn ship_with_hierarchy_of(
     pirate: Option<&NestedPirate>,
     tx: &Transaction<'_>,
 ) -> (NestedShip, NestedPart, NestedTrinket) {
-    let new = NestedShip::new().set(NestedShip::name, "The good ship Dollypop");
+    let new = NestedShip::new().name("The good ship Dollypop");
     let ship = match pirate {
         Some(pirate) => pirate
             .assoc(NestedPirate::ship)
@@ -46,12 +46,12 @@ async fn ship_with_hierarchy_of(
     };
     let part = ship
         .assoc(NestedShip::parts)
-        .create(NestedPart::new().set(NestedPart::name, "Mast"), tx)
+        .create(NestedPart::new().name("Mast"), tx)
         .await
         .unwrap();
     let trinket = part
         .assoc(NestedPart::trinkets)
-        .create(NestedTrinket::new().set(NestedTrinket::name, "Necklace"), tx)
+        .create(NestedTrinket::new().name("Necklace"), tx)
         .await
         .unwrap();
     (ship, part, trinket)
@@ -96,7 +96,7 @@ async fn nested_attributes__test_when_great_grandchild_changed_in_memory_saving_
                 NestedShip::parts,
                 Graph::of(&part).has_many(
                     NestedPart::trinkets,
-                    Graph::update(trinket.clone().change().set(NestedTrinket::name, "changed")),
+                    Graph::update(trinket.clone().change().name("changed")),
                 ),
             ),
         )
@@ -198,7 +198,7 @@ async fn nested_attributes__test_when_grandchild_changed_in_memory_saving_parent
             NestedShip::parts,
             Graph::of(&part).has_many(
                 NestedPart::trinkets,
-                Graph::update(trinket.clone().change().set(NestedTrinket::name, "changed")),
+                Graph::update(trinket.clone().change().name("changed")),
             ),
         )
         .save(&tx)
@@ -284,7 +284,7 @@ async fn nested_attributes__test_nested_singular_associations_are_validated() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     let ship: NestedShipParams = serde_json::from_str(r#"{"name": null}"#).unwrap();
-    let graph = Graph::create(NestedPart::new().set(NestedPart::name, "Stern")).nested(NestedPart::ship, ship);
+    let graph = Graph::create(NestedPart::new().name("Stern")).nested(NestedPart::ship, ship);
     let errors = graph.validate();
     check("L1168", &errors.is_err());
     check("L1169", &errors.unwrap_err().full_messages());
@@ -364,10 +364,10 @@ async fn autosave_association__test_should_update_children_when_association_rede
 {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let agency = Agency::new().set(Agency::name, "Agency").create(&tx).await.unwrap();
+    let agency = Agency::new().name("Agency").create(&tx).await.unwrap();
     let project = AgencyProject::new()
-        .set(AgencyProject::name, "Initial")
-        .set(AgencyProject::firm_id, agency.id)
+        .name("Initial")
+        .firm_id(agency.id)
         .create(&tx)
         .await
         .unwrap();
@@ -399,13 +399,13 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let tx = cx.tx().await;
     let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
     NestedShip::new()
-        .set(NestedShip::name, "The Black Rock")
+        .name("The Black Rock")
         .create(&tx)
         .await
         .unwrap();
     NestedPart::new()
-        .set(NestedPart::name, "Stern")
-        .set(NestedPart::ship_id, ship.id)
+        .name("Stern")
+        .ship_id(ship.id)
         .create(&tx)
         .await
         .unwrap();
@@ -415,7 +415,7 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
             NestedShip::parts,
             Graph::of(&part).has_many(
                 NestedPart::trinkets,
-                Graph::update(trinket.clone().change().set(NestedTrinket::name, "changed")),
+                Graph::update(trinket.clone().change().name("changed")),
             ),
         ),
     );
@@ -431,13 +431,13 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let tx = cx.tx().await;
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
     NestedShip::new()
-        .set(NestedShip::name, "The Black Rock")
+        .name("The Black Rock")
         .create(&tx)
         .await
         .unwrap();
     NestedPart::new()
-        .set(NestedPart::name, "Stern")
-        .set(NestedPart::ship_id, ship.id)
+        .name("Stern")
+        .ship_id(ship.id)
         .create(&tx)
         .await
         .unwrap();
@@ -445,7 +445,7 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
         NestedShip::parts,
         Graph::of(&part).has_many(
             NestedPart::trinkets,
-            Graph::update(trinket.clone().change().set(NestedTrinket::name, "changed")),
+            Graph::update(trinket.clone().change().name("changed")),
         ),
     );
     let (valid, sql) = capture(async { graph.validate() }).await;

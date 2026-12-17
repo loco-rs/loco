@@ -37,7 +37,7 @@ async fn locking__test_with_lock_commits_transaction() {
         .transaction(async |sp| {
             // `with_lock` is `lock!` (a `FOR UPDATE` re-read) and the block.
             let person = People::query().lock().find(Id::new(1), sp).await?;
-            person.change().set(People::first_name, "fooman").update(sp).await
+            person.change().first_name("fooman").update(sp).await
         })
         .await;
     written.unwrap();
@@ -53,7 +53,7 @@ async fn locking__test_with_lock_rolls_back_transaction() {
     let block: Result<(), Oops> = tx
         .transaction(async |sp| {
             let person = People::query().lock().find(Id::new(1), sp).await?;
-            person.change().set(People::first_name, "fooman").update(sp).await?;
+            person.change().first_name("fooman").update(sp).await?;
             Err(Oops::Raised)
         })
         .await;
@@ -72,11 +72,11 @@ async fn locking__test_lock_existing() {
     check("L80", &p1.lock_version);
     check("L81", &p2.lock_version);
 
-    let p1 = p1.change().set(Person::first_name, "stu").update(&tx).await.unwrap();
+    let p1 = p1.change().first_name("stu").update(&tx).await.unwrap();
     check("L85", &p1.lock_version);
     check("L86", &p2.lock_version);
 
-    let saved = p2.change().set(Person::first_name, "sue").update(&tx).await;
+    let saved = p2.change().first_name("sue").update(&tx).await;
     check_err("L89", &saved);
 }
 
@@ -89,7 +89,7 @@ async fn locking__test_lock_destroy() {
     check("L96", &p1.lock_version);
     check("L97", &p2.lock_version);
 
-    let p1 = p1.change().set(Person::first_name, "stu").update(&tx).await.unwrap();
+    let p1 = p1.change().first_name("stu").update(&tx).await.unwrap();
     check("L101", &p1.lock_version);
     check("L102", &p2.lock_version);
 
@@ -117,14 +117,14 @@ async fn locking__test_lock_repeating() {
     check("L115", &p1.lock_version);
     check("L116", &p2.lock_version);
 
-    let p1 = p1.change().set(Person::first_name, "stu").update(&tx).await.unwrap();
+    let p1 = p1.change().first_name("stu").update(&tx).await.unwrap();
     check("L120", &p1.lock_version);
     check("L121", &p2.lock_version);
 
-    let first = p2.clone().change().set(Person::first_name, "sue").update(&tx).await;
+    let first = p2.clone().change().first_name("sue").update(&tx).await;
     check_err("L124", &first);
     // Still stale on the second try: failing does not refresh the copy in hand.
-    let second = p2.change().set(Person::first_name, "sue2").update(&tx).await;
+    let second = p2.change().first_name("sue2").update(&tx).await;
     check_err("L126", &second);
 }
 
@@ -134,7 +134,7 @@ async fn locking__test_lock_new() {
     let tx = cx.tx().await;
     // L131 reads the lock of an unsaved `Person.new`, which has no counterpart.
     let p1 = Person::new()
-        .set(Person::first_name, "anika2")
+        .first_name("anika2")
         .create(&tx)
         .await
         .unwrap();
@@ -142,11 +142,11 @@ async fn locking__test_lock_new() {
     check("L136", &p1.lock_version);
     check("L137", &p2.lock_version);
 
-    let p1 = p1.change().set(Person::first_name, "anika3").update(&tx).await.unwrap();
+    let p1 = p1.change().first_name("anika3").update(&tx).await.unwrap();
     check("L141", &p1.lock_version);
     check("L142", &p2.lock_version);
 
-    let saved = p2.change().set(Person::first_name, "sue").update(&tx).await;
+    let saved = p2.change().first_name("sue").update(&tx).await;
     check_err("L145", &saved);
 }
 
@@ -155,15 +155,15 @@ async fn locking__test_lock_exception_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // L150 reads the lock of an unsaved `Person.new`, which has no counterpart.
-    let p1 = Person::new().set(Person::first_name, "mira2").create(&tx).await.unwrap();
+    let p1 = Person::new().first_name("mira2").create(&tx).await.unwrap();
     let p2 = Person::find(p1.id, &tx).await.unwrap();
     check("L155", &p1.lock_version);
     check("L156", &p2.lock_version);
 
-    p1.change().set(Person::first_name, "mira3").update(&tx).await.unwrap();
+    p1.change().first_name("mira3").update(&tx).await.unwrap();
     // `assert_same error.record, p2` (L163) has no counterpart: `Error::Stale` names the
     // model and key, not the record.
-    let saved = p2.change().set(Person::first_name, "sue").update(&tx).await;
+    let saved = p2.change().first_name("sue").update(&tx).await;
     check_err("L162", &saved);
 }
 
@@ -172,8 +172,8 @@ async fn locking__test_lock_new_when_explicitly_passing_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let p1 = Person::new()
-        .set(Person::first_name, "Douglas Adams")
-        .set(Person::lock_version, 42)
+        .first_name("Douglas Adams")
+        .lock_version(42)
         .create(&tx)
         .await
         .unwrap();
@@ -197,12 +197,12 @@ async fn locking__test_touch_stale_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = Person::new()
-        .set(Person::first_name, "Mehmet Emin")
+        .first_name("Mehmet Emin")
         .create(&tx)
         .await
         .unwrap();
     let stale = Person::find(person.id, &tx).await.unwrap();
-    person.change().set(Person::gender, "M").update(&tx).await.unwrap();
+    person.change().gender("M").update(&tx).await.unwrap();
 
     // L199 (`saved_changes?`) is dirty tracking; not ported.
     let touched = stale.touch(&tx).await;
@@ -221,13 +221,13 @@ async fn locking__test_lock_column_name_existing() {
     check("L258", &t2.version);
     let t1 = t1
         .change()
-        .set(LockedLegacyThing::tps_report_number, 700)
+        .tps_report_number(700)
         .update(&tx)
         .await
         .unwrap();
     check("L262", &t1.version);
     check("L263", &t2.version);
-    let stale = t2.change().set(LockedLegacyThing::tps_report_number, 800).update(&tx).await;
+    let stale = t2.change().tps_report_number(800).update(&tx).await;
     check_err("L266", &stale);
 }
 
@@ -237,12 +237,12 @@ async fn locking__test_touch_stale_object_with_lock_without_default() {
     let cx = Cx::new(&["legacy_things"]).await;
     let tx = cx.tx().await;
     let t1 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
     let stale = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
-    t1.change().set(LockedWithoutDefault::title, "title2").update(&tx).await.unwrap();
+    t1.change().title("title2").update(&tx).await.unwrap();
     let touched = stale.touch(&tx).await;
     check_err("L341", &touched);
     // L345 (`saved_changes?`) is dirty tracking; not ported.
@@ -256,18 +256,18 @@ async fn locking__test_lock_without_default_queries_count() {
     let cx = Cx::new(&["legacy_things"]).await;
     let tx = cx.tx().await;
     let t1 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
     check("L406", &t1.title);
     check("L407", &t1.lock_version.unwrap_or(0));
-    let t1 = t1.change().set(LockedWithoutDefault::title, "title2").update(&tx).await.unwrap();
+    let t1 = t1.change().title("title2").update(&tx).await.unwrap();
     let t1 = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
     check("L412", &t1.title);
     check("L413", &t1.lock_version.unwrap_or(0));
     let t2 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
@@ -282,18 +282,18 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
     let cx = Cx::new(&["legacy_things"]).await;
     let tx = cx.tx().await;
     let t1 = LockedWithCustomColumn::new()
-        .set(LockedWithCustomColumn::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
     check("L463", &t1.title);
     check("L464", &t1.custom_lock_version.unwrap_or(0));
-    let t1 = t1.change().set(LockedWithCustomColumn::title, "title2").update(&tx).await.unwrap();
+    let t1 = t1.change().title("title2").update(&tx).await.unwrap();
     let t1 = LockedWithCustomColumn::find(t1.id, &tx).await.unwrap();
     check("L469", &t1.title);
     check("L470", &t1.custom_lock_version.unwrap_or(0));
     let t2 = LockedWithCustomColumn::new()
-        .set(LockedWithCustomColumn::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
@@ -314,7 +314,7 @@ async fn locking__test_explicit_update_lock_column_raise_error() {
     // tracking.
     let saved = person
         .change()
-        .set(Person::first_name, "Douglas Adams")
+        .first_name("Douglas Adams")
         .expect_lock_version(42)
         .update(&tx)
         .await;
@@ -325,7 +325,7 @@ async fn locking__test_explicit_update_lock_column_raise_error() {
 async fn locking__test_update_without_attributes_does_not_only_update_lock_version() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let p1 = Person::new().set(Person::first_name, "anika").create(&tx).await.unwrap();
+    let p1 = Person::new().first_name("anika").create(&tx).await.unwrap();
     let lock_version = p1.lock_version;
     // `p1.save` with nothing changed writes nothing, so the version stays.
     let saved = p1.change().update(&tx).await.unwrap();
@@ -339,13 +339,13 @@ async fn locking__test_destroy_stale_object() {
     let cx = Cx::new(&["legacy_things"]).await;
     let tx = cx.tx().await;
     let t1 = LockedWithoutDefault::new()
-        .set(LockedWithoutDefault::title, "title1")
+        .title("title1")
         .create(&tx)
         .await
         .unwrap();
     let stale = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
     let stale_id = stale.id;
-    t1.change().set(LockedWithoutDefault::title, "title2").update(&tx).await.unwrap();
+    t1.change().title("title2").update(&tx).await.unwrap();
     let destroyed = stale.destroy(&tx).await;
     check_err("L665", &destroyed);
     // `assert_not_predicate stale_object, :destroyed?`: the row is still there.
@@ -399,7 +399,7 @@ async fn locking__test_quote_value_passed_lock_col() {
     let tx = cx.tx().await;
     let p1 = Person::find(Id::new(1), &tx).await.unwrap();
     check("L36", &p1.lock_version);
-    let p1 = p1.change().set(Person::first_name, "anika2").update(&tx).await.unwrap();
+    let p1 = p1.change().first_name("anika2").update(&tx).await.unwrap();
     check("L41", &p1.lock_version);
 }
 
@@ -415,14 +415,14 @@ async fn locking__test_non_integer_lock_existing() {
 
     let s1 = s1
         .change()
-        .set(LtStringKey::name, "updated record")
+        .name("updated record")
         .update(&tx)
         .await
         .unwrap();
     check("L52", &s1.lock_version);
     check("L53", &s2.lock_version);
 
-    let stale = s2.change().set(LtStringKey::name, "doubly updated record").update(&tx).await;
+    let stale = s2.change().name("doubly updated record").update(&tx).await;
     check_err("L56", &stale);
 }
 
@@ -438,7 +438,7 @@ async fn locking__test_non_integer_lock_destroy() {
 
     let s1 = s1
         .change()
-        .set(LtStringKey::name, "updated record")
+        .name("updated record")
         .update(&tx)
         .await
         .unwrap();
@@ -467,7 +467,7 @@ async fn locking__test_quote_table_name_reserved_word_references() {
     let flipped = !reference.favorite.unwrap_or(false);
     let saved = reference
         .change()
-        .set(LtReference::favorite, Some(flipped))
+        .favorite(Some(flipped))
         .update(&tx)
         .await
         .map(|_| true);
@@ -481,7 +481,7 @@ async fn locking__test_polymorphic_destroy_with_dependencies_and_lock_version() 
     let car = LtCar::new().create(&tx).await.unwrap();
     // `assert_difference "car.wheels.count" { car.wheels.create }`: the count after.
     LtWheel::new()
-        .set_morph(LtWheel::wheelable, LtWheelWheelable::from(car.id))
+        .wheelable(LtWheelWheelable::from(car.id))
         .create(&tx)
         .await
         .unwrap();
@@ -575,12 +575,12 @@ async fn locking__test_destroy_dependents() {
     .await
     .unwrap();
     let p1 = LtDependentPerson::new()
-        .set(LtDependentPerson::first_name, "fjord")
+        .first_name("fjord")
         .create(&tx)
         .await
         .unwrap();
     let thing = LtLegacyThing::new()
-        .set(LtLegacyThing::person_id, Some(p1.id))
+        .person_id(Some(p1.id))
         .create(&tx)
         .await
         .unwrap();
@@ -840,13 +840,13 @@ async fn locking__test_locking_in_after_save_callback() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let frog = BeFrog::new()
-        .set(BeFrog::name, Some("Old Frog".into()))
+        .name(Some("Old Frog".into()))
         .create(&tx)
         .await
         .unwrap();
     let saved = frog
         .change()
-        .set(BeFrog::name, Some("New Frog".into()))
+        .name(Some("New Frog".into()))
         .update(&tx)
         .await;
     // `assert_nothing_raised`: neither save raised.
@@ -923,7 +923,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     cx.travel(chrono::Duration::seconds(1));
     let (car, sql) = capture(async {
         LtCtWheel::new()
-            .set_morph(LtCtWheel::wheelable, Some(LtCtWheelable::from(car.id)))
+            .wheelable(Some(LtCtWheelable::from(car.id)))
             .create(&tx)
             .await?;
         car.reload(&tx).await
@@ -951,7 +951,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
             .await?
             .into_vec()
             .remove(0);
-        wheel.change().set(LtCtWheel::size, Some(42)).update(&tx).await?;
+        wheel.change().size(Some(42)).update(&tx).await?;
         car.reload(&tx).await
     })
     .await;
@@ -1006,7 +1006,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check("L554", &car.lock_version);
     // `assert_nothing_raised { car.update(name: "herbie") }`: the lock the car holds is current.
     car.change()
-        .set(LtCtCar::name, Some("herbie".into()))
+        .name(Some("herbie".into()))
         .update(&tx)
         .await
         .unwrap();

@@ -8,9 +8,9 @@ async fn associations__has_one_associations__test_has_one_loading_for_new_record
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     Post::new()
-        .set(Post::author_id, Some(Id::new(42)))
-        .set(Post::title, "foo")
-        .set(Post::body, "bar")
+        .author_id(Some(Id::new(42)))
+        .title("foo")
+        .body("bar")
         .create(&tx)
         .await
         .unwrap();
@@ -55,7 +55,7 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_n
     use loco_orm_conformance::oracle::check_held;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let car = SpecialCar::new().set(SpecialCar::name, "honda").create(&tx).await.unwrap();
+    let car = SpecialCar::new().name("honda").create(&tx).await.unwrap();
     // `car.build_special_bulb` twice: a built record is not stored, so nothing touches the car.
     let (_, sql) = capture(async {
         car.assoc(SpecialCar::special_bulb)
@@ -80,14 +80,14 @@ async fn associations__has_one_associations__test_has_one_assignment_dont_trigge
     let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
-        .set(XiPirate::catchphrase, "Don' botharrr talkin' like one, savvy?")
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
         .create(&tx)
         .await
         .unwrap();
     // `ship = pirate.build_ship(name: "old name"); ship.save!`, then `ship.name = "new name"` (changed in place).
     let ship = pirate
         .assoc(Pirate::ship)
-        .create(Ship::new().set(XiShip::name, "old name"), &tx)
+        .create(Ship::new().name("old name"), &tx)
         .await
         .unwrap();
     let mut ship = Tracked::new(ship);
@@ -169,7 +169,7 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
         .run(&tx)
         .await
         .unwrap();
-    designer.change().set(TouchDesigner::name, "foo").update(&tx).await.unwrap();
+    designer.change().name("foo").update(&tx).await.unwrap();
     let chef = TouchChef::query().first(&tx).await.unwrap().unwrap();
     check_held(
         "L826",

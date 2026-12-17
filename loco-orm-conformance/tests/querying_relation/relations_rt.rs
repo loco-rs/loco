@@ -84,7 +84,7 @@ async fn stored(name: &str, db: &impl Executor) -> bool {
 async fn relations__test_build() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    let post = Post::query().build(Post::new().set(Post::title, "built").set(Post::body, "body"));
+    let post = Post::query().build(Post::new().title("built").body("body"));
     check("L1303", &class_of(&post));
 }
 
@@ -94,7 +94,7 @@ async fn relations__test_new_with_array() {
     let tx = cx.tx().await;
     let birds = YBird::query()
         .filter(YBird::color.eq("green"))
-        .build_many([YBird::new().set(YBird::name, "parrot"), YBird::new().set(YBird::name, "canary")]);
+        .build_many([YBird::new().name("parrot"), YBird::new().name("canary")]);
     check(
         "L1348",
         &birds.iter().map(|b| b.get(YBird::name)).collect::<Vec<_>>(),
@@ -118,7 +118,7 @@ async fn relations__test_build_with_array() {
     let green = YBird::query().filter(YBird::color.eq("green"));
     let birds: Vec<_> = ["parrot", "canary"]
         .into_iter()
-        .map(|name| green.build(YBird::new().set(YBird::name, name)))
+        .map(|name| green.build(YBird::new().name(name)))
         .collect();
     check(
         "L1355",
@@ -142,7 +142,7 @@ async fn relations__test_first_or_initialize() {
     let (parrot, sql) = capture(
         YBird::query()
             .filter(YBird::color.eq("green"))
-            .first_or_initialize(YBird::new().set(YBird::name, "parrot"), &tx),
+            .first_or_initialize(YBird::new().name("parrot"), &tx),
     )
     .await;
     let parrot = parrot.unwrap();
@@ -158,7 +158,7 @@ async fn relations__test_first_or_initialize() {
     let (canary, sql) = capture(
         YBird::query()
             .filter(YBird::color.is_distinct_from("green"))
-            .first_or_initialize(YBird::new().set(YBird::name, "canary"), &tx),
+            .first_or_initialize(YBird::new().name("canary"), &tx),
     )
     .await;
     let canary = canary.unwrap();
@@ -192,8 +192,8 @@ async fn relations__test_first_or_initialize_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     YBird::new()
-        .set(YBird::color, "yellow")
-        .set(YBird::name, "canary")
+        .color("yellow")
+        .name("canary")
         .create(&tx)
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn relations__test_first_or_initialize_with_block() {
     check_sql_tail("L1525", &sql);
     let parrot = YBird::query()
         .filter(YBird::color.eq("green"))
-        .first_or_initialize(YBird::new().set(YBird::name, "parrot"), &tx)
+        .first_or_initialize(YBird::new().name("parrot"), &tx)
         .await
         .unwrap();
     check("L1527", &!stored("parrot", &tx).await);
@@ -258,7 +258,7 @@ async fn relations__test_find_or_initialize_by_with_block() {
     check("L1725", &none);
     // The block sets `color`: it is the `new` argument.
     let bird = YBird::query()
-        .find_or_initialize_by(YBird::name.eq("bob"), YBird::new().set(YBird::color, "blue"), &tx)
+        .find_or_initialize_by(YBird::name.eq("bob"), YBird::new().color("blue"), &tx)
         .await
         .unwrap();
     check("L1730", &bird.new_record());
@@ -288,7 +288,7 @@ async fn relations__test_find_or_initialize_by_with_block() {
 async fn relations__test_create_or_find_by_bang_with_polluted_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let subscriber = RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let scoped = RSubscriber::filter(RSubscriber::nick.eq("alice"));
     let (found, _) = scoped
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
@@ -345,7 +345,7 @@ async fn relations__test_create_or_find_by_with_block() {
     let (subscriber, _) = RSubscriber::query()
         .create_or_find_by(
             RSubscriber::nick.eq("bob"),
-            RSubscriber::new().set(RSubscriber::name, "the builder"),
+            RSubscriber::new().name("the builder"),
             &tx,
         )
         .await
@@ -375,8 +375,8 @@ async fn relations__test_create_or_find_by_with_non_unique_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     RSubscriber::new()
-        .set(RSubscriber::nick, "bob")
-        .set(RSubscriber::name, "the builder")
+        .nick("bob")
+        .name("the builder")
         .create(&tx)
         .await
         .unwrap();
@@ -397,7 +397,7 @@ async fn relations__test_create_or_find_by_within_transaction() {
         .await
         .unwrap();
     check("L1672", &none);
-    let subscriber = RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let (found, other) = tx
         .transaction::<_, _, loco_orm::Error>(async |inner| {
             let found = RSubscriber::query()
@@ -424,7 +424,7 @@ async fn relations__test_create_or_find_by_with_bang() {
         .await
         .unwrap();
     check("L1683", &none);
-    let subscriber = RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let found = RSubscriber::filter(RSubscriber::nick.eq("bob"))
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
         .await
@@ -444,8 +444,8 @@ async fn relations__test_create_or_find_by_with_bang_with_non_unique_attributes(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     RSubscriber::new()
-        .set(RSubscriber::nick, "bob")
-        .set(RSubscriber::name, "the builder")
+        .nick("bob")
+        .name("the builder")
         .create(&tx)
         .await
         .unwrap();
@@ -469,7 +469,7 @@ async fn relations__test_create_or_find_by_with_bang_within_transaction() {
         .await
         .unwrap();
     check("L1704", &none);
-    let subscriber = RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let both = tx
         .transaction::<_, _, loco_orm::Error>(async |inner| {
             let bob = RSubscriber::filter(RSubscriber::nick.is_not_null())
@@ -664,9 +664,9 @@ async fn relations__test_load() {
 async fn relations__test_joins_with_select_custom_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = Company::new().set(Company::name, "test").create(&tx).await.unwrap();
+    let company = Company::new().name("test").create(&tx).await.unwrap();
     RtContract::new()
-        .set(RtContract::company_id, company.id)
+        .company_id(company.id)
         .create(&tx)
         .await
         .unwrap();
@@ -691,11 +691,11 @@ async fn relations__test_joins_with_order_by_custom_attribute() {
     let tx = cx.tx().await;
     let mut made = Vec::new();
     for name in ["test1", "test2"] {
-        made.push(Company::new().set(Company::name, name).create(&tx).await.unwrap());
+        made.push(Company::new().name(name).create(&tx).await.unwrap());
     }
     for company in &made {
         RtContract::new()
-            .set(RtContract::company_id, company.id)
+            .company_id(company.id)
             .create(&tx)
             .await
             .unwrap();
@@ -728,8 +728,8 @@ async fn relations__test_joins_with_order_by_custom_attribute() {
 async fn five_posts(tx: &impl Primary) {
     for idx in 0..5 {
         Post::new()
-            .set(Post::title, idx.to_string())
-            .set(Post::body, idx.to_string())
+            .title(idx.to_string())
+            .body(idx.to_string())
             .create(tx)
             .await
             .unwrap();
@@ -872,7 +872,7 @@ async fn relations__test_create_with_polymorphic_association() {
     let comment = RtComment::filter(
         RtComment::post_id.eq(post.id) & RtComment::author.eq(RtCommentAuthor::from(author.id)),
     )
-    .create(RtComment::new().set(RtComment::body, "hello"), &tx)
+    .create(RtComment::new().body("hello"), &tx)
     .await
     .unwrap();
     let RtCommentAuthor::Author(author_id) = comment.author;

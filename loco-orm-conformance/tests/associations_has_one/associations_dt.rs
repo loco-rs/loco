@@ -18,17 +18,17 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     let cx = Cx::at(&[], touch_time()).await;
     let tx = cx.tx().await;
     let car = DtCar::new().create(&tx).await.unwrap();
-    let wheel = DtWheel::new().set_morph(DtWheel::wheelable, car.id).create(&tx).await.unwrap();
+    let wheel = DtWheel::new().wheelable(car.id).create(&tx).await.unwrap();
     // The create touched the car at the clock's instant; put the stamp back so the update's touch
     // is what moves it.
     let stale = touch_time().naive_utc() - chrono::Duration::days(3);
     DtCar::filter(DtCar::id.eq(car.id))
         .change()
-        .set(DtCar::wheels_owned_at, Some(stale))
+        .wheels_owned_at(Some(stale))
         .update_all(&tx)
         .await
         .unwrap();
-    wheel.change().set_morph(DtWheel::wheelable, None).update(&tx).await.unwrap();
+    wheel.change().wheelable(None).update(&tx).await.unwrap();
     let car = car.reload(&tx).await.unwrap();
     check_instants(
         "L1468",
@@ -79,7 +79,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     let other = AhMember::find(members::SOME_OTHER_GUY, &tx).await.unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
-        .set_morph(AgSponsor::thing, AgThing::AhMember(other.id))
+        .thing(AgThing::AhMember(other.id))
         .update_all(&tx)
         .await
         .unwrap();

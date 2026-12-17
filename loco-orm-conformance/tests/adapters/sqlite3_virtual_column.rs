@@ -45,8 +45,8 @@ async fn setup() -> Mig {
         .await
         .unwrap_or_else(|e| panic!("setup: {e}"));
     VirtualColumn::new()
-        .set(VirtualColumn::name, Some("Rails".to_owned()))
-        .set(VirtualColumn::column1, Some(10))
+        .name(Some("Rails".to_owned()))
+        .column1(Some(10))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
@@ -90,8 +90,8 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_with_full_insert
     }
     let m = setup().await;
     let made = VirtualColumn::new()
-        .set(VirtualColumn::name, Some("Rails".to_owned()))
-        .set(VirtualColumn::column1, None)
+        .name(Some("Rails".to_owned()))
+        .column1(None)
         .create(m.db())
         .await;
     check_holds("L34", made.is_ok());
@@ -246,7 +246,7 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_does_not_dedupli
     check("L127", &!is_virtual(&regular_col));
     check("L128", &(regular_col != virtual_col));
     let record = RegularColumn::new()
-        .set(RegularColumn::name, Some("hello".to_owned()))
+        .name(Some("hello".to_owned()))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

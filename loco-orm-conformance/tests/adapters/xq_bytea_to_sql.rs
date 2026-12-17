@@ -17,7 +17,7 @@ const DATA: &[u8] = b"'\x1f\\";
 
 async fn via_to_sql(cx: &Cx) -> Vec<Vec<String>> {
     XqBytea::new()
-        .set(XqBytea::payload, Some(DATA.to_vec()))
+        .payload(Some(DATA.to_vec()))
         .create(cx.db())
         .await
         .unwrap();

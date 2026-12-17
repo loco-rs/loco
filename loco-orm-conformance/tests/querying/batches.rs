@@ -134,7 +134,7 @@ async fn batches__test_in_batches_update_all_affect_all_records() {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .update_all(&tx, |c| c.set(Post::title, "updated-title")),
+            .update_all(&tx, |c| c.title("updated-title")),
     )
     .await;
     check("L381", &sent(&sql));
@@ -149,7 +149,7 @@ async fn batches__test_in_batches_update_all_returns_rows_affected() {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .update_all(&tx, |c| c.set(Post::title, "updated-title"))
+        .update_all(&tx, |c| c.title("updated-title"))
         .await;
     check("L388", &n);
 }
@@ -163,7 +163,7 @@ async fn batches__test_in_batches_update_all_returns_zero_when_no_batches() {
         .none()
         .batch_size(2)
         .in_batches()
-        .update_all(&tx, |c| c.set(Post::title, "updated-title"))
+        .update_all(&tx, |c| c.title("updated-title"))
         .await;
     check("L392", &n);
 }
@@ -757,12 +757,12 @@ async fn batches__test_in_batches_relations_update_all_should_not_affect_matchin
     Post::query()
         .all_rows()
         .change()
-        .set(Post::author_id, 0)
+        .author_id(0)
         .update_all(&tx)
         .await
         .unwrap();
     let person = Post::query().last(&tx).await.unwrap().unwrap();
-    let person = person.change().set(Post::author_id, 1).update(&tx).await.unwrap();
+    let person = person.change().author_id(1).update(&tx).await.unwrap();
     Post::query()
         .batch_size(2)
         .in_batches()
@@ -770,7 +770,7 @@ async fn batches__test_in_batches_relations_update_all_should_not_affect_matchin
             b.relation()
                 .filter(Post::author_id.ge(1))
                 .change()
-                .set(Post::author_id, Post::author_id + 1)
+                .author_id(Post::author_id + 1)
                 .update_all(&tx)
                 .await
                 .map(|_| ())

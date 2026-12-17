@@ -72,8 +72,8 @@ async fn counter_cache__test_reset_counter_works_with_select_declared_on_associa
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let special = XdSpecialTopic::new()
-        .set(XdSpecialTopic::title, "Special")
-        .set(XdSpecialTopic::type_, "SpecialTopic")
+        .title("Special")
+        .type_("SpecialTopic")
         .create(&tx)
         .await
         .unwrap();

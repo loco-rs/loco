@@ -701,7 +701,7 @@ async fn type__time__test_default_year_is_correct() {
     let time = stamp.wall().time();
     check("L13", &time);
     check("L14", &TimeClass);
-    let saved = Topic::new().set(Topic::bonus_time, time).create(&tx).await.unwrap();
+    let saved = Topic::new().bonus_time(time).create(&tx).await.unwrap();
     check("L18", &saved.bonus_time);
     check("L19", &TimeClass);
     let reloaded = Topic::find(saved.id, &tx).await.unwrap();

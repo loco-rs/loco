@@ -134,7 +134,7 @@ pub struct WrittenTopic {
 /// `Topic.create("written_on" => time)`, then `Topic.find(id).reload.written_on`.
 async fn round_trip(tx: &Transaction<'_>, time: Timestamp) -> Timestamp {
     let topic = WrittenTopic::new()
-        .set(WrittenTopic::written_on, time)
+        .written_on(time)
         .create(tx)
         .await
         .unwrap();
@@ -206,7 +206,7 @@ async fn base__test_attributes_on_dummy_time() {
     check("L914", &parsed.utc());
     let wall = parsed.time().time();
     let topic = DummyTimeTopic::find(Id::new(1), &tx).await.unwrap();
-    let saved = topic.change().set(DummyTimeTopic::bonus_time, wall).update(&tx).await.unwrap();
+    let saved = topic.change().bonus_time(wall).update(&tx).await.unwrap();
     let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall), &tx)
         .await
         .unwrap();

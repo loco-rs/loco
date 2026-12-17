@@ -12,7 +12,7 @@ async fn flip(tx: &impl Primary) -> Result<bool> {
     Topic::find(Id::new(topics::FIRST), tx)
         .await?
         .change()
-        .set(Topic::approved, flipped)
+        .approved(flipped)
         .update(tx)
         .await?;
     Ok(true)

@@ -9,9 +9,9 @@ const FIXTURES: &[&str] = &[];
 
 /// `sicp.students << ben; sicp.save!`.
 async fn lesson_with_student(tx: &Transaction<'_>) -> (AwLesson, AwStudent) {
-    let sicp = AwLesson::new().set(AwLesson::name, "SICP").create(tx).await.unwrap();
+    let sicp = AwLesson::new().name("SICP").create(tx).await.unwrap();
     let ben = AwStudent::new()
-        .set(AwStudent::name, "Ben Bitdiddle")
+        .name("Ben Bitdiddle")
         .create(tx)
         .await
         .unwrap();
@@ -47,9 +47,9 @@ async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let sicp = AwLesson::new().set(AwLesson::name, "SICP").create(&tx).await.unwrap();
+    let sicp = AwLesson::new().name("SICP").create(&tx).await.unwrap();
     let ben = AwGuardedStudent::new()
-        .set(AwGuardedStudent::name, "Ben Bitdiddle")
+        .name("Ben Bitdiddle")
         .create(&tx)
         .await
         .unwrap();

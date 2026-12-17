@@ -40,7 +40,7 @@ async fn date_time__test_saves_both_date_and_time() {
         .and_then(|d| d.and_hms_opt(20, 26, 47))
         .unwrap_or_else(|| panic!("date"));
     let task = Task::new()
-        .set(Task::starting, now)
+        .starting(now)
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -67,7 +67,7 @@ async fn date_time__test_assign_in_local_timezone() {
         .and_then(|d| d.and_hms_opt(12, 0, 0))
         .unwrap_or_default()
         .and_utc();
-    let task = LocalTask::new().set(LocalTask::starting, now).create(&tx).await.unwrap();
+    let task = LocalTask::new().starting(now).create(&tx).await.unwrap();
     let reloaded = LocalTask::find(task.id, &tx).await.unwrap();
     check("L79", &reloaded.starting);
 }

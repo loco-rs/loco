@@ -38,8 +38,8 @@ async fn validations__test_exception_on_create_bang_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = [
-        WrongReply::new().set(WrongReply::title, "OK"),
-        WrongReply::new().set(WrongReply::title, "Wrong Create"),
+        WrongReply::new().title("OK"),
+        WrongReply::new().title("Wrong Create"),
     ];
     check_err("L105", &WrongReply::insert_all(rows).run(&tx).await);
 }
@@ -49,7 +49,7 @@ async fn validations__test_exception_on_create_bang_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The block sets `content = nil`: the column stays unset.
-    check_err("L111", &WrongReply::new().set(WrongReply::title, "OK").create(&tx).await);
+    check_err("L111", &WrongReply::new().title("OK").create(&tx).await);
 }
 
 #[tokio::test]
@@ -57,8 +57,8 @@ async fn validations__test_exception_on_create_bang_many_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = [
-        WrongReply::new().set(WrongReply::title, "OK"),
-        WrongReply::new().set(WrongReply::title, "Wrong Create"),
+        WrongReply::new().title("OK"),
+        WrongReply::new().title("Wrong Create"),
     ];
     check_err("L119", &WrongReply::insert_all(rows).run(&tx).await);
 }
@@ -95,7 +95,7 @@ fn on(errors: &ValidationErrors, column: impl loco_orm::error::ErrorKey) -> Vec<
 async fn validations__test_valid_uses_create_context_when_new() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    let errors = errors(ContextReply::new().set(ContextReply::title, "Wrong Create").validate());
+    let errors = errors(ContextReply::new().title("Wrong Create").validate());
     check("L22", &!errors.is_empty());
     check("L23", &!on(&errors, ContextReply::title).is_empty());
     check("L24", &on(&errors, ContextReply::title));
@@ -106,13 +106,13 @@ async fn validations__test_valid_uses_update_context_when_persisted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = ContextReply::new()
-        .set(ContextReply::title, "Bad")
-        .set(ContextReply::content, "Good")
+        .title("Bad")
+        .content("Good")
         .create(&tx)
         .await;
     check("L31", &saved.is_ok());
     let r = saved.unwrap();
-    let checked = r.change().set(ContextReply::title, "Wrong Update").validate();
+    let checked = r.change().title("Wrong Update").validate();
     check("L34", &checked.is_ok());
     let errors = errors(checked);
     check("L36", &!on(&errors, ContextReply::title).is_empty());
@@ -125,32 +125,32 @@ async fn validations__test_valid_using_special_context() {
     let _tx = cx.tx().await;
     let special = ContextReplyContext::SpecialCase;
     let r = ContextReply::new()
-        .set(ContextReply::title, "Valid title")
+        .title("Valid title")
         .context(special)
         .validate();
     check("L42", &r.is_ok());
     check("L43", &on(&errors(r), ContextReply::author_name).join(""));
 
     let r = ContextReply::new()
-        .set(ContextReply::title, "Valid title")
-        .set(ContextReply::author_name, "secret")
-        .set(ContextReply::content, "Good")
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
         .context(special)
         .validate();
     check("L47", &r.is_ok());
 
     let r = ContextReply::new()
-        .set(ContextReply::title, "Valid title")
-        .set(ContextReply::content, "Good")
+        .title("Valid title")
+        .content("Good")
         .context(special)
         .validate();
     check("L50", &r.is_ok());
     check("L51", &on(&errors(r), ContextReply::author_name).join(""));
 
     let r = ContextReply::new()
-        .set(ContextReply::title, "Valid title")
-        .set(ContextReply::author_name, "secret")
-        .set(ContextReply::content, "Good")
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
         .context(special)
         .validate();
     check("L54", &r.is_ok());
@@ -161,7 +161,7 @@ async fn validations__test_invalid_using_multiple_contexts() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     let r = ContextReply::new()
-        .set(ContextReply::title, "Wrong Create")
+        .title("Wrong Create")
         .context(ContextReplyContext::SpecialCase)
         .context(ContextReplyContext::Create)
         .validate();
@@ -196,7 +196,7 @@ async fn validations__test_validate() {
         &on(
             &errors(
                 ContextReply::new()
-                    .set(ContextReply::author_name, "secret")
+                    .author_name("secret")
                     .context(special)
                     .validate(),
             ),
@@ -216,9 +216,9 @@ async fn validations__test_validate_with_bang_and_context() {
         .map_err(Error::Validation);
     check_err("L97", &invalid);
     let r = ContextReply::new()
-        .set(ContextReply::title, "Valid title")
-        .set(ContextReply::author_name, "secret")
-        .set(ContextReply::content, "Good")
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
         .context(special)
         .validate();
     check("L101", &r.is_ok());
@@ -247,7 +247,7 @@ async fn validations__test_throw_away_typing() {
     // `Developer.new("name" => "David", "salary" => "100,000")`: the salary is the text read as
     // a number (`100`), which the salary range refuses.
     let salary = cast::integer("100,000").and_then(|n| i32::try_from(n).ok());
-    let d = ValidDeveloper::new().set(ValidDeveloper::name, "David").set(ValidDeveloper::salary, salary);
+    let d = ValidDeveloper::new().name("David").salary(salary);
     check("L142", &d.validate().is_err());
     check("L143", &salary);
 }
@@ -265,12 +265,12 @@ async fn validations__test_numericality_validation_checks_against_raw_value() {
         ]
     };
     for raw in raws("97.179", 97.179, Decimal::new(97_179, 3)) {
-        let subject = XnWibble::new().set_decimal(XnWibble::wibble, raw);
+        let subject = XnWibble::new().wibble(raw);
         check("L192", &subject.attribute(XnWibble::wibble).unwrap());
         check("L193", &subject.validate().is_ok());
     }
     for raw in raws("97.174", 97.174, Decimal::new(97_174, 3)) {
-        let subject = XnWibble::new().set_decimal(XnWibble::wibble, raw);
+        let subject = XnWibble::new().wibble(raw);
         check("L198", &subject.attribute(XnWibble::wibble).unwrap());
         check("L199", &subject.validate().is_err());
     }
@@ -305,7 +305,7 @@ async fn validations__test_numericality_validator_wont_be_affected_by_custom_get
     check("L207", &typed.before_type_cast().parse::<i64>().ok());
     check("L208", &typed.value().map(i64::from));
     check("L210", &typed.came_from_user());
-    let draft = XbPriceEstimate::new().set(XbPriceEstimate::price, *typed.value());
+    let draft = XbPriceEstimate::new().price(*typed.value());
     check("L211", &draft.validate().is_ok());
     let saved = draft.create(&tx).await.unwrap();
     // After the save the value comes from the database.

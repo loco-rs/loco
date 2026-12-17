@@ -57,7 +57,7 @@ async fn finder__test_find_by_one_attribute_bang() {
 async fn finder__test_find_by_on_attribute_that_is_a_reserved_word() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    Dog::new().set(Dog::alias, "Dog").create(&tx).await.unwrap();
+    Dog::new().alias("Dog").create(&tx).await.unwrap();
     check(
         "L1682",
         &Dog::find_by(Dog::alias.eq("Dog"), &tx).await.unwrap(),
@@ -257,9 +257,9 @@ async fn finder__test_find_by_one_attribute_bang_with_blank_defined() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     BlankTopic::new()
-        .set(BlankTopic::title, "The Blank One")
-        .set(BlankTopic::author_email_address, "test@test.com")
-        .set(BlankTopic::written_on, tx.now().naive_utc())
+        .title("The Blank One")
+        .author_email_address("test@test.com")
+        .written_on(tx.now().naive_utc())
         .create(&tx)
         .await
         .unwrap();

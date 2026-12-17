@@ -137,8 +137,8 @@ async fn calculations__test_should_average_distinct_field() {
     Account::query().all_rows().delete_all(&tx).await.unwrap();
     for limit in [50, 50, 60] {
         Account::new()
-            .set(Account::firm_id, 1)
-            .set(Account::credit_limit, limit)
+            .firm_id(1)
+            .credit_limit(limit)
             .create(&tx)
             .await
             .unwrap();
@@ -240,8 +240,8 @@ async fn calculations__test_should_group_by_distinct_summed_field() {
     Account::query().all_rows().delete_all(&tx).await.unwrap();
     for (firm, limit) in [(1, 50), (1, 50), (1, 60)] {
         Account::new()
-            .set(Account::firm_id, firm)
-            .set(Account::credit_limit, limit)
+            .firm_id(firm)
+            .credit_limit(limit)
             .create(&tx)
             .await
             .unwrap();
@@ -498,7 +498,7 @@ async fn calculations__test_should_return_float_average_if_db_returns_such() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     NumericData::new()
-        .set(NumericData::temperature, 37.5)
+        .temperature(37.5)
         .create(&tx)
         .await
         .unwrap();
@@ -518,7 +518,7 @@ async fn calculations__test_should_return_decimal_average_if_db_returns_such() {
     for balance in ["37.50", "37.45"] {
         let balance: Decimal = balance.parse().unwrap();
         NumericData::new()
-            .set(NumericData::bank_balance, balance)
+            .bank_balance(balance)
             .create(&tx)
             .await
             .unwrap();
@@ -588,7 +588,7 @@ async fn calculations__test_sum_should_return_valid_values_for_decimals() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     NumericData::new()
-        .set(NumericData::bank_balance, "19.83".parse::<Decimal>().unwrap())
+        .bank_balance("19.83".parse::<Decimal>().unwrap())
         .create(&tx)
         .await
         .unwrap();

@@ -453,7 +453,7 @@ struct World {
 /// The test's `setup`: a user and its `:lookup` and `:password_reset` tokens.
 async fn world(tx: &Transaction<'_>) -> World {
     let user = SgUser::new()
-        .set(SgUser::password_digest, digest())
+        .password_digest(digest())
         .create(tx)
         .await
         .unwrap();
@@ -578,7 +578,7 @@ async fn token_for__test_does_not_find_record_when_embedded_data_is_different() 
     let new_digest = format!("$2a$4${}{}", "a".repeat(22), "b".repeat(31));
     w.user
         .change()
-        .set(SgUser::password_digest, new_digest)
+        .password_digest(new_digest)
         .update(&tx)
         .await
         .unwrap();
@@ -656,9 +656,9 @@ async fn token_for__test_finds_record_with_a_composite_primary_key() {
     let tx = cx.tx().await;
     // `Cpk::Book.create!(id: [1, 3], shop_id: 2)`
     let book = CpkBook::new()
-        .set(CpkBook::author_id, 1)
-        .set(CpkBook::id, 3)
-        .set(CpkBook::shop_id, 2)
+        .author_id(1)
+        .id(3)
+        .shop_id(2)
         .create(&tx)
         .await
         .unwrap();
@@ -753,7 +753,7 @@ async fn token_for__test_finds_record_through_subclass() {
     use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Reply::new().set(Reply::title, "a reply").create(&tx).await.unwrap();
+    let firm = Reply::new().title("a reply").create(&tx).await.unwrap();
     // the same row, read through the base class
     let company = Topic::find(Id::new(*firm.id.get()), &tx).await.unwrap();
     let token = company.generate_token_for::<FamilyLookup, _>(&tx).unwrap();

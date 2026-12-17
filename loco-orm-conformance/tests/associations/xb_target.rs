@@ -54,8 +54,8 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
         .assoc(Author::thinking_posts)
         .create(
             Post::new()
-                .set(Post::title, "Something else entirely")
-                .set(Post::body, "Does not matter."),
+                .title("Something else entirely")
+                .body("Does not matter."),
             &tx,
         )
         .await
@@ -84,7 +84,7 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records_w
         .unwrap();
     membership
         .change()
-        .set(Membership::favorite, false)
+        .favorite(false)
         .update(&tx)
         .await
         .unwrap();
@@ -97,8 +97,8 @@ async fn associations__test_target_merging_recognizes_updated_in_memory_records(
     let tx = cx.tx().await;
     let member = blarpy(&tx).await;
     let membership = Membership::new()
-        .set(Membership::member_id, Some(Id::new(member.id.into_inner())))
-        .set(Membership::favorite, false)
+        .member_id(Some(Id::new(member.id.into_inner())))
+        .favorite(false)
         .create(&tx)
         .await
         .unwrap();
@@ -110,7 +110,7 @@ async fn associations__test_target_merging_recognizes_updated_in_memory_records(
     );
     membership
         .change()
-        .set(Membership::favorite, true)
+        .favorite(true)
         .update(&tx)
         .await
         .unwrap();
@@ -140,7 +140,7 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
         .unwrap();
     membership
         .change()
-        .set(Membership::favorite, false)
+        .favorite(false)
         .update(&tx)
         .await
         .unwrap();
@@ -168,13 +168,13 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let ship = Ship::new()
-        .set(Ship::name, "The good ship Dollypop")
+        .name("The good ship Dollypop")
         .create(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::plain_parts)
-        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
+        .create(ShipPart::new().name("Mast"), &tx)
         .await
         .unwrap();
     // `part.mark_for_destruction`, then `ship.parts[0]` loads the target: the mark is kept.
@@ -368,7 +368,7 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
     // the comment's `blog_id` is the parent's, before anything is saved.
     let held = Graph::of(&comment).belongs_to(
         CkComment::blog_post,
-        CkBlogPost::new().set(CkBlogPost::blog_id, another as i32).set(CkBlogPost::title, "New post"),
+        CkBlogPost::new().blog_id(another as i32).title("New post"),
     );
     let link = held.assigned_link(CkComment::blog_post);
     let blog_id = link

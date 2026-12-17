@@ -252,9 +252,9 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
     // `update(address: nil)` writes every mapped column NULL.
     let cleared = david
         .change()
-        .set(Customer::address_street, None)
-        .set(Customer::address_city, None)
-        .set(Customer::address_country, None)
+        .address_street(None)
+        .address_city(None)
+        .address_country(None)
         .update(&tx)
         .await
         .unwrap();

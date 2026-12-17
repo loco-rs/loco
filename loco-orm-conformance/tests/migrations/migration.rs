@@ -1218,7 +1218,7 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
         .unwrap_or_else(|e| panic!("WeNeedThings.up: {e}"));
     check("L878", &m.catalog().table_exists("p_things_s").await);
     let thing = Thing::new()
-        .set(Thing::content, "hello world")
+        .content("hello world")
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.create: {e}"));
@@ -1266,8 +1266,8 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .and_hms_opt(17, 9, 20)
         .unwrap_or_else(|| panic!("time"));
     let reminder = Reminder::new()
-        .set(Reminder::content, "hello world")
-        .set(Reminder::remind_at, at)
+        .content("hello world")
+        .remind_at(at)
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Reminder.create: {e}"));
@@ -2621,11 +2621,11 @@ async fn migration__test_add_table_with_decimals() {
     };
     let e = decimal("2.7182818284590452353602875");
     let created = BigNumber::new()
-        .set(BigNumber::bank_balance, Some(decimal("1586.43")))
-        .set(BigNumber::big_bank_balance, Some(decimal("1000234000567.95")))
-        .set(BigNumber::world_population, Some(decimal("4611686018427387904")))
-        .set(BigNumber::my_house_population, Some(decimal("3")))
-        .set(BigNumber::value_of_e, Some(e))
+        .bank_balance(Some(decimal("1586.43")))
+        .big_bank_balance(Some(decimal("1000234000567.95")))
+        .world_population(Some(decimal("4611686018427387904")))
+        .my_house_population(Some(decimal("3")))
+        .value_of_e(Some(e))
         .create(m.db())
         .await
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));

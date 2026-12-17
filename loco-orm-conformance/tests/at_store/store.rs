@@ -28,7 +28,7 @@ async fn store__test_writing_store_attributes_through_accessors() {
         .settings_doc()
         .with_color("red")
         .with_homepage(Some("37signals.com"));
-    let john = john.change().set(StoreUser::settings, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L30", &john.color());
     check("L31", &john.homepage());
@@ -45,7 +45,7 @@ async fn store__test_writing_store_attributes_does_not_update_unchanged_value() 
         homepage: None,
         ..Settings::default()
     };
-    let user = StoreUser::new().set(StoreUser::settings, Json(doc));
+    let user = StoreUser::new().settings(Json(doc));
     check("L45", &user.attribute(StoreUser::settings));
 }
 
@@ -69,7 +69,7 @@ async fn store__test_writing_store_attributes_through_accessors_with_prefix() {
         name: Some("River".into()),
         birthday: Some("1999-2-11".into()),
     };
-    let john = john.change().set(StoreUser::spouse, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().spouse(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L59", &john.partner_name());
     check("L60", &john.partner_birthday());
@@ -83,7 +83,7 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors() {
     let mut doc = john.settings_doc();
     doc.extra.insert("icecream".into(), "graeters".into());
     let id = john.id;
-    john.change().set(StoreUser::settings, Json(doc)).update(&tx).await.unwrap();
+    john.change().settings(Json(doc)).update(&tx).await.unwrap();
     let john = StoreUser::find(id, &tx).await.unwrap();
     check("L67", &john.settings_doc().extra.get("icecream").cloned());
 }
@@ -94,7 +94,7 @@ async fn store__test_updating_the_store_will_mark_it_as_changed() {
     let tx = cx.tx().await;
     let john = john(&tx).await;
     let doc = john.settings_doc().with_color("red");
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L84", &change.will_save_change_to(StoreUser::settings));
 }
 
@@ -104,7 +104,7 @@ async fn store__test_updating_the_store_populates_the_changed_array_correctly() 
     let tx = cx.tx().await;
     let john = john(&tx).await;
     let doc = john.settings_doc().with_color("red");
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     let (was, now) = change
         .attribute_change(StoreUser::settings)
         .expect("settings change");
@@ -122,7 +122,7 @@ async fn store__test_updating_the_store_won_t_mark_it_as_changed_if_an_attribute
         color: john.color(),
         ..john.settings_doc()
     };
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L95", &!change.will_save_change_to(StoreUser::settings));
 }
 
@@ -144,7 +144,7 @@ async fn store__test_writing_with_not_nullable_column() {
     };
     let john = john
         .change()
-        .set(StoreUser::preferences, Json(doc))
+        .preferences(Json(doc))
         .update(&tx)
         .await
         .unwrap();
@@ -173,7 +173,7 @@ async fn store__test_writing_store_attributes_through_accessors_encoded_with_jso
     };
     let john = john
         .change()
-        .set(StoreUser::json_data, Json(doc))
+        .json_data(Json(doc))
         .update(&tx)
         .await
         .unwrap();
@@ -191,7 +191,7 @@ async fn store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_
     doc.extra.insert("somestuff".into(), "somecoolstuff".into());
     let id = john.id;
     john.change()
-        .set(StoreUser::json_data, Json(doc))
+        .json_data(Json(doc))
         .update(&tx)
         .await
         .unwrap();
@@ -211,7 +211,7 @@ async fn store__test_updating_the_store_will_mark_it_as_changed_encoded_with_jso
         height: Some("short".into()),
         ..john.json_data_doc()
     };
-    let change = john.change().set(StoreUser::json_data, Json(doc));
+    let change = john.change().json_data(Json(doc));
     check("L300", &change.will_save_change_to(StoreUser::json_data));
 }
 
@@ -233,7 +233,7 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
     };
     let john = john
         .change()
-        .set(StoreUser::json_data_empty, Json(doc))
+        .json_data_empty(Json(doc))
         .update(&tx)
         .await
         .unwrap();
@@ -258,7 +258,7 @@ async fn store__test_read_store_attributes_through_accessors_with_default_suffix
         two_factor_auth: Some(true),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L361", &john.two_factor_auth_configs());
 }
@@ -272,7 +272,7 @@ async fn store__test_write_store_attributes_through_accessors_with_default_suffi
         two_factor_auth: Some(false),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L366", &john.configs_doc().two_factor_auth);
 }
@@ -286,7 +286,7 @@ async fn store__test_read_store_attributes_through_accessors_with_custom_suffix(
         login_retry: Some(3),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L371", &john.login_retry_config());
 }
@@ -300,7 +300,7 @@ async fn store__test_write_store_attributes_through_accessors_with_custom_suffix
         login_retry: Some(5),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L376", &john.configs_doc().login_retry);
 }
@@ -315,7 +315,7 @@ async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other
         secret_question: Some("What is your high school?".into()),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L381", &john.secret_question());
 }
@@ -330,7 +330,7 @@ async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_othe
         secret_question: Some("What was the Rails version when you first worked on it?".into()),
         ..john.configs_doc()
     };
-    let john = john.change().set(StoreUser::configs, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().configs(Json(doc)).update(&tx).await.unwrap();
     let john = john.reload(&tx).await.unwrap();
     check("L386", &john.configs_doc().secret_question);
 }
@@ -341,7 +341,7 @@ async fn store__test_updating_the_store_will_mark_accessor_as_changed() {
     let tx = cx.tx().await;
     let john = john(&tx).await;
     let doc = john.settings_doc().with_color("red");
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L100", &change.will_save_change_to_key(StoreUser::COLOR));
 }
 
@@ -353,7 +353,7 @@ async fn store__test_new_record_and_no_accessors_changes() {
     check("L106", &user.attribute_was_key(StoreUser::COLOR));
     check("L107", &user.attribute_change_key(StoreUser::COLOR));
 
-    let user = user.set(StoreUser::settings, Json(Settings::default().with_color("red")));
+    let user = user.settings(Json(Settings::default().with_color("red")));
     check("L110", &user.will_save_change_to_key(StoreUser::COLOR));
     check("L111", &user.attribute_was_key(StoreUser::COLOR));
     let change = user.attribute_change_key(StoreUser::COLOR);
@@ -372,7 +372,7 @@ async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_wh
         ..Settings::default()
     };
     doc.extra.insert("some".into(), "thing".into());
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L117", &change.will_save_change_to(StoreUser::settings));
     check("L118", &change.will_save_change_to_key(StoreUser::COLOR));
 }
@@ -385,9 +385,9 @@ async fn store__test_updating_the_store_and_changing_it_back_won_t_mark_accessor
     let change = john
         .clone()
         .change()
-        .set(StoreUser::settings, Json(john.settings_doc().with_color("red")));
+        .settings(Json(john.settings_doc().with_color("red")));
     check("L123", &change.attribute_was_key(StoreUser::COLOR));
-    let change = change.set(StoreUser::settings, Json(john.settings_doc().with_color("black")));
+    let change = change.settings(Json(john.settings_doc().with_color("black")));
     check("L125", &!change.will_save_change_to(StoreUser::settings));
     check("L126", &!change.will_save_change_to_key(StoreUser::COLOR));
 }
@@ -398,7 +398,7 @@ async fn store__test_updating_the_store_populates_the_accessor_changed_array_cor
     let tx = cx.tx().await;
     let john = john(&tx).await;
     let doc = john.settings_doc().with_color("red");
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L131", &change.attribute_was_key(StoreUser::COLOR));
     let (was, now) = change
         .attribute_change_key(StoreUser::COLOR)
@@ -418,7 +418,7 @@ async fn store__test_updating_the_store_won_t_mark_accessor_as_changed_if_the_va
         color: john.color(),
         ..john.settings_doc()
     };
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L138", &change.will_save_change_to_key(StoreUser::COLOR));
 }
 
@@ -430,10 +430,10 @@ async fn store__test_changing_one_accessor_does_not_report_a_change_for_a_siblin
     let doc = john
         .settings_doc()
         .with_homepage(Some("http://www.example.com"));
-    let john = john.change().set(StoreUser::settings, Json(doc)).update(&tx).await.unwrap();
+    let john = john.change().settings(Json(doc)).update(&tx).await.unwrap();
 
     let doc = john.settings_doc().with_color("red");
-    let change = john.change().set(StoreUser::settings, Json(doc));
+    let change = john.change().settings(Json(doc));
     check("L146", &change.will_save_change_to_key(StoreUser::COLOR));
     check("L147", &change.will_save_change_to_key(StoreUser::HOMEPAGE));
     check("L148", &change.attribute_change_key(StoreUser::HOMEPAGE));
@@ -448,7 +448,7 @@ async fn store__test_nullifying_the_store_mark_accessor_as_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let john = john(&tx).await;
-    let change = john.change().set(StoreUser::settings, None::<Json<Settings>>);
+    let change = john.change().settings(None::<Json<Settings>>);
     check("L158", &change.will_save_change_to_key(StoreUser::COLOR));
     check("L159", &change.attribute_was_key(StoreUser::COLOR));
     check("L160", &change.attribute_change_key(StoreUser::COLOR));
@@ -464,7 +464,7 @@ async fn store__test_dirty_methods_for_suffixed_accessors() {
         two_factor_auth: Some(true),
         ..john.configs_doc()
     };
-    let change = john.change().set(StoreUser::configs, Json(doc));
+    let change = john.change().configs(Json(doc));
     check(
         "L165",
         &change.will_save_change_to_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
@@ -489,7 +489,7 @@ async fn store__test_dirty_methods_for_prefixed_accessors() {
         name: Some("Lena".into()),
         ..john.spouse_doc()
     };
-    let change = john.change().set(StoreUser::spouse, Json(doc));
+    let change = john.change().spouse(Json(doc));
     check(
         "L172",
         &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
@@ -510,7 +510,7 @@ async fn store__test_saved_changes_tracking_for_accessors() {
         name: Some("Lena".into()),
         ..john.spouse_doc()
     };
-    let change = john.change().set(StoreUser::spouse, Json(doc));
+    let change = john.change().spouse(Json(doc));
     check(
         "L179",
         &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
@@ -536,7 +536,7 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
     let doc = JsonOptions {
         enable_friend_requests: Some(true),
     };
-    let change = john.change().set(StoreUser::json_options, Json(doc));
+    let change = john.change().json_options(Json(doc));
     check(
         "L193",
         &change.will_save_change_to_key(StoreUser::ENABLE_FRIEND_REQUESTS),
@@ -565,7 +565,7 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
     };
     let saved = john
         .change()
-        .set(StoreUser::json_options, Json(doc))
+        .json_options(Json(doc))
         .update_saved(&tx)
         .await
         .unwrap();
@@ -580,14 +580,14 @@ async fn store__test_serialize_stored_nested_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let jamis = NestedStoreUser::new()
-        .set(NestedStoreUser::name, "Jamis")
+        .name("Jamis")
         .create(&tx)
         .await
         .unwrap();
     let color = std::collections::BTreeMap::from([("jenny".to_owned(), "blue".to_owned())]);
     let jamis = jamis
         .change()
-        .set(NestedStoreUser::settings, Json(NestedSettings {
+        .settings(Json(NestedSettings {
             color: Some(color),
             homepage: Some("rails".to_owned()),
         }))
@@ -608,7 +608,7 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let jamis = NestedStoreUser::new()
-        .set(NestedStoreUser::name, "Jamis")
+        .name("Jamis")
         .create(&tx)
         .await
         .unwrap();
@@ -624,8 +624,8 @@ async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
     };
     let jamis = jamis
         .change()
-        .set(NestedStoreUser::settings, Json(accessor))
-        .set(NestedStoreUser::settings, Json(store))
+        .settings(Json(accessor))
+        .settings(Json(store))
         .update(&tx)
         .await
         .unwrap();

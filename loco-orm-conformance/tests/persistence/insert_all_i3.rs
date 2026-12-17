@@ -47,8 +47,8 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let name = || serde_json::to_string(&vec!["Array"]).unwrap();
-    let created = JsonBook::new().set(JsonBook::name, name()).create(&tx).await.unwrap();
-    let inserted = JsonBook::insert_all([JsonBook::new().set(JsonBook::name, name())])
+    let created = JsonBook::new().name(name()).create(&tx).await.unwrap();
+    let inserted = JsonBook::insert_all([JsonBook::new().name(name())])
         .returning_keys(&tx)
         .await
         .unwrap();
@@ -92,20 +92,20 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
     // `unique_by: :isbn` and `:index_books_on_isbn` are the partial index on `isbn`;
     // `%i(author_id name)` its two columns; `:id` the key.
     let skip_isbn = |name: &str| {
-        Book::upsert(Book::new().set(Book::name, name).set(Book::author_id, 1))
+        Book::upsert(Book::new().name(name).author_id(1))
             .on_conflict(Book::isbn)
             .target_where(Book::published_on.is_not_null())
             .ignore()
     };
     skip_isbn("Rework").run(&tx).await.unwrap();
-    Book::upsert(Book::new().set(Book::name, "Remote").set(Book::author_id, 1))
+    Book::upsert(Book::new().name("Remote").author_id(1))
         .on_conflict((Book::author_id, Book::name))
         .ignore()
         .run(&tx)
         .await
         .unwrap();
     skip_isbn("Renote").run(&tx).await.unwrap();
-    Book::upsert(Book::new().set(Book::name, "Recoat").set(Book::author_id, 1))
+    Book::upsert(Book::new().name("Recoat").author_id(1))
         .on_conflict(Book::id)
         .ignore()
         .run(&tx)
@@ -114,7 +114,7 @@ async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options()
     let after = book_count(&tx).await.unwrap();
     check("L222", &(after - before));
     // The `isbn` index does not apply to this row: the clash on (author_id, name) raises.
-    let clash = Book::upsert(Book::new().set(Book::name, "Rework").set(Book::author_id, 1))
+    let clash = Book::upsert(Book::new().name("Rework").author_id(1))
         .on_conflict(Book::isbn)
         .target_where(Book::published_on.is_not_null())
         .update_all_columns()
@@ -134,13 +134,13 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
     check("L268", &exists);
     let before = book_count(&tx).await.unwrap();
     // `unique_by: [:name, :author_id]` (the index's columns reversed): the set has no order.
-    Book::upsert(Book::new().set(Book::name, "Remote").set(Book::author_id, 1))
+    Book::upsert(Book::new().name("Remote").author_id(1))
         .on_conflict((Book::name, Book::author_id))
         .ignore()
         .run(&tx)
         .await
         .unwrap();
-    Book::upsert(Book::new().set(Book::name, "Rework").set(Book::author_id, 1))
+    Book::upsert(Book::new().name("Rework").author_id(1))
         .on_conflict((Book::name, Book::author_id))
         .update_all_columns()
         .run(&tx)
@@ -156,7 +156,7 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
     // `title` is `name` (`alias_attribute`); `returning:` is the whole stored row here.
-    Book::insert_all([Book::new().set(Book::name, "Remote").set(Book::author_id, 1)])
+    Book::insert_all([Book::new().name("Remote").author_id(1)])
         .returning(&tx)
         .await
         .unwrap();
@@ -164,10 +164,10 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     check("L357", &(after - before));
     Book::upsert(
         Book::new()
-            .set(Book::id, Id::new(101))
-            .set(Book::name, "Perelandra")
-            .set(Book::author_id, 7)
-            .set(Book::isbn, "1974522598"),
+            .id(Id::new(101))
+            .name("Perelandra")
+            .author_id(7)
+            .isbn("1974522598"),
     )
     .on_conflict(Book::id)
     .update_all_columns()
@@ -176,10 +176,10 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     .unwrap();
     Book::upsert(
         Book::new()
-            .set(Book::id, Id::new(101))
-            .set(Book::name, "Perelandra 2")
-            .set(Book::author_id, 6)
-            .set(Book::isbn, "111111"),
+            .id(Id::new(101))
+            .name("Perelandra 2")
+            .author_id(6)
+            .isbn("111111"),
     )
     .on_conflict(Book::id)
     .update((Book::name, Book::isbn))
@@ -196,7 +196,7 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
 async fn insert_all__test_upsert_and_db_warnings() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let stored = Book::upsert(Book::new().set(Book::id, Id::new(1001)).set(Book::name, "Remote").set(Book::author_id, 1))
+    let stored = Book::upsert(Book::new().id(Id::new(1001)).name("Remote").author_id(1))
         .on_conflict(Book::id)
         .update_all_columns()
         .returning(&tx)
@@ -216,9 +216,9 @@ async fn insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil() {
     let before = book_count(&tx).await.unwrap();
     // `{ id: nil, .. }` rows have no key: the database numbers them.
     Book::upsert_all([
-        Book::new().set(Book::id, Id::new(1)).set(Book::name, "New edition"),
-        Book::new().set(Book::name, "New edition 2"),
-        Book::new().set(Book::name, "New edition 3"),
+        Book::new().id(Id::new(1)).name("New edition"),
+        Book::new().name("New edition 2"),
+        Book::new().name("New edition 3"),
     ])
     .on_conflict(Book::id)
     .update_all_columns()
@@ -236,7 +236,7 @@ async fn insert_all__test_upsert_all_does_not_update_readonly_attributes() {
     let tx = cx.tx().await;
     let new_name = "Agile Web Development with Rails, 4th Edition";
     // `attr_readonly :name`: nothing is left to update, so the conflict does nothing.
-    ReadonlyNameBook::upsert(ReadonlyNameBook::new().set(ReadonlyNameBook::id, Id::new(1)).set(ReadonlyNameBook::name, new_name))
+    ReadonlyNameBook::upsert(ReadonlyNameBook::new().id(Id::new(1)).name(new_name))
         .on_conflict(ReadonlyNameBook::id)
         .update_all_columns()
         .run(&tx)
@@ -251,8 +251,8 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql() {
     let tx = cx.tx().await;
     // `on_duplicate: Arel.sql("status = MAX(books.status, 1)")`.
     Book::upsert_all([
-        Book::new().set(Book::id, Id::new(1)).set(Book::status, 1),
-        Book::new().set(Book::id, Id::new(2)).set(Book::status, 1),
+        Book::new().id(Id::new(1)).status(1),
+        Book::new().id(Id::new(2)).status(1),
     ])
     .on_conflict(Book::id)
     .set(Book::status, greatest(Book::status, 1))
@@ -273,8 +273,8 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() 
     // `unique_by: [:name, :author_id], on_duplicate: Arel.sql("status = 2")`.
     Book::upsert(
         Book::new()
-            .set(Book::name, book.name.clone().unwrap())
-            .set(Book::author_id, book.author_id.unwrap()),
+            .name(book.name.clone().unwrap())
+            .author_id(book.author_id.unwrap()),
     )
     .on_conflict((Book::name, Book::author_id))
     .set(Book::status, 2)
@@ -349,8 +349,8 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_creat
     let tx = cx.tx().await;
     StampedShip::upsert(
         StampedShip::new()
-            .set(StampedShip::id, Id::new(101))
-            .set(StampedShip::name, "RSS Boaty McBoatface"),
+            .id(Id::new(101))
+            .name("RSS Boaty McBoatface"),
     )
     .record_timestamps(false)
     .on_conflict(StampedShip::id)
@@ -367,7 +367,7 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_creat
 ) {
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
-    ShipOff::upsert(ShipOff::new().set(ShipOff::id, Id::new(101)).set(ShipOff::name, "RSS Boaty McBoatface"))
+    ShipOff::upsert(ShipOff::new().id(Id::new(101)).name("RSS Boaty McBoatface"))
         .on_conflict(ShipOff::id)
         .update_all_columns()
         .run(&tx)
@@ -382,7 +382,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
 ) {
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
-    ShipOff::upsert(ShipOff::new().set(ShipOff::id, Id::new(101)).set(ShipOff::name, "RSS Boaty McBoatface"))
+    ShipOff::upsert(ShipOff::new().id(Id::new(101)).name("RSS Boaty McBoatface"))
         .record_timestamps(true)
         .on_conflict(ShipOff::id)
         .update_all_columns()
@@ -397,12 +397,12 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
 async fn ship_of_2016(tx: &Transaction<'_>) {
     let at = in_2016();
     StampedShip::new()
-        .set(StampedShip::id, Id::new(101))
-        .set(StampedShip::name, "RSS Boaty McBoatface")
-        .set(StampedShip::created_at, at)
-        .set(StampedShip::created_on, at)
-        .set(StampedShip::updated_at, at)
-        .set(StampedShip::updated_on, at)
+        .id(Id::new(101))
+        .name("RSS Boaty McBoatface")
+        .created_at(at)
+        .created_on(at)
+        .updated_at(at)
+        .updated_on(at)
         .create(tx)
         .await
         .unwrap();
@@ -416,8 +416,8 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     ship_of_2016(&tx).await;
     StampedShip::upsert(
         StampedShip::new()
-            .set(StampedShip::id, Id::new(101))
-            .set(StampedShip::name, "RSS Sir David Attenborough"),
+            .id(Id::new(101))
+            .name("RSS Sir David Attenborough"),
     )
     .record_timestamps(false)
     .on_conflict(StampedShip::id)
@@ -436,15 +436,15 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     let tx = cx.tx().await;
     // `Ship.create!` records no timestamp either.
     ShipOff::new()
-        .set(ShipOff::id, Id::new(101))
-        .set(ShipOff::name, "RSS Boaty McBoatface")
+        .id(Id::new(101))
+        .name("RSS Boaty McBoatface")
         .create(&tx)
         .await
         .unwrap();
     ShipOff::upsert(
         ShipOff::new()
-            .set(ShipOff::id, Id::new(101))
-            .set(ShipOff::name, "RSS Sir David Attenborough"),
+            .id(Id::new(101))
+            .name("RSS Sir David Attenborough"),
     )
     .on_conflict(ShipOff::id)
     .update_all_columns()
@@ -461,15 +461,15 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
     ShipOff::new()
-        .set(ShipOff::id, Id::new(101))
-        .set(ShipOff::name, "RSS Boaty McBoatface")
+        .id(Id::new(101))
+        .name("RSS Boaty McBoatface")
         .create(&tx)
         .await
         .unwrap();
     ShipOff::upsert(
         ShipOff::new()
-            .set(ShipOff::id, Id::new(101))
-            .set(ShipOff::name, "RSS Sir David Attenborough"),
+            .id(Id::new(101))
+            .name("RSS Sir David Attenborough"),
     )
     .record_timestamps(true)
     .on_conflict(ShipOff::id)
@@ -485,7 +485,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
 async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased() {
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
-    StampedDeveloper::upsert(StampedDeveloper::new().set(StampedDeveloper::id, Id::new(101)).set(StampedDeveloper::name, "Alice"))
+    StampedDeveloper::upsert(StampedDeveloper::new().id(Id::new(101)).name("Alice"))
         .on_conflict(StampedDeveloper::id)
         .update_all_columns()
         .run(&tx)
@@ -501,18 +501,18 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     alice
         .clone()
         .change()
-        .set(StampedDeveloper::legacy_created_at, none)
-        .set(StampedDeveloper::legacy_created_on, none)
-        .set(StampedDeveloper::legacy_updated_at, none)
-        .set(StampedDeveloper::legacy_updated_on, none)
+        .legacy_created_at(none)
+        .legacy_created_on(none)
+        .legacy_updated_at(none)
+        .legacy_updated_on(none)
         .update(&tx)
         .await
         .unwrap();
     StampedDeveloper::upsert(
         StampedDeveloper::new()
-            .set(StampedDeveloper::id, alice.id)
-            .set(StampedDeveloper::name, alice.name.clone().unwrap())
-            .set(StampedDeveloper::salary, alice.salary.unwrap() * 2),
+            .id(alice.id)
+            .name(alice.name.clone().unwrap())
+            .salary(alice.salary.unwrap() * 2),
     )
     .on_conflict(StampedDeveloper::id)
     .update_all_columns()
@@ -529,7 +529,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
 // ---- bulk writes on a relation ----------------------------------------------------------
 
 async fn jimmy(tx: &Transaction<'_>) -> AuthorI3 {
-    AuthorI3::new().set(AuthorI3::name, "Jimmy").create(tx).await.unwrap()
+    AuthorI3::new().name("Jimmy").create(tx).await.unwrap()
 }
 
 async fn books_of(author: &AuthorI3, tx: &Transaction<'_>) -> i64 {
@@ -544,7 +544,7 @@ async fn insert_all__test_insert_all_on_relation() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_all([BookI3::new().set(BookI3::name, "My little book").set(BookI3::isbn, "1974522598")])
+        .insert_all([BookI3::new().name("My little book").isbn("1974522598")])
         .run(&tx)
         .await
         .unwrap();
@@ -556,14 +556,14 @@ async fn insert_all__test_insert_all_on_relation_precedence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = jimmy(&tx).await;
-    let second = AuthorI3::new().set(AuthorI3::name, "Bob").create(&tx).await.unwrap();
+    let second = AuthorI3::new().name("Bob").create(&tx).await.unwrap();
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
         .insert_all([BookI3::new()
-            .set(BookI3::name, "My little book")
-            .set(BookI3::isbn, "1974522598")
-            .set(BookI3::author_id, second.id)])
+            .name("My little book")
+            .isbn("1974522598")
+            .author_id(second.id)])
         .run(&tx)
         .await
         .unwrap();
@@ -577,8 +577,8 @@ async fn insert_all__test_insert_all_create_with() {
     let with_format = || Book::query().filter(Book::format.eq("X"));
     let before = with_format().count(&tx).await.unwrap();
     Book::query()
-        .create_with(Book::new().set(Book::format, "X"))
-        .insert_all([Book::new().set(Book::name, "A"), Book::new().set(Book::name, "B")])
+        .create_with(Book::new().format("X"))
+        .insert_all([Book::new().name("A"), Book::new().name("B")])
         .run(&tx)
         .await
         .unwrap();
@@ -593,7 +593,7 @@ async fn insert_all__test_upsert_all_on_relation() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_all([BookI3::new().set(BookI3::name, "My little book").set(BookI3::isbn, "1974522598")])
+        .upsert_all([BookI3::new().name("My little book").isbn("1974522598")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)
@@ -607,14 +607,14 @@ async fn insert_all__test_upsert_all_on_relation_precedence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = jimmy(&tx).await;
-    let second = AuthorI3::new().set(AuthorI3::name, "Bob").create(&tx).await.unwrap();
+    let second = AuthorI3::new().name("Bob").create(&tx).await.unwrap();
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
         .upsert_all([BookI3::new()
-            .set(BookI3::name, "My little book")
-            .set(BookI3::isbn, "1974522598")
-            .set(BookI3::author_id, second.id)])
+            .name("My little book")
+            .isbn("1974522598")
+            .author_id(second.id)])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)
@@ -630,8 +630,8 @@ async fn insert_all__test_upsert_all_create_with() {
     let with_format = || Book::query().filter(Book::format.eq("X"));
     let before = with_format().count(&tx).await.unwrap();
     Book::query()
-        .create_with(Book::new().set(Book::format, "X"))
-        .upsert_all([Book::new().set(Book::name, "A"), Book::new().set(Book::name, "B")])
+        .create_with(Book::new().format("X"))
+        .upsert_all([Book::new().name("A"), Book::new().name("B")])
         .on_conflict(Book::id)
         .update_all_columns()
         .run(&tx)

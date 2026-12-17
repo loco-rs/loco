@@ -99,7 +99,7 @@ async fn adapters__postgresql__uuid__test_treat_blank_uuid_as_nil() {
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
     UuidType::new()
-        .set(UuidType::guid, guid(""))
+        .guid(guid(""))
         .create(cx.db())
         .await
         .unwrap();
@@ -120,7 +120,7 @@ async fn adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil() {
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
     let rec = UuidType::new()
-        .set(UuidType::guid, guid("foobar"))
+        .guid(guid("foobar"))
         .create(cx.db())
         .await
         .unwrap();
@@ -160,7 +160,7 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
     uuid_data_type(&cx).await;
     let text = "abcd-0123-4567-89ef-dead-beef-0101-1010";
     let model = UuidType::new()
-        .set(UuidType::guid, guid(text))
+        .guid(guid(text))
         .create(cx.db())
         .await
         .unwrap();
@@ -174,9 +174,9 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
             }
         })
         .collect();
-    let first = model.clone().change().set(UuidType::guid, guid(swapped.as_str()));
+    let first = model.clone().change().guid(guid(swapped.as_str()));
     check("L127", &!first.has_changes_to_save());
-    let second = model.change().set(UuidType::guid, guid(format!("{{{swapped}}}")));
+    let second = model.change().guid(guid(format!("{{{swapped}}}")));
     check("L130", &!second.has_changes_to_save());
 }
 
@@ -231,7 +231,7 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
     uuid_data_type(&cx).await;
     for valid in FORMATS {
         UuidType::new()
-            .set(UuidType::guid, guid(valid))
+            .guid(guid(valid))
             .create(cx.db())
             .await
             .unwrap();
@@ -253,7 +253,7 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
     let record = UuidType::new()
-        .set(UuidType::guid, guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"))
+        .guid(guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"))
         .create(cx.db())
         .await
         .unwrap();
@@ -411,7 +411,7 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     uuid_posts_and_comments(&cx, false).await;
     let post = UForumPost::new().create(cx.db()).await.unwrap();
     let comment = UForumComment::new()
-        .set(UForumComment::uuid_post_id, post.id)
+        .uuid_post_id(post.id)
         .create(cx.db())
         .await
         .unwrap();
@@ -463,13 +463,13 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     let mut expected = Vec::new();
     for n in [2, 3] {
         let post = UForumPost::new()
-            .set(UForumPost::uuid_forum_id, forum.id)
+            .uuid_forum_id(forum.id)
             .create(cx.db())
             .await
             .unwrap();
         for _ in 0..n {
             let c = UForumComment::new()
-                .set(UForumComment::uuid_post_id, post.id)
+                .uuid_post_id(post.id)
                 .create(cx.db())
                 .await
                 .unwrap();

@@ -1013,7 +1013,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_does_not_quote_bindpara
 ) {
     let cx = Cx::arel().await;
     // `ValuesList.new([[BindParam.new(1)]])`: the placeholder is not quoted
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert(cx.db())).await;
+    let (n, sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
     n.expect("insert");
     check_sql("L18", &sql);
 }

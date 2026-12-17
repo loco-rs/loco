@@ -25,7 +25,7 @@ async fn attribute_methods__test_integers_as_nil() {
     let tx = cx.tx().await;
     // `AutoId.create(value: "")`: a blank string casts to nil.
     let made = AutoIdTest::new()
-        .set(AutoIdTest::value, small(cast::integer("")))
+        .value(small(cast::integer("")))
         .create(&tx)
         .await
         .unwrap();
@@ -99,18 +99,18 @@ fn approved_after(values: &[&str]) -> Vec<bool> {
 async fn attribute_methods__test_read_attribute_when_false() {
     let _cx = Cx::new(FIXTURES).await;
     // `topic.approved = false; ... = "false"`, each read through `approved?`.
-    let t = AtTopic::new().set(AtTopic::approved, false);
+    let t = AtTopic::new().approved(false);
     check("L484", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("false"));
+    let t = AtTopic::new().approved(cast::boolean("false"));
     check("L486", &t.predicate(AtTopic::approved));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_when_true() {
     let _cx = Cx::new(FIXTURES).await;
-    let t = AtTopic::new().set(AtTopic::approved, true);
+    let t = AtTopic::new().approved(true);
     check("L492", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("true"));
+    let t = AtTopic::new().approved(cast::boolean("true"));
     check("L494", &t.predicate(AtTopic::approved));
 }
 
@@ -118,11 +118,11 @@ async fn attribute_methods__test_read_attribute_when_true() {
 async fn attribute_methods__test_boolean_attributes_writing_and_reading() {
     let _cx = Cx::new(FIXTURES).await;
     for (key, text) in [("L500", "false"), ("L503", "false")] {
-        let t = AtTopic::new().set(AtTopic::approved, cast::boolean(text));
+        let t = AtTopic::new().approved(cast::boolean(text));
         check(key, &t.predicate(AtTopic::approved));
     }
     for (key, text) in [("L506", "true"), ("L509", "true")] {
-        let t = AtTopic::new().set(AtTopic::approved, cast::boolean(text));
+        let t = AtTopic::new().approved(cast::boolean(text));
         check(key, &t.predicate(AtTopic::approved));
     }
 }
@@ -142,7 +142,7 @@ async fn attribute_methods__test_boolean_attribute_predicate() {
     for v in falses {
         check(
             "L584",
-            &AtTopic::new().set(AtTopic::approved, v).predicate(AtTopic::approved),
+            &AtTopic::new().approved(v).predicate(AtTopic::approved),
         );
     }
     let trues = [
@@ -154,7 +154,7 @@ async fn attribute_methods__test_boolean_attribute_predicate() {
     for v in trues {
         check(
             "L588",
-            &AtTopic::new().set(AtTopic::approved, v).predicate(AtTopic::approved),
+            &AtTopic::new().approved(v).predicate(AtTopic::approved),
         );
     }
     let _ = approved_after;
@@ -173,8 +173,8 @@ async fn attribute_methods__test_converted_values_are_returned_after_assignment(
     check("L768", &salary.value());
     check("L769", &name);
     let saved = Developer::new()
-        .set(Developer::name, name.clone())
-        .set(Developer::salary, small(*salary.value()))
+        .name(name.clone())
+        .salary(small(*salary.value()))
         .create(&tx)
         .await
         .unwrap();
@@ -190,7 +190,7 @@ async fn attribute_methods__test_write_time_to_date_attribute() {
         .unwrap()
         .and_hms_opt(10, 0, 0)
         .unwrap();
-    let _t = AtTopic::new().set(AtTopic::last_read, at.date());
+    let _t = AtTopic::new().last_read(at.date());
     check("L789", &at.date().to_string());
 }
 

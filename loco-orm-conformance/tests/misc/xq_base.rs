@@ -24,7 +24,7 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let developer = XqIgnoringDeveloper::new()
-        .set(XqIgnoringDeveloper::name, Some("Developer".to_owned()))
+        .name(Some("Developer".to_owned()))
         .create(&tx)
         .await
         .unwrap();
@@ -76,14 +76,14 @@ pub struct XqAllDeveloper {
 async fn base__test_default_values_are_deeply_dupped() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let first = Company::new().set(Company::name, "a").create(&tx).await.unwrap();
+    let first = Company::new().name("a").create(&tx).await.unwrap();
     first
         .change()
-        .set(Company::description, Some("foo".to_owned()))
+        .description(Some("foo".to_owned()))
         .update(&tx)
         .await
         .unwrap();
-    let second = Company::new().set(Company::name, "b").create(&tx).await.unwrap();
+    let second = Company::new().name("b").create(&tx).await.unwrap();
     check("L1710", &second.description);
 }
 
@@ -104,7 +104,7 @@ async fn base__test_find_on_abstract_base_class_doesnt_use_type_condition() {
     let cx = Cx::new(&["people"]).await;
     let tx = cx.tx().await;
     let created = XqLoosePerson::new()
-        .set(XqLoosePerson::first_name, "bob")
+        .first_name("bob")
         .create(&tx)
         .await
         .unwrap();

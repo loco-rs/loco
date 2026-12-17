@@ -91,7 +91,7 @@ async fn associations__inverse_associations__test_changing_the_association_id_ma
     // cannot survive the key change; reading `post` again reads `post2`.
     let updated = comment
         .change()
-        .set(XiStalePostComment::post_id, post2.id)
+        .post_id(post2.id)
         .update(&tx)
         .await
         .unwrap();
@@ -161,7 +161,7 @@ async fn associations__inverse_associations__test_inversed_instance_should_load_
     Graph::of(&human)
         .has_one(
             XiAhHuman::autosave_face,
-            Graph::update(face.change().set(XiAhFace::description, "new description")),
+            Graph::update(face.change().description("new description")),
         )
         .save(&tx)
         .await

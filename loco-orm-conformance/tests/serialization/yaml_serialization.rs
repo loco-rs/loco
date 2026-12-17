@@ -66,7 +66,7 @@ async fn yaml_serialization__test_roundtrip_serialized_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = RoundTripContentTopic::new()
-        .set(RoundTripContentTopic::content, Coded(serde_json::json!({"omg": "lol"})))
+        .content(Coded(serde_json::json!({"omg": "lol"})))
         .create(&tx)
         .await
         .unwrap();

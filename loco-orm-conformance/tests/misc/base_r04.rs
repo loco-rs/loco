@@ -123,5 +123,5 @@ async fn associations__has_many_associations__test_key_ensuring_owner_was_is_val
     use loco_orm_conformance::ar::assoc::xn::XnShelf;
     use loco_orm_conformance::oracle::check_holds;
     let _cx = Cx::new(&[]).await;
-    check_holds("L3232", XnShelf::new().set(XnShelf::name, "shelf").validate().is_ok());
+    check_holds("L3232", XnShelf::new().name("shelf").validate().is_ok());
 }
