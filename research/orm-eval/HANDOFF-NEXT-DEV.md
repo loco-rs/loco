@@ -91,6 +91,11 @@ Practical constraints:
 - Rails behaviour is the reference. Any change to rendered SQL must keep the oracle's SQL checks passing.
   Either keep the SQL identical, or add an equivalence entry in `manifest/sql-equivalences.d/` with a decision.
 - Fix forward: no force-push and no rebase on shared branches.
+- Any change to query rendering needs the conformance suite run on PostgreSQL before merge; `cargo check` is not enough.
+- ui snapshots and fmt use `cargo +1.98`. Bless with `TRYBUILD=overwrite` on that toolchain only.
+- Size target (F6): keep `loco-orm/src` + `loco-orm-macros/src` at or below 145,905 lines, net ≤0 per batch. The 116k target is not pursued: it conflicts with full Rails compatibility.
+- F1 excludes the 7 PostgreSQL-18-only rows when no PG18 server is available (n/a, not failures).
+- F7 (build time) is closed as not met: 8.71 s vs the 7.4 s target.
 
 ## How the work was run (if you keep the same model)
 
