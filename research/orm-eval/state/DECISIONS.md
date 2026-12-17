@@ -3076,3 +3076,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3812 | Coordinator (16 Dec) | verify.sh unit list: no trailing blank, so xargs runs every loco-orm unit | decisions/D3812.md |
 | D3813 | Coordinator (16 Dec) | kpi.py scores adapter-only rows on their own dialect; compile-fail rows without trybuild output are unscored | decisions/D3813.md |
 | D3814 | Coordinator (16 Dec) | kpi.py: a row Rails itself skips on a dialect (oracle rails_skipped) is not scored there | decisions/D3814.md |
+| D3816 | Owner (17 Dec) | F4: 10x where the engine allows, within 25% of raw sqlx elsewhere; engine-bound cells recorded with a profile | decisions/D3816.md |
