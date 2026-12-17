@@ -697,17 +697,6 @@ impl<C: SlotConn> SlotPool<C> {
         }
     }
 
-    /// Slots open: connected ones, leased or idle.
-    #[allow(dead_code)]
-    pub(crate) fn connected_count(&self) -> usize {
-        let state = self.inner.state();
-        state
-            .metas
-            .iter()
-            .filter(|m| m.connected_since.is_some())
-            .count()
-    }
-
     /// Rails `pool.checkout_timeout = ..`.
     pub(crate) fn set_checkout_timeout(&self, timeout: Duration) {
         lock(&self.inner.settings).checkout_timeout = timeout;

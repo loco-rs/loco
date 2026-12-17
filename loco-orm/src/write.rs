@@ -2725,6 +2725,24 @@ impl<M: Clone, T> Clone for Changes<M, T> {
 }
 
 impl<M: Model, T> Changes<M, T> {
+    fn with_target(target: Target<M>) -> Self {
+        Self {
+            sets: Vec::new(),
+            forced: Vec::new(),
+            accepted: Vec::new(),
+            skip_validation: false,
+            contexts: 0,
+            no_touch: false,
+            touch_rows: false,
+            expect_lock: None,
+            keep_lock: false,
+            cascades: Vec::new(),
+            scope: None,
+            target,
+            _target: PhantomData,
+        }
+    }
+
     /// Add the scope of a `Scoped` made with `scoping_all_queries` to this write's `WHERE` (Rails `scoping(all_queries: true)`
     /// reaches the record's own `UPDATE`).
     #[must_use]
@@ -2912,21 +2930,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     pub(crate) fn for_record(record: M) -> Self {
-        Self {
-            sets: Vec::new(),
-            forced: Vec::new(),
-            accepted: Vec::new(),
-            skip_validation: false,
-            contexts: 0,
-            no_touch: false,
-            touch_rows: false,
-            expect_lock: None,
-            keep_lock: false,
-            cascades: Vec::new(),
-            scope: None,
-            target: Target::Record(record),
-            _target: PhantomData,
-        }
+        Self::with_target(Target::Record(record))
     }
 
     /// Write without running the model's `#[validate]` rules (Rails `save(validate: false)`).
@@ -3765,21 +3769,7 @@ impl<M: Writable> Changes<M, ManyRows> {
     }
 
     pub(crate) fn for_query(ast: SelectAst) -> Self {
-        Self {
-            sets: Vec::new(),
-            forced: Vec::new(),
-            accepted: Vec::new(),
-            skip_validation: false,
-            contexts: 0,
-            no_touch: false,
-            touch_rows: false,
-            expect_lock: None,
-            keep_lock: false,
-            cascades: Vec::new(),
-            scope: None,
-            target: Target::Query(Box::new(ast)),
-            _target: PhantomData,
-        }
+        Self::with_target(Target::Query(Box::new(ast)))
     }
 
     /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails'

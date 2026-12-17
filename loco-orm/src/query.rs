@@ -390,6 +390,30 @@ fn counted_subquery(mut ast: SelectAst) -> SelectAst {
     outer
 }
 
+/// `COUNT(DISTINCT table.key)` over `ast` as it stands.
+async fn count_distinct_key<E: Executor>(
+    mut ast: SelectAst,
+    table: &'static str,
+    key: &'static str,
+    db: &E,
+) -> Result<i64> {
+    ast.columns = vec![Node::Func(
+        crate::ast::Func::CountDistinct,
+        vec![Node::column(table, key)],
+    )];
+    ast.distinct = false;
+    ast.order.clear();
+    ast.kind = crate::ast::StatementKind::Count;
+    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    match rows.first() {
+        Some(row) => {
+            <i64 as SqlType>::decode(row, 0)?.ok_or_else(|| Error::decode(0, "COUNT returned NULL"))
+        }
+        None => Ok(0),
+    }
+}
+
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
@@ -2588,21 +2612,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             if ast.is_empty_set() {
                 return Ok(0);
             }
-            ast.columns = vec![Node::Func(
-                crate::ast::Func::CountDistinct,
-                vec![Node::column(M::TABLE, key.name)],
-            )];
-            ast.distinct = false;
-            ast.order.clear();
-            ast.kind = crate::ast::StatementKind::Count;
-            let statement =
-                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            let rows = db.__fetch(statement).await?;
-            return match rows.first() {
-                Some(row) => <i64 as SqlType>::decode(row, 0)?
-                    .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
-                None => Ok(0),
-            };
+            return count_distinct_key(ast, M::TABLE, key.name, db).await;
         }
         count_rows::<E>(ast, db).await
     }
@@ -4184,7 +4194,7 @@ impl<S, T> Select<S, T> {
 
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        let mut ast = self.ast;
+        let ast = self.ast;
         if let Some(key) = ast.eager_key {
             // The eager-load join repeats each parent: count its distinct keys.
             let plain = ast.limit.is_none()
@@ -4193,21 +4203,8 @@ impl<S, T> Select<S, T> {
                 && ast.group_by.is_empty()
                 && ast.having.is_none();
             if plain {
-                ast.columns = vec![Node::Func(
-                    crate::ast::Func::CountDistinct,
-                    vec![Node::column(ast.table, key)],
-                )];
-                ast.distinct = false;
-                ast.order.clear();
-                ast.kind = crate::ast::StatementKind::Count;
-                let statement =
-                    crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-                let rows = db.__fetch(statement).await?;
-                return match rows.first() {
-                    Some(row) => <i64 as SqlType>::decode(row, 0)?
-                        .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
-                    None => Ok(0),
-                };
+                let table = ast.table;
+                return count_distinct_key(ast, table, key, db).await;
             }
         }
         count_rows::<E>(ast, db).await

@@ -13,6 +13,21 @@ impl<'a> Generator<'a> {
         let mut items = Vec::new();
         let mut decoys = Vec::new();
         let mut col_aliases = Vec::new();
+        let set_marker = |ident: &Ident, ty: &Type| {
+            let marker = format_ident!("__{}_is_set", ident.unraw());
+            let message = format!(
+                "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
+                ident.unraw(),
+                type_text(ty),
+            );
+            let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
+            quote! {
+                #[doc(hidden)]
+                #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                pub trait #marker {}
+                impl #marker for #p::Set {}
+            }
+        };
         let null_of = |nullable: bool| {
             if nullable {
                 quote!(#p::Nullable)
@@ -186,19 +201,7 @@ impl<'a> Generator<'a> {
                         }
                     }
                     if field.required() {
-                        let marker = format_ident!("__{}_is_set", ident.unraw());
-                        let message = format!(
-                            "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
-                            ident.unraw(),
-                            type_text(ty),
-                        );
-                        let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
-                        items.push(quote! {
-                            #[doc(hidden)]
-                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
-                            pub trait #marker {}
-                            impl #marker for #p::Set {}
-                        });
+                        items.push(set_marker(ident, ty));
                     }
                 }
                 FieldKind::Morph(morph) => {
@@ -220,19 +223,7 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
-                    let marker = format_ident!("__{}_is_set", ident.unraw());
-                    let message = format!(
-                        "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
-                        ident.unraw(),
-                        type_text(ty),
-                    );
-                    let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
-                    items.push(quote! {
-                        #[doc(hidden)]
-                        #[diagnostic::on_unimplemented(message = #message, label = #label)]
-                        pub trait #marker {}
-                        impl #marker for #p::Set {}
-                    });
+                    items.push(set_marker(ident, ty));
                     items.push(self.has_trait(
                         ident,
                         &quote!(#ident),
