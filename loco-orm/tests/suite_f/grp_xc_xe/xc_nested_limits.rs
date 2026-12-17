@@ -153,7 +153,7 @@ async fn sqlite_limits() {
 
 #[tokio::test]
 async fn postgres_limits() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

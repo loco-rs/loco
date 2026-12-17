@@ -74,7 +74,7 @@ async fn sqlite_counters_and_flush() {
 
 #[tokio::test]
 async fn postgres_counters_and_flush() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -84,7 +84,7 @@ async fn postgres_counters_and_flush() {
 
 #[tokio::test]
 async fn postgres_max_age_retires_a_connection() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -165,7 +165,7 @@ async fn sqlite_waiting_and_flush_keep() {
 
 #[tokio::test]
 async fn postgres_waiting_and_flush_keep() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -175,7 +175,7 @@ async fn postgres_waiting_and_flush_keep() {
 
 #[tokio::test]
 async fn postgres_keepalive_timer_replaces_a_killed_connection() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

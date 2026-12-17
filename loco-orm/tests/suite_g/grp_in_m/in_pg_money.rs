@@ -44,7 +44,7 @@ fn money_cast_is_linear() {
 
 #[tokio::test]
 async fn postgres_money_values_and_string_update() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

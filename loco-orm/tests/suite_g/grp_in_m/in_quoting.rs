@@ -107,7 +107,7 @@ async fn sqlite_literals_are_valid_sql() {
 
 #[tokio::test]
 async fn postgres_literals_are_valid_sql() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL not set; skipped");
         return;
     };

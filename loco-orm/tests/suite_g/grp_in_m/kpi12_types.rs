@@ -226,7 +226,7 @@ async fn each_db(
         .unwrap();
     raw::execute(SQLITE_DDL).run(&db).await.unwrap();
     out.push(("sqlite", db));
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+    if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kt_{name}");
         for sql in [

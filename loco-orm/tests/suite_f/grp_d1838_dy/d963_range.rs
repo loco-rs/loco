@@ -52,7 +52,7 @@ fn sql_snapshots() {
 
 #[tokio::test]
 async fn range_functions_and_set_operators() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d963_range: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

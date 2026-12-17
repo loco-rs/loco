@@ -16,7 +16,7 @@ fn hostile_bit_string_is_refused_before_any_sql() {
 
 #[tokio::test]
 async fn bad_placeholder_is_a_wrapped_database_error() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("skip: ORM_PG_URL not set");
         return;
     };

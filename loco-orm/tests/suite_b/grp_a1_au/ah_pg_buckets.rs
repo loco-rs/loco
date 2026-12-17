@@ -25,7 +25,7 @@ pub struct Priced {
 }
 
 async fn pg() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ah_pg_buckets: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

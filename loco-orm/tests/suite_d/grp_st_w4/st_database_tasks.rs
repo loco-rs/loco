@@ -29,7 +29,7 @@ async fn sqlite_create_drop_exists() {
 
 #[tokio::test]
 async fn postgres_create_with_encoding_and_collation() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };
@@ -83,7 +83,7 @@ fn create_options_render_like_rails() {
 #[tokio::test]
 async fn postgres_create_database_options_typed_options() {
     use loco_orm::{CreateOptions, Db};
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

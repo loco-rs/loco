@@ -527,7 +527,7 @@ async fn sqlite_then_postgres() -> Result<()> {
     nested_habtm(&db, &SQLITE_DDL).await?;
     guide_set_ids(&db).await?;
     guide_foreign_type(&db).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("hc_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

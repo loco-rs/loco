@@ -25,7 +25,7 @@ async fn sqlite_has_no_foreign_tables() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_foreign_tables() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("bk_foreign_tables: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

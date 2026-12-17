@@ -47,7 +47,7 @@ static LOCK: scratch::Serial = scratch::Serial::new("d960_features_LOCK");
 
 /// The tests share one table; the guard serialises them.
 async fn db() -> Option<(Db, scratch::SerialGuard)> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d960_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };
@@ -272,7 +272,7 @@ pub struct Shape {
 static SHAPES: scratch::Serial = scratch::Serial::new("d960_features_SHAPES");
 
 async fn shapes() -> Option<(Db, scratch::SerialGuard)> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return None;
     };
     let guard = SHAPES.lock().await;
@@ -664,7 +664,7 @@ pub struct Store {
 /// hstore is an extension; a server without it (or one whose library cannot load) skips.
 #[tokio::test]
 async fn hstore_round_trip_and_operators() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

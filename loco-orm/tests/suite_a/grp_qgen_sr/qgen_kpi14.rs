@@ -297,7 +297,7 @@ async fn random_queries_agree() {
     seed(&sqlite, Dialect::Sqlite).await;
     let lite = round(&sqlite, trees(), base()).await;
     eprintln!("qgen: sqlite ok, {} trees", lite.len());
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("qgen: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
@@ -426,7 +426,7 @@ async fn random_aggregates_agree() {
     let sqlite = Db::connect("sqlite::memory:").await.unwrap();
     seed(&sqlite, Dialect::Sqlite).await;
     let lite = round2(&sqlite, trees(), base()).await;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let pg = Db::connect(&url).await.unwrap();
@@ -564,7 +564,7 @@ async fn dump_trees_for_activerecord() {
     };
     let sqlite = Db::connect("sqlite::memory:").await.unwrap();
     seed(&sqlite, Dialect::Sqlite).await;
-    let pg = match std::env::var("ORM_PG_URL") {
+    let pg = match crate::common::pg_url() {
         Ok(url) => {
             let db = Db::connect(&url).await.unwrap();
             seed(&db, Dialect::Postgres).await;

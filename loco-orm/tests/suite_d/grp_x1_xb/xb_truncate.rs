@@ -109,7 +109,7 @@ async fn reset_pk_sequence_on_an_emptied_custom_key_table_and_a_text_key_sqlite(
 
 #[tokio::test]
 async fn reset_pk_sequence_on_an_emptied_custom_key_table_and_a_text_key_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("skip postgres: ORM_PG_URL not set");
         return;
     };

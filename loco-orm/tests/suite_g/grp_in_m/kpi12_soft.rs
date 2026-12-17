@@ -318,7 +318,7 @@ async fn each_db(
         setup(&db, &SQLITE_DDL).await;
         out.push(("sqlite", db));
     }
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+    if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("ks_{name}");
         for sql in [
@@ -418,7 +418,7 @@ async fn s_rt_current_thread() {
 }
 
 async fn at_isolation(tag: &str, name: &str, level: Isolation) {
-    if std::env::var("ORM_PG_URL").is_err() {
+    if crate::common::pg_server_url().is_err() {
         return;
     }
     let tag = tag_test(tag);
@@ -448,7 +448,7 @@ async fn s_tx_serializable() {
 
 #[tokio::test]
 async fn s_stmt_timeout() {
-    if std::env::var("ORM_PG_URL").is_err() {
+    if crate::common::pg_server_url().is_err() {
         return;
     }
     let tag = tag_test("kssto_");
@@ -494,7 +494,7 @@ async fn s_sqlite_memory() {
 
 #[tokio::test]
 async fn s_tz_non_utc() {
-    if std::env::var("ORM_PG_URL").is_err() {
+    if crate::common::pg_server_url().is_err() {
         return;
     }
     let tag = tag_test("kstz_");

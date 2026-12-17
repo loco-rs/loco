@@ -78,7 +78,7 @@ async fn each_db(
         raw::execute(&s).run(&db).await.unwrap();
     }
     out.push(("sqlite", db));
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
+    if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kl_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))

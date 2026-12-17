@@ -12,7 +12,7 @@ use common::{pg, F};
 /// `pg`, with `COPY` from 1000 rows: the tests below send 1100 and 1200 rows.
 async fn pg_copy(name: &str) -> Option<Db> {
     pg(name).await?.close().await;
-    let url = std::env::var("ORM_PG_URL").ok()?;
+    let url = crate::common::pg_server_url().ok()?;
     let sep = if url.contains('?') { '&' } else { '?' };
     Some(
         Db::connect_with(
@@ -181,7 +181,7 @@ async fn stored(db: &Db) -> Vec<(String, Option<String>, i32)> {
 
 #[tokio::test]
 async fn copy_stores_what_insert_stores() {
-    let Some(url) = std::env::var("ORM_PG_URL").ok() else {
+    let Some(url) = crate::common::pg_server_url().ok() else {
         return;
     };
     let copying = pg_copy("d145_copy").await.unwrap();
@@ -301,7 +301,7 @@ async fn concurrent_migrators_serialise() {
     };
     let second = Db::connect(&format!(
         "{}?options=-c%20search_path%3Dd145_migrate",
-        std::env::var("ORM_PG_URL").unwrap()
+        crate::common::pg_server_url().unwrap()
     ))
     .await
     .unwrap();
@@ -415,7 +415,7 @@ async fn copy_carries_every_logical_type() {
     };
     let url = format!(
         "{}?options=-c%20search_path%3Dd145_alltypes",
-        std::env::var("ORM_PG_URL").unwrap()
+        crate::common::pg_server_url().unwrap()
     );
     let inserting = Db::connect_with(ConnectOptions::new(url).copy_threshold(None))
         .await
@@ -537,7 +537,7 @@ pub struct Mix {
 /// An `f64` into numeric and into integer columns: stored as INSERT stores it.
 #[tokio::test]
 async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
-    let Some(url) = std::env::var("ORM_PG_URL").ok() else {
+    let Some(url) = crate::common::pg_server_url().ok() else {
         return;
     };
     let copying = pg_copy("d145_floats").await.unwrap();
@@ -607,7 +607,7 @@ async fn a_dropped_copy_leaves_the_pool_usable() {
 
 #[tokio::test]
 async fn a_terminated_backend_is_replaced_not_fatal() {
-    let Some(url) = std::env::var("ORM_PG_URL").ok() else {
+    let Some(url) = crate::common::pg_server_url().ok() else {
         return;
     };
     let db = Db::connect_with(ConnectOptions::new(&url).max_connections(1))
@@ -660,7 +660,7 @@ async fn options_of_the_other_dialect_are_unsupported() {
             ..
         })
     ));
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         for options in [
             ConnectOptions::new(&url).journal_mode(JournalMode::Wal),
             ConnectOptions::new(&url).synchronous(Synchronous::Full),

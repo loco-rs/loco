@@ -23,7 +23,7 @@ use loco_orm::{alias, Retry, TxOptions};
 static PG_LOCK: scratch::Serial = scratch::Serial::new("cw_ts_quoting_adapter_PG_LOCK");
 
 fn pg_url(test: &str) -> Option<String> {
-    let url = std::env::var("ORM_PG_URL").ok();
+    let url = crate::common::pg_url().ok();
     if url.is_none() {
         eprintln!(
             "cw_ts_quoting_adapter::{test}: ORM_PG_URL is not set; the Postgres run is skipped"

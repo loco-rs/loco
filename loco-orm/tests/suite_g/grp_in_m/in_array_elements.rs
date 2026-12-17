@@ -29,7 +29,7 @@ fn naive(h: u32) -> NaiveDateTime {
 
 #[tokio::test]
 async fn postgres_round_trip() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();
@@ -93,7 +93,7 @@ pub struct Holes {
 /// D780: `Vec<Option<T>>` holds NULL elements and reads them back.
 #[tokio::test]
 async fn postgres_nullable_elements() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

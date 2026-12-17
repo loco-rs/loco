@@ -35,7 +35,7 @@ pub struct Bin {
 static TURN: scratch::Serial = scratch::Serial::new("cw_pg_array_bytea_TURN");
 
 async fn pg() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("cw_pg_array_bytea: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };

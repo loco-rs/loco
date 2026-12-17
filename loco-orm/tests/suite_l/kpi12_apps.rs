@@ -114,7 +114,7 @@ fn app(name: &str, pg: bool) {
     build();
     let _slot = Slot::take();
     diff(name, None);
-    if pg && let Ok(url) = std::env::var("ORM_PG_URL") {
+    if pg && let Ok(url) = crate::common::pg_url() {
         diff(name, Some(&url));
     }
 }

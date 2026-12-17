@@ -88,7 +88,7 @@ static SERIAL: scratch::Serial = scratch::Serial::new("d1030_pg_text_types_SERIA
 /// The shared tables are rebuilt per test, so the Postgres tests take turns.
 async fn pg() -> Result<Option<(Db, scratch::SerialGuard)>> {
     let guard = SERIAL.lock().await;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1030: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(None);
     };

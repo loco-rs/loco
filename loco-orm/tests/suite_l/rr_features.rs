@@ -497,7 +497,7 @@ async fn sqlite_then_postgres_run() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     Box::pin(guide_record_page(&db)).await?;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("rr_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

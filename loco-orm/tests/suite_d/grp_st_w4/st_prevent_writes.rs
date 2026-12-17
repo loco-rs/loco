@@ -98,7 +98,7 @@ async fn sqlite_prevents_writes() {
 
 #[tokio::test]
 async fn postgres_prevents_writes() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

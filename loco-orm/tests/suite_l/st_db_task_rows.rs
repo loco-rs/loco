@@ -158,7 +158,7 @@ async fn sqlite_charset_and_collation() {
 // ---- postgresql_rake_test / postgresql_adapter_test -------------------------------------
 
 fn pg_base() -> Option<String> {
-    let base = std::env::var("ORM_PG_URL").ok()?;
+    let base = crate::common::pg_server_url().ok()?;
     Some(base.trim_end_matches('/').to_owned())
 }
 

@@ -47,7 +47,7 @@ pub struct Typed {
 
 macro_rules! pg_db {
     () => {{
-        let Ok(url) = std::env::var("ORM_PG_URL") else {
+        let Ok(url) = crate::common::pg_url() else {
             eprintln!("cw_pg_enum: ORM_PG_URL is not set; the Postgres run is skipped");
             return;
         };

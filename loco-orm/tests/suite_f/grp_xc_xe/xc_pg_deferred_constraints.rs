@@ -64,7 +64,7 @@ async fn run(db: &Db, names: &[&str]) -> (bool, bool, Result<()>) {
 
 #[tokio::test]
 async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

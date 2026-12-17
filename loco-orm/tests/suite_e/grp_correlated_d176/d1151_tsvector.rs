@@ -15,7 +15,7 @@ pub struct Doc {
 
 #[tokio::test]
 async fn tsvector_round_trip_and_update() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d1151_tsvector: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

@@ -16,7 +16,7 @@ pub struct ArrMut {
 
 #[tokio::test]
 async fn copy_edit_set_marks_dirty_and_persists() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("skip: ORM_PG_URL not set");
         return;
     };

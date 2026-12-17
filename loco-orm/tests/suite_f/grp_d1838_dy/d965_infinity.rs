@@ -21,7 +21,7 @@ fn d(y: i32, m: u32, day: u32) -> Date {
 
 #[tokio::test]
 async fn infinity_features() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("d965_infinity: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

@@ -52,7 +52,7 @@ static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_hstore_LOCK");
 
 async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_hstore: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
     };
@@ -130,7 +130,8 @@ async fn extensions_and_column() {
         .await
         .unwrap()
         .iter()
-        .any(|e| e == "hstore"));
+        // Qualified when it lives outside the test's own schema.
+        .any(|e| e == "hstore" || e == "public.hstore"));
     // test_column: `:hstore`, sql_type "hstore", not an array.
     let col = schema.column("ea_hstores", "tags").await.unwrap().unwrap();
     assert_eq!(
@@ -457,7 +458,11 @@ async fn schema_dump_shorthand() {
         .find(|l| l.contains("t.hstore(\"tags\""))
         .unwrap_or_else(|| panic!("no tags column in {dump}"));
     assert!(line.contains("default"), "{line}");
-    assert!(dump.contains("s.enable_extension(\"hstore\")"), "{dump}");
+    assert!(
+        dump.contains("s.enable_extension(\"hstore\")")
+            || dump.contains("s.enable_extension(\"public.hstore\")"),
+        "{dump}"
+    );
     teardown(&db).await;
 }
 

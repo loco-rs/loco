@@ -76,7 +76,7 @@ async fn paginate_returns_page_total_and_page_count() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     every_check(&db).await?;
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
             raw::execute(statement).run(&db).await?;

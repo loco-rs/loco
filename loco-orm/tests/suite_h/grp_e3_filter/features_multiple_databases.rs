@@ -81,7 +81,7 @@ async fn two_databases_stay_apart() -> Result<()> {
     }
     result?;
 
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         // Two PostgreSQL databases would do; two schemas on separate pools behave the same.
         let joiner = if url.contains('?') { '&' } else { '?' };
         let a = Db::connect(&url).await?;

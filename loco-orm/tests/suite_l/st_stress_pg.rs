@@ -72,7 +72,7 @@ async fn setup(url: &str) -> (scratch::SerialGuard, Db) {
 }
 
 fn pg_url() -> Option<String> {
-    let url = std::env::var("ORM_PG_URL").ok();
+    let url = crate::common::pg_url().ok();
     if url.is_none() {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
     }

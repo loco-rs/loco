@@ -40,7 +40,7 @@ struct Rig {
 /// Schema `ke_<name>` with `ke_items`; a trigger makes the `blob` of a row named `big*` 4 MB, so
 /// a statement that returns it has a result of many packets.
 async fn rig(name: &str, options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Rig> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         eprintln!("kpi12_efault: ORM_PG_URL is not set; {name} skipped");
         return None;
     };

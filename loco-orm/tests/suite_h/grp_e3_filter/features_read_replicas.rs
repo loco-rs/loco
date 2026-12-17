@@ -75,7 +75,7 @@ async fn replica_reads_its_own_pool_and_primary_writes() -> Result<()> {
     }
     result?;
 
-    if let Ok(url) = std::env::var("ORM_PG_URL") {
+    if let Ok(url) = crate::common::pg_server_url() {
         let joiner = if url.contains('?') { '&' } else { '?' };
         let admin = Db::connect(&url).await?;
         raw::execute("DROP SCHEMA IF EXISTS frr_r CASCADE")

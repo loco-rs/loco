@@ -175,7 +175,7 @@ async fn sqlite_exec_query_and_insert() {
 
 #[tokio::test]
 async fn postgres_exec_query_and_insert() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("in_raw_statements: ORM_PG_URL is not set; skipped");
         return;
     };

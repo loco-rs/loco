@@ -312,7 +312,7 @@ async fn roles_and_shards_on_sqlite() {
 
 #[tokio::test]
 async fn roles_and_shards_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_server_url() else {
         return;
     };
     let admin = Db::connect(&url).await.unwrap();

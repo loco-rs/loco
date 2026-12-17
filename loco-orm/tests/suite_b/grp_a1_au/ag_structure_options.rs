@@ -96,7 +96,7 @@ async fn sqlite_paths_with_spaces_and_failures() {
 
 #[tokio::test]
 async fn postgres_schemas_flags_env_and_failures() {
-    let Ok(base) = std::env::var("ORM_PG_URL") else {
+    let Ok(base) = crate::common::pg_server_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

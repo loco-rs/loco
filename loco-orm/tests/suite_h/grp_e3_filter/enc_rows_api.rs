@@ -290,7 +290,7 @@ where
     let lite = Db::connect("sqlite::memory:").await.unwrap();
     schema(&lite, false).await;
     body(lite).await;
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("enc_rows_api: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

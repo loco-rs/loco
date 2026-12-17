@@ -42,7 +42,7 @@ fn sql_snapshots() {
 
 #[tokio::test]
 async fn postgres_behaviour() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("xd_array_funcs: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
@@ -105,7 +105,7 @@ async fn postgres_behaviour() -> Result<()> {
 /// to text is ISO 8601, and typed reads (binary) are unchanged.
 #[tokio::test]
 async fn postgres_intervalstyle_is_iso_8601() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

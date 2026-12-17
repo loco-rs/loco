@@ -20,7 +20,7 @@ pub struct Inf {
 
 #[tokio::test]
 async fn infinity_rows() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         eprintln!("ea_pg_infinity_rows: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

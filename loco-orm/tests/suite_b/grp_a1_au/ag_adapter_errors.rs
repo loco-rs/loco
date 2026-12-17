@@ -134,7 +134,7 @@ async fn sqlite() {
 
 #[tokio::test]
 async fn postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let db = Db::connect(&url).await.unwrap();

@@ -37,7 +37,7 @@ async fn sqlite_dump_names_a_collation() -> Result<()> {
 
 #[tokio::test]
 async fn postgres_dump_names_a_collation() -> Result<()> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return Ok(());
     };
     let db = Db::connect(&url).await?;

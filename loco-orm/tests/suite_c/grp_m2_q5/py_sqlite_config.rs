@@ -145,7 +145,7 @@ async fn shared_cache_is_recorded() {
 
 #[tokio::test]
 async fn shared_cache_and_database_exists_are_unsupported_on_postgres() {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
+    let Ok(url) = crate::common::pg_url() else {
         return;
     };
     let err = Db::connect_with(ConnectOptions::new(url.clone()).shared_cache(true))
