@@ -1439,7 +1439,8 @@ async fn s45(db: &Db) -> Value {
     let mut rows = 0u64;
     let mut buf: Vec<u8> = Vec::new();
     Post::query()
-        .batch_size(500).find_each(db, async |post| {
+        .batch_size(500)
+        .find_each(db, async |post| {
             let (id, slug) = (*post.id.get(), post.slug);
             buf.extend_from_slice(
                 format!("{id}\t{slug}\t{}\n", sha_hex(post.body.as_bytes())).as_bytes(),

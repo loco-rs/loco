@@ -369,7 +369,7 @@ fn no_auth_generates_public_handlers() {
             .add_empty("src/dtos/mod.rs")
             .add_empty("tests/models/mod.rs")
             .add_empty("src/models/mod.rs")
-        .add("src/models/users.rs", "pub struct User {\n}\n")
+            .add("src/models/users.rs", "pub struct User {\n}\n")
             .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
             .add("src/app.rs", APP_ROUTS)
             .create()

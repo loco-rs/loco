@@ -1248,7 +1248,8 @@ async fn associations__has_many_associations__test_find_each() {
     check("L837", &!clients.collection().loaded());
     let (n, sql) = capture(
         firm.related(CFirm::clients)
-            .batch_size(1).find_each(&tx, async |_| Ok(())),
+            .batch_size(1)
+            .find_each(&tx, async |_| Ok(())),
     )
     .await;
     n.unwrap();
@@ -1280,7 +1281,8 @@ async fn associations__has_many_associations__test_find_in_batches() {
     check("L862", &!clients.collection().loaded());
     let (n, sql) = capture(
         firm.related(CFirm::clients)
-            .batch_size(2).find_in_batches(&tx, async |_| Ok(())),
+            .batch_size(2)
+            .find_in_batches(&tx, async |_| Ok(())),
     )
     .await;
     n.unwrap();

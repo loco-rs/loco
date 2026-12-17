@@ -108,7 +108,8 @@ async fn c06(db: &Db) -> Value {
     let out = std::sync::Mutex::new(Vec::new());
     Widget::filter(Widget::id.le(Id::<Widget>::new(3)))
         .includes(Widget::parts)
-        .batch_size(2).find_each(db, async |w| {
+        .batch_size(2)
+        .find_each(db, async |w| {
             out.lock().unwrap().push(json!([w.name, w.parts().len()]));
             Ok(())
         })
@@ -116,7 +117,8 @@ async fn c06(db: &Db) -> Value {
         .unwrap();
     let ids = std::sync::Mutex::new(Vec::new());
     Widget::query()
-        .batch_size(2).in_batches()
+        .batch_size(2)
+        .in_batches()
         .each(db, async |b| {
             let rows = b.relation().ids(db).await?;
             ids.lock()

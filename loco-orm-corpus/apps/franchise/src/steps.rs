@@ -629,7 +629,8 @@ async fn f18(db: &Db) -> Value {
 async fn f12(db: &Db) -> Value {
     let seen = std::sync::Mutex::new(Vec::new());
     Store::query()
-        .batch_size(2).find_each(db, async |s: Store| {
+        .batch_size(2)
+        .find_each(db, async |s: Store| {
             seen.lock().unwrap().push(s.name.clone());
             Ok(())
         })
@@ -637,7 +638,8 @@ async fn f12(db: &Db) -> Value {
         .unwrap();
     let sales = std::sync::Mutex::new(Vec::new());
     Sale::query()
-        .batch_size(3).find_each(db, async |s: Sale| {
+        .batch_size(3)
+        .find_each(db, async |s: Sale| {
             sales.lock().unwrap().push(json!([s.franchise_id, s.id]));
             Ok(())
         })

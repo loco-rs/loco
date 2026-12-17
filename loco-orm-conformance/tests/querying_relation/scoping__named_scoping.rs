@@ -846,7 +846,8 @@ mod r3 {
         check("L495", &approved(base()).count(&tx).await.unwrap());
         let (_, sql) = capture(async {
             approved(base())
-                .batch_size(1).find_each(&tx, |_t| async { Ok(()) })
+                .batch_size(1)
+                .find_each(&tx, |_t| async { Ok(()) })
                 .await
                 .unwrap();
         })
@@ -854,7 +855,8 @@ mod r3 {
         check("L497", &sql.statements.len());
         let (_, sql) = capture(async {
             approved(base())
-                .batch_size(2).find_in_batches(&tx, |_g| async { Ok(()) })
+                .batch_size(2)
+                .find_in_batches(&tx, |_g| async { Ok(()) })
                 .await
                 .unwrap();
         })

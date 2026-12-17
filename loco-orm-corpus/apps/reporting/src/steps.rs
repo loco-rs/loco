@@ -222,7 +222,8 @@ async fn rp10(db: &Db) -> Value {
 async fn rp11(db: &Db) -> Value {
     let seen = Mutex::new(vec![]);
     let n = Order::filter(Order::total.gt(60))
-        .batch_size(4).find_each(db, async |o| {
+        .batch_size(4)
+        .find_each(db, async |o| {
             seen.lock().unwrap().push(o.id.into_inner());
             Ok(())
         })
@@ -230,7 +231,8 @@ async fn rp11(db: &Db) -> Value {
         .unwrap();
     let sizes = Mutex::new(vec![]);
     let batches = Order::query()
-        .batch_size(7).find_in_batches(db, async |rows: Vec<Order>| {
+        .batch_size(7)
+        .find_in_batches(db, async |rows: Vec<Order>| {
             sizes.lock().unwrap().push(rows.len());
             Ok(())
         })
@@ -243,7 +245,8 @@ async fn rp11(db: &Db) -> Value {
 async fn rp12(db: &Db) -> Value {
     let asc = Mutex::new(vec![]);
     Order::query()
-        .batch_size(5).in_batches()
+        .batch_size(5)
+        .in_batches()
         .start(Id::<Order>::new(3))
         .finish(Id::<Order>::new(18))
         .load(true)
@@ -255,7 +258,8 @@ async fn rp12(db: &Db) -> Value {
         .unwrap();
     let desc = Mutex::new(vec![]);
     Order::query()
-        .batch_size(6).in_batches()
+        .batch_size(6)
+        .in_batches()
         .order(BatchOrder::Desc)
         .load(true)
         .each(db, async |b| {

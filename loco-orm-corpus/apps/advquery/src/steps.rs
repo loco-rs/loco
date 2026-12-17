@@ -261,7 +261,8 @@ async fn batch_ids(batches: Vec<Vec<Employee>>) -> Vec<Vec<i64>> {
 async fn q12(db: &Db) -> Value {
     let mut ids = Vec::new();
     Employee::query()
-        .batch_size(5).find_each(db, async |e: Employee| {
+        .batch_size(5)
+        .find_each(db, async |e: Employee| {
             ids.push(e.id.into_inner());
             Ok(())
         })
@@ -269,7 +270,8 @@ async fn q12(db: &Db) -> Value {
         .unwrap();
     let mut batches = Vec::new();
     Employee::query()
-        .batch_size(5).find_in_batches(db, async |b: Vec<Employee>| {
+        .batch_size(5)
+        .find_in_batches(db, async |b: Vec<Employee>| {
             batches.push(b);
             Ok(())
         })
@@ -282,7 +284,8 @@ async fn q12(db: &Db) -> Value {
 async fn q13(db: &Db) -> Value {
     let mut batches: Vec<Vec<Employee>> = Vec::new();
     Employee::query()
-        .batch_size(5).in_batches()
+        .batch_size(5)
+        .in_batches()
         .load(true)
         .order(BatchOrder::Desc)
         .each(db, async |b| {
@@ -298,7 +301,8 @@ async fn q13(db: &Db) -> Value {
 async fn q14(db: &Db) -> Value {
     let mut batches: Vec<Vec<Employee>> = Vec::new();
     Employee::query()
-        .batch_size(5).in_batches()
+        .batch_size(5)
+        .in_batches()
         .cursor((Employee::dept_id, Employee::id))
         .load(true)
         .each(db, async |b| {
@@ -314,7 +318,8 @@ async fn q14(db: &Db) -> Value {
 async fn q15(db: &Db) -> Value {
     let mut ids = Vec::new();
     Employee::query()
-        .batch_size(3).in_batches()
+        .batch_size(3)
+        .in_batches()
         .start(eid(3))
         .finish(eid(9))
         .order(BatchOrder::Desc)
@@ -331,7 +336,8 @@ async fn q15(db: &Db) -> Value {
 async fn q16(db: &Db) -> Value {
     let mut out: Vec<Vec<i64>> = Vec::new();
     Employee::filter(Employee::active.eq(true))
-        .batch_size(4).in_batches()
+        .batch_size(4)
+        .in_batches()
         .each(db, async |b| {
             let mut ids = nums(b.relation().ids(db).await?);
             ids.sort_unstable();

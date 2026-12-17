@@ -42,7 +42,8 @@ fn now() -> Timestamp {
 async fn w01(db: &Db) -> Value {
     let mut all = Vec::new();
     Post::query()
-        .batch_size(2).find_each(db, async |p| {
+        .batch_size(2)
+        .find_each(db, async |p| {
             all.push(short(&p.id));
             Ok(())
         })
@@ -50,7 +51,8 @@ async fn w01(db: &Db) -> Value {
         .unwrap();
     let mut bounded = Vec::new();
     Post::query()
-        .batch_size(2).in_batches()
+        .batch_size(2)
+        .in_batches()
         .start(id(100, 2))
         .finish(id(100, 5))
         .each_record(db, async |p| {
@@ -66,7 +68,8 @@ async fn w01(db: &Db) -> Value {
 async fn w02(db: &Db) -> Value {
     let mut batches = Vec::new();
     Post::query()
-        .batch_size(4).in_batches()
+        .batch_size(4)
+        .in_batches()
         .each(db, async |b| {
             batches.push(
                 b.all(db)
@@ -81,7 +84,8 @@ async fn w02(db: &Db) -> Value {
         .await
         .unwrap();
     let n = Post::query()
-        .batch_size(4).in_batches()
+        .batch_size(4)
+        .in_batches()
         .update_all(db, |c| c.title("renamed"))
         .await
         .unwrap();

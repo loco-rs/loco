@@ -78,7 +78,8 @@ async fn batches__test_find_in_batches_should_start_from_the_start_option() {
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Post::query()
-            .batch_size(1).in_batches()
+            .batch_size(1)
+            .in_batches()
             .load(true)
             .start(2)
             .each(&tx, async |_| Ok(())),
@@ -94,7 +95,8 @@ async fn batches__test_find_in_batches_should_quote_batch_order_with_desc_order(
     let tx = cx.tx().await;
     let (walked, sql) = capture(
         Post::query()
-            .batch_size(1).in_batches()
+            .batch_size(1)
+            .in_batches()
             .load(true)
             .order(BatchOrder::Desc)
             .each(&tx, async |_| Ok(())),
@@ -270,7 +272,8 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
     let tx = cx.tx().await;
     let order = orders_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batch = CkOrder::query()
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .start((order.shop_id, order.id))
         .first(&tx)
         .await
@@ -288,7 +291,8 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
     let all = orders_by_key().all(&tx).await.unwrap();
     let order = &all[all.len() - 2];
     let batches = CkOrder::query()
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .finish((order.shop_id, order.id))
         .all(&tx)
         .await
@@ -304,7 +308,8 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
     insert_books(&tx, [(1, 1), (2, 1), (2, 2)]).await;
     let mut seen: Vec<CpkBook> = Vec::new();
     CpkBook::query()
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .orders(DIRECTIONS)
         .each_record(&tx, async |book| {
             seen.push(book);
@@ -326,7 +331,8 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
     let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batch = CpkBook::query()
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .start((second.author_id, second.id))
         .orders(DIRECTIONS)
         .first(&tx)
@@ -345,7 +351,8 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
     insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
     let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
     let batches = CpkBook::query()
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .finish((second.author_id, second.id))
         .orders(DIRECTIONS)
         .all(&tx)
@@ -376,7 +383,8 @@ async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_us
         CpkBook::id.lt(book1.id),
     ]));
     let batch = scope
-        .batch_size(1).in_batches()
+        .batch_size(1)
+        .in_batches()
         .orders(DIRECTIONS)
         .first(&tx)
         .await
