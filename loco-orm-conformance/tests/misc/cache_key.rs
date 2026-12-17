@@ -1391,12 +1391,13 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
     // A record that is found and one that is not both pay for a password digest, so the time taken is the same
-    // (the missing record is checked against a dummy digest). Each side is timed over several runs.
+    // (the missing record is checked against a dummy digest). The two sides are timed in interleaved pairs and
+    // compared by median, so a load spike hits both sides alike and one slow run cannot decide the outcome.
     let time = |token: String| {
         let tx = &tx;
         async move {
             let started = std::time::Instant::now();
-            for _ in 0..8 {
+            for _ in 0..4 {
                 let _ = User::query()
                     .authenticate_by(
                         User::token.eq(token.clone()),
@@ -1409,8 +1410,16 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
         }
     };
     let _warm = time(user.token.clone()).await;
-    let found = time(user.token.clone()).await;
-    let missing = time("no such token".to_owned()).await;
+    let (mut found, mut missing) = (Vec::new(), Vec::new());
+    for _ in 0..15 {
+        found.push(time(user.token.clone()).await);
+        missing.push(time("no such token".to_owned()).await);
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(|a, b| a.total_cmp(b));
+        v[v.len() / 2]
+    };
+    let (found, missing) = (median(&mut found), median(&mut missing));
     let close = (found - missing).abs() <= 0.5 * found.max(missing).max(1.0);
     loco_orm_conformance::oracle::check_held("L47", &["assert_in_delta"], close);
 }
