@@ -9,8 +9,8 @@ error[E0277]: the trait bound `&str: ValidationContext` is not satisfied
 help: the following other types implement trait `ValidationContext`
   --> tests/ui/vi_children_on_not_a_context.rs:4:1
    |
- 4 | #[model(table = "vi_posts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `PostContext`
+ 4 | #[model(table_name = "vi_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `PostContext`
    |
   ::: src/validate.rs
    |

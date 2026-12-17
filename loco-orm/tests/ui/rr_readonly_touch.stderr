@@ -7,11 +7,23 @@ error[E0599]: the method `touch` exists for struct `Readonly<Widget>`, but its t
   ::: src/query/readonly.rs
    |
    | pub struct Readonly<T>(T);
-   | ---------------------- doesn't satisfy `Readonly<Widget>: Keyed` or `Readonly<Widget>: Record`
+   | ---------------------- doesn't satisfy 5 bounds
    |
    = note: the following trait bounds were not satisfied:
+           `<Readonly<Widget> as ChangeSet>::Rows = ManyRows`
+           which is required by `Readonly<Widget>: ChangeSetMany`
+           `Readonly<Widget>: ChangeSet`
+           which is required by `Readonly<Widget>: ChangeSetMany`
            `Readonly<Widget>: Keyed`
            which is required by `Readonly<Widget>: Record`
+           `<&Readonly<Widget> as ChangeSet>::Rows = ManyRows`
+           which is required by `&Readonly<Widget>: ChangeSetMany`
+           `&Readonly<Widget>: ChangeSet`
+           which is required by `&Readonly<Widget>: ChangeSetMany`
+           `<&mut Readonly<Widget> as ChangeSet>::Rows = ManyRows`
+           which is required by `&mut Readonly<Widget>: ChangeSetMany`
+           `&mut Readonly<Widget>: ChangeSet`
+           which is required by `&mut Readonly<Widget>: ChangeSetMany`
 
 error[E0599]: the method `touch_later` exists for struct `Readonly<Widget>`, but its trait bounds were not satisfied
   --> tests/ui/rr_readonly_touch.rs:14:9

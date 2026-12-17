@@ -1,5 +1,5 @@
 error: `query_constraints` names one to six fields: `#[model(query_constraints = (blog_id, id))]`
- --> tests/ui/kq_constraints_empty.rs:3:52
+ --> tests/ui/kq_constraints_empty.rs:3:57
   |
-3 | #[model(table = "ui_comments", query_constraints = ())]
-  |                                                    ^^
+3 | #[model(table_name = "ui_comments", query_constraints = ())]
+  |                                                         ^^

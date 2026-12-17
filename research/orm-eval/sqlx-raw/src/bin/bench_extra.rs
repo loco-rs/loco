@@ -357,6 +357,44 @@ macro_rules! backend {
                     assert_eq!(by_post.values().map(Vec::len).sum::<usize>(), 60);
                     std::hint::black_box((posts, by_post));
                 });
+                // c12b: the Rails shape of c12, two statements: the DISTINCT id select under the limit, then
+                // one joined select (posts LEFT OUTER JOIN comments) narrowed to those ids; grouped in Rust.
+                let c12b = med!("c12b", 500, i, {
+                    let ids: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT posts.id AS alias_0, posts.id FROM posts ORDER BY posts.id ASC LIMIT 20")
+                        .fetch_all($exe!(db))
+                        .await?;
+                    let mut qb: QueryBuilder<DB> = QueryBuilder::new(
+                        "SELECT posts.id, posts.user_id, posts.title, posts.body, posts.votes, posts.published_at, posts.created_at, posts.updated_at, \
+                         comments.id, comments.post_id, comments.body, comments.created_at \
+                         FROM posts LEFT OUTER JOIN comments ON comments.post_id = posts.id WHERE posts.id IN (",
+                    );
+                    in_list(&mut qb, &ids);
+                    qb.push(" ORDER BY posts.id ASC");
+                    let rows = qb.build().fetch_all($exe!(db)).await?;
+                    let mut posts: Vec<Post> = Vec::new();
+                    let mut by_post: HashMap<i64, Vec<Comment>> = HashMap::new();
+                    for r in &rows {
+                        let pid: i64 = r.try_get(0)?;
+                        if posts.last().map(|p| p.id) != Some(pid) {
+                            posts.push(Post {
+                                id: pid,
+                                user_id: r.try_get(1)?,
+                                title: r.try_get(2)?,
+                                body: r.try_get(3)?,
+                                votes: r.try_get(4)?,
+                                published_at: r.try_get(5)?,
+                                created_at: r.try_get(6)?,
+                                updated_at: r.try_get(7)?,
+                            });
+                        }
+                        if let Some(cid) = r.try_get::<Option<i64>, _>(8)? {
+                            by_post.entry(pid).or_default().push(Comment { id: cid, post_id: r.try_get(9)?, body: r.try_get(10)?, created_at: r.try_get(11)? });
+                        }
+                    }
+                    assert_eq!(posts.len(), 20);
+                    assert_eq!(by_post.values().map(Vec::len).sum::<usize>(), 60);
+                    std::hint::black_box((posts, by_post));
+                });
                 Ok(json!({
                     "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow, grouping in Rust)",
                     "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
@@ -372,6 +410,7 @@ macro_rules! backend {
                     "c10_pluck_100": c10,
                     "c11_find_by_indexed": c11,
                     "c12_eager_load_has_many_limit": c12,
+                    "c12b_eager_load_two_statements": c12b,
                 }))
             }
         }

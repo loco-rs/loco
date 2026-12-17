@@ -1,8 +1,8 @@
 error[E0599]: no method named `name` found for struct `ShipChanges<T>` in the current scope
   --> tests/ui/rr_readonly_attribute.rs:12:19
    |
- 4 | #[model(table = "rr_ships")]
-   | ---------------------------- method `name` not found for this struct
+ 4 | #[model(table_name = "rr_ships")]
+   | --------------------------------- method `name` not found for this struct
 ...
 12 |     ship.change().name("changed name").update(db).await?;
    |                   ^^^^ method not found in `ShipChanges<OneRow>`

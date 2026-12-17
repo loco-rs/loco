@@ -1838,16 +1838,7 @@ where
                 });
             };
             let mut filter = hop.to_eq(hop.to_table, key.to_bind());
-            if let Some(why) = hop
-                .scope
-                .pending
-                .or_else(|| (!hop.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
-            {
-                return Err(Error::Unsupported {
-                    feature: why,
-                    dialect: db.dialect(),
-                });
-            }
+            scope_writable(&hop.scope, db.dialect())?;
             let scope = if really {
                 crate::query::lift_soft_node::<R::Target>(hop.scope.filter.clone())
             } else {
@@ -1863,56 +1854,79 @@ where
                 );
             }
             let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
-            let statement = if let (Dependent::DeleteAll, Some(marker)) = (how, soft) {
-                // `delete_all` on a soft target sets the marker, as the target's own
-                // `delete_all` does.
-                crate::render::update(
-                    &UpdateAst {
-                        table: hop.to_table,
-                        sets: soft_sets::<R::Target>(marker, db.now()),
-                        filter: Some(filter),
-                        returning: Vec::new(),
-                    },
-                    db.dialect(),
-                )?
-            } else if how == Dependent::DeleteAll {
-                crate::render::delete(
-                    &DeleteAst {
-                        table: hop.to_table,
-                        filter: Some(filter),
-                    },
-                    db.dialect(),
-                )?
-            } else {
-                let mut sets: Vec<(&'static str, Node)> = hop
-                    .to_cols()
-                    .into_iter()
-                    .map(|column| {
-                        let logical = <R::Target as Model>::COLUMNS
-                            .iter()
-                            .find(|c| c.name == column)
-                            .map_or(LogicalType::BigInt, |c| c.logical);
-                        (column, Node::Bind(Bind::Null(logical)))
-                    })
-                    .collect();
-                if let Some((table, column, _)) = hop.extra
-                    && table == hop.to_table
-                {
-                    sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
-                }
-                crate::render::update(
-                    &UpdateAst {
-                        table: hop.to_table,
-                        sets,
-                        filter: Some(filter),
-                        returning: Vec::new(),
-                    },
-                    db.dialect(),
-                )?
-            };
+            let statement = dependent_statement(
+                hop.to_table,
+                filter,
+                how,
+                soft.map(|marker| soft_sets::<R::Target>(marker, db.now())),
+                || {
+                    let mut sets: Vec<(&'static str, Node)> = hop
+                        .to_cols()
+                        .into_iter()
+                        .map(|column| {
+                            let logical = <R::Target as Model>::COLUMNS
+                                .iter()
+                                .find(|c| c.name == column)
+                                .map_or(LogicalType::BigInt, |c| c.logical);
+                            (column, Node::Bind(Bind::Null(logical)))
+                        })
+                        .collect();
+                    if let Some((table, column, _)) = hop.extra
+                        && table == hop.to_table
+                    {
+                        sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
+                    }
+                    sets
+                },
+                db.dialect(),
+            )?;
             db.__execute(statement).await?;
             Ok(())
         }
+    }
+}
+
+/// The write a `dependent` option sends to the rows `filter` selects: `delete_all` sets the
+/// soft-delete marker when `soft` holds its sets, else deletes; any other option nulls `nulls()`.
+fn dependent_statement(
+    table: &'static str,
+    filter: Node,
+    how: Dependent,
+    soft: Option<Vec<(&'static str, Node)>>,
+    nulls: impl FnOnce() -> Vec<(&'static str, Node)>,
+    dialect: Dialect,
+) -> Result<Statement> {
+    if how == Dependent::DeleteAll && soft.is_none() {
+        return crate::render::delete(
+            &DeleteAst {
+                table,
+                filter: Some(filter),
+            },
+            dialect,
+        );
+    }
+    let sets = soft
+        .filter(|_| how == Dependent::DeleteAll)
+        .unwrap_or_else(nulls);
+    crate::render::update(
+        &UpdateAst {
+            table,
+            sets,
+            filter: Some(filter),
+            returning: Vec::new(),
+        },
+        dialect,
+    )
+}
+
+/// A `dependent` write cannot run through a relation scope that is pending or joins.
+fn scope_writable(scope: &crate::load::HopScope, dialect: Dialect) -> Result<()> {
+    match scope
+        .pending
+        .or_else(|| (!scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
+    {
+        Some(feature) => Err(Error::Unsupported { feature, dialect }),
+        None => Ok(()),
     }
 }
 
@@ -1966,16 +1980,7 @@ where
             dialect: db.dialect(),
         });
     }
-    if let Some(why) = join
-        .scope
-        .pending
-        .or_else(|| (!join.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
-    {
-        return Err(Error::Unsupported {
-            feature: why,
-            dialect: db.dialect(),
-        });
-    }
+    scope_writable(&join.scope, db.dialect())?;
     let reached = crate::load::reaches(&all[1..], <R::Target as Model>::TABLE);
     match how {
         Dependent::Delete => {
@@ -1994,40 +1999,22 @@ where
                 filter = filter.and(scope.clone());
             }
             let filter = filter.and(reached);
-            let statement =
-                if let (Dependent::DeleteAll, true, Some(marker)) = (how, softly, soft_join) {
-                    crate::render::update(
-                        &UpdateAst {
-                            table: join.to_table,
-                            sets: soft_sets::<T::Target>(marker, db.now()),
-                            filter: Some(filter),
-                            returning: Vec::new(),
-                        },
-                        db.dialect(),
-                    )?
-                } else if how == Dependent::DeleteAll {
-                    crate::render::delete(
-                        &DeleteAst {
-                            table: join.to_table,
-                            filter: Some(filter),
-                        },
-                        db.dialect(),
-                    )?
-                } else {
+            let statement = dependent_statement(
+                join.to_table,
+                filter,
+                how,
+                soft_join
+                    .filter(|_| softly)
+                    .map(|marker| soft_sets::<T::Target>(marker, db.now())),
+                || {
                     let logical = <T::Target as Model>::COLUMNS
                         .iter()
                         .find(|c| c.name == first.from_col)
                         .map_or(LogicalType::BigInt, |c| c.logical);
-                    crate::render::update(
-                        &UpdateAst {
-                            table: join.to_table,
-                            sets: vec![(first.from_col, Node::Bind(Bind::Null(logical)))],
-                            filter: Some(filter),
-                            returning: Vec::new(),
-                        },
-                        db.dialect(),
-                    )?
-                };
+                    vec![(first.from_col, Node::Bind(Bind::Null(logical)))]
+                },
+                db.dialect(),
+            )?;
             db.__execute(statement).await?;
             Ok(())
         }

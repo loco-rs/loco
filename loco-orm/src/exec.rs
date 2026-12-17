@@ -1416,7 +1416,7 @@ impl<E: Primary> RawConnection<'_, E> {
     /// is not seen by the transaction the executor tracks, and desynchronises it. Use
     /// `transaction`, `set_rollback_only` and `finish` for that.
     pub async fn execute(&self, sql: &str) -> Result<u64> {
-        self.on.__execute(bare(sql.to_owned())).await
+        self.on.__execute(plain(sql.to_owned())).await
     }
 }
 
@@ -2424,10 +2424,8 @@ impl Db {
             self.inner.read_uncommitted,
         )?;
         Ok(Db {
-            inner: self.inner.clone(),
             default_isolation: Some(level),
-            query_context: self.query_context.clone(),
-            guards: self.guards.clone(),
+            ..self.clone()
         })
     }
 
@@ -2452,10 +2450,8 @@ impl Db {
     #[must_use]
     pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
         Db {
-            inner: self.inner.clone(),
-            default_isolation: self.default_isolation,
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
-            guards: self.guards.clone(),
+            ..self.clone()
         }
     }
 
@@ -2469,10 +2465,8 @@ impl Db {
         let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
         guards.routes = Routes(Some(registry));
         Db {
-            inner: self.inner.clone(),
-            default_isolation: self.default_isolation,
-            query_context: self.query_context.clone(),
             guards: Some(Arc::new(guards)),
+            ..self.clone()
         }
     }
 
@@ -2495,10 +2489,8 @@ impl Db {
         set.all |= all;
         set.tables.extend(tables.iter().copied());
         Db {
-            inner: self.inner.clone(),
-            default_isolation: self.default_isolation,
-            query_context: self.query_context.clone(),
             guards: Some(Arc::new(guards)),
+            ..self.clone()
         }
     }
 
@@ -2722,8 +2714,7 @@ impl Db {
 
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
-        let statement = Statement::new("SELECT 1", Vec::new());
-        self.__fetch(statement).await.map(|_| ())
+        self.__fetch(plain("SELECT 1".to_owned())).await.map(|_| ())
     }
 
     /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance (D2312).
@@ -3313,8 +3304,7 @@ impl Connection {
             }
             *lock(&self.tx) = ConnTx {
                 open: true,
-                materialized: false,
-                dirty: false,
+                ..ConnTx::default()
             };
             if was.materialized {
                 self.materialize(conn).await?;
@@ -3438,8 +3428,7 @@ impl Connection {
     pub fn begin_transaction(&self) {
         *lock(&self.tx) = ConnTx {
             open: true,
-            materialized: false,
-            dirty: false,
+            ..ConnTx::default()
         };
         *lock(&self.events) = Some(Arc::new(TxEvents::new(self.hooks.clone())));
     }
@@ -3720,8 +3709,7 @@ impl Connection {
     async fn restore_transaction(&self, conn: &mut driver::Conn, was: ConnTx) -> Result<()> {
         *lock(&self.tx) = ConnTx {
             open: true,
-            materialized: false,
-            dirty: false,
+            ..ConnTx::default()
         };
         if was.materialized {
             self.materialize(conn).await?;
@@ -3802,7 +3790,7 @@ async fn send_queued(
     queued: Vec<String>,
 ) -> Result<()> {
     for sql in queued {
-        let statement = bare(sql);
+        let statement = plain(sql);
         let traced = open.hooks.start(&statement, dialect);
         instrument::executed(traced, tx.execute(statement).await)?;
     }
@@ -4122,7 +4110,7 @@ impl TxOpen {
     /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
     /// transaction.
     fn control_text(&self, sql: &str) -> String {
-        let mut statement = bare(sql.to_owned());
+        let mut statement = plain(sql.to_owned());
         self.hooks.tag(&mut statement, self.context.as_deref());
         statement.sql.as_str().to_owned()
     }
@@ -4143,10 +4131,6 @@ impl Drop for TxOpen {
             let _ = p.finished(&Ok(()));
         }
     }
-}
-
-fn bare(sql: String) -> Statement {
-    Statement::new(sql, Vec::new())
 }
 
 impl TxCore {
@@ -4217,7 +4201,7 @@ impl TxCore {
             let Some(sql) = next else {
                 return Ok(());
             };
-            self.traced_execute(tx, bare(sql)).await?;
+            self.traced_execute(tx, plain(sql)).await?;
             let mut pending = lock(&self.pending);
             if !pending.is_empty() {
                 pending.remove(0);
@@ -4228,7 +4212,7 @@ impl TxCore {
     /// A transaction-control statement of ours (`SAVEPOINT`, `ROLLBACK TO`, `BEGIN`), with the
     /// query-log comment when logs are on.
     fn control(&self, sql: String) -> Statement {
-        let mut statement = bare(sql);
+        let mut statement = plain(sql);
         self.open
             .hooks
             .tag(&mut statement, self.open.context.as_deref());
@@ -4322,7 +4306,7 @@ impl TxCore {
             }
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
-                self.traced_execute(tx, bare(sql.clone())).await?;
+                self.traced_execute(tx, plain(sql.clone())).await?;
             }
         }
         loop {
@@ -4443,12 +4427,12 @@ impl TxCore {
             Undo::Restart => {
                 // `ROLLBACK` and `BEGIN` again: the transaction had written nothing before
                 // the block, so this is the state it started the block in.
-                self.traced_execute(&mut tx, bare("ROLLBACK".to_owned()))
+                self.traced_execute(&mut tx, plain("ROLLBACK".to_owned()))
                     .await?;
-                self.traced_execute(&mut tx, bare(self.plan.sql.clone()))
+                self.traced_execute(&mut tx, plain(self.plan.sql.clone()))
                     .await?;
                 for sql in &self.plan.setup {
-                    self.traced_execute(&mut tx, bare(sql.clone())).await?;
+                    self.traced_execute(&mut tx, plain(sql.clone())).await?;
                 }
                 Ok(())
             }
@@ -4807,7 +4791,7 @@ impl Transaction<'_> {
         let begun = !tx.is_pending();
         if begun {
             for sql in &plan.teardown {
-                tx.execute(bare(sql.clone())).await.ok();
+                tx.execute(plain(sql.clone())).await.ok();
             }
         }
         let outcome = end_commit(tx, open, &pool, sent, begun).await;
@@ -4883,7 +4867,7 @@ impl Transaction<'_> {
         let mut tx = tx.into_inner();
         if !tx.is_pending() {
             for sql in &plan.teardown {
-                tx.execute(bare(sql.clone())).await.ok();
+                tx.execute(plain(sql.clone())).await.ok();
             }
         }
         let outcome = if tx.is_pending() {
@@ -5166,7 +5150,7 @@ impl Savepoint<'_> {
         if sent {
             let sql = format!("RELEASE SAVEPOINT {}", self.name);
             self.releasing = true;
-            self.core.execute(bare(sql)).await?;
+            self.core.execute(plain(sql)).await?;
         }
         self.core.close_block(&self.name, true);
         self.open = false;
