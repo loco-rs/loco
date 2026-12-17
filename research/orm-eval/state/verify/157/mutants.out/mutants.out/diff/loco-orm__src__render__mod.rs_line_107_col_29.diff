@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace != with == in drop_unused_left_joins
+@@ -99,17 +99,17 @@
+     for (at, join) in ast.joins.iter().enumerate() {
+         let name = join.alias.unwrap_or(join.table);
+         let plain = join.left && join.source.is_none() && !join.lateral;
+         let named = format!("{name:?}");
+         let by_join = ast
+             .joins
+             .iter()
+             .enumerate()
+-            .any(|(i, j)| i != at && format!("{:?}", j.on).contains(&named));
++            .any(|(i, j)| i == /* ~ changed by cargo-mutants ~ */ at && format!("{:?}", j.on).contains(&named));
+         if !plain || used.contains(&named) || by_join {
+             kept.push(join.clone());
+         }
+     }
+     ast.joins = kept;
+ }
+ 
+ /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
