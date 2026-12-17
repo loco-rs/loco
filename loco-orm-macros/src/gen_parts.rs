@@ -743,7 +743,7 @@ impl<'a> Generator<'a> {
             }
         };
         quote! {
-            impl<A: #p::CountName> __ser_head for #p::WithCount<#name, A> {
+            impl<A: #p::CountName> #p::SerHead<#model> for #p::WithCount<#name, A> {
                 #serialize
             }
 
@@ -835,7 +835,7 @@ impl<'a> Generator<'a> {
         // not written (its loader is not generic, so it has no bound to wait on).
         let ser_head = if is_include {
             quote! {
-                impl #loader_generics __ser_head for #head
+                impl #loader_generics #p::SerHead<#model> for #head
                 where
                     #loader_where
                     #head: #p::Load<#model>,
@@ -851,7 +851,7 @@ impl<'a> Generator<'a> {
             }
         } else {
             quote! {
-                impl __ser_head for #head {
+                impl #p::SerHead<#model> for #head {
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -864,7 +864,7 @@ impl<'a> Generator<'a> {
         // The same relation joined into a parent's `eager_load` (EP, D248) reads like an include.
         let nested_impls = if is_include {
             quote! {
-                impl #loader_generics __ser_head for #p::JoinedNested<#head>
+                impl #loader_generics #p::SerHead<#model> for #p::JoinedNested<#head>
                 where
                     #loader_where
                     #head: #p::Load<#model>,
