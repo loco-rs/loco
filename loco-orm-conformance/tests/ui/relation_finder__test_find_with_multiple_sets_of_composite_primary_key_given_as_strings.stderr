@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<(&str, &str)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: std::convert::From<(&str, &str)>` is not satisfied
   --> tests/ui/relation_finder__test_find_with_multiple_sets_of_composite_primary_key_given_as_strings.rs:28:5
    |
 28 |     Book::find_many([("1", "2")], db).await
-   |     ^^^^ the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |     ^^^^ the trait `std::convert::From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
    |
 help: the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
       but trait `From<(i64, i64)>` is implemented for it
@@ -18,11 +18,11 @@ note: required by a bound in `find_many`
    |     fn find_many<E: Executor, K: Into<Self::Key>>(
    |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
 
-error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<(&str, &str)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: std::convert::From<(&str, &str)>` is not satisfied
   --> tests/ui/relation_finder__test_find_with_multiple_sets_of_composite_primary_key_given_as_strings.rs:28:5
    |
 28 |     Book::find_many([("1", "2")], db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::convert::From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
    |
 help: the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
       but trait `From<(i64, i64)>` is implemented for it
@@ -38,11 +38,11 @@ note: required by a bound in `find_many`
    |     fn find_many<E: Executor, K: Into<Self::Key>>(
    |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
 
-error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<(&str, &str)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: std::convert::From<(&str, &str)>` is not satisfied
   --> tests/ui/relation_finder__test_find_with_multiple_sets_of_composite_primary_key_given_as_strings.rs:28:39
    |
 28 |     Book::find_many([("1", "2")], db).await
-   |                                       ^^^^^ the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |                                       ^^^^^ the trait `std::convert::From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
    |
 help: the trait `From<(&str, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
       but trait `From<(i64, i64)>` is implemented for it

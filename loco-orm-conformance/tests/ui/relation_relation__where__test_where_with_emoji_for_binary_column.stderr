@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Binary, binary::data, 0, 1>` is `Vec<u8>` and NOT NULL; it cannot take `&str`
+error[E0277]: column `loco_orm::col::Col<Binary, binary::__names::data, 0, 1>` is `Vec<u8>` and NOT NULL; it cannot take `&str`
   --> tests/ui/relation_relation__where__test_where_with_emoji_for_binary_column.rs:27:41
    |
 27 |     Binary::filter(Binary::data.in_list(["🥦", "🍦"]))
@@ -6,8 +6,8 @@ error[E0277]: column `loco_orm::col::Col<Binary, binary::data, 0, 1>` is `Vec<u8
    |                                 |
    |                                 required by a bound introduced by this call
    |
-help: the trait `Value<loco_orm::col::Col<Binary, binary::data, 0, 1>, Vec<u8>>` is not implemented for `&str`
-      but trait `Value<loco_orm::col::Col<Binary, binary::data, 0, 1>, std::string::String>` is implemented for it
+help: the trait `Value<loco_orm::col::Col<Binary, binary::__names::data, 0, 1>, Vec<u8>>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<Binary, binary::__names::data, 0, 1>, std::string::String>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {

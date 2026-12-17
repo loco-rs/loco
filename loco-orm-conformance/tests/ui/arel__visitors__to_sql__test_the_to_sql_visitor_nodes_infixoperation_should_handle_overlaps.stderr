@@ -1,4 +1,4 @@
-error[E0599]: the method `overlaps` exists for struct `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>`, but its trait bounds were not satisfied
+error[E0599]: the method `overlaps` exists for struct `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>`, but its trait bounds were not satisfied
  --> tests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_overlaps.rs:7:24
   |
 7 |     let _ = User::name.overlaps(User::name);
@@ -11,52 +11,52 @@ error[E0599]: the method `overlaps` exists for struct `loco_orm::col::Col<loco_o
   |
   = note: the following trait bounds were not satisfied:
           `std::string::String: loco_orm::expr::ArrayType`
-          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Array`
+          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Array`
           `std::string::String: loco_orm::pg::Geometric`
-          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: GeometricOps`
+          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: GeometricOps`
           `std::string::String: loco_orm::pg::MultirangeType`
-          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: MultirangeOps`
+          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: MultirangeOps`
           `std::string::String: loco_orm::pg::NetType`
-          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: NetOps`
+          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: NetOps`
           `std::string::String: loco_orm::pg::RangeType`
-          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: RangeOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Array`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Array`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: GeometricOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: GeometricOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: MultirangeOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: MultirangeOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: NetOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: NetOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: RangeOps`
-          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: RangeOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Array`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Array`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: GeometricOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: GeometricOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: MultirangeOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: MultirangeOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: NetOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: NetOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::expr::IntoExpr`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: RangeOps`
-          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: loco_orm::Column`
-          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::name, 0, 1>: RangeOps`
+          which is required by `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: RangeOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Array`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Array`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: GeometricOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: GeometricOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: MultirangeOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: MultirangeOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: NetOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: NetOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: RangeOps`
+          `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: RangeOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Array`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Array`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: GeometricOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: GeometricOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: MultirangeOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: MultirangeOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: NetOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: NetOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: RangeOps`
+          `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: loco_orm::Column`
+          which is required by `&mut loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::name, 0, 1>: RangeOps`

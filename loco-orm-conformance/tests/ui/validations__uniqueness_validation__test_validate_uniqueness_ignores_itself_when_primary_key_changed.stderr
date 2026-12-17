@@ -1,4 +1,4 @@
-error[E0277]: cannot write column `topic::id` of `Topic`: it has no setter
+error[E0277]: cannot write column `__names::id` of `Topic`: it has no setter
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:15:44
    |
 15 |     let _ = |t: Topic| t.change().set_some(Topic::id, Some(1));
@@ -6,7 +6,7 @@ error[E0277]: cannot write column `topic::id` of `Topic`: it has no setter
    |                                   |
    |                                   required by a bound introduced by this call
    |
-   = help: the trait `loco_orm::col::WriteOk<Topic, topic::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>`
+   = help: the trait `loco_orm::col::WriteOk<Topic, __names::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>`
 help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> $WORKSPACE/loco-orm/src/col.rs
    |
@@ -18,8 +18,8 @@ help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco
    | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
    | |__________________________________-------------^
    |                                    |
-   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Topic, topic::id>`
-   = note: required for `loco_orm::col::Col<Topic, topic::id, 0, 0>` to implement `loco_orm::col::Settable`
+   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Topic, __names::id>`
+   = note: required for `loco_orm::col::Col<Topic, __names::id, 0, 0>` to implement `loco_orm::col::Settable`
 note: required by a bound in `TopicChanges::<T>::set_some`
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:7:1
    |

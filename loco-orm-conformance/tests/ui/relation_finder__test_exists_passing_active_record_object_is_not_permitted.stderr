@@ -1,10 +1,10 @@
-error[E0277]: column `topic::id` is `loco_orm::Id<Topic>`; it cannot be compared with `Topic`
+error[E0277]: column `topic::__names::id` is `loco_orm::Id<Topic>`; it cannot be compared with `Topic`
   --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:21:29
    |
 21 |     Topic::filter(Topic::id.eq(topic)).exists(db).await
    |                             ^^ expected `loco_orm::Id<Topic>` or an expression of that type
    |
-help: the trait `loco_orm::col::ColOrdered<topic::id, loco_orm::Id<Topic>, loco_orm::col::Col<Topic, topic::id, 0, 0>, _, _>` is not implemented for `Topic`
+help: the trait `loco_orm::col::ColOrdered<topic::__names::id, loco_orm::Id<Topic>, loco_orm::col::Col<Topic, topic::__names::id, 0, 0>, _, _>` is not implemented for `Topic`
   --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:15:1
    |
 15 | pub struct Topic {

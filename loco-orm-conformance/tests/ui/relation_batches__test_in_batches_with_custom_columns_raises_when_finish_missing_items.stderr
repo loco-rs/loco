@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>: From<{integer}>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>: std::convert::From<{integer}>` is not satisfied
   --> tests/ui/relation_batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items.rs:13:17
    |
 13 |         .finish(10);
-   |          ------ ^^ the trait `From<{integer}>` is not implemented for `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>`
+   |          ------ ^^ the trait `std::convert::From<{integer}>` is not implemented for `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>`
    |          |
    |          required by a bound introduced by this call
    |

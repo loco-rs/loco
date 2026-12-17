@@ -1,4 +1,4 @@
-error[E0277]: column `person::lock_version` is `i32` and NOT NULL; it cannot take `Option<_>`
+error[E0277]: column `__names::lock_version` is `i32` and NOT NULL; it cannot take `Option<_>`
   --> tests/ui/persistence_locking__test_lock_new_when_explicitly_passing_nil.rs:15:52
    |
 15 |     Person::new().first_name("anika").lock_version(None).create(db).await
@@ -6,7 +6,7 @@ error[E0277]: column `person::lock_version` is `i32` and NOT NULL; it cannot tak
    |                                       |
    |                                       required by a bound introduced by this call
    |
-   = help: the trait `loco_orm::expr::Value<person::lock_version, i32>` is not implemented for `Option<_>`
+   = help: the trait `loco_orm::expr::Value<__names::lock_version, i32>` is not implemented for `Option<_>`
    = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
              `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
              `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`

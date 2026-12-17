@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `Unknown: loco_orm::expr::Assign<loco_orm::col::Col<Topic, topic::title, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `Unknown: loco_orm::expr::Assign<loco_orm::col::Col<Topic, __names::title, 0, 1>, loco_orm::expr::Plain>` is not satisfied
   --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:15:24
    |
 15 |     Topic::new().title(Unknown).create(db).await
@@ -6,7 +6,7 @@ error[E0277]: the trait bound `Unknown: loco_orm::expr::Assign<loco_orm::col::Co
    |                  |
    |                  required by a bound introduced by this call
    |
-help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Topic, topic::title, 0, 1>, std::string::String>` is not implemented for `Unknown`
+help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Topic, __names::title, 0, 1>, std::string::String>` is not implemented for `Unknown`
   --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:12:1
    |
 12 | struct Unknown;
@@ -21,7 +21,7 @@ help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Topic, topic::title, 0
              `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
              `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
            and $N others
-   = note: required for `Unknown` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Topic, topic::title, 0, 1>, loco_orm::expr::Plain>`
+   = note: required for `Unknown` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Topic, __names::title, 0, 1>, loco_orm::expr::Plain>`
 note: required by a bound in `NewTopic::<__State>::title`
   --> tests/ui/misc_quoting__test_type_cast_unknown_should_raise_error.rs:6:1
    |

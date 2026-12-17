@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `(loco_orm::col::Col<Post, post::title, 0, 1>, &str): loco_orm::query::Projection<Post, _>` is not satisfied
+error[E0277]: the trait bound `(loco_orm::col::Col<Post, post::__names::title, 0, 1>, &str): loco_orm::query::Projection<Post, _>` is not satisfied
   --> tests/ui/relation_unsafe_raw_sql__test_pluck_disallows_invalid_column_names_with_includes.rs:21:34
    |
 21 |     let _ = Post::query().select((Post::title, "REPLACE(title, 'misc', 'zzzz')"));
-   |                           ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::query::Projection<Post, _>` is not implemented for `(loco_orm::col::Col<Post, post::title, 0, 1>, &str)`
+   |                           ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::query::Projection<Post, _>` is not implemented for `(loco_orm::col::Col<Post, post::__names::title, 0, 1>, &str)`
    |                           |
    |                           required by a bound introduced by this call
    |

@@ -1,4 +1,4 @@
-error[E0277]: column `encrypted_book::name` is `Encrypted<Text>` and NOT NULL; it cannot take `EncryptedBinary<Binary>`
+error[E0277]: column `__names::name` is `Encrypted<Text>` and NOT NULL; it cannot take `EncryptedBinary<Binary>`
   --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:31:39
    |
 31 |     let _ = EncryptedBook::new().name(EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
@@ -6,8 +6,8 @@ error[E0277]: column `encrypted_book::name` is `Encrypted<Text>` and NOT NULL; i
    |                                  |
    |                                  required by a bound introduced by this call
    |
-help: the trait `Value<encrypted_book::name, Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
-      but trait `Value<encrypted_book::name, EncryptedBinary<Binary>>` is implemented for it
+help: the trait `Value<__names::name, Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
+      but trait `Value<__names::name, EncryptedBinary<Binary>>` is implemented for it
   --> $WORKSPACE/loco-orm/src/msgpack.rs
    |
    | impl<X, S: BinaryScheme> Value<X, Self> for EncryptedBinary<S> {

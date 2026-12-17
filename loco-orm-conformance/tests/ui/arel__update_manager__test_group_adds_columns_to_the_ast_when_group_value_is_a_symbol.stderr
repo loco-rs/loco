@@ -12,9 +12,9 @@ error[E0277]: the trait bound `&str: loco_orm::query::Projection<loco_orm_confor
             big_bank_balance
             cancel_save_from_callback
             current_user
+            decimal_number
             decimal_number_with_default
             loco_orm_conformance::ar::assoc::bm_d::user::auth_token
-            loco_orm_conformance::ar::assoc::bm_d::user::password_digest
           and $N others
   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
   = note: required for `&str` to implement `loco_orm::query::Projection<loco_orm_conformance::arel::User, loco_orm::expr::ByExpr<_>>`

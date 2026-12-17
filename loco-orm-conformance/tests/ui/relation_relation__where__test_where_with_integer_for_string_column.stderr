@@ -1,10 +1,10 @@
-error[E0277]: column `post::title` is `std::string::String`; it cannot be compared with `{integer}`
+error[E0277]: column `post::__names::title` is `std::string::String`; it cannot be compared with `{integer}`
   --> tests/ui/relation_relation__where__test_where_with_integer_for_string_column.rs:21:30
    |
 21 |     Post::filter(Post::title.eq(0))
    |                              ^^ expected `std::string::String` or an expression of that type
    |
-   = help: the trait `loco_orm::col::ColOrdered<post::title, std::string::String, loco_orm::col::Col<Post, post::title, 0, 1>, _, _>` is not implemented for `{integer}`
+   = help: the trait `loco_orm::col::ColOrdered<post::__names::title, std::string::String, loco_orm::col::Col<Post, post::__names::title, 0, 1>, _, _>` is not implemented for `{integer}`
 note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
   --> $WORKSPACE/loco-orm/src/col.rs
    |

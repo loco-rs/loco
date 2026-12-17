@@ -1,4 +1,4 @@
-error[E0277]: cannot write column `keyboard::key_number` of `Keyboard`: it has no setter
+error[E0277]: cannot write column `__names::key_number` of `Keyboard`: it has no setter
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:15:53
    |
 15 |     let _ = |key2: Keyboard| key2.change().set_some(Keyboard::key_number, Some(10));
@@ -6,7 +6,7 @@ error[E0277]: cannot write column `keyboard::key_number` of `Keyboard`: it has n
    |                                            |
    |                                            required by a bound introduced by this call
    |
-   = help: the trait `loco_orm::col::WriteOk<Keyboard, keyboard::key_number>` is not implemented for `loco_orm::col::Ro<i64, NotNull>`
+   = help: the trait `loco_orm::col::WriteOk<Keyboard, __names::key_number>` is not implemented for `loco_orm::col::Ro<i64, NotNull>`
 help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
   --> $WORKSPACE/loco-orm/src/col.rs
    |
@@ -18,8 +18,8 @@ help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco
    | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
    | |__________________________________-------------^
    |                                    |
-   |                                    unsatisfied requirement introduced here: `<<Keyboard as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Keyboard, keyboard::key_number>`
-   = note: required for `loco_orm::col::Col<Keyboard, keyboard::key_number, 0, 0>` to implement `loco_orm::col::Settable`
+   |                                    unsatisfied requirement introduced here: `<<Keyboard as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Keyboard, __names::key_number>`
+   = note: required for `loco_orm::col::Col<Keyboard, __names::key_number, 0, 0>` to implement `loco_orm::col::Settable`
 note: required by a bound in `KeyboardChanges::<T>::set_some`
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
    |

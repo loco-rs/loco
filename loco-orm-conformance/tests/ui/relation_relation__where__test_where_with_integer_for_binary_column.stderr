@@ -1,10 +1,10 @@
-error[E0277]: column `binary::data` is `Vec<u8>`; it cannot be compared with `{integer}`
+error[E0277]: column `binary::__names::data` is `Vec<u8>`; it cannot be compared with `{integer}`
   --> tests/ui/relation_relation__where__test_where_with_integer_for_binary_column.rs:27:33
    |
 27 |     Binary::filter(Binary::data.eq(0))
    |                                 ^^ expected `Vec<u8>` or an expression of that type
    |
-   = help: the trait `loco_orm::col::ColOrdered<binary::data, Vec<u8>, loco_orm::col::Col<Binary, binary::data, 0, 1>, _, _>` is not implemented for `{integer}`
+   = help: the trait `loco_orm::col::ColOrdered<binary::__names::data, Vec<u8>, loco_orm::col::Col<Binary, binary::__names::data, 0, 1>, _, _>` is not implemented for `{integer}`
 note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
   --> $WORKSPACE/loco-orm/src/col.rs
    |

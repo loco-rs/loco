@@ -20,9 +20,9 @@ error[E0277]: the trait bound `&str: loco_orm::Column` is not satisfied
             big_bank_balance
             cancel_save_from_callback
             current_user
+            decimal_number
             decimal_number_with_default
             loco_orm_conformance::ar::assoc::bm_d::user::auth_token
-            loco_orm_conformance::ar::assoc::bm_d::user::password_digest
           and $N others
 note: required by a bound in `loco_orm::Alias::as_`
  --> $WORKSPACE/loco-orm/src/expr.rs
