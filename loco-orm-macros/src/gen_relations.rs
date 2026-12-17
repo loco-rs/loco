@@ -842,6 +842,54 @@ impl<'a> Generator<'a> {
                 ),
                 None => (size_bound(&None), size_bound(&None)),
             };
+            // The trait's defaults are `false` / `None`: only what differs is written out.
+            let flag = |on: bool, name: &str| {
+                on.then(|| {
+                    let name = ::quote::format_ident!("{}", name);
+                    quote!(const #name: bool = true;)
+                })
+            };
+            let option = |on: bool, name: &str, value: &Tokens, ty: Tokens| {
+                on.then(|| {
+                    let name = ::quote::format_ident!("{}", name);
+                    quote!(const #name: ::core::option::Option<#ty> = #value;)
+                })
+            };
+            let relation_consts: Vec<Tokens> = [
+                flag(deprecated, "DEPRECATED"),
+                flag(strict_lazy, "STRICT_LAZY"),
+                flag(strict_lazy_off, "STRICT_LAZY_OFF"),
+                flag(through_flag, "THROUGH"),
+                flag(disable_joins, "DISABLE_JOINS"),
+                option(
+                    relation.autosave.is_some(),
+                    "AUTOSAVE",
+                    &autosave_opt,
+                    quote!(bool),
+                ),
+                option(
+                    relation.validate.is_some(),
+                    "VALIDATE",
+                    &validate_opt,
+                    quote!(bool),
+                ),
+                option(
+                    relation.size.is_some() || presence_flag,
+                    "SIZE_MIN",
+                    &size_min,
+                    quote!(usize),
+                ),
+                option(
+                    relation.size.is_some() || presence_flag,
+                    "SIZE_MAX",
+                    &size_max,
+                    quote!(usize),
+                ),
+                flag(presence_flag, "PRESENCE"),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
             let active_flag = !relation.counter_inactive;
@@ -928,11 +976,7 @@ impl<'a> Generator<'a> {
                     type Inv = #inv;
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
-                    const DEPRECATED: bool = #deprecated;
-                    const STRICT_LAZY: bool = #strict_lazy;
-                    const STRICT_LAZY_OFF: bool = #strict_lazy_off;
-                    const THROUGH: bool = #through_flag;
-                    const DISABLE_JOINS: bool = #disable_joins;
+                    #(#relation_consts)*
                     #counter_fn
                     fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #assoc_pk
@@ -943,11 +987,6 @@ impl<'a> Generator<'a> {
                         (&KeyProbe::<#model>::new()).key_column()
                     }
                     #chain_fn
-                    const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
-                    const VALIDATE: ::core::option::Option<bool> = #validate_opt;
-                    const SIZE_MIN: ::core::option::Option<usize> = #size_min;
-                    const SIZE_MAX: ::core::option::Option<usize> = #size_max;
-                    const PRESENCE: bool = #presence_flag;
                     #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };

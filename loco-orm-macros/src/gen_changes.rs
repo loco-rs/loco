@@ -370,7 +370,6 @@ impl<'a> Generator<'a> {
     pub(crate) fn loaded(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
-        let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -537,44 +536,16 @@ impl<'a> Generator<'a> {
             }
 
             const _: () = {
-                use #p::serde::ser::SerializeMap as _;
-
-                struct __Relations<'a, L: #module::__ser_set>(&'a <L as #p::LoadSet<#model>>::Values);
-
-                impl<L: #module::__ser_set> #p::serde::Serialize for __Relations<'_, L> {
-                    fn serialize<S: #p::serde::Serializer>(
-                        &self,
-                        serializer: S,
-                    ) -> ::core::result::Result<S::Ok, S::Error> {
-                        let mut map = serializer.serialize_map(::core::option::Option::None)?;
-                        <L as #module::__ser_set>::__ser(self.0, &mut map)?;
-                        map.end()
-                    }
-                }
-
-                #[derive(#p::serde::Serialize)]
-                #[serde(crate = #serde_crate)]
-                struct __Flat<'a, M, R> {
-                    #[serde(flatten)]
-                    model: &'a M,
-                    #[serde(flatten)]
-                    relations: R,
-                }
-
                 /// The record's fields, then one field per loaded relation by its name.
                 impl<L> #p::serde::Serialize for #loaded<L>
                 where
-                    L: #p::LoadSet<#model> + #module::__ser_set,
-                    for<'__a> __Flat<'__a, #model, __Relations<'__a, L>>: #p::serde::Serialize,
+                    L: #p::SerLoaded<#model>,
                 {
                     fn serialize<S: #p::serde::Serializer>(
                         &self,
                         serializer: S,
                     ) -> ::core::result::Result<S::Ok, S::Error> {
-                        #p::serde::Serialize::serialize(
-                            &__Flat { model: &self.model, relations: __Relations::<L>(&self.values) },
-                            serializer,
-                        )
+                        <L as #p::SerLoaded<#model>>::__serialize(&self.model, &self.values, serializer)
                     }
                 }
             };

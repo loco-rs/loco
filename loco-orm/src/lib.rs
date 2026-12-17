@@ -119,6 +119,7 @@ pub mod guide {
 pub mod scope;
 pub mod serializable;
 pub mod serialized;
+mod ser;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
@@ -349,6 +350,7 @@ pub mod __private {
         Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
+    pub use crate::ser::{SerHead, SerLoaded, SerSet};
     pub use crate::model::StiWithin;
     pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
     pub use crate::model::{
