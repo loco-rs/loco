@@ -132,7 +132,7 @@ fn snap(log: &Log, db: &Db, verb: &str, sqlite: &str, postgres: &str) {
     assert_eq!(got, [want], "{:?}", db.dialect());
 }
 
-fn book(isbn: &str, title: &str, pages: i32) -> NewBook<(Set, Set, Set)> {
+fn book(isbn: &str, title: &str, pages: i32) -> BookDraft<(Set, Set, Set)> {
     Book::new().isbn(isbn).title(title).pages(pages)
 }
 
@@ -269,7 +269,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let _ = seen(&log, "INSERT");
     let none = db
         .transaction(async |tx| {
-            Book::upsert_all(Vec::<NewBook<(Set, Set, Set)>>::new())
+            Book::upsert_all(Vec::<BookDraft<(Set, Set, Set)>>::new())
                 .on_conflict(Book::isbn)
                 .update_all_columns()
                 .run(tx)

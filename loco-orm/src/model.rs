@@ -971,6 +971,34 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Query::raw()
     }
 
+    /// Insert a row from a `NewPost` (or a `Post::new()` draft) and return it as the database
+    /// stored it (Rails `Post.create(..)`).
+    fn create<E, N>(db: &E, new: N) -> impl Future<Output = Result<Self>> + Send
+    where
+        E: Executor + Suits<Self::Write>,
+        N: crate::write::NewRow<Self>,
+    {
+        crate::write::insert::<Self, E>(new.__values(), db)
+    }
+
+    /// The first row whose columns equal the ones `new` was given, else the row `new` creates
+    /// (Rails `Tag.find_or_create_by(name: "rust")`).
+    fn find_or_create_by<E, N>(db: &E, new: N) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable + Keyed,
+        E: crate::query::Writes<Self>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<Self::Write>,
+        N: crate::write::NewRecord<Self> + Send,
+    {
+        let node = crate::write::pinned::<Self>(&new.__given()).unwrap_or(Node::Const(true));
+        async move {
+            let (row, _) = Query::<Self>::new()
+                .find_or_create_node(node, new, db)
+                .await?;
+            Ok(row)
+        }
+    }
+
     /// A query over the rows matching a condition.
     fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
     where

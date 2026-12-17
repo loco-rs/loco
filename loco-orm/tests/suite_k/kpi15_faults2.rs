@@ -326,7 +326,7 @@ pub struct Bulk {
 
 const ROWS: i32 = 25_000;
 
-fn bulk_rows() -> impl Iterator<Item = NewBulk<(loco_orm::write::Set, loco_orm::write::Set)>> {
+fn bulk_rows() -> impl Iterator<Item = BulkDraft<(loco_orm::write::Set, loco_orm::write::Set)>> {
     (0..ROWS).map(|i| Bulk::new().code(format!("bulk-{i}")).hits(i))
 }
 

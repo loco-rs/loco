@@ -78,7 +78,7 @@ fn writes(seen: &[(String, bool)]) -> usize {
 }
 
 /// Three rows set different columns, so they go out as three statements.
-type Row = NewPart<(Set, Set)>;
+type Row = PartDraft<(Set, Set)>;
 
 /// A row with its two required columns.
 fn row(code: &str) -> Row {

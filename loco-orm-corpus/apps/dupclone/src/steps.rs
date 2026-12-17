@@ -138,7 +138,7 @@ async fn d04(db: &Db) -> Value {
 }
 
 /// `initialize_dup(other)`: a hook the model writes once.
-fn dup(other: &Article) -> crate::schema::NewArticle<(Set, Set, Set)> {
+fn dup(other: &Article) -> crate::schema::ArticleDraft<(Set, Set, Set)> {
     let d = Article::new_from(other);
     if HOOK.load(Ordering::Relaxed) {
         d.slug(format!("{}-copy", other.slug))

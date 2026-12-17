@@ -2393,8 +2393,34 @@ fn column_slots<M: Model>(
 }
 
 /// A finished create shape — every required column set — as one row of
-/// [`InsertMany`]. `#[model]` implements it for `NewPost<..>`; it is what
-/// `Post::insert_all` takes.
+/// [`InsertMany`]. `#[model]` implements it for `NewPost` and `PostDraft<..>`; it is what
+/// `Post::create` and `Post::insert_all` take.
+/// The `NewPost` struct `#[model]` generates: the columns it was given are what
+/// [`Model::find_or_create_by`](crate::Model::find_or_create_by) matches on.
+pub trait NewRecord<M: Model>: NewRow<M> + crate::write::assoc::PartialRow<M> {
+    #[doc(hidden)]
+    fn __given(&self) -> Vec<(&'static str, Bind)>;
+}
+
+/// `column = value AND ..` (`IS NULL` for a NULL) over the given columns of `M`'s table, the
+/// values as the write normalizes them.
+pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
+    given
+        .iter()
+        .filter(|(name, _)| M::COLUMNS.iter().any(|c| c.name == *name))
+        .map(|(column, bind)| {
+            let col = Node::Column {
+                table: M::TABLE,
+                column,
+            };
+            match M::__normalize(column, bind.clone()) {
+                Bind::Null(_) => Node::IsNull(Box::new(col)),
+                bind => Node::Binary(Box::new(col), BinOp::Eq, Box::new(Node::Bind(bind))),
+            }
+        })
+        .reduce(|a, b| Node::Binary(Box::new(a), BinOp::And, Box::new(b)))
+}
+
 pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]

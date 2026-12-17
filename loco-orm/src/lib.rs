@@ -222,8 +222,8 @@ pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Entry, Graph, InnerError,
-    InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRow, NewValues, OneRow,
-    Owner, Shared, Sibling,
+    InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord, NewRow, NewValues,
+    OneRow, Owner, Shared, Sibling,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -397,8 +397,8 @@ pub mod __private {
         unique_taken, unique_value, valid_record_in, validate_new, validate_new_with, Assoc,
         Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, ChangeSet, Changes,
         Collection, Dependent, Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
-        InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRow,
-        NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
+        InsertMany, IntoChild, JoinHooks, Joined, Kid, Kids, ManyRows, Member, MorphVia, NewRecord,
+        NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
         ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{

@@ -308,6 +308,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
     let mut lock_version = false;
     let mut soft_delete = false;
     let mut readonly = false;
+    let mut param_skip = false;
     let mut gen_col = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
@@ -621,6 +622,12 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
             )?);
         } else if attr.path().is_ident("soft_delete") {
             soft_delete = true;
+        } else if attr.path().is_ident("param") {
+            let which: Ident = attr.parse_args()?;
+            if which != "skip" {
+                return Err(Error::new(which.span(), "expected `#[param(skip)]`"));
+            }
+            param_skip = true;
         } else {
             kept.push(attr);
         }
@@ -807,6 +814,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
         lock_version,
         soft_delete,
         readonly: readonly || gen_col,
+        param_skip,
         generated: gen_col,
         kind,
         rules,

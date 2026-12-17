@@ -90,12 +90,12 @@ fn code(rng: &mut Rng) -> String {
     format!("c{}{}", rng.below(10), rng.below(6))
 }
 
-fn fresh(rng: &mut Rng) -> NewItem<(Set, Set, Set)> {
+fn fresh(rng: &mut Rng) -> ItemDraft<(Set, Set, Set)> {
     let c = code(rng);
     fresh_coded(rng, c)
 }
 
-fn fresh_coded(rng: &mut Rng, c: String) -> NewItem<(Set, Set, Set)> {
+fn fresh_coded(rng: &mut Rng, c: String) -> ItemDraft<(Set, Set, Set)> {
     let v = (rng.below(3) != 0).then(|| rng.below(9) as i64);
     Item::new()
         .owner_id(Id::<Owner>::new(1 + rng.below(6) as i64))

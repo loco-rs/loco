@@ -673,6 +673,108 @@ impl<'a> Generator<'a> {
         }
     }
 
+    /// `NewPost`: one public field per insertable column, the plain-struct form of the create
+    /// shape (`Post::create(db, NewPost { title, ..Default::default() })`). A column the insert
+    /// needs is `T`; a nullable, defaulted, generated or `#[param(skip)]` one is `Option<T>`.
+    pub(crate) fn new_struct(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let root_text = krate.to_string().replace(' ', "");
+        let serde_crate = format!("{root_text}::__private::serde");
+        let vis = self.vis;
+        let model = self.model;
+        let draft = &self.new_shape;
+        let name = format_ident!("New{}", self.model_name);
+        let (mut fields, mut binds, mut defaults, mut bounds) = (vec![], vec![], vec![], vec![]);
+        // Each bound under `for<'__d>` is checked where it is used, so a model with a field type
+        // that has no `Default` (or cannot be deserialized) still compiles.
+        let mut de_bounds = String::new();
+        let columns = self.fields.iter().filter(|f| {
+            !f.key
+                && !f.managed
+                && !f.generated
+                && !f.lock_version
+                && matches!(f.kind, FieldKind::Plain)
+        });
+        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
+        for (field, column) in columns
+            .map(|f| (f, f.column.clone()))
+            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
+        {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let skip = field.param_skip.then(|| quote!(#[serde(skip)]));
+            if !field.param_skip {
+                de_bounds += &format!(
+                    "for<'__d> {}: {serde_crate}::Deserialize<'de>,",
+                    quote!(#ty)
+                );
+            }
+            let bind = quote!(#p::SqlType::to_bind(v));
+            if field.required() && !field.param_skip && !field.transient {
+                fields.push(quote!(pub #ident: #ty,));
+                binds.push(quote! { { let v = &self.#ident; __v.push((#column, #bind)); } });
+                bounds.push(quote!(#ty: ::core::default::Default));
+            } else {
+                fields
+                    .push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<#ty>,));
+                binds.push(quote! {
+                    if let ::core::option::Option::Some(v) = &self.#ident { __v.push((#column, #bind)); }
+                });
+            }
+            defaults.push(quote!(#ident: ::core::default::Default::default(),));
+        }
+        quote! {
+            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(db, NewPost { .. })`,
+            /// or deserialized from request params. `validate` checks the model's rules without the database.
+            #[allow(dead_code)]
+            #[derive(#p::serde::Deserialize)]
+            #[serde(crate = #serde_crate, bound(deserialize = #de_bounds))]
+            #vis struct #name {
+                #(#fields)*
+            }
+
+            impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
+                fn default() -> Self {
+                    Self { #(#defaults)* }
+                }
+            }
+
+            impl #name {
+                #[allow(clippy::redundant_clone)]
+                fn __binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    let mut __v = ::std::vec::Vec::new();
+                    #(#binds)*
+                    __v
+                }
+
+                /// Whether the row passes the model's `#[validate]` rules, without writing
+                /// (Rails `valid?` on a new record). Uniqueness is checked by `create`.
+                pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&#draft::<()>::__generated(self.__binds()))
+                }
+            }
+
+            impl #p::NewRow<#model> for #name {
+                fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    #draft::<()>::__generated(self.__binds())
+                }
+            }
+
+            impl #p::PartialRow<#model> for #name {
+                fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    #draft::<()>::__generated(self.__binds())
+                }
+            }
+
+            impl #p::NewRecord<#model> for #name {
+                fn __given(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    self.__binds()
+                }
+            }
+        }
+    }
+
     // -- PostParams ------------------------------------------------------------
 
     /// `<Model>Params`: the serde shape one nested record arrives in (D124).

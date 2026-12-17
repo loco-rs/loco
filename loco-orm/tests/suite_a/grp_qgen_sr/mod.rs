@@ -4,6 +4,7 @@ use crate::scratch;
 
 use crate::common;
 
+mod new_struct;
 mod qgen_kpi14;
 mod qgen_kpi14b;
 mod qgen_kpi14c;

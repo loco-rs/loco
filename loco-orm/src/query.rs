@@ -4564,9 +4564,23 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
+        self.find_or_create_node(condition.into_cond_node(), new, db)
+            .await
+    }
+
+    pub(crate) async fn find_or_create_node<E, N>(
+        self,
+        node: Node,
+        new: N,
+        db: &E,
+    ) -> Result<(M, bool)>
+    where
+        E: Writes<M>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<M::Write>,
+        N: PartialRow<M>,
+    {
         // Rails: `find_by(attributes) || create_or_find_by(attributes, &block)`: a row another
         // transaction commits between the read and the insert is read back, not an error (D199).
-        let node = condition.into_cond_node();
         let mut found = self.clone();
         found.ast.and_filter(node.clone());
         if let Some(row) = found.take(db).await? {

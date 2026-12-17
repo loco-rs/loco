@@ -115,7 +115,7 @@ async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
     // `assert_not pirate.save`: the draft is cloned into `create`, which consumes it.
     let saved = builder.clone().create(&tx).await.is_ok();
     check("L400", &saved);
-    let names = |b: &NewDirtyPirate<_>| -> Vec<&'static str> {
+    let names = |b: &DirtyPirateDraft<_>| -> Vec<&'static str> {
         b.changes().iter().map(|c| c.column().name()).collect()
     };
     check("L1007#0", &!builder.changes().is_empty());
