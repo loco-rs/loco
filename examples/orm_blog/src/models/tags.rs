@@ -37,7 +37,13 @@ impl Tag {
         let mut tags: Vec<Tag> = Self::filter(Self::slug.in_list(slugs)).all(tx).await?;
         for (name, slug) in wanted {
             if !tags.iter().any(|t| t.slug == slug) {
-                tags.push(Tag::new().name(name).slug(slug).create(tx).await?);
+                tags.push(
+                    Tag::new()
+                        .set(Tag::name, name)
+                        .set(Tag::slug, slug)
+                        .create(tx)
+                        .await?,
+                );
             }
         }
         Ok(tags)
