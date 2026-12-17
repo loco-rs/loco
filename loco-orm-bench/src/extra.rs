@@ -114,8 +114,8 @@ fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
                 }
                 2 => {
                     let post = Post::new()
-                        .user_id(Id::<User>::new(sink))
-                        .title(format!("c{task}-{i}"))
+                        .set(Post::user_id, Id::<User>::new(sink))
+                        .set(Post::title, format!("c{task}-{i}"))
                         .create(&db)
                         .await
                         .map_err(e)?;
@@ -128,7 +128,7 @@ fn loco_work(db: &loco_orm::Db, op: usize) -> Work {
                         .map_err(e)?;
                     let post = post
                         .change()
-                        .title(format!("u{task}-{i}"))
+                        .set(Post::title, format!("u{task}-{i}"))
                         .update(&db)
                         .await
                         .map_err(e)?;
@@ -287,8 +287,8 @@ async fn loco_bulk(db: &loco_orm::Db, batch: usize) -> Result<(), String> {
     let sink = USERS as i64 + 1;
     let rows = (0..BULK_ROWS).map(|row| {
         Post::new()
-            .user_id(Id::<User>::new(sink))
-            .title(format!("bulk {batch}-{row}"))
+            .set(Post::user_id, Id::<User>::new(sink))
+            .set(Post::title, format!("bulk {batch}-{row}"))
     });
     let inserted = Post::insert_all(rows)
         .run(db)
