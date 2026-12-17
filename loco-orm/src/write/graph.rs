@@ -318,6 +318,24 @@ fn fire<R: Relation>(
     Ok(())
 }
 
+/// Run the `before_add` and `after_add` callbacks on a record that is still a shape of `values`.
+pub(super) fn added_new<R: Relation>(
+    owner: &R::Source,
+    values: &[(&'static str, Bind)],
+) -> Result<()> {
+    before_add::<R>(owner, Member::New(NewValues::of(values)))?;
+    after_add::<R>(owner, Member::New(NewValues::of(values)))
+}
+
+/// Run the `before_remove` and `after_remove` callbacks on a record that is still a shape of `values`.
+pub(super) fn removed_new<R: Relation>(
+    owner: &R::Source,
+    values: &[(&'static str, Bind)],
+) -> Result<()> {
+    before_remove::<R>(owner, Member::New(NewValues::of(values)))?;
+    after_remove::<R>(owner, Member::New(NewValues::of(values)))
+}
+
 /// The four association callbacks of a collection (D209).
 pub(super) fn before_add<R: Relation>(
     owner: &R::Source,
