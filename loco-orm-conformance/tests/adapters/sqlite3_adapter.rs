@@ -173,8 +173,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it
         .await
         .unwrap();
     let row = DualEncoding::new()
-        .name("いただきます！")
-        .data(vec![0x80_u8])
+        .set(DualEncoding::name, "いただきます！")
+        .set(DualEncoding::data, vec![0x80_u8])
         .create(m.db())
         .await
         .unwrap();

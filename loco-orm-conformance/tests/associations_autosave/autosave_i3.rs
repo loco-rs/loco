@@ -167,12 +167,12 @@ async fn autosave_association__test_autosave_does_not_pass_through_non_custom_va
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let person = CoolPerson::new()
-        .first_name("cool")
+        .set(CoolPerson::first_name, "cool")
         .create(&tx)
         .await
         .unwrap();
     // `u.first_name = "nah"`: the person is stored, so `on: :create` does not apply to it.
-    let renamed = || Graph::update(person.clone().change().first_name("nah"));
+    let renamed = || Graph::update(person.clone().change().set(CoolPerson::first_name, "nah"));
     // Rails' `assert_predicate u, :valid?` records the boolean itself, so the port checks `is_ok()` of the validation.
     check("L94", &renamed().validate().is_ok());
     // `reference.new(person: u)` is validated in the reference's `:create` context, which

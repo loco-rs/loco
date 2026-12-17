@@ -66,7 +66,10 @@ async fn yaml_serialization__test_roundtrip_serialized_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = RoundTripContentTopic::new()
-        .content(Coded(serde_json::json!({"omg": "lol"})))
+        .set(
+            RoundTripContentTopic::content,
+            Coded(serde_json::json!({"omg": "lol"})),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -92,8 +95,8 @@ async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
     let tx = cx.tx().await;
     // `Topic.new(parent_id: "123")`: the column is an integer, the value is cast.
     let topic = RoundTripTopic::new()
-        .content(Coded(String::new()))
-        .parent_id(123)
+        .set(RoundTripTopic::content, Coded(String::new()))
+        .set(RoundTripTopic::parent_id, 123)
         .create(&tx)
         .await
         .unwrap();

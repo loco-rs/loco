@@ -94,8 +94,8 @@ async fn backdate(tx: &Transaction<'_>) -> (NaiveDateTime, NaiveDateTime) {
     Topic::query()
         .filter(Topic::id.eq(topic_id(1)))
         .change()
-        .updated_at(then)
-        .written_on(then)
+        .set(Topic::updated_at, then)
+        .set(Topic::written_on, then)
         .update_all(tx)
         .await
         .unwrap();
@@ -389,7 +389,7 @@ async fn counter_cache__test_reset_counters_with_modularized_and_camelized_class
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let special = SpecialTopic::new()
-        .title("Special")
+        .set(SpecialTopic::title, "Special")
         .create(&tx)
         .await
         .unwrap();
@@ -672,13 +672,13 @@ async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_data
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = CdCar::new()
-        .engines_count(Some(0))
+        .set(CdCar::engines_count, Some(0))
         .create(&tx)
         .await
         .unwrap();
     for _ in 0..2 {
         CdEngine::new()
-            .car_id(Some(car.id))
+            .set(CdEngine::car_id, Some(car.id))
             .create(&tx)
             .await
             .unwrap();
@@ -695,10 +695,14 @@ async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_data
 async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new().engines_count(None).create(&tx).await.unwrap();
+    let car = CdCar::new()
+        .set(CdCar::engines_count, None)
+        .create(&tx)
+        .await
+        .unwrap();
     for _ in 0..2 {
         CdEngine::new()
-            .car_id(Some(car.id))
+            .set(CdEngine::car_id, Some(car.id))
             .create(&tx)
             .await
             .unwrap();
@@ -727,7 +731,7 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     };
     let before = wheels(&tx).await;
     CdWheel::new()
-        .wheelable(CdWheelWheelable::from(aircraft.id))
+        .set_morph(CdWheel::wheelable, CdWheelWheelable::from(aircraft.id))
         .create(&tx)
         .await
         .unwrap();
@@ -1135,8 +1139,8 @@ async fn counter_cache__test_inactive_counter_cache() {
     let car = CdCar::new().create(&tx).await.unwrap();
     for _ in 0..2 {
         CdBulb::new()
-            .car_id(Some(car.id))
-            .name("defaulty")
+            .set(CdBulb::car_id, Some(car.id))
+            .set(CdBulb::name, "defaulty")
             .create(&tx)
             .await
             .unwrap();

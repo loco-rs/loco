@@ -281,7 +281,11 @@ async fn sanitize__test_sanitize_sql_array_handles_relations() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let d = cx.db().dialect();
-    let david = Author::new().name("David").create(&tx).await.unwrap();
+    let david = Author::new()
+        .set(Author::name, "David")
+        .create(&tx)
+        .await
+        .unwrap();
     // `david.posts.select(:id)`, a relation given as a value: its SQL goes in as written.
     let david_posts = david
         .related(Author::posts)

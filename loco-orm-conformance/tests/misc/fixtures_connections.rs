@@ -100,7 +100,7 @@ async fn fixtures__test_uses_writing_connection_for_fixtures() {
     // `connected_to(role: :writing) { Dog.create! alias: "Doggo" }` inside the reading block.
     let writing = reg.route(BASE, &Scope::new().role(Role::Writing)).unwrap();
     let dog = Dog::new()
-        .alias(Some("Doggo".to_owned()))
+        .set(Dog::alias, Some("Doggo".to_owned()))
         .create(&writing)
         .await
         .unwrap();

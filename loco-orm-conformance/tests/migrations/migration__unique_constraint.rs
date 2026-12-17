@@ -352,7 +352,7 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
     .await
     .unwrap_or_else(|e| panic!("add_unique_constraint: {e}"));
     let section = Section::new()
-        .position(1)
+        .set(Section::position, 1)
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("Section.create!: {e}"));
@@ -360,11 +360,11 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
     let r: Result<(), loco_orm::Error> = m
         .db()
         .transaction(async |tx| {
-            Section::new().position(1).create(tx).await?;
+            Section::new().set(Section::position, 1).create(tx).await?;
             section
                 .clone()
                 .change()
-                .position(2)
+                .set(Section::position, 2)
                 .update(tx)
                 .await
                 .map(|_| ())
@@ -379,8 +379,13 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
             loco_orm::raw::execute("SET CONSTRAINTS unique_section_position DEFERRED")
                 .run(tx)
                 .await?;
-            Section::new().position(1).create(tx).await?;
-            section.clone().change().position(2).update(tx).await?;
+            Section::new().set(Section::position, 1).create(tx).await?;
+            section
+                .clone()
+                .change()
+                .set(Section::position, 2)
+                .update(tx)
+                .await?;
             Err(loco_orm::Error::Configuration("Rollback".to_owned()))
         })
         .await;

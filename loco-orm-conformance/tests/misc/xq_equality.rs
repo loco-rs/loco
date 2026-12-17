@@ -34,21 +34,32 @@ async fn book(
     let made = match (author_id, id) {
         (Some(a), Some(i)) => {
             CpkBook::new()
-                .author_id(a)
-                .id(i)
-                .title(title)
+                .set(CpkBook::author_id, a)
+                .set(CpkBook::id, i)
+                .set(CpkBook::title, title)
                 .new_record(db)
                 .await
         }
         (Some(a), None) => {
             CpkBook::new()
-                .author_id(a)
-                .title(title)
+                .set(CpkBook::author_id, a)
+                .set(CpkBook::title, title)
                 .new_record(db)
                 .await
         }
-        (None, Some(i)) => CpkBook::new().id(i).title(title).new_record(db).await,
-        (None, None) => CpkBook::new().title(title).new_record(db).await,
+        (None, Some(i)) => {
+            CpkBook::new()
+                .set(CpkBook::id, i)
+                .set(CpkBook::title, title)
+                .new_record(db)
+                .await
+        }
+        (None, None) => {
+            CpkBook::new()
+                .set(CpkBook::title, title)
+                .new_record(db)
+                .await
+        }
     };
     made.unwrap()
 }
@@ -144,9 +155,13 @@ async fn base__test_records_of_different_classes_have_different_hashes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let h = Hashes::new();
-    let post = Post::new().id(Id::new(1)).new_record(&tx).await.unwrap();
+    let post = Post::new()
+        .set(Post::id, Id::new(1))
+        .new_record(&tx)
+        .await
+        .unwrap();
     let developer = Developer::new()
-        .id(Id::new(1))
+        .set(Developer::id, Id::new(1))
         .new_record(&tx)
         .await
         .unwrap();

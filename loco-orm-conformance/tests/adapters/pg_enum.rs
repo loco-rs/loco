@@ -102,7 +102,7 @@ async fn adapters__postgresql__enum__test_enum_mapping() {
     check("L62", &key(&first.current_mood));
     first
         .change()
-        .current_mood(Some(Mood::Happy))
+        .set(PostgresqlEnum::current_mood, Some(Mood::Happy))
         .update(cx.db())
         .await
         .unwrap();
@@ -139,7 +139,7 @@ async fn adapters__postgresql__enum__test_enum_type_cast() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     // Assigning `:happy` reads back the label the type stores.
-    let _draft = PostgresqlEnum::new().current_mood(Some(Mood::Happy));
+    let _draft = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, Some(Mood::Happy));
     check("L90", &Mood::Happy.as_db().to_owned());
 }
 
@@ -150,7 +150,7 @@ async fn adapters__postgresql__enum__test_assigning_enum_to_nil() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let model = PostgresqlEnum::new().current_mood(None::<Mood>);
+    let model = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, None::<Mood>);
     let saved = model.create(cx.db()).await;
     check("L96", &key(&None));
     check_passes("L97", saved.is_ok());
@@ -169,7 +169,7 @@ async fn adapters__postgresql__enum__test_works_with_activerecord_enum() {
     let model = PostgresqlEnum::new().create(cx.db()).await.unwrap();
     model
         .change()
-        .current_mood(Some(Mood::Okay))
+        .set(PostgresqlEnum::current_mood, Some(Mood::Okay))
         .update(cx.db())
         .await
         .unwrap();
@@ -177,7 +177,7 @@ async fn adapters__postgresql__enum__test_works_with_activerecord_enum() {
     check("L198", &key(&model.current_mood));
     model
         .change()
-        .current_mood(Some(Mood::Happy))
+        .set(PostgresqlEnum::current_mood, Some(Mood::Happy))
         .update(cx.db())
         .await
         .unwrap();

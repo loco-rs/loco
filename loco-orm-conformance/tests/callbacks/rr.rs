@@ -23,7 +23,7 @@ async fn suppressor__test_suppresses_create() {
         .await
         .expect_err("suppressed");
     RrNotification::new()
-        .message("x")
+        .set(RrNotification::message, "x")
         .create(&quiet)
         .await
         .expect_err("suppressed");
@@ -32,7 +32,7 @@ async fn suppressor__test_suppresses_create() {
         .await
         .expect_err("suppressed");
     RrNotification::new()
-        .message("y")
+        .set(RrNotification::message, "y")
         .create(&quiet)
         .await
         .expect_err("suppressed");
@@ -43,33 +43,37 @@ async fn suppressor__test_suppresses_create() {
 async fn suppressor__test_suppresses_update() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    let user = RrUser::new().token("asdf").create(&tx).await.unwrap();
+    let user = RrUser::new()
+        .set(RrUser::token, "asdf")
+        .create(&tx)
+        .await
+        .unwrap();
     let quiet = tx.suppress::<RrUser>();
     // `user.update token: ..; update!; token = ..; save; save!`
     user.clone()
         .change()
-        .token("ghjkl")
+        .set(RrUser::token, "ghjkl")
         .update(&quiet)
         .await
         .expect_err("suppressed");
     check("L24", &user.reload(&tx).await.unwrap().token);
     user.clone()
         .change()
-        .token("zxcvbnm")
+        .set(RrUser::token, "zxcvbnm")
         .update(&quiet)
         .await
         .expect_err("suppressed");
     check("L27", &user.reload(&tx).await.unwrap().token);
     user.clone()
         .change()
-        .token("qwerty")
+        .set(RrUser::token, "qwerty")
         .update(&quiet)
         .await
         .expect_err("suppressed");
     check("L31", &user.reload(&tx).await.unwrap().token);
     user.clone()
         .change()
-        .token("uiop")
+        .set(RrUser::token, "uiop")
         .update(&quiet)
         .await
         .expect_err("suppressed");
@@ -105,14 +109,14 @@ async fn suppressor__test_resumes_saving_after_suppression_complete() {
         // with the guard.
         let quiet = tx.suppress::<RrNotification>();
         RrNotification::new()
-            .message("hidden")
+            .set(RrNotification::message, "hidden")
             .create(&quiet)
             .await
             .expect_err("suppressed");
     }
     let before = notifications(&tx).await;
     RrNotification::new()
-        .message("New Comment")
+        .set(RrNotification::message, "New Comment")
         .create(&tx)
         .await
         .unwrap();
@@ -147,7 +151,7 @@ async fn suppressor__test_suppresses_when_nested_multiple_times() {
         .await
         .expect_err("suppressed");
     RrNotification::new()
-        .message("z")
+        .set(RrNotification::message, "z")
         .create(&inner)
         .await
         .expect_err("suppressed");

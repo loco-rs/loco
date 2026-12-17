@@ -103,8 +103,16 @@ async fn associations__has_many_associations__test_add_record_to_collection_shou
 ) {
     let cx = Cx::travelling(&[]).await;
     let tx = cx.tx().await;
-    let ship = EaShip::new().name("dauntless").create(&tx).await.unwrap();
-    let part = EaShipPart::new().name("cockpit").create(&tx).await.unwrap();
+    let ship = EaShip::new()
+        .set(EaShip::name, "dauntless")
+        .create(&tx)
+        .await
+        .unwrap();
+    let part = EaShipPart::new()
+        .set(EaShipPart::name, "cockpit")
+        .create(&tx)
+        .await
+        .unwrap();
     let updated_at = part.updated_at;
     cx.travel(chrono::Duration::seconds(1));
     let part = ship.assoc(EaShip::parts).push(&part, &tx).await.unwrap();
@@ -125,10 +133,14 @@ async fn associations__has_many_associations__test_add_record_to_collection_shou
 async fn associations__has_many_associations__test_clear_collection_should_not_change_updated_at() {
     let cx = Cx::travelling(&[]).await;
     let tx = cx.tx().await;
-    let ship = EaShip::new().name("dauntless").create(&tx).await.unwrap();
+    let ship = EaShip::new()
+        .set(EaShip::name, "dauntless")
+        .create(&tx)
+        .await
+        .unwrap();
     let part = EaShipPart::new()
-        .name("cockpit")
-        .ship_id(ship.id)
+        .set(EaShipPart::name, "cockpit")
+        .set(EaShipPart::ship_id, ship.id)
         .create(&tx)
         .await
         .unwrap();

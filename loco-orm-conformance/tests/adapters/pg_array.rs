@@ -36,18 +36,23 @@ async fn cycle_tags(key_a: &str, key_b: &str, array: Option<Vec<Option<String>>>
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let x = PgArray::new()
-        .tags(array.clone())
+        .set(PgArray::tags, array.clone())
         .create(cx.db())
         .await
         .unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check(key_a, &x.tags);
     let x = PgArray::new()
-        .tags(some(&[]))
+        .set(PgArray::tags, some(&[]))
         .create(cx.db())
         .await
         .unwrap();
-    let x = x.change().tags(array).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .set(PgArray::tags, array)
+        .update(cx.db())
+        .await
+        .unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check(key_b, &x.tags);
 }
@@ -118,7 +123,7 @@ async fn adapters__postgresql__array__test_rewrite_with_strings() {
     let x = PgArray::first(cx.db()).await.unwrap().unwrap();
     let x = x
         .change()
-        .tags(some(&["1", "2", "3", "4"]))
+        .set(PgArray::tags, some(&["1", "2", "3", "4"]))
         .update(cx.db())
         .await
         .unwrap();
@@ -155,7 +160,7 @@ async fn adapters__postgresql__array__test_rewrite_with_integers() {
     // `[2, "3", 4]`: the string is cast to an integer on assignment; typed here.
     let x = x
         .change()
-        .ratings(Some(vec![2, 3, 4]))
+        .set(PgArray::ratings, Some(vec![2, 3, 4]))
         .update(cx.db())
         .await
         .unwrap();
@@ -171,7 +176,7 @@ async fn adapters__postgresql__array__test_type_cast_integers() {
     setup(&cx).await;
     // `PgArray.new(ratings: ["1", "2"])`: cast to `[1, 2]` before it is read.
     let x = PgArray::new()
-        .ratings(Some(vec![1, 2]))
+        .set(PgArray::ratings, Some(vec![1, 2]))
         .create(cx.db())
         .await
         .unwrap();
@@ -203,7 +208,11 @@ async fn adapters__postgresql__array__test_escaping() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let tags = some(&["hello_foo\\\",bar,baz,\\"]);
-    let ar = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
+    let ar = PgArray::new()
+        .set(PgArray::tags, tags)
+        .create(cx.db())
+        .await
+        .unwrap();
     check("L256", &ar.reload(cx.db()).await.unwrap().tags);
 }
 
@@ -218,7 +227,11 @@ async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavio
         "", "one{", "two}", "three\"", "four\\", "five ", "six\t", "seven\n", "eight,", "nine",
         "ten\r", "NULL",
     ]);
-    let x = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
+    let x = PgArray::new()
+        .set(PgArray::tags, tags)
+        .create(cx.db())
+        .await
+        .unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
     check("L264", &!x.change().has_changes_to_save());
@@ -235,7 +248,7 @@ async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_c
         .unwrap()
         .naive_utc();
     let record = PgArray::new()
-        .timestamps(Some(vec![time]))
+        .set(PgArray::timestamps, Some(vec![time]))
         .create(cx.db())
         .await
         .unwrap();
@@ -282,17 +295,22 @@ async fn cycle_grid(array: Option<Vec<Vec<Vec<String>>>>) {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let x = PgArray3::new()
-        .tags(array.clone())
+        .set(PgArray3::tags, array.clone())
         .create(cx.db())
         .await
         .unwrap();
     check("L385", &x.reload(cx.db()).await.unwrap().tags);
     let x = PgArray3::new()
-        .tags(Some(Vec::new()))
+        .set(PgArray3::tags, Some(Vec::new()))
         .create(cx.db())
         .await
         .unwrap();
-    let x = x.change().tags(array).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .set(PgArray3::tags, array)
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L392", &x.reload(cx.db()).await.unwrap().tags);
 }
 
@@ -329,17 +347,22 @@ async fn adapters__postgresql__array__test_multi_dimensional_with_integers() {
     setup(&cx).await;
     let array = Some(vec![vec![vec![1], vec![7]], vec![vec![8], vec![10]]]);
     let x = PgArray3::new()
-        .ratings(array.clone())
+        .set(PgArray3::ratings, array.clone())
         .create(cx.db())
         .await
         .unwrap();
     check("L385", &x.reload(cx.db()).await.unwrap().ratings);
     let x = PgArray3::new()
-        .ratings(Some(Vec::new()))
+        .set(PgArray3::ratings, Some(Vec::new()))
         .create(cx.db())
         .await
         .unwrap();
-    let x = x.change().ratings(array).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .set(PgArray3::ratings, array)
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L392", &x.reload(cx.db()).await.unwrap().ratings);
 }
 
@@ -425,11 +448,14 @@ async fn adapters__postgresql__array__test_uniqueness_validation() {
     setup(&cx).await;
     let tags = vec!["black".to_owned(), "blue".to_owned()];
     let e1 = PgArrayUnique::new()
-        .tags(tags.clone())
+        .set(PgArrayUnique::tags, tags.clone())
         .create(cx.db())
         .await;
     check("L357", &e1.is_ok());
-    let e2 = PgArrayUnique::new().tags(tags).create(cx.db()).await;
+    let e2 = PgArrayUnique::new()
+        .set(PgArrayUnique::tags, tags)
+        .create(cx.db())
+        .await;
     check("L360", &e2.is_ok());
     let messages: Vec<String> = match &e2 {
         Err(Error::Validation(e)) => e.on(PgArrayUnique::tags).map(str::to_owned).collect(),
@@ -448,7 +474,7 @@ async fn assign_string(input: &str, keys: [&str; 4]) {
     check(keys[0], &cast);
     check(keys[1], &input);
     let record = PgArray::new()
-        .tags(Some(cast.clone()))
+        .set(PgArray::tags, Some(cast.clone()))
         .create(cx.db())
         .await;
     check(keys[2], &record.is_ok());
@@ -517,9 +543,9 @@ async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
     setup_full(&cx).await;
     let tags = vec![Some("black".to_owned()), Some("blue".to_owned())];
     PgArrayFull::new()
-        .tags(Some(tags.clone()))
-        .decimals(Some(Vec::new()))
-        .timestamps(Some(Vec::new()))
+        .set(PgArrayFull::tags, Some(tags.clone()))
+        .set(PgArrayFull::decimals, Some(Vec::new()))
+        .set(PgArrayFull::timestamps, Some(Vec::new()))
         .create(cx.db())
         .await
         .unwrap();
@@ -555,12 +581,15 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
     let cx = Cx::isolated(&[]).await;
     setup_full(&cx).await;
     let x = PgArrayFull::new()
-        .hstores(Some(HstoreArray::of([
-            Hstore::new().with("a", "a"),
-            Hstore::new().with("b", "b"),
-        ])))
-        .decimals(Some(Vec::new()))
-        .timestamps(Some(Vec::new()))
+        .set(
+            PgArrayFull::hstores,
+            Some(HstoreArray::of([
+                Hstore::new().with("a", "a"),
+                Hstore::new().with("b", "b"),
+            ])),
+        )
+        .set(PgArrayFull::decimals, Some(Vec::new()))
+        .set(PgArrayFull::timestamps, Some(Vec::new()))
         .create(cx.db())
         .await
         .unwrap();
@@ -571,7 +600,7 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
     }
     let x = x
         .change()
-        .hstores(Some(stores))
+        .set(PgArrayFull::hstores, Some(stores))
         .update(cx.db())
         .await
         .unwrap();
@@ -600,14 +629,19 @@ async fn adapters__postgresql__array__test_mutate_array() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let x = PgArray::new()
-        .tags(some(&["one", "two"]))
+        .set(PgArray::tags, some(&["one", "two"]))
         .create(cx.db())
         .await
         .unwrap();
     let mut tags = x.tags.clone();
     tags.get_or_insert_with(Vec::new)
         .push(Some("three".to_owned()));
-    let x = x.change().tags(tags).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .set(PgArray::tags, tags)
+        .update(cx.db())
+        .await
+        .unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check("L285", &x.tags);
     check("L286", &!x.change().has_changes_to_save());

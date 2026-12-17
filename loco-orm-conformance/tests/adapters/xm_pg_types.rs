@@ -64,7 +64,7 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
     check("L42", &record.price);
     let record = record
         .change()
-        .price("34.15".parse::<Decimal>().unwrap())
+        .set(PostgresqlDomain::price, "34.15".parse::<Decimal>().unwrap())
         .update(cx.db())
         .await
         .unwrap();
@@ -113,7 +113,7 @@ async fn adapters__postgresql__ltree__test_write() {
     let cx = Cx::isolated(&[]).await;
     ltree_setup(&cx).await;
     let saved = Ltree::new()
-        .path(LtreeValue::parse("1.2.3.4").unwrap())
+        .set(Ltree::path, LtreeValue::parse("1.2.3.4").unwrap())
         .create(cx.db())
         .await;
     // `assert ltree.save!`
@@ -172,7 +172,7 @@ async fn adapters__postgresql__full_text__test_update_tsvector() {
     let cx = Cx::isolated(&[]).await;
     tsvector_setup(&cx).await;
     let made = Tsvector::new()
-        .text_vector(TsvectorValue::new("'text' 'vector'"))
+        .set(Tsvector::text_vector, TsvectorValue::new("'text' 'vector'"))
         .create(cx.db())
         .await
         .unwrap();
@@ -181,7 +181,10 @@ async fn adapters__postgresql__full_text__test_update_tsvector() {
     let _ = made;
     let first = first
         .change()
-        .text_vector(TsvectorValue::new("'new' 'text' 'vector'"))
+        .set(
+            Tsvector::text_vector,
+            TsvectorValue::new("'new' 'text' 'vector'"),
+        )
         .update(cx.db())
         .await
         .unwrap();

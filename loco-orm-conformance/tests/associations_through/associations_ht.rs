@@ -87,7 +87,7 @@ async fn doomed(tx: &Transaction<'_>) -> (HtPost, HtTag) {
     let post = HtPost::find(1, tx).await.unwrap();
     let tag = post
         .assoc(HtPost::tags)
-        .create(HtTag::new().name("doomed"), tx)
+        .create(HtTag::new().set(HtTag::name, "doomed"), tx)
         .await
         .unwrap();
     (post, tag)
@@ -102,7 +102,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let tags = i32::try_from(post.related(HtPost::tags).count(&tx).await.unwrap()).unwrap();
     post.clone()
         .change()
-        .tags_with_destroy_count(tags)
+        .set(HtPost::tags_with_destroy_count, tags)
         .update(&tx)
         .await
         .unwrap();
@@ -132,7 +132,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let tags = i32::try_from(post.related(HtPost::tags).count(&tx).await.unwrap()).unwrap();
     post.clone()
         .change()
-        .tags_with_nullify_count(tags)
+        .set(HtPost::tags_with_nullify_count, tags)
         .update(&tx)
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let post = HtPost::find(1, &tx).await.unwrap();
     let tag = post
         .assoc(HtPost::indestructible_tags)
-        .create(HtTag::new().name("doomed"), &tx)
+        .create(HtTag::new().set(HtTag::name, "doomed"), &tx)
         .await
         .unwrap();
     let tags = i32::try_from(
@@ -222,7 +222,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     .unwrap();
     post.clone()
         .change()
-        .indestructible_tags_count(tags)
+        .set(HtPost::indestructible_tags_count, tags)
         .update(&tx)
         .await
         .unwrap();
@@ -287,8 +287,8 @@ async fn associations__has_many_through_associations__test_primary_key_option_on
     let tx = cx.tx().await;
     let post = HtPost::find(1, &tx).await.unwrap();
     HtCategorization::new()
-        .post_id(1)
-        .named_category_name("General")
+        .set(HtCategorization::post_id, 1)
+        .set(HtCategorization::named_category_name, "General")
         .create(&tx)
         .await
         .unwrap();
@@ -325,20 +325,20 @@ async fn associations__has_many_through_associations__test_has_many_through_unsc
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = HtPost::new()
-        .title("Beaches")
-        .body("I like beaches!")
+        .set(HtPost::title, "Beaches")
+        .set(HtPost::body, "I like beaches!")
         .create(&tx)
         .await
         .unwrap();
     HtReader::new()
-        .person_id(Id::new(1))
-        .post_id(post.id)
+        .set(HtReader::person_id, Id::new(1))
+        .set(HtReader::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();
     HtLazyReader::new()
-        .person_id(Id::new(2))
-        .post_id(post.id)
+        .set(HtLazyReader::person_id, Id::new(2))
+        .set(HtLazyReader::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();
@@ -368,37 +368,37 @@ async fn associations__has_many_through_associations__test_has_many_through_unsc
     let author = HtAuthor::find(1, &tx).await.unwrap();
     let now = tx.now().naive_utc();
     let active = HtPostWd::new()
-        .author_id(author.id)
-        .title("test post")
-        .body("this is an active post")
+        .set(HtPostWd::author_id, author.id)
+        .set(HtPostWd::title, "test post")
+        .set(HtPostWd::body, "this is an active post")
         .create(&tx)
         .await
         .unwrap();
     let deleted = HtPostWd::new()
-        .author_id(author.id)
-        .title("test post 2")
-        .body("this is a deleted post")
-        .deleted_at(now)
+        .set(HtPostWd::author_id, author.id)
+        .set(HtPostWd::title, "test post 2")
+        .set(HtPostWd::body, "this is a deleted post")
+        .set(HtPostWd::deleted_at, now)
         .create(&tx)
         .await
         .unwrap();
     HtCommentWd::new()
-        .body("hi!")
-        .post_id(active.id)
+        .set(HtCommentWd::body, "hi!")
+        .set(HtCommentWd::post_id, active.id)
         .create(&tx)
         .await
         .unwrap();
     HtCommentWd::new()
-        .body("hi!")
-        .post_id(active.id)
-        .deleted_at(now)
+        .set(HtCommentWd::body, "hi!")
+        .set(HtCommentWd::post_id, active.id)
+        .set(HtCommentWd::deleted_at, now)
         .create(&tx)
         .await
         .unwrap();
     HtCommentWd::new()
-        .body("hi!")
-        .post_id(deleted.id)
-        .deleted_at(now)
+        .set(HtCommentWd::body, "hi!")
+        .set(HtCommentWd::post_id, deleted.id)
+        .set(HtCommentWd::deleted_at, now)
         .create(&tx)
         .await
         .unwrap();
@@ -447,7 +447,12 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let general = HtTag::find(1, &tx).await.unwrap();
     let post = general
         .assoc(HtTag::tagged_posts)
-        .create(HtPost::new().title("foo").body("bar"), &tx)
+        .create(
+            HtPost::new()
+                .set(HtPost::title, "foo")
+                .set(HtPost::body, "bar"),
+            &tx,
+        )
         .await
         .unwrap();
     let reloaded = HtPost::find(post.id, &tx).await.unwrap();
@@ -509,8 +514,8 @@ async fn associations__has_many_through_associations__test_has_many_through_do_n
     let member = HtMember::new().create(&tx).await.unwrap();
     let club = HtClub::new().create(&tx).await.unwrap();
     HtTenantMembership::new()
-        .member_id(member.id)
-        .club_id(club.id)
+        .set(HtTenantMembership::member_id, member.id)
+        .set(HtTenantMembership::club_id, club.id)
         .create(&tx)
         .await
         .unwrap();
@@ -525,8 +530,8 @@ async fn associations__has_many_through_associations__test_has_many_through_do_n
     let other_member = HtMember::new().create(&tx).await.unwrap();
     let other_club = HtClub::new().create(&tx).await.unwrap();
     HtTenantMembership::new()
-        .member_id(other_member.id)
-        .club_id(other_club.id)
+        .set(HtTenantMembership::member_id, other_member.id)
+        .set(HtTenantMembership::club_id, other_club.id)
         .create(&tx)
         .await
         .unwrap();
@@ -543,7 +548,11 @@ async fn associations__has_many_through_associations__test_has_many_through_upda
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = HtAuthor::new().name("Bill").create(&tx).await.unwrap();
+    let author = HtAuthor::new()
+        .set(HtAuthor::name, "Bill")
+        .create(&tx)
+        .await
+        .unwrap();
     let category = HtCategory::find(1, &tx).await.unwrap();
     author
         .assoc(HtAuthor::special_categories_with_condition)
@@ -673,14 +682,14 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post1 = HmtPost::new()
-        .title("active")
-        .body("sample")
+        .set(HmtPost::title, "active")
+        .set(HmtPost::body, "sample")
         .create(&tx)
         .await
         .unwrap();
     let post2 = HmtPost::new()
-        .title("inactive")
-        .body("sample")
+        .set(HmtPost::title, "inactive")
+        .set(HmtPost::body, "sample")
         .create(&tx)
         .await
         .unwrap();
@@ -688,8 +697,8 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
     for (name, followers) in [("aaron", 1), ("schmit", 2), ("bill", 3), ("cal", 4)] {
         people.push(
             HmtPerson::new()
-                .first_name(name)
-                .followers_count(followers)
+                .set(HmtPerson::first_name, name)
+                .set(HmtPerson::followers_count, followers)
                 .create(&tx)
                 .await
                 .unwrap(),
@@ -698,8 +707,8 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
     for post in [&post1, &post2] {
         for person in &people {
             HmtReader::new()
-                .post_id(post.id)
-                .person_id(person.id)
+                .set(HmtReader::post_id, post.id)
+                .set(HmtReader::person_id, person.id)
                 .create(&tx)
                 .await
                 .unwrap();
@@ -755,24 +764,24 @@ async fn associations__has_many_through_associations__test_has_many_association_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     HmtPerson::new()
-        .first_name("gummy")
+        .set(HmtPerson::first_name, "gummy")
         .create(&tx)
         .await
         .unwrap();
     let susan = HmtPerson::find(3, &tx).await.unwrap();
     let sarah = HmtPerson::new()
-        .first_name("Sarah")
-        .primary_contact_id(*susan.id.get())
-        .gender("F")
-        .number1_fan_id(1)
+        .set(HmtPerson::first_name, "Sarah")
+        .set(HmtPerson::primary_contact_id, *susan.id.get())
+        .set(HmtPerson::gender, "F")
+        .set(HmtPerson::number1_fan_id, 1)
         .create(&tx)
         .await
         .unwrap();
     HmtPerson::new()
-        .first_name("John")
-        .primary_contact_id(*sarah.id.get())
-        .gender("M")
-        .number1_fan_id(1)
+        .set(HmtPerson::first_name, "John")
+        .set(HmtPerson::primary_contact_id, *sarah.id.get())
+        .set(HmtPerson::gender, "M")
+        .set(HmtPerson::number1_fan_id, 1)
         .create(&tx)
         .await
         .unwrap();
@@ -804,15 +813,19 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
     let cx = Cx::new(&["clubs", "members", "memberships"]).await;
     let tx = cx.tx().await;
     let club = NqClub::new()
-        .name("Aaron cool banana club")
+        .set(NqClub::name, "Aaron cool banana club")
         .create(&tx)
         .await
         .unwrap();
     for name in ["Aaron", "Bob"] {
-        let member = NqMember::new().name(name).create(&tx).await.unwrap();
+        let member = NqMember::new()
+            .set(NqMember::name, name)
+            .create(&tx)
+            .await
+            .unwrap();
         NqMembership::new()
-            .club_id(club.id)
-            .member_id(member.id)
+            .set(NqMembership::club_id, club.id)
+            .set(NqMembership::member_id, member.id)
             .create(&tx)
             .await
             .unwrap();
@@ -871,11 +884,15 @@ async fn associations__has_many_through_associations__test_through_association_w
     use loco_orm_conformance::ar::assoc::sx::{SxCompany, SxSpecialContract, SxSpecialDeveloper};
     let cx = Cx::new(&["companies", "developers"]).await;
     let tx = cx.tx().await;
-    let company = SxCompany::new().name("special").create(&tx).await.unwrap();
+    let company = SxCompany::new()
+        .set(SxCompany::name, "special")
+        .create(&tx)
+        .await
+        .unwrap();
     let developer = SxSpecialDeveloper::new().create(&tx).await.unwrap();
     SxSpecialContract::new()
-        .company_id(company.id)
-        .developer_id(developer.id)
+        .set(SxSpecialContract::company_id, company.id)
+        .set(SxSpecialContract::developer_id, developer.id)
         .create(&tx)
         .await
         .unwrap();
@@ -918,8 +935,8 @@ async fn associations__has_many_through_associations__test_composite_primary_key
     let cx = Cx::new(&["cpk_orders", "cpk_tags", "cpk_order_tags"]).await;
     let tx = cx.tx().await;
     let order = CrOrder::new()
-        .shop_id(1)
-        .status("open")
+        .set(CrOrder::shop_id, 1)
+        .set(CrOrder::status, "open")
         .create(&tx)
         .await
         .unwrap();
@@ -930,9 +947,9 @@ async fn associations__has_many_through_associations__test_composite_primary_key
         .unwrap()
         .unwrap();
     let order_tag = CrOrderTag::new()
-        .order_id(i32::try_from(order.id).unwrap())
-        .tag_id(tag.id)
-        .attached_by("Nikita")
+        .set(CrOrderTag::order_id, i32::try_from(order.id).unwrap())
+        .set(CrOrderTag::tag_id, tag.id)
+        .set(CrOrderTag::attached_by, "Nikita")
         .create(&tx)
         .await
         .unwrap();
@@ -946,7 +963,7 @@ async fn associations__has_many_through_associations__test_composite_primary_key
     check("L470", &found_tag);
     order_tag
         .change()
-        .attached_reason("This is our loyal customer")
+        .set(CrOrderTag::attached_reason, "This is our loyal customer")
         .update(&tx)
         .await
         .unwrap();
@@ -1089,9 +1106,9 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
     let thinking = k::Post::find(Id::new(2), &tx).await.unwrap();
     let technology = k::Category::find(Id::new(2), &tx).await.unwrap();
     let created = k::Categorization::new()
-        .author_id(Some(david.id))
-        .post_id(Some(thinking.id))
-        .category_id(Some(technology.id))
+        .set(k::Categorization::author_id, Some(david.id))
+        .set(k::Categorization::post_id, Some(thinking.id))
+        .set(k::Categorization::category_id, Some(technology.id))
         .create(&tx)
         .await
         .unwrap();
@@ -1189,9 +1206,9 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     for (user, token) in [(0, None), (1, None), (2, Some("wat".to_owned()))] {
         trees.push(
             JsFamilyTree::new()
-                .member_id(Some(users[user].id))
-                .family_id(Some(family.id))
-                .token(token)
+                .set(JsFamilyTree::member_id, Some(users[user].id))
+                .set(JsFamilyTree::family_id, Some(family.id))
+                .set(JsFamilyTree::token, token)
                 .create(&tx)
                 .await
                 .unwrap(),

@@ -40,7 +40,11 @@ async fn adapters__postgresql__datatype__test_update_oid() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let first = first_oid(&tx).await;
-    let saved = first.change().obj_id(Oid(2_147_483_648)).update(&tx).await;
+    let saved = first
+        .change()
+        .set(PostgresqlOid::obj_id, Oid(2_147_483_648))
+        .update(&tx)
+        .await;
     check("L61", &saved.is_ok());
     let reloaded = PostgresqlOid::find(1, &tx).await.unwrap();
     check("L62", &reloaded);

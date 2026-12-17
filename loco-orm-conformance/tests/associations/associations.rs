@@ -45,8 +45,8 @@ async fn associations__test_force_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new()
-        .type_("Firm")
-        .name("A New Firm, Inc")
+        .set(CFirm::type_, "Firm")
+        .set(CFirm::name, "A New Firm, Inc")
         .create(&tx)
         .await
         .unwrap();
@@ -55,9 +55,9 @@ async fn associations__test_force_reload() {
     check("L121", &loaded.is_empty());
     check("L122", &(loaded.size(&tx).await.unwrap() as i64));
     CClient::new()
-        .type_("Client")
-        .name("TheClient.com")
-        .firm_id(firm.id)
+        .set(CClient::type_, "Client")
+        .set(CClient::name, "TheClient.com")
+        .set(CClient::firm_id, firm.id)
         .create(&tx)
         .await
         .unwrap();
@@ -76,8 +76,8 @@ async fn associations__test_push_does_not_load_target() {
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new()
-        .title("New on Edge")
-        .body("More cool stuff!")
+        .set(Post::title, "New on Edge")
+        .set(Post::body, "More cool stuff!")
         .create(&tx)
         .await
         .unwrap();
@@ -124,8 +124,8 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new()
-        .title("New on Edge")
-        .body("More cool stuff!")
+        .set(Post::title, "New on Edge")
+        .set(Post::body, "More cool stuff!")
         .create(&tx)
         .await
         .unwrap();
@@ -165,7 +165,7 @@ async fn associations__test_save_on_parent_does_not_load_target() {
     david
         .clone()
         .change()
-        .salary(salary)
+        .set(CDeveloper::salary, salary)
         .update(&tx)
         .await
         .unwrap();
@@ -219,17 +219,21 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
     use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let liquid = QlLiquid::new().name("salty").create(&tx).await.unwrap();
+    let liquid = QlLiquid::new()
+        .set(QlLiquid::name, "salty")
+        .create(&tx)
+        .await
+        .unwrap();
     let molecule = QlMolecule::new()
-        .liquid_id(*liquid.id.get() as i32)
-        .name("molecule_1")
+        .set(QlMolecule::liquid_id, *liquid.id.get() as i32)
+        .set(QlMolecule::name, "molecule_1")
         .create(&tx)
         .await
         .unwrap();
     for name in ["electron_1", "electron_2"] {
         QlElectron::new()
-            .molecule_id(*molecule.id.get() as i32)
-            .name(name)
+            .set(QlElectron::molecule_id, *molecule.id.get() as i32)
+            .set(QlElectron::name, name)
             .create(&tx)
             .await
             .unwrap();
@@ -253,9 +257,11 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
 #[tokio::test]
 async fn associations__test_push_does_not_lose_additions_to_new_record() {
     let _cx = Cx::new(&[]).await;
-    let graph = Graph::create(Author::new().name("Josh")).has_many(
+    let graph = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
-        Post::new().title("New on Edge").body("More cool stuff!"),
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
     );
     check("L545", &(graph.attached(Author::posts) as i64));
 }
@@ -263,9 +269,11 @@ async fn associations__test_push_does_not_lose_additions_to_new_record() {
 #[tokio::test]
 async fn associations__test_append_behaves_like_push() {
     let _cx = Cx::new(&[]).await;
-    let graph = Graph::create(Author::new().name("Josh")).has_many(
+    let graph = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
-        Post::new().title("New on Edge").body("More cool stuff!"),
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
     );
     check("L552", &(graph.attached(Author::posts) as i64));
 }

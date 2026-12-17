@@ -49,7 +49,11 @@ async fn secure_token__test_generating_token_on_initialize_does_not_affect_readi
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     // `model.create!(token: "abc123")`: the value the caller gave replaces the generated one.
-    let user = RrInitUser::new().token("abc123").create(&tx).await.unwrap();
+    let user = RrInitUser::new()
+        .set(RrInitUser::token, "abc123")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L29", &user.token);
     check("L30", &user.reload(&tx).await.unwrap().token);
     check("L31", &RrInitUser::find(user.id, &tx).await.unwrap().token);
@@ -62,7 +66,12 @@ async fn secure_token__test_generating_token_on_initialize_happens_only_once() {
     // `user = model.new; user.update!(token: "    ")`: the token generated for the new record is
     // saved with it, then the blank value replaces it and nothing generates another.
     let created = RrInitUser::new().create(&tx).await.unwrap();
-    let user = created.change().token("    ").update(&tx).await.unwrap();
+    let user = created
+        .change()
+        .set(RrInitUser::token, "    ")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L45", &user.token);
     check("L46", &user.reload(&tx).await.unwrap().token);
     check("L47", &RrInitUser::find(user.id, &tx).await.unwrap().token);
@@ -90,7 +99,7 @@ async fn secure_token__test_token_value_not_overwritten_when_present() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let user = RrUser::new()
-        .token("custom-secure-token")
+        .set(RrUser::token, "custom-secure-token")
         .create(&tx)
         .await
         .unwrap();
@@ -123,8 +132,8 @@ fn time() -> NaiveDateTime {
 /// `NormalizedAircraft.create!(name: "fly HIGH", manufactured_at: @time)`.
 async fn aircraft(tx: &Transaction<'_>) -> RrNormalizedAircraft {
     RrNormalizedAircraft::new()
-        .name("fly HIGH")
-        .manufactured_at(time())
+        .set(RrNormalizedAircraft::name, "fly HIGH")
+        .set(RrNormalizedAircraft::manufactured_at, time())
         .create(tx)
         .await
         .unwrap()
@@ -144,7 +153,7 @@ async fn normalized_attribute__test_normalizes_value_from_update() {
     let updated = aircraft(&tx)
         .await
         .change()
-        .name("fly HIGHER")
+        .set(RrNormalizedAircraft::name, "fly HIGHER")
         .update(&tx)
         .await
         .unwrap();
@@ -156,7 +165,7 @@ async fn normalized_attribute__test_does_not_automatically_normalize_value_from_
     let cx = Cx::new(AIRCRAFT).await;
     let tx = cx.tx().await;
     let plain = Aircraft::new()
-        .name("NOT titlecase")
+        .set(Aircraft::name, "NOT titlecase")
         .create(&tx)
         .await
         .unwrap();
@@ -220,7 +229,7 @@ async fn stale_developer(tx: &Transaction<'_>) -> TouchDeveloper {
     let developer = TouchDeveloper::first(tx).await.unwrap().unwrap();
     developer
         .change()
-        .legacy_updated_at(Some(earlier()))
+        .set(TouchDeveloper::legacy_updated_at, Some(earlier()))
         .update(tx)
         .await
         .unwrap()
@@ -395,7 +404,7 @@ async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touchi
     let previously_owner_happy_at =
         stamp(RrHappyOwner::find(owner_id, &tx).await.unwrap().happy_at);
     pet.change()
-        .name("Fluffy the Third")
+        .set(RrHappyPet::name, "Fluffy the Third")
         .update(&tx)
         .await
         .expect("runs");
@@ -416,7 +425,7 @@ async fn timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_it
     let developer = RrUnstampedDeveloper::first(&tx).await.unwrap().unwrap();
     let developer = developer
         .change()
-        .legacy_updated_at(Some(earlier()))
+        .set(RrUnstampedDeveloper::legacy_updated_at, Some(earlier()))
         .update(&tx)
         .await
         .unwrap()
@@ -426,7 +435,7 @@ async fn timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_it
     let previously_updated_at = stamp(developer.legacy_updated_at);
     let saved = developer
         .change()
-        .name("John Smith")
+        .set(RrUnstampedDeveloper::name, "John Smith")
         .update(&tx)
         .await
         .unwrap()
@@ -453,7 +462,7 @@ async fn timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_
     check("L80", &<TouchDeveloper as Model>::RECORD_TIMESTAMPS);
     let saved = developer
         .change()
-        .name("John Smith")
+        .set(TouchDeveloper::name, "John Smith")
         .no_touch()
         .update(&tx)
         .await
@@ -494,8 +503,8 @@ async fn touch_later__test_touch_later_update_the_attributes() {
     let tx = cx.tx().await;
     let time = long_ago();
     let topic = RrTopic::new()
-        .updated_at(time)
-        .created_at(time)
+        .set(RrTopic::updated_at, time)
+        .set(RrTopic::created_at, time)
         .create(&tx)
         .await
         .unwrap();
@@ -524,8 +533,8 @@ async fn touch_later__test_touch_touches_immediately() {
     let tx = cx.tx().await;
     let time = long_ago();
     let topic = RrTopic::new()
-        .updated_at(time)
-        .created_at(time)
+        .set(RrTopic::updated_at, time)
+        .set(RrTopic::created_at, time)
         .create(&tx)
         .await
         .unwrap();
@@ -549,8 +558,8 @@ async fn touch_later__test_touch_touches_immediately_with_a_custom_time() {
     let tx = cx.tx().await;
     let time = long_ago();
     let topic = RrTopic::new()
-        .updated_at(time)
-        .created_at(time)
+        .set(RrTopic::updated_at, time)
+        .set(RrTopic::created_at, time)
         .create(&tx)
         .await
         .unwrap();
@@ -684,11 +693,15 @@ async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     let time = long_ago();
     // `LineItem.create!(amount: 1)`, `Invoice.create!(line_items: [line_item])`,
     // `invoice.touch(time: time)`.
-    let item = TlLineItem::new().amount(1).create(&tx).await.unwrap();
+    let item = TlLineItem::new()
+        .set(TlLineItem::amount, 1)
+        .create(&tx)
+        .await
+        .unwrap();
     let invoice = TlInvoice::new().create(&tx).await.unwrap();
     let item = item
         .change()
-        .invoice_id(invoice.id)
+        .set(TlLineItem::invoice_id, invoice.id)
         .update(&tx)
         .await
         .unwrap();
@@ -696,7 +709,11 @@ async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     // `Invoice.transaction do .. end`: the child's update queues the parent's touch, so the
     // parent still reads the old stamp inside the block.
     let block = tx.begin_savepoint().await.unwrap();
-    item.change().amount(2).update(&block).await.unwrap();
+    item.change()
+        .set(TlLineItem::amount, 2)
+        .update(&block)
+        .await
+        .unwrap();
     let inside = invoice.reload(&block).await.unwrap();
     check_instants("L81", Instants::Equal, time, stamp(inside.updated_at));
     block.commit().await.expect("runs");
@@ -739,7 +756,10 @@ async fn touch_later__test_touching_through_nested_attributes_with_before_commit
     // pet queued goes out when it ends well (Rails `before_committed!`)
     tx.transaction(async |sp| {
         Graph::of(&owner)
-            .has_many(MiOwner::pets, Graph::update(pet.change().name("Alfred")))
+            .has_many(
+                MiOwner::pets,
+                Graph::update(pet.change().set(MiPet::name, "Alfred")),
+            )
             .save(sp)
             .await
     })
@@ -769,7 +789,7 @@ async fn locking__test_readonly_attributes() {
         .collect();
     check("L482", &readonly);
     let ship = RrReadonlyNameShip::new()
-        .name("unchangeable name")
+        .set(RrReadonlyNameShip::name, "unchangeable name")
         .create(&tx)
         .await
         .unwrap();
@@ -884,8 +904,8 @@ async fn touch_later__test_touch_later_respects_no_touching_policy() {
     let tx = cx.tx().await;
     let time = long_ago();
     let topic = RrTopic::new()
-        .updated_at(time)
-        .created_at(time)
+        .set(RrTopic::updated_at, time)
+        .set(RrTopic::created_at, time)
         .create(&tx)
         .await
         .unwrap();

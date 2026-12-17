@@ -554,7 +554,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_column_types() {
     let cx = Cx::new(&[]).await;
     // `Owner.create!(name: "hello".encode("ascii-8bit"))`: a string, whatever its encoding, is text.
     let owner = Owner::new()
-        .name(Some("hello".to_owned()))
+        .set(Owner::name, Some("hello".to_owned()))
         .create(cx.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

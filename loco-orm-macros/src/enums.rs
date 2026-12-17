@@ -248,7 +248,7 @@ pub(crate) fn enum_methods(
                     X: #krate::Executor + #krate::__private::Suits<<#model as #krate::Model>::Write>,
                 {
                     <#model as #krate::__private::Record>::change(self)
-                        .#column(#enum_name::#variant)
+                        .set(#model::#column, #enum_name::#variant)
                         .update(db)
                         .await
                 }

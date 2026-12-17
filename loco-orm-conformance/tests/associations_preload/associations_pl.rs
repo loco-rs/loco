@@ -87,8 +87,8 @@ async fn associations__test_preload_with_available_records_sti() {
     // `book.essay = EssaySpecial.create!`: the essay is a row of `essays` keyed to the book.
     let book = PlBook::new().create(&tx).await.unwrap();
     let essay_special = PlEssay::new()
-        .type_("EssaySpecial".to_string())
-        .book_id(book.id)
+        .set(PlEssay::type_, "EssaySpecial".to_string())
+        .set(PlEssay::book_id, book.id)
         .create(&tx)
         .await
         .unwrap();
@@ -252,7 +252,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
-        .taggable_type("PostWithHasManyNullify".to_string())
+        .set(Tagging::taggable_type, "PostWithHasManyNullify".to_string())
         .update(&tx)
         .await
         .unwrap();
@@ -278,7 +278,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
         .unwrap();
     stored
         .change()
-        .taggable_type("PostWithHasOneNullify".to_string())
+        .set(Tagging::taggable_type, "PostWithHasOneNullify".to_string())
         .update(&tx)
         .await
         .unwrap();
@@ -316,7 +316,7 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     let sponsor = groucho_sponsor(&tx).await;
     let sponsor = sponsor
         .change()
-        .sponsorable(None)
+        .set_morph(PlSponsor::sponsorable, None)
         .update(&tx)
         .await
         .unwrap();
@@ -346,8 +346,8 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
         .await
         .unwrap()
         .change()
-        .sponsorable_type("".to_string())
-        .sponsorable_id(None)
+        .set(PlSponsorRaw::sponsorable_type, "".to_string())
+        .set(PlSponsorRaw::sponsorable_id, None)
         .update(&tx)
         .await
         .unwrap();
@@ -391,12 +391,21 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let car = PlCarPoly::new().create(&tx).await.unwrap();
-    let wheel = PlWheel::new().wheelable(car.id).create(&tx).await.unwrap();
+    let wheel = PlWheel::new()
+        .set_morph(PlWheel::wheelable, car.id)
+        .create(&tx)
+        .await
+        .unwrap();
     check(
         "L1452",
         &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
     );
-    wheel.change().wheelable(None).update(&tx).await.unwrap();
+    wheel
+        .change()
+        .set_morph(PlWheel::wheelable, None)
+        .update(&tx)
+        .await
+        .unwrap();
     check(
         "L1456",
         &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
@@ -439,7 +448,7 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let author = PlPerson::new()
-        .first_name("Laertis")
+        .set(PlPerson::first_name, "Laertis")
         .create(&tx)
         .await
         .unwrap();
@@ -451,7 +460,7 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .unwrap();
     let comment = comment
         .change()
-        .author(author.id)
+        .set_morph(PlComment::author, author.id)
         .update(&tx)
         .await
         .unwrap();

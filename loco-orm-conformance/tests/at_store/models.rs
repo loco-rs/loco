@@ -219,26 +219,44 @@ impl StoreUser {
 /// The `@john` of `StoreTest#setup`.
 pub async fn john(tx: &impl Primary) -> StoreUser {
     StoreUser::new()
-        .name("John Doe")
-        .settings(Json(Settings::default().with_color("black")))
-        .parent(Json(Parent {
-            name: Some("Quinn".into()),
-            birthday: None,
-        }))
-        .spouse(Json(Spouse {
-            name: Some("Dallas".into()),
-            birthday: Some("1997-11-1".into()),
-        }))
-        .preferences(Json(Preferences {
-            remember_login: Some(true),
-        }))
-        .json_data(Json(JsonData {
-            height: Some("tall".into()),
-            ..JsonData::default()
-        }))
-        .json_data_empty(Json(JsonDataEmpty {
-            is_a_good_guy: Some(true),
-        }))
+        .set(StoreUser::name, "John Doe")
+        .set(
+            StoreUser::settings,
+            Json(Settings::default().with_color("black")),
+        )
+        .set(
+            StoreUser::parent,
+            Json(Parent {
+                name: Some("Quinn".into()),
+                birthday: None,
+            }),
+        )
+        .set(
+            StoreUser::spouse,
+            Json(Spouse {
+                name: Some("Dallas".into()),
+                birthday: Some("1997-11-1".into()),
+            }),
+        )
+        .set(
+            StoreUser::preferences,
+            Json(Preferences {
+                remember_login: Some(true),
+            }),
+        )
+        .set(
+            StoreUser::json_data,
+            Json(JsonData {
+                height: Some("tall".into()),
+                ..JsonData::default()
+            }),
+        )
+        .set(
+            StoreUser::json_data_empty,
+            Json(JsonDataEmpty {
+                is_a_good_guy: Some(true),
+            }),
+        )
         .create(tx)
         .await
         .expect("john")

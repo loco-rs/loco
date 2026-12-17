@@ -18,12 +18,14 @@ async fn encryption__encryptable_record__test_can_t_modify_encrypted_attributes_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = EncPost::new()
-        .title(Encrypted::new("Welcome"))
-        .body(Encrypted::new("Such a lovely day"))
+        .set(EncPost::title, Encrypted::new("Welcome"))
+        .set(EncPost::body, Encrypted::new("Such a lovely day"))
         .create(&tx)
         .await
         .unwrap();
-    let change = post.change().title(Encrypted::new("Some new title"));
+    let change = post
+        .change()
+        .set(EncPost::title, Encrypted::new("Some new title"));
     check("L191", &change.validate().is_ok());
     let valid = with_encryption_context_sync(frozen(), || change.validate().is_ok());
     check("L194", &valid);
@@ -44,7 +46,10 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = FrozenBook::new()
-        .name(Some(Encrypted::new("Agile Web Development with Rails")))
+        .set(
+            FrozenBook::name,
+            Some(Encrypted::new("Agile Web Development with Rails")),
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -52,7 +57,7 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
     let touched = with_encryption_context(
         frozen(),
         book.change()
-            .updated_at(Some(chrono::Utc::now().naive_utc()))
+            .set(FrozenBook::updated_at, Some(chrono::Utc::now().naive_utc()))
             .update(&tx),
     )
     .await;
@@ -60,7 +65,7 @@ async fn encryption__encryptable_record__test_can_only_save_unencrypted_attribut
     let renamed = with_encryption_context(
         frozen(),
         book.change()
-            .name(Some(Encrypted::new("Some new title")))
+            .set(FrozenBook::name, Some(Encrypted::new("Some new title")))
             .update(&tx),
     )
     .await;
@@ -76,7 +81,10 @@ async fn encryption__encryptable_record__test_forced_encoding_for_deterministic_
     let tx = cx.tx().await;
     // `EncryptedBook.create!(name: "Hello \x93\xfa".b)`: bytes that are not UTF-8 become U+FFFD.
     let book = EncBook::new()
-        .name(Some(Encrypted::from_utf8_lossy(b"Hello \x93\xfa")))
+        .set(
+            EncBook::name,
+            Some(Encrypted::from_utf8_lossy(b"Hello \x93\xfa")),
+        )
         .create(&tx)
         .await
         .unwrap();

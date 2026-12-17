@@ -338,8 +338,8 @@ async fn associations__join_model__test_create_polymorphic_has_many_with_scope()
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
     let tagging = PostTagging::new()
-        .tag_id(id::<Tag>(MISC_TAG))
-        .taggable(welcome.id)
+        .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
+        .set_morph(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -359,8 +359,8 @@ async fn associations__join_model__test_create_bang_polymorphic_with_has_many_sc
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
     let tagging = PostTagging::new()
-        .tag_id(id::<Tag>(MISC_TAG))
-        .taggable(welcome.id)
+        .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
+        .set_morph(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -380,8 +380,8 @@ async fn associations__join_model__test_create_polymorphic_has_one_with_scope() 
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = Tagging::query().count(&tx).await.unwrap();
     let tagging = PostTagging::new()
-        .tag_id(id::<Tag>(MISC_TAG))
-        .taggable(welcome.id)
+        .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
+        .set_morph(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -411,7 +411,10 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
-        .taggable_type("PostWithHasManyDeleteAll".to_string())
+        .set(
+            Tagging::taggable_type,
+            "PostWithHasManyDeleteAll".to_string(),
+        )
         .update(&tx)
         .await
         .unwrap();
@@ -442,7 +445,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
-        .taggable_type("PostWithHasManyDestroy".to_string())
+        .set(Tagging::taggable_type, "PostWithHasManyDestroy".to_string())
         .update(&tx)
         .await
         .unwrap();
@@ -466,7 +469,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
         .unwrap();
     stored
         .change()
-        .taggable_type("PostWithHasOneDestroy".to_string())
+        .set(Tagging::taggable_type, "PostWithHasOneDestroy".to_string())
         .update(&tx)
         .await
         .unwrap();
@@ -1064,11 +1067,15 @@ async fn associations__join_model__test_self_referential_has_many_through() {
 async fn associations__join_model__test_add_to_self_referential_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let new_author = Author::new().name("Bob").create(&tx).await.unwrap();
+    let new_author = Author::new()
+        .set(Author::name, "Bob")
+        .create(&tx)
+        .await
+        .unwrap();
     let david = Author::find(DAVID, &tx).await.unwrap();
     AuthorFavorite::new()
-        .author_id(david.id)
-        .favorite_author_id(new_author.id)
+        .set(AuthorFavorite::author_id, david.id)
+        .set(AuthorFavorite::favorite_author_id, new_author.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1136,8 +1143,8 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
         let v1 = Vertex::find(1, &tx).await.unwrap();
         let v5 = Vertex::find(5, &tx).await.unwrap();
         Edge::new()
-            .source_id(v1.id)
-            .sink_id(v5.id)
+            .set(Edge::source_id, v1.id)
+            .set(Edge::sink_id, v5.id)
             .insert(&tx)
             .await
             .unwrap();
@@ -1362,7 +1369,7 @@ async fn associations__join_model__test_has_many_through_include_returns_false_f
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
     let category = Category::new()
-        .name("Not Associated")
+        .set(Category::name, "Not Associated")
         .create(&tx)
         .await
         .unwrap();
@@ -1385,11 +1392,15 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aircraft = Aircraft::new()
-        .name("Airbus 380")
+        .set(Aircraft::name, "Airbus 380")
         .create(&tx)
         .await
         .unwrap();
-    let engine = Engine::new().car_id(aircraft.id).create(&tx).await.unwrap();
+    let engine = Engine::new()
+        .set(Engine::car_id, aircraft.id)
+        .create(&tx)
+        .await
+        .unwrap();
     let engines = aircraft.related(Aircraft::engines).all(&tx).await.unwrap();
     check("L755", &engines);
     same(engines.len(), 1);
@@ -1485,8 +1496,8 @@ mod sti {
         check("L119", &serde_json::json!({ "__class": SpecialPost::NAME }));
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         let tagging = Tagging::new()
-            .tag_id(misc.id)
-            .taggable(TaggingTaggable::SpecialPost(thinking.id))
+            .set(Tagging::tag_id, misc.id)
+            .set_morph(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1501,8 +1512,8 @@ mod sti {
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         // `create_tagging(taggable: ..)`: a has_one create is a tagging row of this tag.
         let tagging = Tagging::new()
-            .tag_id(misc.id)
-            .taggable(TaggingTaggable::SpecialPost(thinking.id))
+            .set(Tagging::tag_id, misc.id)
+            .set_morph(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1525,15 +1536,18 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let sub = SubStiPost::new()
-            .title("test")
-            .body("test")
-            .author_id(Id::new(1))
+            .set(SubStiPost::title, "test")
+            .set(SubStiPost::body, "test")
+            .set(SubStiPost::author_id, Id::new(1))
             .create(&tx)
             .await
             .unwrap();
         let comment = loco_orm_conformance::ar::assoc::t3::Comment::new()
-            .post_id(Id::new(sub.id.into_inner()))
-            .body("test")
+            .set(
+                loco_orm_conformance::ar::assoc::t3::Comment::post_id,
+                Id::new(sub.id.into_inner()),
+            )
+            .set(loco_orm_conformance::ar::assoc::t3::Comment::body, "test")
             .create(&tx)
             .await
             .unwrap();
@@ -1560,8 +1574,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = SubAbstractStiPost::new()
-            .title("SubAbstractStiPost")
-            .body("SubAbstractStiPost body")
+            .set(SubAbstractStiPost::title, "SubAbstractStiPost")
+            .set(SubAbstractStiPost::body, "SubAbstractStiPost body")
             .create(&tx)
             .await;
         check(
@@ -1571,8 +1585,11 @@ mod sti {
         let post = post.unwrap();
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         let tagging = Tagging::new()
-            .tag_id(misc.id)
-            .taggable(TaggingTaggable::SubAbstractStiPost(post.id))
+            .set(Tagging::tag_id, misc.id)
+            .set_morph(
+                Tagging::taggable,
+                TaggingTaggable::SubAbstractStiPost(post.id),
+            )
             .create(&tx)
             .await
             .unwrap();
@@ -1589,10 +1606,14 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
     // NOT exercised here: the author and the join row are created by hand (GAPS-PP `partial-select`
     // MS r6 note); what is ported is the read-back through the select with `categorizations.post_id`.
     let category = Category::find(3, &tx).await.unwrap();
-    let ernie = Author::new().name("Ernie").create(&tx).await.unwrap();
+    let ernie = Author::new()
+        .set(Author::name, "Ernie")
+        .create(&tx)
+        .await
+        .unwrap();
     Categorization::new()
-        .category_id(category.id)
-        .author_id(ernie.id)
+        .set(Categorization::category_id, category.id)
+        .set(Categorization::author_id, ernie.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1652,7 +1673,7 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
     let saved_post = Post::find(THINKING, &tx).await.unwrap();
     let new_tag = saved_post
         .assoc(Post::tags)
-        .create(Tag::new().name("new"), &tx)
+        .create(Tag::new().set(Tag::name, "new"), &tx)
         .await
         .unwrap();
     check("L477", &(*new_tag.id.get() > 0));
@@ -1674,8 +1695,8 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
     check("L489", &(*general.id.get() > 0));
     let new_post = Graph::create(
         Post::new()
-            .title("Association replacement works!")
-            .body("You best believe it."),
+            .set(Post::title, "Association replacement works!")
+            .set(Post::body, "You best believe it."),
     )
     .through(Post::tags, Graph::of(&general))
     .save(&tx)

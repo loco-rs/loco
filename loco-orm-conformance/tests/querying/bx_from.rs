@@ -33,7 +33,7 @@ async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     TestWithKeywordColumnName::new()
-        .desc("foo")
+        .set(TestWithKeywordColumnName::desc, "foo")
         .create(&tx)
         .await
         .unwrap();

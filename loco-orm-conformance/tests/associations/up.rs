@@ -13,18 +13,24 @@ use loco_orm_conformance::prelude::*;
 async fn associations__has_one_associations__test_association_keys_bypass_attribute_protection() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = UpCar::new().name("honda").create(&tx).await.unwrap();
+    let car = UpCar::new()
+        .set(UpCar::name, "honda")
+        .create(&tx)
+        .await
+        .unwrap();
     let other = Id::<UpCar>::new(*car.id.get() + 1);
     let bulbs = car.assoc(UpCar::bulb);
     check("L660", &bulbs.build(UpBulb::new()).get(UpBulb::car_id));
     check(
         "L663",
-        &bulbs.build(UpBulb::new().car_id(other)).get(UpBulb::car_id),
+        &bulbs
+            .build(UpBulb::new().set(UpBulb::car_id, other))
+            .get(UpBulb::car_id),
     );
     let bulb = bulbs.create(UpBulb::new(), &tx).await.unwrap();
     check("L666", &bulb.car_id);
     let bulb = bulbs
-        .create(UpBulb::new().car_id(other), &tx)
+        .create(UpBulb::new().set(UpBulb::car_id, other), &tx)
         .await
         .unwrap();
     check("L669", &bulb.car_id);
@@ -36,7 +42,10 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
     let cx = Cx::new(&["pirates", "ships"]).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
-        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .set(
+            Pirate::catchphrase,
+            "Don' botharrr talkin' like one, savvy?",
+        )
         .create(&tx)
         .await
         .unwrap();
@@ -46,13 +55,19 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
     check(
         "L679",
         &ships
-            .build(Ship::new().pirate_id(other))
+            .build(Ship::new().set(Ship::pirate_id, other))
             .get(Ship::pirate_id),
     );
-    let ship = ships.create(Ship::new().name("a"), &tx).await.unwrap();
+    let ship = ships
+        .create(Ship::new().set(Ship::name, "a"), &tx)
+        .await
+        .unwrap();
     check("L682", &ship.pirate_id);
     let ship = ships
-        .create(Ship::new().name("b").pirate_id(other), &tx)
+        .create(
+            Ship::new().set(Ship::name, "b").set(Ship::pirate_id, other),
+            &tx,
+        )
         .await
         .unwrap();
     check("L685", &ship.pirate_id);
@@ -99,7 +114,9 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     check_err("L513", &subscribers.clear(&tx).await);
     check_err(
         "L521",
-        &subscribers.create(Subscriber::new().nick("new"), &tx).await,
+        &subscribers
+            .create(Subscriber::new().set(Subscriber::nick, "new"), &tx)
+            .await,
     );
 }
 

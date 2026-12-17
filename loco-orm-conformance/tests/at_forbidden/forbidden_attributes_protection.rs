@@ -21,8 +21,8 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
     let tx = cx.tx().await;
     // `params.permit!; Person.new(params)`: the permitted keys are the builder's fields.
     let made = Person::new()
-        .first_name("Guille")
-        .gender("m")
+        .set(Person::first_name, "Guille")
+        .set(Person::gender, "m")
         .create(&tx)
         .await
         .unwrap();
@@ -37,8 +37,8 @@ async fn forbidden_attributes_protection__test_regular_hash_should_still_be_used
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let made = Person::new()
-        .first_name("Guille")
-        .gender("m")
+        .set(Person::first_name, "Guille")
+        .set(Person::gender, "m")
         .create(&tx)
         .await
         .unwrap();
@@ -52,7 +52,7 @@ async fn forbidden_attributes_protection__test_create_with_works_with_permitted_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let made = Person::query()
-        .create_with(Person::new().first_name("Guille"))
+        .create_with(Person::new().set(Person::first_name, "Guille"))
         .create(Person::new(), &tx)
         .await
         .unwrap();
@@ -65,7 +65,7 @@ async fn forbidden_attributes_protection__test_create_with_works_with_params_val
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let made = Person::query()
-        .create_with(Person::new().first_name("Guille"))
+        .create_with(Person::new().set(Person::first_name, "Guille"))
         .create(Person::new(), &tx)
         .await
         .unwrap();
@@ -103,7 +103,7 @@ async fn forbidden_attributes_protection__test_where_not_works_with_permitted_pa
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Person::new()
-        .first_name("Guille")
+        .set(Person::first_name, "Guille")
         .create(&tx)
         .await
         .unwrap();
@@ -131,7 +131,7 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
     // `ShipPart.new(name: "Stern", ship_attributes: {name: "The Black Rock"})`, saved.
     let ship: crate::models::ShipParams =
         serde_json::from_str(r#"{"name": "The Black Rock"}"#).unwrap();
-    let part = Graph::create(ShipPart::new().name("Stern"))
+    let part = Graph::create(ShipPart::new().set(ShipPart::name, "Stern"))
         .nested(ShipPart::ship, ship)
         .save(&tx)
         .await
@@ -176,7 +176,7 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
     // permitted `type` picks the subclass. Typed, `type_` is a builder field of the base, and
     // the row reads back as the `Client` variant of the family (D454 -> D575, STI exists, D455).
     let made = Company::new()
-        .type_(WhichCompany::Client)
+        .set(Company::type_, WhichCompany::Client)
         .create(&tx)
         .await
         .unwrap();

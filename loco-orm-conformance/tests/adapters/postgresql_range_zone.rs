@@ -126,8 +126,18 @@ enum Col {
 /// Save a record holding `v` in the column and read it back (`record.save!; record.reload`).
 async fn round(m: &Mig, col: Col, v: ZonedRange) -> ZonedRange {
     let saved = match col {
-        Col::Ts => ZoneRange::new().ts_range(Attr(v)).create(m.db()).await,
-        Col::Tstz => ZoneRange::new().tstz_range(Attr(v)).create(m.db()).await,
+        Col::Ts => {
+            ZoneRange::new()
+                .set(ZoneRange::ts_range, Attr(v))
+                .create(m.db())
+                .await
+        }
+        Col::Tstz => {
+            ZoneRange::new()
+                .set(ZoneRange::tstz_range, Attr(v))
+                .create(m.db())
+                .await
+        }
     }
     .unwrap();
     let back = ZoneRange::find(saved.id, m.db()).await.unwrap();
@@ -139,8 +149,18 @@ async fn round(m: &Mig, col: Col, v: ZonedRange) -> ZonedRange {
 
 async fn round_all(m: &Mig, col: Col, v: Vec<ZonedRange>) -> Vec<ZonedRange> {
     let saved = match col {
-        Col::Ts => ZoneRange::new().ts_ranges(Attr(v)).create(m.db()).await,
-        Col::Tstz => ZoneRange::new().tstz_ranges(Attr(v)).create(m.db()).await,
+        Col::Ts => {
+            ZoneRange::new()
+                .set(ZoneRange::ts_ranges, Attr(v))
+                .create(m.db())
+                .await
+        }
+        Col::Tstz => {
+            ZoneRange::new()
+                .set(ZoneRange::tstz_ranges, Attr(v))
+                .create(m.db())
+                .await
+        }
     }
     .unwrap();
     let back = ZoneRange::find(saved.id, m.db()).await.unwrap();

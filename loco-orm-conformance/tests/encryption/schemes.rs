@@ -205,7 +205,7 @@ async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encryp
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = PrevAuthor::new()
-        .name(Encrypted::new("david"))
+        .set(PrevAuthor::name, Encrypted::new("david"))
         .create(&tx)
         .await
         .unwrap();
@@ -215,7 +215,7 @@ async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encryp
         .await
         .unwrap()
         .change()
-        .name(old)
+        .set(RawAuthor::name, old)
         .update(&tx)
         .await
         .unwrap();
@@ -236,7 +236,7 @@ async fn encryption__encryption_schemes__test_when_defining_previous_encryption_
     let tx = cx.tx().await;
     let author = without_encryption(async {
         PrevAuthor::new()
-            .name(Encrypted::new("unencrypted author"))
+            .set(PrevAuthor::name, Encrypted::new("unencrypted author"))
             .create(&tx)
             .await
             .unwrap()
@@ -250,7 +250,7 @@ async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = Author1::new()
-        .name(Encrypted::new("1"))
+        .set(Author1::name, Encrypted::new("1"))
         .create(&tx)
         .await
         .unwrap();
@@ -274,7 +274,7 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = Author2::new()
-        .name(Encrypted::new("2"))
+        .set(Author2::name, Encrypted::new("2"))
         .create(&tx)
         .await
         .unwrap();
@@ -294,7 +294,7 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
         .await
         .unwrap()
         .change()
-        .name("1".to_owned())
+        .set(RawAuthor::name, "1".to_owned())
         .update(&tx)
         .await
         .unwrap();
@@ -314,7 +314,7 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
 async fn store_plain_strict(tx: &Transaction<'_>, text: &str) -> StrictAuthor {
     without_encryption(async {
         StrictAuthor::new()
-            .name(Encrypted::new(text))
+            .set(StrictAuthor::name, Encrypted::new(text))
             .create(tx)
             .await
             .unwrap()
@@ -358,7 +358,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_to_dec
     ] {
         let made = without_encryption(async {
             LenientAuthor::new()
-                .name(Encrypted::new(text))
+                .set(LenientAuthor::name, Encrypted::new(text))
                 .create(&tx)
                 .await
                 .unwrap()
@@ -378,7 +378,7 @@ async fn encryption__encryption_schemes__test_returns_ciphertext_all_the_previou
     let tx = cx.tx().await;
     let made = without_encryption(async {
         LenientAuthor::new()
-            .name(Encrypted::new("some ciphertext"))
+            .set(LenientAuthor::name, Encrypted::new("some ciphertext"))
             .create(&tx)
             .await
             .unwrap()
@@ -405,7 +405,7 @@ async fn encryption__encryption_schemes__test_deterministic_encryption_is_fixed_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = FixedAuthor::new()
-        .name(Encrypted::new("STEPHEN KING"))
+        .set(FixedAuthor::name, Encrypted::new("STEPHEN KING"))
         .create(&tx)
         .await
         .unwrap();
@@ -421,7 +421,7 @@ async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = MixedAuthor::new()
-        .name(Encrypted::new("STEPHEN KING"))
+        .set(MixedAuthor::name, Encrypted::new("STEPHEN KING"))
         .create(&tx)
         .await
         .unwrap();
@@ -437,7 +437,7 @@ async fn encryption__encryption_schemes__test_deterministic_encryption_will_use_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = FloatingAuthor::new()
-        .name(Encrypted::new("STEPHEN KING"))
+        .set(FloatingAuthor::name, Encrypted::new("STEPHEN KING"))
         .create(&tx)
         .await
         .unwrap();
@@ -453,7 +453,7 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_p
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = FixedAuthor::new()
-        .name(Encrypted::new("STEPHEN KING"))
+        .set(FixedAuthor::name, Encrypted::new("STEPHEN KING"))
         .create(&tx)
         .await
         .unwrap();
@@ -477,7 +477,7 @@ async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let made = MixedAuthor::new()
-        .name(Encrypted::new("STEPHEN KING"))
+        .set(MixedAuthor::name, Encrypted::new("STEPHEN KING"))
         .create(&tx)
         .await
         .unwrap();

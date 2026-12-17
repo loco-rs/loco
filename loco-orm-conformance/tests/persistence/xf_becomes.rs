@@ -9,7 +9,11 @@ async fn persistence__test_becomes_includes_changed_attributes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `company = Company.new(name: "37signals"); client = company.becomes(Client)`.
-    let company = Company::new().name("37signals").unsaved(&tx).await.unwrap();
+    let company = Company::new()
+        .set(Company::name, "37signals")
+        .unsaved(&tx)
+        .await
+        .unwrap();
     let client = company.becomes::<Client>();
     check("L516", &client.get(Client::name));
     let changed: Vec<&str> = client.changed().iter().map(|c| c.name()).collect();

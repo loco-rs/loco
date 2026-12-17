@@ -12,8 +12,11 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     // and `developer.save`. An insert here writes the columns it was given and the database's
     // defaults fill the rest (the same row Rails writes with every column), so the save is the
     // plain graph save.
-    let saved = Graph::create(Developer::new().name("Mehmet Emin İNAÇ"))
-        .habtm(Developer::projects, Project::new().name("Bounty"))
+    let saved = Graph::create(Developer::new().set(Developer::name, "Mehmet Emin İNAÇ"))
+        .habtm(
+            Developer::projects,
+            Project::new().set(Project::name, "Bounty"),
+        )
         .save(&tx)
         .await;
     check("L990", &saved.is_ok());
