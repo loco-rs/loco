@@ -40,7 +40,7 @@ to within about 10%.
 | c9 exists | 1.6 | 12.9x | 8.0x (0.12) | 0.87 | 53% / 47% | 1.88 | 24.1x | yes, already: 12.9x |
 | c10 pluck 100 | 14.4 | 4.9x | 4.0x (0.25) | 7.7 | 53% / 47% | 1.88 | 9.1x | no: ceiling 9.1x |
 | c11 find by indexed column | 2.4 | 9.6x | 6.3x (0.16) | 1.43 | 60% / 40% | 1.66 | 15.9x | yes: needs 2.27 µs, 1.6x engine (now 1.66x) |
-| c12 eager_load under a limit (extra) | 98.6 | not measured | 1.8x (0.56) | not measured | - | - | - | no verdict: no engine cell, no SeaORM cell |
+| c12 eager_load under a limit (extra) | 98 (median of 5, `2173fce5c`) | not measured | 1.9x (0.54) vs 1-query raw; 2.9x (0.34) vs the same 2 statements | not measured | - | - | - | no verdict: no engine cell, no SeaORM cell |
 
 Server-bound on SQLite (loco ÷ engine at or below 1.25): c4 (1.09) and c8 (1.05). Target restated: within 25% of
 raw sqlx. Both are already there (0.69 and 0.68 of raw).
@@ -80,7 +80,7 @@ unpinned, `d7d2f1094`, raw sqlx pooled, tuned). PG ratios under about 1.2x are i
 | c9 | 54.1 | 3.2x | 1.8x (0.56) | 54 | 100% / 0% | 1.00 | 3.2x | no: ceiling 3.2x |
 | c10 | 119 | 1.9x | 1.6x (0.64) | 102 | 86% / 14% | 1.17 | 2.2x | no: ceiling 2.2x |
 | c11 | 62 | 2.5x | 2.3x (0.44) | 57 | 92% / 8% | 1.09 | 2.7x | no: ceiling 2.7x |
-| c12 eager_load under a limit (extra) | 1,054-1,185 | not measured | 0.79x of the 1-query raw (loco ÷ raw 1.26); 1.04x of the same 2-statement raw (loco ÷ raw 0.96) | not measured | - | - | - | no verdict: no SeaORM cell |
+| c12 eager_load under a limit (extra) | 1,129 (median of 5, `2173fce5c`) | not measured | 0.67x of the 1-query raw (loco ÷ raw 1.49); 0.92x of the same 2-statement raw (loco ÷ raw 1.09) | not measured | - | - | - | no verdict: no SeaORM cell |
 
 On PostgreSQL the whole time is the server and the wire: loco-orm is within 25% of the held-connection floor in all
 16 scenarios (largest c1 1.25, c10 1.17, c2 1.12), and within 6% of it in 11. c1's remaining 20% is client work between
