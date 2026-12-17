@@ -107,7 +107,7 @@ impl Callbacks for BeValidTopic {
         if op == Op::Create {
             // Rails' `update` answers `false` when validation fails; it does not raise.
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(self.clone().change().title(None).update(db));
+                Box::pin(self.clone().change().set(Self::title, None).update(db));
             match write.await {
                 Err(Error::Validation(_)) => VALID.with(|c| c.borrow_mut().push("validation")),
                 Ok(_) => VALID.with(|c| c.borrow_mut().push("saved")),
@@ -131,7 +131,7 @@ impl Callbacks for BeBeforeCommitTopic {
     async fn before_commit_in(&self, _op: Op, db: &loco_orm::Transaction<'_>) -> Result<()> {
         self.clone()
             .change()
-            .title("before commit title")
+            .set(Self::title, "before commit title")
             .update(db)
             .await?;
         Ok(())
