@@ -7,11 +7,11 @@ error[E0277]: cannot create `User`: required column `user::__names::name` (`std:
   |             required by a bound introduced by this call
   |
   = help: the trait `loco_orm::col::IsSet<User, user::__names::name, std::string::String>` is not implemented for `loco_orm::write::Unset`
-help: the trait `NewRow<User>` is implemented for `NewUser<(S0, S1)>`
+help: the trait `NewRow<User>` is conditionally implemented for `NewUser<(S0, S1)>`
  --> tests/ui/support/models.rs
   |
   | #[model]
-  | ^^^^^^^^
+  | ^^^^^^^^ unsatisfied requirement introduced here: `loco_orm::write::Unset: loco_orm::col::IsSet<User, user::__names::name, std::string::String>`
 note: required for `NewUser<(loco_orm::write::Set, loco_orm::write::Unset)>` to implement `NewRow<User>`
  --> tests/ui/support/models.rs
   |

@@ -7,7 +7,7 @@ error[E0277]: cannot write column `post::__names::id` of `Post`: it has no sette
   |             required by a bound introduced by this call
   |
   = help: the trait `loco_orm::col::WriteOk<Post, post::__names::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<Post>, NotNull>`
-help: the trait `loco_orm::write::Assignable` is implemented for `loco_orm::col::Col<M, L, G, J>`
+help: the trait `loco_orm::write::Assignable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
  --> src/col.rs
   |
   | / impl<M, L, const G: usize, const J: usize> crate::write::Assignable for Col<M, L, G, J>
@@ -16,7 +16,9 @@ help: the trait `loco_orm::write::Assignable` is implemented for `loco_orm::col:
   | |     L: 'static,
   | |     M::Cols: Spec<G, J>,
   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
-  | |_______________________________________________^
+  | |__________________________________-------------^
+  |                                    |
+  |                                    unsatisfied requirement introduced here: `<<Post as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Post, post::__names::id>`
   = note: required for `loco_orm::col::Col<Post, post::__names::id, 0, 0>` to implement `loco_orm::write::Assignable`
 note: required by a bound in `loco_orm::Part::<M>::new`
  --> src/query/compose.rs

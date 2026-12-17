@@ -86,30 +86,7 @@ pub fn limited_ids(
     inner.columns = columns;
     inner.group_by = Vec::new();
     inner.distinct = true;
-    drop_unused_left_joins(&mut inner);
     Ok((select(&inner, dialect)?, key_at))
-}
-
-/// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it
-/// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).
-/// The check is textual over the debug form, so it errs towards keeping the join.
-fn drop_unused_left_joins(ast: &mut SelectAst) {
-    let used = format!("{:?}{:?}{:?}", ast.filter, ast.order, ast.having);
-    let mut kept: Vec<crate::ast::JoinAst> = Vec::new();
-    for (at, join) in ast.joins.iter().enumerate() {
-        let name = join.alias.unwrap_or(join.table);
-        let plain = join.left && join.source.is_none() && !join.lateral;
-        let named = format!("{name:?}");
-        let by_join = ast
-            .joins
-            .iter()
-            .enumerate()
-            .any(|(i, j)| i != at && format!("{:?}", j.on).contains(&named));
-        if !plain || used.contains(&named) || by_join {
-            kept.push(join.clone());
-        }
-    }
-    ast.joins = kept;
 }
 
 /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).

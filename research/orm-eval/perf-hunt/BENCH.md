@@ -792,3 +792,9 @@ Median of 3 passes, µs/op, same machine (before = reads-only build; sea = SeaOR
 | b5 eager 100 | 727→629 | 6.3 | 716→617 | 8.3 |
 
 Writes now sit at 1.2–1.3x the C-API floor (b3, b4, c6).
+
+## Read path: statement-state scan — patch superseded
+- `read-state-scan.patch` rewrote `reads_connection_state` in `loco-orm/src/driver/sqlite.rs` as a single pass over the SQL bytes (first-letter filter, then three needles `last_insert_rowid`, `changes(`, `total_changes`). That function no longer exists.
+- Today the direct path in `driver/sqlite.rs` (`Pool::direct`, l.1553) runs the statement on a pooled `ReadConn` and takes the result of the scan from `conn.take_seen()` (`SEEN_CONNECTION`, `SEEN_SESSION` bits). A statement that names connection state is refused before it runs; the process-wide `CONNECTION_STATE` / `SESSION_STATE` flags are then set and later statements stay on sqlx.
+- The patch is kept only as a record of the one-pass idea. Do not apply it: it targets a function that is gone, and the per-statement scan cost now sits in the `ReadConn` prepare step, which is cached (statement cache of 128).
+- Read-only note; no code change and no new measurement in this entry.

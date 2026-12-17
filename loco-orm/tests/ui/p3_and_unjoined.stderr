@@ -5,11 +5,13 @@ error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it o
   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
   |
   = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
-help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
  --> src/expr.rs
   |
   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |               |
+  |               unsatisfied requirement introduced here: `(Post, User): loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
   = note: required for `Cond<(Post, User)>` to implement `loco_orm::expr::IntoCond<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
 note: required by a bound in `Query::<M, S, L>::filter`
  --> src/query.rs
