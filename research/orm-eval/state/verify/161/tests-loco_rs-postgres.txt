@@ -1,0 +1,8 @@
+   Compiling loco-rs v1.4.0 (/home/user/loco)
+warning: loco-rs@1.4.0: Building with the embedded-assets feature
+warning: loco-rs@1.4.0: Application directory: /home/user/loco
+warning: loco-rs@1.4.0: Assets will only be loaded from the application directory
+warning: loco-rs@1.4.0: embedded_assets: no `assets/` directory under `/home/user/loco` — nothing will be embedded, and views will fail at runtime with TemplateNotFound.
+warning: loco-rs@1.4.0: embedded_assets: CARGO_TARGET_DIR is set, which prevents the application directory from being detected. Unset it to use embedded assets.
+warning: loco-rs@1.4.0: Discovered directories for assets:
+warning: loco-rs@1.4.0: No asset files found
