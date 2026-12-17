@@ -1,6 +1,5 @@
 //! The SQL buffer and the bind sink of loco-orm's own writer (arch-sql-writer §2.1,
 //! §2.4, step S1). Nothing routes through it yet.
-#![allow(dead_code)] // routed from S2 on
 
 use std::fmt::Write as _;
 use std::marker::PhantomData;

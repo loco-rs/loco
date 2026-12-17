@@ -104,14 +104,7 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     Ok(())
 }
 
-fn delete_into<D: SqlDialect, S: Sink>(
-    ast: &DeleteAst,
-    ctes: &[crate::ast::CteAst],
-    out: &mut S,
-) -> Out<()> {
-    if !ctes.is_empty() {
-        super::compound::with_clause_of::<D, S>(ctes, out)?;
-    }
+fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> {
     out.push("DELETE FROM ");
     table_ref(out, ast.table);
     if let Some(filter) = &ast.filter {
@@ -154,18 +147,9 @@ pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statemen
 
 /// Render a `DELETE`.
 pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
-    delete_with(ast, &[], dialect)
-}
-
-/// Render a `DELETE` led by a `WITH` clause (`WITH c AS (..) DELETE FROM t WHERE ..`).
-pub(crate) fn delete_with(
-    ast: &DeleteAst,
-    ctes: &[crate::ast::CteAst],
-    dialect: Dialect,
-) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, ctes, o)),
-        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, ctes, o)),
+        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, o)),
+        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, o)),
     }
 }
 
