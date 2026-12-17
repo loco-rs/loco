@@ -82,17 +82,21 @@ impl Bench {
         // them SeaORM runs sqlx's defaults, synchronous=FULL (an fsync per commit) and a ping per acquire.
         // ORM_BENCH_SQLX_DEFAULTS=1 keeps sqlx's own defaults.
         let mut opts = sea_orm::ConnectOptions::new(t.url.clone());
-        if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() && !t.url.starts_with("postgres") {
-            opts.test_before_acquire(false).map_sqlx_sqlite_opts(|o| {
-                o.foreign_keys(true)
-                    .row_buffer_size(50)
-                    .pragma("case_sensitive_like", "ON")
-                    .pragma("journal_mode", "WAL")
-                    .pragma("synchronous", "NORMAL")
-                    .pragma("mmap_size", "134217728")
-                    .pragma("journal_size_limit", "67108864")
-                    .pragma("cache_size", "2000")
-            });
+        if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+            // No ping per acquire, on both backends (raw_sqlx.rs: test_before_acquire(false)).
+            opts.test_before_acquire(false);
+            if !t.url.starts_with("postgres") {
+                opts.map_sqlx_sqlite_opts(|o| {
+                    o.foreign_keys(true)
+                        .row_buffer_size(50)
+                        .pragma("case_sensitive_like", "ON")
+                        .pragma("journal_mode", "WAL")
+                        .pragma("synchronous", "NORMAL")
+                        .pragma("mmap_size", "134217728")
+                        .pragma("journal_size_limit", "67108864")
+                        .pragma("cache_size", "2000")
+                });
+            }
         }
         let db = Database::connect(opts).await.map_err(|e| e.to_string())?;
         let post = post::Entity::find_by_id(1)

@@ -133,7 +133,7 @@ macro_rules! on_both {
         let db = Db::connect("sqlite::memory:").await.unwrap();
         setup(&db, false).await;
         $body(&db).await;
-        if let Ok(url) = crate::common::pg_url() {
+        if let Ok(url) = crate::common::pg_test_url() {
             let _guard = PG_LOCK.lock().await;
             let db = Db::connect(&url).await.unwrap();
             setup(&db, true).await;

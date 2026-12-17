@@ -10,7 +10,7 @@ use loco_orm::raw;
 
 #[tokio::test]
 async fn range_and_uuid_defaults_dump_as_values() -> Result<()> {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("be_dump_pg_range_uuid: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

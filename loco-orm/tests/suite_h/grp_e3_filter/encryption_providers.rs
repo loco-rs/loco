@@ -460,7 +460,7 @@ async fn binary_column_is_a_msgpack_message_on_disk() {
 
 #[tokio::test]
 async fn postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("encryption_providers: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

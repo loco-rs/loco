@@ -198,7 +198,7 @@ async fn fixtures_encrypt_on_load() {
 
 #[tokio::test]
 async fn postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("encryption_unique_fixtures: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

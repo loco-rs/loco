@@ -1412,10 +1412,10 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     let mut close = false;
     for _ in 0..=3 {
         let (mut found, mut missing) = (0.0, 0.0);
+        // Alternate the two so a drift in machine speed hits both sums alike (Rails times them in
+        // two blocks; the sums, the 0.5 bound and the retries are Rails').
         for _ in 0..1000 {
             found += time(&user.token).await;
-        }
-        for _ in 0..1000 {
             missing += time("no such token").await;
         }
         close = (found - missing).abs() <= 0.5;

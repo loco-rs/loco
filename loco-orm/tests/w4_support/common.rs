@@ -138,6 +138,55 @@ fn make_iso_schema(url: String) -> String {
     format!("{url}{sep}options=-c%20search_path%3D{name}%2Cpublic")
 }
 
+/// [`pg_url`] narrowed to the calling test: libtest runs each test on a thread named after it, and
+/// this gives that thread a schema of its own, `orm_iso_<pid>_t<n>` (swept with the process's
+/// schemas). Tests in different files then never meet in one `schema_migrations` or table, which
+/// their per-file `Serial` locks alone did not prevent. A test on an unnamed or `main` thread
+/// (`--test-threads=1`) gets the process schema, as with [`pg_url`]. A test that creates an extension
+/// keeps [`pg_url`]: `CREATE EXTENSION` puts the extension's types in the first schema on the path,
+/// and an extension exists once per database, so in a test's own schema the next test could not see it.
+pub fn pg_test_url() -> Result<String, std::env::VarError> {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static URLS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+    let process = pg_url()?;
+    let thread = std::thread::current();
+    let Some(test) = thread.name().filter(|n| *n != "main") else {
+        return Ok(process);
+    };
+    let mut urls = URLS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let urls = urls.get_or_insert_with(HashMap::new);
+    if let Some(url) = urls.get(test) {
+        return Ok(url.clone());
+    }
+    let base = pg_server_url()?;
+    let name = format!("orm_iso_{}_t{}", std::process::id(), urls.len());
+    let admin_url = base.clone();
+    let schema = name.clone();
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async move {
+                let admin = Db::connect(&admin_url).await.unwrap();
+                raw::execute(&format!("CREATE SCHEMA {schema}"))
+                    .run(&admin)
+                    .await
+                    .unwrap();
+                admin.close().await;
+            });
+    })
+    .join()
+    .unwrap();
+    let sep = if base.contains('?') { '&' } else { '?' };
+    let url = format!("{base}{sep}options=-c%20search_path%3D{name}%2Cpublic");
+    urls.insert(test.to_owned(), url.clone());
+    Ok(url)
+}
+
 /// The bare `ORM_PG_URL`, for a test that makes its own database or schema and writes nothing
 /// to `public`.
 pub fn pg_server_url() -> Result<String, std::env::VarError> {

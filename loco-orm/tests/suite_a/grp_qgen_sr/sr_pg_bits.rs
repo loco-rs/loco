@@ -50,7 +50,7 @@ async fn sql_type(db: &Db, sql: &str) -> Result<String> {
 
 #[tokio::test]
 async fn pg_bits() -> Result<()> {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("sr_pg_bits: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };

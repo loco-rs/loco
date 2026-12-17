@@ -127,7 +127,7 @@ async fn serialized_binary_data_can_be_encrypted() {
 
 #[tokio::test]
 async fn binary_data_can_be_encrypted_postgres() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

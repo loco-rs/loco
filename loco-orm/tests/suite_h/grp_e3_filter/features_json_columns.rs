@@ -109,7 +109,7 @@ async fn json_documents_round_trip_typed() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     every_check(&db, false).await?;
-    if let Ok(url) = crate::common::pg_url() {
+    if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
             raw::execute(statement).run(&db).await?;

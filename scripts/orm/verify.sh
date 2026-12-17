@@ -564,7 +564,7 @@ for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
   fi
   # D1816: jobs.txt = "NAME BIN PKGDIR K N" (K=0: whole binary); shard jobs first, when shard.sh exists.
   local shard="$L/loco-orm-conformance/tools/shard.sh" shards="${ORM_VERIFY_PG_SHARDS:-associations:3 querying:2 migrations:2}"
-  local b d n stem sn k
+  local b d n stem sn k x
   : >"$tmp/jobs.txt"; : >"$tmp/jobs.rest"
   while IFS=$'\t' read -r b d; do
     n="$(basename "$b")"; stem="${n%-*}"; sn=0
@@ -578,11 +578,22 @@ for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
     fi
   done <"$tmp/bins.txt"
   cat "$tmp/jobs.rest" >>"$tmp/jobs.txt"
+  # D3818: "STEM BIN PKGDIR FILTER" for each serial-group entry whose binary is in this run.
+  : >"$D/pgserial.txt"
+  for x in $PG_SERIAL; do
+    while IFS=$'\t' read -r b d; do
+      n="$(basename "$b")"; [ "${n%-*}" = "${x%%:*}" ] && echo "${x%%:*} $b $d ${x#*:}" >>"$D/pgserial.txt"
+    done <"$tmp/bins.txt"
+  done
+  export PGC_SERIAL="$PG_SERIAL"
   pgc_one() {  # pgc_one TMP ISO SHARD NAME BIN PKGDIR K N: one binary (or shard K/N) in its own database; rc to <name>.rc
-    local n="$4" cmd=("$5")
+    local n="$4" cmd=("$5") skip=() x stem
     [ "$7" -gt 0 ] && cmd=("$3" "$5" "$7" "$8" --)
+    # D3818: the serial group's tests run later, alone (pg_serial); skip them here.
+    stem="${4%.s*}"; stem="${stem%-*}"
+    for x in ${PGC_SERIAL:-}; do [ "${x%%:*}" = "$stem" ] && skip+=(--skip "${x#*:}"); done
     ( cd "$6" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$6" ORACLE_REPORT="$1/$n.jsonl" \
-        bash "$2" "${cmd[@]}" --test-threads=1 ) >"$1/$n.out" 2>&1
+        bash "$2" "${cmd[@]}" ${skip[@]+"${skip[@]}"} --test-threads=1 ) >"$1/$n.out" 2>&1
     echo $? >"$1/$n.rc"
   }
   export -f pgc_one
@@ -608,6 +619,31 @@ for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
   [ "$(cat "$tmp/doc.rc" 2>/dev/null || echo 1)" = 0 ] || { rc=1; echo "pg_conf_isolated: doctests failed" >>"$out"; }
   note_timeouts "$out"
   rm -rf "$tmp"
+  return $rc
+}
+# D3818: timing-sensitive Postgres tests (pool checkout deadlines, keepalive, max_age, the
+# secure_password timing comparison) failed only under V4's parallel load (verify 158, 159) and pass
+# alone. pg_conf_isolated skips them; pg_serial runs them after every other V4 job has finished, one
+# entry at a time, each in its own database, and appends the output to tests-conformance-postgres.txt
+# and its oracle report. Rails' asserts and timeouts are unchanged. ORM_VERIFY_PG_SERIAL="" turns it off.
+PG_SERIAL="${ORM_VERIFY_PG_SERIAL-adapters:connection_pool:: misc:secure_password__test_authenticate_by_takes_the_same_amount_of_time}"
+pg_serial() {
+  [ -s "$D/pgserial.txt" ] || return 0
+  local iso="$L/loco-orm/tools/pg_isolate.sh" out="$D/tests-conformance-postgres.txt" tmp="$D/pgserial"
+  local rc=0 i=0 stem b d f r
+  mkdir -p "$tmp"
+  while read -r stem b d f; do
+    i=$((i + 1))
+    ( cd "$d" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$d" ORACLE_REPORT="$tmp/$i.jsonl" \
+        bash "$iso" "$b" "$f" --test-threads=1 ) >"$tmp/$i.out" 2>&1 </dev/null
+    r=$?
+    printf '     Running %s (serial: %s)\n' "$b" "$f" >>"$out"
+    cat "$tmp/$i.out" >>"$out"
+    cat "$tmp/$i.jsonl" >>"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+    [ "$r" = 0 ] || { rc=1; echo "pg_serial: $stem $f exited $r" >>"$out"; }
+  done <"$D/pgserial.txt"
+  note_timeouts "$tmp"/*.out
+  rm -rf "$tmp" "$D/pgserial.txt"
   return $rc
 }
 conformance_pg() {
@@ -664,6 +700,7 @@ v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_UR
   if conf_or_skip; then bg conformance_pg; fi
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
+  pg_serial || rc=1
   drop_lock
   return $rc
 }
