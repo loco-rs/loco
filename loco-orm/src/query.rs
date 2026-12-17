@@ -3758,13 +3758,15 @@ impl<S, M, K> Grouped<S, M, K> {
     }
 
     /// One aggregate per group, keyed by the grouping.
-    async fn per_group<A, I, E>(
+    async fn per_group<A, I, V, E>(
         self,
         aggregate: A,
         db: &E,
-    ) -> Result<std::collections::HashMap<K, A::Output>>
+        value: fn(A::Output) -> V,
+    ) -> Result<std::collections::HashMap<K, V>>
     where
         K: Eq + std::hash::Hash + 'static,
+        V: 'static,
         A: Projection<S, I>,
         E: Executor,
     {
@@ -3772,10 +3774,10 @@ impl<S, M, K> Grouped<S, M, K> {
         let mut columns = self.key;
         aggregate.nodes(&mut columns);
         ast.columns = columns;
-        let (key, value) = (self.decode_key, decoder::<S, I, A>());
-        let rows = Select::<S, (K, A::Output)> {
+        let (key, one) = (self.decode_key, decoder::<S, I, A>());
+        let rows = Select::<S, (K, V)> {
             ast,
-            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(row, at)?))),
+            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(one(row, at)?)))),
             _marker: PhantomData,
         };
         Ok(rows.all(db).await?.into_iter().collect())
@@ -3786,10 +3788,7 @@ impl<S, M, K> Grouped<S, M, K> {
     where
         K: Eq + std::hash::Hash + 'static,
     {
-        let counts = self
-            .per_group::<_, (ByExpr<InAgg<NoScope>>,), E>((crate::expr::count(),), db)
-            .await?;
-        Ok(counts.into_iter().map(|(key, (n,))| (key, n)).collect())
+        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((crate::expr::count(),), db, |(n,)| n).await
     }
 
     /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`).
@@ -3805,10 +3804,7 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let sums = self
-            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::sum(expr),), db)
-            .await?;
-        Ok(sums.into_iter().map(|(key, (sum,))| (key, sum)).collect())
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::sum(expr),), db, |(v,)| v).await
     }
 
     /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
@@ -3820,10 +3816,7 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let averages = self
-            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::avg(expr),), db)
-            .await?;
-        Ok(averages.into_iter().map(|(key, (avg,))| (key, avg)).collect())
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::avg(expr),), db, |(v,)| v).await
     }
 
     /// `MIN(expr)` in each group (Rails `group(:status).minimum(:total)`).
@@ -3834,10 +3827,7 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let mins = self
-            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::min(expr),), db)
-            .await?;
-        Ok(mins.into_iter().map(|(key, (min,))| (key, min)).collect())
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::min(expr),), db, |(v,)| v).await
     }
 
     /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
@@ -3848,10 +3838,7 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let maxes = self
-            .per_group::<_, (ByExpr<InAgg<I>>,), E>((crate::expr::max(expr),), db)
-            .await?;
-        Ok(maxes.into_iter().map(|(key, (max,))| (key, max)).collect())
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::max(expr),), db, |(v,)| v).await
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
