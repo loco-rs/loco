@@ -37,11 +37,11 @@ impl Post {
 
     pub async fn create_from(params: CreatePost, db: &Db) -> ModelResult<Self> {
         Ok(Self::new()
-            .title(params.title)
-            .content(params.content)
-            .status(params.status.as_str())
-            .price(params.price)
-            .published_at(None)
+            .set(Post::title, params.title)
+            .set(Post::content, params.content)
+            .set(Post::status, params.status.as_str())
+            .set(Post::price, params.price)
+            .set(Post::published_at, None)
             .create(db)
             .await?)
     }
@@ -49,10 +49,10 @@ impl Post {
     pub async fn update_from(self, params: UpdatePost, db: &Db) -> ModelResult<Self> {
         Ok(self
             .change()
-            .title(params.title)
-            .content(params.content)
-            .status(params.status.as_str())
-            .price(params.price)
+            .set(Post::title, params.title)
+            .set(Post::content, params.content)
+            .set(Post::status, params.status.as_str())
+            .set(Post::price, params.price)
             .update(db)
             .await?)
     }
