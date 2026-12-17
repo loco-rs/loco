@@ -69,8 +69,17 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         .parent_id(Some(north.id))
         .create(db)
         .await?;
-    for (shop, name, price) in [(north.id, "Tea", 3), (north.id, "Coffee", 4), (south.id, "Mug", 10)] {
-        Item::new().shop_id(shop).name(name).price(price).create(db).await?;
+    for (shop, name, price) in [
+        (north.id, "Tea", 3),
+        (north.id, "Coffee", 4),
+        (south.id, "Mug", 10),
+    ] {
+        Item::new()
+            .shop_id(shop)
+            .name(name)
+            .price(price)
+            .create(db)
+            .await?;
     }
     Ok(())
 }
@@ -161,9 +170,15 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
     assert_eq!(by_shop.len(), 2);
     assert_eq!(by_shop.values().copied().max(), Some(2));
     let names = Item::group(Item::shop_id).minimum(Item::name, db).await?;
-    assert_eq!(names.values().flatten().map(String::as_str).max(), Some("Mug"));
+    assert_eq!(
+        names.values().flatten().map(String::as_str).max(),
+        Some("Mug")
+    );
     let tallest = Item::group(Item::shop_id).maximum(Item::name, db).await?;
-    assert_eq!(tallest.values().flatten().map(String::as_str).max(), Some("Tea"));
+    assert_eq!(
+        tallest.values().flatten().map(String::as_str).max(),
+        Some("Tea")
+    );
     let sums = Item::group(Item::shop_id).sum(Item::price, db).await?;
     let mut sums: Vec<_> = sums.into_values().flatten().collect();
     sums.sort();

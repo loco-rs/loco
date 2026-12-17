@@ -186,7 +186,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mut sizes = Vec::new();
     let batches = dee
         .related(Author::books)
-        .batch_size(4).find_in_batches(db, async |rows: Vec<Book>| {
+        .batch_size(4)
+        .find_in_batches(db, async |rows: Vec<Book>| {
             sizes.push(rows.len());
             Ok(())
         })
@@ -205,7 +206,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mut seen_titles = Vec::new();
     let n = dee
         .related(Author::books)
-        .batch_size(2).find_each(db, async |book: Book| {
+        .batch_size(2)
+        .find_each(db, async |book: Book| {
             seen_titles.push(book.title);
             Ok(())
         })
@@ -273,7 +275,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         let mut names = Vec::new();
         other
             .related(Book::tags)
-            .batch_size(1).find_each(db, async |t: Tag| {
+            .batch_size(1)
+            .find_each(db, async |t: Tag| {
                 names.push(t.name);
                 Ok(())
             })

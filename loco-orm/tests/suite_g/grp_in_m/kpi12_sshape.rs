@@ -234,7 +234,8 @@ async fn s_rows_empty() {
         assert!(page.items.is_empty());
         assert_eq!((page.total_items, page.total_pages), (0, 0));
         let batches = Row::query()
-            .batch_size(10).find_in_batches(&db, async |_| panic!("no batch for no rows"))
+            .batch_size(10)
+            .find_in_batches(&db, async |_| panic!("no batch for no rows"))
             .await
             .unwrap();
         assert_eq!(batches, 0);
@@ -470,7 +471,8 @@ async fn s_page_boundaries() {
         for (size, want) in [(1u64, 10u64), (3, 4), (10, 1), (11, 1), (1000, 1)] {
             let mut got = Vec::new();
             let batches = Row::query()
-                .batch_size(size).find_in_batches(&db, async |b| {
+                .batch_size(size)
+                .find_in_batches(&db, async |b| {
                     got.extend(ids_of(&b));
                     Ok(())
                 })
@@ -1089,7 +1091,8 @@ async fn s_key_uuid() {
         assert_eq!(ordered, sorted, "{d}: db order equals the byte order");
         let mut batched = Vec::new();
         KUuid::query()
-            .batch_size(2).find_in_batches(&db, async |b| {
+            .batch_size(2)
+            .find_in_batches(&db, async |b| {
                 batched.extend(b.iter().map(|k| k.id));
                 Ok(())
             })
@@ -1277,7 +1280,8 @@ async fn s_key_composite2() {
         // batches and keyset order agree on the pair.
         let mut walked = Vec::new();
         C2::query()
-            .batch_size(4).find_in_batches(&db, async |b| {
+            .batch_size(4)
+            .find_in_batches(&db, async |b| {
                 walked.extend(b.iter().map(|r| (r.b, r.a)));
                 Ok(())
             })
@@ -1439,7 +1443,8 @@ async fn s_key_composite3() {
         );
         let mut order = Vec::new();
         C3::query()
-            .batch_size(2).find_in_batches(&db, async |b| {
+            .batch_size(2)
+            .find_in_batches(&db, async |b| {
                 order.extend(b.iter().map(|r| (r.room, r.name.clone(), r.day)));
                 Ok(())
             })
@@ -2521,7 +2526,8 @@ async fn s_soft_deleted_mix() {
         );
         let mut batched = 0;
         SdKid::query()
-            .batch_size(128).find_in_batches(&db, async |b| {
+            .batch_size(128)
+            .find_in_batches(&db, async |b| {
                 assert!(b.iter().all(|k| k.n % 2 == 1));
                 batched += b.len();
                 Ok(())

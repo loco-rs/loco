@@ -39,6 +39,7 @@ pub use compose::{
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::marker::PhantomData;
 
@@ -46,7 +47,7 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
+use crate::expr::{self, ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
@@ -2670,7 +2671,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.distinct = false;
             return self.aggregate(crate::expr::sum_distinct(expr), db).await;
         }
-        self.aggregate(crate::expr::sum(expr), db).await
+        self.aggregate(expr::sum(expr), db).await
     }
 
     /// `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows.
@@ -2680,7 +2681,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(crate::expr::min(expr), db).await
+        self.aggregate(expr::min(expr), db).await
     }
 
     /// `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows.
@@ -2690,7 +2691,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(crate::expr::max(expr), db).await
+        self.aggregate(expr::max(expr), db).await
     }
 
     /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
@@ -2707,7 +2708,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.distinct = false;
             return self.aggregate(crate::expr::avg_distinct(expr), db).await;
         }
-        self.aggregate(crate::expr::avg(expr), db).await
+        self.aggregate(expr::avg(expr), db).await
     }
 
     /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
@@ -3047,7 +3048,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             if rows.len() != keys.len() {
                 return Err(not_found());
             }
-            let mut by_key: std::collections::HashMap<M::Key, L::Output> = rows
+            let mut by_key: HashMap<M::Key, L::Output> = rows
                 .into_iter()
                 .map(|row| (Borrow::<M>::borrow(&row).key(), row))
                 .collect();
@@ -3776,7 +3777,7 @@ impl<S, M, K> Grouped<S, M, K> {
         aggregate: A,
         db: &E,
         value: fn(A::Output) -> V,
-    ) -> Result<std::collections::HashMap<K, V>>
+    ) -> Result<HashMap<K, V>>
     where
         K: Eq + std::hash::Hash + 'static,
         V: 'static,
@@ -3797,11 +3798,12 @@ impl<S, M, K> Grouped<S, M, K> {
     }
 
     /// The rows in each group (Rails `Order.group(:status).count`).
-    pub async fn count<E: Executor>(self, db: &E) -> Result<std::collections::HashMap<K, i64>>
+    pub async fn count<E: Executor>(self, db: &E) -> Result<HashMap<K, i64>>
     where
         K: Eq + std::hash::Hash + 'static,
     {
-        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((crate::expr::count(),), db, |(n,)| n).await
+        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((expr::count(),), db, |(n,)| n)
+            .await
     }
 
     /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`).
@@ -3809,7 +3811,7 @@ impl<S, M, K> Grouped<S, M, K> {
         self,
         expr: X,
         db: &E,
-    ) -> Result<std::collections::HashMap<K, Option<<X::Type as crate::expr::Summable>::Sum>>>
+    ) -> Result<HashMap<K, Option<<X::Type as crate::expr::Summable>::Sum>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
@@ -3817,11 +3819,12 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::sum(expr),), db, |(v,)| v).await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::sum(expr),), db, |(v,)| v)
+            .await
     }
 
     /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
-    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<f64>>>
+    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
@@ -3829,29 +3832,32 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::avg(expr),), db, |(v,)| v).await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::avg(expr),), db, |(v,)| v)
+            .await
     }
 
     /// `MIN(expr)` in each group (Rails `group(:status).minimum(:total)`).
-    pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<X::Type>>>
+    pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::min(expr),), db, |(v,)| v).await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v)
+            .await
     }
 
     /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
-    pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<std::collections::HashMap<K, Option<X::Type>>>
+    pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((crate::expr::max(expr),), db, |(v,)| v).await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v)
+            .await
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
@@ -4130,7 +4136,7 @@ impl<S, T> Select<S, T> {
         let keys: Vec<<R::Target as crate::model::Keyed>::Key> =
             rows.iter().filter_map(&key).map(Into::into).collect();
         let found = <R::Target as crate::model::Keyed>::find_present(keys, db).await?;
-        let by_key: std::collections::HashMap<_, _> = found
+        let by_key: HashMap<_, _> = found
             .into_iter()
             .map(|record| (crate::model::Keyed::key(&record), record))
             .collect();

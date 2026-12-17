@@ -174,7 +174,8 @@ async fn batches_check(db: &Db) -> Result<()> {
     }
     let mut seen = Vec::new();
     Pair::query()
-        .batch_size(2).in_batches()
+        .batch_size(2)
+        .in_batches()
         .each(db, async |batch| {
             for pair in batch
                 .relation()
