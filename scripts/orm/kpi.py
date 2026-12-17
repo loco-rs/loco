@@ -53,7 +53,8 @@ NO_RUN_REASON_RE = re.compile(r"^# // no_run: \S")
 def guide_fences(guide=GUIDE):
     """D3823: the guide's Rust code blocks (doctests via the `guide` feature) by kind. A block is `run`
     (compiled; plain `rust`), `no_run` (with a `# // no_run: <reason>` first line), `no_run_bare` (no
-    reason) or `ignored`; `compile_fail` blocks are left out. None when the guide is missing."""
+    reason) or `ignored`; `compile_fail` blocks are left out. Target: 0 ignored, 0 no_run_bare.
+    None when the guide is missing."""
     if not os.path.isdir(guide):
         return None
     c = {"run": 0, "no_run": 0, "no_run_bare": 0, "ignored": 0}
@@ -314,12 +315,12 @@ def kpi_rows(rows, vdir, state):
     else:
         text.append(f"guide examples {NYM}")
         parts.append(None)
-    # D3823: guide code blocks by kind, from the source; target 0 ignored.
+    # D3823: guide code blocks by kind, from the source; target 0 ignored and 0 no_run without reason.
     gf = guide_fences(GUIDE if state == O.STATE else os.path.join(state, "guide"))
     if gf:
         text.append(f"guide blocks {gf['run']} run, {gf['no_run']} no_run with reason, "
                     f"{gf['no_run_bare']} no_run without reason, {gf['ignored']} ignored")
-        parts.append(gf["ignored"] == 0)
+        parts.append(gf["ignored"] == gf["no_run_bare"] == 0)
     out[7] = ("; ".join(text), verdict(parts))
 
     # 8. mutation score
