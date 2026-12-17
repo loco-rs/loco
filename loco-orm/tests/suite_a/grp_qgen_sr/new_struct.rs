@@ -71,6 +71,13 @@ async fn deserializes_and_skips() {
     assert_eq!(new.title, "Dune");
     assert_eq!(new.pages, Some(3));
     assert_eq!(new.owner_id, None);
+    let missing = serde_json::from_str::<NewBook>(r#"{"pages":3}"#)
+        .err()
+        .unwrap();
+    assert!(
+        missing.to_string().contains("missing field `title`"),
+        "{missing}"
+    );
 }
 
 #[tokio::test]

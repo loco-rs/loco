@@ -87,4 +87,12 @@ async fn deserializes_patch_params() {
     assert_eq!(changes.pages, Some(500));
     assert_eq!(changes.owner_id, None);
     assert_eq!(changes.title, None);
+    // A given null clears a nullable column; form text reads as a number.
+    let changes: BookChanges = serde_json::from_str(r#"{"subtitle":null,"pages":"7"}"#).unwrap();
+    assert_eq!(changes.subtitle, Some(None));
+    assert_eq!(changes.pages, Some(7));
+    let bad = serde_json::from_str::<BookChanges>(r#"{"pages":"many"}"#)
+        .err()
+        .unwrap();
+    assert!(bad.to_string().starts_with("pages: "), "{bad}");
 }

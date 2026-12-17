@@ -679,16 +679,8 @@ impl<'a> Generator<'a> {
     pub(crate) fn new_struct(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
-        let root_text = krate.to_string().replace(' ', "");
-        let serde_crate = format!("{root_text}::__private::serde");
-        let vis = self.vis;
-        let model = self.model;
-        let draft = &self.new_shape;
+        let (vis, model, draft) = (self.vis, self.model, &self.new_shape);
         let name = format_ident!("New{}", self.model_name);
-        let (mut fields, mut binds, mut defaults, mut bounds) = (vec![], vec![], vec![], vec![]);
-        // Each bound under `for<'__d>` is checked where it is used, so a model with a field type
-        // that has no `Default` (or cannot be deserialized) still compiles.
-        let mut de_bounds = String::new();
         let columns = self.fields.iter().filter(|f| {
             !f.key
                 && !f.managed
@@ -696,80 +688,95 @@ impl<'a> Generator<'a> {
                 && !f.lock_version
                 && matches!(f.kind, FieldKind::Plain)
         });
-        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
-        for (field, column) in columns
-            .map(|f| (f, f.column.clone()))
-            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
-        {
-            let ident = &field.ident;
-            let ty = &field.ty;
-            let skip = field.param_skip.then(|| quote!(#[serde(skip)]));
-            if !field.param_skip {
-                de_bounds += &format!(
-                    "for<'__d> {}: {serde_crate}::Deserialize<'de>,",
-                    quote!(#ty)
-                );
-            }
-            let bind = quote!(#p::SqlType::to_bind(v));
+        let (mut fields, mut reads, mut binds) = (vec![], vec![], vec![]);
+        let (mut idents, mut de_bounds, mut bounds) = (vec![], vec![], vec![]);
+        for (field, column) in self.with_transients(columns) {
+            let (ident, ty) = (&field.ident, &field.ty);
+            let key = ident.unraw().to_string();
+            idents.push(ident);
             if field.required() && !field.param_skip && !field.transient {
                 fields.push(quote!(pub #ident: #ty,));
-                binds.push(quote! { { let v = &self.#ident; __v.push((#column, #bind)); } });
+                reads.push(quote!(#ident: __m.req(#key)?,));
+                binds.push(
+                    quote!(#p::put(&mut __v, #column, ::core::option::Option::Some(&self.#ident));),
+                );
                 bounds.push(quote!(#ty: ::core::default::Default));
             } else {
-                fields
-                    .push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<#ty>,));
-                binds.push(quote! {
-                    if let ::core::option::Option::Some(v) = &self.#ident { __v.push((#column, #bind)); }
+                fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
+                reads.push(match field.param_skip {
+                    true => quote!(#ident: ::core::option::Option::None,),
+                    false => quote!(#ident: __m.opt(#key)?,),
                 });
+                binds.push(quote!(#p::put(&mut __v, #column, self.#ident.as_ref());));
             }
-            defaults.push(quote!(#ident: ::core::default::Default::default(),));
+            if !field.param_skip {
+                de_bounds.push(ty);
+            }
         }
+        let de = self.de_impl(&name, &reads, &de_bounds);
         quote! {
             /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(db, NewPost { .. })`,
             /// or deserialized from request params. `validate` checks the model's rules without the database.
             #[allow(dead_code)]
-            #[derive(#p::serde::Deserialize)]
-            #[serde(crate = #serde_crate, bound(deserialize = #de_bounds))]
-            #vis struct #name {
-                #(#fields)*
-            }
-
+            #vis struct #name { #(#fields)* }
+            #de
             impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
                 fn default() -> Self {
-                    Self { #(#defaults)* }
+                    Self { #(#idents: ::core::default::Default::default(),)* }
                 }
             }
-
             impl #name {
-                #[allow(clippy::redundant_clone)]
                 fn __binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut __v = ::std::vec::Vec::new();
                     #(#binds)*
                     __v
                 }
-
                 /// Whether the row passes the model's `#[validate]` rules, without writing
                 /// (Rails `valid?` on a new record). Uniqueness is checked by `create`.
                 pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                     #p::validate_new::<#model>(&#draft::<()>::__generated(self.__binds()))
                 }
             }
-
             impl #p::NewRow<#model> for #name {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     #draft::<()>::__generated(self.__binds())
                 }
             }
-
             impl #p::PartialRow<#model> for #name {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     #draft::<()>::__generated(self.__binds())
                 }
             }
-
             impl #p::NewRecord<#model> for #name {
                 fn __given(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     self.__binds()
+                }
+            }
+        }
+    }
+
+    /// The settable columns, then the non-decimal transients (`~name`).
+    fn with_transients<'f>(
+        &'f self,
+        columns: impl Iterator<Item = &'f FieldInfo>,
+    ) -> impl Iterator<Item = (&'f FieldInfo, String)> {
+        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
+        columns
+            .map(|f| (f, f.column.clone()))
+            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
+    }
+
+    /// `Deserialize` by name through `DeMap`, one call per field. Each bound is under
+    /// `for<'__d>`, so it is checked where it is used and a model with a field type that cannot
+    /// be deserialized still compiles.
+    fn de_impl(&self, name: &Ident, reads: &[Tokens], types: &[&syn::Type]) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        quote! {
+            impl<'de> #p::serde::Deserialize<'de> for #name where #(for<'__d> #types: #p::serde::de::DeserializeOwned,)* {
+                fn deserialize<__D: #p::serde::Deserializer<'de>>(__d: __D) -> ::core::result::Result<Self, __D::Error> {
+                    let mut __m = #p::DeMap::read(__d)?;
+                    ::core::result::Result::Ok(Self { #(#reads)* })
                 }
             }
         }
@@ -781,10 +788,8 @@ impl<'a> Generator<'a> {
     pub(crate) fn changes_struct(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
-        let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
         let (vis, model) = (self.vis, self.model);
         let name = format_ident!("{}Changes", self.model_name);
-        let (mut fields, mut sets, mut de_bounds) = (vec![], vec![], String::new());
         let columns = self.fields.iter().filter(|f| {
             !f.key
                 && !f.lock_version
@@ -792,48 +797,37 @@ impl<'a> Generator<'a> {
                 && !f.generated
                 && matches!(f.kind, FieldKind::Plain)
         });
-        let transients = self.transients.iter().filter(|f| f.decimal_cast.is_none());
-        for (field, column) in columns
-            .map(|f| (f, f.column.clone()))
-            .chain(transients.map(|f| (f, format!("~{}", f.ident.unraw()))))
-        {
+        let (mut fields, mut reads, mut sets, mut bounds) = (vec![], vec![], vec![], vec![]);
+        for (field, column) in self.with_transients(columns) {
             let (ident, ty) = (&field.ident, &field.ty);
-            let skip = field.param_skip.then(|| quote!(#[serde(skip)]));
+            let key = ident.unraw().to_string();
+            let null = field.nullable && !field.transient;
+            let (ty_full, read, put) = match null {
+                true => (
+                    quote!(::core::option::Option<#ty>),
+                    quote!(__m.given(#key)?),
+                    quote!(#p::put_null),
+                ),
+                false => (quote!(#ty), quote!(__m.opt(#key)?), quote!(#p::put)),
+            };
+            fields.push(quote!(pub #ident: ::core::option::Option<#ty_full>,));
+            reads.push(match field.param_skip {
+                true => quote!(#ident: ::core::option::Option::None,),
+                false => quote!(#ident: #read,),
+            });
+            sets.push(quote!(#put(&mut __v, #column, self.#ident.as_ref());));
             if !field.param_skip {
-                de_bounds += &format!(
-                    "for<'__d> {}: {serde_crate}::Deserialize<'de>,",
-                    quote!(#ty)
-                );
-            }
-            if field.nullable && !field.transient {
-                fields.push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<::core::option::Option<#ty>>,));
-                sets.push(quote! {
-                    match self.#ident {
-                        ::core::option::Option::Some(::core::option::Option::Some(v)) => __v.push((#column, #p::SqlType::to_bind(&v))),
-                        ::core::option::Option::Some(::core::option::Option::None) => {
-                            __v.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
-                        }
-                        ::core::option::Option::None => {}
-                    }
-                });
-            } else {
-                fields
-                    .push(quote!(#skip #[serde(default)] pub #ident: ::core::option::Option<#ty>,));
-                sets.push(quote! {
-                    if let ::core::option::Option::Some(v) = self.#ident { __v.push((#column, #p::SqlType::to_bind(&v))); }
-                });
+                bounds.push(ty);
             }
         }
+        let de = self.de_impl(&name, &reads, &bounds);
         quote! {
             /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(db, PostChanges { .. })`,
             /// or deserialized from PATCH params. A `None` field is left as it is.
             #[allow(dead_code)]
-            #[derive(::core::default::Default, #p::serde::Deserialize)]
-            #[serde(crate = #serde_crate, bound(deserialize = #de_bounds))]
-            #vis struct #name {
-                #(#fields)*
-            }
-
+            #[derive(::core::default::Default)]
+            #vis struct #name { #(#fields)* }
+            #de
             impl #p::ChangeRow<#model> for #name {
                 fn __sets(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut __v = ::std::vec::Vec::new();
