@@ -258,23 +258,7 @@ pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, 
             };
             with = Some(path.path.clone());
         } else if pair.path.is_ident("on") {
-            let names: Vec<&Expr> = match &pair.value {
-                Expr::Array(array) => array.elems.iter().collect(),
-                other => vec![other],
-            };
-            for name in names {
-                let id = match name {
-                    Expr::Path(path) => path.path.get_ident(),
-                    _ => None,
-                };
-                let Some(id) = id else {
-                    return Err(Error::new(
-                        name.span(),
-                        "expected a context name such as `create`",
-                    ));
-                };
-                contexts.push(context_variant(id));
-            }
+            contexts.extend(context_variants(&pair.value)?);
         } else {
             return Err(Error::new(
                 pair.path.span(),

@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, path::Path};
 
+use crate::inflect::Inflect;
 use crate::RRgen;
-use cruet::Inflector;
 use heck::{ToLowerCamelCase, ToUpperCamelCase};
 use serde_json::{json, Value};
 

@@ -10,7 +10,7 @@
 //! It is the single source of truth for column type information used by the
 //! migration/model/scaffold generators.
 
-use cruet::Inflector;
+use crate::inflect::Inflect;
 use heck::ToUpperCamelCase;
 
 use crate::{Error, Result};
