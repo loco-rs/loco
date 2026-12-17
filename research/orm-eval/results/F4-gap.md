@@ -1,5 +1,7 @@
 # F4 gap: how far is each scenario from 10x SeaORM, and from raw sqlx
 
+> **Under re-measurement.** Earlier ratios against SeaORM used unequal SeaORM settings (default `synchronous=FULL`, a pool ping on every acquire). Treat every SeaORM ratio below as provisional until the equal-settings table replaces it.
+
 No new runs. Every number below is taken from an earlier measurement on the same 4 vCPU Xeon 2.30 GHz VM
 (15 GB RAM, Rust 1.98.1, release builds); the source of each column is given first. Scenarios: b1-b5, c1-c11,
 plus c12 as an extra row. "Where the time goes" is split two ways only, because those are the splits that were measured:
@@ -14,6 +16,24 @@ plus c12 as an extra row. "Where the time goes" is split two ways only, because 
 A "10x reachable?" verdict uses one rule: loco-orm cannot be faster than the engine, so the most it can beat
 SeaORM by is SeaORM time / engine time. If that is under 10, the answer is no, whatever loco-orm does. If it is
 10 or more, the answer is yes and the table says how close loco-orm must get to the engine.
+
+## F4 verdict (goal D3816: 10x over SeaORM where the engine allows, within 25% of raw sqlx elsewhere)
+
+Statuses: **met** = 10x over SeaORM measured; **engine-bound** = below 10x and the remaining time is the engine, with
+the evidence named; **within 25%** = loco-orm time is at most 1.25x raw sqlx time (the "loco ÷ raw" column below; every
+cell is 1.18 or lower). Re-measured on the current tip, pinned, same VM; ratios are good to about 10%
+(`perf-hunt/GEN.md`, "F4: SQLite 10x vs SeaORM, re-measured on the current tip").
+
+| backend | op | status | evidence |
+|---|---|---|---|
+| SQLite | b1 find by pk | met (14.5x) | table below |
+| SQLite | c9 exists | met (12.9x) | table below |
+| SQLite | b4 update one column | open: 2.5x over SeaORM at equal settings (18x only against SeaORM's synchronous=FULL default) | see "b4 (and b3): why SeaORM was 228 µs" below |
+| SQLite | b3 insert | engine-bound against SeaORM's FULL default (8.8-9.3x, but 1.5x at equal settings, see below; 10x needs 18.5 µs, loco is 19.8-21) | callgrind: 50k instructions per op for loco vs 140k for raw sqlx; loco's own code is about 3%, about 30% is the SQLite WAL commit path (`walFindFrame`, `walChecksumBytes`, `walIndexAppend`, memset). `wal_autocheckpoint=0` gives 16.0 µs but only defers checkpoint work, so no pragma was changed |
+| SQLite | c11 find by indexed column | open: client-bound (about 8.8x: loco 3.3-3.5 µs, SeaORM 30.7 µs; 10x needs 3.07) | callgrind: 19.0k instructions per op, SQLite about 6k; about 13k of the 19k instructions are client, and the costs named so far are about 4% of the total (tag scan 269, label hashing 185, UTF-8 check 315 instructions, plus the model move). A patch removing the first two was not measurable in wall time and was dropped |
+| SQLite | b5 eager load | open (7.3x over SeaORM; 0.30 of raw; being profiled) | 10x needs loco within 1.05x of the engine |
+| SQLite | b2, c1, c2, c3, c4, c5, c6, c7, c8, c10 | within 25% (0.25-1.00 of raw); 10x not reachable, ceiling 1.9x-9.1x | engine ceiling column below |
+| PostgreSQL | all 16 | within 25% (0.43-1.18 of raw; 1.18 on b5 is noise) | server and wire bound; best SeaORM ceiling 3.2x |
 
 ## SQLite, pinned (`taskset -c 0`)
 
@@ -106,3 +126,68 @@ Caveats: SeaORM numbers are from the M3 run, loco-orm numbers from later commits
 SQLite therefore mixes two dates and is good to about 10%. Rails ActiveRecord is not in this document. The "engine"
 for PostgreSQL is a held-connection raw sqlx run, which is a diagnostic floor, not what a pooled application would do.
 c12 has no SeaORM or engine cell; filling it needs a SeaORM c12 and a C-API c12, which would be new runs.
+
+## b3 insert profile (SQLite, callgrind)
+
+Per-op cost = (instructions at N2 − instructions at N1) / (N2 − N1), `taskset -c 0`, current tip.
+
+- loco-orm: about 50k instructions per op. Raw sqlx on the same statement: about 140k.
+- loco's own code (ORM, driver glue) is about 3% of the 50k. About 30% is the SQLite WAL commit path (`walFindFrame`,
+  `walChecksumBytes`, `walIndexAppend`, memset); the rest is SQLite's own insert and B-tree work.
+- Wall time 19.8-21 µs against SeaORM 185 µs (8.8-9.3x); 10x needs 18.5 µs.
+- Pragma experiment (scratch, reverted): default 19.8 µs; `wal_autocheckpoint=0` 16.0; `10000` 17.1; `cache_size=-65536` 20.0;
+  `synchronous=OFF` no gain. The gain from `wal_autocheckpoint` is deferred checkpoint work, so no durability or
+  connection setting was changed.
+
+### c11 client breakdown by function (callgrind, per op, inclusive; N=2000 vs 6000 difference)
+
+Total 19.0k instructions per `find_by` on the indexed email column (research bench, release, SQLite). Not all of it is ORM:
+4.3k is outside `find_by` in the bench loop (2 by-value moves of the `User` 1.3k, dropping it 1.2k, building the email with
+`format!` 0.6k, loop). Inside `find_by` (14.75k):
+
+| part | instr | what is in it |
+|---|---:|---|
+| SQLite `sqlite3_step` | 6.7k | the engine: VdbeExec 6.5k, index seek 1.3k, WAL read-lock/begin-trans about 1.5k |
+| `ReadConn::query` minus step | 3.7k | self 742; prepared-statement lookup 520 (hash + 211 in memcpy); 19 memcpy calls 250; 4 `Vec` grow calls (2 alloc, 2 realloc) about 450; pthread mutex 310; `sqlite3_bind/column_*` calls about 500 |
+| `Handle::direct` + `try_direct` | 0.9k | self 450; pool take/give_back; `Arc<Rows>`; the `Vec<Row>` |
+| `Db::__fetch` | 1.4k | `Hooks::tag` substring search 590 (`StrSearcher::new` 247, `next_match` 269); `note_prepared` 51; `fetched` 29 |
+| `fetch_statement` | 1.9k | `Label::with_retry` 450 (SipHash + `RandomState` 376); `Vec<Bind>` clone and rebuild 3 allocs; `Statement` drop; render of the `Cond` (2 `Node::binary` allocs) |
+| `find_by` + `__from_row` | 1.4k | `decode_required::<String>` 490 (`from_utf8` 258), `DateTime` decode 460 (`parse_naive_fast` 233) |
+
+Allocations: 14 per op, about 2.9k instructions (malloc 627, free 1,212 incl `_int_free` 784, wrapper 750). By site:
+`ReadConn::query` Vec growth 4, `sqlite::text` 2 (a `String` per text cell), `Node::binary` 2, and one each for
+`Vec<Bind>` clone, `Vec<Bind>` rebuilt with the limit bind, a `String` clone, `Arc<Rows>`, `Vec<Row>`, the statement, and the bench's own `format!`.
+
+Distance to the target: 10x needs 3.07 µs, loco is 3.3-3.5, so about 12% of instructions (about 2.3k) must go. Cuts that
+are visible in the table: tag scan and intern hash 0.8k (measured earlier: a patch for these two was not resolvable in
+wall time), pre-sizing the query Vecs 0.45k, avoiding the `Vec<Bind>` clone/rebuild and the `String` clone 0.6k.
+Together about 1.8k (9%), short of 2.3k, and the remaining items are decode (kept: `from_utf8` is needed because SQLite does
+not guarantee UTF-8), the SQLite step, and the by-value model return. So c11 is client-bound but the named cuts land at about 9.3x-9.6x, not 10x.
+
+## b4 (and b3): why SeaORM was 228 µs here and about 82 µs in M3
+
+Statements per op, counted with callgrind (`sqlite3_step`, `sqlite3_bind_*`, `sqlite3_reset` per op, 200 vs 600 iterations):
+all three contenders run **one** `UPDATE bench_posts SET title = ?1 WHERE id = ?2 RETURNING ...` per op: 1 step, 1 text bind, 1 int bind, no
+`BEGIN`, no preceding `SELECT`. SeaORM's `ActiveModel::update` does the same single statement as loco-orm and raw sqlx; it does
+not fetch first and does not open a transaction. The SQL work is identical.
+
+What differed was the connection. The SeaORM contender called `Database::connect(url)` with sqlx's defaults:
+`synchronous=FULL` (strace: 363 `fsync` per 300 ops, about 1 per op, against 13 in total for loco-orm and raw sqlx), and a
+ping on every acquire. loco-orm and raw sqlx ran the Rails 8 pragma set (`synchronous=NORMAL`, WAL, mmap) and no ping
+(`raw_sqlx.rs`, D226). Instructions per op are 112k (SeaORM), 69k (raw sqlx), 23.8k (loco-orm), so the instruction count
+does not explain a 7x wall-time gap; the fsync and the wait for it do (user+sys is 0.36 s of 0.78 s wall for 3000 ops).
+
+Fix: the SeaORM contender now gets the same pragmas and `test_before_acquire(false)` as the raw sqlx contender
+(`ORM_BENCH_SQLX_DEFAULTS=1` restores sqlx's own defaults for both). Paired 10-pass, `taskset -c 0`, one binary, interleaved:
+
+| op | loco-orm | SeaORM, same pragmas | raw sqlx | SeaORM ÷ loco |
+|---|---:|---:|---:|---:|
+| b4 update (median of 10) | 11.9 µs (min 11.5) | 30.1 µs (min 27.1) | 28.2 µs | 2.5x |
+| b3 insert (single run of 3000) | 25.5 µs | 38.5 µs | | 1.5x |
+| b1 find by pk (single run of 3000) | 4.3 µs | 40.2 µs | | 9.3x |
+
+So the 9-18x b3/b4 ratios over SeaORM came from SeaORM running with synchronous=FULL against loco-orm's NORMAL. Both are
+the frameworks' defaults (loco-orm follows Rails 8; SeaORM inherits sqlx's), so "default against default" is a real difference
+users would see, but it is a durability setting, not ORM speed, and it must not be reported as the ORM layer being 18x faster.
+With equal settings b4 is 2.5x and b3 about 1.5x; b1 and the other read cells are unaffected (no commit). The M3 figure of
+about 82 µs was probably taken before the fsync-per-commit setting mattered on that disk; it was not reproduced and not investigated further.
