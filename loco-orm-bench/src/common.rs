@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use sqlx::{Connection, Executor, Row};
 
 /// Measured runs per operation; the reported figure is their median.
-pub const RUNS: usize = 5;
+pub const RUNS: usize = 10;
 /// Seeded users (ids 1..=100) and posts per user. User 101 is the sink for b3's inserts, so b5
 /// always loads exactly `USERS * POSTS_PER_USER` posts.
 pub const USERS: usize = 100;

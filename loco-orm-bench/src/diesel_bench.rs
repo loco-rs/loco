@@ -150,13 +150,27 @@ macro_rules! contender {
 
 fn connect_sqlite(t: &Target) -> Result<SqliteConnection, String> {
     let path = t.path.as_ref().ok_or("sqlite target has no path")?;
-    // The file is already in WAL mode (stored in the file); synchronous stays at SQLite's default,
-    // FULL, which is what sqlx (and so loco-orm and Sea-ORM) use too.
+    // Same pragma set as the other contenders (raw_sqlx.rs D226); ORM_BENCH_SQLX_DEFAULTS=1 keeps SQLite's defaults.
     let mut conn =
         SqliteConnection::establish(&path.display().to_string()).map_err(|e| e.to_string())?;
-    diesel::sql_query("PRAGMA foreign_keys = ON")
-        .execute(&mut conn)
-        .map_err(|e| e.to_string())?;
+    let pragmas: &[&str] = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+        &[
+            "PRAGMA foreign_keys = ON",
+            "PRAGMA case_sensitive_like = ON",
+            "PRAGMA journal_mode = WAL",
+            "PRAGMA synchronous = NORMAL",
+            "PRAGMA mmap_size = 134217728",
+            "PRAGMA journal_size_limit = 67108864",
+            "PRAGMA cache_size = 2000",
+        ]
+    } else {
+        &["PRAGMA foreign_keys = ON"]
+    };
+    for pragma in pragmas {
+        diesel::sql_query(*pragma)
+            .execute(&mut conn)
+            .map_err(|e| e.to_string())?;
+    }
     Ok(conn)
 }
 
