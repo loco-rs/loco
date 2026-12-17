@@ -17,9 +17,6 @@ mod gen_module;
 mod gen_parts;
 mod gen_relations;
 mod gen_shape;
-mod inflector;
-#[cfg(test)]
-mod inflector_cases;
 mod inline_fns;
 mod model;
 mod relation_parse;
@@ -246,12 +243,12 @@ fn rel_hash(name: &str) -> u64 {
 /// `has_many … through` looks for on the join model when `source` is not written, the
 /// relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
-    inflector::singularize(name)
+    loco_inflector::singularize(name)
 }
 
 /// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
 fn pluralize(snake: &str) -> String {
-    inflector::pluralize(snake)
+    loco_inflector::pluralize(snake)
 }
 
 fn type_text(ty: &Type) -> String {

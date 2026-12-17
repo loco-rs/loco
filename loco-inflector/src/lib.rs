@@ -8,6 +8,9 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
+#[cfg(test)]
+mod inflector_cases;
+
 type Rules = Vec<(Regex, String)>;
 
 struct Inflections {
@@ -191,8 +194,8 @@ pub fn singularize(word: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::inflector_cases::{IRREGULARITIES, SINGULAR_TO_PLURAL};
     use super::*;
-    use crate::inflector_cases::{IRREGULARITIES, SINGULAR_TO_PLURAL};
 
     fn cap(word: &str) -> String {
         let mut chars = word.chars();
@@ -264,6 +267,17 @@ mod tests {
         }
         assert_eq!(pluralize("plurals"), "plurals");
         assert_eq!(pluralize(""), "");
+    }
+
+    /// Rails treats `-ta` as a plural of `-tum` (`data`), so `delta` and `beta` pluralize to
+    /// themselves; `alpha` is an ordinary word.
+    #[test]
+    fn greek_letters() {
+        for (singular, plural) in [("delta", "delta"), ("beta", "beta"), ("alpha", "alphas")] {
+            assert_eq!(pluralize(singular), plural);
+        }
+        assert_eq!(singularize("alphas"), "alpha");
+        assert_eq!(singularize("deltas"), "delta");
     }
 
     #[test]

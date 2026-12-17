@@ -1,7 +1,8 @@
 use std::path::Path;
 
+use crate::inflect::Inflect;
 use crate::RRgen;
-use cruet::Inflector;
+use cruet::case::snake::to_snake_case;
 use heck::ToUpperCamelCase;
 use serde_json::{json, Value};
 
@@ -50,8 +51,8 @@ fn reference_vars(col: &column::Column, target: &str, fk_field: Option<&str>) ->
         "relation": relation,
         "fk": fk,
         "custom_fk": fk_field.is_some() || renamed,
-        "table": target.to_plural().to_snake_case(),
-        "module": target.to_plural().to_snake_case(),
+        "table": to_snake_case(&target.to_plural()),
+        "module": to_snake_case(&target.to_plural()),
         "model": target.to_singular().to_upper_camel_case(),
         "nullable": col.nullable,
     })
@@ -135,7 +136,7 @@ pub fn generate(
         col["enum_name"] = json!(full);
         col["rust_type"] = json!(rust);
     }
-    let module = name.to_plural().to_snake_case();
+    let module = to_snake_case(&name.to_plural());
     require_reference_targets(rrgen, &module, &references)?;
     let targets = has_many_targets(rrgen, &module, &references);
     let enums: Vec<&Value> = columns

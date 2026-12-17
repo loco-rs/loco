@@ -1,0 +1,11 @@
+[package]
+name = "loco-inflector"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Active Support's English inflector (pluralize, singularize)"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+regex = "1"

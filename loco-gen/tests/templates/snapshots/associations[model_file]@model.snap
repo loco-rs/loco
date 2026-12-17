@@ -13,7 +13,7 @@ pub enum PostStatus {
     Published,
 }
 
-#[model(table_name = "posts", crate = loco_rs::orm, timestamps)]
+#[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[belongs_to(user: User)]
 #[belongs_to(editor: User, foreign_key = editor_id)]

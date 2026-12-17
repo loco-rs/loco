@@ -16,6 +16,7 @@ use std::{
 pub mod column;
 #[cfg(feature = "with-db")]
 mod infer;
+mod inflect;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
