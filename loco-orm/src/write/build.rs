@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use crate::col::Virtual;
-use crate::error::{ErrorKind, ValidationErrors};
+use crate::error::{Error, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
@@ -14,7 +14,6 @@ use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationCo
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
-use crate::Result;
 
 /// A new record being built (Rails `Post.new` before `save`): `Post::new()` starts it with the
 /// model's defaults, `.set(column, value)` fills a column, `.create(db)` inserts it. A column the
@@ -167,7 +166,7 @@ impl<M: Model> Build<M> {
     fn finished(self) -> Result<Vec<(&'static str, Bind)>> {
         let values = M::__generated(self.values);
         match missing::<M>(&values) {
-            Some(errors) => Err(crate::Error::Validation(errors)),
+            Some(errors) => Err(Error::Validation(errors)),
             None => Ok(values),
         }
     }
@@ -213,7 +212,7 @@ impl<M: Model> Build<M> {
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         let values = self.generated();
         if let Some(errors) = missing::<M>(&values) {
-            return Err(crate::Error::Validation(errors));
+            return Err(Error::Validation(errors));
         }
         crate::write::validate_new_with::<M, E>(&values, db).await
     }
@@ -261,13 +260,13 @@ impl<M: Model> Build<M> {
     /// Rails `attribute_present?` of an unsaved record.
     #[must_use]
     pub fn present<C: Column<Model = M>>(&self, column: C) -> bool {
-        crate::Attribute::present(&self.attribute(column))
+        crate::present::Attribute::present(&self.attribute(column))
     }
 
     /// Rails `title?` of an unsaved record.
     #[must_use]
     pub fn predicate<C: Column<Model = M>>(&self, column: C) -> bool {
-        crate::Attribute::predicate(&self.attribute(column))
+        crate::present::Attribute::predicate(&self.attribute(column))
     }
 
     /// The value set for `name`, the last one when it was set twice.

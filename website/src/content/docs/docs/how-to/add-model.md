@@ -134,8 +134,8 @@ use myapp::models::posts::Post;
 
 let boot = boot_test::<App>().await?;
 let post = Post::new()
-    .user_id(Id::new(1))
-    .title("hello")
+    .set(Post::user_id, Id::new(1))
+    .set(Post::title, "hello")
     .create(&boot.app_context.db)
     .await?;
 
