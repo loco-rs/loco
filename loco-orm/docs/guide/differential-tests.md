@@ -71,7 +71,7 @@ PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the w
 every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
 `delete_all` (predicate, `IN` subquery, joined), `insert_all` (plain and `on_conflict_ignore`),
 `upsert_all` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
-`ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
+`ignore()`), `counters(..).add`, `touch_all` and `batch_size(n).in_batches().update_all`.
 
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};

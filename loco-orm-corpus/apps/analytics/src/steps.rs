@@ -763,7 +763,8 @@ async fn a19(db: &Db) -> Value {
     let mut revenue = Decimal::ZERO;
     let mut value_int = 0i128;
     Event::filter(Event::property_id.eq(1))
-        .in_batches(10_000)
+        .batch_size(10_000)
+        .in_batches()
         .each_record(db, async |e| {
             rows += 1;
             revenue += e.revenue.unwrap_or_default();
@@ -802,7 +803,8 @@ async fn a20(db: &Db) -> Value {
     let mut hasher = Sha256::new();
     let mut rows = 0i64;
     Event::filter(Event::property_id.eq(1))
-        .in_batches(10_000)
+        .batch_size(10_000)
+        .in_batches()
         .each_record(db, async |e| {
             rows += 1;
             let s = |v: &String| v.clone();

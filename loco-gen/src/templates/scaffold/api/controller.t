@@ -18,7 +18,8 @@ use crate::{
         common::Page,
         {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
     },
-    models::{{ snake_plural }}::{{ pascal_singular }},
+    models::{{ snake_plural }}::{{ pascal_singular }},{% if has_owner %}
+    models::users::User,{% endif %}
 };
 
 #[debug_handler]
@@ -47,13 +48,18 @@ async fn get_one(
 
 #[debug_handler]
 async fn create(
-{% if auth %}    _auth: auth::JWT,
+{% if has_owner %}    auth: auth::JWTWithUser<User>,
+{% elif auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Json(params): Json<Create{{ pascal_singular }}>,
 ) -> Result<Response> {
     let item = {{ pascal_singular }}::new()
         {%- for f in fields %}
+        {%- if f.owner %}
+        .{{ f.field_name }}(auth.user.id)
+        {%- else %}
         .{{ f.field_name }}({{ f.set_expr }})
+        {%- endif %}
         {%- endfor %}
         .create(&ctx.db)
         .await?;
@@ -72,7 +78,9 @@ async fn update(
         .await?
         .change()
         {%- for f in fields %}
+        {%- if not f.owner %}
         .{{ f.field_name }}({{ f.set_expr }})
+        {%- endif %}
         {%- endfor %}
         .update(&ctx.db)
         .await?;

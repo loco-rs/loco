@@ -255,7 +255,7 @@ pub fn dialect_of(url: &str) -> Result<Dialect> {
     }
 }
 
-#[allow(dead_code)]
+#[cfg(not(all(feature = "sqlite", feature = "postgres")))]
 fn disabled(feature: &'static str) -> Error {
     Error::Configuration(format!(
         "loco-orm was built without the `{feature}` feature"

@@ -63,13 +63,13 @@ impl From<crate::models::{{ snake_plural }}::{{ pascal_singular }}> for {{ pasca
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}pub struct Create{{ pascal_singular }} {
-{% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
+{% for f in fields %}{% if not f.owner %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
 {% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
-{% endfor %}}
+{% endif %}{% endfor %}}
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}pub struct Update{{ pascal_singular }} {
-{% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
+{% for f in fields %}{% if not f.owner %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
 {% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
-{% endfor %}}
+{% endif %}{% endfor %}}

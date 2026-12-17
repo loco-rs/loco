@@ -364,7 +364,8 @@ async fn b15(db: &Db) -> Value {
 /// B16 `in_batches(of: 2).update_all`: the total of the rows written over every batch.
 async fn b16(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(2)))
-        .in_batches(2)
+        .batch_size(2)
+        .in_batches()
         .update_all(db, |c| c.score(7))
         .await
         .unwrap();
@@ -374,7 +375,8 @@ async fn b16(db: &Db) -> Value {
 /// B17 `in_batches(of: 2).delete_all` with a condition.
 async fn b17(db: &Db) -> Value {
     let n = Member::filter(Member::score.eq(7))
-        .in_batches(2)
+        .batch_size(2)
+        .in_batches()
         .delete_all(db)
         .await
         .unwrap();

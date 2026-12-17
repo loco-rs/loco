@@ -245,7 +245,8 @@ async fn m05(db: &Db) -> Value {
 async fn m06(db: &Db) -> Value {
     let mut sizes: Vec<usize> = vec![];
     let batches = Artwork::query()
-        .find_in_batches(3, db, async |rows: Vec<Artwork>| {
+        .batch_size(3)
+        .find_in_batches(db, async |rows: Vec<Artwork>| {
             sizes.push(rows.len());
             Ok(())
         })
@@ -254,7 +255,8 @@ async fn m06(db: &Db) -> Value {
     let mut seen: Vec<i64> = vec![];
     let mut total = 0i64;
     Artwork::filter(Artwork::on_view())
-        .find_each(2, db, async |a: Artwork| {
+        .batch_size(2)
+        .find_each(db, async |a: Artwork| {
             seen.push(a.id.into_inner());
             total += a.value as i64;
             Ok(())
@@ -267,12 +269,14 @@ async fn m06(db: &Db) -> Value {
 /// museum.07 in_batches: bulk writes per batch (no counters, no hooks), then a batched delete_all.
 async fn m07(db: &Db) -> Value {
     let written = Artwork::filter(Artwork::in_gallery(2))
-        .in_batches(2)
+        .batch_size(2)
+        .in_batches()
         .update_all(db, |c| c.value(1))
         .await
         .unwrap();
     let deleted = Artwork::filter(Artwork::status.eq(Status::Retired))
-        .in_batches(1)
+        .batch_size(1)
+        .in_batches()
         .delete_all(db)
         .await
         .unwrap();

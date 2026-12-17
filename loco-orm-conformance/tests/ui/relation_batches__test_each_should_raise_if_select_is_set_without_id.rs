@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn each(db: &Db) -> Result<()> {
-    Post::query().select(Post::title).find_each(1, db, |_| Ok(())).await
+    Post::query().select(Post::title).batch_size(1).find_each(db, |_| Ok(())).await
 }
 
 fn main() {}

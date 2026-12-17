@@ -880,15 +880,6 @@ pub fn owner_only_last(hops: &mut [Hop]) {
     }
 }
 
-/// `limit` and `offset` of the scopes along `hops`, for a read of one
-/// owner's rows (`related`).
-pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
-    for hop in hops {
-        ast.limit = hop.scope.limit.or(ast.limit);
-        ast.offset = hop.scope.offset.or(ast.offset);
-    }
-}
-
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
 pub fn scope_last<M: Model, S, L: LoadSet<M>>(
@@ -2333,39 +2324,44 @@ where
 #[doc(hidden)]
 pub struct Declared<I>(PhantomData<fn() -> I>);
 
-impl<R, I> Inverse<R> for Declared<I>
-where
-    R: Relation,
-    I: Inverse<R>,
-{
-    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
-    fn values<N: LoadSet<R::Target>>(
-        owner: &R::Source,
-        nested: N::Values,
-    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
-        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
-    }
-    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
-    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
-        I::lazy(owner, loads)
-    }
-    type Eager = I::Eager;
-    fn eager() -> Self::Eager {
-        I::eager()
-    }
-    fn found(target: &R::Target, owner: &R::Source) {
-        I::found(target, owner);
-    }
-    fn info() -> Option<RelationInfo> {
-        I::info()
-    }
-    fn declared() -> bool {
-        I::declared()
-    }
-    fn strict_lazy() -> bool {
-        I::strict_lazy()
-    }
+macro_rules! declared_inverse {
+    ($name:ident, $eager:ty, $mk:expr, $strict:expr) => {
+        impl<R, I> Inverse<R> for $name<I>
+        where
+            R: Relation,
+            I: Inverse<R>,
+        {
+            type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
+            fn values<N: LoadSet<R::Target>>(
+                owner: &R::Source,
+                nested: N::Values,
+            ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+                <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
+            }
+            type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
+            fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+                I::lazy(owner, loads)
+            }
+            type Eager = $eager;
+            fn eager() -> Self::Eager {
+                $mk
+            }
+            fn found(target: &R::Target, owner: &R::Source) {
+                I::found(target, owner);
+            }
+            fn info() -> Option<RelationInfo> {
+                I::info()
+            }
+            fn declared() -> bool {
+                I::declared()
+            }
+            fn strict_lazy() -> bool {
+                $strict
+            }
+        }
+    };
 }
+declared_inverse!(Declared, I::Eager, I::eager(), I::strict_lazy());
 
 /// [`Declared`] for a relation written `strict_loading` (Rails `has_many :x, strict_loading:
 /// true`): a lazy read of the relation, `record.related(rel)`, is refused with
@@ -2376,39 +2372,12 @@ where
 #[doc(hidden)]
 pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
 
-impl<R, I> Inverse<R> for DeclaredStrict<I>
-where
-    R: Relation,
-    I: Inverse<R>,
-{
-    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
-    fn values<N: LoadSet<R::Target>>(
-        owner: &R::Source,
-        nested: N::Values,
-    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
-        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
-    }
-    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
-    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
-        I::lazy(owner, loads)
-    }
-    type Eager = (StrictMark, I::Eager);
-    fn eager() -> Self::Eager {
-        (StrictMark, I::eager())
-    }
-    fn found(target: &R::Target, owner: &R::Source) {
-        I::found(target, owner);
-    }
-    fn info() -> Option<RelationInfo> {
-        I::info()
-    }
-    fn declared() -> bool {
-        I::declared()
-    }
-    fn strict_lazy() -> bool {
-        true
-    }
-}
+declared_inverse!(
+    DeclaredStrict,
+    (StrictMark, I::Eager),
+    (StrictMark, I::eager()),
+    true
+);
 
 /// The load list of `record.related(rel)`.
 #[doc(hidden)]
@@ -5386,16 +5355,7 @@ where
         let [hop] = hops.as_slice() else {
             return false;
         };
-        let scope = &hop.scope;
-        hop.extra.is_none()
-            && hop.to_table == <R::Target as Model>::TABLE
-            && scope.filter.is_none()
-            && scope.order.is_empty()
-            && !scope.distinct
-            && scope.pending.is_none()
-            && scope.limit.is_none()
-            && scope.offset.is_none()
-            && scope.joins.is_empty()
+        self.pool_applies_to(hop)
     }
 
     /// The pool rows that stand in for a parent's target, by key (the last row of a key
@@ -6159,22 +6119,8 @@ pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
 /// The link of `#[has_many(.., as = field)]` on `S`: the target's `<field>_id` holds `S`'s
 /// key, and its `<field>_type` holds `S`'s stored name.
 #[doc(hidden)]
-pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
-    assert!(
-        P::ID_COLUMNS.len() == 1,
-        "a `has_many(as = ..)` over a composite-key `#[polymorphic(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
-    );
-    let table = <P::Model as Model>::TABLE;
-    Hop {
-        from_table: S::TABLE,
-        key: None,
-        from_col: S::KEY_COLUMN,
-        to_table: table,
-        to_col: P::ID_COLUMN,
-        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
-        scope: default_hop_scope::<P::Model>(),
-        rest: &[],
-    }
+pub fn morph_hop<S: Keyed, P: MorphTo<S>>(field: P) -> Hop {
+    morph_hop_of::<S, S, P>(field)
 }
 
 /// [`morph_hop`] for an STI subtype `S` of the base `B`: the reference stores the base class name

@@ -1999,21 +1999,7 @@ mod tests {
             name: "tags_tag".to_owned(),
             table: "tags".to_owned(),
             columns: vec!["tag".to_owned()],
-            expression: None,
-            unique: false,
-            where_: None,
-            nulls_not_distinct: false,
-            concurrently: false,
-            using: None,
-            include: Vec::new(),
-            desc: Vec::new(),
-            order_text: Vec::new(),
-            order_all: None,
-            opclass: Vec::new(),
-            lengths: Vec::new(),
-            comment: None,
-            if_exists: false,
-            undo: false,
+            ..Default::default()
         };
         let ops = [
             DdlOp::CreateTable {
@@ -2312,21 +2298,7 @@ mod golden {
             name: s("ix_a"),
             table: s("posts"),
             columns: strs(&["a", "b"]),
-            expression: None,
-            unique: false,
-            where_: None,
-            nulls_not_distinct: false,
-            concurrently: false,
-            using: None,
-            include: Vec::new(),
-            order_text: Vec::new(),
-            order_all: None,
-            desc: Vec::new(),
-            lengths: Vec::new(),
-            opclass: Vec::new(),
-            comment: None,
-            if_exists: false,
-            undo: false,
+            ..Default::default()
         }
     }
 

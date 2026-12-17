@@ -46,6 +46,8 @@ pub struct PostDto {
     pub price: Decimal,
     #[ts(type = "string | null")]
     pub published_at: Option<Timestamp>,
+    #[ts(type = "number")]
+    pub user_id: i64,
     #[ts(type = "string")]
     pub created_at: Timestamp,
     #[ts(type = "string")]
@@ -61,6 +63,7 @@ impl From<crate::models::posts::Post> for PostDto {
             status: PostStatus::from(m.status),
             price: m.price,
             published_at: m.published_at,
+            user_id: m.user_id.into_inner(),
             created_at: m.created_at,
             updated_at: m.updated_at,
         }

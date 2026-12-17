@@ -348,7 +348,8 @@ async fn a13(db: &Db) -> Value {
     Document::query()
         .includes(Document::reviews)
         .includes(Document::author)
-        .find_each(2, db, async |d| {
+        .batch_size(2)
+        .find_each(db, async |d| {
             out.lock().unwrap().push(json!([
                 d.title,
                 d.reviews().len(),
@@ -366,7 +367,8 @@ async fn a14(db: &Db) -> Value {
     let out = std::sync::Mutex::new(Vec::new());
     Document::filter(Document::published.eq(true))
         .includes(Document::labels)
-        .find_in_batches(3, db, async |batch| {
+        .batch_size(3)
+        .find_in_batches(db, async |batch| {
             out.lock().unwrap().push(json!(batch
                 .iter()
                 .map(|d| json!([

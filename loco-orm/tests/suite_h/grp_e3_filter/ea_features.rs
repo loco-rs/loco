@@ -24,6 +24,7 @@ pub struct Item {
     pub id: Id<Item>,
     pub shop_id: Id<Shop>,
     pub name: String,
+    pub price: i64,
 }
 
 loco_orm::alias!(pub ShopAgain = Shop as "ea_shops_again");
@@ -31,7 +32,7 @@ loco_orm::alias!(pub ShopAgain = Shop as "ea_shops_again");
 const SQLITE_DDL: [&str; 2] = [
     "CREATE TABLE ea_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parent_id INTEGER)",
     "CREATE TABLE ea_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     shop_id INTEGER NOT NULL REFERENCES ea_shops(id), name TEXT NOT NULL)",
+     shop_id INTEGER NOT NULL REFERENCES ea_shops(id), name TEXT NOT NULL, price INTEGER NOT NULL)",
 ];
 
 const POSTGRES_DDL: [&str; 4] = [
@@ -39,7 +40,7 @@ const POSTGRES_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS ea_shops",
     "CREATE TABLE ea_shops (id bigserial PRIMARY KEY, name text NOT NULL, parent_id bigint)",
     "CREATE TABLE ea_items (id bigserial PRIMARY KEY, \
-     shop_id bigint NOT NULL REFERENCES ea_shops(id), name text NOT NULL)",
+     shop_id bigint NOT NULL REFERENCES ea_shops(id), name text NOT NULL, price bigint NOT NULL)",
 ];
 
 #[test]
@@ -68,10 +69,15 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Shop::parent_id, Some(north.id))
         .create(db)
         .await?;
-    for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
+    for (shop, name, price) in [
+        (north.id, "Tea", 3),
+        (north.id, "Coffee", 4),
+        (south.id, "Mug", 10),
+    ] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
+            .set(Item::price, price)
             .create(db)
             .await?;
     }
@@ -159,6 +165,28 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
         .count(db)
         .await?;
     assert_eq!(joined, 2);
+    // `Item.group(:shop_id).count`, and `sum` / `average` / `minimum` / `maximum` the same way.
+    let by_shop = Item::group(Item::shop_id).count(db).await?;
+    assert_eq!(by_shop.len(), 2);
+    assert_eq!(by_shop.values().copied().max(), Some(2));
+    let names = Item::group(Item::shop_id).minimum(Item::name, db).await?;
+    assert_eq!(
+        names.values().flatten().map(String::as_str).max(),
+        Some("Mug")
+    );
+    let tallest = Item::group(Item::shop_id).maximum(Item::name, db).await?;
+    assert_eq!(
+        tallest.values().flatten().map(String::as_str).max(),
+        Some("Tea")
+    );
+    let sums = Item::group(Item::shop_id).sum(Item::price, db).await?;
+    let mut sums: Vec<_> = sums.into_values().flatten().collect();
+    sums.sort();
+    assert_eq!(sums, [7, 10]);
+    let means = Item::group(Item::shop_id).average(Item::price, db).await?;
+    let mut means: Vec<_> = means.into_values().flatten().collect();
+    means.sort_by(f64::total_cmp);
+    assert_eq!(means, [3.5, 10.0]);
     let lefts = Shop::left_joins(Shop::items).count(db).await?;
     assert_eq!(lefts, 3);
     assert_eq!(

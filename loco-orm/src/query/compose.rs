@@ -1276,7 +1276,7 @@ pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
     V::aggregate()
 }
 
-impl<S, M> Grouped<S, M> {
+impl<S, M, K> Grouped<S, M, K> {
     /// The SQL of the grouped query read as whole rows (no projection yet), with the values
     /// bound to its placeholders. An empty `group(())` leaves the plain query.
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {

@@ -58,7 +58,8 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
         db.on_statement(move |_| *sink.lock().unwrap() += 1);
         let mut batches: Vec<Vec<String>> = Vec::new();
         Person::query()
-            .in_batches(3)
+            .batch_size(3)
+            .in_batches()
             .cursor((Person::team, Person::id))
             .load(true)
             .each(&db, async |b| {

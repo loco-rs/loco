@@ -29,7 +29,9 @@ export function Edit() {
     if (data) {
       setForm({
 {%- for f in fields %}
+{%- if not f.owner %}
         {{ f.field_name }}: data.{{ f.field_name }},
+{%- endif %}
 {%- endfor %}
       });
     }
@@ -67,6 +69,7 @@ export function Edit() {
       <h1>Edit {{ pascal_singular }}</h1>
       <form onSubmit={handleSubmit}>
 {%- for f in fields %}
+{%- if not f.owner %}
         <div>
           <label htmlFor="{{ f.field_name }}">{{ f.label }}</label>
 {%- if f.input_kind == "select" %}
@@ -170,6 +173,7 @@ export function Edit() {
             </p>
           ))}
         </div>
+{%- endif %}
 {%- endfor %}
         <button type="submit" disabled={update{{ pascal_singular }}.isPending}>
           {update{{ pascal_singular }}.isPending ? "Saving…" : "Save"}

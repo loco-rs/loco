@@ -842,6 +842,8 @@ pub struct SelectAst {
     pub order: Vec<OrderAst>,
     pub limit: Option<u64>,
     pub offset: Option<u64>,
+    /// Rows per batch for `in_batches`, `find_in_batches` and `find_each` (Rails `batch_size:`, 1000 unless set). Never rendered.
+    pub batch_size: Option<u64>,
     pub distinct: bool,
     /// `DISTINCT ON (..)` (PostgreSQL only, D786).
     pub distinct_on: Vec<Node>,
@@ -1042,6 +1044,7 @@ impl SelectAst {
             order: Vec::new(),
             limit: None,
             offset: None,
+            batch_size: None,
             distinct: false,
             distinct_on: Vec::new(),
             all_rows: false,

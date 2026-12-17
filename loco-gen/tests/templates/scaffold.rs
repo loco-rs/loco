@@ -37,6 +37,7 @@ fn can_generate() {
             ),
             ("price".to_string(), "decimal!".to_string()),
             ("published_at".to_string(), "tstz".to_string()),
+            ("user".to_string(), "references".to_string()),
         ],
         frontend: true,
         auth: true,
@@ -48,6 +49,7 @@ fn can_generate() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -186,6 +188,7 @@ fn can_generate_backend_only_without_frontend() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
@@ -227,6 +230,7 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -298,6 +302,7 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
@@ -364,6 +369,7 @@ fn no_auth_generates_public_handlers() {
             .add_empty("src/dtos/mod.rs")
             .add_empty("tests/models/mod.rs")
             .add_empty("src/models/mod.rs")
+            .add("src/models/users.rs", "pub struct User {\n}\n")
             .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
             .add("src/app.rs", APP_ROUTS)
             .create()
@@ -450,6 +456,7 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -510,6 +517,7 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -565,6 +573,7 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
@@ -621,6 +630,7 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
@@ -674,6 +684,7 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
@@ -768,6 +779,7 @@ fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/lib.rs", "pub mod app;\npub mod models;\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)

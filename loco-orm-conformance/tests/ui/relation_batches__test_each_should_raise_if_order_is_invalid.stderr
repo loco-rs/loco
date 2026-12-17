@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
  --> tests/ui/relation_batches__test_each_should_raise_if_order_is_invalid.rs:9:47
   |
-9 |     let _ = Post::query().in_batches(1).order("invalid");
+9 |     let _ = Post::query().batch_size(1).in_batches().order("invalid");
   |                                         ----- ^^^^^^^^^ expected `BatchOrder`, found `&str`
   |                                         |
   |                                         arguments to this method are incorrect

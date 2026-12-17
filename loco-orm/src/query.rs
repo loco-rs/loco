@@ -39,6 +39,7 @@ pub use compose::{
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::marker::PhantomData;
 
@@ -46,10 +47,10 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::expr::{ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
+use crate::expr::{self, ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
-use crate::scope::{Opt, Scope, Within};
+use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
 
@@ -388,6 +389,30 @@ fn counted_subquery(mut ast: SelectAst) -> SelectAst {
     let mut outer = ast.wrapped("__counted", vec![Node::CountStar]);
     outer.optimizer_hints = hints;
     outer
+}
+
+/// `COUNT(DISTINCT table.key)` over `ast` as it stands.
+async fn count_distinct_key<E: Executor>(
+    mut ast: SelectAst,
+    table: &'static str,
+    key: &'static str,
+    db: &E,
+) -> Result<i64> {
+    ast.columns = vec![Node::Func(
+        crate::ast::Func::CountDistinct,
+        vec![Node::column(table, key)],
+    )];
+    ast.distinct = false;
+    ast.order.clear();
+    ast.kind = crate::ast::StatementKind::Count;
+    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    match rows.first() {
+        Some(row) => {
+            <i64 as SqlType>::decode(row, 0)?.ok_or_else(|| Error::decode(0, "COUNT returned NULL"))
+        }
+        None => Ok(0),
+    }
 }
 
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
@@ -1454,6 +1479,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Rows per batch for `in_batches`, `find_in_batches` and `find_each` (Rails `batch_size:`);
+    /// 1000 unless set.
+    pub const fn batch_size(mut self, n: u64) -> Self {
+        self.ast.batch_size = Some(n);
+        self
+    }
+
     /// Skip `n` rows.
     pub const fn offset(mut self, n: u64) -> Self {
         self.ast.offset = Some(n);
@@ -1951,16 +1983,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
-    pub fn group<G, I>(self, keys: G) -> Grouped<S, M>
+    pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        ast.group_by = nodes;
+        ast.group_by = nodes.clone();
         Grouped {
             ast,
+            key: nodes,
+            decode_key: decoder::<S, I, G>(),
             _marker: PhantomData,
         }
     }
@@ -2579,21 +2613,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             if ast.is_empty_set() {
                 return Ok(0);
             }
-            ast.columns = vec![Node::Func(
-                crate::ast::Func::CountDistinct,
-                vec![Node::column(M::TABLE, key.name)],
-            )];
-            ast.distinct = false;
-            ast.order.clear();
-            ast.kind = crate::ast::StatementKind::Count;
-            let statement =
-                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            let rows = db.__fetch(statement).await?;
-            return match rows.first() {
-                Some(row) => <i64 as SqlType>::decode(row, 0)?
-                    .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
-                None => Ok(0),
-            };
+            return count_distinct_key(ast, M::TABLE, key.name, db).await;
         }
         count_rows::<E>(ast, db).await
     }
@@ -2651,7 +2671,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.distinct = false;
             return self.aggregate(crate::expr::sum_distinct(expr), db).await;
         }
-        self.aggregate(crate::expr::sum(expr), db).await
+        self.aggregate(expr::sum(expr), db).await
     }
 
     /// `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows.
@@ -2661,7 +2681,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(crate::expr::min(expr), db).await
+        self.aggregate(expr::min(expr), db).await
     }
 
     /// `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows.
@@ -2671,7 +2691,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(crate::expr::max(expr), db).await
+        self.aggregate(expr::max(expr), db).await
     }
 
     /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
@@ -2688,7 +2708,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.distinct = false;
             return self.aggregate(crate::expr::avg_distinct(expr), db).await;
         }
-        self.aggregate(crate::expr::avg(expr), db).await
+        self.aggregate(expr::avg(expr), db).await
     }
 
     /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
@@ -2829,7 +2849,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// many batches ran.
     pub async fn find_in_batches<E>(
         self,
-        size: u64,
         db: &E,
         mut each: impl AsyncFnMut(Vec<L::Output>) -> Result<()>,
     ) -> Result<u64>
@@ -2845,7 +2864,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             create_with: Vec::new(),
             _marker: PhantomData,
         };
-        walk.in_batches(size)
+        walk.in_batches()
             .load(!eager)
             .each(db, async |batch| {
                 if eager {
@@ -2877,7 +2896,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// Answers how many rows were handed over.
     pub async fn find_each<E>(
         self,
-        size: u64,
         db: &E,
         mut each: impl AsyncFnMut(L::Output) -> Result<()>,
     ) -> Result<u64>
@@ -2886,7 +2904,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut n = 0;
-        self.find_in_batches(size, db, async |rows: Vec<L::Output>| {
+        self.find_in_batches(db, async |rows: Vec<L::Output>| {
             for row in rows {
                 each(row).await?;
                 n += 1;
@@ -3030,7 +3048,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             if rows.len() != keys.len() {
                 return Err(not_found());
             }
-            let mut by_key: std::collections::HashMap<M::Key, L::Output> = rows
+            let mut by_key: HashMap<M::Key, L::Output> = rows
                 .into_iter()
                 .map(|row| (Borrow::<M>::borrow(&row).key(), row))
                 .collect();
@@ -3277,7 +3295,10 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     if query.ast.pending == Some(crate::load::OWNER_ONLY) {
         query.ast.pending = None;
     }
-    crate::load::apply_owner_shape(&mut query.ast, &hops);
+    for hop in &hops {
+        query.ast.limit = hop.scope.limit.or(query.ast.limit);
+        query.ast.offset = hop.scope.offset.or(query.ast.offset);
+    }
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
@@ -3668,14 +3689,17 @@ fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result
 }
 
 /// A grouped query waiting for its projection.
-pub struct Grouped<S, M = S> {
+pub struct Grouped<S, M = S, K = ()> {
     ast: SelectAst,
+    /// The select-list nodes of the grouping keys and how a row reads them.
+    key: Vec<Node>,
+    decode_key: DecodeFn<K>,
     _marker: PhantomData<fn() -> (S, M)>,
 }
 
 /// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
 /// HAVING ..)`, as Rails rewrites a grouped relation.
-impl<S, M: Writable> Grouped<S, M> {
+impl<S, M: Writable, K> Grouped<S, M, K> {
     /// A changeset for every row of every group that survives `HAVING`.
     pub fn change(self) -> M::Changes<ManyRows> {
         Changes::for_query(self.ast).into()
@@ -3693,7 +3717,7 @@ impl<S, M: Writable> Grouped<S, M> {
     }
 }
 
-impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
+impl<S, M: crate::model::SoftDelete + Writable, K> Grouped<S, M, K> {
     /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
     /// `delete_all` as a `DELETE`, for a soft-delete model.
     pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
@@ -3704,7 +3728,7 @@ impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
     }
 }
 
-impl<S, M> Grouped<S, M> {
+impl<S, M, K> Grouped<S, M, K> {
     /// Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one ..
     /// GROUP BY .. HAVING .. LIMIT 1`, the select list and order dropped.
     pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
@@ -3732,14 +3756,108 @@ impl<S, M> Grouped<S, M> {
     /// Replace the grouping (Rails `regroup`): `group(a).regroup(b)` groups by `b` only.
     /// `HAVING` stays.
     #[must_use]
-    pub fn regroup<G, I>(mut self, keys: G) -> Self
+    pub fn regroup<G, I>(mut self, keys: G) -> Grouped<S, M, G::Output>
     where
         G: Projection<S, I>,
     {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        self.ast.group_by = nodes;
-        self
+        self.ast.group_by = nodes.clone();
+        Grouped {
+            ast: self.ast,
+            key: nodes,
+            decode_key: decoder::<S, I, G>(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// One aggregate per group, keyed by the grouping.
+    async fn per_group<A, I, V, E>(
+        self,
+        aggregate: A,
+        db: &E,
+        value: fn(A::Output) -> V,
+    ) -> Result<HashMap<K, V>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        V: 'static,
+        A: Projection<S, I>,
+        E: Executor,
+    {
+        let mut ast = self.ast;
+        let mut columns = self.key;
+        aggregate.nodes(&mut columns);
+        ast.columns = columns;
+        let (key, one) = (self.decode_key, decoder::<S, I, A>());
+        let rows = Select::<S, (K, V)> {
+            ast,
+            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(one(row, at)?)))),
+            _marker: PhantomData,
+        };
+        Ok(rows.all(db).await?.into_iter().collect())
+    }
+
+    /// The rows in each group (Rails `Order.group(:status).count`).
+    pub async fn count<E: Executor>(self, db: &E) -> Result<HashMap<K, i64>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+    {
+        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((expr::count(),), db, |(n,)| n)
+            .await
+    }
+
+    /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`).
+    pub async fn sum<X, I, E>(
+        self,
+        expr: X,
+        db: &E,
+    ) -> Result<HashMap<K, Option<<X::Type as crate::expr::Summable>::Sum>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::sum(expr),), db, |(v,)| v)
+            .await
+    }
+
+    /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
+    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::avg(expr),), db, |(v,)| v)
+            .await
+    }
+
+    /// `MIN(expr)` in each group (Rails `group(:status).minimum(:total)`).
+    pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v)
+            .await
+    }
+
+    /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
+    pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<X::Type>>>
+    where
+        K: Eq + std::hash::Hash + 'static,
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v)
+            .await
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
@@ -4018,7 +4136,7 @@ impl<S, T> Select<S, T> {
         let keys: Vec<<R::Target as crate::model::Keyed>::Key> =
             rows.iter().filter_map(&key).map(Into::into).collect();
         let found = <R::Target as crate::model::Keyed>::find_present(keys, db).await?;
-        let by_key: std::collections::HashMap<_, _> = found
+        let by_key: HashMap<_, _> = found
             .into_iter()
             .map(|record| (crate::model::Keyed::key(&record), record))
             .collect();
@@ -4082,7 +4200,7 @@ impl<S, T> Select<S, T> {
 
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        let mut ast = self.ast;
+        let ast = self.ast;
         if let Some(key) = ast.eager_key {
             // The eager-load join repeats each parent: count its distinct keys.
             let plain = ast.limit.is_none()
@@ -4091,21 +4209,8 @@ impl<S, T> Select<S, T> {
                 && ast.group_by.is_empty()
                 && ast.having.is_none();
             if plain {
-                ast.columns = vec![Node::Func(
-                    crate::ast::Func::CountDistinct,
-                    vec![Node::column(ast.table, key)],
-                )];
-                ast.distinct = false;
-                ast.order.clear();
-                ast.kind = crate::ast::StatementKind::Count;
-                let statement =
-                    crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-                let rows = db.__fetch(statement).await?;
-                return match rows.first() {
-                    Some(row) => <i64 as SqlType>::decode(row, 0)?
-                        .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
-                    None => Ok(0),
-                };
+                let table = ast.table;
+                return count_distinct_key(ast, table, key, db).await;
             }
         }
         count_rows::<E>(ast, db).await

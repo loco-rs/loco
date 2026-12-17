@@ -327,7 +327,7 @@ fn combine_checked<M, S, L>(
     base
 }
 
-impl<S> super::Grouped<S> {
+impl<S, K> super::Grouped<S, S, K> {
     /// `self` or `other`: Rails `or` over grouped relations (`groups.having(a).or(groups.having(b))`).
     /// Same rules as [`Query::or`]: the groups must be alike; only `WHERE` and `HAVING` differ.
     #[must_use]

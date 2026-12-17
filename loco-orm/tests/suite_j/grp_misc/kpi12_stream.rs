@@ -79,7 +79,8 @@ async fn interleave(
     let mine = || Note::filter(Note::owner.eq(owner));
     let mut seen = 0u64;
     mine()
-        .find_each(2, outer, async |row: Note| {
+        .batch_size(2)
+        .find_each(outer, async |row: Note| {
             // find.by_key, find.all, agg.count, write.update, conn.raw_query on the inner executor
             assert_eq!(Note::find(row.id, inner).await?.qty, row.qty);
             assert_eq!(mine().all(inner).await?.len(), 5);
@@ -104,7 +105,8 @@ async fn interleave(
     assert_eq!(seen, 5);
     // in_batches over the open iteration, with a create and a delete in the middle
     let batches = mine()
-        .find_in_batches(3, outer, async |_b: Vec<Note>| {
+        .batch_size(3)
+        .find_in_batches(outer, async |_b: Vec<Note>| {
             if writes {
                 let extra = Note::new()
                     .set(Note::owner, owner)

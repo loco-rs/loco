@@ -2614,7 +2614,8 @@ async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     // find_in_batches walks by primary key: a partition, no gaps and no repeats
     let mut seen = Vec::new();
     let batches = St::query()
-        .find_in_batches(128, db, async |b: Vec<St>| {
+        .batch_size(128)
+        .find_in_batches(db, async |b: Vec<St>| {
             seen.extend(b.into_iter().map(|r| r.id));
             Ok(())
         })

@@ -1056,7 +1056,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// Group the rows (Rails `Order.group(:status)`): `Self::query().group(..)`.
-    fn group<G, I>(keys: G) -> crate::query::Grouped<Self::QueryScope, Self>
+    fn group<G, I>(keys: G) -> crate::query::Grouped<Self::QueryScope, Self, G::Output>
     where
         G: crate::query::Projection<Self::QueryScope, I>,
     {

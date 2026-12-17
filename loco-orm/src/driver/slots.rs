@@ -349,7 +349,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The pool's counts as last stored: read with no lock, for a caller that only needs to know whether the pool is
 /// closed, exhausted or contended (a read that skips the pool checks this first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)]
 pub(crate) struct PoolGauge {
     pub closed: bool,
     /// Rails `@max_connections` (`None` is unlimited).
@@ -555,8 +554,8 @@ impl<C: SlotConn> SlotPool<C> {
         self.inner.settings()
     }
 
+    #[cfg(test)]
     /// Change the settings (tests, `ConnectOptions` applied later).
-    #[allow(dead_code)]
     pub(crate) fn configure(&self, change: impl FnOnce(&mut Settings)) {
         let mut settings = lock(&self.inner.settings);
         change(&mut settings);
@@ -683,7 +682,6 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// The pool's counts with no lock taken: as of the last change to the pool, so a caller racing a checkout sees
     /// the counts just before or just after it.
-    #[allow(dead_code)]
     pub(crate) fn gauge(&self) -> PoolGauge {
         let g = &self.inner.gauge;
         let max = g.max.load(Ordering::Acquire);
@@ -695,17 +693,6 @@ impl<C: SlotConn> SlotPool<C> {
             busy: g.busy.load(Ordering::Acquire),
             waiting: g.waiting.load(Ordering::Acquire),
         }
-    }
-
-    /// Slots open: connected ones, leased or idle.
-    #[allow(dead_code)]
-    pub(crate) fn connected_count(&self) -> usize {
-        let state = self.inner.state();
-        state
-            .metas
-            .iter()
-            .filter(|m| m.connected_since.is_some())
-            .count()
     }
 
     /// Rails `pool.checkout_timeout = ..`.

@@ -1248,7 +1248,8 @@ async fn associations__has_many_associations__test_find_each() {
     check("L837", &!clients.collection().loaded());
     let (n, sql) = capture(
         firm.related(CFirm::clients)
-            .find_each(1, &tx, async |_| Ok(())),
+            .batch_size(1)
+            .find_each(&tx, async |_| Ok(())),
     )
     .await;
     n.unwrap();
@@ -1265,7 +1266,7 @@ async fn associations__has_many_associations__test_find_each_with_conditions() {
     let query = firm
         .related(CFirm::clients)
         .filter(CClient::name.eq("Microsoft"));
-    let (n, sql) = capture(query.find_each(1, &tx, async |_| Ok(()))).await;
+    let (n, sql) = capture(query.batch_size(1).find_each(&tx, async |_| Ok(()))).await;
     n.unwrap();
     check("L849", &sql.statements.len());
     check("L856", &!clients.collection().loaded());
@@ -1280,7 +1281,8 @@ async fn associations__has_many_associations__test_find_in_batches() {
     check("L862", &!clients.collection().loaded());
     let (n, sql) = capture(
         firm.related(CFirm::clients)
-            .find_in_batches(2, &tx, async |_| Ok(())),
+            .batch_size(2)
+            .find_in_batches(&tx, async |_| Ok(())),
     )
     .await;
     n.unwrap();
