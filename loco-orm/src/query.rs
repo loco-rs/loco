@@ -349,31 +349,18 @@ async fn explain_ast<E: Executor>(
     // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
     // explains each: the SELECT goes out first, then the EXPLAIN.
     db.__fetch(crate::ast::Statement {
-        locked: false,
-        local: false,
-        sql: sql.clone().into(),
-        binds: statement.binds.clone(),
-        reports: Vec::new(),
         skip_cache: true,
-        internal: false,
-        label: None,
-        asynchronous: false,
+        ..crate::ast::Statement::new(sql.clone(), statement.binds.clone())
     })
     .await?;
     let rows = db
         .__fetch(crate::ast::Statement {
-            locked: false,
-            local: false,
-            sql: format!("{prefix}{sql}").into(),
-            binds: statement.binds,
-            reports: Vec::new(),
             skip_cache: true,
-            internal: false,
             label: Some(crate::ast::Label::new(
                 "",
                 crate::ast::StatementKind::Explain,
             )),
-            asynchronous: false,
+            ..crate::ast::Statement::new(format!("{prefix}{sql}"), statement.binds)
         })
         .await?;
     let plan = plan_text(db.dialect(), &rows)?;
@@ -4854,18 +4841,12 @@ pub async fn explain_collected_with<E: crate::exec::Executor>(
         let prefix = options.prefix(dialect);
         let rows = db
             .__fetch(crate::ast::Statement {
-                locked: false,
-                local: false,
-                sql: format!("{prefix}{sql}").into(),
-                binds,
-                reports: Vec::new(),
                 skip_cache: true,
-                internal: false,
                 label: Some(crate::ast::Label::new(
                     "",
                     crate::ast::StatementKind::Explain,
                 )),
-                asynchronous: false,
+                ..crate::ast::Statement::new(format!("{prefix}{sql}"), binds)
             })
             .await?;
         let plan = plan_text(dialect, &rows)?;

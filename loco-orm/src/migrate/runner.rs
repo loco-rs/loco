@@ -258,17 +258,7 @@ impl Drop for Session {
 }
 
 fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
-    Statement {
-        locked: false,
-        local: false,
-        reports: Vec::new(),
-        skip_cache: false,
-        asynchronous: false,
-        internal: false,
-        label: None,
-        sql: crate::ast::SqlText::from(sql.into()),
-        binds,
-    }
+    Statement::new(crate::ast::SqlText::from(sql.into()), binds)
 }
 
 const fn placeholder(dialect: Dialect, n: usize) -> &'static str {

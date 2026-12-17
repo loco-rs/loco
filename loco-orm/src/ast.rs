@@ -1461,6 +1461,22 @@ pub struct Label {
 }
 
 impl Statement {
+    /// `sql` and its binds, with no label and every flag off.
+    #[must_use]
+    pub fn new(sql: impl Into<SqlText>, binds: Vec<Bind>) -> Self {
+        Self {
+            sql: sql.into(),
+            binds,
+            reports: Vec::new(),
+            skip_cache: false,
+            locked: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            local: false,
+        }
+    }
+
     /// Whether the statement carries nothing but its text and binds, so that its text can be
     /// kept and sent again with other values.
     pub(crate) const fn is_plain(&self) -> bool {

@@ -253,22 +253,19 @@ impl<M: Model, A: Params> StatementCache<M, A> {
         let template = self.template(db.dialect())?;
         let values = args.binds();
         let statement = Statement {
-            locked: false,
-            local: false,
-            sql: template.sql.clone(),
-            binds: template
-                .binds
-                .iter()
-                .map(|slot| match slot {
-                    Slot::Fixed(bind) => bind.clone(),
-                    Slot::Param(i) => values[*i].clone(),
-                })
-                .collect(),
             reports: template.reports.clone(),
             skip_cache: template.skip_cache,
-            internal: false,
-            label: None,
-            asynchronous: false,
+            ..Statement::new(
+                template.sql.clone(),
+                template
+                    .binds
+                    .iter()
+                    .map(|slot| match slot {
+                        Slot::Fixed(bind) => bind.clone(),
+                        Slot::Param(i) => values[*i].clone(),
+                    })
+                    .collect(),
+            )
         };
         let rows = db.__fetch(statement).await?;
         rows.iter().map(|row| M::__found(row, 0)).collect()

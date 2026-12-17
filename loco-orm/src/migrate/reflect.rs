@@ -1030,18 +1030,13 @@ impl<E: Executor> SchemaReader<'_, E> {
     async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
         self.exec
             .__fetch(Statement {
-                locked: false,
-                local: false,
-                sql: sql.into(),
-                binds: Vec::new(),
                 skip_cache: true,
-                asynchronous: false,
                 internal: self.internal,
                 label: Some(crate::ast::Label::new(
                     "",
                     crate::ast::StatementKind::Schema,
                 )),
-                reports: Vec::new(),
+                ..Statement::new(sql, Vec::new())
             })
             .await
     }
@@ -1064,26 +1059,23 @@ impl<E: Executor> SchemaReader<'_, E> {
         });
         self.exec
             .__fetch(Statement {
-                locked: false,
-                local: false,
-                sql: text_sql.into(),
-                binds: binds
-                    .iter()
-                    .enumerate()
-                    .map(|(i, b)| match (i, &normalized) {
-                        (0, Some(n)) => text(n),
-                        _ => b.map_or(Bind::Null(LogicalType::Text), text),
-                    })
-                    .collect(),
-                // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
-                asynchronous: false,
                 internal: self.internal,
                 label: Some(crate::ast::Label::new(
                     "",
                     crate::ast::StatementKind::Schema,
                 )),
-                reports: Vec::new(),
+                ..Statement::new(
+                    text_sql,
+                    binds
+                        .iter()
+                        .enumerate()
+                        .map(|(i, b)| match (i, &normalized) {
+                            (0, Some(n)) => text(n),
+                            _ => b.map_or(Bind::Null(LogicalType::Text), text),
+                        })
+                        .collect(),
+                )
             })
             .await
     }
@@ -1103,18 +1095,13 @@ impl<E: Executor> SchemaReader<'_, E> {
         let rows = self
             .exec
             .__fetch(Statement {
-                locked: false,
-                local: false,
-                sql: sql.into(),
-                binds: Vec::new(),
                 skip_cache: true,
-                asynchronous: false,
                 internal: self.internal,
                 label: Some(crate::ast::Label::new(
                     "",
                     crate::ast::StatementKind::Schema,
                 )),
-                reports: Vec::new(),
+                ..Statement::new(sql, Vec::new())
             })
             .await?;
         let text = rows
