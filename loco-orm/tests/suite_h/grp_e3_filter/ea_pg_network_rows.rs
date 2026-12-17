@@ -51,7 +51,7 @@ fn serialize_and_parse_rows() {
 
 #[tokio::test]
 async fn network_columns_and_round_trip() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pg_network_rows: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };

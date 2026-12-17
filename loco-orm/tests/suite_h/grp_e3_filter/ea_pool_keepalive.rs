@@ -18,7 +18,7 @@ async fn pid(db: &Db) -> i32 {
 
 #[tokio::test]
 async fn keepalive_with_max_age_jitter_replaces_a_dead_connection_and_spares_a_live_one() {
-    let Ok(url) = crate::common::pg_url() else {
+    let Ok(url) = crate::common::pg_test_url() else {
         eprintln!("ea_pool_keepalive: ORM_PG_URL is not set; skipped");
         return;
     };

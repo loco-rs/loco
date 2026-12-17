@@ -107,3 +107,50 @@ Also re-checked `kpi12_apps` on clean HEAD: same `ar: None` failure, so it is th
 Both are inside the 1.3x tie band on every wall-time metric. Not shipped (G4 would also widen the surface through `Deref`).
 
 LoadedX (read, not built): about 250 of 3,641 expanded lines in Item05, 13 pub fns and about 8 trait impls, mostly thin delegation over `L`. The only real shrink is a generic `Loaded<M, L>`, the same move as S13, which prints `Loaded<..>` in rustc's own labels and breaks the ui gate. Ceiling under about 7% of lines. Not pursued.
+
+## F4: SQLite 10x vs SeaORM, re-measured on the current tip
+
+Pinned (`taskset -c 0`), medians of 5-6 runs, `loco-orm-bench --profile` (b3/b4) and the research bench (c11). Same VM, noisy while other builds ran; ratios are good to about 10%.
+
+| op | loco-orm us | SeaORM us | raw sqlx us | SeaORM / loco | 10x needs |
+|---|---:|---:|---:|---:|---:|
+| b4 update one column | 11.2 | 185 | 25.5 | 16.5x | met |
+| b3 insert | 19.8-21 | 185 | 46 | 8.8-9.3x | <= 18.5 us |
+| c11 find by indexed column | 3.5 | 30.7 | | 8.8x | <= 3.07 us |
+
+- b4 cleared 10x once the RETURNING-free update landed. F4-gap's 9.9x predates it.
+- b3: 50k instructions per op against 140k for raw sqlx. loco-orm's own code is about 3% of that; about 30% is SQLite's WAL commit path (walFindFrame, walChecksumBytes, walIndexAppend, memset). Only the checkpoint setting moves wall time: `wal_autocheckpoint=0` 16.0 us, `10000` 17.1 us, default 19.8 us. That is checkpoint deferral (a 3000-insert pass never reaches 10000 frames), not less work, so it is not a fair win.
+- c11: 19.0k instructions per op, of which SQLite is about 6k. Identifiable client costs per op: `Hooks::tag` substring search 269, SipHash of the render-cache key (4 hashes per op) 185, `from_utf8` of text cells 315, the by-value model move in the caller about 665 (memcpy). That is about 4% of instructions for the first three, well short of the 12% gap. No small ORM-side cut reaches 10x for c11 or b3.
+
+### c11 client breakdown by function (callgrind, per op, inclusive; N=2000 vs 6000 difference)
+
+Total 19.0k instructions per `find_by` on the indexed email column (research bench, release, SQLite). Not all of it is ORM:
+4.3k is outside `find_by` in the bench loop (2 by-value moves of the `User` 1.3k, dropping it 1.2k, building the email with
+`format!` 0.6k, loop). Inside `find_by` (14.75k):
+
+| part | instr | what is in it |
+|---|---:|---|
+| SQLite `sqlite3_step` | 6.7k | the engine: VdbeExec 6.5k, index seek 1.3k, WAL read-lock/begin-trans about 1.5k |
+| `ReadConn::query` minus step | 3.7k | self 742; prepared-statement lookup 520 (hash + 211 in memcpy); 19 memcpy calls 250; 4 `Vec` grow calls (2 alloc, 2 realloc) about 450; pthread mutex 310; `sqlite3_bind/column_*` calls about 500 |
+| `Handle::direct` + `try_direct` | 0.9k | self 450; pool take/give_back; `Arc<Rows>`; the `Vec<Row>` |
+| `Db::__fetch` | 1.4k | `Hooks::tag` substring search 590 (`StrSearcher::new` 247, `next_match` 269); `note_prepared` 51; `fetched` 29 |
+| `fetch_statement` | 1.9k | `Label::with_retry` 450 (SipHash + `RandomState` 376); `Vec<Bind>` clone and rebuild 3 allocs; `Statement` drop; render of the `Cond` (2 `Node::binary` allocs) |
+| `find_by` + `__from_row` | 1.4k | `decode_required::<String>` 490 (`from_utf8` 258), `DateTime` decode 460 (`parse_naive_fast` 233) |
+
+Allocations: 14 per op, about 2.9k instructions (malloc 627, free 1,212 incl `_int_free` 784, wrapper 750). By site:
+`ReadConn::query` Vec growth 4, `sqlite::text` 2 (a `String` per text cell), `Node::binary` 2, and one each for
+`Vec<Bind>` clone, `Vec<Bind>` rebuilt with the limit bind, a `String` clone, `Arc<Rows>`, `Vec<Row>`, the statement, and the bench's own `format!`.
+
+Distance to the target: 10x needs 3.07 µs, loco is 3.3-3.5, so about 12% of instructions (about 2.3k) must go. Cuts that
+are visible in the table: tag scan and intern hash 0.8k (measured earlier: a patch for these two was not resolvable in
+wall time), pre-sizing the query Vecs 0.45k, avoiding the `Vec<Bind>` clone/rebuild and the `String` clone 0.6k.
+Together about 1.8k (9%), short of 2.3k, and the remaining items are decode (kept: `from_utf8` is needed because SQLite does
+not guarantee UTF-8), the SQLite step, and the by-value model return. So c11 is client-bound but the named cuts land at about 9.3x-9.6x, not 10x.
+
+## c11 tag/intern-hash cuts: measured, dropped
+
+Callgrind per op (instructions at 3 runs minus 1 run of 5000 iterations, same binary otherwise):
+base 18.96k; byte-scan `has_in_list_of_binds` plus Fx `LABELS` 19.80k (+0.84k, worse). A byte-wise
+scan over a ~100 byte statement costs more than the two-way substring searcher it replaces, and the
+`LABELS` hash is only about 0.4k of the 19k. Neither is near the 2.3k (12%) c11 needs for 10x, so the
+cuts were not committed. An earlier wall-time check of the same patch was noise (3.40 vs 3.67 us).

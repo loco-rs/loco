@@ -1,0 +1,5 @@
+Run stopped at 09:17 after the V5 mutants step, by plan: run 160 covers the rest on a newer tree.
+Not run: rustdoc/api_scan, repeats, loco-rs suites, eval.sh, summary.json, bench, kpi.
+Mutants on +1.98 (D3815): 38 tested, 38 caught, 12 unviable, 0 missed.
+V4 failures (waived, D3819): pg conformance adapters connection_pool keepalive_notices_problems and
+max_age, and loco-orm pg suite_h ea_pg_hstore::defaults_and_migrations.

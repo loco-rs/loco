@@ -48,7 +48,7 @@ unset CARGO_TARGET_DIR
 # bootstrap.sh's ~/.cargo/config.toml sets `build.target-dir` to the one shared tree, which would put every copy's
 # build there: parallel mutants then overwrite each other's test binary (verify 150: 0 caught of 52). A relative
 # `--config` path resolves against each copy's own directory, so every copy builds into its own target (D3801).
-cargo mutants \
+cargo +1.98 mutants \
   --package loco-orm \
   --cargo-arg=--config --cargo-arg='build.target-dir="target"' \
   --cargo-arg=--config --cargo-arg='profile.dev.debug=0' \

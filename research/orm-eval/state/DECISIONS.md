@@ -3077,3 +3077,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3813 | Coordinator (16 Dec) | kpi.py scores adapter-only rows on their own dialect; compile-fail rows without trybuild output are unscored | decisions/D3813.md |
 | D3814 | Coordinator (16 Dec) | kpi.py: a row Rails itself skips on a dialect (oracle rails_skipped) is not scored there | decisions/D3814.md |
 | D3816 | Owner (17 Dec) | F4: 10x where the engine allows, within 25% of raw sqlx elsewhere; engine-bound cells recorded with a profile | decisions/D3816.md |
+| D3815 | Coordinator (17 Dec) | mutants.sh runs cargo-mutants on the pinned +1.98 toolchain | decisions/D3815.md |
+| D3819 | Coordinator (17 Dec) | Run 159 gate waived: 3 pg flakes, non-regressions, green alone; ends when the suite_h schema-per-test fix and the serial pg group land | decisions/D3819.md |
+| D3818 | Coordinator (17 Dec) | verify V4 runs the timing-sensitive Postgres tests in a serial group after the parallel jobs | decisions/D3818.md |
