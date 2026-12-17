@@ -77,7 +77,7 @@ async fn inheritance__test_should_store_demodulized_class_name_with_store_full_s
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let item = DemodCompany::new().name("x").create(&tx).await.unwrap();
+    let item = DemodCompany::new().set(DemodCompany::name, "x").create(&tx).await.unwrap();
     check("L105", &stored_type(&tx, *item.id.get()).await);
 }
 
@@ -86,7 +86,7 @@ async fn inheritance__test_should_store_full_class_name_with_store_full_sti_clas
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let item = NamespacedCompany::new()
-        .name("x")
+        .set(NamespacedCompany::name, "x")
         .create(&tx)
         .await
         .unwrap();
@@ -127,8 +127,8 @@ async fn inheritance__test_new_with_complex_inheritance() {
     let tx = cx.tx().await;
     // `Client.new(type: "VerySpecialClient")`: a descendant's kind is allowed on `Client`.
     let built = Client::new()
-        .type_(WhichCompany::VerySpecialClient)
-        .name("x")
+        .set(Client::type_, WhichCompany::VerySpecialClient)
+        .set(Client::name, "x")
         .create(&tx)
         .await;
     loco_orm_conformance::oracle::check_held("L367", &["assert_nothing_raised"], built.is_ok());

@@ -180,7 +180,7 @@ async fn query_logs__test_update_is_commented() {
                 lookup: None,
             })?;
         let sp = tx.begin_savepoint().await?;
-        record.change().name("New name").update(&sp).await?;
+        record.change().set(Dashboard::name, "New name").update(&sp).await?;
         sp.release().await
     }
     .await;
@@ -199,8 +199,8 @@ async fn query_logs__test_create_is_commented() {
     let outcome: loco_orm::Result<()> = async {
         let sp = tx.begin_savepoint().await?;
         Dashboard::new()
-            .dashboard_id("42")
-            .name("Another dashboard")
+            .set(Dashboard::dashboard_id, "42")
+            .set(Dashboard::name, "Another dashboard")
             .create(&sp)
             .await?;
         sp.release().await

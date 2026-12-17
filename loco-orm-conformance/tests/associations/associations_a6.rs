@@ -65,16 +65,16 @@ async fn associations__test_should_construct_new_finder_sql_after_create() {
     let tx = cx.tx().await;
     // L111 reads `readers` of an unsaved `Person.new` (empty): an unsaved owner has no typed
     // form (D128, R17), so only the finder after the create (L114) is asserted.
-    let person = Person::new().first_name("clark").create(&tx).await.unwrap();
+    let person = Person::new().set(Person::first_name, "clark").create(&tx).await.unwrap();
     let post = Post::new()
-        .title("foo")
-        .body("bar")
+        .set(Post::title, "foo")
+        .set(Post::body, "bar")
         .create(&tx)
         .await
         .unwrap();
     let reader = Reader::new()
-        .person_id(person.id)
-        .post_id(post.id)
+        .set(Reader::person_id, person.id)
+        .set(Reader::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();
@@ -95,7 +95,7 @@ async fn associations__test_create_via_association_with_block() {
     let post = david
         .related(Author::posts)
         .create(
-            Post::new().title("New on Edge").body("More cool stuff!"),
+            Post::new().set(Post::title, "New on Edge").set(Post::body, "More cool stuff!"),
             &tx,
         )
         .await
@@ -113,7 +113,7 @@ async fn associations__test_create_with_bang_via_association_with_block() {
     let post = david
         .related(Author::posts)
         .create(
-            Post::new().title("New on Edge").body("More cool stuff!"),
+            Post::new().set(Post::title, "New on Edge").set(Post::body, "More cool stuff!"),
             &tx,
         )
         .await
@@ -178,7 +178,7 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
     let tx = cx.tx().await;
     let post = PPost::find(1, &tx).await.unwrap();
     post.related(PPost::comments)
-        .create(PComment::new().body("A new comment"), &tx)
+        .create(PComment::new().set(PComment::body, "A new comment"), &tx)
         .await
         .unwrap();
     // The same post twice in the rows (`post.reload` and `post` are one record in Rails): each
@@ -247,13 +247,13 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ship = Ship::new()
-        .name("The good ship Dollypop")
+        .set(Ship::name, "The good ship Dollypop")
         .create(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::plain_parts)
-        .create(ShipPart::new().name("Mast"), &tx)
+        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
         .await
         .unwrap();
     // `mark_for_destruction` is an in-memory flag; the row asserts that the target read after
@@ -261,7 +261,7 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
     ShipPart::query()
         .filter(ShipPart::id.eq(part.id))
         .change()
-        .name("Deck")
+        .set(ShipPart::name, "Deck")
         .update_all(&tx)
         .await
         .unwrap();
@@ -280,13 +280,13 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ship = Ship::new()
-        .name("The good ship Dollypop")
+        .set(Ship::name, "The good ship Dollypop")
         .create(&tx)
         .await
         .unwrap();
     let part = ship
         .related(Ship::parts)
-        .create(ShipPart::new().name("Mast"), &tx)
+        .create(ShipPart::new().set(ShipPart::name, "Mast"), &tx)
         .await
         .unwrap();
     // `part.mark_for_destruction`: the stored part is queued for destruction on the pending
@@ -302,7 +302,7 @@ async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
     let tx = cx.tx().await;
     let human = AHuman::new().create(&tx).await.unwrap();
     AInterest::new()
-        .human_id(human.id)
+        .set(AInterest::human_id, human.id)
         .create(&tx)
         .await
         .unwrap();
@@ -351,25 +351,25 @@ async fn associations__test_preload_for_hmt_with_conditions() {
     // `post.categories.create!(name: "Normal")` and `post.special_categories.create!(..)`: a
     // category and its `categories_posts` join row.
     let normal = SpecialCategory::new()
-        .name("Normal")
+        .set(SpecialCategory::name, "Normal")
         .create(&tx)
         .await
         .unwrap();
     CategoryPost::new()
-        .category_id(normal.id)
-        .post_id(post.id)
+        .set(CategoryPost::category_id, normal.id)
+        .set(CategoryPost::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();
     let special = SpecialCategory::new()
-        .name("Special")
-        .type_("SpecialCategory")
+        .set(SpecialCategory::name, "Special")
+        .set(SpecialCategory::type_, "SpecialCategory")
         .create(&tx)
         .await
         .unwrap();
     CategoryPost::new()
-        .category_id(special.id)
-        .post_id(post.id)
+        .set(CategoryPost::category_id, special.id)
+        .set(CategoryPost::post_id, post.id)
         .create(&tx)
         .await
         .unwrap();

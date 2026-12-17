@@ -13,10 +13,10 @@ async fn validations__association_validation__test_validates_presence_of_belongs
     let tx = cx.tx().await;
     // `human.interests.build(topic: "Airplanes")` carries the parent's key; the belongs_to
     // is present when its key is.
-    let human = Human::new().name("John").create(&tx).await.unwrap();
+    let human = Human::new().set(Human::name, "John").create(&tx).await.unwrap();
     let interest = HumanInterest::new()
-        .topic("Airplanes")
-        .human_id(*human.id.get() as i32);
+        .set(HumanInterest::topic, "Airplanes")
+        .set(HumanInterest::human_id, *human.id.get() as i32);
     check("L96", &interest.validate().is_ok());
 }
 
@@ -55,7 +55,7 @@ async fn validations__association_validation__test_validates_associated_many() {
     let _cx = Cx::new(&[]).await;
     // `Topic.validates_associated(:replies)` is a `has_many` (it validates its children),
     // `Reply.validates_presence_of(:content)`; `t.replies << [..]` is the slice held.
-    let topic = || VaTopic::new().title("uhohuhoh").content("whatever");
+    let topic = || VaTopic::new().set(VaTopic::title, "uhohuhoh").set(VaTopic::content, "whatever");
     let held = replies!(false);
     let errors = topic().validate_children(VaTopic::replies.holding(&held));
     check("L19", &errors.is_err());
@@ -85,8 +85,8 @@ async fn validations__association_validation__test_validates_associated_one() {
     let _cx = Cx::new(&[]).await;
     // `Reply.validates :topic, associated: true` (`belongs_to .., validate`),
     // `Topic.validates_presence_of(:content)`.
-    let reply = || VaReplyOf::new().title("A reply").content("with content!");
-    let bare = [VaTopicContent::new().title("uhohuhoh")];
+    let reply = || VaReplyOf::new().set(VaReplyOf::title, "A reply").set(VaReplyOf::content, "with content!");
+    let bare = [VaTopicContent::new().set(VaTopicContent::title, "uhohuhoh")];
     let errors = reply().validate_children(VaReplyOf::topic.holding(&bare));
     check("L34", &errors.is_err());
     check(
@@ -96,7 +96,7 @@ async fn validations__association_validation__test_validates_associated_one() {
             .err()
             .is_some_and(|e| e.on_relation(VaReplyOf::topic).next().is_some()),
     );
-    let filled = [VaTopicContent::new().title("uhohuhoh").content("non-empty")];
+    let filled = [VaTopicContent::new().set(VaTopicContent::title, "uhohuhoh").set(VaTopicContent::content, "non-empty")];
     check(
         "L37",
         &reply()
@@ -110,7 +110,7 @@ async fn validations__association_validation__test_validates_associated_with_cus
 ) {
     let cx = Cx::new(TOPICS).await;
     let _tx = cx.tx().await;
-    let topic = VaTopicContent::new().title("uhohuhoh");
+    let topic = VaTopicContent::new().set(VaTopicContent::title, "uhohuhoh");
     let mut reply = ValidationErrors::new();
     reply.associated_with(
         VaReplyOf::topic,
@@ -129,13 +129,13 @@ async fn validations__association_validation__test_validates_associated_with_cus
     let tx = cx.tx().await;
     // `Reply.validates_associated :topic, on: :custom`; `Topic.validates_presence_of :content, on: :custom`
     let reply = ViReply::new()
-        .title("A reply")
-        .content("with content!")
+        .set(ViReply::title, "A reply")
+        .set(ViReply::content, "with content!")
         .create(&tx)
         .await
         .unwrap();
     let topic = VaTopicCustom::new()
-        .title("uhohuhoh")
+        .set(VaTopicCustom::title, "uhohuhoh")
         .create(&tx)
         .await
         .unwrap();
@@ -159,23 +159,23 @@ async fn validations__association_validation__test_validates_associated_with_cre
     let tx = cx.tx().await;
     // `Reply.validates_associated :topic, on: :create`; `Topic.validates_presence_of :content, on: :create`
     let topic = VaTopicCreate::new()
-        .title("uhoh")
-        .content("stuff")
+        .set(VaTopicCreate::title, "uhoh")
+        .set(VaTopicCreate::content, "stuff")
         .create(&tx)
         .await
         .unwrap();
     let topic = topic
         .change()
-        .content(None::<String>)
+        .set(VaTopicCreate::content, None::<String>)
         .update(&tx)
         .await
         .unwrap();
     // `t.replies.create(..)`: the stored reply is validated in the update context; the topic's
     // `on: :create` rule does not run, and `:create` is not passed along to it.
     let reply = ViCreateReply::new()
-        .title("A reply")
-        .content("with content!")
-        .parent_id(topic.id)
+        .set(ViCreateReply::title, "A reply")
+        .set(ViCreateReply::content, "with content!")
+        .set(ViCreateReply::parent_id, topic.id)
         .create(&tx)
         .await
         .unwrap();
@@ -212,10 +212,10 @@ async fn validations__association_validation__test_validates_presence_of_belongs
 ) {
     let cx = Cx::new(&["humans", "interests"]).await;
     let _tx = cx.tx().await;
-    let graph = loco_orm::Graph::create(loco_orm_conformance::ar::dt::DtHuman::new().name("John"))
+    let graph = loco_orm::Graph::create(loco_orm_conformance::ar::dt::DtHuman::new().set(DtHuman::name, "John"))
         .has_many(
             loco_orm_conformance::ar::dt::DtHuman::interests,
-            loco_orm_conformance::ar::dt::DtInterest::new().topic("Airplanes"),
+            loco_orm_conformance::ar::dt::DtInterest::new().set(DtInterest::topic, "Airplanes"),
         );
     let valid = graph.validate().map(|()| true).unwrap_or(false);
     check("L87", &valid);

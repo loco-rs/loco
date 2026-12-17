@@ -157,13 +157,13 @@ async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_ab
     let tx = cx.tx().await;
     setup_log();
     let author = CbAuthor::new()
-        .name("Roger")
+        .set(CbAuthor::name, "Roger")
         .create(&tx)
         .await
         .expect("author");
     let post = CbPost::new()
-        .title("hello")
-        .body("abc")
+        .set(CbPost::title, "hello")
+        .set(CbPost::body, "abc")
         .create(&tx)
         .await
         .expect("post");
@@ -188,14 +188,14 @@ async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_ab
     let tx = cx.tx().await;
     setup_log();
     let author = CbAuthor::new()
-        .name("Roger")
+        .set(CbAuthor::name, "Roger")
         .create(&tx)
         .await
         .expect("author");
     let post = CbPost::new()
-        .title("hello")
-        .body("abc")
-        .author_id(author.id)
+        .set(CbPost::title, "hello")
+        .set(CbPost::body, "abc")
+        .set(CbPost::author_id, author.id)
         .create(&tx)
         .await
         .expect("post");
@@ -232,13 +232,13 @@ async fn associations__callbacks__test_has_many_callbacks_with_create() {
     let tx = cx.tx().await;
     setup_log();
     let morten = CbAuthor::new()
-        .name("Morten")
+        .set(CbAuthor::name, "Morten")
         .create(&tx)
         .await
         .expect("author");
     morten
         .assoc(CbAuthor::posts_with_proc_callbacks)
-        .create(CbPost::new().title("Hello").body("How are you doing?"), &tx)
+        .create(CbPost::new().set(CbPost::title, "Hello").set(CbPost::body, "How are you doing?"), &tx)
         .await
         .expect("post");
     check("L85", &take_cb_log());
@@ -250,13 +250,13 @@ async fn associations__callbacks__test_has_many_callbacks_with_create_2() {
     let tx = cx.tx().await;
     setup_log();
     let morten = CbAuthor::new()
-        .name("Morten")
+        .set(CbAuthor::name, "Morten")
         .create(&tx)
         .await
         .expect("author");
     morten
         .assoc(CbAuthor::posts_with_proc_callbacks)
-        .create(CbPost::new().title("Hello").body("How are you doing?"), &tx)
+        .create(CbPost::new().set(CbPost::title, "Hello").set(CbPost::body, "How are you doing?"), &tx)
         .await
         .expect("post");
     check("L91", &take_cb_log());
@@ -269,12 +269,12 @@ async fn associations__callbacks__test_has_many_callbacks_for_save_on_parent() {
     setup_log();
     // `Author.new` with a built post: both callbacks run at the attach, before anything is
     // written; the log read after the save is the log Rails read after the build.
-    let saved = Graph::create(CbAuthor::new().name("Jack"))
+    let saved = Graph::create(CbAuthor::new().set(CbAuthor::name, "Jack"))
         .has_many(
             CbAuthor::posts_with_callbacks,
             CbPost::new()
-                .title("Call me back!")
-                .body("Before you wake up and after you sleep"),
+                .set(CbPost::title, "Call me back!")
+                .set(CbPost::body, "Before you wake up and after you sleep"),
         )
         .save(&tx)
         .await;
@@ -303,13 +303,13 @@ async fn associations__callbacks__test_has_many_callbacks_for_destroy_on_parent(
     let tx = cx.tx().await;
     setup_log();
     let firm = CbFirm::new()
-        .type_("Firm")
-        .name("Firm")
+        .set(CbFirm::type_, "Firm")
+        .set(CbFirm::name, "Firm")
         .create(&tx)
         .await
         .expect("firm");
     firm.assoc(CbFirm::clients)
-        .create(CbClient::new().type_("Client").name("Client"), &tx)
+        .create(CbClient::new().set(CbClient::type_, "Client").set(CbClient::name, "Client"), &tx)
         .await
         .expect("client");
     take_cb_log();
@@ -344,7 +344,7 @@ async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = CbProject::new().create(&tx).await.expect("create!");
-    let alice = CbDeveloper::new().name("alice");
+    let alice = CbDeveloper::new().set(CbDeveloper::name, "alice");
     // `rec.developers_with_callbacks << alice`: `before_add` hears a record with no id yet.
     let alice = project
         .assoc(CbProject::developers_with_callbacks)
@@ -434,10 +434,10 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
     let tx = cx.tx().await;
     // loco has no build-time attach: the graph runs the callbacks once, at the save, so the log
     // read after it is Rails' L191 log, and it is not extended by a second run (L194).
-    let saved = Graph::create(CbProject::new().name("Callbacks"))
+    let saved = Graph::create(CbProject::new().set(CbProject::name, "Callbacks"))
         .habtm(
             CbProject::developers_with_callbacks,
-            CbDeveloper::new().name("Jack"),
+            CbDeveloper::new().set(CbDeveloper::name, "Jack"),
         )
         .save(&tx)
         .await

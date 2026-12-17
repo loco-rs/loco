@@ -257,7 +257,7 @@ fn books_by_key() -> Query<CpkBook> {
 
 /// The three books of `Cpk::Book.insert_all!([{ author_id: 1, id: 1 }, ..])`.
 async fn insert_books(tx: &Transaction<'_>, rows: [(i32, i32); 3]) {
-    CpkBook::insert_all(rows.map(|(author_id, id)| CpkBook::new().author_id(author_id).id(id)))
+    CpkBook::insert_all(rows.map(|(author_id, id)| CpkBook::new().set(CpkBook::author_id, author_id).set(CpkBook::id, id)))
         .run(tx)
         .await
         .unwrap();

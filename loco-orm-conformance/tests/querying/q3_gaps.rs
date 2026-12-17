@@ -14,14 +14,14 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
     let tx = cx.tx().await;
     // `post = Post.create! title: "Uhuu", body: "body"`, `reader = Reader.create! post_id:, person_id: 1`.
     let post = PostWithPreloadDefaultScope::new()
-        .title("Uhuu")
-        .body("body")
+        .set(PostWithPreloadDefaultScope::title, "Uhuu")
+        .set(PostWithPreloadDefaultScope::body, "body")
         .create(&tx)
         .await
         .unwrap();
     let reader = InReader::new()
-        .post_id(i32::try_from(*post.id.get()).unwrap())
-        .person_id(1)
+        .set(InReader::post_id, i32::try_from(*post.id.get()).unwrap())
+        .set(InReader::person_id, 1)
         .create(&tx)
         .await
         .unwrap();
@@ -78,21 +78,21 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
     let tx = cx.tx().await;
     // `order1 = Cpk::Order.create!(id: [1, 1])`, `order2 = Cpk::Order.create!(id: [1, 2])`.
     let order1 = KqOrder::new()
-        .shop_id(Some(1))
-        .id(1)
+        .set(KqOrder::shop_id, Some(1))
+        .set(KqOrder::id, 1)
         .create(&tx)
         .await
         .unwrap();
     let order2 = KqOrder::new()
-        .shop_id(Some(1))
-        .id(2)
+        .set(KqOrder::shop_id, Some(1))
+        .set(KqOrder::id, 2)
         .create(&tx)
         .await
         .unwrap();
     // `Cpk::Book.create!(id: [2, 1], order: order1)`.
     order1
         .assoc(KqOrder::books)
-        .create(KqBook::new().author_id(2).id(1), &tx)
+        .create(KqBook::new().set(KqBook::author_id, 2).set(KqBook::id, 1), &tx)
         .await
         .unwrap();
     // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built from the

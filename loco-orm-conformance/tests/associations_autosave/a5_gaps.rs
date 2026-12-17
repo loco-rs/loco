@@ -26,10 +26,10 @@ async fn autosave_association__test_composite_primary_key_autosave() {
     let tx = cx.tx().await;
     // `Cpk::Order.create!(id: [1, 2], book: Cpk::Book.new(title: "Book", id: [3, 4]))`: the child
     // takes the owner's whole key, `(shop_id, order_id)`, and the counter cache counts it.
-    let order = Graph::create(CrOrder::new().shop_id(1).id(2))
+    let order = Graph::create(CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2))
         .has_one(
             CrOrder::book,
-            CrBook::new().author_id(Id::new(3)).id(4).title("Book"),
+            CrBook::new().set(CrBook::author_id, Id::new(3)).set(CrBook::id, 4).set(CrBook::title, "Book"),
         )
         .save(&tx)
         .await
@@ -43,11 +43,11 @@ async fn autosave_association__test_errors_details_with_error_on_base_should_be_
 ) {
     let _cx = Cx::new(&[]).await;
     // `person.references = [reference_valid, reference_invalid]`, `index_errors: true`
-    let valid = || ViReference::new().favorite(true);
-    let invalid = || ViReference::new().favorite(false);
+    let valid = || ViReference::new().set(ViReference::favorite, true);
+    let invalid = || ViReference::new().set(ViReference::favorite, false);
     check("L682", &valid().validate().is_ok());
     check("L683", &invalid().validate().is_err());
-    let graph = Graph::create(ViPerson::new().first_name("Person"))
+    let graph = Graph::create(ViPerson::new().set(ViPerson::first_name, "Person"))
         .has_many(ViPerson::references, valid())
         .has_many(ViPerson::references, invalid())
         .index_errors();
@@ -74,11 +74,11 @@ async fn autosave_association__test_indexed_errors_should_be_properly_translated
     let _cx = Cx::new(&[]).await;
     // `activerecord.errors.models."person/references".format: "%{message}"`
     let messages = Messages::new().relation_format(ViJobPerson::references, "%{message}");
-    let valid = || ViJobReference::new().favorite(true).job_id(1);
-    let invalid = || ViJobReference::new().favorite(false);
+    let valid = || ViJobReference::new().set(ViJobReference::favorite, true).set(ViJobReference::job_id, 1);
+    let invalid = || ViJobReference::new().set(ViJobReference::favorite, false);
     check("L729", &valid().validate().is_ok());
     check("L730", &invalid().validate().is_err());
-    let outcome = Graph::create(ViJobPerson::new().first_name("Person"))
+    let outcome = Graph::create(ViJobPerson::new().set(ViJobPerson::first_name, "Person"))
         .has_many(ViJobPerson::references, valid())
         .has_many(ViJobPerson::references, invalid())
         .index_errors()
@@ -100,7 +100,7 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
         .relation_name(ViJobPerson::reference, "Super reference")
         .nested_attribute_name(ViJobPerson::reference, "base", "");
     // `validates :reference, presence: true`: nothing attached
-    let bare = || Graph::create(ViJobPerson::new().first_name("Person"));
+    let bare = || Graph::create(ViJobPerson::new().set(ViJobPerson::first_name, "Person"));
     let blank = bare().validate_presence_of(ViJobPerson::reference);
     check("L774", &blank.is_err());
     check(
@@ -108,7 +108,7 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
         &messages.full_messages_in(ViJobPerson::reference, &blank.unwrap_err()),
     );
     // `p.reference = reference.new(favorite: false)`
-    let invalid = ViJobReference::new().favorite(false);
+    let invalid = ViJobReference::new().set(ViJobReference::favorite, false);
     check("L780", &invalid.validate().is_err());
     let graph = bare().has_one(ViJobPerson::reference, invalid);
     let outcome = graph.validate();
@@ -203,13 +203,13 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
     // `OrderWithPrimaryKeyAssociatedBook.create!(book: book, shop_id: 2)`: `has_one :book,
     // foreign_key: :order_id` reads the owner's `id` column; the order's `id` is generated.
     let book = CrBook::new()
-        .author_id(Id::new(1))
-        .id(3)
-        .shop_id(Some(2))
+        .set(CrBook::author_id, Id::new(1))
+        .set(CrBook::id, 3)
+        .set(CrBook::shop_id, Some(2))
         .create(&tx)
         .await
         .unwrap();
-    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    let order = CrOrder::new().set(CrOrder::shop_id, 2).create(&tx).await.unwrap();
     order
         .assoc(CrOrder::book_by_id)
         .set(&book, &tx)
@@ -234,7 +234,7 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
     // `firm.developer_ids = [poor_jamis.id, david.id]` on a new firm, through `has_many :contracts`.
     let jamis = HDeveloper::find(2, &tx).await.unwrap();
     let david = HDeveloper::find(1, &tx).await.unwrap();
-    let firm = Graph::create(CCompany::new().type_("Firm").name("Apple"))
+    let firm = Graph::create(CCompany::new().set(CCompany::type_, "Firm").set(CCompany::name, "Apple"))
         .through(CCompany::developers, Graph::of(&jamis))
         .through(CCompany::developers, Graph::of(&david))
         .save(&tx)
@@ -260,10 +260,10 @@ async fn autosave_association__test_autosave_cpk_association_should_destroy_pare
     let tx = cx.tx().await;
     // `Cpk::Order.create!(id: [3, 4], book: Cpk::Book.new(title: "Book", id: [1, 2]))` stores the
     // book with the order's whole key; `book.order.mark_for_destruction` is `Destroy(order)`.
-    let order = Graph::create(CrOrder::new().shop_id(3).id(4))
+    let order = Graph::create(CrOrder::new().set(CrOrder::shop_id, 3).set(CrOrder::id, 4))
         .has_one(
             CrOrder::book,
-            CrBook::new().author_id(Id::new(1)).id(2).title("Book"),
+            CrBook::new().set(CrBook::author_id, Id::new(1)).set(CrBook::id, 2).set(CrBook::title, "Book"),
         )
         .save(&tx)
         .await
@@ -297,10 +297,10 @@ async fn autosave_association__test_should_run_add_callback_callback_type_s_for_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     take_ship_log();
-    Graph::create(AuPirate::new().catchphrase("Arr"))
+    Graph::create(AuPirate::new().set(AuPirate::catchphrase, "Arr"))
         .has_many(
             AuPirate::birds_with_method_callbacks,
-            AuBird::new().name("Crowe the One-Eyed"),
+            AuBird::new().set(AuBird::name, "Crowe the One-Eyed"),
         )
         .save(&tx)
         .await
@@ -322,13 +322,13 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     };
     seed_next_id(&tx, "birds", next).await;
     let pirate = AuPirate::new()
-        .catchphrase(CATCH)
+        .set(AuPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .expect("ok");
     let bird = pirate
         .assoc(AuPirate::birds_with_method_callbacks)
-        .create(AuBird::new().name("Crowe the One-Eyed"), &tx)
+        .create(AuBird::new().set(AuBird::name, "Crowe the One-Eyed"), &tx)
         .await
         .expect("ok");
     take_ship_log();
@@ -345,10 +345,10 @@ async fn autosave_association__test_should_run_add_callback_callback_type_s_for_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     take_ship_log();
-    Graph::create(AuPirate::new().catchphrase("Arr"))
+    Graph::create(AuPirate::new().set(AuPirate::catchphrase, "Arr"))
         .habtm(
             AuPirate::parrots_with_method_callbacks,
-            AuParrot::new().name("Crowe the One-Eyed"),
+            AuParrot::new().set(AuParrot::name, "Crowe the One-Eyed"),
         )
         .save(&tx)
         .await
@@ -362,13 +362,13 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let pirate = AuPirate::new()
-        .catchphrase(CATCH)
+        .set(AuPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .expect("ok");
     let parrot = pirate
         .assoc(AuPirate::parrots_with_method_callbacks)
-        .create(AuParrot::new().name("Crowe the One-Eyed"), &tx)
+        .create(AuParrot::new().set(AuParrot::name, "Crowe the One-Eyed"), &tx)
         .await
         .expect("ok");
     take_ship_log();
@@ -388,11 +388,11 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
     let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
     let pirate = ViPirate::new()
-        .catchphrase(CATCH)
+        .set(ViPirate::catchphrase, CATCH)
         .create(&tx)
         .await
         .unwrap();
-    let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().name(""));
+    let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().set(ViParrot::name, ""));
     let invalid = graph.validate();
     check("L2074", &invalid.is_err());
     let errors = m.translate_in(ViPirate::autosaved_parrots, &invalid.unwrap_err());
@@ -420,12 +420,12 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     let tx = cx.tx().await;
     // `FamousPirate.create!(catchphrase:)`, `pirate.famous_ships.create!`
     let pirate = ViFamousPirate::new()
-        .catchphrase("Avast Ye!")
+        .set(ViFamousPirate::catchphrase, "Avast Ye!")
         .create(&tx)
         .await
         .unwrap();
     let ship = ViFamousShip::new()
-        .pirate_id(pirate.id)
+        .set(ViFamousShip::pirate_id, pirate.id)
         .create(&tx)
         .await
         .unwrap();
@@ -446,10 +446,10 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Firm.create!(name: "Something", account: Account.new(credit_limit: 50))`
-    let firm = ViFirm::new().name("Something").create(&tx).await.unwrap();
+    let firm = ViFirm::new().set(ViFirm::name, "Something").create(&tx).await.unwrap();
     let account = ViAccount::new()
-        .firm_id(*firm.id.get())
-        .credit_limit(50)
+        .set(ViAccount::firm_id, *firm.id.get())
+        .set(ViAccount::credit_limit, 50)
         .create(&tx)
         .await
         .unwrap();
@@ -471,14 +471,14 @@ async fn autosave_association__test_should_not_raise_error() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let translation = AgTranslation::new()
-        .locale("fr")
-        .key_("bread")
-        .value("Baguette")
+        .set(AgTranslation::locale, "fr")
+        .set(AgTranslation::key_, "bread")
+        .set(AgTranslation::value, "Baguette")
         .create(&tx)
         .await
         .unwrap();
     let author = Author::new()
-        .name("Dorian Marié")
+        .set(Author::name, "Dorian Marié")
         .create(&tx)
         .await
         .unwrap();
@@ -542,12 +542,12 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     seed_next_id(&tx, "ship_parts", 1).await;
     let pirate = NdPirate::new().create(&tx).await.unwrap();
     let ship = NdShip::new()
-        .pirate_id(pirate.id)
+        .set(NdShip::pirate_id, pirate.id)
         .create(&tx)
         .await
         .unwrap();
-    let part = NdPart::new().ship_id(ship.id).create(&tx).await.unwrap();
-    NdPart::new().ship_id(ship.id).create(&tx).await.unwrap();
+    let part = NdPart::new().set(NdPart::ship_id, ship.id).create(&tx).await.unwrap();
+    NdPart::new().set(NdPart::ship_id, ship.id).create(&tx).await.unwrap();
     let params: NdPartParams =
         serde_json::from_str(&format!(r#"{{"id": {}, "_destroy": true}}"#, part.id.get())).unwrap();
     let saved = Graph::of(&pirate)

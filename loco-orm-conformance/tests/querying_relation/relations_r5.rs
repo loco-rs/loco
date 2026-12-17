@@ -135,7 +135,7 @@ async fn relations__test_reload() {
     check_sql("L159", &sql);
     first.unwrap();
     let (second, sql) = capture(async {
-        Topic::new().title("fake").create(&tx).await.unwrap();
+        Topic::new().set(Topic::title, "fake").create(&tx).await.unwrap();
         Topic::query().load(&tx).await
     })
     .await;
@@ -545,8 +545,8 @@ async fn relations__test_create_with_block() {
     // assignments are the new row's setters.
     // (Rails sends `RETURNING "id"`, loco-orm the whole row: the INSERT text is not compared.)
     let sparrow = YBird::new()
-        .name("sparrow")
-        .color("gray")
+        .set(YBird::name, "sparrow")
+        .set(YBird::color, "gray")
         .create(&tx)
         .await
         .unwrap();
@@ -561,8 +561,8 @@ async fn relations__test_first_or_create_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     YBird::new()
-        .name("canary")
-        .color("yellow")
+        .set(YBird::name, "canary")
+        .set(YBird::color, "yellow")
         .create(&tx)
         .await
         .unwrap();
@@ -576,14 +576,14 @@ async fn relations__test_first_or_create_with_block() {
     let total = YBird::query().count(&tx).await.unwrap();
     check("L1417", &total);
     let (parrot, created) = green()
-        .first_or_create_with(|| YBird::new().name("parrot"), &tx)
+        .first_or_create_with(|| YBird::new().set(YBird::name, "parrot"), &tx)
         .await
         .unwrap();
     check("L1419", &created);
     check("L1420", &parrot.color);
     check("L1421", &parrot.name);
     let (same, sql) =
-        capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
+        capture(green().first_or_create_with(|| YBird::new().set(YBird::name, "parakeet"), &tx)).await;
     check("L1424", &same.unwrap().0);
     check_sql("L1424", &sql);
 }
@@ -593,8 +593,8 @@ async fn relations__test_first_or_create_bang_with_valid_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     YBird::new()
-        .name("canary")
-        .color("yellow")
+        .set(YBird::name, "canary")
+        .set(YBird::color, "yellow")
         .create(&tx)
         .await
         .unwrap();
@@ -606,13 +606,13 @@ async fn relations__test_first_or_create_bang_with_valid_block() {
     let total = YBird::query().count(&tx).await.unwrap();
     check("L1465", &total);
     let (parrot, created) = green()
-        .first_or_create(YBird::new().name("parrot"), &tx)
+        .first_or_create(YBird::new().set(YBird::name, "parrot"), &tx)
         .await
         .unwrap();
     check("L1467", &created);
     check("L1468", &parrot.color);
     check("L1469", &parrot.name);
-    let (same, sql) = capture(green().first_or_create(YBird::new().name("parakeet"), &tx)).await;
+    let (same, sql) = capture(green().first_or_create(YBird::new().set(YBird::name, "parakeet"), &tx)).await;
     check("L1472", &same.unwrap().0);
     check_sql("L1472", &sql);
 }
@@ -637,7 +637,7 @@ async fn relations__test_create_or_find_by() {
         .await
         .unwrap();
     check("L1592", &none);
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
     // (Rails' INSERT is `RETURNING "nick"`, loco-orm's the whole row: the text is not compared.)
     let (found, _) = RSubscriber::query()
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
@@ -656,7 +656,7 @@ async fn relations__test_create_or_find_by() {
 async fn relations__test_create_or_find_by_with_polluted_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    RSubscriber::new().set(RSubscriber::nick, "bob").create(&tx).await.unwrap();
     let scoped = RSubscriber::query().filter(RSubscriber::nick.eq("alice"));
     let (found, _) = scoped
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)

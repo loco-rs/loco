@@ -47,7 +47,7 @@ async fn set_approved(tx: &impl Primary, id: i64, value: bool) -> Result<Topic> 
     Topic::find(Id::new(id), tx)
         .await?
         .change()
-        .approved(value)
+        .set(Topic::approved, value)
         .update(tx)
         .await
 }
@@ -186,7 +186,7 @@ async fn write_content(tx: &impl Primary, content: &str) -> Result<()> {
     Topic::find(Id::new(topics::FIRST), tx)
         .await?
         .change()
-        .content(content)
+        .set(Topic::content, content)
         .update(tx)
         .await?;
     Ok(())
@@ -512,7 +512,7 @@ async fn transactions__test_raising_exception_in_callback_rollbacks_in_save() {
     let first = hooked_first(&tx).await;
     // `@first.save`: the save's own transaction is a savepoint of the test's (the block).
     let saved = tx
-        .transaction::<_, _, Error>(async |sp| first.change().approved(true).update(sp).await)
+        .transaction::<_, _, Error>(async |sp| first.change().set(TxTopic::approved, true).update(sp).await)
         .await;
     check_err("L613", &saved);
     check("L614", &raised_message(&saved));
@@ -534,7 +534,7 @@ async fn transactions__test_rolling_back_in_a_callback_rollbacks_before_save() {
     // `raise ActiveRecord::Rollback` ends the block quietly and nothing is written.
     let block = tx
         .transaction::<_, _, Error>(async |sp| {
-            first.change().approved(true).update(sp).await?;
+            first.change().set(TxTopic::approved, true).update(sp).await?;
             Ok(())
         })
         .await;
@@ -585,7 +585,7 @@ async fn transactions__test_rollback_when_thread_killed() {
         let first = hooked_first(&tx)
             .await
             .change()
-            .approved(true)
+            .set(TxTopic::approved, true)
             .update(&tx)
             .await
             .unwrap();
@@ -593,7 +593,7 @@ async fn transactions__test_rollback_when_thread_killed() {
             .await
             .unwrap()
             .change()
-            .approved(false)
+            .set(TxTopic::approved, false)
             .update(&tx)
             .await
             .unwrap();
@@ -616,15 +616,15 @@ async fn transactions__test_rollback_on_composite_key_model() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     CpkBook::new()
-        .author_id(1)
-        .id(3)
-        .title("Charlotte's Web")
+        .set(CpkBook::author_id, 1)
+        .set(CpkBook::id, 3)
+        .set(CpkBook::title, "Charlotte's Web")
         .create(&tx)
         .await
         .unwrap();
     // `Cpk::Book.new(id: [1, 3])` saved inside a transaction block.
     let block: Result<CpkBook, Error> = tx
-        .transaction(async |sp| CpkBook::new().author_id(1).id(3).create(sp).await)
+        .transaction(async |sp| CpkBook::new().set(CpkBook::author_id, 1).set(CpkBook::id, 3).create(sp).await)
         .await;
     check_err("L1208", &block);
 }
@@ -763,7 +763,7 @@ async fn transactions__test_automatic_savepoint_in_outer_transaction() {
     // `Topic.transaction { @first.approved = true; @first.save!; raise }`.
     let block: Result<(), Raised> = tx
         .transaction(async |sp| {
-            first.change().approved(true).update(sp).await?;
+            first.change().set(Topic::approved, true).update(sp).await?;
             Err(Raised::Bad)
         })
         .await;
@@ -793,14 +793,14 @@ async fn transactions__test_transaction_isolation_read_committed() {
                 Developer::find(Id::new(1), tx)
                     .await?
                     .change()
-                    .salary(temporary)
+                    .set(Developer::salary, temporary)
                     .update(tx)
                     .await?;
                 let seen_temporary = Developer::find(Id::new(1), tx).await?.salary;
                 Developer::find(Id::new(1), tx)
                     .await?
                     .change()
-                    .salary(original.unwrap_or_default())
+                    .set(Developer::salary, original.unwrap_or_default())
                     .update(tx)
                     .await?;
                 let seen_back = Developer::find(Id::new(1), tx).await?.salary;
@@ -877,7 +877,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     let before = book_count(&tx).await;
     let status = first
         .change()
-        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .set(BeSaveTopic::author_name, Some("David_this_should_not_end_up_in_the_db".to_owned()))
         .update(&tx)
         .await
         .is_ok();
@@ -902,7 +902,7 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     // records no value for it, so the raise itself is the check.
     let raised = first
         .change()
-        .author_name(Some("David_this_should_not_end_up_in_the_db".to_owned()))
+        .set(BeSaveTopic::author_name, Some("David_this_should_not_end_up_in_the_db".to_owned()))
         .update(&tx)
         .await;
     raised.expect_err("a before callback that aborts fails the write");
@@ -1178,7 +1178,7 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     // own; `loco-orm/tests/to_features.rs` counts the statements).
     tx.transaction::<_, _, Error>(async |sp| {
         let first = Topic::find(Id::new(topics::FIRST), sp).await?;
-        let first = first.change().approved(true).update(sp).await?;
+        let first = first.change().set(Topic::approved, true).update(sp).await?;
         let inner = async {
             first.change().approved(false).update(sp).await?;
             Err::<(), Raised>(Raised::Bad)

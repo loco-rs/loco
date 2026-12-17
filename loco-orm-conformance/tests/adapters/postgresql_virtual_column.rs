@@ -57,7 +57,7 @@ async fn setup() -> Mig {
         .await
         .unwrap_or_else(|e| panic!("setup: {e}"));
     VirtualColumn::new()
-        .name(Some("Rails".to_owned()))
+        .set(VirtualColumn::name, Some("Rails".to_owned()))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
@@ -71,7 +71,7 @@ async fn setup_pg18() -> Mig {
         .await
         .unwrap_or_else(|e| panic!("setup: {e}"));
     VirtualColumn::new()
-        .name(Some("Rails".to_owned()))
+        .set(VirtualColumn::name, Some("Rails".to_owned()))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
@@ -125,8 +125,8 @@ async fn adapters__postgresql__virtual_column__test_virtual_column_with_full_ins
     let m = setup().await;
     // `partial_inserts = false`: every writable column is named, the generated ones are not.
     let made = VirtualColumn::new()
-        .name(Some("Rails".to_owned()))
-        .column1(None)
+        .set(VirtualColumn::name, Some("Rails".to_owned()))
+        .set(VirtualColumn::column1, None)
         .create(m.db())
         .await;
     check_holds("L34", made.is_ok());
@@ -234,7 +234,7 @@ async fn adapters__postgresql__virtual_column__test_virtual_column_does_not_dedu
     check("L140", &(regular_col != virtual_col));
     // The regular column is not excluded from inserts.
     let record = RegularColumn::new()
-        .name(Some("hello".to_owned()))
+        .set(RegularColumn::name, Some("hello".to_owned()))
         .create(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));

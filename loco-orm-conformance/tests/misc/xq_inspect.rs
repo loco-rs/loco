@@ -171,7 +171,7 @@ async fn core__test_pretty_print_new() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .author_email_address("test@test.com")
+        .set(Topic::author_email_address, "test@test.com")
         .unsaved(&tx)
         .await
         .unwrap();

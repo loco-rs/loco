@@ -41,7 +41,7 @@ async fn insert_all__test_insert_logs_message_including_model_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = names_seen(cx.db());
-    Book::insert_all([Book::new().name("Rework").author_id(1)])
+    Book::insert_all([Book::new().set(Book::name, "Rework").set(Book::author_id, 1)])
         .insert()
         .run(&tx)
         .await
@@ -57,7 +57,7 @@ async fn insert_all__test_insert_logs_message_including_model_name_from_anonymou
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = names_seen(cx.db());
-    AnonymousBook::insert_all([AnonymousBook::new().name("Rework").author_id(1)])
+    AnonymousBook::insert_all([AnonymousBook::new().set(AnonymousBook::name, "Rework").set(AnonymousBook::author_id, 1)])
         .insert()
         .run(&tx)
         .await
@@ -74,8 +74,8 @@ async fn insert_all__test_insert_all_logs_message_including_model_name() {
     let tx = cx.tx().await;
     let seen = names_seen(cx.db());
     Book::insert_all([
-        Book::new().name("Remote").author_id(1),
-        Book::new().name("Renote").author_id(1),
+        Book::new().set(Book::name, "Remote").set(Book::author_id, 1),
+        Book::new().set(Book::name, "Renote").set(Book::author_id, 1),
     ])
     .run(&tx)
     .await
@@ -91,7 +91,7 @@ async fn insert_all__test_upsert_logs_message_including_model_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = names_seen(cx.db());
-    Book::upsert(Book::new().name("Remote").author_id(1))
+    Book::upsert(Book::new().set(Book::name, "Remote").set(Book::author_id, 1))
         .on_conflict(Book::id)
         .update_all_columns()
         .run(&tx)
@@ -109,8 +109,8 @@ async fn insert_all__test_upsert_all_logs_message_including_model_name() {
     let tx = cx.tx().await;
     let seen = names_seen(cx.db());
     Book::upsert_all([
-        Book::new().name("Remote").author_id(1),
-        Book::new().name("Renote").author_id(1),
+        Book::new().set(Book::name, "Remote").set(Book::author_id, 1),
+        Book::new().set(Book::name, "Renote").set(Book::author_id, 1),
     ])
     .on_conflict(Book::id)
     .update_all_columns()

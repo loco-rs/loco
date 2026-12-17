@@ -101,9 +101,9 @@ async fn adapters__postgresql__network__test_network_types() {
     }
     let m = with_table().await;
     PostgresqlNetworkAddress::new()
-        .cidr_address(Some(cidr("192.168.0.0/24")))
-        .inet_address(Some(inet("172.16.1.254/32")))
-        .mac_address(Some(mac("01:23:45:67:89:0a")))
+        .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("192.168.0.0/24")))
+        .set(PostgresqlNetworkAddress::inet_address, Some(inet("172.16.1.254/32")))
+        .set(PostgresqlNetworkAddress::mac_address, Some(mac("01:23:45:67:89:0a")))
         .create(m.db())
         .await
         .unwrap();
@@ -117,9 +117,9 @@ async fn adapters__postgresql__network__test_network_types() {
     check("L61", &a.mac_address.unwrap().to_string());
     let a = a
         .change()
-        .cidr_address(Some(cidr("10.1.2.3/32")))
-        .inet_address(Some(inet("10.0.0.0/8")))
-        .mac_address(Some(mac("bc:de:f0:12:34:56")))
+        .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("10.1.2.3/32")))
+        .set(PostgresqlNetworkAddress::inet_address, Some(inet("10.0.0.0/8")))
+        .set(PostgresqlNetworkAddress::mac_address, Some(mac("bc:de:f0:12:34:56")))
         .update(m.db())
         .await
         .unwrap();
@@ -146,8 +146,8 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
         &"invalid addr".parse::<Inet>().ok().map(|c| c.to_string()),
     );
     let saved = PostgresqlNetworkAddress::new()
-        .cidr_address(None)
-        .inet_address(None)
+        .set(PostgresqlNetworkAddress::cidr_address, None)
+        .set(PostgresqlNetworkAddress::inet_address, None)
         .create(m.db())
         .await
         .unwrap();
@@ -165,7 +165,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
     }
     let m = with_table().await;
     let model = PostgresqlNetworkAddress::new()
-        .cidr_address(Some(cidr("192.168.1.0/24")))
+        .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("192.168.1.0/24")))
         .create(m.db())
         .await
         .unwrap();
@@ -174,7 +174,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         &!model
             .clone()
             .change()
-            .cidr_address(Some(cidr("192.168.1.0/24")))
+            .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("192.168.1.0/24")))
             .has_changes_to_save(),
     );
     check(
@@ -182,14 +182,14 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         &model
             .clone()
             .change()
-            .cidr_address(Some(cidr("192.168.2.0/24")))
+            .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("192.168.2.0/24")))
             .has_changes_to_save(),
     );
     check(
         "L106",
         &model
             .change()
-            .cidr_address(Some(cidr("192.168.1.0/25")))
+            .set(PostgresqlNetworkAddress::cidr_address, Some(cidr("192.168.1.0/25")))
             .has_changes_to_save(),
     );
 }
@@ -201,7 +201,7 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
     }
     let m = with_table().await;
     let model = PostgresqlNetworkAddress::new()
-        .mac_address(Some(mac("Ab:Cd:Ef:01:02:03")))
+        .set(PostgresqlNetworkAddress::mac_address, Some(mac("Ab:Cd:Ef:01:02:03")))
         .create(m.db())
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
         "L112",
         &!model
             .change()
-            .mac_address(Some(mac(&swapped)))
+            .set(PostgresqlNetworkAddress::mac_address, Some(mac(&swapped)))
             .has_changes_to_save(),
     );
 }

@@ -17,11 +17,11 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Zoom-zoom-zoom")
+        .set(Topic::title, "Zoom-zoom-zoom")
         .create(&tx)
         .await
         .unwrap();
-    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    let reply = Reply::new().set(Reply::title, "re: zoom").create(&tx).await.unwrap();
     // `topic.replies << reply`
     topic.assoc(Topic::replies).push(&reply, &tx).await.unwrap();
     let (counter, size) = replies_of(&topic, &tx).await;
@@ -35,13 +35,13 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Zoom-zoom-zoom")
+        .set(Topic::title, "Zoom-zoom-zoom")
         .create(&tx)
         .await
         .unwrap();
     topic
         .assoc(Topic::replies)
-        .create(Reply::new().title("re: zoom"), &tx)
+        .create(Reply::new().set(Reply::title, "re: zoom"), &tx)
         .await
         .unwrap();
     let (counter, size) = replies_of(&topic, &tx).await;
@@ -56,7 +56,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .title("Zoom-zoom-zoom")
+        .set(Topic::title, "Zoom-zoom-zoom")
         .create(&tx)
         .await
         .unwrap();
@@ -64,8 +64,8 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .assoc(Topic::replies)
         .create_all(
             [
-                Reply::new().title("re: zoom"),
-                Reply::new().title("re: zoom 2"),
+                Reply::new().set(Reply::title, "re: zoom"),
+                Reply::new().set(Reply::title, "re: zoom 2"),
             ],
             &tx,
         )
@@ -82,8 +82,8 @@ async fn associations__has_many_associations__test_ids_reader_memoization() {
     use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb};
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = Car::new().name("Tofaş").create(&tx).await.unwrap();
-    let bulb = FunkyBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    let car = Car::new().set(Car::name, "Tofaş").create(&tx).await.unwrap();
+    let bulb = FunkyBulb::new().set(FunkyBulb::car_id, car.id).create(&tx).await.unwrap();
     // `car.bulb_ids`; `assert_no_queries { car.bulb_ids }` reads the memoized ids (no value of ours, D178).
     let ids: Vec<i64> = car
         .related(Car::funky_bulbs)
@@ -119,7 +119,7 @@ async fn associations__has_many_associations__test_create_followed_by_save_does_
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
     firm.assoc(WFirm::clients_of_firm)
-        .create(WClient::new().name("Another Client"), &tx)
+        .create(WClient::new().set(WClient::name, "Another Client"), &tx)
         .await
         .unwrap();
     // `assert companies(:first_firm).save`: nothing to write, and the save reads no client:

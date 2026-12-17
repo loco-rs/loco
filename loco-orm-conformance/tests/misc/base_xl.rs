@@ -29,7 +29,7 @@ async fn base__test_arel_attribute_normalization() {
 #[tokio::test]
 async fn base__test_attributes() {
     let cx = Cx::new(&[]).await;
-    let category = Category::new().name("Ruby").unsaved(cx.db()).await.unwrap();
+    let category = Category::new().set(Category::name, "Ruby").unsaved(cx.db()).await.unwrap();
     let attributes: serde_json::Map<String, serde_json::Value> = category
         .attributes()
         .into_iter()
@@ -79,7 +79,7 @@ async fn base__test_previously_changed_dup() {
         .unwrap();
     let saved = topic
         .change()
-        .title("<3<3<3")
+        .set(Topic::title, "<3<3<3")
         .update_saved(&tx)
         .await
         .unwrap();
@@ -88,7 +88,7 @@ async fn base__test_previously_changed_dup() {
     check_held("L246", &["assert_equal"], text(&saved) == text(&t2));
     let again = saved
         .change()
-        .title("lolwut")
+        .set(Topic::title, "lolwut")
         .update_saved(&tx)
         .await
         .unwrap();

@@ -67,7 +67,7 @@ async fn associations__has_many_through_associations__test_has_many_through_crea
     let awdr = t4::Book::find(1, &tx).await.unwrap();
     let bob = awdr
         .assoc(t4::Book::subscribers)
-        .create(t4::Subscriber::new().nick("bob"), &tx)
+        .create(t4::Subscriber::new().set(Subscriber::nick, "bob"), &tx)
         .await
         .unwrap();
     // The returned row is the insert; the join row's counter cache moved `books_count` on the
@@ -89,8 +89,8 @@ async fn associations__has_many_through_associations__test_associate_existing_wi
         .unwrap()
         .unwrap();
     t4::Categorization::new()
-        .author_id(mary.id)
-        .named_category_name(general.name.clone())
+        .set(Categorization::author_id, mary.id)
+        .set(Categorization::named_category_name, general.name.clone())
         .create(&tx)
         .await
         .unwrap();
@@ -110,7 +110,7 @@ async fn associations__has_many_through_associations__test_collection_create_wit
     let mary = t4::Author::find(2, &tx).await.unwrap();
     let category = mary
         .assoc(t4::Author::named_categories)
-        .create(t4::Category::new().name("Primary"), &tx)
+        .create(t4::Category::new().set(Category::name, "Primary"), &tx)
         .await
         .unwrap();
     let joined = t4::Categorization::query()
@@ -136,7 +136,7 @@ async fn associations__has_many_through_associations__test_collection_delete_wit
     let mary = t4::Author::find(2, &tx).await.unwrap();
     let category = mary
         .assoc(t4::Author::named_categories)
-        .create(t4::Category::new().name("Primary"), &tx)
+        .create(t4::Category::new().set(Category::name, "Primary"), &tx)
         .await
         .unwrap();
     mary.assoc(t4::Author::named_categories)
@@ -209,7 +209,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .unwrap();
     thinking
         .assoc(t4::Post::impatient_people)
-        .create(t4::ReaderPerson::new().first_name("foo"), &tx)
+        .create(t4::ReaderPerson::new().set(ReaderPerson::first_name, "foo"), &tx)
         .await
         .unwrap();
     let after = thinking
@@ -238,7 +238,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .unwrap();
     let outcome = firm
         .assoc(t4::Company::developers)
-        .create(t4::Developer::new().name("0"), &tx)
+        .create(t4::Developer::new().set(Developer::name, "0"), &tx)
         .await;
     if outcome.is_ok() {
         panic!("a developer named `0` was saved");
@@ -265,7 +265,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .unwrap();
     let raised = firm
         .assoc(t4::Company::developers)
-        .create(t4::Developer::new().name("0"), &tx)
+        .create(t4::Developer::new().set(Developer::name, "0"), &tx)
         .await
         .unwrap_err();
     let after = firm
@@ -286,7 +286,7 @@ async fn associations__has_many_through_associations__test_push_with_invalid_rec
     let firm = t4::Company::find(1, &tx).await.unwrap();
     let pushed = firm
         .assoc(t4::Company::developers)
-        .create(t4::Developer::new().name("0"), &tx)
+        .create(t4::Developer::new().set(Developer::name, "0"), &tx)
         .await;
     check_err("L794", &pushed);
 }
@@ -299,10 +299,10 @@ async fn associations__has_many_through_associations__test_push_with_invalid_joi
     // A new developer, then a stored one: both fail on the join row.
     let created = firm
         .assoc(t4::Company::strict_developers)
-        .create(t4::Developer::new().name("lifo"), &tx)
+        .create(t4::Developer::new().set(Developer::name, "lifo"), &tx)
         .await;
     check_err("L803", &created);
-    let lifo = t4::Developer::new().name("lifo").create(&tx).await.unwrap();
+    let lifo = t4::Developer::new().set(Developer::name, "lifo").create(&tx).await.unwrap();
     let pushed = firm
         .assoc(t4::Company::strict_developers)
         .push(&lifo, &tx)
@@ -393,13 +393,13 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = t4::TaggedPost::new()
-        .title("Tagged")
-        .body("Post")
+        .set(TaggedPost::title, "Tagged")
+        .set(TaggedPost::body, "Post")
         .create(&tx)
         .await
         .unwrap();
     post.assoc(t4::TaggedPost::tags)
-        .create(t4::Tag::new().name("Tag"), &tx)
+        .create(t4::Tag::new().set(Tag::name, "Tag"), &tx)
         .await
         .unwrap();
     let preloaded = t4::TaggedPost::query()
@@ -432,7 +432,7 @@ async fn associations__has_many_through_associations__test_associating_new() {
     let tx = cx.tx().await;
     // Rails' `setup` creates a dummy `Person` to force the column loads; the recorded ids follow it.
     HmtPerson::new()
-        .first_name("gummy")
+        .set(Person::first_name, "gummy")
         .create(&tx)
         .await
         .unwrap();
@@ -442,7 +442,7 @@ async fn associations__has_many_through_associations__test_associating_new() {
     // plain pair of inserts here does not send, so only the association read is asserted.
     thinking
         .assoc(CPost::people)
-        .create(HmtPerson::new().first_name("bob"), &tx)
+        .create(HmtPerson::new().set(Person::first_name, "bob"), &tx)
         .await
         .unwrap();
     let people = thinking
@@ -479,22 +479,22 @@ async fn associations__has_many_through_associations__test_preload_sti_middle_re
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let club = en::EnClub::new()
-        .name("Aaron cool banana club")
+        .set(EnClub::name, "Aaron cool banana club")
         .create(&tx)
         .await
         .unwrap();
-    let member1 = en::EnMember::new().name("Aaron").create(&tx).await.unwrap();
-    let member2 = en::EnMember::new().name("Cat").create(&tx).await.unwrap();
+    let member1 = en::EnMember::new().set(EnMember::name, "Aaron").create(&tx).await.unwrap();
+    let member2 = en::EnMember::new().set(EnMember::name, "Cat").create(&tx).await.unwrap();
     // The middle rows are two subtypes of one integer-discriminated family.
     en::EnSuperMembership::new()
-        .club_id(club.id.into_inner())
-        .member_id(member1.id)
+        .set(EnSuperMembership::club_id, club.id.into_inner())
+        .set(EnSuperMembership::member_id, member1.id)
         .create(&tx)
         .await
         .unwrap();
     en::EnCurrentMembership::new()
-        .club_id(club.id)
-        .member_id(member2.id)
+        .set(EnCurrentMembership::club_id, club.id)
+        .set(EnCurrentMembership::member_id, member2.id)
         .create(&tx)
         .await
         .unwrap();
@@ -517,8 +517,8 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
     let tx = cx.tx().await;
     // The recorder had already handed out a person id beyond the fixtures.
     loco_orm_conformance::ar::au::seed_next_id(&tx, "people", 5).await;
-    let post = Graph::create(f1::Post::new().title("Hello").body("world"))
-        .through(f1::Post::people, f1::Person::new().first_name("Sean"))
+    let post = Graph::create(f1::Post::new().set(Post::title, "Hello").set(Post::body, "world"))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Sean"))
         .save(&tx)
         .await
         .expect("ok");
@@ -568,7 +568,7 @@ async fn associations__has_many_through_associations__test_association_callback_
             })
             .collect()
     };
-    let person = |name: &str| f1::Person::new().first_name(name);
+    let person = |name: &str| f1::Person::new().set(Person::first_name, name);
 
     let michael = f1::Person::find(1, &tx).await.unwrap();
     rel().push(&michael, &tx).await.unwrap();
@@ -633,9 +633,9 @@ async fn associations__has_many_through_associations__test_associate_new_by_buil
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = thinking(&tx).await;
-    Graph::update(post.clone().change().body(format!("{}-changed", post.body)))
-        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
-        .through(f1::Post::people, f1::Person::new().first_name("Ted"))
+    Graph::update(post.clone().change().set(Post::body, format!("{}-changed", post.body)))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Bob"))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Ted"))
         .save(&tx)
         .await
         .expect("saved");
@@ -653,7 +653,7 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     let tx = cx.tx().await;
     let post = thinking(&tx).await;
     Graph::of(&post)
-        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Bob"))
         .save(&tx)
         .await
         .expect("saved");
@@ -676,7 +676,7 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     let tx = cx.tx().await;
     let post = thinking(&tx).await;
     Graph::of(&post)
-        .through(f1::Post::single_people, f1::Person::new().first_name("Bob"))
+        .through(f1::Post::single_people, f1::Person::new().set(Person::first_name, "Bob"))
         .save(&tx)
         .await
         .expect("saved");
@@ -697,9 +697,9 @@ async fn associations__has_many_through_associations__test_build_then_remove_the
     let tx = cx.tx().await;
     let post = thinking(&tx).await;
     Graph::of(&post)
-        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
-        .through(f1::Post::people, f1::Person::new().first_name("Ted"))
-        .detach(f1::Post::people, f1::Person::new().first_name("Ted"))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Bob"))
+        .through(f1::Post::people, f1::Person::new().set(Person::first_name, "Ted"))
+        .detach(f1::Post::people, f1::Person::new().set(Person::first_name, "Ted"))
         .save(&tx)
         .await
         .expect("saved");
@@ -738,7 +738,7 @@ async fn associations__has_many_through_associations__test_collection_build_with
     Graph::of(&author)
         .through(
             t4::Author::named_categories,
-            t4::Category::new().name("Primary"),
+            t4::Category::new().set(Category::name, "Primary"),
         )
         .save(&tx)
         .await
@@ -769,8 +769,8 @@ mod no_pk {
     use loco_orm_conformance::ar::assoc::xi::{LessonStudent, XLesson, XStudent};
 
     async fn sicp_with_ben(tx: &Transaction<'_>) -> XLesson {
-        Graph::create(XLesson::new().name("SICP"))
-            .through(XLesson::students, XStudent::new().name("Ben Bitdiddle"))
+        Graph::create(XLesson::new().set(XLesson::name, "SICP"))
+            .through(XLesson::students, XStudent::new().set(XStudent::name, "Ben Bitdiddle"))
             .save(tx)
             .await
             .unwrap()
@@ -791,9 +791,9 @@ mod no_pk {
     async fn associations__has_many_through_associations__test_no_pk_join_table_delete() {
         let cx = Cx::new(&[]).await;
         let tx = cx.tx().await;
-        let lesson = Graph::create(XLesson::new().name("SICP"))
-            .through(XLesson::students, XStudent::new().name("Ben Bitdiddle"))
-            .through(XLesson::students, XStudent::new().name("Louis Reasoner"))
+        let lesson = Graph::create(XLesson::new().set(XLesson::name, "SICP"))
+            .through(XLesson::students, XStudent::new().set(XStudent::name, "Ben Bitdiddle"))
+            .through(XLesson::students, XStudent::new().set(XStudent::name, "Louis Reasoner"))
             .save(&tx)
             .await
             .unwrap();
@@ -859,7 +859,7 @@ async fn associations__has_many_through_associations__test_create_should_not_rai
         .await
         .unwrap()
         .unwrap();
-    let saved = Graph::create(XCat::new().name("Fishing"))
+    let saved = Graph::create(XCat::new().set(XCat::name, "Fishing"))
         .through(XCat::authors, Graph::update(author.change()))
         .save(&tx)
         .await;

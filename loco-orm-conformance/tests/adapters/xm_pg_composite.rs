@@ -124,7 +124,7 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
     check("L65", &composite.address.as_ref().map(|a| a.0.clone()));
     let composite = composite
         .change()
-        .address(Composite(String::from("(Paris,Rue Basse)")))
+        .set(PlainAddress::address, Composite(String::from("(Paris,Rue Basse)")))
         .update(cx.db())
         .await
         .unwrap();
@@ -164,7 +164,7 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     check("L126", &address.street);
     let composite = composite
         .change()
-        .address(Composite(FullAddress {
+        .set(TypedAddress::address, Composite(FullAddress {
             city: "Paris".into(),
             street: "Rue Basse".into(),
         }))

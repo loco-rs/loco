@@ -31,10 +31,10 @@ async fn numeric_data__test_big_decimal_conditions() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let saved = NumericData::new()
-        .bank_balance(Decimal::new(158_643, 2))
-        .big_bank_balance(Decimal::new(100_023_400_056_795, 2))
-        .world_population(Decimal::from(6_000_000_000_i64))
-        .my_house_population(Decimal::from(3))
+        .set(NumericData::bank_balance, Decimal::new(158_643, 2))
+        .set(NumericData::big_bank_balance, Decimal::new(100_023_400_056_795, 2))
+        .set(NumericData::world_population, Decimal::from(6_000_000_000_i64))
+        .set(NumericData::my_house_population, Decimal::from(3))
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -61,10 +61,10 @@ async fn numeric_data__test_numeric_fields() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let saved = NumericData::new()
-        .bank_balance(Decimal::new(158_643, 2))
-        .big_bank_balance(Decimal::new(100_023_400_056_795, 2))
-        .world_population(Decimal::from(1_i64 << 62))
-        .my_house_population(Decimal::from(3))
+        .set(NumericData::bank_balance, Decimal::new(158_643, 2))
+        .set(NumericData::big_bank_balance, Decimal::new(100_023_400_056_795, 2))
+        .set(NumericData::world_population, Decimal::from(1_i64 << 62))
+        .set(NumericData::my_house_population, Decimal::from(3))
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -118,10 +118,10 @@ async fn numeric_data__test_numeric_fields_with_scale() {
     .unwrap()
     .unwrap();
     let saved = NumericData::new()
-        .bank_balance(bank)
-        .big_bank_balance(big)
-        .world_population(Decimal::from(1_i64 << 62))
-        .my_house_population(Decimal::from(3))
+        .set(NumericData::bank_balance, bank)
+        .set(NumericData::big_bank_balance, big)
+        .set(NumericData::world_population, Decimal::from(1_i64 << 62))
+        .set(NumericData::my_house_population, Decimal::from(3))
         .create(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
@@ -180,10 +180,10 @@ async fn numeric_data__test_numeric_fields_with_nan() {
     let tx = cx.tx().await;
     // `BigDecimal("NaN")` in both balances, `2**62` and 3.
     let m = NumericNan::new()
-        .bank_balance(PgNumeric::NaN)
-        .big_bank_balance(PgNumeric::NaN)
-        .world_population(Decimal::from(1_i64 << 62))
-        .my_house_population(Decimal::from(3));
+        .set(NumericNan::bank_balance, PgNumeric::NaN)
+        .set(NumericNan::big_bank_balance, PgNumeric::NaN)
+        .set(NumericNan::world_population, Decimal::from(1_i64 << 62))
+        .set(NumericNan::my_house_population, Decimal::from(3));
     check(
         "L80",
         &m.attribute(NumericNan::bank_balance).unwrap().is_nan(),

@@ -17,7 +17,7 @@ async fn books_with_format(formats: &[Option<&str>], tx: &Transaction<'_>) {
     RqBook::query().all_rows().delete_all(tx).await.unwrap();
     for format in formats {
         RqBook::new()
-            .format(format.map(str::to_owned))
+            .set(RqBook::format, format.map(str::to_owned))
             .create(tx)
             .await
             .unwrap();
@@ -28,7 +28,7 @@ async fn books_with_format(formats: &[Option<&str>], tx: &Transaction<'_>) {
 async fn books_with_status(tx: &Transaction<'_>) {
     RqBook::query().all_rows().delete_all(tx).await.unwrap();
     for status in [RqStatus::Proposed, RqStatus::Written, RqStatus::Published] {
-        RqBook::new().status(status).create(tx).await.unwrap();
+        RqBook::new().set(RqBook::status, status).create(tx).await.unwrap();
     }
 }
 

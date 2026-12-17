@@ -167,7 +167,7 @@ async fn relations__test_distinct() {
     let tx = cx.tx().await;
     let mut ids = Vec::new();
     for _ in 0..2 {
-        ids.push(Tag::new().name("Foo").create(&tx).await.unwrap().id);
+        ids.push(Tag::new().set(Tag::name, "Foo").create(&tx).await.unwrap().id);
     }
     let query = || Tag::filter(Tag::id.in_list(ids.clone())).select(Tag::name);
     let names = query().all(&tx).await.unwrap();

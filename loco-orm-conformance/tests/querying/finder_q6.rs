@@ -119,8 +119,8 @@ async fn finder__test_exists_with_string() {
     let has = |nick: &str| Subscriber::query().contains(nick.to_owned(), &tx);
     check("L247", &has("foo").await);
     check("L248", &has("   ").await);
-    Subscriber::new().nick("foo").create(&tx).await.unwrap();
-    Subscriber::new().nick("   ").create(&tx).await.unwrap();
+    Subscriber::new().set(Subscriber::nick, "foo").create(&tx).await.unwrap();
+    Subscriber::new().set(Subscriber::nick, "   ").create(&tx).await.unwrap();
     check("L253", &has("foo").await);
     check("L254", &has("   ").await);
 }
@@ -153,7 +153,7 @@ async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() 
         .unwrap();
     let posts = david.related(Author::posts).all(&tx).await.unwrap();
     for post in posts {
-        post.change().author_id(None).update(&tx).await.unwrap();
+        post.change().set(Post::author_id, None).update(&tx).await.unwrap();
     }
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
@@ -954,7 +954,7 @@ async fn finder__test_hash_condition_find_with_escaped_characters() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let name = "Ain't noth'n like' #stuff";
-    Company::new().name(name).create(&tx).await.unwrap();
+    Company::new().set(Company::name, name).create(&tx).await.unwrap();
     let found = Company::filter(Company::name.eq(name))
         .order(Company::id)
         .first(&tx)
@@ -1017,13 +1017,13 @@ async fn finder__test_exists_with_polymorphic_relation() {
     let cx = Cx::new(&["posts", "taggings", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let post = TPost::new()
-        .title("Post")
-        .body("default")
+        .set(Post::title, "Post")
+        .set(Post::body, "default")
         .create(&tx)
         .await
         .unwrap();
     post.assoc(TPost::taggings)
-        .create(Tagging::new().comment("tagging comment"), &tx)
+        .create(Tagging::new().set(Tagging::comment, "tagging comment"), &tx)
         .await
         .unwrap();
     let relation = || {

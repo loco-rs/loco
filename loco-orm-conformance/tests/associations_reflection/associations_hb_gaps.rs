@@ -13,12 +13,12 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
     let blog = ShardedBlog::new().create(&tx).await.unwrap();
     let blog_id = i32::try_from(*blog.id.get()).unwrap();
     let blog_post = CkBlogPost::new()
-        .blog_id(blog_id)
+        .set(CkBlogPost::blog_id, blog_id)
         .create(&tx)
         .await
         .unwrap();
     let comment = CkComment::new()
-        .blog_id(Some(blog_id))
+        .set(CkComment::blog_id, Some(blog_id))
         .create(&tx)
         .await
         .unwrap();
@@ -26,7 +26,7 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
     // association follows the foreign key.
     let comment = comment
         .change()
-        .blog_post_id(Some(blog_post.id))
+        .set(CkComment::blog_post_id, Some(blog_post.id))
         .update(&tx)
         .await
         .unwrap();
@@ -53,21 +53,21 @@ async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_
         .unwrap();
     check("L147", &take_log());
     // `ar.developers_with_callbacks << alice`: the callbacks fire, `after_add` on the saved row.
-    let alice = CbDeveloper::new().name("alice");
+    let alice = CbDeveloper::new().set(CbDeveloper::name, "alice");
     ar.assoc(CbProject::developers_with_callbacks)
         .create(alice, &tx)
         .await
         .unwrap();
     check("L150", &take_log().last().cloned());
     ar.assoc(CbProject::developers_with_callbacks)
-        .create(CbDeveloper::new().name("bob"), &tx)
+        .create(CbDeveloper::new().set(CbDeveloper::name, "bob"), &tx)
         .await
         .unwrap();
     check("L153", &take_log().last().cloned());
     // `.build(name: "charlie")`: nothing is written, `after_add` sees a new record.
     let _ = ar
         .assoc(CbProject::developers_with_callbacks)
-        .build_added(CbDeveloper::new().name("charlie"))
+        .build_added(CbDeveloper::new().set(CbDeveloper::name, "charlie"))
         .unwrap();
     check("L156", &take_log().last().cloned());
 }
@@ -189,10 +189,10 @@ async fn associations__has_one_associations__test_restrict_with_error() {
     use loco_orm_conformance::ar::assoc::AsRails;
     let cx = Cx::new(&["accounts", "companies"]).await;
     let tx = cx.tx().await;
-    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    let firm = Firm::new().set(AgRestrictedErrorOne::name, "restrict").create(&tx).await.unwrap();
     let account = firm
         .assoc(Firm::account)
-        .create(EAccount::new().credit_limit(10), &tx)
+        .create(EAccount::new().set(EAccount::credit_limit, 10), &tx)
         .await
         .unwrap();
     check("L282", &Some(AsRails(&account)));
@@ -229,7 +229,7 @@ async fn associations__join_model__test_set_polymorphic_has_many() {
     let tx = cx.tx().await;
     let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
     // `tags(:misc).taggings.create`: a row of the tag with no taggable yet.
-    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    let tagging = AhOptTagging::new().set(AhOptTagging::tag_id, 2).create(&tx).await.unwrap();
     // `posts(:thinking).taggings << tagging`.
     let tagging = thinking
         .assoc(SpecialPost::opt_taggings)
@@ -246,7 +246,7 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
     let cx = Cx::new(SET_POLY_FIXTURES).await;
     let tx = cx.tx().await;
     let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
-    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    let tagging = AhOptTagging::new().set(AhOptTagging::tag_id, 2).create(&tx).await.unwrap();
     // `posts(:thinking).tagging = tagging`: `set_counted` also answers the held owner, whose
     // `tags_count` the new tagging's counter callback moved in memory (D577).
     let (tagging, held) = thinking
@@ -292,7 +292,7 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
         )
     }
     let count = tags_size(&tx).await;
-    let push = Tag::new().name("pushme").create(&tx).await.unwrap();
+    let push = Tag::new().set(Tag::name, "pushme").create(&tx).await.unwrap();
     let post = Post::find(2, &tx).await.unwrap();
     post.assoc(Post::tags).push(&push, &tx).await.unwrap();
     // `post.tags << push` answers the collection: its relation's statement is the value.
@@ -309,7 +309,7 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
 
     let foo = post
         .assoc(Post::tags)
-        .create(Tag::new().name("foo"), &tx)
+        .create(Tag::new().set(Tag::name, "foo"), &tx)
         .await
         .unwrap();
     // `assert_kind_of Tag, foo`: the class of what `create!` answered.
@@ -328,7 +328,7 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     check("L518", &tags_size(&tx).await);
 
     for name in ["abc", "def"] {
-        let t = Tag::new().name(name).create(&tx).await.unwrap();
+        let t = Tag::new().set(Tag::name, name).create(&tx).await.unwrap();
         post.assoc(Post::tags).push(&t, &tx).await.unwrap();
     }
     let all = post

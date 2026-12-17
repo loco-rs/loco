@@ -172,7 +172,7 @@ async fn cross(
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
-        .value(7)
+        .set(Sample::value, 7)
         .update_all(tx)
         .await?;
     Ok(())
@@ -265,7 +265,7 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_s
                 }
                 Sample::filter(Sample::id.eq(last))
                     .change()
-                    .value(10)
+                    .set(Sample::value, 10)
                     .update_all(tx)
                     .await?;
                 Ok::<_, Error>(())

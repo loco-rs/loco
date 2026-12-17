@@ -84,9 +84,9 @@ async fn relation__field_ordered_values__test_in_order_of_with_associations() {
     RqAuthor::query().all_rows().delete_all(&tx).await.unwrap();
     XpBook::query().all_rows().delete_all(&tx).await.unwrap();
     for name in ["John", "Bob", "Anna"] {
-        let author = RqAuthor::new().name(name).create(&tx).await.unwrap();
+        let author = RqAuthor::new().set(RqAuthor::name, name).create(&tx).await.unwrap();
         XpBook::new()
-            .author_id(Some(author.id))
+            .set(XpBook::author_id, Some(author.id))
             .create(&tx)
             .await
             .unwrap();

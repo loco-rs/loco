@@ -18,7 +18,7 @@ async fn persistence__test_update_all_with_custom_sql_as_value() {
     michael
         .clone()
         .change()
-        .cars_count(0)
+        .set(People::cars_count, 0)
         .update(&tx)
         .await
         .unwrap();
@@ -26,7 +26,7 @@ async fn persistence__test_update_all_with_custom_sql_as_value() {
     People::query()
         .all_rows()
         .change()
-        .cars_count(raw_expr::<i32>(
+        .set(People::cars_count, raw_expr::<i32>(
             "select count(*) from cars where cars.person_id = people.id",
         ))
         .update_all(&tx)
@@ -48,8 +48,8 @@ async fn persistence__test_instantiate_creates_a_new_instance() {
     // record from a typed row, no query; it carries only the two columns.
     let post: Partial<Post> = Partial::instantiate(
         Post::new()
-            .title("appropriate documentation")
-            .type_(Some("SpecialPost".to_owned())),
+            .set(Post::title, "appropriate documentation")
+            .set(Post::type_, Some("SpecialPost".to_owned())),
     );
     check("L1593", &post.get(Post::title).ok());
     // `assert_instance_of SpecialPost, post`: the STI class the `type` value names.

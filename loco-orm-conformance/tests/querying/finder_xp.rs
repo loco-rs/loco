@@ -78,7 +78,7 @@ async fn finder__test_bind_variables_with_quotes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let name = "37signals' go'es against";
-    Company::new().name(name).create(&tx).await.unwrap();
+    Company::new().set(Company::name, name).create(&tx).await.unwrap();
     let found = Company::filter(condition("name = ?").bind(name.to_owned()))
         .first(&tx)
         .await
@@ -95,7 +95,7 @@ async fn finder__test_named_bind_variables_with_quotes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let name = "37signals' go'es against";
-    Company::new().name(name).create(&tx).await.unwrap();
+    Company::new().set(Company::name, name).create(&tx).await.unwrap();
     let found = Company::filter(condition("name = :name").bind_named("name", name.to_owned()))
         .first(&tx)
         .await

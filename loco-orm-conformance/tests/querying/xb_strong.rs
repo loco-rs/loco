@@ -60,7 +60,7 @@ async fn finder__test_exists_with_strong_parameters() {
             .await
             .unwrap(),
     );
-    Subscriber::new().nick("foo").create(&tx).await.unwrap();
+    Subscriber::new().set(Subscriber::nick, "foo").create(&tx).await.unwrap();
     check(
         "L262",
         &Subscriber::query()

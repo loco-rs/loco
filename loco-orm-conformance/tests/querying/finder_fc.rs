@@ -141,8 +141,8 @@ async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
 async fn two_tires(tx: &Transaction<'_>) -> (Car, Tire, Car, Tire) {
     let honda = Car::find(Id::new(fixtures::cars::HONDA), tx).await.unwrap();
     let zyke = Car::find(Id::new(fixtures::cars::ZYKE), tx).await.unwrap();
-    let tire = Tire::new().car_id(honda.id).create(tx).await.unwrap();
-    let tire2 = Tire::new().car_id(zyke.id).create(tx).await.unwrap();
+    let tire = Tire::new().set(Tire::car_id, honda.id).create(tx).await.unwrap();
+    let tire2 = Tire::new().set(Tire::car_id, zyke.id).create(tx).await.unwrap();
     (honda, tire, zyke, tire2)
 }
 

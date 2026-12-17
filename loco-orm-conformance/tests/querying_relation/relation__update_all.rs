@@ -21,7 +21,7 @@ async fn relation__update_all__test_update_all_with_left_joins() {
             .filter(Toy::name.eq("Bone"))
     };
     check("L186", &pets().exists(&tx).await);
-    let updated = pets().change().name("Bob").update_all(&tx).await;
+    let updated = pets().change().set(Pet::name, "Bob").update_all(&tx).await;
     check("L187", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
@@ -35,7 +35,7 @@ async fn relation__update_all__test_update_all_with_includes() {
             .filter(Toy::name.eq("Bone"))
     };
     check("L246", &pets().exists(&tx).await);
-    let updated = pets().change().name("Bob").update_all(&tx).await;
+    let updated = pets().change().set(Pet::name, "Bob").update_all(&tx).await;
     check("L247", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
@@ -50,7 +50,7 @@ async fn relation__update_all__test_update_all_with_joins_and_limit() {
             .limit(2)
     };
     check("L89", &pets().exists(&tx).await);
-    let (updated, sql) = capture(pets().change().name("Bob").update_all(&tx)).await;
+    let (updated, sql) = capture(pets().change().set(Pet::name, "Bob").update_all(&tx)).await;
     check("L91", &updated.map(|n| i64::try_from(n).unwrap()));
     // `assert_match /SELECT "pets"."pet_id"/, sqls.last`: the key subselect.
     check_match(
@@ -74,7 +74,7 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
     check("L252", &comments().count(&tx).await);
     let updated = comments()
         .change()
-        .post_id(Id::new(2))
+        .set(Comment::post_id, Id::new(2))
         .update_all(&tx)
         .await;
     check("L253", &updated);
@@ -94,7 +94,7 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
     check("L260", &comments().count(&tx).await);
     let updated = comments()
         .change()
-        .post_id(Id::new(2))
+        .set(Comment::post_id, Id::new(2))
         .update_all(&tx)
         .await;
     check("L261", &updated);
@@ -110,7 +110,7 @@ async fn relation__update_all__test_update_counters_with_joins() {
         .joins(Pet::toys)
         .filter(Toy::name.eq("Bone"))
         .change()
-        .integer_(coalesce(Pet::integer_, 0) + 1)
+        .set(Pet::integer_, coalesce(Pet::integer_, 0) + 1)
         .update_all(&tx)
         .await
         .unwrap();
@@ -134,7 +134,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
     check("L203", &pets().exists(&tx).await.unwrap());
     let updated = pets()
         .change()
-        .name(loco_orm::sql::raw_expr::<String>(
+        .set(Pet::name, loco_orm::sql::raw_expr::<String>(
             "COALESCE(toys.name, 'Toyless')",
         ))
         .update_all(&tx)

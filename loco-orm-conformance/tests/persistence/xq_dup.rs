@@ -46,12 +46,12 @@ async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
     let outcome = tx
         .transaction::<_, _, Error>(async |sp| {
             let movie = XqMovie::new()
-                .name(Some("test".to_owned()))
+                .set(XqMovie::name, Some("test".to_owned()))
                 .create(sp)
                 .await?;
             created = Some(movie.movieid);
             // `duped = movie.dup; duped.name = nil; duped.save!`
-            XqMovie::new_from(&movie).name(None).create(sp).await?;
+            XqMovie::new_from(&movie).set(XqMovie::name, None).create(sp).await?;
             Ok(())
         })
         .await;
@@ -106,12 +106,12 @@ pub struct XqValidTopic {
 #[tokio::test]
 async fn dup__test_dup_validity_is_independent() {
     let _cx = Cx::new(&["topics"]).await;
-    let topic = XqValidTopic::new().title(Some("Literature".to_owned()));
+    let topic = XqValidTopic::new().set(XqValidTopic::title, Some("Literature".to_owned()));
     let topic_valid_first = topic.validate().is_ok();
-    let duped = topic.clone().title(None);
+    let duped = topic.clone().set(XqValidTopic::title, None);
     check_held("L159", &["assert_predicate"], duped.validate().is_err());
-    let topic = topic.title(None);
-    let duped = duped.title(Some("Mathematics".to_owned()));
+    let topic = topic.set(XqValidTopic::title, None);
+    let duped = duped.set(XqValidTopic::title, Some("Mathematics".to_owned()));
     check_held("L163", &["assert_predicate"], topic.validate().is_err());
     check_held(
         "L164",

@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 async fn primary_keys__test_primary_key_values_present() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let with_id = Topic::new().id(Id::new(1)).new_record(&tx).await.unwrap();
+    let with_id = Topic::new().set(Topic::id, Id::new(1)).new_record(&tx).await.unwrap();
     check_held(
         "L275",
         &["assert_predicate"],
@@ -23,7 +23,7 @@ async fn primary_keys__test_primary_key_values_present() {
         !bare.primary_key_values_present(),
     );
     let titled = Topic::new()
-        .title(Some("Topic A".to_owned()))
+        .set(Topic::title, Some("Topic A".to_owned()))
         .new_record(&tx)
         .await
         .unwrap();
@@ -41,8 +41,8 @@ async fn primary_keys__test_primary_key_values_present_for_a_composite_pk_model(
     let present = |b: loco_orm::write::Unsaved<CpkBook>| b.primary_key_values_present();
     // `Cpk::Book.new(id: [1, 1])`
     let b = CpkBook::new()
-        .author_id(1)
-        .id(1)
+        .set(CpkBook::author_id, 1)
+        .set(CpkBook::id, 1)
         .new_record(&tx)
         .await
         .unwrap();
@@ -51,22 +51,22 @@ async fn primary_keys__test_primary_key_values_present_for_a_composite_pk_model(
     let b = CpkBook::new().new_record(&tx).await.unwrap();
     check_held("L507", &["refute_predicate"], !present(b));
     // `Cpk::Book.new(author_id: 1)`
-    let b = CpkBook::new().author_id(1).new_record(&tx).await.unwrap();
+    let b = CpkBook::new().set(CpkBook::author_id, 1).new_record(&tx).await.unwrap();
     check_held("L508", &["refute_predicate"], !present(b));
     // `Cpk::Book.new(id: [nil, 1])`
-    let b = CpkBook::new().id(1).new_record(&tx).await.unwrap();
+    let b = CpkBook::new().set(CpkBook::id, 1).new_record(&tx).await.unwrap();
     check_held("L509", &["refute_predicate"], !present(b));
     // `Cpk::Book.new(title: "Book A")`
     let b = CpkBook::new()
-        .title(Some("Book A".to_owned()))
+        .set(CpkBook::title, Some("Book A".to_owned()))
         .new_record(&tx)
         .await
         .unwrap();
     check_held("L510", &["refute_predicate"], !present(b));
     // `Cpk::Book.new(author_id: 1, title: "Book A")`
     let b = CpkBook::new()
-        .author_id(1)
-        .title(Some("Book A".to_owned()))
+        .set(CpkBook::author_id, 1)
+        .set(CpkBook::title, Some("Book A".to_owned()))
         .new_record(&tx)
         .await
         .unwrap();
@@ -78,7 +78,7 @@ async fn primary_keys__test_id_column_that_is_not_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     NonPrimaryKey::new()
-        .id(Some(100))
+        .set(NonPrimaryKey::id, Some(100))
         .create(&tx)
         .await
         .unwrap();

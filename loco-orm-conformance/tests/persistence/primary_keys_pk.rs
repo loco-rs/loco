@@ -25,7 +25,7 @@ async fn primary_keys__test_read_attribute_with_composite_primary_key() {
     let tx = cx.tx().await;
     // `Cpk::Book.new(id: [1, 2]).read_attribute(:id)` is the `id` part of the key; the
     // deprecation assertion (L57) has no counterpart. The row is stored to read it back.
-    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let book = CpkBook::new().set(CpkBook::author_id, 1).set(CpkBook::id, 2).create(&tx).await.unwrap();
     let stored = book.reload(&tx).await.unwrap();
     check("L61", &stored.id);
 }
@@ -35,7 +35,7 @@ async fn primary_keys__test_assigning_a_composite_primary_key() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `book.id = [1, 2]; book.save!`
-    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let book = CpkBook::new().set(CpkBook::author_id, 1).set(CpkBook::id, 2).create(&tx).await.unwrap();
     let stored = book.reload(&tx).await.unwrap();
     check("L421", &vec![stored.author_id, stored.id]);
 }
@@ -60,7 +60,7 @@ async fn primary_keys__test_integer_key() {
     check("L92", &second.author_name);
     // `Topic.new; assert_nil topic.id` (L96): an unsaved record has no counterpart; the
     // create shape carries no key.
-    let created = Topic::new().title("New Topic").create(&tx).await.unwrap();
+    let created = Topic::new().set(Topic::title, "New Topic").create(&tx).await.unwrap();
     let reloaded = Topic::find(created.key(), &tx).await.unwrap();
     check("L101", &reloaded.title);
 }
@@ -70,7 +70,7 @@ async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
-    let keyboard = Keyboard::new().name("HHKB").create(&tx).await.unwrap();
+    let keyboard = Keyboard::new().set(Keyboard::name, "HHKB").create(&tx).await.unwrap();
     let found = Keyboard::filter(Keyboard::name.eq("HHKB"))
         .first(&tx)
         .await
@@ -94,7 +94,7 @@ async fn primary_keys__test_customized_string_primary_key_settable_before_save()
     // `subscriber.id = "webster123"` is the create shape's `nick`; the reload proves the
     // key is what was stored.
     let created = PkSubscriber::new()
-        .nick("webster123")
+        .set(PkSubscriber::nick, "webster123")
         .create(&tx)
         .await
         .unwrap();
@@ -113,7 +113,7 @@ async fn primary_keys__test_update_with_non_primary_key_id_column() {
         .await
         .unwrap()
         .unwrap();
-    first.change().update_count(1).update(&tx).await.unwrap();
+    first.change().set(PkSubscriber::update_count, 1).update(&tx).await.unwrap();
     let reloaded = PkSubscriber::find(subscribers::FIRST, &tx).await.unwrap();
     check("L128", &reloaded.update_count);
 }
@@ -128,7 +128,7 @@ async fn primary_keys__test_update_columns_with_non_primary_key_id_column() {
         .await
         .unwrap()
         .unwrap();
-    first.change().plain_id(Some(1)).update(&tx).await.unwrap();
+    first.change().set(PkSubscriber::plain_id, Some(1)).update(&tx).await.unwrap();
     // The `id` column is written, the key is untouched.
     let reloaded = PkSubscriber::find(subscribers::FIRST, &tx).await.unwrap();
     check("L134", &reloaded.nick);
@@ -143,8 +143,8 @@ async fn primary_keys__test_string_key() {
     let second = PkSubscriber::find(subscribers::SECOND, &tx).await.unwrap();
     check("L141", &second.name);
     let created = PkSubscriber::new()
-        .nick("jdoe")
-        .name("John Doe")
+        .set(PkSubscriber::nick, "jdoe")
+        .set(PkSubscriber::name, "John Doe")
         .create(&tx)
         .await
         .unwrap();
@@ -183,7 +183,7 @@ async fn primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_
     let (updated, sql) = capture(
         MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
             .change()
-            .flea_count(coalesce(MixedCaseMonkey::flea_count, 0) + 99)
+            .set(MixedCaseMonkey::flea_count, coalesce(MixedCaseMonkey::flea_count, 0) + 99)
             .update_all(&tx),
     )
     .await;
@@ -222,7 +222,7 @@ async fn primary_keys__test_instance_update_should_quote_pkey() {
         .unwrap();
     // Rails' `save` of an unchanged record sends no `UPDATE`; the changed row is what
     // proves the key is quoted in the write, so L198's statements are not compared.
-    let saved = monkey.clone().change().flea_count(7).update(&tx).await;
+    let saved = monkey.clone().change().set(MixedCaseMonkey::flea_count, 7).update(&tx).await;
     // `save` answered `true`: the changed row is what is stored.
     let stored = saved.unwrap().reload(&tx).await.unwrap();
     check("L198", &(stored.flea_count == Some(7)));
@@ -336,7 +336,7 @@ async fn primary_keys__test_to_key_with_customized_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     Keyboard::query().all_rows().delete_all(&tx).await.unwrap();
-    let keyboard = Keyboard::new().name("HHKB").create(&tx).await.unwrap();
+    let keyboard = Keyboard::new().set(Keyboard::name, "HHKB").create(&tx).await.unwrap();
     check("L29", &vec![keyboard.key_number]);
 }
 
@@ -344,7 +344,7 @@ async fn primary_keys__test_to_key_with_customized_primary_key() {
 async fn primary_keys__test_to_key_with_composite_primary_key() {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
-    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let book = CpkBook::new().set(CpkBook::author_id, 1).set(CpkBook::id, 2).create(&tx).await.unwrap();
     let stored = book.reload(&tx).await.unwrap();
     check("L36", &vec![stored.author_id, stored.id]);
 }

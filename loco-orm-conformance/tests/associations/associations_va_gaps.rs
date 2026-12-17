@@ -15,14 +15,14 @@ async fn associations__nested_error__test_index_in_association_order() {
     // `guitar.tuning_pegs.create!(pitch: 1)` twice, then `peg2.pitch = nil`
     let guitar = Guitar::new().create(&tx).await.unwrap();
     let peg1 = TuningPeg::new()
-        .guitar_id(guitar.id)
-        .pitch(1.0)
+        .set(TuningPeg::guitar_id, guitar.id)
+        .set(TuningPeg::pitch, 1.0)
         .create(&tx)
         .await
         .unwrap();
     let peg2 = TuningPeg::new()
-        .guitar_id(guitar.id)
-        .pitch(2.0)
+        .set(TuningPeg::guitar_id, guitar.id)
+        .set(TuningPeg::pitch, 2.0)
         .create(&tx)
         .await
         .unwrap();
@@ -30,7 +30,7 @@ async fn associations__nested_error__test_index_in_association_order() {
         .has_many(Guitar::tuning_pegs, Graph::update(peg1.change()))
         .has_many(
             Guitar::tuning_pegs,
-            Graph::update(peg2.change().pitch(None::<f64>)),
+            Graph::update(peg2.change().set(TuningPeg::pitch, None::<f64>)),
         )
         .index_errors();
     let errors = graph.validate().unwrap_err();
@@ -50,14 +50,14 @@ async fn associations__nested_error__test_index_in_nested_attributes_order() {
     // `guitar.update(tuning_pegs_attributes: [{ id: peg2.id, pitch: nil }])`
     let guitar = ViGuitar::new().create(&tx).await.unwrap();
     ViPeg::new()
-        .guitar_id(guitar.id)
-        .pitch(1.0)
+        .set(ViPeg::guitar_id, guitar.id)
+        .set(ViPeg::pitch, 1.0)
         .create(&tx)
         .await
         .unwrap();
     let peg2 = ViPeg::new()
-        .guitar_id(guitar.id)
-        .pitch(2.0)
+        .set(ViPeg::guitar_id, guitar.id)
+        .set(ViPeg::pitch, 2.0)
         .create(&tx)
         .await
         .unwrap();
@@ -143,7 +143,7 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
     // singular association is never indexed. The owner is unsaved, so `error.base` has no key.
     let owner = SingularOwner::new().create(&tx).await.unwrap();
     let graph = Graph::create(SingularOwner::new())
-        .has_one(SingularOwner::pet, SingularPet::new().name(None::<String>))
+        .has_one(SingularOwner::pet, SingularPet::new().set(SingularPet::name, None::<String>))
         .index_errors();
     let errors = graph.validate().unwrap_err();
     let error = errors.nested(SingularOwner::pet, &owner).next().unwrap();
@@ -170,10 +170,10 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
     let tx = cx.tx().await;
     // `activerecord.attributes.restricted_with_error_firm.account: "firm account"`
     let messages = Messages::new().relation_name(Firm::account, "firm account");
-    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    let firm = Firm::new().set(AgRestrictedErrorOne::name, "restrict").create(&tx).await.unwrap();
     let account = firm
         .assoc(Firm::account)
-        .create(EAccount::new().credit_limit(10), &tx)
+        .create(EAccount::new().set(EAccount::credit_limit, 10), &tx)
         .await
         .unwrap();
     check("L298", &Some(AsRails(&account)));

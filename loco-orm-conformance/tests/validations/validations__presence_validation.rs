@@ -14,7 +14,7 @@ async fn validations__presence_validation__test_validates_presence_of_non_associ
     check("L18", &PresentNameHuman::new().validate().is_err());
     check(
         "L21",
-        &PresentNameHuman::new().name("Alex").validate().is_ok(),
+        &PresentNameHuman::new().set(PresentNameHuman::name, "Alex").validate().is_ok(),
     );
 }
 

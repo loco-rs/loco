@@ -10,8 +10,8 @@ use loco_orm_conformance::prelude::*;
 async fn types__test_attributes_which_are_invalid_for_database_can_still_be_reassigned() {
     let _cx = Cx::new(&[]).await;
     let record = PyInvalid::new()
-        .inferred_string(Attr::<InvalidForDatabase>("foo".to_owned()))
-        .inferred_string(Attr::<InvalidForDatabase>("bar".to_owned()));
+        .set(PyInvalid::inferred_string, Attr::<InvalidForDatabase>("foo".to_owned()))
+        .set(PyInvalid::inferred_string, Attr::<InvalidForDatabase>("bar".to_owned()));
     check(
         "L22",
         &record.attribute(PyInvalid::inferred_string).map(|a| a.0),

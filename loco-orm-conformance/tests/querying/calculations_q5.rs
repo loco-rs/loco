@@ -40,10 +40,10 @@ async fn calculations__test_should_get_maximum_of_arel_attribute_with_include() 
 
 /// `Company.create!(name: "test", contracts: [Contract.new(developer_id: 7)])`.
 async fn company_with_contract(tx: &Transaction<'_>) {
-    let company = CompanyN::new().name("test").create(tx).await.unwrap();
+    let company = CompanyN::new().set(CompanyN::name, "test").create(tx).await.unwrap();
     ContractN::new()
-        .company_id(company.id)
-        .developer_id(7)
+        .set(ContractN::company_id, company.id)
+        .set(ContractN::developer_id, 7)
         .create(tx)
         .await
         .unwrap();
@@ -95,7 +95,7 @@ async fn calculations__test_pluck_in_relation() {
     let tx = cx.tx().await;
     let company = Company::query().first(&tx).await.unwrap().unwrap();
     Contract::new()
-        .company_id(company.id)
+        .set(Contract::company_id, company.id)
         .create(&tx)
         .await
         .unwrap();
@@ -114,7 +114,7 @@ async fn calculations__test_should_count_scoped_select() {
     Account::query()
         .all_rows()
         .change()
-        .credit_limit(None::<i32>)
+        .set(Account::credit_limit, None::<i32>)
         .update_all(&tx)
         .await
         .unwrap();

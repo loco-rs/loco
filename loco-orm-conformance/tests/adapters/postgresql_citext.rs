@@ -155,7 +155,7 @@ async fn adapters__postgresql__citext__test_write() {
     }
     let m = with_table().await;
     CitextRow::new()
-        .cival(Some(Citext::new("Some CI Text")))
+        .set(CitextRow::cival, Some(Citext::new("Some CI Text")))
         .create(m.db())
         .await
         .unwrap();
@@ -163,7 +163,7 @@ async fn adapters__postgresql__citext__test_write() {
     check("L60", &first.cival.as_ref().map(Citext::as_str));
     let updated = first
         .change()
-        .cival(Some(Citext::new("Some NEW CI Text")))
+        .set(CitextRow::cival, Some(Citext::new("Some NEW CI Text")))
         .update(m.db())
         .await
         .unwrap();

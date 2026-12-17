@@ -26,7 +26,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.alias_attribute :new_title, :title; Topic.validates_uniqueness_of(:new_title)`
-    let topic = UniqTopic::new().title("abc").validate_with(&tx).await;
+    let topic = UniqTopic::new().set(UniqTopic::title, "abc").validate_with(&tx).await;
     check("L124", &topic.is_ok());
 }
 
@@ -35,40 +35,40 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`
-    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
+    let t = Topic::new().set(Topic::title, "I'm unique!").create(&tx).await.unwrap();
     let r1 = UniqReply::new()
-        .title("r1")
-        .content("hello world")
-        .parent_id(parent(&t))
+        .set(UniqReply::title, "r1")
+        .set(UniqReply::content, "hello world")
+        .set(UniqReply::parent_id, parent(&t))
         .create(&tx)
         .await
         .unwrap();
     // `assert_predicate r1, :valid?`
     check("L190", &r1.valid().is_ok());
     let r2 = UniqReply::new()
-        .title("r2")
-        .content("hello world")
-        .parent_id(parent(&t))
+        .set(UniqReply::title, "r2")
+        .set(UniqReply::content, "hello world")
+        .set(UniqReply::parent_id, parent(&t))
         .create(&tx)
         .await;
     check("L193", &r2.is_err());
     // `r2.content = "something else"; r2.save`
     let r2_again = UniqReply::new()
-        .title("r2")
-        .content("something else")
-        .parent_id(parent(&t))
+        .set(UniqReply::title, "r2")
+        .set(UniqReply::content, "something else")
+        .set(UniqReply::parent_id, parent(&t))
         .create(&tx)
         .await;
     check("L196", &r2_again.is_ok());
     let t2 = Topic::new()
-        .title("I'm unique too!")
+        .set(Topic::title, "I'm unique too!")
         .create(&tx)
         .await
         .unwrap();
     let r3 = UniqReply::new()
-        .title("r3")
-        .content("hello world")
-        .parent_id(parent(&t2))
+        .set(UniqReply::title, "r3")
+        .set(UniqReply::content, "hello world")
+        .set(UniqReply::parent_id, parent(&t2))
         .create(&tx)
         .await
         .unwrap();
@@ -79,7 +79,7 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 async fn validations__numericality_validation__test_virtual_attribute() {
     let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
-    let subject = ViVirtual::new().virtual_decimal_number(1_000_000_000.123_454_5_f64);
+    let subject = ViVirtual::new().set_decimal(ViVirtual::virtual_decimal_number, 1_000_000_000.123_454_5_f64);
     check("L61", &subject.validate().is_ok());
 }
 
@@ -91,7 +91,7 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
         DecimalInput::from(99.994_f64),
         DecimalInput::from(Decimal::new(99_994, 3)),
     ] {
-        let subject = ViPrecision4Scale2::new().virtual_decimal_number(raw);
+        let subject = ViPrecision4Scale2::new().set_decimal(ViPrecision4Scale2::virtual_decimal_number, raw);
         check(
             "L149",
             &subject
@@ -105,7 +105,7 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
         DecimalInput::from(99.999_f64),
         DecimalInput::from(Decimal::new(99_999, 3)),
     ] {
-        let subject = ViPrecision4Scale2::new().virtual_decimal_number(raw);
+        let subject = ViPrecision4Scale2::new().set_decimal(ViPrecision4Scale2::virtual_decimal_number, raw);
         check(
             "L155",
             &subject
@@ -119,7 +119,7 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_down() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViPrecision5::new().virtual_decimal_number(123.454_f64);
+    let subject = ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.454_f64);
     check("L103", &subject.validate().is_ok());
 }
 
@@ -127,28 +127,28 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even(
 ) {
     let _cx = Cx::new(&[]).await;
-    let subject = ViPrecision5::new().virtual_decimal_number(123.455_f64);
+    let subject = ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.455_f64);
     check("L116", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_up() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViPrecision5::new().virtual_decimal_number(123.456_f64);
+    let subject = ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.456_f64);
     check("L127", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_scale() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViScale2::new().virtual_decimal_number(1.001_f64);
+    let subject = ViScale2::new().set_decimal(ViScale2::virtual_decimal_number, 1.001_f64);
     check("L138", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_without_precision() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViNoPrecision::new().virtual_decimal_number(65.6_f64);
+    let subject = ViNoPrecision::new().set_decimal(ViNoPrecision::virtual_decimal_number, 65.6_f64);
     check("L92", &subject.validate().is_ok());
 }
 
@@ -158,17 +158,17 @@ async fn validations__length_validation__test_validates_length_of_virtual_attrib
     let tx = cx.tx().await;
     // `Pet.create!(name: "Fancy Pants", nickname: "Fancy")`; `pet.valid?`
     let pet = RrVirtualPet::new()
-        .name("Fancy Pants")
-        .nickname("Fancy")
+        .set(RrVirtualPet::name, "Fancy Pants")
+        .set(RrVirtualPet::nickname, "Fancy")
         .create(&tx)
         .await
         .unwrap();
     check(
         "L73",
-        &pet.clone().change().nickname("Fancy").validate().is_ok(),
+        &pet.clone().change().set(RrVirtualPet::nickname, "Fancy").validate().is_ok(),
     );
     // `pet.nickname = ""`
-    check("L77", &pet.change().nickname("").validate().is_err());
+    check("L77", &pet.change().set(RrVirtualPet::nickname, "").validate().is_err());
 }
 
 #[tokio::test]
@@ -176,8 +176,8 @@ async fn validations__presence_validation__test_validates_presence_of_virtual_at
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let interest = RrPresentInterest::new()
-        .topic("Thought Leadering")
-        .abbreviation("tl")
+        .set(RrPresentInterest::topic, "Thought Leadering")
+        .set(RrPresentInterest::abbreviation, "tl")
         .create(&tx)
         .await
         .unwrap();
@@ -186,13 +186,13 @@ async fn validations__presence_validation__test_validates_presence_of_virtual_at
         &interest
             .clone()
             .change()
-            .abbreviation("tl")
+            .set(RrPresentInterest::abbreviation, "tl")
             .validate()
             .is_ok(),
     );
     check(
         "L81",
-        &interest.change().abbreviation("").validate().is_err(),
+        &interest.change().set(RrPresentInterest::abbreviation, "").validate().is_err(),
     );
 }
 
@@ -201,13 +201,13 @@ async fn validations__absence_validation__test_validates_absence_of_virtual_attr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let interest = RrAbsentInterest::new()
-        .topic("Thought Leadering")
+        .set(RrAbsentInterest::topic, "Thought Leadering")
         .create(&tx)
         .await
         .unwrap();
     check("L68", &interest.clone().change().validate().is_ok());
     // `interest.token = "tl"`
-    check("L72", &interest.change().token("tl").validate().is_err());
+    check("L72", &interest.change().set(RrAbsentInterest::token, "tl").validate().is_err());
 }
 
 #[tokio::test]
@@ -216,7 +216,7 @@ async fn validations__test_validates_acceptance_of_as_database_column() {
     let tx = cx.tx().await;
     // `klass.create("approved" => true)`
     let topic = RrAcceptedTopic::new()
-        .approved(true)
+        .set(RrAcceptedTopic::approved, true)
         .create(&tx)
         .await
         .unwrap();

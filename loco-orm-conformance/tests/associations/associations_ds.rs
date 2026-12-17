@@ -27,7 +27,7 @@ async fn associations__belongs_to_associations__test_default() {
     );
 
     let ship = SrShipDefault::new()
-        .developer_id(jamis.id)
+        .set(SrShipDefault::developer_id, jamis.id)
         .create(&tx)
         .await
         .unwrap();
@@ -40,7 +40,7 @@ async fn associations__belongs_to_associations__test_default() {
             .unwrap(),
     );
 
-    let ship = ship.change().developer_id(None).update(&tx).await.unwrap();
+    let ship = ship.change().set(SrShipDefault::developer_id, None).update(&tx).await.unwrap();
     check(
         "L214",
         &ship
@@ -72,7 +72,7 @@ async fn associations__belongs_to_associations__test_default_with_lambda() {
     );
 
     let ship = SrShipDefaultFirst::new()
-        .developer_id(jamis.id)
+        .set(SrShipDefaultFirst::developer_id, jamis.id)
         .create(&tx)
         .await
         .unwrap();
@@ -258,15 +258,15 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
 ) {
     let cx = Cx::new(&["authors", "categorizations"]).await;
     let tx = cx.tx().await;
-    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    let author = ScAuthor::new().set(ScAuthor::name, "Jon").create(&tx).await.unwrap();
     ScCategorization::new()
-        .author_id(Some(author.id))
+        .set(ScCategorization::author_id, Some(author.id))
         .create(&tx)
         .await
         .unwrap();
     ScCategorization::new()
-        .author_id(Some(author.id))
-        .special(Some(true))
+        .set(ScCategorization::author_id, Some(author.id))
+        .set(ScCategorization::special, Some(true))
         .create(&tx)
         .await
         .unwrap();
@@ -283,15 +283,15 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
 ) {
     let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
     let tx = cx.tx().await;
-    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    let author = ScAuthor::new().set(ScAuthor::name, "Jon").create(&tx).await.unwrap();
     author
         .assoc(ScAuthor::categories)
-        .create(ScCategory::new().name("Not Special"), &tx)
+        .create(ScCategory::new().set(ScCategory::name, "Not Special"), &tx)
         .await
         .unwrap();
     author
         .assoc(ScAuthor::special_categories)
-        .create(ScCategory::new().name("Special"), &tx)
+        .create(ScCategory::new().set(ScCategory::name, "Special"), &tx)
         .await
         .unwrap();
     let categories = author
@@ -310,15 +310,15 @@ async fn associations__inner_join_association__test_the_correct_records_are_load
 ) {
     let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
     let tx = cx.tx().await;
-    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    let author = ScAuthor::new().set(ScAuthor::name, "Jon").create(&tx).await.unwrap();
     author
         .assoc(ScAuthor::categories)
-        .create(ScCategory::new().name("Not Special"), &tx)
+        .create(ScCategory::new().set(ScCategory::name, "Not Special"), &tx)
         .await
         .unwrap();
     author
         .assoc(ScAuthor::special_categories)
-        .create(ScCategory::new().name("Special"), &tx)
+        .create(ScCategory::new().set(ScCategory::name, "Special"), &tx)
         .await
         .unwrap();
     let categories = author
@@ -339,15 +339,15 @@ async fn associations__left_outer_join_association__test_the_default_scope_of_th
 ) {
     let cx = Cx::new(&["authors", "categorizations"]).await;
     let tx = cx.tx().await;
-    let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
+    let author = ScAuthor::new().set(ScAuthor::name, "Jon").create(&tx).await.unwrap();
     ScCategorization::new()
-        .author_id(Some(author.id))
+        .set(ScCategorization::author_id, Some(author.id))
         .create(&tx)
         .await
         .unwrap();
     ScCategorization::new()
-        .author_id(Some(author.id))
-        .special(Some(true))
+        .set(ScCategorization::author_id, Some(author.id))
+        .set(ScCategorization::special, Some(true))
         .create(&tx)
         .await
         .unwrap();
@@ -387,24 +387,24 @@ async fn associations__eager__test_preload_has_many_with_association_condition_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = DsLazyPost::new()
-        .title("Beaches")
-        .body("I like beaches!")
+        .set(DsLazyPost::title, "Beaches")
+        .set(DsLazyPost::body, "I like beaches!")
         .create(&tx)
         .await
         .unwrap();
     // `Reader.create! person: david, post: post`: a reader that is not a skimmer.
     LazyReader::new()
-        .post_id(post.id.into_inner())
-        .person_id(2)
-        .skimmer(false)
+        .set(LazyReader::post_id, post.id.into_inner())
+        .set(LazyReader::person_id, 2)
+        .set(LazyReader::skimmer, false)
         .create(&tx)
         .await
         .unwrap();
     // `LazyReader.create! person: susan, post: post`: a skimmer.
     LazyReader::new()
-        .post_id(post.id.into_inner())
-        .person_id(3)
-        .skimmer(true)
+        .set(LazyReader::post_id, post.id.into_inner())
+        .set(LazyReader::person_id, 3)
+        .set(LazyReader::skimmer, true)
         .create(&tx)
         .await
         .unwrap();
@@ -498,7 +498,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
     // `LazyBlockDeveloperCalledDavid.new(name: "Not David")`: the row's own name wins over the
     // default scope's.
     let developer = CalledDavid::new()
-        .name("Not David")
+        .set(CalledDavid::name, "Not David")
         .create(&tx)
         .await
         .unwrap();

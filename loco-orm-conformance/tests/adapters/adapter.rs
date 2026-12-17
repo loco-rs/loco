@@ -136,12 +136,12 @@ async fn adapter__test_update_prepared_statement() {
     }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let b = Book::new().name("my \0 book").create(&tx).await.unwrap();
+    let b = Book::new().set(Book::name, "my \0 book").create(&tx).await.unwrap();
     let b = Book::find(b.id, &tx).await.unwrap();
     check("L35", &b.name);
     let b = b
         .change()
-        .name("my other \0 book")
+        .set(Book::name, "my other \0 book")
         .update(&tx)
         .await
         .unwrap();
@@ -155,7 +155,7 @@ async fn adapter__test_create_record_with_pk_as_zero() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     Book::new()
-        .id(loco_orm::Id::new(0))
+        .set(Book::id, loco_orm::Id::new(0))
         .create(&tx)
         .await
         .unwrap();
@@ -207,8 +207,8 @@ async fn adapter__test_select_methods_passing_a_relation() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     Post::new()
-        .title("foo")
-        .body("bar")
+        .set(Post::title, "foo")
+        .set(Post::body, "bar")
         .create(&tx)
         .await
         .unwrap();
@@ -224,11 +224,11 @@ async fn adapter__test_select_methods_passing_a_relation() {
 async fn adapter__test_select_methods_passing_a_association_relation() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let author = Author::new().name("john").create(&tx).await.unwrap();
+    let author = Author::new().set(Author::name, "john").create(&tx).await.unwrap();
     Post::new()
-        .author_id(*author.id.get())
-        .title("foo")
-        .body("bar")
+        .set(Post::author_id, *author.id.get())
+        .set(Post::title, "foo")
+        .set(Post::body, "bar")
         .create(&tx)
         .await
         .unwrap();
@@ -275,7 +275,7 @@ async fn adapter__test_foreign_key_violations_are_translated_to_specific_excepti
     let cx = Cx::new(&["fk_test_has_pk"]).await;
     let tx = cx.tx().await;
     use loco_orm_conformance::models::FkTestHasFk;
-    let r = FkTestHasFk::new().fk_id(1_231_231_231).create(&tx).await;
+    let r = FkTestHasFk::new().set(FkTestHasFk::fk_id, 1_231_231_231).create(&tx).await;
     check_err("L394", &r);
     check("L400", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
 }
@@ -372,7 +372,7 @@ async fn adapter__test_value_limit_violations_are_translated_to_specific_excepti
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     use loco_orm_conformance::models::Event;
-    let r = Event::new().title("abcdefgh").create(&tx).await;
+    let r = Event::new().set(Event::title, "abcdefgh").create(&tx).await;
     check_err("L259", &r);
     check(
         "L263",

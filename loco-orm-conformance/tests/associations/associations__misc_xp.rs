@@ -102,8 +102,8 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
         .flatten()
         .map_or(0, |id| id.into_inner());
     let gaga = F1Person::new()
-        .id(Id::new(past + 100))
-        .first_name("Gaga")
+        .set(Person::id, Id::new(past + 100))
+        .set(Person::first_name, "Gaga")
         .create(&tx)
         .await
         .unwrap();

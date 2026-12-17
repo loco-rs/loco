@@ -87,7 +87,7 @@ async fn first_car(tx: &impl Executor) -> Car {
 /// `@car.create_bulb!(name: ..)` of the has_one and belongs_to setups.
 async fn create_bulb(tx: &Transaction<'_>, car: &Car, name: &str) -> Bulb {
     car.assoc(Car::bulb)
-        .create(Bulb::new().name(name.to_owned()), tx)
+        .create(Bulb::new().set(Bulb::name, name.to_owned()), tx)
         .await
         .unwrap()
 }
@@ -243,12 +243,12 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_update() 
     let uses = watch(&cx);
     let edited = bulb
         .change()
-        .name("edited".to_owned())
+        .set(Bulb::name, "edited".to_owned())
         .update(&tx)
         .await
         .unwrap();
     check("L2113", &reported(&drain(&uses), "Bulb", "car"));
-    let updated = edited.change().name("again".to_owned()).update(&tx).await;
+    let updated = edited.change().set(Bulb::name, "again".to_owned()).update(&tx).await;
     check(
         "L2118",
         &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch),
@@ -850,8 +850,8 @@ async fn associations__has_and_belongs_to_many_associations__test_association_2(
         .unwrap()
         .unwrap();
     let post = Post::new()
-        .title("Title".to_owned())
-        .body("Body".to_owned())
+        .set(Post::title, "Title".to_owned())
+        .set(Post::body, "Body".to_owned())
         .create(&tx)
         .await
         .unwrap();
@@ -896,8 +896,8 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
         .unwrap()
         .unwrap();
     let post = Post::new()
-        .title("Title".to_owned())
-        .body("Body".to_owned())
+        .set(Post::title, "Title".to_owned())
+        .set(Post::body, "Body".to_owned())
         .create(&tx)
         .await
         .unwrap();
@@ -1199,8 +1199,8 @@ async fn associations__belongs_to_associations__test_association_previously_chan
     // `@car.create_bulb!(..)`: the save that gives the bulb its car.
     let saved = Graph::create(
         Bulb::new()
-            .name("for belongs_to deprecated test suite".to_owned())
-            .car_id(car.id),
+            .set(Bulb::name, "for belongs_to deprecated test suite".to_owned())
+            .set(Bulb::car_id, car.id),
     )
     .save_saved(&tx)
     .await

@@ -31,12 +31,12 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
     let author = first_author(&tx).await;
-    let graph = Graph::create(StrictCategory::new().name("Fishing"))
+    let graph = Graph::create(StrictCategory::new().set(StrictCategory::name, "Fishing"))
         .through(StrictCategory::authors, Graph::of(&author));
     check("L1272", &graph.attached(StrictCategory::categorizations));
     // Saved over plain categorizations, the join row is persisted and reads back with both keys.
     // Asserted without an oracle key (D180): Rails' test stops at the in-memory size.
-    let saved = Graph::create(AuCategory::new().name("Fishing"))
+    let saved = Graph::create(AuCategory::new().set(AuCategory::name, "Fishing"))
         .through(AuCategory::authors, Graph::of(&author))
         .save(&tx)
         .await
@@ -62,7 +62,7 @@ async fn associations__has_many_through_associations__test_create_bang_should_ra
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
     let author = first_author(&tx).await;
-    let created = Graph::create(StrictCategory::new().name("Fishing"))
+    let created = Graph::create(StrictCategory::new().set(StrictCategory::name, "Fishing"))
         .through(StrictCategory::authors, Graph::of(&author))
         .save(&tx)
         .await;
@@ -76,7 +76,7 @@ async fn associations__has_many_through_associations__test_save_bang_should_rais
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
     let author = first_author(&tx).await;
-    let graph = Graph::create(StrictCategory::new().name("Fishing"))
+    let graph = Graph::create(StrictCategory::new().set(StrictCategory::name, "Fishing"))
         .through(StrictCategory::authors, Graph::of(&author));
     check_err("L1288", &graph.save(&tx).await);
 }
@@ -88,7 +88,7 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
     let author = first_author(&tx).await;
-    let saved = match Graph::create(StrictCategory::new().name("Fishing"))
+    let saved = match Graph::create(StrictCategory::new().set(StrictCategory::name, "Fishing"))
         .through(StrictCategory::authors, Graph::of(&author))
         .save(&tx)
         .await
@@ -111,7 +111,7 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
     let tx = cx.tx().await;
     let mochi = CbPet::find(3, &tx).await.unwrap();
     let before = CbTreasure::new()
-        .name("sentient")
+        .set(CbTreasure::name, "sentient")
         .create(&tx)
         .await
         .unwrap();
@@ -123,7 +123,7 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
     let pets = before.related(CbTreasure::pets).all(&tx).await;
     check("L1652", &relation("Pet", &pets));
     let after = CbTreasureAfter::new()
-        .name("sentient")
+        .set(CbTreasureAfter::name, "sentient")
         .create(&tx)
         .await
         .unwrap();
@@ -141,22 +141,22 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
     let order = CrOrder::new()
-        .shop_id(1)
-        .id(2)
-        .status("paid")
+        .set(CrOrder::shop_id, 1)
+        .set(CrOrder::id, 2)
+        .set(CrOrder::status, "paid")
         .create(&tx)
         .await
         .unwrap();
     let book = order
         .assoc(CrOrder::books)
-        .create(CrBook::new().author_id(Id::new(3)).id(4).title("Book"), &tx)
+        .create(CrBook::new().set(CrBook::author_id, Id::new(3)).set(CrBook::id, 4).set(CrBook::title, "Book"), &tx)
         .await
         .unwrap();
     // Another handle writes a different title; loading the collection does not touch `book`'s key.
     let other = CrBook::find((Id::new(3), 4), &tx).await.unwrap();
     other
         .change()
-        .title("A different title")
+        .set(CrBook::title, "A different title")
         .update(&tx)
         .await
         .unwrap();
@@ -178,8 +178,8 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
         .belongs_to(
             ShComment::blog_post_by_id,
             ShBlogPost::new()
-                .blog_id(comment.blog_id)
-                .title("Following best practices"),
+                .set(ShBlogPost::blog_id, comment.blog_id)
+                .set(ShBlogPost::title, "Following best practices"),
         )
         .save(&tx)
         .await
@@ -208,7 +208,7 @@ async fn associations__test_append_composite_foreign_key_has_many_association() 
         .unwrap();
     // `Sharded::Comment.new(body:).save`: both constraint columns are NULL.
     let saved = CkComment::new()
-        .body("Great post! :clap:")
+        .set(CkComment::body, "Great post! :clap:")
         .create(&tx)
         .await
         .unwrap();
@@ -272,8 +272,8 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
     check("L347", &another_blog.id);
     // `Sharded::BlogPost.new(title:, blog_id:).save`: `id` is generated.
     let blog_post = ShBlogPost::new()
-        .blog_id(308_674_288)
-        .title("New post")
+        .set(ShBlogPost::blog_id, 308_674_288)
+        .set(ShBlogPost::title, "New post")
         .create(&tx)
         .await
         .unwrap();
@@ -340,8 +340,8 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .unwrap();
     // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
     let agreement = CrOrderAgreement::new()
-        .order_id(Some(order.id))
-        .signature("signed")
+        .set(CrOrderAgreement::order_id, Some(order.id))
+        .set(CrOrderAgreement::signature, "signed")
         .create(&tx)
         .await
         .unwrap();
@@ -368,7 +368,7 @@ async fn associations__test_append_composite_foreign_key_has_many_association_wi
     // `blog_post.comments << Sharded::Comment.new(body:)`: an unsaved record is saved by the append.
     let comment: CkComment = blog_post
         .assoc(CkBlogPost::comments)
-        .create(CkComment::new().body("Great post! :clap:"), &tx)
+        .create(CkComment::new().set(CkComment::body, "Great post! :clap:"), &tx)
         .await
         .unwrap();
     let persisted = CkComment::query()
@@ -405,8 +405,8 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association_
         .belongs_to(
             CkComment::blog_post,
             CkBlogPost::new()
-                .title("New post")
-                .blog_id(i32::try_from(another_blog.id).unwrap()),
+                .set(CkBlogPost::title, "New post")
+                .set(CkBlogPost::blog_id, i32::try_from(another_blog.id).unwrap()),
         )
         .save(&tx)
         .await
@@ -439,8 +439,8 @@ async fn associations__test_append_composite_has_many_through_association() {
         .await
         .unwrap();
     let tag = CkTag::new()
-        .blog_id(blog_post.blog_id)
-        .name("Ruby on Rails")
+        .set(CkTag::blog_id, blog_post.blog_id)
+        .set(CkTag::name, "Ruby on Rails")
         .create(&tx)
         .await
         .unwrap();
@@ -487,8 +487,8 @@ async fn associations__test_append_composite_has_many_through_association_with_a
         .assoc(CkBlogPost::tags)
         .create(
             CkTag::new()
-                .blog_id(blog_post.blog_id)
-                .name("Ruby on Rails"),
+                .set(CkTag::blog_id, blog_post.blog_id)
+                .set(CkTag::name, "Ruby on Rails"),
             &tx,
         )
         .await
@@ -554,7 +554,7 @@ async fn associations__test_save_on_parent_saves_children() {
     // `before_create { audit_logs.build .. }`: the callback builds a child that the same save inserts.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let developer = Graph::create(BkDeveloper::new().name("Bryan").salary(50_000))
+    let developer = Graph::create(BkDeveloper::new().set(BkDeveloper::name, "Bryan").set(BkDeveloper::salary, 50_000))
         .save(&tx)
         .await
         .expect("saved");
@@ -638,19 +638,19 @@ async fn associations__test_preload_with_instance_dependent_scope() {
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
-    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let david2 = IjAuthor::new().set(Author::name, "David").create(&tx).await.unwrap();
     let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
     IjPost::new()
-        .author_id(david.id)
-        .title("test post")
-        .body("this post is about David")
+        .set(Post::author_id, david.id)
+        .set(Post::title, "test post")
+        .set(Post::body, "this post is about David")
         .create(&tx)
         .await
         .unwrap();
     IjPost::new()
-        .author_id(david.id)
-        .title("test post 2")
-        .body("this post is also about David")
+        .set(Post::author_id, david.id)
+        .set(Post::title, "test post 2")
+        .set(Post::body, "this post is also about David")
         .create(&tx)
         .await
         .unwrap();
@@ -687,7 +687,7 @@ async fn associations__test_preload_with_instance_dependent_through_scope() {
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
-    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let david2 = IjAuthor::new().set(Author::name, "David").create(&tx).await.unwrap();
     let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
     let first = IjPost::query()
         .filter(IjPost::author_id.eq(david.id))
@@ -697,14 +697,14 @@ async fn associations__test_preload_with_instance_dependent_through_scope() {
         .unwrap()
         .unwrap();
     let comment1 = IjComment::new()
-        .post_id(first.id)
-        .body("Hi David!")
+        .set(Comment::post_id, first.id)
+        .set(Comment::body, "Hi David!")
         .create(&tx)
         .await
         .unwrap();
     let comment2 = IjComment::new()
-        .post_id(first.id)
-        .body("This comment mentions david")
+        .set(Comment::post_id, first.id)
+        .set(Comment::body, "This comment mentions david")
         .create(&tx)
         .await
         .unwrap();
@@ -740,44 +740,44 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
     let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let david = IjAuthor::find(Id::new(1), &tx).await.unwrap();
-    let david2 = IjAuthor::new().name("David").create(&tx).await.unwrap();
+    let david2 = IjAuthor::new().set(Author::name, "David").create(&tx).await.unwrap();
     let bob = IjAuthor::find(Id::new(3), &tx).await.unwrap();
     let post = IjPost::new()
-        .author_id(david.id)
-        .title("test post")
-        .body("this post is about David")
+        .set(Post::author_id, david.id)
+        .set(Post::title, "test post")
+        .set(Post::body, "this post is about David")
         .create(&tx)
         .await
         .unwrap();
     IjPost::new()
-        .author_id(david.id)
-        .title("test post 2")
-        .body("this post is also about David")
+        .set(Post::author_id, david.id)
+        .set(Post::title, "test post 2")
+        .set(Post::body, "this post is also about David")
         .create(&tx)
         .await
         .unwrap();
     let post3 = IjPost::new()
-        .author_id(bob.id)
-        .title("test post 3")
-        .body("this post is about Bob")
+        .set(Post::author_id, bob.id)
+        .set(Post::title, "test post 3")
+        .set(Post::body, "this post is about Bob")
         .create(&tx)
         .await
         .unwrap();
     IjComment::new()
-        .post_id(post.id)
-        .body("hi!")
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "hi!")
         .create(&tx)
         .await
         .unwrap();
     IjComment::new()
-        .post_id(post.id)
-        .body("hello!")
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "hello!")
         .create(&tx)
         .await
         .unwrap();
     IjComment::new()
-        .post_id(post3.id)
-        .body("HI BOB!")
+        .set(Comment::post_id, post3.id)
+        .set(Comment::body, "HI BOB!")
         .create(&tx)
         .await
         .unwrap();
@@ -817,30 +817,30 @@ async fn associations__test_some_already_loaded_associations() {
     };
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let item_discount = PlDiscount::new().amount(5).create(&tx).await.unwrap();
-    let shipping_discount = PlDiscount::new().amount(20).create(&tx).await.unwrap();
+    let item_discount = PlDiscount::new().set(PlDiscount::amount, 5).create(&tx).await.unwrap();
+    let shipping_discount = PlDiscount::new().set(PlDiscount::amount, 20).create(&tx).await.unwrap();
     let invoice = PlInvoice::new().create(&tx).await.unwrap();
     let line_item = PlLineItem::new()
-        .amount(20)
-        .invoice_id(invoice.id)
+        .set(PlLineItem::amount, 20)
+        .set(PlLineItem::invoice_id, invoice.id)
         .create(&tx)
         .await
         .unwrap();
     PlLineItemDiscountApplication::new()
-        .line_item_id(line_item.id)
-        .discount_id(item_discount.id)
+        .set(PlLineItemDiscountApplication::line_item_id, line_item.id)
+        .set(PlLineItemDiscountApplication::discount_id, item_discount.id)
         .create(&tx)
         .await
         .unwrap();
     let shipping_line = PlShippingLine::new()
-        .amount(50)
-        .invoice_id(invoice.id)
+        .set(PlShippingLine::amount, 50)
+        .set(PlShippingLine::invoice_id, invoice.id)
         .create(&tx)
         .await
         .unwrap();
     PlShippingLineDiscountApplication::new()
-        .shipping_line_id(shipping_line.id)
-        .discount_id(shipping_discount.id)
+        .set(PlShippingLineDiscountApplication::shipping_line_id, shipping_line.id)
+        .set(PlShippingLineDiscountApplication::discount_id, shipping_discount.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1022,8 +1022,8 @@ async fn associations__test_preload_can_group_separate_levels() {
     let mary = Author::find(2, &tx).await.unwrap();
     let bob = Author::find(3, &tx).await.unwrap();
     AuthorFavorite::new()
-        .author_id(mary.id)
-        .favorite_author_id(bob.id)
+        .set(AuthorFavorite::author_id, mary.id)
+        .set(AuthorFavorite::favorite_author_id, bob.id)
         .create(&tx)
         .await
         .unwrap();

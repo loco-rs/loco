@@ -198,13 +198,13 @@ async fn attribute_methods__test_time_zone_aware_attribute_saved() {
     // `in_time_zone 1`: `TimeZone[1]`.
     with_zone(TimeZone::hours(1), async {
         let record = ZoneTopic::new()
-            .written_on(Written::cast("2012-02-20 10:00").unwrap().unwrap())
+            .set(ZoneTopic::written_on, Written::cast("2012-02-20 10:00").unwrap().unwrap())
             .create(&tx)
             .await
             .unwrap();
         record
             .change()
-            .written_on(Written::cast("2012-02-20 09:00").unwrap().unwrap())
+            .set(ZoneTopic::written_on, Written::cast("2012-02-20 09:00").unwrap().unwrap())
             .update(&tx)
             .await
             .unwrap();
@@ -246,7 +246,7 @@ async fn attribute_methods__test_setting_a_time_zone_aware_time_with_dst() {
         // `Time.zone.local(2014, 06, 15, 10)`, written to a `time` column.
         let current = pacific().local(2014, 6, 15, 10, 0, 0).unwrap();
         let record = ZoneBonusTopic::new()
-            .bonus_time(Attr::<ZonedTimeOfDayAttr>::cast(current).unwrap().unwrap())
+            .set(ZoneBonusTopic::bonus_time, Attr::<ZonedTimeOfDayAttr>::cast(current).unwrap().unwrap())
             .create(&tx)
             .await
             .unwrap();
@@ -276,7 +276,7 @@ async fn attribute_methods__test_read_attributes_after_type_cast_on_a_date() {
         check("L341", &value.utc());
         check_passes("L342", value.time_zone() == pacific());
         let record = ZoneTopic::new()
-            .written_on(Written::cast(date_string).unwrap().unwrap())
+            .set(ZoneTopic::written_on, Written::cast(date_string).unwrap().unwrap())
             .create(&tx)
             .await
             .unwrap();

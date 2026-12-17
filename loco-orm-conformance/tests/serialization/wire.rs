@@ -77,7 +77,7 @@ async fn message_pack__test_enshrines_type_ids() {
     // A topic holds a time of day (`bonus_time`); a `Binary` holds binary data: between them the three types.
     let topic = Topic::find(1, &tx).await.unwrap();
     let binary = WireBinary::new()
-        .data(b"data".to_vec())
+        .set(WireBinary::data, b"data".to_vec())
         .create(&tx)
         .await
         .unwrap();
@@ -99,7 +99,7 @@ async fn message_pack__test_roundtrips_binary_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let binary = WireBinary::new()
-        .data(b"\x04\x08I\"\tdata\x06:\x06ET".to_vec())
+        .set(WireBinary::data, b"\x04\x08I\"\tdata\x06:\x06ET".to_vec())
         .create(&tx)
         .await
         .unwrap();
@@ -113,8 +113,8 @@ async fn message_pack__test_roundtrips_time_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .content(Coded(String::new()))
-        .bonus_time(chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap())
+        .set(Topic::content, Coded(String::new()))
+        .set(Topic::bonus_time, chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap())
         .create(&tx)
         .await
         .unwrap();
@@ -161,7 +161,7 @@ async fn attribute_methods__test_should_unserialize_attributes_for_frozen_record
     let myobj = serde_json::json!({ "value1": "value2" });
     // A record is a value that is never changed in place, so it is always "frozen".
     let topic = RoundTripContentTopic::new()
-        .content(Coded(myobj.clone()))
+        .set(RoundTripContentTopic::content, Coded(myobj.clone()))
         .create(&tx)
         .await
         .unwrap();
@@ -173,8 +173,8 @@ async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let record = Topic::new()
-        .content(Coded(String::new()))
-        .written_on(
+        .set(Topic::content, Coded(String::new()))
+        .set(Topic::written_on, 
             chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
                 .unwrap()
                 .and_hms_opt(0, 0, 0)
@@ -316,7 +316,7 @@ async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = GroupTopic::new()
-        .group_(Coded(serde_json::json!(1)))
+        .set(GroupTopic::group_, Coded(serde_json::json!(1)))
         .create(&tx)
         .await
         .unwrap();

@@ -218,14 +218,14 @@ mod poly {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let treasure = R4Treasure::new()
-            .name("my_treasure")
+            .set(R4Treasure::name, "my_treasure")
             .create(&tx)
             .await
             .unwrap();
         R4PriceEstimate::new()
-            .estimate_of(treasure.id)
-            .price(2)
-            .currency("USD")
+            .set_morph(R4PriceEstimate::estimate_of, treasure.id)
+            .set(R4PriceEstimate::price, 2)
+            .set(R4PriceEstimate::currency, "USD")
             .create(&tx)
             .await
             .unwrap();
@@ -363,7 +363,7 @@ mod rows {
         let tx = cx.tx().await;
         let designer = R4CakeDesigner::new().create(&tx).await.unwrap();
         let chef = R4Chef::new()
-            .employable(designer.id)
+            .set_morph(R4Chef::employable, designer.id)
             .create(&tx)
             .await
             .unwrap();
@@ -432,9 +432,9 @@ mod rows {
             .unwrap();
         // `enum :label, [:default, ...]`: `label: :default` is 0.
         R4Comment::new()
-            .label(0)
-            .post_id(post.id)
-            .body("Nice weather today")
+            .set(R4Comment::label, 0)
+            .set(R4Comment::post_id, post.id)
+            .set(R4Comment::body, "Nice weather today")
             .create(&tx)
             .await
             .unwrap();
@@ -595,9 +595,9 @@ mod rows {
 
 /// `Cpk::Book.create!(id: [a, b])`.
 async fn book(tx: &impl loco_orm::Primary, key: (i32, i32), title: Option<&str>) -> CpkBook {
-    let new = CpkBook::new().author_id(key.0).id(key.1);
+    let new = CpkBook::new().set(CpkBook::author_id, key.0).set(CpkBook::id, key.1);
     match title {
-        Some(title) => new.title(title).create(tx).await.unwrap(),
+        Some(title) => new.set(CpkBook::title, title).create(tx).await.unwrap(),
         None => new.create(tx).await.unwrap(),
     }
 }
@@ -667,14 +667,14 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
     let tx = cx.tx().await;
     // `order = Cpk::Order.create!(id: [1, 2])`; `order.books.create!(id: [3, 4])`.
     let order = KqOrder::new()
-        .shop_id(Some(1))
-        .id(2)
+        .set(KqOrder::shop_id, Some(1))
+        .set(KqOrder::id, 2)
         .create(&tx)
         .await
         .unwrap();
     order
         .assoc(KqOrder::books)
-        .create(KqBook::new().author_id(3).id(4), &tx)
+        .create(KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4), &tx)
         .await
         .unwrap();
     // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
@@ -722,14 +722,14 @@ async fn relation__where__test_where_with_nil_cpk_association() {
     let tx = cx.tx().await;
     // `order = Cpk::Order.create!(id: [1, 2])`; `book = order.books.create!(id: [3, 4])`.
     let order = KqOrder::new()
-        .shop_id(Some(1))
-        .id(2)
+        .set(KqOrder::shop_id, Some(1))
+        .set(KqOrder::id, 2)
         .create(&tx)
         .await
         .unwrap();
     let book = order
         .assoc(KqOrder::books)
-        .create(KqBook::new().author_id(3).id(4), &tx)
+        .create(KqBook::new().set(KqBook::author_id, 3).set(KqBook::id, 4), &tx)
         .await
         .unwrap();
     // `assert_includes Cpk::Book.where(order: order), book`.
@@ -739,8 +739,8 @@ async fn relation__where__test_where_with_nil_cpk_association() {
     // `book.update!(order: nil)`, then `assert_includes Cpk::Book.where(order: nil), book`.
     let book = book
         .change()
-        .order_id(None)
-        .shop_id(None)
+        .set(KqBook::order_id, None)
+        .set(KqBook::shop_id, None)
         .update(&tx)
         .await
         .unwrap();

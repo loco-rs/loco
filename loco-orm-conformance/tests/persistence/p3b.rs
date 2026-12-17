@@ -29,15 +29,15 @@ fn decoded<T: Ser>(record: &Result<T>) -> serde_json::Value {
 /// Rails serializes `content` as YAML (`serialize :content`), so the stored text is `--- world\n`.
 async fn reply_of_first(tx: &Transaction<'_>) -> Reply {
     Reply::new()
-        .title("hello")
-        .content("--- world\n")
-        .type_("Reply")
-        .author_email_address("test@test.com")
-        .approved(true)
-        .written_on(march_31())
-        .created_at(march_31())
-        .updated_at(march_31())
-        .parent_id(Id::new(topics::FIRST))
+        .set(Reply::title, "hello")
+        .set(Reply::content, "--- world\n")
+        .set(Reply::type_, "Reply")
+        .set(Reply::author_email_address, "test@test.com")
+        .set(Reply::approved, true)
+        .set(Reply::written_on, march_31())
+        .set(Reply::created_at, march_31())
+        .set(Reply::updated_at, march_31())
+        .set(Reply::parent_id, Id::new(topics::FIRST))
         .create(tx)
         .await
         .unwrap()
@@ -126,11 +126,11 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
     // `t.author_name = "John"` stays pending on its changeset while `update_column(:title)`
     // writes the other column straight away; the pending changeset still holds its change
     // after the write, and the stored row has the title but not the name.
-    let pending = t.clone().change().author_name("John");
+    let pending = t.clone().change().set(Topic::author_name, "John");
     let written = t
         .clone()
         .change()
-        .title("super_title")
+        .set(Topic::title, "super_title")
         .update(&tx)
         .await
         .unwrap();
@@ -167,8 +167,8 @@ async fn backdate(tx: &Transaction<'_>) -> NaiveDateTime {
     let then = five_minutes_ago(tx);
     Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
         .change()
-        .updated_at(then)
-        .written_on(then)
+        .set(Topic::updated_at, then)
+        .set(Topic::written_on, then)
         .update_all(tx)
         .await
         .unwrap();
@@ -190,7 +190,7 @@ async fn persistence__test_update_column_touch_option() {
     stamped_topic(&tx)
         .await
         .change()
-        .title("super_title")
+        .set(StampedTopic::title, "super_title")
         .update(&tx)
         .await
         .unwrap();
@@ -206,7 +206,7 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
     // `topic.update_columns(title:, touch: true)`: one `UPDATE .. WHERE` on the key.
     let written = StampedTopic::filter(StampedTopic::id.eq(Id::new(topics::FIRST)))
         .change()
-        .title("super_title")
+        .set(StampedTopic::title, "super_title")
         .touch()
         .update_all(&tx)
         .await;
@@ -224,7 +224,7 @@ async fn persistence__test_update_columns_touch_option_explicit_column_names() {
     let topic = stamped_topic(&tx).await;
     let topic = topic
         .change()
-        .title("super_title")
+        .set(StampedTopic::title, "super_title")
         .update(&tx)
         .await
         .unwrap();
@@ -274,8 +274,8 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
     let before = topic.updated_at;
     topic
         .change()
-        .title("super_title")
-        .updated_at(march_31())
+        .set(Topic::title, "super_title")
+        .set(Topic::updated_at, march_31())
         .update(&tx)
         .await
         .unwrap();
@@ -294,8 +294,8 @@ async fn persistence__test_update_columns_touch_option_with_specific_time() {
     // `update_columns(title:, touch: { time: t })`: one `UPDATE .. WHERE` on the key.
     let written = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
         .change()
-        .title("super_title")
-        .updated_at(march_31())
+        .set(Topic::title, "super_title")
+        .set(Topic::updated_at, march_31())
         .update_all(&tx)
         .await;
     written.unwrap();
@@ -313,8 +313,8 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
     let before = topic.updated_at;
     topic
         .change()
-        .title("super_title")
-        .updated_at(march_31())
+        .set(StampedTopic::title, "super_title")
+        .set(StampedTopic::updated_at, march_31())
         .update(&tx)
         .await
         .unwrap();
@@ -327,7 +327,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = StampedDeveloper::find(Id::new(1), tx).await.unwrap();
     let dev = dev
         .change()
-        .legacy_updated_at(prev)
+        .set(StampedDeveloper::legacy_updated_at, prev)
         .update(tx)
         .await
         .unwrap();
@@ -337,7 +337,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
         prev,
         dev.legacy_updated_at.unwrap(),
     );
-    let dev = dev.change().salary(80001).update(tx).await.unwrap();
+    let dev = dev.change().set(StampedDeveloper::salary, 80001).update(tx).await.unwrap();
     check_instants(
         keys[1],
         Instants::NotEqual,
@@ -374,7 +374,7 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
     let dev = StampedDeveloper::find(Id::new(1), tx).await.unwrap();
     let dev = dev
         .change()
-        .legacy_updated_at(prev)
+        .set(StampedDeveloper::legacy_updated_at, prev)
         .no_touch()
         .update(tx)
         .await
@@ -387,7 +387,7 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
     );
     let dev = dev
         .change()
-        .salary(80000)
+        .set(StampedDeveloper::salary, 80000)
         .no_touch()
         .update(tx)
         .await
@@ -434,9 +434,9 @@ async fn persistence__test_save_touch_false() {
         .unwrap();
     // `Parrot.create!(name: "Bob", created_at: 1.day.ago, updated_at: 1.day.ago)`.
     let bob = Parrot::new()
-        .name("Bob")
-        .created_at(day_ago)
-        .updated_at(day_ago)
+        .set(Parrot::name, "Bob")
+        .set(Parrot::created_at, day_ago)
+        .set(Parrot::updated_at, day_ago)
         .create(&tx)
         .await;
     let bob = bob.unwrap();
@@ -446,7 +446,7 @@ async fn persistence__test_save_touch_false() {
         .unwrap();
     parrot
         .change()
-        .name("Barb")
+        .set(StampedParrot::name, "Barb")
         .no_touch()
         .update(&tx)
         .await
@@ -473,32 +473,32 @@ async fn persistence__test_create_with_custom_timestamps() {
         .unwrap();
     // `LiveParrot.create(name: "colombian", attribute => custom)` for each timestamp column.
     let made = Parrot::new()
-        .name("colombian")
-        .created_at(at)
+        .set(Parrot::name, "colombian")
+        .set(Parrot::created_at, at)
         .create(&tx)
         .await
         .unwrap();
     let made = Parrot::find(made.id, &tx).await.unwrap();
     check_instants("L1573#0", Instants::Equal, at, made.created_at.unwrap());
     let made = Parrot::new()
-        .name("colombian")
-        .created_on(at)
+        .set(Parrot::name, "colombian")
+        .set(Parrot::created_on, at)
         .create(&tx)
         .await
         .unwrap();
     let made = Parrot::find(made.id, &tx).await.unwrap();
     check_instants("L1573#1", Instants::Equal, at, made.created_on.unwrap());
     let made = Parrot::new()
-        .name("colombian")
-        .updated_at(at)
+        .set(Parrot::name, "colombian")
+        .set(Parrot::updated_at, at)
         .create(&tx)
         .await
         .unwrap();
     let made = Parrot::find(made.id, &tx).await.unwrap();
     check_instants("L1573#2", Instants::Equal, at, made.updated_at.unwrap());
     let made = Parrot::new()
-        .name("colombian")
-        .updated_on(at)
+        .set(Parrot::name, "colombian")
+        .set(Parrot::updated_on, at)
         .create(&tx)
         .await
         .unwrap();
@@ -517,8 +517,8 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
     let before = topic.updated_at;
     topic
         .change()
-        .title("super_title")
-        .updated_at(march_31())
+        .set(StampedTopic::title, "super_title")
+        .set(StampedTopic::updated_at, march_31())
         .update(&tx)
         .await
         .unwrap();

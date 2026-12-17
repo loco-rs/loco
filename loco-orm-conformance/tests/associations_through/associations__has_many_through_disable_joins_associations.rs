@@ -38,53 +38,53 @@ struct World {
 async fn setup(tx: &Transaction<'_>) -> World {
     let author = Author::find(2, tx).await.unwrap();
     let post = Post::new()
-        .author_id(author.id)
-        .title("title")
-        .body("body")
+        .set(Post::author_id, author.id)
+        .set(Post::title, "title")
+        .set(Post::body, "body")
         .create(tx)
         .await
         .unwrap();
-    let member_type = MemberType::new().name("club").create(tx).await.unwrap();
+    let member_type = MemberType::new().set(MemberType::name, "club").create(tx).await.unwrap();
     let member = Member::new()
-        .member_type_id(member_type.id)
+        .set(Member::member_type_id, member_type.id)
         .create(tx)
         .await
         .unwrap();
     let comment = Comment::new()
-        .post_id(post.id)
-        .body("text")
-        .origin(member.id)
+        .set(Comment::post_id, post.id)
+        .set(Comment::body, "text")
+        .set_morph(Comment::origin, member.id)
         .create(tx)
         .await
         .unwrap();
     let post2 = Post::new()
-        .author_id(author.id)
-        .title("title")
-        .body("body")
+        .set(Post::author_id, author.id)
+        .set(Post::title, "title")
+        .set(Post::body, "body")
         .create(tx)
         .await
         .unwrap();
     let member2 = Member::new()
-        .member_type_id(member_type.id)
+        .set(Member::member_type_id, member_type.id)
         .create(tx)
         .await
         .unwrap();
     Comment::new()
-        .post_id(post2.id)
-        .body("text")
-        .origin(member2.id)
+        .set(Comment::post_id, post2.id)
+        .set(Comment::body, "text")
+        .set_morph(Comment::origin, member2.id)
         .create(tx)
         .await
         .unwrap();
     let rating1 = Rating::new()
-        .comment_id(Some(Id::new(*comment.id.get())))
-        .value(8)
+        .set(Rating::comment_id, Some(Id::new(*comment.id.get())))
+        .set(Rating::value, 8)
         .create(tx)
         .await
         .unwrap();
     let rating2 = Rating::new()
-        .comment_id(Some(Id::new(*comment.id.get())))
-        .value(9)
+        .set(Rating::comment_id, Some(Id::new(*comment.id.get())))
+        .set(Rating::value, 9)
         .create(tx)
         .await
         .unwrap();
@@ -315,8 +315,8 @@ async fn associations__has_many_through_disable_joins_associations__test_appendi
     };
     let before = size().await;
     Comment::new()
-        .post_id(w.post.id)
-        .body("text")
+        .set(Comment::post_id, w.post.id)
+        .set(Comment::body, "text")
         .create(&tx)
         .await
         .unwrap();
@@ -345,8 +345,8 @@ async fn associations__has_many_through_disable_joins_associations__test_appendi
     };
     let before = size().await;
     Comment::new()
-        .post_id(w.post.id)
-        .body("text")
+        .set(Comment::post_id, w.post.id)
+        .set(Comment::body, "text")
         .create(&tx)
         .await
         .unwrap();
@@ -593,27 +593,27 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
     let w = setup(&tx).await;
     let member_type = *w.member.member_type_id.as_ref().unwrap();
     let member3 = Member::new()
-        .member_type_id(member_type)
+        .set(Member::member_type_id, member_type)
         .create(&tx)
         .await
         .unwrap();
     let member4 = Member::new()
-        .member_type_id(member_type)
-        .name("named")
+        .set(Member::member_type_id, member_type)
+        .set(Member::name, "named")
         .create(&tx)
         .await
         .unwrap();
     Comment::new()
-        .post_id(w.post2.id)
-        .body("text")
-        .origin(member3.id)
+        .set(Comment::post_id, w.post2.id)
+        .set(Comment::body, "text")
+        .set_morph(Comment::origin, member3.id)
         .create(&tx)
         .await
         .unwrap();
     Comment::new()
-        .post_id(w.post2.id)
-        .body("text")
-        .origin(member4.id)
+        .set(Comment::post_id, w.post2.id)
+        .set(Comment::body, "text")
+        .set_morph(Comment::origin, member4.id)
         .create(&tx)
         .await
         .unwrap();
@@ -790,36 +790,36 @@ async fn associations__has_many_through_disable_joins_associations__test_ordered
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = CpkAuthor::new().name("Eddie").create(&tx).await.unwrap();
+    let author = CpkAuthor::new().set(CpkAuthor::name, "Eddie").create(&tx).await.unwrap();
     let order1 = CpkOrder::new()
-        .shop_id(1)
-        .id(1)
-        .status("open")
+        .set(CpkOrder::shop_id, 1)
+        .set(CpkOrder::id, 1)
+        .set(CpkOrder::status, "open")
         .create(&tx)
         .await
         .unwrap();
     let order2 = CpkOrder::new()
-        .shop_id(1)
-        .id(2)
-        .status("closed")
+        .set(CpkOrder::shop_id, 1)
+        .set(CpkOrder::id, 2)
+        .set(CpkOrder::status, "closed")
         .create(&tx)
         .await
         .unwrap();
     CpkBook::new()
-        .author_id(author.id)
-        .id(1)
-        .title("first")
-        .order_id(Some(order1.id))
-        .shop_id(Some(order1.shop_id))
+        .set(CpkBook::author_id, author.id)
+        .set(CpkBook::id, 1)
+        .set(CpkBook::title, "first")
+        .set(CpkBook::order_id, Some(order1.id))
+        .set(CpkBook::shop_id, Some(order1.shop_id))
         .create(&tx)
         .await
         .unwrap();
     CpkBook::new()
-        .author_id(author.id)
-        .id(2)
-        .title("second")
-        .order_id(Some(order2.id))
-        .shop_id(Some(order2.shop_id))
+        .set(CpkBook::author_id, author.id)
+        .set(CpkBook::id, 2)
+        .set(CpkBook::title, "second")
+        .set(CpkBook::order_id, Some(order2.id))
+        .set(CpkBook::shop_id, Some(order2.shop_id))
         .create(&tx)
         .await
         .unwrap();

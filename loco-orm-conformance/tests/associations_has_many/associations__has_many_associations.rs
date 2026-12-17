@@ -274,9 +274,9 @@ async fn associations__has_many_associations__test_adding_using_create() {
     let firm = Company::find(1, &tx).await.unwrap();
     check("L1037", &clients(&firm).count(&tx).await.unwrap());
     Client::new()
-        .firm_id(firm.id)
-        .type_("Client")
-        .name("Natural Company")
+        .set(Client::firm_id, firm.id)
+        .set(Client::type_, "Client")
+        .set(Client::name, "Natural Company")
         .create(&tx)
         .await
         .unwrap();
@@ -291,9 +291,9 @@ async fn associations__has_many_associations__test_create_many() {
     let firm = Company::find(1, &tx).await.unwrap();
     for name in ["Another Client", "Another Client II"] {
         Client::new()
-            .client_of(firm.id)
-            .type_("Client")
-            .name(name)
+            .set(Client::client_of, firm.id)
+            .set(Client::type_, "Client")
+            .set(Client::name, name)
             .create(&tx)
             .await
             .unwrap();
@@ -314,9 +314,9 @@ async fn associations__has_many_associations__test_delete_all() {
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     Client::new()
-        .client_of(firm.id)
-        .type_("Client")
-        .name("Another Client")
+        .set(Client::client_of, firm.id)
+        .set(Client::type_, "Client")
+        .set(Client::name, "Another Client")
         .create(&tx)
         .await
         .unwrap();
@@ -394,8 +394,8 @@ async fn associations__has_many_associations__test_include_returns_false_for_non
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     let other = Client::new()
-        .type_("Client")
-        .name("Not Associated")
+        .set(Client::type_, "Client")
+        .set(Client::name, "Not Associated")
         .create(&tx)
         .await
         .unwrap();
@@ -560,10 +560,10 @@ async fn associations__has_many_associations__test_do_not_call_callbacks_for_del
     // Rails L314: `delete_all` is one DELETE, so the `before_destroy` hook of FunkyBulb never runs.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let car = Car::new().name("honda").create(&tx).await.unwrap();
+    let car = Car::new().set(Car::name, "honda").create(&tx).await.unwrap();
     FunkyBulb::new()
-        .car_id(car.id)
-        .name("defaulty")
+        .set(FunkyBulb::car_id, car.id)
+        .set(FunkyBulb::name, "defaulty")
         .create(&tx)
         .await
         .unwrap();
@@ -578,18 +578,18 @@ async fn associations__has_many_associations__test_delete_all_on_association_cle
     // Rails L348: after `delete_all` (nullify) the same relation finds nothing.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let author = Author::new().name("Gannon").create(&tx).await.unwrap();
+    let author = Author::new().set(Author::name, "Gannon").create(&tx).await.unwrap();
     Post::new()
-        .author_id(author.id)
-        .title("test")
-        .body("body")
+        .set(Post::author_id, author.id)
+        .set(Post::title, "test")
+        .set(Post::body, "body")
         .create(&tx)
         .await
         .unwrap();
     author
         .related(Author::posts)
         .change()
-        .author_id(None)
+        .set(Post::author_id, None)
         .update_all(&tx)
         .await
         .unwrap();
@@ -603,9 +603,9 @@ async fn associations__has_many_associations__test_association_enum_works_proper
     use loco_orm_conformance::int_enums::LastRead;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = EnAuthor::new().name("Test").create(&tx).await.unwrap();
+    let author = EnAuthor::new().set(EnAuthor::name, "Test").create(&tx).await.unwrap();
     let book = EnBook::new()
-        .last_read(LastRead::Reading)
+        .set(EnBook::last_read, LastRead::Reading)
         .create(&tx)
         .await
         .unwrap();
@@ -631,8 +631,8 @@ async fn associations__has_many_associations__test_has_many_without_counter_cach
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let ship = Ship::new()
-        .name("Countless")
-        .treasures_count(10)
+        .set(Ship::name, "Countless")
+        .set(Ship::treasures_count, 10)
         .create(&tx)
         .await
         .unwrap();
@@ -644,8 +644,8 @@ async fn associations__has_many_associations__test_has_many_without_counter_cach
         .treasures_count
         .unwrap();
     Treasure::new()
-        .ship_id(ship.id)
-        .name("Gold")
+        .set(Treasure::ship_id, ship.id)
+        .set(Treasure::name, "Gold")
         .create(&tx)
         .await
         .unwrap();
@@ -685,7 +685,7 @@ async fn associations__has_many_associations__test_calling_update_on_id_changes_
         .await
         .unwrap()
         .unwrap();
-    let first = first.change().parent_id(None).update(&tx).await.unwrap();
+    let first = first.change().set(Reply::parent_id, None).update(&tx).await.unwrap();
     check(
         "L1497",
         &Topic::find(topic.id, &tx)
@@ -696,7 +696,7 @@ async fn associations__has_many_associations__test_calling_update_on_id_changes_
     );
     first
         .change()
-        .parent_id(topic.id)
+        .set(Reply::parent_id, topic.id)
         .update(&tx)
         .await
         .unwrap();
@@ -732,7 +732,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_c
         .unwrap();
     reply1
         .change()
-        .parent_id(topic2.id)
+        .set(Reply::parent_id, topic2.id)
         .update(&tx)
         .await
         .unwrap();
@@ -754,7 +754,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_c
     );
     reply2
         .change()
-        .parent_id(topic1.id)
+        .set(Reply::parent_id, topic1.id)
         .update(&tx)
         .await
         .unwrap();
@@ -795,7 +795,7 @@ async fn associations__has_many_associations__test_counter_cache_on_unloaded_ass
     // Rails L2163: `size` on an unloaded association is a COUNT.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let car = Car::new().name("My AppliCar").create(&tx).await.unwrap();
+    let car = Car::new().set(Car::name, "My AppliCar").create(&tx).await.unwrap();
     check(
         "L2165",
         &car.related(Car::engines).count(&tx).await.unwrap(),
@@ -867,9 +867,9 @@ async fn associations__has_many_associations__test_association_with_instance_dep
     let bob = k::Author::find(3, &tx).await.unwrap();
     for title in ["signed post by bob", "anonymous post"] {
         k::Post::new()
-            .title(title)
-            .body("stuff")
-            .author_id(bob.id)
+            .set(Post::title, title)
+            .set(Post::body, "stuff")
+            .set(Post::author_id, bob.id)
             .create(&tx)
             .await
             .unwrap();
@@ -943,7 +943,7 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
     firm.assoc(WFirm::clients_of_firm)
-        .create(WClient::new().name("Another Client"), &tx)
+        .create(WClient::new().set(WClient::name, "Another Client"), &tx)
         .await
         .unwrap();
     check(
@@ -1299,8 +1299,8 @@ async fn associations__has_many_associations__test_adding() {
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1026", &loaded.loaded());
     let natural = CClient::new()
-        .type_("Client")
-        .name("Natural Company")
+        .set(CClient::type_, "Client")
+        .set(CClient::name, "Natural Company")
         .create(&tx)
         .await
         .unwrap();
@@ -1321,8 +1321,8 @@ async fn associations__has_many_associations__test_adding_a_collection() {
     check("L1089", &loaded.loaded());
     for name in ["Natural Company", "Apple"] {
         let new = CClient::new()
-            .type_("Client")
-            .name(name)
+            .set(CClient::type_, "Client")
+            .set(CClient::name, name)
             .create(&tx)
             .await
             .unwrap();
@@ -1347,7 +1347,7 @@ async fn associations__has_many_associations__test_create_without_loading_associ
     // Rails' `assert_queries_count(3)` (L1249) counts the savepoint around the create and its
     // own lookups; the typed create is one statement, so that key is not compared.
     clients
-        .create(CClient::new().type_("Client").name("Superstars"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Superstars"), &tx)
         .await
         .unwrap();
     check(
@@ -1365,7 +1365,7 @@ async fn associations__has_many_associations__test_create() {
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1259", &loaded.loaded());
     let made = clients
-        .create(CClient::new().type_("Client").name("Another Client"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"), &tx)
         .await;
     check("L1262", &made.is_ok());
     let made = made.unwrap();
@@ -1387,7 +1387,7 @@ async fn associations__has_many_associations__test_delete_all_with_not_yet_loade
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1568", &loaded.loaded());
     let made = clients
-        .create(CClient::new().type_("Client").name("Another Client"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"), &tx)
         .await
         .unwrap();
     loaded.append(made);
@@ -1471,7 +1471,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     clients
-        .create(CClient::new().type_("Client").name("Foo"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Foo"), &tx)
         .await
         .unwrap();
     check("L2344", &!clients.collection().loaded());
@@ -1493,7 +1493,7 @@ async fn associations__has_many_associations__test_calling_first_or_last_with_in
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     clients
-        .create(CClient::new().type_("Client").name("Foo"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Foo"), &tx)
         .await
         .unwrap();
     check("L2368", &!clients.collection().loaded());
@@ -1512,7 +1512,7 @@ async fn associations__has_many_associations__test_calling_size_on_an_associatio
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().create(&tx).await.unwrap();
-    FunkyBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    FunkyBulb::new().set(FunkyBulb::car_id, car.id).create(&tx).await.unwrap();
     let car_two = Car::new().create(&tx).await.unwrap();
     let one = car.assoc(Car::funky_bulbs).load(&tx).await.unwrap();
     let none = car_two.assoc(Car::funky_bulbs).load(&tx).await.unwrap();
@@ -1530,7 +1530,7 @@ async fn associations__has_many_associations__test_calling_empty_on_an_associati
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().create(&tx).await.unwrap();
-    FunkyBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    FunkyBulb::new().set(FunkyBulb::car_id, car.id).create(&tx).await.unwrap();
     let car_two = Car::new().create(&tx).await.unwrap();
     let one = car.assoc(Car::funky_bulbs).load(&tx).await.unwrap();
     let none = car_two.assoc(Car::funky_bulbs).load(&tx).await.unwrap();
@@ -1572,8 +1572,8 @@ async fn associations__has_many_associations__test_replace_with_new() {
     let second_client = CClient::find(3, &tx).await.unwrap();
     // `Client.new("name" => "New Client")` is stored first: a replace takes stored rows.
     let new_client = CClient::new()
-        .type_("Client")
-        .name("New Client")
+        .set(CClient::type_, "Client")
+        .set(CClient::name, "New Client")
         .create(&tx)
         .await
         .unwrap();
@@ -1597,8 +1597,8 @@ async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new()
-        .type_("Firm")
-        .name("Apple")
+        .set(CFirm::type_, "Firm")
+        .set(CFirm::name, "Apple")
         .create(&tx)
         .await
         .unwrap();
@@ -1623,8 +1623,8 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new()
-        .type_("Firm")
-        .name("Firm")
+        .set(CFirm::type_, "Firm")
+        .set(CFirm::name, "Firm")
         .create(&tx)
         .await
         .unwrap();
@@ -1639,7 +1639,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
     let updated = firm
         .related(CFirm::clients)
         .change()
-        .description("Great!")
+        .set(CClient::description, "Great!")
         .update_all(&tx)
         .await
         .unwrap();
@@ -1671,21 +1671,21 @@ async fn associations__has_many_associations__test_reloading_unloaded_associatio
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let firm = Company::new()
-        .type_("Firm")
-        .name("firm name")
+        .set(Company::type_, "Firm")
+        .set(Company::name, "firm name")
         .create(&cache)
         .await
         .unwrap();
     let client = Client::new()
-        .firm_id(firm.id)
-        .type_("Client")
-        .name("client name")
+        .set(Client::firm_id, firm.id)
+        .set(Client::type_, "Client")
+        .set(Client::name, "client name")
         .create(&cache)
         .await
         .unwrap();
     let _ = clients(&firm).all(&cache).await;
     cache
-        .uncached(async |c| client.change().name("new client name").update(c).await)
+        .uncached(async |c| client.change().set(Client::name, "new client name").update(c).await)
         .await
         .unwrap();
     let firm = Company::query().find(firm.id, &cache).await.unwrap();
@@ -1708,9 +1708,9 @@ async fn associations__has_many_associations__test_dependent_association_respect
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
         k::Client::new()
-            .type_("Client")
-            .name(name)
-            .client_of(firm.id)
+            .set(Client::type_, "Client")
+            .set(Client::name, name)
+            .set(Client::client_of, firm.id)
             .create(&tx)
             .await
             .unwrap();
@@ -1738,9 +1738,9 @@ async fn associations__has_many_associations__test_dependent_association_respect
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
         k::Client::new()
-            .type_("Client")
-            .name(name)
-            .client_of(firm.id)
+            .set(Client::type_, "Client")
+            .set(Client::name, name)
+            .set(Client::client_of, firm.id)
             .create(&tx)
             .await
             .unwrap();
@@ -1768,9 +1768,9 @@ async fn associations__has_many_associations__test_dependent_association_respect
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
         k::Client::new()
-            .type_("Client")
-            .name(name)
-            .client_of(firm.id)
+            .set(Client::type_, "Client")
+            .set(Client::name, name)
+            .set(Client::client_of, firm.id)
             .create(&tx)
             .await
             .unwrap();
@@ -1907,10 +1907,10 @@ async fn associations__has_many_associations__test_replace_with_same_content() {
 async fn associations__has_many_associations__test_delete_on_association_clears_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::new().name("Gannon").create(&tx).await.unwrap();
+    let author = Author::new().set(Author::name, "Gannon").create(&tx).await.unwrap();
     let post = author
         .assoc(Author::posts)
-        .create(Post::new().title("test").body("body"), &tx)
+        .create(Post::new().set(Post::title, "test").set(Post::body, "body"), &tx)
         .await
         .unwrap();
     author
@@ -1935,8 +1935,8 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
         .unwrap()
         .unwrap();
     let firm = C2Firm::new()
-        .id(Id::new(100))
-        .name("Firm")
+        .set(C2Firm::id, Id::new(100))
+        .set(C2Firm::name, "Firm")
         .create(&tx)
         .await
         .unwrap();
@@ -1944,7 +1944,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
     let updated = firm
         .related(C2Firm::clients)
         .change()
-        .description("Great!")
+        .set(C2Client::description, "Great!")
         .update_all(&tx)
         .await
         .unwrap();
@@ -1955,7 +1955,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
 async fn associations__has_many_associations__test_association_protect_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let invoice = C2Invoice::new().id(Id::new(1)).create(&tx).await.unwrap();
+    let invoice = C2Invoice::new().set(C2Invoice::id, Id::new(1)).create(&tx).await.unwrap();
     let items = invoice.assoc(C2Invoice::line_items);
     let key = |item: &C2LineItem| item.invoice_id.map(|i| *i.get());
     let wrong = Some(Id::<C2Invoice>::new(*invoice.id.get() + 1));
@@ -1967,7 +1967,7 @@ async fn associations__has_many_associations__test_association_protect_foreign_k
     check(
         "L467",
         &key(&items
-            .build(C2LineItem::new().invoice_id(wrong))
+            .build(C2LineItem::new().set(C2LineItem::invoice_id, wrong))
             .create(&tx)
             .await
             .unwrap()),
@@ -1979,7 +1979,7 @@ async fn associations__has_many_associations__test_association_protect_foreign_k
     check(
         "L473",
         &key(&items
-            .build(C2LineItem::new().invoice_id(wrong))
+            .build(C2LineItem::new().set(C2LineItem::invoice_id, wrong))
             .create(&tx)
             .await
             .unwrap()),
@@ -1991,7 +1991,7 @@ async fn associations__has_many_associations__test_association_protect_foreign_k
     check(
         "L479",
         &key(&items
-            .create(C2LineItem::new().invoice_id(wrong), &tx)
+            .create(C2LineItem::new().set(C2LineItem::invoice_id, wrong), &tx)
             .await
             .unwrap()),
     );
@@ -2062,7 +2062,7 @@ async fn associations__has_many_associations__test_clearing_updates_counter_cach
         .unwrap()
         .unwrap();
     car.assoc(Car::engines)
-        .create(Engine::new().id(Id::new(5000)), &tx)
+        .create(Engine::new().set(Engine::id, Id::new(5000)), &tx)
         .await
         .unwrap();
     let before = i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0));
@@ -2123,13 +2123,13 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = SubStiPost::new()
-            .title("fooo")
-            .body("baa")
+            .set(SubStiPost::title, "fooo")
+            .set(SubStiPost::body, "baa")
             .create(&tx)
             .await
             .unwrap();
         Tagging::new()
-            .taggable(TaggingTaggable::SubStiPost(post.id))
+            .set_morph(Tagging::taggable, TaggingTaggable::SubStiPost(post.id))
             .create(&tx)
             .await
             .unwrap();
@@ -2149,13 +2149,13 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let firm = NamespacedFirm::new()
-            .name("Some Company")
+            .set(NamespacedFirm::name, "Some Company")
             .create(&tx)
             .await
             .unwrap();
         NamespacedClient::new()
-            .name("Some Client")
-            .firm_id(firm.id)
+            .set(NamespacedClient::name, "Some Client")
+            .set(NamespacedClient::firm_id, firm.id)
             .create(&tx)
             .await
             .unwrap();
@@ -2417,7 +2417,7 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["subscribers", "subscriptions", "books"]).await;
     let tx = cx.tx().await;
-    let subscriber = Subscriber::new().nick("webster132");
+    let subscriber = Subscriber::new().set(Subscriber::nick, "webster132");
     let (size, sql, control) = capture_counted(async {
         subscriber
             .related(Subscriber::subscriptions)
@@ -2462,7 +2462,7 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
     use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["authors", "essays", "categories"]).await;
     let tx = cx.tx().await;
-    let author = AgAuthor::new().name("David");
+    let author = AgAuthor::new().set(AgAuthor::name, "David");
     let (size, sql, control) =
         capture_counted(async { author.clone().related(AgAuthor::essays).count(&tx).await }).await;
     check("L79/0:assert_equal", &size.unwrap());
@@ -2532,7 +2532,7 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
     let (graph, sql, control) = capture_counted(async {
         Graph::create(Company::new()).has_many(
             Company::clients_of_firm,
-            Client::new().name("Natural Company"),
+            Client::new().set(Client::name, "Natural Company"),
         )
     })
     .await;
@@ -2555,8 +2555,8 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
     let _tx = cx.tx().await;
     let (graph, sql, control) = capture_counted(async {
         Graph::create(Company::new())
-            .has_many(Company::clients_of_firm, Client::new().name("New Client"))
-            .detach(Company::clients_of_firm, Client::new().name("New Client"))
+            .has_many(Company::clients_of_firm, Client::new().set(Client::name, "New Client"))
+            .detach(Company::clients_of_firm, Client::new().set(Client::name, "New Client"))
     })
     .await;
     check(
@@ -2577,7 +2577,7 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     let _tx = cx.tx().await;
     let (graph, sql, control) = capture_counted(async {
         Graph::create(Company::new())
-            .has_many(Company::clients_of_firm, Client::new().name("New Client"))
+            .has_many(Company::clients_of_firm, Client::new().set(Client::name, "New Client"))
     })
     .await;
     check(
@@ -2596,7 +2596,7 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
 async fn associations__has_many_associations__test_included_in_collection_for_new_records() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let client = Client::new().name("Persisted").create(&tx).await.unwrap();
+    let client = Client::new().set(Client::name, "Persisted").create(&tx).await.unwrap();
     check("L2062", &client.client_of.map(|id| *id.get()));
     let held = Company::new()
         .related(Company::clients_of_firm)
@@ -2637,7 +2637,7 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
     let contract_a = Contract::new().create(&tx).await.unwrap();
     let contract_b = Contract::new().create(&tx).await.unwrap();
     Contract::new().create(&tx).await.unwrap();
-    let graph = Graph::create(Company::new().name("Some Company"))
+    let graph = Graph::create(Company::new().set(Company::name, "Some Company"))
         .set_ids(Company::contracts, [contract_a.id, contract_b.id]);
     let ids = graph.ids(Company::contracts);
     check(
@@ -2796,7 +2796,7 @@ async fn associations__has_many_associations__test_build() {
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
     check("L1138", &!clients.loaded());
     check(
         "L1140",
@@ -2814,7 +2814,7 @@ async fn associations__has_many_associations__test_new_aliased_to_build() {
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
     check("L1127", &!clients.loaded());
     check(
         "L1129",
@@ -2833,7 +2833,7 @@ async fn associations__has_many_associations__test_build_via_block() {
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     // `build { |client| client.name = .. }`: the block's assignment is the shape's value.
-    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
     check("L1222", &!clients.loaded());
     check(
         "L1224",
@@ -2851,8 +2851,8 @@ async fn associations__has_many_associations__test_collection_size_after_buildin
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Another Client"));
-    clients.build(CClient::new().type_("Client").name("Yet Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Yet Another Client"));
     check("L1149", &(clients.size(&tx).await.unwrap() as i64));
     // `uniq.size`: the shapes are distinct records.
     check("L1150", &(clients.size(&tx).await.unwrap() as i64));
@@ -2864,8 +2864,8 @@ async fn associations__has_many_associations__test_build_many() {
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Another Client"));
-    clients.build(CClient::new().type_("Client").name("Another Client II"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client II"));
     check("L1196", &(clients.built().len() as i64));
 }
 
@@ -2876,7 +2876,7 @@ async fn associations__has_many_associations__test_build_many_via_block() {
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     for _ in 0..2 {
-        clients.build(CClient::new().type_("Client").name("changed"));
+        clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "changed"));
     }
     check("L1238", &(clients.built().len() as i64));
     check(
@@ -2896,7 +2896,7 @@ async fn associations__has_many_associations__test_finder_method_with_dirty_targ
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     for name in ["Another Client", "Another Client II", "Another Client III"] {
-        clients.build(CClient::new().type_("Client").name(name));
+        clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, name));
     }
     check("L571", &!clients.loaded());
 }
@@ -2908,7 +2908,7 @@ async fn associations__has_many_associations__test_finder_bang_method_with_dirty
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
     for name in ["Another Client", "Another Client II", "Another Client III"] {
-        clients.build(CClient::new().type_("Client").name(name));
+        clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, name));
     }
     check("L592", &!clients.loaded());
 }
@@ -2919,8 +2919,8 @@ async fn associations__has_many_associations__test_ids_reader_cache_not_used_for
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::new()
-        .type_("Firm")
-        .name("Startup")
+        .set(CFirm::type_, "Firm")
+        .set(CFirm::name, "Startup")
         .create(&tx)
         .await
         .unwrap();
@@ -2929,7 +2929,7 @@ async fn associations__has_many_associations__test_ids_reader_cache_not_used_for
         "L2170",
         &(clients.ids_with_built(&tx).await.unwrap().len() as i64),
     );
-    clients.build(CClient::new().type_("Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client"));
     check("L2172", &(clients.size(&tx).await.unwrap() as i64));
 }
 
@@ -3058,7 +3058,7 @@ async fn associations__has_many_associations__test_build_without_loading_associa
     let mut replies = topic.assoc(CTopic::replies).collection();
     check("L1208", &(replies.load(&tx).await.unwrap().len() as i64));
     let (size, sql) = capture(async {
-        replies.build(CReply::new().title("Not saved"));
+        replies.build(CReply::new().set(CReply::title, "Not saved"));
         replies.size(&tx).await.unwrap() as i64
     })
     .await;
@@ -3076,7 +3076,7 @@ async fn associations__has_many_associations__test_build_followed_by_save_does_n
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
-    clients.build(CClient::new().type_("Client").name("Another Client"));
+    clients.build(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"));
     let saved = clients.save_built(&tx).await.is_ok();
     check("L1201", &saved);
     check("L1202", &!clients.loaded());
@@ -3089,7 +3089,7 @@ async fn honda_with(
     tx: &loco_orm::Transaction<'_>,
 ) -> loco_orm::Saved<loco_orm_conformance::ar::au::AuCar> {
     use loco_orm_conformance::ar::au::AuCar;
-    let car = Graph::create(AuCar::new().name("honda"));
+    let car = Graph::create(AuCar::new().set(AuCar::name, "honda"));
     match bulbs {
         [a] => car
             .has_many(AuCar::bulbs, Graph::of(*a))
@@ -3246,9 +3246,9 @@ async fn associations__has_many_associations__test_build_from_association_sets_i
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let graph =
-        Graph::create(XiBulbCar::new().name("honda")).has_many(XiBulbCar::bulbs, XiCarBulb::new());
+        Graph::create(XiBulbCar::new().set(XiBulbCar::name, "honda")).has_many(XiBulbCar::bulbs, XiCarBulb::new());
     let car = XiBulbCar::new()
-        .name("honda")
+        .set(XiBulbCar::name, "honda")
         .new_record(&tx)
         .await
         .unwrap();

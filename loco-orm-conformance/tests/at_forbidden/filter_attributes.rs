@@ -162,8 +162,8 @@ async fn filter_attributes__test_filter_attributes_should_handle_filtered_value_
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("auth")]);
     let user = User::new()
-        .token("[FILTERED]")
-        .auth_token("[FILTERED]")
+        .set(FilteredAuthUser::token, "[FILTERED]")
+        .set(FilteredAuthUser::auth_token, "[FILTERED]")
         .create(&tx)
         .await
         .unwrap();
@@ -205,8 +205,8 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("auth")]);
     let user = User::new()
-        .token("[FILTERED]")
-        .auth_token("[FILTERED]")
+        .set(FilteredAuthUser::token, "[FILTERED]")
+        .set(FilteredAuthUser::auth_token, "[FILTERED]")
         .create(&tx)
         .await
         .unwrap();

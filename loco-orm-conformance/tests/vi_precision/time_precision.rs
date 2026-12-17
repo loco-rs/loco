@@ -31,7 +31,7 @@ fn at(nanos: u32) -> NaiveTime {
 async fn time_precision__test_time_precision_is_truncated_on_assignment() {
     let m = foos(Some(0), Some(6)).await;
     let time = at(123_456_789);
-    let foo = ViTimeP0P6::new().start(time).finish(time);
+    let foo = ViTimeP0P6::new().set(ViTimeP0P6::start, time).set(ViTimeP0P6::finish, time);
     check(
         "L38",
         &foo.attribute(ViTimeP0P6::start).map(|t| t.nanosecond()),
@@ -50,7 +50,7 @@ async fn time_precision__test_time_precision_is_truncated_on_assignment() {
 async fn time_precision__test_no_time_precision_isnt_truncated_on_assignment() {
     let m = foos(None, Some(6)).await;
     let time = at(123);
-    let foo = ViTimeNoPrecision::new().start(time).finish(time);
+    let foo = ViTimeNoPrecision::new().set(ViTimeNoPrecision::start, time).set(ViTimeNoPrecision::finish, time);
     check(
         "L57",
         &foo.attribute(ViTimeNoPrecision::start)
@@ -87,8 +87,8 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     let m = foos(Some(0), Some(4)).await;
     let time = NaiveTime::from_hms_micro_opt(12, 30, 0, 999_999).expect("a valid time");
     ViTimeP0P4::new()
-        .start(time)
-        .finish(time)
+        .set(ViTimeP0P4::start, time)
+        .set(ViTimeP0P4::finish, time)
         .create(m.db())
         .await
         .expect("ok");

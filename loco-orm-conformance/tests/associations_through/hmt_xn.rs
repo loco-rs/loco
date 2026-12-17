@@ -120,10 +120,10 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
     ] {
         let author = XtAuthor::find(author, &tx).await.unwrap();
         // `post.author = author` on a new post: the author is the post's link, the post is not stored.
-        let post = XtPost::new().author_id(Some(author.id));
+        let post = XtPost::new().set(XtPost::author_id, Some(author.id));
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().name(name), &tx)
+            .create(XtBook::new().set(XtBook::name, name), &tx)
             .await
             .unwrap();
         let subscription = XtSubscription::query()
@@ -304,10 +304,10 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
         ),
     ] {
         let author = XtAuthor::find(author, &tx).await.unwrap();
-        let post = XtNestedPost::new().author_id(Some(author.id));
+        let post = XtNestedPost::new().set(XtNestedPost::author_id, Some(author.id));
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().name(name), &tx)
+            .create(XtBook::new().set(XtBook::name, name), &tx)
             .await
             .unwrap();
         let subscription = XtSubscription::query()
@@ -395,11 +395,11 @@ async fn associations__has_many_through_associations__test_has_many_through_from
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The one new member goes into the club's simple members and into the program's members; the program goes into the club's programs.
-    let member = Shared::new(XtMember::new().name("Jane Doe"));
-    let club = Graph::create(XtClub::new().name("Awesome Rails Club"))
+    let member = Shared::new(XtMember::new().set(XtMember::name, "Jane Doe"));
+    let club = Graph::create(XtClub::new().set(XtClub::name, "Awesome Rails Club"))
         .through(
             XtClub::programs,
-            Graph::create(XtProgram::new().name("Learn Ruby on Rails"))
+            Graph::create(XtProgram::new().set(XtProgram::name, "Learn Ruby on Rails"))
                 .through(XtProgram::members, member.clone()),
         )
         .through(XtClub::simple_members, member)
@@ -584,17 +584,17 @@ async fn associations__has_many_through_associations__test_cpk_stale_target() {
     use loco_orm_conformance::oracle::check_held;
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
-    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    let order = CrOrder::new().set(CrOrder::shop_id, 1).create(&tx).await.unwrap();
     let book = Book::new()
-        .author_id(1)
-        .id(2)
-        .shop_id(Some(1))
-        .order_id(Some(order.id))
+        .set(KqBookWithOrderAgreements::author_id, 1)
+        .set(KqBookWithOrderAgreements::id, 2)
+        .set(KqBookWithOrderAgreements::shop_id, Some(1))
+        .set(KqBookWithOrderAgreements::order_id, Some(order.id))
         .create(&tx)
         .await
         .unwrap();
     CrOrderAgreement::new()
-        .order_id(Some(order.id))
+        .set(CrOrderAgreement::order_id, Some(order.id))
         .create(&tx)
         .await
         .unwrap();
@@ -634,14 +634,14 @@ async fn associations__has_many_through_associations__test_cpk_association_build
     let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
     let tx = cx.tx().await;
     let order = XtSingularOrder::new()
-        .shop_id(1)
-        .id(2)
+        .set(XtSingularOrder::shop_id, 1)
+        .set(XtSingularOrder::id, 2)
         .create(&tx)
         .await
         .unwrap();
     let book = order
         .assoc(XtSingularOrder::book)
-        .create(CrBook::new().author_id(Id::new(3)).id(4), &tx)
+        .create(CrBook::new().set(CrBook::author_id, Id::new(3)).set(CrBook::id, 4), &tx)
         .await
         .unwrap();
     // `chapter = order.chapters.build; chapter.book == book`

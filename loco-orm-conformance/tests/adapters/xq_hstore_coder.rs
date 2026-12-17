@@ -58,7 +58,7 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
         raw::execute(sql).run(cx.db()).await.unwrap();
     }
     HstoreWithSerialize::new()
-        .tags(Some(tags(&[("one", "two")])))
+        .set(HstoreWithSerialize::tags, Some(tags(&[("one", "two")])))
         .create(cx.db())
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
     );
     let record = record
         .change()
-        .tags(Some(tags(&[("three", "four")])))
+        .set(HstoreWithSerialize::tags, Some(tags(&[("three", "four")])))
         .update(cx.db())
         .await
         .unwrap();
@@ -127,7 +127,7 @@ async fn adapters__postgresql__hstore__test_cast_value_on_write() {
         .collect();
     check("L106", &as_hash(&cast));
     let saved = PlainHstore::new()
-        .tags(Some(cast))
+        .set(PlainHstore::tags, Some(cast))
         .create(cx.db())
         .await
         .unwrap();

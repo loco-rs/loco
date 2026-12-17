@@ -113,7 +113,7 @@ async fn associations__has_many_associations__test_destroying_a_collection() {
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1846", &(!loaded.is_empty()));
     clients
-        .create(CClient::new().type_("Client").name("Another Client"), &tx)
+        .create(CClient::new().set(CClient::type_, "Client").set(CClient::name, "Another Client"), &tx)
         .await
         .unwrap();
     loaded.reload(&tx).await.unwrap();
@@ -151,10 +151,10 @@ async fn associations__has_many_associations__test_destroy_all() {
 async fn associations__has_many_associations__test_destroy_all_on_association_clears_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::new().name("Gannon").create(&tx).await.unwrap();
+    let author = Author::new().set(Author::name, "Gannon").create(&tx).await.unwrap();
     let posts = author.assoc(Author::posts);
     posts
-        .create(Post::new().title("test").body("body"), &tx)
+        .create(Post::new().set(Post::title, "test").set(Post::body, "body"), &tx)
         .await
         .unwrap();
     posts.destroy_all(&tx).await.unwrap();
@@ -175,10 +175,10 @@ async fn associations__has_many_associations__test_destroy_all_on_association_cl
 async fn associations__has_many_associations__test_destroy_on_association_clears_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::new().name("Gannon").create(&tx).await.unwrap();
+    let author = Author::new().set(Author::name, "Gannon").create(&tx).await.unwrap();
     let posts = author.assoc(Author::posts);
     let post = posts
-        .create(Post::new().title("test").body("body"), &tx)
+        .create(Post::new().set(Post::title, "test").set(Post::body, "body"), &tx)
         .await
         .unwrap();
     posts.destroy(&post, &tx).await.unwrap();
@@ -217,7 +217,7 @@ async fn associations__has_many_associations__test_destroy_all_on_desynced_count
 
 /// `Person.create!(first_name: ..)` with a `Reference` in `references`.
 async fn person_with_reference(name: &str, db: &Transaction<'_>) -> HPerson {
-    let person = HPerson::new().first_name(name).create(db).await.unwrap();
+    let person = HPerson::new().set(HPerson::first_name, name).create(db).await.unwrap();
     person
         .assoc(HPerson::references)
         .create(HReference::new(), db)
@@ -234,7 +234,7 @@ async fn associations__has_many_associations__test_update_all_respects_associati
     let updated = person
         .related(HPerson::references)
         .change()
-        .favorite(true)
+        .set(HReference::favorite, true)
         .update_all(&tx)
         .await
         .unwrap();
@@ -263,7 +263,7 @@ async fn associations__has_many_associations__test_create_resets_cached_counters
     let tx = cx.tx().await;
     HReader::query().all_rows().delete_all(&tx).await.unwrap();
     let person = HPerson::new()
-        .first_name("tenderlove")
+        .set(HPerson::first_name, "tenderlove")
         .create(&tx)
         .await
         .unwrap();
@@ -284,7 +284,7 @@ async fn associations__has_many_associations__test_create_resets_cached_counters
     );
     person
         .assoc(HPerson::readers)
-        .create(HReader::new().post_id(post.id), &tx)
+        .create(HReader::new().set(HReader::post_id, post.id), &tx)
         .await
         .unwrap();
     check("L615", &readers.clone().count(&tx).await.unwrap());
@@ -348,8 +348,8 @@ async fn associations__has_many_associations__test_get_ids_for_through() {
 /// `Firm.create! name: "omg"`: a firm with no clients.
 async fn omg_firm(db: &Transaction<'_>) -> CFirm {
     CFirm::new()
-        .type_("Firm")
-        .name("omg")
+        .set(CFirm::type_, "Firm")
+        .set(CFirm::name, "omg")
         .create(db)
         .await
         .unwrap()
@@ -378,7 +378,7 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
     let count = client_count(&tx).await;
     let graph = Graph::of(&firm).has_many(
         CFirm::clients_of_firm,
-        CClient::new().type_("Client").name("lol"),
+        CClient::new().set(CClient::type_, "Client").set(CClient::name, "lol"),
     );
     check("L2744", &count);
     let targets = graph.targets(CFirm::clients_of_firm);
@@ -395,7 +395,7 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
     let (client, created) = firm
         .related(CFirm::dependent_clients_of_firm)
         .filter(CClient::name.eq("lol"))
-        .first_or_create(CClient::new().type_("Client"), &tx)
+        .first_or_create(CClient::new().set(CClient::type_, "Client"), &tx)
         .await
         .unwrap();
     // the block ran before the insert: `assert_equal 5, Client.count`
@@ -427,7 +427,7 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
     let (client, created) = firm
         .related(CFirm::dependent_clients_of_firm)
         .filter(CClient::name.eq("lol"))
-        .first_or_create(CClient::new().type_("Client"), &tx)
+        .first_or_create(CClient::new().set(CClient::type_, "Client"), &tx)
         .await
         .unwrap();
     check("L2765", &count);
@@ -463,13 +463,13 @@ async fn associations__has_many_associations__test_delete_all_on_association_is_
     let tx = cx.tx().await;
     let david = HAuthor::find(1, &tx).await.unwrap();
     thinking_posts(&david)
-        .create(HPost::new().body("test"), &tx)
+        .create(HPost::new().set(HPost::body, "test"), &tx)
         .await
         .unwrap();
     let (first, expected) = capture(thinking_posts(&david).delete_all(&tx)).await;
     first.unwrap();
     thinking_posts(&david)
-        .create(HPost::new().body("test"), &tx)
+        .create(HPost::new().set(HPost::body, "test"), &tx)
         .await
         .unwrap();
     let loaded = thinking_posts(&david).load(&tx).await.unwrap();
@@ -495,19 +495,19 @@ async fn associations__has_many_associations__test_delete_all_on_association_wit
         david
             .related(HAuthor::posts)
             .change()
-            .author_id(None)
+            .set(HPost::author_id, None)
             .update_all(&tx)
     };
     david
         .related(HAuthor::posts)
-        .create(HPost::new().title("test").body("body"), &tx)
+        .create(HPost::new().set(HPost::title, "test").set(HPost::body, "body"), &tx)
         .await
         .unwrap();
     let (first, expected) = capture(nullify()).await;
     first.unwrap();
     david
         .related(HAuthor::posts)
-        .create(HPost::new().title("test").body("body"), &tx)
+        .create(HPost::new().set(HPost::title, "test").set(HPost::body, "body"), &tx)
         .await
         .unwrap();
     let loaded = david.related(HAuthor::posts).load(&tx).await.unwrap();
@@ -563,12 +563,12 @@ async fn associations__has_many_associations__test_restrict_with_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = RestrictedWithExceptionFirm::new()
-        .name("restrict")
+        .set(RestrictedWithExceptionFirm::name, "restrict")
         .create(&tx)
         .await
         .unwrap();
     firm.assoc(RestrictedWithExceptionFirm::companies)
-        .create(RestrictedChild::new().name("child"), &tx)
+        .create(RestrictedChild::new().set(RestrictedChild::name, "child"), &tx)
         .await
         .unwrap();
     check_err("L1989", &firm.clone().destroy(&tx).await);
@@ -596,7 +596,7 @@ async fn associations__has_many_associations__test_has_many_with_out_of_range_va
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let reference = HReference::new()
-        .id(Id::new(2_147_483_648_i64))
+        .set(HReference::id, Id::new(2_147_483_648_i64))
         .create(&tx)
         .await
         .unwrap();
@@ -790,7 +790,7 @@ async fn associations__has_many_associations__test_has_many_assignment_with_cust
         "L105",
         &names(david.related(HPerson::essays).all(&tx).await.unwrap()),
     );
-    let remote = Essay::new().name("Remote Work").create(&tx).await.unwrap();
+    let remote = Essay::new().set(Essay::name, "Remote Work").create(&tx).await.unwrap();
     david
         .assoc(HPerson::essays)
         .replace(&[remote], &tx)
@@ -823,7 +823,7 @@ async fn associations__has_many_associations__test_creating_using_primary_key() 
     let firm = HPkFirm::query().first(&tx).await.unwrap().unwrap();
     let client = firm
         .assoc(HPkFirm::clients_using_primary_key)
-        .create(HPkClient::new().name("test"), &tx)
+        .create(HPkClient::new().set(HPkClient::name, "test"), &tx)
         .await
         .unwrap();
     check("L2545", &client.firm_name);
@@ -849,7 +849,7 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
     HPkClient::query()
         .filter(HPkClient::id.eq(first.id))
         .change()
-        .firm_id(None)
+        .set(HPkClient::firm_id, None)
         .update_all(&tx)
         .await
         .unwrap();
@@ -926,7 +926,7 @@ async fn associations__has_many_associations__test_calling_one_on_loaded_associa
 const CAR_FIXTURES: &[&str] = &["cars"];
 
 async fn honda(db: &Transaction<'_>) -> HCar {
-    HCar::new().name("honda").create(db).await.unwrap()
+    HCar::new().set(HCar::name, "honda").create(db).await.unwrap()
 }
 
 #[tokio::test]
@@ -1058,7 +1058,7 @@ async fn associations__has_many_associations__test_calling_size_on_an_associatio
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
     let car = HCar::new().create(&tx).await.unwrap();
-    HBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    HBulb::new().set(HBulb::car_id, car.id).create(&tx).await.unwrap();
     let car_two = HCar::new().create(&tx).await.unwrap();
     let (size, sql) = capture(car.assoc(HCar::bulbs).collection().size(&tx)).await;
     check("L3065", &sql.statements.len());
@@ -1075,7 +1075,7 @@ async fn associations__has_many_associations__test_calling_empty_on_an_associati
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
     let car = HCar::new().create(&tx).await.unwrap();
-    HBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    HBulb::new().set(HBulb::car_id, car.id).create(&tx).await.unwrap();
     let car_two = HCar::new().create(&tx).await.unwrap();
     let (empty, sql) = capture(car.related(HCar::bulbs).is_empty(&tx)).await;
     check("L3097", &sql.statements.len());
@@ -1097,18 +1097,18 @@ async fn associations__has_many_associations__test_association_keys_bypass_attri
     let rows = [
         bulbs.build(HBulb::new()).create(&tx).await.unwrap(),
         bulbs
-            .build(HBulb::new().car_id(other))
+            .build(HBulb::new().set(HBulb::car_id, other))
             .create(&tx)
             .await
             .unwrap(),
         bulbs.build(HBulb::new()).create(&tx).await.unwrap(),
         bulbs
-            .build(HBulb::new().car_id(other))
+            .build(HBulb::new().set(HBulb::car_id, other))
             .create(&tx)
             .await
             .unwrap(),
         bulbs.create(HBulb::new(), &tx).await.unwrap(),
-        bulbs.create(HBulb::new().car_id(other), &tx).await.unwrap(),
+        bulbs.create(HBulb::new().set(HBulb::car_id, other), &tx).await.unwrap(),
     ];
     for (key, row) in ["L442", "L445", "L448", "L451", "L454", "L457"]
         .into_iter()
@@ -1169,7 +1169,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .filter(HScopedReader::person_id.eq(michael.id))
         .filter(HScopedReader::first_post_id.is_null())
         .change()
-        .first_post_id(Some(Id::new(1)))
+        .set(HScopedReader::first_post_id, Some(Id::new(1)))
         .update_all(&tx)
         .await
         .unwrap();
@@ -1184,7 +1184,7 @@ async fn associations__has_many_through_associations__test_create_has_many_throu
     let david = HSpAuthor::find(1, &tx).await.unwrap();
     let category = david
         .assoc(HSpAuthor::special_categories)
-        .create(HSpCategory::new().name("Foo"), &tx)
+        .create(HSpCategory::new().set(HSpCategory::name, "Foo"), &tx)
         .await
         .unwrap();
     check(
@@ -1224,7 +1224,7 @@ async fn associations__has_many_associations__test_loading_association_in_valida
 ) {
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
-    let car = HCar::new().name("Car").create(&tx).await.unwrap();
+    let car = HCar::new().set(HCar::name, "Car").create(&tx).await.unwrap();
     let bulb = car
         .assoc(HCar::bulbs)
         .create(HBulb::new(), &tx)

@@ -20,7 +20,7 @@ async fn relations__test_scoped_build() {
     // `body` is NOT NULL here; Rails' draft is never written.
     let post = Post::query()
         .filter(Post::title.eq("You told a lie"))
-        .create(Post::new().body(""), &tx)
+        .create(Post::new().set(Post::body, ""), &tx)
         .await
         .unwrap();
     check("L1311", &post.title);
@@ -63,7 +63,7 @@ async fn relations__test_create_with_array() {
     let mut made = Vec::new();
     for name in ["parrot", "canary"] {
         let green = YBird::query().filter(YBird::color.eq("green"));
-        made.push(green.create(YBird::new().name(name), &tx).await.unwrap());
+        made.push(green.create(YBird::new().set(YBird::name, name), &tx).await.unwrap());
     }
     check(
         "L1362",
@@ -82,7 +82,7 @@ async fn relations__test_create_bang_with_array() {
     let mut made = Vec::new();
     for name in ["parrot", "canary"] {
         let green = YBird::query().filter(YBird::color.eq("green"));
-        made.push(green.create(YBird::new().name(name), &tx).await.unwrap());
+        made.push(green.create(YBird::new().set(YBird::name, name), &tx).await.unwrap());
     }
     check(
         "L1381",
@@ -108,7 +108,7 @@ async fn relations__test_find_or_create_by_with_create_with() {
     // `Bird.create_with(color: "green").find_or_create_by(name: "bob")`.
     let (bird, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
-        .create_with(Bird::new().color("green"))
+        .create_with(Bird::new().set(Bird::color, "green"))
         .first_or_create(Bird::new(), &tx)
         .await
         .unwrap();
@@ -117,7 +117,7 @@ async fn relations__test_find_or_create_by_with_create_with() {
     // The same call with another colour finds the row that is there.
     let (again, created) = Bird::query()
         .filter(Bird::name.eq("bob"))
-        .create_with(Bird::new().color("blue"))
+        .create_with(Bird::new().set(Bird::color, "blue"))
         .first_or_create(Bird::new(), &tx)
         .await
         .unwrap();
@@ -132,7 +132,7 @@ async fn relations__test_explicit_create_with() {
     let _ = &tx;
     let hens = Bird::query().filter(Bird::name.eq("hen"));
     check("L1748", &hens.scope_for_create().get(Bird::name));
-    let hens = hens.create_with(Bird::new().name("cock"));
+    let hens = hens.create_with(Bird::new().set(Bird::name, "cock"));
     check("L1751", &hens.scope_for_create().get(Bird::name));
 }
 

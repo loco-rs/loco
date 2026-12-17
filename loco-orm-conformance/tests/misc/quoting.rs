@@ -468,8 +468,8 @@ async fn reserved_word__test_introspect() {
 async fn reserved_word__test_activerecord_model() {
     let m = reserved().await;
     let db = m.db();
-    let x = RwGroup::new().order_("x").create(db).await.unwrap();
-    let x = x.change().order_("y").update(db).await.unwrap();
+    let x = RwGroup::new().set(RwGroup::order_, "x").create(db).await.unwrap();
+    let x = x.change().set(RwGroup::order_, "y").update(db).await.unwrap();
     let by_order = RwGroup::query()
         .filter(RwGroup::order_.eq("y"))
         .order(RwGroup::id)
@@ -671,7 +671,7 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
         .await
         .unwrap()
         .unwrap();
-    let john = ModDeveloper::new().name("John").create(&tx).await.unwrap();
+    let john = ModDeveloper::new().set(ModDeveloper::name, "John").create(&tx).await.unwrap();
     project
         .assoc(ModProject::developers)
         .push(&john, &tx)

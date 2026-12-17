@@ -67,7 +67,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
     );
     // `node.parent = Node.new(..)`: nothing is written until the save.
     let graph = Graph::update(node.clone().change())
-        .belongs_to(DyNode::parent, DyNode::new().name("Child three"));
+        .belongs_to(DyNode::parent, DyNode::new().set(DyNode::name, "Child three"));
     check("L1713", &graph.association_changed(DyNode::parent));
     check(
         "L1714",
@@ -114,7 +114,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
     );
     // `node.parent = Node.new(..)`.
     let graph = Graph::update(node.clone().change())
-        .belongs_to(DyNode::parent, DyNode::new().name("Great-grandparent"));
+        .belongs_to(DyNode::parent, DyNode::new().set(DyNode::name, "Great-grandparent"));
     check("L1758", &graph.association_changed(DyNode::parent));
     check(
         "L1759",
@@ -154,7 +154,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     let assigned = comment
         .clone()
         .change()
-        .author(Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))));
+        .set_morph(PyComment::author, Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))));
     check("L1773", &assigned.morph_changed(PyComment::author));
     let saved = assigned.update_saved(&tx).await.unwrap();
     check(
@@ -167,7 +167,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     let record = saved.into_record();
     let moved = record
         .change()
-        .author(Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))));
+        .set_morph(PyComment::author, Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))));
     check("L1782", &moved.morph_changed(PyComment::author));
     let saved = moved.update_saved(&tx).await.unwrap();
     check(
@@ -182,13 +182,13 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
 ) {
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
-    let old_order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
-    let new_order = CrOrder::new().shop_id(1).id(3).create(&tx).await.unwrap();
+    let old_order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 2).create(&tx).await.unwrap();
+    let new_order = CrOrder::new().set(CrOrder::shop_id, 1).set(CrOrder::id, 3).create(&tx).await.unwrap();
     let book = CrBook::new()
-        .author_id(Id::new(3))
-        .id(4)
-        .order_id(Some(old_order.id))
-        .shop_id(Some(old_order.shop_id))
+        .set(CrBook::author_id, Id::new(3))
+        .set(CrBook::id, 4)
+        .set(CrBook::order_id, Some(old_order.id))
+        .set(CrBook::shop_id, Some(old_order.shop_id))
         .create(&tx)
         .await
         .unwrap();
@@ -205,8 +205,8 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
     let assigned = book
         .clone()
         .change()
-        .shop_id(Some(new_order.shop_id))
-        .order_id(Some(new_order.id));
+        .set(CrBook::shop_id, Some(new_order.shop_id))
+        .set(CrBook::order_id, Some(new_order.id));
     check("L1799", &assigned.association_changed(CrBook::order));
     check(
         "L1800",
