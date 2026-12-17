@@ -763,7 +763,10 @@ fn scaffold_plain_columns_use_the_model_directly() {
 
     assert!(dto.contains("pub views: Option<i64>"), "{dto}");
     assert!(controller.contains("Post::new()"), "{controller}");
-    assert!(controller.contains(".views(params.views)"), "{controller}");
+    assert!(
+        controller.contains(".set(Post::views, params.views)"),
+        "{controller}"
+    );
     assert!(!controller.contains("Valid"), "{controller}");
 }
 

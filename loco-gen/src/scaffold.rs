@@ -225,7 +225,7 @@ fn build_field(
             format!("{enum_type}::from(m.{field_name})")
         };
         // Spelled out: a bare `.into()` leaves the setter's argument type ambiguous (E0283).
-        let model_enum = format!("crate::models::{snake_plural}::{enum_type}");
+        let model_enum = format!("{snake_plural}::{enum_type}");
         let set_expr = if col.nullable {
             format!("params.{field_name}.map({model_enum}::from)")
         } else {
