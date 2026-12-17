@@ -180,6 +180,24 @@ impl Mig {
         &self.db
     }
 
+    /// The scratch schema with `public` after it on the `search_path`: for a row that needs a type an
+    /// extension installs. An extension is database-wide and lives in one schema, so such a row
+    /// creates it in `public` (another test may already have) and reads it through this handle.
+    ///
+    /// # Panics
+    /// Off PostgreSQL, or when the connection cannot be opened.
+    pub async fn db_with_public(&self) -> Db {
+        assert!(
+            self.dialect == Dialect::Postgres,
+            "mig: `db_with_public` is for PostgreSQL rows"
+        );
+        let schema = format!("mig_p{}", std::process::id());
+        let url = pg_url_with_path(self.cluster, &format!("{schema}%2Cpublic"));
+        Db::connect_with(ConnectOptions::new(url.clone()).max_connections(1))
+            .await
+            .unwrap_or_else(|e| panic!("mig: cannot open {url}: {e}"))
+    }
+
     /// The raw catalog of the scratch database (harness reads, D66.1).
     pub const fn catalog(&mut self) -> &mut Catalog {
         &mut self.catalog
