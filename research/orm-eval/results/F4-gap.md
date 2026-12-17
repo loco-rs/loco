@@ -52,8 +52,8 @@ Notes behind the client share, from profiles already taken:
 - b2, b5, c1-c3, c10 (multi-row reads): the cell copy out of the read connection, a `Row` per row, and a `String`
   per text column; the floor decodes straight from the statement (`FLOOR.md`).
 - b3, b4, c5, c6, c7 (writes): `b4` runs 32% more instructions than raw sqlx because loco-orm's `update` uses
-  `RETURNING` of the whole record (BENCH.md M8); c5 spends 25 M of 253 M instructions per run outside SQLite,
-  about 70% being SQLite itself (M7). Driver vs ORM split: about 7.5 M in `write::stored_row_into`, 8.7 M in
+  `RETURNING` of the whole record (BENCH.md M8); c5 runs 25 M more instructions per run than raw (253.6 M vs 228.9 M), and
+  about 70% of the instructions are SQLite itself (M7). Driver vs ORM split: about 7.5 M in `write::stored_row_into`, 8.7 M in
   timestamp formatting (driver), about 5 M extra in malloc.
 
 ## PostgreSQL, client pinned
@@ -83,7 +83,7 @@ unpinned, `d7d2f1094`, raw sqlx pooled, tuned). PG ratios under about 1.2x are i
 | c12 eager_load under a limit (extra) | 1,054-1,185 | not measured | 0.79x of the 1-query raw (loco ÷ raw 1.26); 1.04x of the same 2-statement raw (loco ÷ raw 0.96) | not measured | - | - | - | no verdict: no SeaORM cell |
 
 On PostgreSQL the whole time is the server and the wire: loco-orm is within 25% of the held-connection floor in all
-16 scenarios (largest c1 1.25, c10 1.17, c2 1.12), and within 6% of it in 12. c1's remaining 20% is client work between
+16 scenarios (largest c1 1.25, c10 1.17, c2 1.12), and within 6% of it in 11. c1's remaining 20% is client work between
 statements (M6): same statements, same round trips, 16% fewer instructions than raw, and the extra time lines up with
 allocator trimming (`brk` 649 vs 14 calls), which library code under `forbid(unsafe_code)` cannot set; `MALLOC_TRIM_THRESHOLD_`
 recovers 5-10%.
