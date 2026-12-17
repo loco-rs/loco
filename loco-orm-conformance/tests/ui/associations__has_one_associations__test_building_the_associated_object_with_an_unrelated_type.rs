@@ -27,7 +27,7 @@ pub struct Company {
 }
 
 fn run(owner: &Company) {
-    let _ = owner.assoc(Company::account).build(Company::new().type_(WhichAccount::Account));
+    let _ = owner.assoc(Company::account).build(Company::new().set(Company::type_, WhichAccount::Account));
 }
 
 fn main() {}

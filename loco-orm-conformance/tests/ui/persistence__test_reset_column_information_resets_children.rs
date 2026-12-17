@@ -12,6 +12,6 @@ pub struct Topic {
 }
 
 fn main() {
-    let _ = Topic::new().foo("bar");
+    let _ = Topic::new().set(Topic::foo, "bar");
 }
 // probe-expects: E0599

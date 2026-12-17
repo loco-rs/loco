@@ -15,7 +15,8 @@ impl Db {
     ///
     /// # Errors
     /// The read of the table's columns failed.
-    pub async fn columns_hash(&self, table: &str) -> Result<Arc<Vec<CachedColumn>>> {
+    pub async fn columns_hash(&self, table: impl AsRef<str>) -> Result<Arc<Vec<CachedColumn>>> {
+        let table = table.as_ref();
         if let Some(hit) = self.cached_table_columns(table) {
             return Ok(hit);
         }
@@ -73,7 +74,8 @@ impl Db {
     /// Rails `schema_cache.columns_hash?(table)`: whether [`Db::columns_hash`] has read `table` already
     /// (a `data_source_exists?` check does not).
     #[must_use]
-    pub fn columns_hash_cached(&self, table: &str) -> bool {
+    pub fn columns_hash_cached(&self, table: impl AsRef<str>) -> bool {
+        let table = table.as_ref();
         self.cached_table_columns(table).is_some()
     }
 
@@ -93,7 +95,8 @@ impl Db {
     ///
     /// # Errors
     /// The read of the table's columns failed.
-    pub async fn column_names(&self, table: &str) -> Result<Vec<String>> {
+    pub async fn column_names(&self, table: impl AsRef<str>) -> Result<Vec<String>> {
+        let table = table.as_ref();
         Ok(self
             .columns_hash(table)
             .await?
@@ -165,12 +168,6 @@ impl SchemaCache {
     #[must_use]
     pub fn cached(&self, table: &str) -> bool {
         self.file.columns.contains_key(table)
-    }
-
-    /// Rails `columns_hash?(table)`.
-    #[must_use]
-    pub fn columns_hash_cached(&self, table: &str) -> bool {
-        self.cached(table)
     }
 
     /// Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its

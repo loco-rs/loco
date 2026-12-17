@@ -1261,7 +1261,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Every view with its defining query, by name; PostgreSQL's materialized views are marked.
-    pub async fn view_definitions(&self) -> Result<Vec<DbView>> {
+    pub(crate) async fn view_definitions(&self) -> Result<Vec<DbView>> {
         let mut out = Vec::new();
         for r in self.rows(Read::ViewDefs, &[]).await? {
             let (name, sql, kind) = (st(&r, 0)?, st(&r, 1)?, st(&r, 2)?);
@@ -1328,18 +1328,6 @@ impl<E: Executor> SchemaReader<'_, E> {
             Err(Error::Database(_)) => Ok(Some(format!("{table}_{pk}_seq"))),
             Err(other) => Err(other),
         }
-    }
-
-    /// Rails `Model.sequence_name`: the sequence behind the model's key on PostgreSQL; `None` for a composite key
-    /// (Rails has no sequence for it) and on SQLite, which has none.
-    pub async fn sequence_name_of<M: crate::model::Keyed>(&self) -> Result<Option<String>> {
-        let [key] = M::KEY_COLUMNS else {
-            return Ok(None);
-        };
-        if !self.postgres() {
-            return Ok(None);
-        }
-        self.default_sequence_name(M::TABLE, key).await
     }
 
     /// Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
@@ -1691,7 +1679,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// [`columns`](Self::columns) for a table that may not exist: empty when it does not.
-    pub async fn columns_if_exists(&self, table: &str) -> Result<Vec<DbColumn>> {
+    pub(crate) async fn columns_if_exists(&self, table: &str) -> Result<Vec<DbColumn>> {
         Ok(self
             .load_columns(Some(table), None)
             .await?
@@ -2836,7 +2824,7 @@ pub fn sqlite_cast_decimal(sql_type: &str, value: f64) -> Option<crate::types::D
 
 /// Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`]).
 #[must_use]
-pub fn rails_type_of(sql_type: &str) -> String {
+pub(crate) fn rails_type_of(sql_type: &str) -> String {
     let t = sql_type.to_ascii_lowercase();
     let base = t.split('(').next().unwrap_or(&t).trim();
     let base = base.trim_matches('"');
@@ -2869,7 +2857,7 @@ pub fn rails_type_of(sql_type: &str) -> String {
 /// What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a size, an array
 /// of a subtype, a range of a subtype, or another type the map only names.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PgTypeKind {
+pub(crate) enum PgTypeKind {
     /// `int2` / `int4` / `int8`: the byte size of the limit.
     Integer {
         /// The integer's size in bytes: 2, 4 or 8.
@@ -2893,7 +2881,7 @@ pub struct PgType {
     /// `pg_type.typdelim`: the separator between an array's elements (`,`, `;` for `box`).
     pub delimiter: char,
     /// What the type is to the type map: integer, array, range or other.
-    pub kind: PgTypeKind,
+    pub(crate) kind: PgTypeKind,
 }
 
 impl PgType {

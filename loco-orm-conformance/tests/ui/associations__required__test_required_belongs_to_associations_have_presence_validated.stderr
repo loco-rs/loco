@@ -1,41 +1,5 @@
-error[E0277]: cannot create `Child`: required column `child::__names::parent_id` (`loco_orm::Id<Parent>`) is not set
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:19:18
+error[E0063]: missing field `parent_id` in initializer of `NewChild`
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:19:19
    |
-19 |     Child::new().create(db).await
-   |                  ^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Child, child::__names::parent_id, loco_orm::Id<Parent>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewChild::<(S0,)>::create`
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:11:1
-   |
-11 | #[model(table_name = "children")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewChild::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Child`: required column `child::__names::parent_id` (`loco_orm::Id<Parent>`) is not set
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:19:5
-   |
-19 |     Child::new().create(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Child, child::__names::parent_id, loco_orm::Id<Parent>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewChild::<(S0,)>::create`
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:11:1
-   |
-11 | #[model(table_name = "children")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewChild::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Child`: required column `child::__names::parent_id` (`loco_orm::Id<Parent>`) is not set
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:19:29
-   |
-19 |     Child::new().create(db).await
-   |                             ^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Child, child::__names::parent_id, loco_orm::Id<Parent>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewChild::<(S0,)>::create`
-  --> tests/ui/associations__required__test_required_belongs_to_associations_have_presence_validated.rs:11:1
-   |
-11 | #[model(table_name = "children")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewChild::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+19 |     Child::create(NewChild {}, db).await
+   |                   ^^^^^^^^ missing `parent_id`

@@ -11,7 +11,7 @@ pub struct Client {
 
 async fn after(client: Client, db: &Db) -> Result<()> {
     client.destroy(db).await?;
-    client.change().name(Some("something else".to_owned())).update(db).await?;
+    client.change().set(Client::name, Some("something else".to_owned())).update(db).await?;
     Ok(())
 }
 

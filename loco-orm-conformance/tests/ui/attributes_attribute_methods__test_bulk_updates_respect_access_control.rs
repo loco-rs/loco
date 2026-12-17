@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 fn probe() {
-    let _ = Topic::new().title_unknown(1);
+    let _ = Topic::new().set(Topic::title_unknown, 1);
 }
 
 fn main() {}

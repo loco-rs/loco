@@ -237,17 +237,9 @@ impl<'a, E: Executor> Cached<'a, E> {
         }
     }
 
-    /// Put this cache in `group` as well: a write through any member empties all of them.
-    #[must_use]
-    pub fn in_group(self, group: &CacheGroup) -> Self {
-        group.join(&self.state);
-        self.state.set_group(group.clone());
-        self
-    }
-
     /// A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a
     /// handle that does not cache (Rails `query_cache: false`, `assert_cache :off`).
-    pub fn with_setting(inner: &'a E, setting: QueryCacheSetting) -> Self {
+    pub(crate) fn with_setting(inner: &'a E, setting: QueryCacheSetting) -> Self {
         let capacity = match setting {
             QueryCacheSetting::Default => DEFAULT_CAPACITY,
             QueryCacheSetting::Size(n) => n,

@@ -1,13 +1,47 @@
-error[E0599]: no method named `lock_version` found for struct `PersonChanges<T>` in the current scope
-  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:21
+error[E0277]: cannot write column `__names::lock_version` of `Person`: it has no setter
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:25
+   |
+16 |     person.change().set(Person::lock_version, None).update(db).await
+   |                     --- ^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+   |                     |
+   |                     required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::col::WriteOk<Person, __names::lock_version>` is not implemented for `loco_orm::col::Ro<i32, NotNull>`
+help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
+  --> $WORKSPACE/loco-orm/src/col.rs
+   |
+   | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
+   | | where
+   | |     M: Model,
+   | |     L: 'static,
+   | |     M::Cols: Spec<G, J>,
+   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+   | |__________________________________-------------^
+   |                                    |
+   |                                    unsatisfied requirement introduced here: `<<Person as Model>::Cols as loco_orm::col::Spec<0, 2>>::Is: loco_orm::col::WriteOk<Person, __names::lock_version>`
+   = note: required for `loco_orm::col::Col<Person, __names::lock_version, 0, 2>` to implement `loco_orm::col::Settable`
+note: required by a bound in `PersonChangeset::<T>::set`
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:7:1
    |
  7 | #[model(table_name = "people")]
-   | ------------------------------- method `lock_version` not found for this struct
-...
-16 |     person.change().lock_version(None).update(db).await
-   |                     ^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PersonChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: column `loco_orm::col::Col<Person, __names::lock_version, 0, 2>` is `i32`; it cannot be compared with `Option<_>`
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:5
    |
-help: there is a method `expect_lock_version` with a similar name
+16 |     person.change().set(Person::lock_version, None).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
    |
-16 |     person.change().expect_lock_version(None).update(db).await
-   |                     +++++++
+   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Person, __names::lock_version, 0, 2>, i32>` is not implemented for `Option<_>`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+             `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
+             `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+             `&std::string::String` implements `loco_orm::expr::Operand<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Operand<X, std::string::String>`
+             `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
+             `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
+           and $N others

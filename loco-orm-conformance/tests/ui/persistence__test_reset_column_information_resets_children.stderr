@@ -1,8 +1,8 @@
-error[E0599]: no method named `foo` found for struct `NewTopic<__State>` in the current scope
-  --> tests/ui/persistence__test_reset_column_information_resets_children.rs:15:26
+error[E0599]: no associated function or constant named `foo` found for struct `Topic` in the current scope
+  --> tests/ui/persistence__test_reset_column_information_resets_children.rs:15:37
    |
- 8 | #[model(table_name = "topics")]
-   | ------------------------------- method `foo` not found for this struct
+ 9 | pub struct Topic {
+   | ---------------- associated function or constant `foo` not found for this struct
 ...
-15 |     let _ = Topic::new().foo("bar");
-   |                          ^^^ method not found in `NewTopic<()>`
+15 |     let _ = Topic::new().set(Topic::foo, "bar");
+   |                                     ^^^ associated function or constant not found in `Topic`

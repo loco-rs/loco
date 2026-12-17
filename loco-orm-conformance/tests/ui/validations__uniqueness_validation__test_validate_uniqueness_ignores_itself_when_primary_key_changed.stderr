@@ -20,9 +20,9 @@ help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco
    |                                    |
    |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Topic, __names::id>`
    = note: required for `loco_orm::col::Col<Topic, __names::id, 0, 0>` to implement `loco_orm::col::Settable`
-note: required by a bound in `TopicChanges::<T>::set_some`
+note: required by a bound in `TopicChangeset::<T>::set_some`
   --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:7:1
    |
  7 | #[model(table_name = "topics")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TopicChanges::<T>::set_some`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TopicChangeset::<T>::set_some`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

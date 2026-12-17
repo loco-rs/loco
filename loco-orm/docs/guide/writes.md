@@ -1274,3 +1274,60 @@ clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and e
 ## 562. Nested transactions and failing callbacks (XB, D2116)
 
 A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects. `loco-orm-corpus/apps/transactionsx3` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 599. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Write builders and tracking**
+
+| Name | What it is |
+|---|---|
+| `AttributeHandler` | What an attribute method answers: the attribute's name and the call's arguments. |
+| `AttributeMethods` | Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`, `attribute_method_affix`, `respond_to?`, `public_send`). |
+| `ChangeRow` | The `PostChanges` struct `#model` generates: the columns an update sets, for Model::update. |
+| `ChangeSet` | See its rustdoc. |
+| `ChangeSetMany` | See its rustdoc. |
+| `ChangeSetOne` | See its rustdoc. |
+| `JoinHooks` | See its rustdoc. |
+| `LoadedTarget` | See its rustdoc. |
+| `NewRecord` | A finished create shape — every required column set — as one row of InsertMany. |
+| `ScopedMany` | See its rustdoc. |
+| `Shared` | See its rustdoc. |
+| `Sibling` | See its rustdoc. |
+| `TargetMember` | See its rustdoc. |
+| `Tracked` | A record and the values it had when it was wrapped. |
+| `affix` | `attribute_method_affix prefix:, suffix:`. |
+| `after_find_with` | `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance before `after_find` runs, so the callback may read it): `callback` gets  |
+| `after_initialize_with` | `after_initialize` of a row loaded through `inverse`'s owner; see after_find_with. |
+| `around_destroy_or_skip` | `around_destroy` that may not yield (Yield::Skip): the row stays and the destroy is `NotDestroyed`. |
+| `assigned_link` | See its rustdoc. |
+| `association_changed_on` | See its rustdoc. |
+| `association_previously_changed_on` | association_previously_changed as Rails' method call: a deprecated association reports `tire_previously_changed?` to `db`. |
+| `attribute_binds` | See its rustdoc. |
+| `attribute_changed` | Rails `title_changed?` for the column `C`. |
+| `build_through` | See its rustdoc. |
+| `contains_built` | See its rustdoc. |
+| `habtm_loaded` | See its rustdoc. |
+| `ids_with_built` | See its rustdoc. |
+| `inverse_loaded` | See its rustdoc. |
+| `inverse_size` | See its rustdoc. |
+| `last_entry` | See its rustdoc. |
+| `morph_target` | See its rustdoc. |
+| `nested_morph` | See its rustdoc. |
+| `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nes |
+| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was loaded (an in-place edit of a JSON document, sa |
+| `primary_key_values_present` | See its rustdoc. |
+| `replace_in_memory` | See its rustdoc. |
+| `responds_to` | Rails `respond_to?(name)` for the attribute methods. |
+| `run_dependent_async` | `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed in its transaction; a DestroyJob naming them goes to th |
+| `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but the job first looks the owner up again, and destroys the children only w |
+| `save_built` | See its rustdoc. |
+| `saved_into` | See its rustdoc. |
+| `set_decimal` | See its rustdoc. |
+| `set_tracked` | See its rustdoc. |
+| `stale_target` | See its rustdoc. |
+| `through_one` | See its rustdoc. |
+| `through_parent` | See its rustdoc. |
+| `through_targets` | See its rustdoc. |
+| `touch_all_columns` | See its rustdoc. |

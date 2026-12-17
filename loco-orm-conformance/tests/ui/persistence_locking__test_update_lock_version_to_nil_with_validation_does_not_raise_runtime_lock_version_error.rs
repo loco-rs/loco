@@ -13,7 +13,7 @@ pub struct Person {
 }
 
 async fn clear(person: Person, db: &Db) -> Result<Person> {
-    person.change().lock_version(None).update(db).await
+    person.change().set(Person::lock_version, None).update(db).await
 }
 
 fn main() {}

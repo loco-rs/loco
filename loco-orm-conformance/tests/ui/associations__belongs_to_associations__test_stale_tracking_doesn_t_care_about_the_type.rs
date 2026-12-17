@@ -6,5 +6,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::Account;
 
 fn main() {
-    let _ = Account::new().firm_id("5");
+    let _ = Account::new().set(Account::firm_id, "5");
 }

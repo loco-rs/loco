@@ -5,7 +5,7 @@ use loco_orm_conformance::ar::assoc::xo::Treasure;
 use loco_orm_conformance::prelude::*;
 
 async fn build(db: &Db) -> Result<()> {
-    Graph::create(Treasure::new().name("pearl"))
+    Graph::create(Treasure::new().set(Treasure::name, "pearl"))
         .nested(Treasure::looter, PirateParams::default())
         .save(db)
         .await?;

@@ -1,41 +1,5 @@
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:33
+error[E0063]: missing field `company_id` in initializer of `NewAccount`
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:21
    |
-23 |     Account::new().name("Temp").create(db).await
-   |                                 ^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:14:1
-   |
-14 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:5
-   |
-23 |     Account::new().name("Temp").create(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:14:1
-   |
-14 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:44
-   |
-23 |     Account::new().name("Temp").create(db).await
-   |                                            ^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:14:1
-   |
-14 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+23 |     Account::create(NewAccount { name: Some("Temp".into()) }, db).await
+   |                     ^^^^^^^^^^ missing `company_id`

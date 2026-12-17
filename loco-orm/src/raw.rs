@@ -1614,7 +1614,7 @@ impl RawSelect {
     /// The statement on `dialect`, without running it: an `OFFSET` with no `LIMIT` is `LIMIT -1 OFFSET n` on SQLite;
     /// `FOR UPDATE` is written on PostgreSQL only.
     #[must_use]
-    pub fn to_sql_for(&self, dialect: crate::error::Dialect) -> String {
+    pub(crate) fn to_sql_for(&self, dialect: crate::error::Dialect) -> String {
         let mut sql = "SELECT".to_owned();
         self.push_select_from(&mut sql);
         if !self.wheres.is_empty() {

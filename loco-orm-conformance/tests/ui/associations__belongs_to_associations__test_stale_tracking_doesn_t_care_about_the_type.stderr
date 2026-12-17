@@ -6,11 +6,11 @@ warning: unused import: `loco_orm::prelude::*`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-error[E0277]: the trait bound `&str: loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>, loco_orm::expr::Plain>` is not satisfied
- --> tests/ui/associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type.rs:9:36
+error[E0277]: column `loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>` is `loco_orm::Id<loco_orm_conformance::ar::assoc::Company>` and NOT NULL; it cannot take `&str`
+ --> tests/ui/associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type.rs:9:32
   |
-9 |     let _ = Account::new().firm_id("5");
-  |                            ------- ^^^ unsatisfied trait bound
+9 |     let _ = Account::new().set(Account::firm_id, "5");
+  |                            --- ^^^^^^^^^^^^^^^^ expected a `loco_orm::Id<loco_orm_conformance::ar::assoc::Company>` value
   |                            |
   |                            required by a bound introduced by this call
   |
@@ -31,12 +31,14 @@ help: the trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::assoc::Accou
   | |_- in this macro invocation
   = help: for that trait implementation, expected `std::string::String`, found `loco_orm::Id<loco_orm_conformance::ar::assoc::Company>`
   = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>, loco_orm::expr::Plain>`
-note: required by a bound in `loco_orm_conformance::ar::assoc::NewAccount::<__State>::firm_id`
- --> crates/core/src/../../../src/ar.rs
+  = note: required for `&str` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>, Nullable, loco_orm::expr::Plain>`
+  = note: required for `loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>` to implement `loco_orm::write::SetKey<loco_orm_conformance::ar::assoc::Account, &str, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+ --> $WORKSPACE/loco-orm/src/write/build.rs
   |
-  |     #[model(table_name = "accounts")]
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<__State>::firm_id`
-...
-  |         pub firm_id: Option<Id<Company>>,
-  |             ------- required by a bound in this associated function
-  = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

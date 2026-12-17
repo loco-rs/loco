@@ -20,9 +20,9 @@ pub struct Section {
 }
 
 fn shared() {
-    let seminar = Graph::create(Seminar::new().name("CS180"));
-    let _a = Graph::create(Section::new().short_name("A")).belongs_to(Section::seminar, seminar);
-    let _b = Graph::create(Section::new().short_name("B")).belongs_to(Section::seminar, seminar);
+    let seminar = Graph::create(Seminar::new().set(Seminar::name, "CS180"));
+    let _a = Graph::create(Section::new().set(Section::short_name, "A")).belongs_to(Section::seminar, seminar);
+    let _b = Graph::create(Section::new().set(Section::short_name, "B")).belongs_to(Section::seminar, seminar);
 }
 
 fn main() {}

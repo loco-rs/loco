@@ -115,6 +115,7 @@ impl Base {
 #[derive(Clone, Default)]
 pub struct Registry {
     databases: Arc<BTreeMap<(Base, ShardKey), Db>>,
+    #[allow(dead_code)]
     caches: crate::exec::CacheGroup,
     /// The `(base, shard)` pairs registered with a writing role only (Rails `two: { writing: :default }`).
     writing_only: Arc<std::collections::BTreeSet<(Base, ShardKey)>>,
@@ -257,14 +258,6 @@ impl Registry {
             .get(&base)
             .copied()
             .unwrap_or(ShardKey::DEFAULT)
-    }
-
-    /// The group of query caches of the application: a cache put in it with
-    /// [`Cached::in_group`](crate::Cached::in_group) is emptied by a write through any other
-    /// (Rails clears the query cache of every pool when one writes).
-    #[must_use]
-    pub const fn cache_group(&self) -> &crate::exec::CacheGroup {
-        &self.caches
     }
 
     /// Every database registered, in base and shard order (Rails `connection_pool_list(:all)`).
@@ -970,13 +963,13 @@ impl<S: SessionStore> Session<S> {
 
     /// Rails `Session.convert_time_to_timestamp`: milliseconds since the epoch.
     #[must_use]
-    pub fn convert_time_to_timestamp(time: Timestamp) -> i64 {
+    pub(crate) fn convert_time_to_timestamp(time: Timestamp) -> i64 {
         time.timestamp_millis()
     }
 
     /// Rails `Session.convert_timestamp_to_time`: the epoch for no timestamp.
     #[must_use]
-    pub fn convert_timestamp_to_time(timestamp: Option<i64>) -> Timestamp {
+    pub(crate) fn convert_timestamp_to_time(timestamp: Option<i64>) -> Timestamp {
         Timestamp::from_timestamp_millis(timestamp.unwrap_or(0)).unwrap_or_default()
     }
 }
@@ -1027,7 +1020,7 @@ impl<C: SelectorContext> Resolver<C> {
 
     /// Rails `read_from_primary?`: the last write is less than `delay` ago.
     #[must_use]
-    pub fn read_from_primary(&self, now: Timestamp) -> bool {
+    pub(crate) fn read_from_primary(&self, now: Timestamp) -> bool {
         now.signed_duration_since(self.context.last_write())
             .to_std()
             .map_or(true, |elapsed| elapsed < self.delay)

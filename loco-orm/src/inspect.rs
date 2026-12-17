@@ -88,7 +88,7 @@ pub fn float(v: f64) -> String {
 
 /// Ruby's `BigDecimal#inspect` of a decimal written as text (`34.15` is `0.3415e2`).
 #[must_use]
-pub fn big_decimal(text: &str) -> String {
+pub(crate) fn big_decimal(text: &str) -> String {
     let (neg, body) = text.strip_prefix('-').map_or((false, text), |b| (true, b));
     let (int, frac) = body.split_once('.').unwrap_or((body, ""));
     let digits: String = format!("{int}{frac}");

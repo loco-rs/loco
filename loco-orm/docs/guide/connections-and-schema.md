@@ -1798,3 +1798,173 @@ db.schema()
 ## 590. A held connection verifies itself before a statement it cannot retry (XB, D2151)
 
 A `Connection` from `db.acquire()` remembers whether it was verified and when it last talked to the server. A statement on one that is neither verified nor used within two seconds (`clean()` forgets the first; Rails `clean!`) is preceded by a check, and a dead connection is replaced; a connection used a moment ago is trusted and the statement runs, and fails if the server has gone. A statement that fails with `ConnectionLost`, or whose future is dropped half way, makes the connection untrusted until it is checked. `is_verified()` and `seconds_since_last_activity()` read the state.
+
+## 593. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Database URLs and configurations**
+
+| Name | What it is |
+|---|---|
+| `reads_from_primary` | Whether a session still reads from the primary at a given time (Rails `Session.reads_from_primary?`). |
+| `AdapterRegistry` | The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` / `resolve`): a name and the class that implements it. |
+| `ConfigsFor` | What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). |
+| `CustomConfig` | What a config handler made for a configuration; read it back with CustomConfig::get. |
+| `DbConsoleCommand` | The program, arguments and environment `rails dbconsole` runs for a configuration (Rails `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then  |
+| `DbConsoleOptions` | What `dbconsole(config, options)` takes. |
+| `EnvConfig` | One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`). |
+| `TestDatabases` | The parallel-test database hooks. |
+| `adapter_name` | `ActiveRecord.protocol_adaptersscheme.tr("-", "_") \|\| scheme`: `sqlite` is `sqlite3`, `mysql` is `mysql2`, `postgres` is `postgresql`, an alias answers its di |
+| `after_fork` | The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails `ActiveSupport.parallelize_test_databases`) is on. |
+| `configs_for` | Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for. |
+| `configurations` | Every configuration, in the order given: an environment's single entry is its `primary`. |
+| `create_and_load_schema` | Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name` (replicas included) is renamed `&lt;database>_&lt;i>`, and `recons |
+| `database_name` | The database to connect to: the path (`database`), else the `dbname` parameter. |
+| `dbconsole` | The command `rails dbconsole` would run for this configuration. |
+| `default_env` | Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else `default_env`. |
+| `find_db_config` | Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one of environment `env`. |
+| `named_hidden` | DatabaseConfigs::named as a replica or without database tasks (a hidden configuration). |
+| `parse_any` | DatabaseUrl::parse_with for configuration: the adapter is named, not required to exist. |
+| `register_handler` | Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may make a custom object (read it with CustomConfig::get); the firs |
+
+**Connections and executors**
+
+| Name | What it is |
+|---|---|
+| `CacheGroup` | See its rustdoc. |
+| `CachedColumn` | See its rustdoc. |
+| `CallbackPhase` | See its rustdoc. |
+| `ConnectEvent` | See its rustdoc. |
+| `QueryCacheSetting` | See its rustdoc. |
+| `Resolver` | See its rustdoc. |
+| `RoleConfig` | See its rustdoc. |
+| `SelectorContext` | See its rustdoc. |
+| `Session` | See its rustdoc. |
+| `SessionStore` | See its rustdoc. |
+| `ShardSelector` | See its rustdoc. |
+| `SignedFamily` | See its rustdoc. |
+| `SqlLogEntry` | See its rustdoc. |
+| `StrictLoadingEvent` | See its rustdoc. |
+| `abstract_class` | Rails `abstract_class?`. |
+| `acquire_role` | Db::acquire from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary otherwise). |
+| `advisory_locks` | Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two processes from migrating at once. |
+| `advisory_locks_enabled` | Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL; `ConnectOptions::advisory_locks`, default on). |
+| `application_record_class` | See its rustdoc. |
+| `base_name` | See its rustdoc. |
+| `begin_transaction` | Rails `connection.begin_transaction`: a transaction is begun, its `BEGIN` goes out with the first statement (or materialize_transactions). |
+| `benchmark` | See its rustdoc. |
+| `columns_hash_cached` | Rails `schema_cache.columns_hash?(table)`: whether Db::columns_hash has read `table` already (a `data_source_exists?` check does not). |
+| `commit_transaction` | Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized). |
+| `configure_connection` | Rails `configure_connection`: `hook` runs on every new connection once it is open, after the session settings. |
+| `connect_named` | See its rustdoc. |
+| `connect_writing_only` | See its rustdoc. |
+| `connected` | See its rustdoc. |
+| `connection_specification_name` | See its rustdoc. |
+| `db_config` | See its rustdoc. |
+| `default_shard` | See its rustdoc. |
+| `default_signed_id_verifier` | See its rustdoc. |
+| `disable_prepared_statements` | The `disable_prepared_statements` setting. |
+| `disconnect_all` | See its rustdoc. |
+| `exec_explain_with` | See its rustdoc. |
+| `format_sql_log` | See its rustdoc. |
+| `is_active` | Rails `connection.active?`: whether the server still answers on this connection. |
+| `is_base` | See its rustdoc. |
+| `is_invalidated` | Whether the transaction was invalidated (Rails `Transaction#invalidated?`). |
+| `last_write` | See its rustdoc. |
+| `lazily_load_schema_cache` | Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified), not when the cache is first read. |
+| `lazy_pool` | Build the pool as Rails does: no connection is kept open after the first check and the pool is not active, so `min_connections` slots are made only by `connecti |
+| `lease_slot` | Rails `adapter.lease`: take the slot `id` for the caller. |
+| `materialize_transactions` | Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet. |
+| `max_size` | See its rustdoc. |
+| `name_of` | See its rustdoc. |
+| `on_connect` | See its rustdoc. |
+| `on_statement_fallible` | Like Db::on_statement, for a subscriber that can fail: the first `Err` a subscriber returns is the result of the statement it saw, as it came (Rails does not tr |
+| `pool_id` | A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a `replica_url` reads from its primary), two nu |
+| `pool_identity` | Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them. |
+| `pool_ids` | See its rustdoc. |
+| `primary_abstract_class` | See its rustdoc. |
+| `primary_class` | See its rustdoc. |
+| `query_cache` | The pool's `query_cache:` setting (Rails `database.yml`): Db::query_cache opens a cache that follows it. |
+| `raw_transaction_open` | Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the connection thinks. |
+| `reading_role` | See its rustdoc. |
+| `reconnect` | Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one from the same pool in its place. |
+| `reconnect_restoring_transactions` | Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it (sent at once when it had been sent, still lazy wh |
+| `remove_connection_pool` | See its rustdoc. |
+| `reset_callbacks` | Forget every runtime callback (Rails `reset_callbacks`). |
+| `retrieve_connection_pool` | See its rustdoc. |
+| `rollback_transaction` | Rails `rollback_transaction`. |
+| `route_all_shards` | See its rustdoc. |
+| `routed_by` | A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over `tables` (or all of them): the transactions it opens keep the guard. |
+| `schema_cache_loaded` | Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil). |
+| `schema_cache_size` | Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after clear_schema_cache). |
+| `schema_cache_version` | Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then answers the schema version the database is at (`0 |
+| `schema_search_path_sql` | ConnectOptions::schema_search_path with the path as SQL text, written as given (Rails' `schema_search_path:` string): `SET search_path TO &lt;path>`. |
+| `set_callback` | Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called with the record and the write's Op after a commit (o |
+| `set_disable_prepared_statements` | Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared statements, whatever its own `prepared_statements` option |
+| `set_last_activity_ago` | Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago. |
+| `set_last_write` | See its rustdoc. |
+| `set_session_auth` | Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as `user` (`None` is `DEFAULT`, the role it logged in with). |
+| `set_strict_strings_by_default` | The process-wide default for ConnectOptions::strict_strings (Rails `SQLite3Adapter.strict_strings_by_default = true`). |
+| `set_verbose_query_logs` | See its rustdoc. |
+| `setup_shared_connection_pool` | See its rustdoc. |
+| `shard_keys` | See its rustdoc. |
+| `shard_swapping_prohibited` | See its rustdoc. |
+| `shares_cache_with` | See its rustdoc. |
+| `signed_id_for` | See its rustdoc. |
+| `sql_log_lines` | See its rustdoc. |
+| `sql_log_lines_here` | See its rustdoc. |
+| `supports_extensions` | Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only). |
+| `transaction_isolation` | Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint) statements run in, `None` outside one or when it was begun without  |
+| `transaction_open` | Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not. |
+| `transaction_uuid` | Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`). |
+| `update_context` | See its rustdoc. |
+| `update_last_write` | See its rustdoc. |
+| `uuid_if_computed` | The UUID if uuid has already made it, `None` before (what Rails reads as the transaction's `@uuid`: a transaction that was never asked has none, nothing makes i |
+| `verbose_query_logs` | See its rustdoc. |
+| `with_config` | See its rustdoc. |
+| `with_default_roles` | See its rustdoc. |
+| `with_default_shard` | See its rustdoc. |
+| `with_executor` | Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the task's leased connection back to the pool unless  |
+| `with_raw_connection` | Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost. |
+| `writing_role` | See its rustdoc. |
+
+**Inspecting records**
+
+| Name | What it is |
+|---|---|
+| `Inspect` | What a model changes in its `inspect` text. |
+| `InspectList` | The guard Model::set_attributes_for_inspect returns: dropping it restores the list that was set before. |
+| `inspect_attribute` | The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails `attribute_for_inspect`); `shown` is the default text. |
+| `inspect_override` | A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print` then prints it as it is. |
+| `relation_pretty_print` | The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no query). |
+
+**Query assertions**
+
+| Name | What it is |
+|---|---|
+| `Captured` | The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers (Rails' `SQLCounter#log`), `all` with the introspection ones (`i |
+| `QueryMatch` | What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test. |
+| `assert_any_queries` | Rails `assert_queries_count &#123; .. |
+| `capture_queries` | Run `fut` and return its output with the statements it sent. |
+| `check_queries_count` | assert_queries_count as a value: `Err` holds Rails' message (`1 instead of 2 queries were executed.`). |
+| `check_queries_match` | assert_queries_match as a value. |
+
+**Query logs**
+
+| Name | What it is |
+|---|---|
+| `ConnectionId` | The identity of the pooled connection a dedicated Connection holds (Rails compares the leased adapter object): Connection::id names it, and a tag reads it from  |
+
+**SQL helpers**
+
+| Name | What it is |
+|---|---|
+| `Cte` | See its rustdoc. |
+| `relation_sql` | See its rustdoc. |
+
+**Structure dumps**
+
+| Name | What it is |
+|---|---|
+| `dump_command` | The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails: `pg_dump --schema-only --no-privileges --no-owner --file F .. |

@@ -1964,3 +1964,112 @@ with text / decimals / floats, numericality, expressions in `update_all`, orderi
 ## 586. Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)
 
 `Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.
+
+## 591. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Coded attributes**
+
+| Name | What it is |
+|---|---|
+| `JsonEscaped` | JsonText with `encode_options: &#123; escape: true }`: `&lt;`, `>`, `&` and the line separators are written as `\uXXXX` escapes, as ActiveSupport's JSON encoder |
+| `JsonText` | Rails' `ActiveRecord::Coders::JSON` over a `text` column: the document is compact JSON text and a blank text reads as nil (JSON `null`). |
+| `Yaml` | Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a scalar, `---\n- a\n- b` for a list). |
+
+**Integrity**
+
+| Name | What it is |
+|---|---|
+| `disable_referential_integrity_pinned` | disable_referential_integrity on one connection taken from `db`: the block gets that connection and runs every statement on it, so SQLite's per-connection `PRAG |
+
+**Model traits and columns**
+
+| Name | What it is |
+|---|---|
+| `AbstractModel` | Rails `self.abstract_class = true` (D2813): a parent that maps no table. |
+| `ByKey` | A model with a single-column primary key. |
+| `Instantiable` | A class that can be instantiated (Rails `new`): every writable `#model`. |
+| `NPlusOneRecord` | A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). |
+| `attribute_inspect` | Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string over 50 characters is cut and ends in `...`, a NULL is `nil`, a filte |
+| `attributes_for_inspect` | Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in order; `None` is Rails' `:all` (every column, the default). |
+| `bind_is_blank` | Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a secure token column given one is generated, as `query_attribute` is false  |
+| `declared_query_constraints` | Rails `query_constraints_list` for a model that may have no primary key: the declared `#model(query_constraints = (..))` columns, else `None`. |
+| `decrement_now` | Rails `decrement!(:views, by)`: increment_now by `-by`. |
+| `delete_by` | One `DELETE` of the rows matching a condition, no hooks (Rails `Post.delete_by(..)`). |
+| `destroy_by` | destroy_all of the rows matching a condition (Rails `Post.destroy_by(..)`). |
+| `destroy_with` | destroy with the parent record in hand (Rails `reply.destroy` of a reply whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the coun |
+| `find_present` | The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an error, and a repeated key is one. |
+| `fourth` | The fourth row in primary-key order (Rails `Post.fourth`). |
+| `full_inspect` | Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists. |
+| `increment_now` | Rails `increment!(:views, by)`: one `UPDATE .. |
+| `inspect_class` | Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column of the live table with Rails' type name, or `Topic(Table doesn't exist) |
+| `instantiate` | `Model.new` (the same as the model's own `new()`). |
+| `into_change` | change for a record you own and no longer need: starts the changeset without cloning it (the record becomes the baseline). |
+| `set_attributes_for_inspect` | Rails `Model.attributes_for_inspect = :id, :title`: `inspect` and `pretty_print` list only these columns, in this order (`full_inspect` still lists every one). |
+| `set_attributes_for_inspect_all` | Rails `Model.attributes_for_inspect = :all`: every column (the default). |
+| `take_n` | Any `n` rows, no order added (Rails `Post.take(n)`). |
+| `toggle_now` | Rails `toggle!(:published)`: toggle written at once the way `update_attribute` writes it, hooks and `updated_at` included and validation skipped. |
+| `where_attribute` | Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the column a *string* attribute name resolves to at run time (an `alias_attrib |
+
+**MessagePack columns**
+
+| Name | What it is |
+|---|---|
+| `MessagePackRecord` | `ActiveRecord::MessagePack`: a record as MessagePack. |
+| `RailsYaml` | Rails' YAML text of a record (`active_record_yaml_version: 2`). |
+| `dump_as` | dump under another class name (a record whose class has since been removed). |
+| `dump_binds` | The YAML of column values in column order (`new_record` is true for a record not yet saved). |
+| `extension_types` | The extension types dump uses for `record`, sorted: Rails' `registered_types`. |
+| `load_binds` | The column values (in column order) a document holds, for a record that is not saved and so is not a model value. |
+
+**Serializable attributes**
+
+| Name | What it is |
+|---|---|
+| `include_root` | Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's `model_name.element`, its underscored name without the module (`Admin::Names |
+| `timestamp_opt` | timestamp for an optional column (`None` is `null`). |
+
+**Value types**
+
+| Name | What it is |
+|---|---|
+| `Casted` | A value together with the text it came from (Rails `&lt;attr>_before_type_cast` and `&lt;attr>_came_from_user?`): the text a user typed, the typed value it cast |
+| `HashLookupTypeMap` | Registrations by exact key; a lookup carries extra arguments for the registration. |
+| `Matcher` | What a registration matches (Rails' `key === lookup_key`: a string, a case-insensitive pattern, a number, a range, or a predicate). |
+| `RangeError` | A number out of range for the column's size (Rails `ActiveModel::RangeError`). |
+| `TypeMap` | Registrations matched against a lookup key, with an optional parent. |
+| `TypeRegistry` | A set of named, optionally adapter-specific, constructors of `T`. |
+| `add_modifier` | `add_modifier(&#123; key: value }, wrap, adapter:)`: lookups that carry these keywords build the type without them and pass it through `wrap`. |
+| `assembled` | A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own, and the user typed no single piece of it, so `came_from_user |
+| `before_type_cast` | Rails `&lt;attr>_before_type_cast`. |
+| `came_from_user` | Rails `&lt;attr>_came_from_user?`. |
+| `fetch` | `fetch(key, *args) &#123; default }`: memoised per key and arguments. |
+| `force_override` | `override: true`: this registration wins over an adapter-specific one of the same name. |
+| `from_database` | A value read from the database: its text, and no user. |
+| `from_user` | Text from a user (a request parameter) cast by `cast`. |
+| `integer_for_write` | The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked against the column's size (Rails `serialize_cast_valu |
+| `integer_serialize` | `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment: `"abc"` is NULL) for a column of `bytes` bytes (4 for `integer`) |
+| `lookup_for` | lookup for a connection's dialect (Rails' default `adapter:`). |
+| `lookup_kw` | lookup with keyword arguments: modifiers whose keywords are all present (and whose adapter applies) wrap the result, the first registered outermost; the keyword |
+| `no_override` | `override: false`: a more specific registration of the same name wins over this one. |
+| `register_with` | `register_type(key) &#123; \|key, *args\| .. |
+| `unsigned_integer_serialize` | `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for `int unsigned`): the value written to the database. |
+| `with_parent` | An empty map that asks `parent` for what it does not know. |
+
+**Time zones**
+
+| Name | What it is |
+|---|---|
+| `Zoned` | A zone-aware `datetime` field. |
+| `ZonedRange` | A range of zone-aware times (`self.time_zone_aware_types += :tsrange, :tstzrange`): each bound is a TimeWithZone in current, and an open end stays open. |
+| `ZonedTimeOfDayAttr` | A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of day, read as that time on `2000-01-01` in the current zone |
+| `ZonedTsRangeAttr` | A zone-aware `tsrange` column: the column holds UTC wall times. |
+| `ZonedTsRangesAttr` | A zone-aware `tsrange[]` column. |
+| `ZonedTstzRangeAttr` | A zone-aware `tstzrange` column. |
+| `ZonedTstzRangesAttr` | A zone-aware `tstzrange[]` column. |
+| `in_time_zone` | The same instant in another zone (`in_time_zone`). |
+| `offset_hours` | The zone's UTC offset in whole hours at this instant (`utc_offset / 3600`). |
+| `parse_range` | `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound is read with TimeZone::parse; a bound that is not a time i |
+| `parse_time_of_day` | A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column). |
+| `with_zone_sync` | `Time.use_zone` for synchronous code. |
