@@ -5,7 +5,7 @@ error[E0382]: borrow of moved value: `client`
    |                ------ move occurs because `client` has type `Client`, which does not implement the `Copy` trait
 13 |     client.destroy(db).await?;
    |            ----------- `client` moved due to this method call
-14 |     client.change().name(Some("something else".to_owned())).update(db).await?;
+14 |     client.change().set(Client::name, Some("something else".to_owned())).update(db).await?;
    |     ^^^^^^ value borrowed here after move
    |
 note: `destroy` takes ownership of the receiver `self`, which moves `client`

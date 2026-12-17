@@ -1,8 +1,8 @@
 error[E0277]: column `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` is `loco_orm::Id<Firm>`; it cannot be compared with `Firm`
   --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:27:5
    |
-27 |     client.change().firm_id(apple).update(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
+27 |     client.change().set(Client::firm_id, apple).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
    |
 help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>, loco_orm::Id<Firm>>` is not implemented for `Firm`
   --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:8:1

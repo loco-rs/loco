@@ -233,6 +233,7 @@ impl Encryptor {
     /// The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
     /// unless [`Encryptor::with_compressor`] set another (D2129).
     #[must_use]
+    #[doc(hidden)]
     pub fn compressor_id(&self) -> std::any::TypeId {
         self.codec().compressor_id()
     }

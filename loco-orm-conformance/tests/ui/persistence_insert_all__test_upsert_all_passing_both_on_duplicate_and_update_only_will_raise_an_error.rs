@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::as_::Book;
 
 async fn probe(db: &Db) {
-    let _ = Book::upsert(Book::new().author_id(7).name("Perelandra").isbn("1974522598"))
+    let _ = Book::upsert(Book::new().set(Book::author_id, 7).set(Book::name, "Perelandra").set(Book::isbn, "1974522598"))
         .on_conflict(Book::id)
         .update(Book::name)
         .set(Book::name, "x")

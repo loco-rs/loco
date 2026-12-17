@@ -106,11 +106,13 @@ strings in the `&str` forms because such a table is, by definition, not in the p
 table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
 and the other `*_of` forms take the model and typed columns.
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, migrate::reflect::*};
+# async fn run(db: &Db) -> Result<()> {
 let schema = db.schema();
 if schema.table_exists("authors").await? {
     let name = schema.column("authors", "name").await?.unwrap();
-    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
+    assert_eq!(name.ty, DbColumnType::Varchar);     // varchar / character varying
     assert_eq!(name.limit, Some(40));
     assert!(!name.null);
     assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
@@ -119,6 +121,8 @@ if schema.table_exists("authors").await? {
 let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
 let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
 let checks = schema.check_constraints("books").await?;
+# let _ = (books, keys, checks);
+# Ok(()) }
 ```
 
 `columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
@@ -139,12 +143,15 @@ table with one statement per kind of object. The schema dump (§64) is made of t
 `DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
 `enums()` and `extensions()` list the PostgreSQL enum types and extensions.
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, migrate::{*, reflect::*}};
+# async fn run(db: &Db) -> Result<()> {
 let books: DbTable = db.schema().table("books").await?.expect("books exists");
 assert_eq!(books.primary_key(), ["id"]);
 assert!(books.indexes.iter().any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
 let dump = db.dump_schema(&DumpOptions::new()).await?;
 assert_eq!(dump.tables.iter().find(|t| t.name == "books"), Some(&books));
+# Ok(()) }
 ```
 
 ## 64. Schema dump and database tasks
@@ -193,7 +200,9 @@ pool and joins yours inside one, so it is all or nothing either way. A `Connecti
 compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features.rs` is the
 tested version, verbatim.
 
-```rust,ignore
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
 #[model(table_name = "b7w_parts")]
 pub struct Part {
     pub id: Id<Part, i32>,
@@ -205,21 +214,47 @@ pub struct Part {
 }
 ```
 
-```rust,ignore
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table_name = "b7w_parts")]
+# pub struct Part {
+#     pub id: Id<Part, i32>,
+#     pub code: String,
+#     pub note: Option<String>,
+#     pub hits: i32,
+#     #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+#     #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 // No `db.transaction(..)` needed: any chunking is wrapped for you.
-Part::insert_all([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+Part::insert_all([Part::new().set(Part::code, "g1").set(Part::hits, 0), Part::new().set(Part::code, "g2").set(Part::hits, 0)])
     .run(db)
     .await?;
+# Ok(()) }
 ```
 
 A whole record is a row to insert: every column as the record holds it, key and timestamps
 included, with no `generate` fill, no STI default and no validation. That is what fixtures,
 seeds and copies need:
 
-```rust,ignore
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table_name = "b7w_parts")]
+# pub struct Part {
+#     pub id: Id<Part, i32>,
+#     pub code: String,
+#     pub note: Option<String>,
+#     pub hits: i32,
+#     #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+#     #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
 Part::filter(Part::code.like("g_")).delete_all(db).await?;
 Part::insert_all(snapshot).run(db).await?;   // the same ids and timestamps
+# Ok(()) }
 ```
 
 An upsert's `update_all_columns()` writes every column the row sets (except the target, the
@@ -227,14 +262,27 @@ key and `created_at`). `set(column, value)` is one method for every column: a va
 expression over the stored and proposed row; a nullable column also takes `Some(v)` and
 `None` (NULL). `None` on a NOT NULL column does not compile.
 
-```rust,ignore
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table_name = "b7w_parts")]
+# pub struct Part {
+#     pub id: Id<Part, i32>,
+#     pub code: String,
+#     pub note: Option<String>,
+#     pub hits: i32,
+#     #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+#     #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::excluded;
-Part::upsert(Part::new().code("g1").hits(5))
+Part::upsert(Part::new().set(Part::code, "g1").set(Part::hits, 5))
     .on_conflict(Part::code)
     .set(Part::hits, Part::hits + excluded(Part::hits))
     .set(Part::note, None::<String>)
     .run(db)
     .await?;
+# Ok(()) }
 ```
 
 ## 116. Transaction options, timeouts, lazy transactions (TO, D216)
@@ -243,7 +291,10 @@ Part::upsert(Part::new().code("g1").hits(5))
 isolation level is the closed enum `Isolation` (`ReadUncommitted`, `ReadCommitted`,
 `RepeatableRead`, `Serializable`), so Rails' `isolation: :unknown_level` does not compile.
 
-```rust,ignore
+```rust,no_run
+# // no_run: needs PostgreSQL (isolation levels, SET LOCAL timeouts)
+# use loco_orm::prelude::*;
+# async fn run(db: &Db) -> Result<()> {
 use std::time::Duration;
 use loco_orm::{Isolation, Retry, TxOptions};
 
@@ -258,6 +309,7 @@ db.transaction_with(
         Ok::<_, Error>(())
     },
 ).await?;
+# Ok(()) }
 ```
 
 - **PostgreSQL** sends `BEGIN ISOLATION LEVEL .. [READ ONLY] [DEFERRABLE]`. `read_only` makes a
@@ -365,7 +417,7 @@ An association extension (`has_many :comments do def find_most_recent .. end`, `
 `-> { extending(Mod) }`) is a trait implemented for the proxy of that one relation. The proxy gives
 the collection as a query:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -413,7 +465,9 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 rest of the migration DSL has a sibling method each, so a call that does nothing when the object is
 already (or not) there reads as it does in Rails:
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::*;
+# fn run(s: &mut Schema) {
 s.create_table_if_not_exists("tags", |t| { t.id(); });   // CREATE TABLE IF NOT EXISTS
 s.create_table_force("tags", |t| { t.id(); });           // DROP TABLE IF EXISTS, then create (force: true)
 s.drop_table_if_exists("tags");
@@ -423,6 +477,7 @@ s.remove_column_if_exists("posts", "slug");
 s.add_check_constraint_if_not_exists("posts", "positive", "votes >= 0");
 s.add_reference("posts", "author_id", "users").if_not_exists();
 s.join_table("artists", "musics").if_exists().drop(|_| {});
+# }
 ```
 
 The inverse of a conditional call does only what the call did: going down never drops a table or
@@ -435,7 +490,10 @@ not compile.
 
 **Unique and exclusion constraints** (PostgreSQL; SQLite answers `Unsupported`):
 
-```rust,ignore
+```rust,no_run
+# // no_run: needs PostgreSQL (unique and exclusion constraints)
+# use loco_orm::migrate::*;
+# fn run(s: &mut Schema) {
 s.add_unique_constraint("sections", ["position"]).deferrable_immediate().name("unique_position");
 s.add_unique_constraint_using_index("sections", "unique_index");   // promote an index
 s.remove_unique_constraint("sections", ["position"]);              // inverse: adds it back
@@ -443,6 +501,7 @@ s.remove_unique_constraint_named("sections", "unique_position");   // no columns
 s.add_exclusion_constraint("invoices", "daterange(start_date, end_date) WITH &&")
     .using("gist").where_("start_date IS NOT NULL").deferrable();
 s.change_table("sections", |t| { t.unique_constraint(["position"]).deferrable(); });
+# }
 ```
 
 The default names are Rails': `uniq_rails_<hash>` and `excl_rails_<hash>`. `deferrable()` takes no
@@ -488,7 +547,7 @@ a pool. They are configured on the `Db`, not globally, and the tags are a closed
 tags (a `TagName` constant and one of four sources), never a string map. Tags are written in name
 order, a tag whose value is `None` is dropped, and a comment with no tag is not written.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -556,9 +615,12 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 `WHERE` clause stay. It inverts by swapping the names; an index the table does not have, or a name over
 the dialect's limit, is `Error::Configuration`.
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::*;
+# fn run(s: &mut Schema) {
 s.add_index("posts", "title").name("old_idx").where_("published");
 s.rename_index("posts", "old_idx", "new_idx");
+# }
 ```
 
 **Renaming enum types and values** (PostgreSQL; nothing on SQLite): `s.rename_enum("dog_breed", "breed")`
@@ -576,11 +638,15 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
 named `my_schema.values`, and so is a constraint added to it (`s.add_check_constraint("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
-```rust,ignore
+```rust,no_run
+# // no_run: needs PostgreSQL (extensions and schemas)
+# use loco_orm::migrate::*;
+# fn run(s: &mut Schema) {
 s.enable_extension("citext");
 s.create_schema("my_schema");
 s.create_table("my_schema.values", |t| { t.id(); t.integer("value").null(); });
 s.add_index("my_schema.values", "value");
+# }
 ```
 
 **Checks added `NOT VALID`** in `change_table`: `t.check_constraint_not_valid("quantity_check", "quantity > 0")`,
@@ -624,7 +690,7 @@ takes its tuple (`book.change().rekey((42, 42))`). Before the write `attribute_w
 the stored key and `attribute(Person::id)` the assigned one. Another row's key is `Error::UniqueViolation`.
 `delete` of the record deletes the stored row: the assignment lives in the changeset, which `delete` never reads.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -643,7 +709,7 @@ holding each column the write changed (the managed `updated_at` and the lock ver
 `first.and_then(second)` takes two saves of one transaction together (each column keeps the earlier `was`
 and the later `now`). A changeset and a create shape can also be cloned before the write (`Clone`).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -700,7 +766,7 @@ included) the way Rails' `MigrationContext#migrations` does; the migrations it m
 when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
 copying between apps needs.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -804,7 +870,9 @@ value, so a task that holds `db` still writes; hand `&ro` to code that must not.
 `DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
 unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
 
-```rust,ignore
+```rust
+# use loco_orm::Result;
+# fn run() -> Result<()> {
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
 
 let u = DatabaseUrl::parse("postgres://app:p%40ss@db:5433/shop?sslmode=require")?;
@@ -815,6 +883,8 @@ assert_eq!(u.param("sslmode"), Some("require"));
 let configs = DatabaseConfigs::new().env("production", DatabaseUrl::parse("postgres://prod/app")?);
 let found = std::env::var("DATABASE_URL").ok();             // the caller reads it, once
 let effective = configs.resolve("production", found.as_deref())?;
+# let _ = effective;
+# Ok(()) }
 ```
 
 SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
@@ -833,12 +903,17 @@ An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
 `-1` keep their per-key meaning; an absent key takes its default.
 
-```rust,ignore
+```rust,no_run
+# // no_run: connects to the database at `url`
+# use loco_orm::{prelude::*, ConnectOptions};
+# async fn run(url: &str) -> Result<()> {
 use loco_orm::pool_settings::PoolSettings;
 
 let pool = PoolSettings::from_pairs(&[("max_connections", Some("10")), ("keepalive", Some("false"))])?;
 assert_eq!(pool.keepalive, None);                      // false or 0 disables it
 let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
+# let _ = db;
+# Ok(()) }
 ```
 
 `max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever;
@@ -859,7 +934,7 @@ connections down to `keep` open ones and `db.prepopulate().await?` opens connect
 every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
 `pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -899,7 +974,7 @@ let n = Edge::query()
 
 ## 191. A deadlock victim retried, `TxOptions::retry` (SR, D789)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -930,12 +1005,12 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 ## 192. Generated columns, `#[column(generated)]` (SR, D790)
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
 t.bigint("total").generated("price * qty");        // STORED, both dialects
@@ -1001,7 +1076,7 @@ Test: `tests/sr_generated.rs` (`guide_collate`).
 A file database whose parent directories are missing is still opened: they are created first
 (`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1041,7 +1116,7 @@ Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows 
 
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1068,7 +1143,7 @@ is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
 `ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
 are the ones worth knowing.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1197,7 +1272,9 @@ The stored case is kept on read. PostgreSQL only.
 
 Mark the model field `#[column(generated)]`: it is read, but the create shape, the changeset and `new_from` have no way to write it, and it never counts as a required column. A raw write to it is refused by the database.
 
-```rust,ignore
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
 #[model(table_name = "people")]
 pub struct Person {
     pub id: Id<Person>,
@@ -1209,9 +1286,14 @@ pub struct Person {
 
 ## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
 
-```rust,ignore
+```rust,no_run
+# // no_run: opens the SQLite file app.db
+# use loco_orm::{prelude::*, ConnectOptions};
+# async fn run() -> Result<()> {
 let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(true)).await?;
 // SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
+# let _ = db;
+# Ok(()) }
 ```
 
 Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
@@ -1301,11 +1383,15 @@ tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL
   PostgreSQL database (`DROP DATABASE .. WITH (FORCE)`) before they drop it, so a pool the app still holds cannot block
   the purge. `Db::drop_database` stays strict.
 
-```rust,ignore
+```rust,no_run
+# // no_run: connects to postgres://localhost/app_test and creates db/test.sqlite3
+# use loco_orm::{prelude::*, CreateDatabase, migrate::*};
+# async fn run(app_root: &std::path::Path) -> Result<()> {
 let url = "postgres://localhost/app_test";
 Db::create_database_with(url, &CreateDatabase::new().template("template0").collation("C").ctype("C")).await?;
 let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
 println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
+# Ok(()) }
 ```
 
 ## 305. Schema-qualified models with quoted parts (ST, D1410)
@@ -1324,7 +1410,10 @@ that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns th
 `replica_url`, the reading pool, so there is no extra pool layer. A `Scope` is an immutable stack of swaps; each
 call returns a new scope, so nesting is just building on an outer value and nothing needs restoring.
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::worlds::User};
+# use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+# async fn run(primary_db: Db, primary_one_db: Db, secondary_db: Db) -> Result<()> {
 const PRIMARY: Base = Base("primary");
 const SECONDARY: Base = Base("secondary");
 let registry = Registry::new()
@@ -1336,8 +1425,10 @@ let scope = Scope::new().role(Role::Writing);                     // everything
 let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
 let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
 User::query().all(&users).await?;                 // fine
-User::new().name("x").create(&users).await;       // Err(Error::ReadOnly): reading implies preventing_writes
+let _ = User::new().set(User::name, "x").create(&users).await; // Err(Error::ReadOnly): reading implies preventing_writes
 let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
+# let _ = audit;
+# Ok(()) }
 ```
 
 `on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
@@ -1351,7 +1442,11 @@ Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_role
 and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
 keyed by `Dialect`, where only the entry for the database in use is passed on and another driver's is ignored.
 
-```rust,ignore
+```rust,no_run
+# // no_run: runs pg_dump against `url` and writes `path`
+# use loco_orm::{prelude::*, structure::{self, StructureDump}};
+# use loco_orm::error::Dialect;
+# async fn run(url: &str, path: &std::path::Path) -> Result<()> {
 let options = StructureDump {
     search_path: vec!["public".into(), "audit".into()], // pg_dump -n public -n audit
     driver_flags: vec![
@@ -1362,6 +1457,7 @@ let options = StructureDump {
 };
 structure::dump(&url, &path, &options).await?;
 // `schemas: vec![..]` wins over `search_path`; `all_schemas: true` ignores both.
+# Ok(()) }
 ```
 
 `tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
@@ -1393,8 +1489,11 @@ let _ = LocaleProvider::Icu;
 `StatementEvent::allow_retry()` is Rails' `payload[:allow_retry]`: `true` for reads (including the
 `SCHEMA` lookups), `false` for writes and transaction control.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn run(db: &Db) {
 db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
+# }
 ```
 
 ## 451. Connection URL corners (SX, D1114)
@@ -1417,7 +1516,7 @@ with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn guide_prevent_nested(db: &Db) -> Result<()> {
@@ -1428,10 +1527,13 @@ Note::new().set(Note::title, "b").set(Note::archived, false).set(Note::score, 1)
 # }
 ```
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::worlds::Note};
+# async fn run(db: &Db) -> Result<()> {
 let guard = db.preventing_writes();
-Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
-Note::new().body("b").create(guard.allowing_writes()).await?; // lands
+let _ = Note::new().set(Note::body, "a").create(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().set(Note::body, "b").create(guard.allowing_writes()).await?; // lands
+# Ok(()) }
 ```
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
@@ -1448,7 +1550,7 @@ SQLite and Postgres.
 (Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
 started together do not retire all their connections at once.
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, ConnectOptions, pool_settings::PoolSettings};
 # async fn run(url: &str) -> Result<()> {
 let settings = PoolSettings::from_pairs(&[
@@ -1472,10 +1574,10 @@ that reads from the replica pool (the primary when none is configured) and refus
 `Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, Role, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let reading = db.connected_to(Role::Reading);
 let n = Post::query().count(&reading).await?; // answered by the replica
@@ -1490,7 +1592,7 @@ Test: `loco-orm/tests/sr_connected_to.rs`.
 
 The replica pool can be sized separately from the primary:
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, ConnectOptions};
 # async fn run(primary: &str, replica: &str) -> Result<()> {
 let db = Db::connect_with(
@@ -1511,7 +1613,7 @@ Rails reads the locale from `I18n.locale` and swaps it with `I18n.with_locale(:e
 `Locales` holds one `Messages` catalogue per tag, and the locale is either an argument (per call) or a
 task-scoped value (per scope). Nothing is process-global.
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::error::{ErrorKind, ValidationErrors};
@@ -1565,7 +1667,7 @@ strictness: a `String` against an integer still does not compile.
 
 ## 511. Truncating tables
 
-```rust,no_run
+```rust
 # use loco_orm::migrate::DatabaseTasks;
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
@@ -1616,11 +1718,15 @@ the replica, a write request to the primary.
 Rails' `ActiveRecord.default_timezone = :local` stores and reads `timestamp` values as local wall time instead of UTC. Rails keeps
 the setting in a process global; here it is an option of one connection, `Utc` unless asked:
 
-```rust,ignore
+```rust,no_run
+# // no_run: connects to the database at `url`
+# use loco_orm::{prelude::*, ConnectOptions, DefaultTimezone};
+# async fn run(url: &str) -> Result<()> {
 let db = Db::connect_with(
     ConnectOptions::new(url).default_timezone(DefaultTimezone::Local),
 ).await?;
 assert_eq!(db.default_timezone(), DefaultTimezone::Local); // a transaction taken from `db` inherits it
+# Ok(()) }
 ```
 
 `Timestamp` stays a UTC instant in Rust on both settings: only the stored spelling changes. The process zone is the one `TZ` (or
@@ -1647,7 +1753,9 @@ instants and both daylight-saving edges.
 table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
 numeric ledger; use this one for tools that read or write versions as text.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# async fn run(db: Db) -> Result<()> {
 use loco_orm::migrate::SchemaMigration;
 
 let ledger = SchemaMigration::new();
@@ -1656,6 +1764,7 @@ ledger.create_table(&tx).await?;
 assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
 tx.rollback().await?;                        // the table goes with it
 assert!(!ledger.table_exists(&db).await?);
+# Ok(()) }
 ```
 
 ## 526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
@@ -1672,7 +1781,7 @@ assert!(!ledger.table_exists(&db).await?);
 
 `schema().columns(t)`, `column`, `indexes` and `primary_key` read a temporary table too (the pragmas see it); `tables()` and `table_exists` still list the main schema only, as Rails does.
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 # use loco_orm::migrate::CopyTable;
 # async fn f(db: &Db) -> loco_orm::Result<()> {
@@ -1689,3 +1798,173 @@ db.schema()
 ## 590. A held connection verifies itself before a statement it cannot retry (XB, D2151)
 
 A `Connection` from `db.acquire()` remembers whether it was verified and when it last talked to the server. A statement on one that is neither verified nor used within two seconds (`clean()` forgets the first; Rails `clean!`) is preceded by a check, and a dead connection is replaced; a connection used a moment ago is trusted and the statement runs, and fails if the server has gone. A statement that fails with `ConnectionLost`, or whose future is dropped half way, makes the connection untrusted until it is checked. `is_verified()` and `seconds_since_last_activity()` read the state.
+
+## 593. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Database URLs and configurations**
+
+| Name | What it is |
+|---|---|
+| `reads_from_primary` | Whether a session still reads from the primary at a given time (Rails `Session.reads_from_primary?`). |
+| `AdapterRegistry` | The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` / `resolve`): a name and the class that implements it. |
+| `ConfigsFor` | What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). |
+| `CustomConfig` | What a config handler made for a configuration; read it back with CustomConfig::get. |
+| `DbConsoleCommand` | The program, arguments and environment `rails dbconsole` runs for a configuration (Rails `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then  |
+| `DbConsoleOptions` | What `dbconsole(config, options)` takes. |
+| `EnvConfig` | One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`). |
+| `TestDatabases` | The parallel-test database hooks. |
+| `adapter_name` | `ActiveRecord.protocol_adaptersscheme.tr("-", "_") \|\| scheme`: `sqlite` is `sqlite3`, `mysql` is `mysql2`, `postgres` is `postgresql`, an alias answers its di |
+| `after_fork` | The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails `ActiveSupport.parallelize_test_databases`) is on. |
+| `configs_for` | Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for. |
+| `configurations` | Every configuration, in the order given: an environment's single entry is its `primary`. |
+| `create_and_load_schema` | Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name` (replicas included) is renamed `&lt;database>_&lt;i>`, and `recons |
+| `database_name` | The database to connect to: the path (`database`), else the `dbname` parameter. |
+| `dbconsole` | The command `rails dbconsole` would run for this configuration. |
+| `default_env` | Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else `default_env`. |
+| `find_db_config` | Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one of environment `env`. |
+| `named_hidden` | DatabaseConfigs::named as a replica or without database tasks (a hidden configuration). |
+| `parse_any` | DatabaseUrl::parse_with for configuration: the adapter is named, not required to exist. |
+| `register_handler` | Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may make a custom object (read it with CustomConfig::get); the firs |
+
+**Connections and executors**
+
+| Name | What it is |
+|---|---|
+| `CacheGroup` | See its rustdoc. |
+| `CachedColumn` | See its rustdoc. |
+| `CallbackPhase` | See its rustdoc. |
+| `ConnectEvent` | See its rustdoc. |
+| `QueryCacheSetting` | See its rustdoc. |
+| `Resolver` | See its rustdoc. |
+| `RoleConfig` | See its rustdoc. |
+| `SelectorContext` | See its rustdoc. |
+| `Session` | See its rustdoc. |
+| `SessionStore` | See its rustdoc. |
+| `ShardSelector` | See its rustdoc. |
+| `SignedFamily` | See its rustdoc. |
+| `SqlLogEntry` | See its rustdoc. |
+| `StrictLoadingEvent` | See its rustdoc. |
+| `abstract_class` | Rails `abstract_class?`. |
+| `acquire_role` | Db::acquire from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary otherwise). |
+| `advisory_locks` | Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two processes from migrating at once. |
+| `advisory_locks_enabled` | Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL; `ConnectOptions::advisory_locks`, default on). |
+| `application_record_class` | See its rustdoc. |
+| `base_name` | See its rustdoc. |
+| `begin_transaction` | Rails `connection.begin_transaction`: a transaction is begun, its `BEGIN` goes out with the first statement (or materialize_transactions). |
+| `benchmark` | See its rustdoc. |
+| `columns_hash_cached` | Rails `schema_cache.columns_hash?(table)`: whether Db::columns_hash has read `table` already (a `data_source_exists?` check does not). |
+| `commit_transaction` | Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized). |
+| `configure_connection` | Rails `configure_connection`: `hook` runs on every new connection once it is open, after the session settings. |
+| `connect_named` | See its rustdoc. |
+| `connect_writing_only` | See its rustdoc. |
+| `connected` | See its rustdoc. |
+| `connection_specification_name` | See its rustdoc. |
+| `db_config` | See its rustdoc. |
+| `default_shard` | See its rustdoc. |
+| `default_signed_id_verifier` | See its rustdoc. |
+| `disable_prepared_statements` | The `disable_prepared_statements` setting. |
+| `disconnect_all` | See its rustdoc. |
+| `exec_explain_with` | See its rustdoc. |
+| `format_sql_log` | See its rustdoc. |
+| `is_active` | Rails `connection.active?`: whether the server still answers on this connection. |
+| `is_base` | See its rustdoc. |
+| `is_invalidated` | Whether the transaction was invalidated (Rails `Transaction#invalidated?`). |
+| `last_write` | See its rustdoc. |
+| `lazily_load_schema_cache` | Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified), not when the cache is first read. |
+| `lazy_pool` | Build the pool as Rails does: no connection is kept open after the first check and the pool is not active, so `min_connections` slots are made only by `connecti |
+| `lease_slot` | Rails `adapter.lease`: take the slot `id` for the caller. |
+| `materialize_transactions` | Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet. |
+| `max_size` | See its rustdoc. |
+| `name_of` | See its rustdoc. |
+| `on_connect` | See its rustdoc. |
+| `on_statement_fallible` | Like Db::on_statement, for a subscriber that can fail: the first `Err` a subscriber returns is the result of the statement it saw, as it came (Rails does not tr |
+| `pool_id` | A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a `replica_url` reads from its primary), two nu |
+| `pool_identity` | Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them. |
+| `pool_ids` | See its rustdoc. |
+| `primary_abstract_class` | See its rustdoc. |
+| `primary_class` | See its rustdoc. |
+| `query_cache` | The pool's `query_cache:` setting (Rails `database.yml`): Db::query_cache opens a cache that follows it. |
+| `raw_transaction_open` | Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the connection thinks. |
+| `reading_role` | See its rustdoc. |
+| `reconnect` | Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one from the same pool in its place. |
+| `reconnect_restoring_transactions` | Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it (sent at once when it had been sent, still lazy wh |
+| `remove_connection_pool` | See its rustdoc. |
+| `reset_callbacks` | Forget every runtime callback (Rails `reset_callbacks`). |
+| `retrieve_connection_pool` | See its rustdoc. |
+| `rollback_transaction` | Rails `rollback_transaction`. |
+| `route_all_shards` | See its rustdoc. |
+| `routed_by` | A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over `tables` (or all of them): the transactions it opens keep the guard. |
+| `schema_cache_loaded` | Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil). |
+| `schema_cache_size` | Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after clear_schema_cache). |
+| `schema_cache_version` | Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then answers the schema version the database is at (`0 |
+| `schema_search_path_sql` | ConnectOptions::schema_search_path with the path as SQL text, written as given (Rails' `schema_search_path:` string): `SET search_path TO &lt;path>`. |
+| `set_callback` | Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called with the record and the write's Op after a commit (o |
+| `set_disable_prepared_statements` | Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared statements, whatever its own `prepared_statements` option |
+| `set_last_activity_ago` | Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago. |
+| `set_last_write` | See its rustdoc. |
+| `set_session_auth` | Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as `user` (`None` is `DEFAULT`, the role it logged in with). |
+| `set_strict_strings_by_default` | The process-wide default for ConnectOptions::strict_strings (Rails `SQLite3Adapter.strict_strings_by_default = true`). |
+| `set_verbose_query_logs` | See its rustdoc. |
+| `setup_shared_connection_pool` | See its rustdoc. |
+| `shard_keys` | See its rustdoc. |
+| `shard_swapping_prohibited` | See its rustdoc. |
+| `shares_cache_with` | See its rustdoc. |
+| `signed_id_for` | See its rustdoc. |
+| `sql_log_lines` | See its rustdoc. |
+| `sql_log_lines_here` | See its rustdoc. |
+| `supports_extensions` | Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only). |
+| `transaction_isolation` | Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint) statements run in, `None` outside one or when it was begun without  |
+| `transaction_open` | Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not. |
+| `transaction_uuid` | Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`). |
+| `update_context` | See its rustdoc. |
+| `update_last_write` | See its rustdoc. |
+| `uuid_if_computed` | The UUID if uuid has already made it, `None` before (what Rails reads as the transaction's `@uuid`: a transaction that was never asked has none, nothing makes i |
+| `verbose_query_logs` | See its rustdoc. |
+| `with_config` | See its rustdoc. |
+| `with_default_roles` | See its rustdoc. |
+| `with_default_shard` | See its rustdoc. |
+| `with_executor` | Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the task's leased connection back to the pool unless  |
+| `with_raw_connection` | Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost. |
+| `writing_role` | See its rustdoc. |
+
+**Inspecting records**
+
+| Name | What it is |
+|---|---|
+| `Inspect` | What a model changes in its `inspect` text. |
+| `InspectList` | The guard Model::set_attributes_for_inspect returns: dropping it restores the list that was set before. |
+| `inspect_attribute` | The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails `attribute_for_inspect`); `shown` is the default text. |
+| `inspect_override` | A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print` then prints it as it is. |
+| `relation_pretty_print` | The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no query). |
+
+**Query assertions**
+
+| Name | What it is |
+|---|---|
+| `Captured` | The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers (Rails' `SQLCounter#log`), `all` with the introspection ones (`i |
+| `QueryMatch` | What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test. |
+| `assert_any_queries` | Rails `assert_queries_count &#123; .. |
+| `capture_queries` | Run `fut` and return its output with the statements it sent. |
+| `check_queries_count` | assert_queries_count as a value: `Err` holds Rails' message (`1 instead of 2 queries were executed.`). |
+| `check_queries_match` | assert_queries_match as a value. |
+
+**Query logs**
+
+| Name | What it is |
+|---|---|
+| `ConnectionId` | The identity of the pooled connection a dedicated Connection holds (Rails compares the leased adapter object): Connection::id names it, and a tag reads it from  |
+
+**SQL helpers**
+
+| Name | What it is |
+|---|---|
+| `Cte` | See its rustdoc. |
+| `relation_sql` | See its rustdoc. |
+
+**Structure dumps**
+
+| Name | What it is |
+|---|---|
+| `dump_command` | The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails: `pg_dump --schema-only --no-privileges --no-owner --file F .. |

@@ -1,24 +1,18 @@
-error[E0599]: the method `destroy` exists for struct `NewClient<()>`, but its trait bounds were not satisfied
-  --> tests/ui/persistence_persistence__test_destroy_new_record.rs:13:54
+error[E0599]: the method `destroy` exists for struct `loco_orm::Build<Client>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_persistence__test_destroy_new_record.rs:13:67
    |
- 6 | #[model(table_name = "clients")]
-   | -------------------------------- method `destroy` not found for this struct because it doesn't satisfy `NewClient<()>: Keyed` or `NewClient<()>: Record`
-...
-13 |     Client::new().name(Some("37signals".to_owned())).destroy(db).await
-   |                                                      ^^^^^^^ method cannot be called on `NewClient<()>` due to unsatisfied trait bounds
+13 |     Client::new().set(Client::name, Some("37signals".to_owned())).destroy(db).await
+   |                                                                   ^^^^^^^ method cannot be called on `loco_orm::Build<Client>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Client>: Keyed` or `loco_orm::Build<Client>: Record`
    |
    = note: the following trait bounds were not satisfied:
-           `NewClient<()>: Keyed`
-           which is required by `NewClient<()>: Record`
-           `&NewClient<()>: Keyed`
-           which is required by `&NewClient<()>: Record`
-           `&mut NewClient<()>: Keyed`
-           which is required by `&mut NewClient<()>: Record`
-note: the trait `Keyed` must be implemented
-  --> $WORKSPACE/loco-orm/src/model.rs
-   |
-   | pub trait Keyed: Ordered {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following trait defines an item `destroy`, perhaps you need to implement it:
-           candidate #1: `Record`
+           `loco_orm::Build<Client>: Keyed`
+           which is required by `loco_orm::Build<Client>: Record`
+           `&loco_orm::Build<Client>: Keyed`
+           which is required by `&loco_orm::Build<Client>: Record`
+           `&mut loco_orm::Build<Client>: Keyed`
+           which is required by `&mut loco_orm::Build<Client>: Record`

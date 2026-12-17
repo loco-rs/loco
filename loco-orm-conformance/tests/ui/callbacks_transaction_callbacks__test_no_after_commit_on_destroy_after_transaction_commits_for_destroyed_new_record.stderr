@@ -1,24 +1,18 @@
-error[E0599]: the method `destroy` exists for struct `NewTopic<()>`, but its trait bounds were not satisfied
-  --> tests/ui/callbacks_transaction_callbacks__test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record.rs:13:37
+error[E0599]: the method `destroy` exists for struct `loco_orm::Build<Topic>`, but its trait bounds were not satisfied
+  --> tests/ui/callbacks_transaction_callbacks__test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record.rs:13:49
    |
- 6 | #[model(table_name = "topics")]
-   | ------------------------------- method `destroy` not found for this struct because it doesn't satisfy `NewTopic<()>: Keyed` or `NewTopic<()>: Record`
-...
-13 |     Topic::new().title("New topic").destroy(db).await
-   |                                     ^^^^^^^ method cannot be called on `NewTopic<()>` due to unsatisfied trait bounds
+13 |     Topic::new().set(Topic::title, "New topic").destroy(db).await
+   |                                                 ^^^^^^^ method cannot be called on `loco_orm::Build<Topic>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Topic>: Keyed` or `loco_orm::Build<Topic>: Record`
    |
    = note: the following trait bounds were not satisfied:
-           `NewTopic<()>: Keyed`
-           which is required by `NewTopic<()>: Record`
-           `&NewTopic<()>: Keyed`
-           which is required by `&NewTopic<()>: Record`
-           `&mut NewTopic<()>: Keyed`
-           which is required by `&mut NewTopic<()>: Record`
-note: the trait `Keyed` must be implemented
-  --> $WORKSPACE/loco-orm/src/model.rs
-   |
-   | pub trait Keyed: Ordered {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following trait defines an item `destroy`, perhaps you need to implement it:
-           candidate #1: `Record`
+           `loco_orm::Build<Topic>: Keyed`
+           which is required by `loco_orm::Build<Topic>: Record`
+           `&loco_orm::Build<Topic>: Keyed`
+           which is required by `&loco_orm::Build<Topic>: Record`
+           `&mut loco_orm::Build<Topic>: Keyed`
+           which is required by `&mut loco_orm::Build<Topic>: Record`

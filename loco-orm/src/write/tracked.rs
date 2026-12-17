@@ -85,7 +85,7 @@ impl<M: Model + Clone> Tracked<M> {
 
     /// The names of the attributes that differ from the original (Rails `changed`).
     #[must_use]
-    pub fn changed_attributes(&self) -> Vec<&'static str> {
+    pub(crate) fn changed_attributes(&self) -> Vec<&'static str> {
         values(&self.record)
             .into_iter()
             .zip(&self.original)
@@ -148,7 +148,7 @@ impl<M: Model + Clone> Tracked<M> {
     }
 
     /// Rails `changes_applied`: the current values become the original ones.
-    pub fn changes_applied(&mut self) {
+    pub(crate) fn changes_applied(&mut self) {
         self.original = values(&self.record);
         self.original_record = self.record.clone();
     }

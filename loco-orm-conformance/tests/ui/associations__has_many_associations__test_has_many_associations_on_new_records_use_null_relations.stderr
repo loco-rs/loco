@@ -1,8 +1,5 @@
-error[E0599]: no method named `clients` found for struct `NewFirm<__State>` in the current scope
+error[E0599]: no method named `clients` found for struct `loco_orm::Build<M>` in the current scope
   --> tests/ui/associations__has_many_associations__test_has_many_associations_on_new_records_use_null_relations.rs:18:25
    |
-11 | #[model(table_name = "firms")]
-   | ------------------------------ method `clients` not found for this struct
-...
 18 |     let _ = Firm::new().clients();
-   |                         ^^^^^^^ method not found in `NewFirm<()>`
+   |                         ^^^^^^^ method not found in `loco_orm::Build<Firm>`

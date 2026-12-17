@@ -29,18 +29,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust,ignore
-let guard = db.preventing_writes();
-Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
-Note::new().body("b").create(guard.allowing_writes()).await?; // lands
-```rust,ignore
-Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
-exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
-Parent::kids.any(cond)
-Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
-Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
-Parent::query().includes(Parent::kids.order(Kid::id)) // preload; .eager_load(Parent::kids)
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -73,7 +62,7 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 `upsert_all` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
 `ignore()`), `counters(..).add`, `touch_all` and `batch_size(n).in_batches().update_all`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -114,7 +103,7 @@ normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across di
 must equal a model kept by the test, then `down(1)` must give back the previous schema and data
 (minus what the step destroyed) and `up()` the new ones again.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -147,11 +136,16 @@ after `create`/`update_all`, `#[model(table_name = "editorial.bylines")]` qualif
 transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
 `is_retryable() == false`).
 
-```rust,ignore
+```rust,no_run
+# // no_run: needs PostgreSQL (pg_sleep, statement_timeout)
+# use std::time::Duration;
+# use loco_orm::{prelude::*, raw, TxOptions};
+# async fn run(db: &Db) -> Result<()> {
 let r = db.transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(150)), async |tx| {
-    tx.execute_raw("SELECT pg_sleep(3)").await
+    raw::execute("SELECT pg_sleep(3)").run(tx).await
 }).await;
 assert_eq!(r.unwrap_err().label(), "statement_timeout");
+# Ok(()) }
 ```
 
 A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a

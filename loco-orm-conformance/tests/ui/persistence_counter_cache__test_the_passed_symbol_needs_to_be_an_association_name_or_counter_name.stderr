@@ -40,20 +40,16 @@ error[E0599]: the method `update` exists for struct `Counters<Topic, loco_orm::c
            which is required by `loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>: CounterReset<Topic>`
            `loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>: Relation`
            which is required by `loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>: CounterReset<Topic>`
-           `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: Model`
-           which is required by `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: loco_orm::model::hints::RailsMethods`
            `<Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>> as ChangeSet>::Rows = OneRow`
            which is required by `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSetOne`
            `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSet`
            which is required by `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSetOne`
-           `&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: Model`
-           which is required by `&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: loco_orm::model::hints::RailsMethods`
+           `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: Keyed`
+           which is required by `Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: Record`
            `<&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>> as ChangeSet>::Rows = OneRow`
            which is required by `&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSetOne`
            `&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSet`
            which is required by `&Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSetOne`
-           `&mut Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: Model`
-           which is required by `&mut Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: loco_orm::model::hints::RailsMethods`
            `<&mut Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>> as ChangeSet>::Rows = OneRow`
            which is required by `&mut Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSetOne`
            `&mut Counters<Topic, loco_orm::col::Col<Topic, topic::__names::replies_count, 0, 1>>: ChangeSet`

@@ -166,17 +166,26 @@ is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autos
 without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
 `save(validate: false)`.
 
-```rust,ignore
-let hook = Graph::create(Captain::new().name("Hook"))
-    .has_one(Captain::ship, Ship::new().name("Jolly Roger"))
-    .has_many(Captain::birds, Bird::new().name("Polly").color("green"))
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let ship: Ship = any();
+# let polly: Bird = any();
+let hook = Graph::create(Captain::new().set(Captain::name, "Hook"))
+    .has_one(Captain::ship, Ship::new().set(Ship::name, "Jolly Roger"))
+    .has_many(Captain::birds, Bird::new().set(Bird::name, "Polly").set(Bird::color, "green"))
     .save(db)
     .await?;
 Graph::of(&hook)
-    .has_one(Captain::ship, Graph::update(ship.change().name("Black Pearl")))
+    .has_one(Captain::ship, Graph::update(ship.change().set(Ship::name, "Black Pearl")))
     .has_many(Captain::birds, Destroy(polly))
     .save(db)
     .await?;
+# Ok(()) }
 ```
 
 ## 59. Dirty tracking and `create_with`
@@ -186,7 +195,7 @@ A record never changes in place, so "dirty" lives on the changeset that would ch
 `update`. Columns are the typed constants; a setter that gives a column the value it
 already has is not a change.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -218,16 +227,23 @@ A query is also where a new row starts. Its equality conditions are the row's fi
 `create_with` goes over them (a later call replaces earlier ones per column), and what
 `create` is given goes over both:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 let green = Bird::query().filter(Bird::color.eq("green"));
-let parrot = green.clone().create(Bird::new().name("parrot"), db).await?;   // color green
-let scope = green.create_with(Bird::new().color("red"));
+let parrot = green.clone().create(Bird::new().set(Bird::name, "parrot"), db).await?;   // color green
+let scope = green.create_with(Bird::new().set(Bird::color, "red"));
 scope.scope_for_create().get(Bird::color);                // Some("red")
 let (bird, created) = Bird::query()
     .filter(Bird::name.eq("bob"))
-    .create_with(Bird::new().color("teal"))
+    .create_with(Bird::new().set(Bird::color, "teal"))
     .first_or_create(Bird::new(), db)                     // find bob, else create him teal
     .await?;
+# Ok(()) }
 ```
 
 `record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
@@ -270,7 +286,7 @@ Rails), and one optional field per column. Unknown keys do not deserialize (Rail
 `UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
 (read in the order written), or as one record's attributes. Apply them to a `Graph`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -324,10 +340,16 @@ proc, and `reject_if` that reads the owner (its parameter is the record's params
 methods on the changeset (D163). Every `update` here goes through `change()`; nothing mutates
 the record.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 // `pirate.catchphrase_will_change!`: the column is a change with the same value on both sides,
 // and the update writes it (one statement, only that column).
-let pirate = Pirate::new().catchphrase("arr").ship("Pearl").create(db).await?;
+let pirate = Pirate::new().set(Pirate::catchphrase, "arr").set(Pirate::ship, "Pearl").create(db).await?;
 let forced = pirate.clone().change().will_change(Pirate::catchphrase);
 assert!(forced.will_save_change_to(Pirate::catchphrase));
 forced.update(db).await?; // UPDATE "d2_pirates" SET "catchphrase" = ? WHERE ..
@@ -336,13 +358,14 @@ forced.update(db).await?; // UPDATE "d2_pirates" SET "catchphrase" = ? WHERE ..
 let cleared = pirate
     .clone()
     .change()
-    .catchphrase("Ahoy!")
+    .set(Pirate::catchphrase, "Ahoy!")
     .clear_change(Pirate::catchphrase);
 assert_eq!(cleared.attribute(Pirate::catchphrase).as_deref(), Some("Ahoy!"));
 assert!(!cleared.has_changes_to_save());
+# Ok(()) }
 
-// `attr_readonly :ship`: the create shape sets it; the changeset has no `ship(..)` setter,
-// so `pirate.change().ship("Revenge")` is a compile error.
+// `attr_readonly :ship`: the create shape sets it; the changeset refuses it,
+// so `pirate.change().set(Pirate::ship, "Revenge")` is a compile error.
 #[model(table_name = "d2_pirates")]
 pub struct Pirate {
     pub id: Id<Pirate>,
@@ -364,7 +387,7 @@ Rails' class-level counter methods are one builder on the keys of the rows, `Mod
 (D165). A delta is `col = COALESCE(col, 0) + n`, never a read-modify-write, and a
 `#[lock_version]` moves with it. `updated_at` does not move unless `touch` says so.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -390,7 +413,7 @@ Several keys are one `IN`; a key with no row is not an error.
 sides here); `reset` counts the related rows through the relation (a `through` relation too) and
 writes the count. One relation or a tuple of them.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -428,7 +451,11 @@ as Rails does. Repeats are dropped, `merge` appends the other query's notes, and
 inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment loses its own
 delimiters. Only selects carry the comment.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order(Bird::id).limit(2);
 // SELECT .. FROM "birds" WHERE "birds"."name" = ? /* from the aviary */ ORDER BY "birds"."id" ASC LIMIT ?
 ```
@@ -436,7 +463,7 @@ Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order(Bird:
 A relation scope may annotate. The comment is written on every statement that reads the rows
 the relation reaches (`related`, a preload, a `has_many through` read), and not on a `joins`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -458,7 +485,7 @@ nest.related(Nest::birds_with_note).all(db).await?;
 equality conditions and `create_with` values (so a `related(..)` query sets the owner's key). It
 answers the rows created; the first error stops the loop, rows already inserted stay.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -485,24 +512,47 @@ tests (`to_sql` keeps the placeholders). `update_all` over `group`/`having` writ
 groups' key subselect; over joins it writes Rails' `UPDATE .. FROM`, so a SET value can read a
 joined table (`joined` says the query joins it). Tuples of columns compare as row values.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use loco_orm::{Dialect, sql::{count_of, joined}};
+# #[model(table_name = "pets")]
+# pub struct Pet { pub id: Id<Pet>, pub name: String }
+# #[model(table_name = "toys")]
+# #[belongs_to(pet: Pet)]
+# pub struct Toy { pub id: Id<Toy>, pub name: String, pub pet_id: Id<Pet> }
+# #[model(table_name = "treasures")]
+# pub struct Treasure { pub id: Id<Treasure> }
+# #[model(table_name = "cars")]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table_name = "price_estimates")]
+# pub struct PriceEstimate {
+#     pub id: Id<PriceEstimate>,
+#     #[polymorphic(Treasure, Car)]
+#     pub estimate_of: Estimated,
+# }
+# fn main() {}
+# async fn run(db: &Db, a: String, b: String, c: String, d: String, treasure: Treasure, car: Car) -> Result<()> {
 let sql = Post::filter(Post::author_id.eq(Id::new(1))).to_sql_inline(Dialect::Sqlite)?;
 // SELECT "posts".* FROM "posts" WHERE "posts"."author_id" = 1
 
 // `Post.joins(:comments).group("posts.id").having("count(comments.id) >= 2").update_all(title: "ig")`
 Post::query().joins(Post::comments).group(Post::id)
     .having(count_of(Comment::id).ge(2))
-    .change().title("ig").update_all(db).await?;
+    .change().set(Post::title, "ig").update_all(db).await?;
 
 // `Toy.joins(:pet).update_all("name = pets.name")`
 Toy::query().joins(Toy::pet).all_rows()
-    .change().name(joined::<Toy, _>(Pet::name)).update_all(db).await?;
+    .change().set(Toy::name, joined::<Toy, _>(Pet::name)).update_all(db).await?;
 
 // `Topic.where([:title, :author_name] => [[a, b], [c, d]])`
 Topic::filter((Topic::title, Topic::author_name).in_list([(a, b), (c, d)])).all(db).await?;
 
 // `PriceEstimate.where(estimate_of: [treasure, car])`
-PriceEstimate::filter(PriceEstimate::estimate_of.any_of([treasure.id.into(), car.id.into()]));
+PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(treasure.id), Estimated::Car(car.id)]));
+# Ok(()) }
 ```
 
 `tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
@@ -514,7 +564,7 @@ with it); `Topic.delete(1)` is a delete by key that touches no dependents; `wher
 explicit query. A timestamp column that is not managed takes the instant you give it, which is Rails'
 `update_columns(.., updated_at: t)`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -544,7 +594,7 @@ for several, `NOT (a = ? AND b = ?)` per record of a composite key, and nothing 
 (`None`, an empty list). `excluding_query` takes another query and reads its keys in a subquery.
 A loaded query is its rows: pass them to `excluding`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -609,7 +659,7 @@ row that another transaction committed in between, the unique violation is answe
 row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
 `Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -699,7 +749,7 @@ sets the marker instead of removing the row, and every query leaves marked rows 
 soft delete (people reach for `default_scope`, which leaks into every association); here it is
 built in, and a default scope you write stays a separate, explicit thing.
 
-```rust,no_run
+```rust
 use loco_orm::prelude::*;
 # fn main() {}
 # #[model(table_name = "authors")]
@@ -800,9 +850,11 @@ delete the rows one by one when the counter must follow (`record.destroy(db)` mo
 **Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
 
-```rust,ignore
+```rust
+# fn run(s: &mut loco_orm::migrate::Schema) {
 s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 // CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE deleted_at IS NULL
+# }
 ```
 
 <!-- `tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
@@ -817,12 +869,12 @@ association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()`
 `into_writable()` is Rails' `dup`, the one explicit way out.
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let rows = Widget::query().order(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
 let code = rows[0].attribute(Widget::code);                                    // Option<String>
@@ -890,7 +942,7 @@ create unless the caller set one; `secure_token(length = 36)` sets the length (u
 compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
 replaces it.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -936,11 +988,18 @@ let again = widget.regenerate(Widget::token, db).await?;
 old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
 parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db, touched: Topic, then: Timestamp) -> Result<()> {
 let tx = db.begin().await?;
 touched.touch_later(&tx).await?;                    // no statement yet
 assert_eq!(touched.reload(&tx).await?.updated_at, then);
 tx.commit().await?;                                  // the one UPDATE
+# Ok(()) }
 ```
 
 **Guards, not blocks.** `Model.no_touching { .. }` and `Model.suppress { .. }` are executors you hold:
@@ -977,18 +1036,32 @@ create. The create shape is `Clone`, as a new Rails record is. A column equal to
 `#[column(initial = f)]` value is not a change, so `will_save_change_to` answers as Rails does for a column
 default.
 
-```rust,ignore
-let copy = Developer::new_from(&developer).name("Bjorn");
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table_name = "developers")]
+# pub struct Developer { pub id: Id<Developer>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db, developer: Developer) -> Result<()> {
+let copy = Developer::new_from(&developer).set(Developer::name, "Bjorn");
 let saved = copy.create(db).await?;
+# Ok(()) }
 ```
 
 Rails' `table_name_prefix`, `table_name_suffix` and `pluralize_table_names = false` are written on the model:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table_prefix = "test_", table_suffix = "_x")]   // test_categories_x
 pub struct Category { pub id: Id<Category> }
 #[model(singular)]                                      // category
 pub struct Category2 { pub id: Id<Category2> }
+# fn main() {}
 ```
 
 There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
@@ -1001,11 +1074,22 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table_name = "books")]
+# pub struct Book { pub id: Id<Book>, pub title: Option<String> }
+# #[model(table_name = "shelves", callbacks)]
+# pub struct Shelf { pub id: Id<Shelf>, pub name: Option<String> }
+# impl Callbacks for Shelf {
 async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
     Book::new().create(db).await?;
     Err(Error::aborted::<Self>(op))
 }
+# }
+# fn main() {}
 ```
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
@@ -1022,13 +1106,20 @@ A statement event names its transaction: `StatementEvent::transaction()` is `Non
 
 ## 178. A bulk expression update without the `updated_at` stamp (SA, D941)
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 // User.where(id: 1).update_all("sign_in_count = sign_in_count + 1")  (no updated_at, like update_columns)
 User::filter(User::id.eq(Id::new(1)))
     .change()
-    .sign_in_count(User::sign_in_count + 1)
+    .set(User::sign_in_count, User::sign_in_count + 1)
     .update_all(db)
     .await?;
+# Ok(()) }
 ```
 
 `update_all` is a bare `UPDATE` (D1911, Rails `relation.rb:602`), so it does not stamp `updated_at`; setters take
@@ -1084,7 +1175,7 @@ A new owner has no key, so a read through it reaches nothing. Build the shape an
 no key set the read is empty and sends no statement; with the key set (`Subscriber::new().nick("x")`)
 it is the one statement Rails sends. What the owner collects before its save is a `Graph::create(..)`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1128,12 +1219,21 @@ Only the database's unique violation reads the row back. A model whose `#[valida
 Rails' `create` returns the invalid record (`create_or_find_by!` raises `RecordInvalid`), and Loco returns the validation error, the
 same one `create` returns, with no row read back. `find_or_create_by` reads first, so it finds the existing row before any validation.
 
-```rust,ignore
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table_name = "users")]
+# pub struct User { pub id: Id<User>, pub email: Option<String>, pub name: Option<String> }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 // Tag validates `unique` on `name`, and the table has a unique index on it.
 let refused = Tag::query().create_or_find_by(Tag::name.eq("rust"), Tag::new(), db).await;
 assert!(refused.unwrap_err().validation().is_some());      // Rails: an invalid, unsaved Tag
 // A model with only the index: the INSERT fails and the row is read back.
-let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().name("Dup"), db).await?;
+let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().set(User::name, "Dup"), db).await?;
+# Ok(()) }
 ```
 
 `Select::exactly_one` is Rails' `select(..).one?` (counts at most two rows), next to `many` and `is_empty`. A column that has a database
@@ -1152,11 +1252,18 @@ are empty, `attribute(col)` still reads what was assigned, and the update writes
 one column (Rails `clear_attribute_changes([:title])`); `will_change(col)` is the other direction (`title_will_change!`: the column is a change with the same value
 and the update writes it); `restore(col)` and `restore_all()` drop the assigned values (`restore_attributes`).
 
-```rust,ignore
-let c = note.change().title("memory").score(99).clear_changes();
+```rust
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: Db, note: Note) -> Result<()> {
+let c = note.change().set(Note::title, "memory").set(Note::score, 99).clear_changes();
 assert!(!c.has_changes_to_save());
 assert_eq!(c.attribute(Note::score), Some(99));
 c.update_saved(&db).await?;   // no UPDATE
+# Ok(()) }
 ```
 
 Values that Rails mutates in place (`title << "!"`, `meta["c"] = 3`, `list << "z"`) are new values here: a JSON value is a change when it differs from the stored
@@ -1167,3 +1274,60 @@ clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and e
 ## 562. Nested transactions and failing callbacks (XB, D2116)
 
 A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects. `loco-orm-corpus/apps/transactionsx3` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 599. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Write builders and tracking**
+
+| Name | What it is |
+|---|---|
+| `AttributeHandler` | What an attribute method answers: the attribute's name and the call's arguments. |
+| `AttributeMethods` | Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`, `attribute_method_affix`, `respond_to?`, `public_send`). |
+| `ChangeRow` | The `PostChanges` struct `#model` generates: the columns an update sets, for Model::update. |
+| `ChangeSet` | See its rustdoc. |
+| `ChangeSetMany` | See its rustdoc. |
+| `ChangeSetOne` | See its rustdoc. |
+| `JoinHooks` | See its rustdoc. |
+| `LoadedTarget` | See its rustdoc. |
+| `NewRecord` | A finished create shape — every required column set — as one row of InsertMany. |
+| `ScopedMany` | See its rustdoc. |
+| `Shared` | See its rustdoc. |
+| `Sibling` | See its rustdoc. |
+| `TargetMember` | See its rustdoc. |
+| `Tracked` | A record and the values it had when it was wrapped. |
+| `affix` | `attribute_method_affix prefix:, suffix:`. |
+| `after_find_with` | `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance before `after_find` runs, so the callback may read it): `callback` gets  |
+| `after_initialize_with` | `after_initialize` of a row loaded through `inverse`'s owner; see after_find_with. |
+| `around_destroy_or_skip` | `around_destroy` that may not yield (Yield::Skip): the row stays and the destroy is `NotDestroyed`. |
+| `assigned_link` | See its rustdoc. |
+| `association_changed_on` | See its rustdoc. |
+| `association_previously_changed_on` | association_previously_changed as Rails' method call: a deprecated association reports `tire_previously_changed?` to `db`. |
+| `attribute_binds` | See its rustdoc. |
+| `attribute_changed` | Rails `title_changed?` for the column `C`. |
+| `build_through` | See its rustdoc. |
+| `contains_built` | See its rustdoc. |
+| `habtm_loaded` | See its rustdoc. |
+| `ids_with_built` | See its rustdoc. |
+| `inverse_loaded` | See its rustdoc. |
+| `inverse_size` | See its rustdoc. |
+| `last_entry` | See its rustdoc. |
+| `morph_target` | See its rustdoc. |
+| `nested_morph` | See its rustdoc. |
+| `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nes |
+| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was loaded (an in-place edit of a JSON document, sa |
+| `primary_key_values_present` | See its rustdoc. |
+| `replace_in_memory` | See its rustdoc. |
+| `responds_to` | Rails `respond_to?(name)` for the attribute methods. |
+| `run_dependent_async` | `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed in its transaction; a DestroyJob naming them goes to th |
+| `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but the job first looks the owner up again, and destroys the children only w |
+| `save_built` | See its rustdoc. |
+| `saved_into` | See its rustdoc. |
+| `set_decimal` | See its rustdoc. |
+| `set_tracked` | See its rustdoc. |
+| `stale_target` | See its rustdoc. |
+| `through_one` | See its rustdoc. |
+| `through_parent` | See its rustdoc. |
+| `through_targets` | See its rustdoc. |
+| `touch_all_columns` | See its rustdoc. |

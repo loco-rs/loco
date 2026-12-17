@@ -223,7 +223,7 @@ and find nothing (XF, D1863; `tests/xf_encrypt_unique.rs`).
 `Fixtures::encrypted::<S>(Book::name)` encrypts that column's YAML value on load (mappings
 and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` finds the row.
 
-```rust,no_run
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
@@ -372,7 +372,7 @@ columns; MessagePack on a text column (the type system routes it to `EncryptedBi
 
 An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -435,7 +435,7 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 `IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
 (checked at compile time), `Original` a plain scheme.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -520,11 +520,31 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 Every Rails encryption test has a same-named test under `tests/enc_rows_*.rs`. Protected mode
 refuses writes to encrypted columns:
 
-```rust,ignore
-protecting_encrypted_data(|| async {
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::any;
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# use loco_orm::encryption_context::protecting_encrypted_data;
+# #[model(table_name = "posts")]
+# pub struct Post { pub id: Id<Post>, pub secret: Option<Encrypted<Det>> }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+protecting_encrypted_data(async {
     // setting an encrypted column here fails with a validation error
-    Post::query().filter(Post::id.eq(1)).update(Post::secret.set("x")).await
+    Post::filter(Post::id.eq(Id::new(1))).change().set(Post::secret, Some(Encrypted::new("x"))).update_all(db).await
 }).await;
+# Ok(()) }
 ```
 
 A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
@@ -536,7 +556,28 @@ committed files.
 
 ## 312. Encrypted attributes by name, listeners and dump/load
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::any;
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table_name = "books")]
+# pub struct Book { pub id: Id<Book>, pub name: Option<Encrypted<Det>> }
+# #[derive(serde::Serialize, serde::Deserialize)]
+# pub struct Record { pub id: i64, pub name: Encrypted<Det> }
+# fn main() {}
+# async fn run(record: Record) -> std::result::Result<(), Box<dyn std::error::Error>> {
+# let db: Db = any();
 // look an encrypted column up by name; deterministic encryption is applied to the comparison
 let col = Book::column_named("name").expect("column");
 let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
@@ -547,6 +588,7 @@ loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("
 // a record round-trips through serde with encrypted attributes still encrypted
 let dump = serde_json::to_string(&record)?;
 let loaded: Record = serde_json::from_str(&dump)?;
+# Ok(()) }
 ```
 
 ## 313. Looking up legacy plaintext on a downcasing scheme
@@ -555,8 +597,30 @@ let loaded: Record = serde_json::from_str(&dump)?;
 clean-text (not yet encrypted) candidate is downcased as well, exactly like Rails' clean-text "previous type":
 a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arrakis` is not.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::any;
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# pub struct EmailFolded;
+# impl Scheme for EmailFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table_name = "members")]
+# pub struct Member { pub id: Id<Member>, pub email: Option<Encrypted<EmailFolded>> }
+# fn main() {}
+# async fn run() -> Result<()> {
+# let db: Db = any();
 let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
+# Ok(()) }
 ```
 
 ## 314. The encryption plumbing: byte codecs, scopes in sync code, key providers
@@ -597,7 +661,10 @@ writing with. `key_id(&key)` is the stable id a message header carries for a key
 one), and `encrypt_with(codec, provider, clear, deterministic)` / `decrypt_with(codec, provider, stored)` are
 the two functions that join a codec to a provider.
 
-```rust,ignore
+```rust
+# use loco_orm::key_provider::KeyProvider;
+# fn main() {}
+# fn run<P: KeyProvider + 'static, D: KeyProvider + 'static>(primary: P, deterministic: D) -> Result<(), Box<dyn std::error::Error>> {
 use loco_orm::encryption::Encryptor;
 use loco_orm::encryption_context::{self, ensure_writable, protecting_encrypted_data_sync, Mode};
 
@@ -609,6 +676,7 @@ protecting_encrypted_data_sync(|| {
     assert_eq!(encryption_context::current().current_mode(), Mode::Protected);
     assert!(ensure_writable().is_err());
 });
+# Ok(()) }
 ```
 
 ## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
@@ -630,11 +698,31 @@ invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
 `forced_encoding_for_deterministic_encryption` (`"Hello \x93\xfa".b` reads back as `"Hello ��"`).
 Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpart.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::any;
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table_name = "books")]
+# pub struct Book { pub id: Id<Book>, pub name: Option<Encrypted<Det>> }
+# fn main() {}
+# async fn run() -> Result<()> {
+# let db: Db = any();
 let book = Book::new()
-    .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
+    .set(Book::name, Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
     .create(&db)
     .await?;
+# Ok(()) }
 ```
 
 `ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
@@ -668,7 +756,62 @@ An aggregate over a limited relation follows Rails: `limit(n)` for n above zero 
 
 `EncryptionContext::new().frozen_encryption(true)` (Rails `with_encryption_context frozen_encryption: true`) makes a write that changes an encrypted attribute invalid ("can't be modified because it is encrypted"); other attributes save as usual. `protecting_encrypted_data` is this plus the encrypting-only mode, so it is frozen too unless a nested scope says `frozen_encryption(false)`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::any;
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table_name = "books")]
+# pub struct Book { pub id: Id<Book>, pub name: Option<Encrypted<Det>> }
+# use loco_orm::encryption_context::{with_encryption_context, EncryptionContext};
+# fn main() {}
+# async fn run(book: Book) -> Result<()> {
+# let db: Db = any();
 let r = with_encryption_context(EncryptionContext::new().frozen_encryption(true),
-    book.change().name(Some(Encrypted::new("New"))).update(&db)).await; // Err(Validation)
+    book.change().set(Book::name, Some(Encrypted::new("New"))).update(&db)).await; // Err(Validation)
+# Ok(()) }
 ```
+
+## 592. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Crypto items**
+
+| Name | What it is |
+|---|---|
+| `decrypting` | Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`. |
+| `derive_from_with` | Key::derive_from with the configured digest (Rails `Key.derive_from` goes through `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class |
+
+**Encryption items**
+
+| Name | What it is |
+|---|---|
+| `EncryptedDocument` | A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is written as JSON, the JSON text is encrypted, and the encrypt |
+| `auto_filtered_parameters` | The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails `ActiveRecord::Encryption::AutoFilteredParameters`): `mod |
+| `compressor_id` | The compressor of this key set (Rails `encryptor.compressor`), as its type: crate::crypto::Zlib unless Encryptor::with_compressor set another (D2129). |
+| `try_with_compressor` | Encryptor::with_compressor that reports the refused combination: a custom compressor with `compress` off is `Errors::Configuration` ("compressor: can't be used  |
+| `unique_forms` | The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the current ciphertext, each previous deterministic scheme's, then  |
+
+**Key providers**
+
+| Name | What it is |
+|---|---|
+| `with_digest` | new with the derivation digest (`config.hash_digest_class`). |
+
+**Passwords**
+
+| Name | What it is |
+|---|---|
+| `PasswordInput` | What an assignment of the virtual `password`, `password_confirmation` and `password_challenge` attributes of Rails' `has_secure_password` carries (`None`: not a |
+| `validate_password` | Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order. |

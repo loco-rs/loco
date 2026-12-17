@@ -11,7 +11,7 @@ use crate::{
         common::Page,
         posts::{CreatePost, PostDto, UpdatePost},
     },
-    models::posts::Post,
+    models::posts::{self, Post},
     models::users::User,
 };
 
@@ -45,15 +45,17 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreatePost>,
 ) -> Result<Response> {
-    let item = Post::new()
-        .title(params.title)
-        .content(params.content)
-        .status(crate::models::posts::PostStatus::from(params.status))
-        .price(params.price)
-        .published_at(params.published_at)
-        .user_id(auth.user.id)
-        .create(&ctx.db)
-        .await?;
+    let item = Post::create(
+        Post::new()
+            .set(Post::title, params.title)
+            .set(Post::content, params.content)
+            .set(Post::status, posts::PostStatus::from(params.status))
+            .set(Post::price, params.price)
+            .set(Post::published_at, params.published_at)
+            .set(Post::user_id, auth.user.id),
+        &ctx.db,
+    )
+    .await?;
 
     Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
 }
@@ -68,11 +70,11 @@ async fn update(
     let item = Post::find(Id::new(id), &ctx.db)
         .await?
         .change()
-        .title(params.title)
-        .content(params.content)
-        .status(crate::models::posts::PostStatus::from(params.status))
-        .price(params.price)
-        .published_at(params.published_at)
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, posts::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
         .update(&ctx.db)
         .await?;
 

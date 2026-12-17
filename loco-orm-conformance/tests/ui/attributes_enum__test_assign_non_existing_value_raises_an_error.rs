@@ -18,7 +18,7 @@ pub struct Book {
 }
 
 fn main() {
-    let _ = |book: Book| book.change().status(BStatus::Unknown);
+    let _ = |book: Book| book.change().set(Book::status, BStatus::Unknown);
 }
 
 // probe-expects: E0599

@@ -328,6 +328,7 @@ impl ValidationErrors {
 
     /// Rails `errors.import(error, attribute: :other)`: copy the failure `index` of `other` onto
     /// `column`, or onto its own column with `None`. `false` when `other` has no such failure.
+    #[doc(hidden)]
     pub fn import(&mut self, other: &Self, index: usize, column: Option<&str>) -> bool {
         let Some((name, kind, message)) = other.errors.get(index) else {
             return false;

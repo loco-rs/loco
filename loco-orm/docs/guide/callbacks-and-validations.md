@@ -181,10 +181,28 @@ impl Callbacks for Note {
 Rails' `post.tags.delete(tag)` (and `clear`, `replace`) deletes the join rows in one `DELETE` and still moves the counter the join model keeps on
 its owner (`tags_count`). The join row is deleted by key and counted down, as `has_many ... dependent: :delete_all` does:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "ab_posts")]
+# #[has_many(taggings: Tagging, as = taggable)]
+# #[has_many(tags: Tag, through = taggings, source = tag)]
+# pub struct Post { pub id: Id<Post>, #[column(default)] pub tags_count: Option<i32> }
+# #[model(table_name = "ab_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# #[model(table_name = "ab_taggings")]
+# #[belongs_to(tag: Tag)]
+# pub struct Tagging {
+#     pub id: Id<Tagging>,
+#     pub tag_id: Option<Id<Tag>>,
+#     #[polymorphic(Post, counter_cache = tags_count)]
+#     pub taggable: TaggingTaggable,
+# }
+# async fn run(db: &Db, post: &Post) -> Result<()> {
 // Tagging: #[polymorphic(Post, counter_cache = tags_count)] taggable   (or belongs_to(.., counter_cache))
-let tag = post.assoc(Post::tags).create(Tag::new().name("doomed"), db).await?;   // posts.tags_count + 1
+let tag = post.assoc(Post::tags).create(Tag::new().set(Tag::name, "doomed"), db).await?;   // posts.tags_count + 1
 post.assoc(Post::tags).delete(&tag, db).await?;                                  // DELETE taggings; posts.tags_count - 1
+# Ok(()) }
 ```
 
 `#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
@@ -218,7 +236,7 @@ save. A `has_many … through` over one plain link is attached with `Graph::thro
 (a new one is inserted, a stored one is linked as it is, or saved with its changes under a new owner or an `autosave` relation), and
 the join row that links the two is written in the same save with both keys:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -333,19 +351,23 @@ Rails finds these mistakes when the line runs; here the compiler finds them. Eac
 
 **A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order_column`. A model with neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table_name = "edges", primary_key = none)]
 pub struct Edge { pub source_id: i64, pub sink_id: i64 }
 
+# async fn run(db: &Db) -> Result<()> {
 Edge::query().first_in_order(Edge::source_id, db).await?;            // Edge.order(:source_id).first
 Edge::query().last_in_order(Edge::source_id, db).await?;             // Edge.order(:source_id).last
 Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).await?;
 // Edge::query().first(db)                                           // does not compile: `Edge` is not `Ordered`
+# Ok(()) }
 ```
 
 **A writer through a collection.** `has_many :comments, through: :posts` writes nothing when the source (`Post#comments`) is a `has_many` or a `has_one`: Rails raises `HasManyThroughCantAssociateThroughHasOneOrManyReflection`. The writers of a through (`push`, `push_with`, `create`, `create_with`, `delete`, `destroy`, `clear`, `replace`, `set_ids`, `set_ids_by`, `first_or_create`, `find_or_create_by`, `delete_all`, and `set` of a `has_one`) only exist when the source is a `belongs_to` (or a polymorphic `source_type`); reading the relation is unchanged. A nested through (a through whose link is itself a through) keeps its writers, which answer `Error::Unsupported`: Rails' `ThroughNestedAssociationsAreReadonly`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -372,13 +394,12 @@ owner.assoc(Owner::tags).delete(&red, db).await?;
 
 **An upsert that copies and sets.** `update(cols)` is Rails' `update_only:` and `set(col, value)` is `on_duplicate:`; Rails raises `ArgumentError` for both. An upsert is in one state or the other, so `update(..).set(..)` and `set(..).update(..)` do not compile. `update` may follow `update`, `set` may follow `set` (or `update_all_columns`).
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
+# fn main() {}
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -390,13 +411,12 @@ Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hit
 
 **A foreign key the target does not have.** `#[has_one(account: Account, foreign_key = inexistent)]` raises `UnknownAttributeError` on the first write in Rails. The macro reads the key as the target's column (`Account::inexistent`), so a name the target lacks is a compile error; the default `<owner>_id` is checked the same way. A renamed column (`#[column(name = "shop_id")] pub shop_ref: ..`) is found by its database name.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
+# fn main() {}
 # #[model(table_name = "sa_shops")]
 # #[has_many(items: Item, foreign_key = shop_ref)]
 # pub struct Shop { pub id: Id<Shop>, pub name: String }
@@ -419,13 +439,12 @@ let shop = Shop::query().includes(Shop::items).sole(db).await?;
 
 **An upsert target that is not unique.** `on_conflict(columns)` must name the primary key or a unique index or constraint (`ON CONFLICT` needs one). Rails raises `ArgumentError` ("No unique index found for ..") before it sends anything; here `run` and `returning` answer `Error::Configuration` with the same message, also before any statement. The table's key and unique indexes are read once per pool and a target that passed is remembered; one that failed is read again, so a migration that adds the index is seen. A partial index is a target only with `target_where`.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
+# fn main() {}
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -441,7 +460,7 @@ is `model_name.human`, `Topic::title.human_name()` is `human_attribute_name` (`P
 `Author name`). `loco_orm::messages::Messages` is the typed form of Rails' translation lookup: build
 overrides keyed by `ErrorKind`, model, column or relation and pass it where you render errors:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -467,12 +486,24 @@ fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
 `size(min, max)` and `validate` are options of the relation. The owner is checked together with the
 children it holds, built or loaded; no association is read behind your back:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::error::ValidationErrors;
+# fn main() {}
+# #[model(table_name = "va_topics")]
+# pub struct Topic { pub id: Id<Topic>, pub title: String }
+# #[model(table_name = "va_pets")]
+# pub struct Pet { pub id: Id<Pet>, pub owner_id: Id<Owner>, pub name: String }
+# #[model(table_name = "va_owners")]
 #[has_many(pets: Pet, foreign_key = owner_id, size(min = 1, max = 2))]   // validates_size_of
 #[belongs_to(topic: Topic, validate)]                                     // validates_associated
+# pub struct Owner { pub id: Id<Owner>, pub topic_id: Id<Topic> }
+# fn run(owner: &Owner, pets: Vec<Pet>) -> std::result::Result<(), ValidationErrors> {
+# let shape = Owner::new();
 
 owner.valid_with(Owner::pets.holding(&pets))?;                  // a stored owner
 shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
+# Ok(()) }
 ```
 
 A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
@@ -528,7 +559,8 @@ makes of it. A float goes through its shortest decimal text, rounds to the scale
 value and its bounds each rounded to `n` significant digits, which is what `validates_numericality_of` does
 (`n` is `Float::DIG`, 15, unless the column says less). A strict bound (`greater_than`) is a `custom = f` rule.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
 #[model(table_name = "prices")]
 pub struct Price {
     pub id: Id<Price>,
@@ -536,8 +568,10 @@ pub struct Price {
     #[validate(range(max = Decimal::new(9999, 2), digits = 4))]
     pub amount: Decimal,
 }
-let price = Price::new().amount(99.999_f64);   // stored as 100.00: invalid
+# fn main() {
+let price = Price::new().set_decimal(Price::amount, 99.999_f64);   // stored as 100.00: invalid
 assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
+# }
 ```
 
 **`find` says what it looked for.** `Model::find` and `find_many` answer `Error::NotFound { model, lookup }` (`lookup` is
@@ -568,11 +602,17 @@ scope (attribute, model, record-wide, global) is asked of the whole chain before
 updates it as a record, so `before_update`, validations and `after_write` run per row. That is
 `Query::update`:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "qr_topics")]
+# pub struct Topic { pub id: Id<Topic>, pub title: String }
+# async fn run(tx: Db, a: Topic, b: Topic) -> Result<()> {
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
-    .update(&tx, |c| c.title("adequaterecord"))
+    .update(&tx, |c| c.set(Topic::title, "adequaterecord"))
     .await?;
+# Ok(()) }
 ```
 
 The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
@@ -596,7 +636,7 @@ key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it
 `marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
 loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -627,7 +667,7 @@ that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressibl
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -688,9 +728,15 @@ failing option adds its own error, in the order written, with Rails' error type 
 `equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
 skips a `None`; without it a NULL is `not_a_number`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xf_people")]
+# pub struct Person {
+#     pub id: Id<Person>,
 #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
 pub age: Option<i32>,
+# }
 ```
 
 Errors are listed in declaration order, as Rails lists them: a `uniqueness` failure appears where its rule stands among
@@ -722,7 +768,7 @@ A callback that fails with `Error::aborted` is Rails' `throw(:abort)`: the write
 `RecordInvalid`). `update_columns` is `.change()..no_touch().update_all(db)`: no callbacks, no validation, no
 `updated_at`.
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::{Callbacks, Chain, Op};
 # fn demo(chain: &mut Chain<Author>) {
@@ -759,11 +805,18 @@ update the stored row with the row after the write. They run at the place they w
 Inside `before_*` a callback reads the value a write leaves with `Draft::current(col)` (the set value, else the stored one);
 `Draft::get` answers only what the write sets.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xi_widgets", callbacks)]
+# pub struct Widget { pub id: Id<Widget>, pub qty: i64 }
+# fn audit<A, B>(_: Id<Widget>, _: A, _: B) {}
+# impl Callbacks for Widget { fn callbacks(chain: &mut Chain<Self>) {
 chain.after_save_changes(|row, saved| {
     if let Some((was, now)) = saved.change(Widget::qty) { audit(row.id, was, now); }
     Ok(())
 });
+# } }
 ```
 
 **Named, inherited and skipped callbacks.** `chain.name(Point::BeforeSave, "audit")` names the callback registered last at that
@@ -792,7 +845,14 @@ In Rails `has_many :tasks, dependent: :destroy` and `accepts_nested_attributes_f
 callback written above or below it runs before or after the nested saves and the cascade. A Loco chain says where with two
 markers; the default (no marker) puts the cascade before every `before_destroy` (D1925).
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xe_projects", callbacks, params)]
+# #[has_many(tasks: Task, foreign_key = project_id, dependent = delete, nested(allow_destroy))]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# #[model(table_name = "xe_tasks", params)]
+# pub struct Task { pub id: Id<Task>, pub project_id: i64, pub title: String }
 impl Callbacks for Project {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
@@ -814,7 +874,15 @@ The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per loc
 chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and
 `activerecord.attributes` / `activerecord.models` keys.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::error::ErrorKind;
+# use loco_orm::messages::Messages;
+# fn main() {}
+# #[model(table_name = "xi_posts")]
+# pub struct Post { pub id: Id<Post>, #[validate(presence)] pub title: String }
+# fn run() {
+# let post = Post::new();
 let m = Messages::new()
     .format("%{message} (%{attribute})")                           // errors.format
     .model_format::<Post>("%{attribute}: %{message}")              // activerecord.errors.models.post.format
@@ -827,6 +895,7 @@ let errors = m.translate::<Post>(&post.validate().unwrap_err());
 let lines = m.full_messages::<Post>(&errors);                      // errors.full_messages under the formats
 m.human_model_name_count::<Post>(2);                               // Post.model_name.human(count: 2)
 m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attribute_name("author_name", default: ..)
+# }
 ```
 
 - **Order of scopes** (Rails' `generate_message` keys): for the model and then each model it inherits from (`inherits::<Child, Parent>()`,
@@ -890,13 +959,47 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "xi_vo_members")]
+# pub struct Member {
+#     pub id: Id<Member>,
 #[validate(length(minimum = 3), allow_blank)]       pub nick: Option<String>,
 #[validate(presence, strict)]                    pub code: Option<String>,
-match Member::new().create(&db).await { Err(Error::StrictValidation { message, .. }) => /* "Code can't be blank" */ _ => {} }
+# }
+# async fn run(db: Db) {
+match Member::new().create(&db).await { Err(Error::StrictValidation { message, .. }) => { /* "Code can't be blank" */ } _ => {} }
+# }
 ```
 
 Not mirrored: Rails' `strict: ArgumentError` (any exception class) is one error type here; Rails runs a model's validators in the order of the
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
 `loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
 (`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.
+
+## 594. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Errors**
+
+| Name | What it is |
+|---|---|
+| `AssignmentError` | An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`). |
+| `BulkMethod` | Which bulk write a Deprecation is about (Rails' `insert_all`, `insert_all!`, `upsert_all`). |
+| `Deprecation` | What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association channel, which is Error::DeprecatedAss |
+| `MultiparameterErrors` | The errors of one assignment (Rails `MultiparameterAssignmentErrors`). |
+| `Warning` | One warning a statement raised. |
+| `added_message` | See its rustdoc. |
+| `connection_not_defined_text` | Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the shard unless it is `default`, the role unless it is `writing` |
+| `connection_pool` | The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`), comparable with Db::pool_id. |
+| `delete_kind` | See its rustdoc. |
+| `details_valued` | See its rustdoc. |
+| `full_messages_for` | Rails `errors.full_messages_for(:title)`. |
+| `in_pool` | Record the pool a database error came from, unless one is already named. |
+| `into_error` | Wrap these errors as crate::Error::MultiparameterAssignment. |
+| `mark_last_explicit` | See its rustdoc. |
+| `not_found_where` | A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`, `take!`, `sole`: `Couldn't find Book with WHERE ..`). |
+| `of_kind` | See its rustdoc. |
+| `with_last_value` | See its rustdoc. |

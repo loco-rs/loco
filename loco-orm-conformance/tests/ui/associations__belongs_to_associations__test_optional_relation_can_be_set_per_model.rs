@@ -25,8 +25,8 @@ pub struct SecondModel {
 }
 
 async fn create(db: &Db) -> Result<(FirstModel, SecondModel)> {
-    let first = FirstModel::new().create(db).await?;
-    let second = SecondModel::new().create(db).await?;
+    let first = FirstModel::create(NewFirstModel { company_id: None }, db).await?;
+    let second = SecondModel::create(NewSecondModel {}, db).await?;
     Ok((first, second))
 }
 

@@ -20,7 +20,7 @@ pub struct Account {
 }
 
 async fn create(db: &Db) -> Result<Account> {
-    Account::new().name("Temp").create(db).await
+    Account::create(NewAccount { name: Some("Temp".into()) }, db).await
 }
 
 fn main() {}

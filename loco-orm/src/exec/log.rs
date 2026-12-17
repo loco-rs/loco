@@ -329,18 +329,6 @@ fn rails_time(t: &chrono::NaiveDateTime) -> String {
 }
 
 impl StatementEvent<'_> {
-    /// The binds as Rails' `payload[:type_casted_binds]`: what the driver is given, one per
-    /// placeholder, as JSON (dates and times as strings, a boolean `1`/`0` on SQLite, a decimal a
-    /// string, binary as its size in the log and a hex string here).
-    #[must_use]
-    pub fn type_casted_binds(&self) -> Vec<serde_json::Value> {
-        let dialect = self.dialect();
-        self.binds()
-            .iter()
-            .map(|value| type_casted(value, dialect))
-            .collect()
-    }
-
     /// The column each bind belongs to, in bind order (`None` where the SQL does not say).
     #[must_use]
     pub fn bind_names(&self) -> Vec<Option<String>> {
@@ -582,75 +570,6 @@ pub(crate) fn log_event(event: &StatementEvent<'_>) {
     if let Some(line) = event.log_line() {
         tracing::debug!(target: "loco_orm::sql", "{line}");
     }
-}
-
-/// A number as the JSON number it is.
-fn cast_number(value: &Value) -> serde_json::Value {
-    match value {
-        Value::I16(n) => serde_json::json!(n),
-        Value::I32(n) => serde_json::json!(n),
-        Value::I64(n) => serde_json::json!(n),
-        Value::F32(n) => serde_json::json!(n),
-        Value::F64(n) => serde_json::json!(n),
-        _ => serde_json::Value::Null,
-    }
-}
-
-/// A date, time or uuid as the string Rails sends.
-fn cast_text(value: &Value) -> serde_json::Value {
-    match value {
-        Value::Date(d) => serde_json::json!(d.to_string()),
-        Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
-        Value::NaiveDateTime(t) => serde_json::json!(rails_time(t)),
-        Value::Time(t) => serde_json::json!(t.format("%H:%M:%S").to_string()),
-        Value::Uuid(u) => serde_json::json!(u.to_string()),
-        _ => serde_json::Value::Null,
-    }
-}
-
-/// One bind as the JSON `type_casted_binds` holds: the value Rails would have sent.
-fn type_casted(value: &Value, dialect: Dialect) -> serde_json::Value {
-    match value {
-        Value::Null => serde_json::Value::Null,
-        Value::Bool(b) => match dialect {
-            Dialect::Sqlite => serde_json::json!(i32::from(*b)),
-            _ => serde_json::json!(b),
-        },
-        Value::I16(_) | Value::I32(_) | Value::I64(_) | Value::F32(_) | Value::F64(_) => {
-            cast_number(value)
-        }
-        Value::Text(t) => serde_json::json!(t),
-        Value::Bytes(b) => serde_json::json!(hex(b)),
-        Value::Date(_)
-        | Value::Timestamp(_)
-        | Value::NaiveDateTime(_)
-        | Value::Time(_)
-        | Value::Uuid(_) => cast_text(value),
-        // SQLite has no decimal: Rails casts a BigDecimal to a float there.
-        Value::Decimal(d) if dialect == Dialect::Sqlite => {
-            serde_json::json!(d.to_string().parse::<f64>().unwrap_or(0.0))
-        }
-        Value::Decimal(d) => {
-            let mut text = d.normalize().to_string();
-            if !text.contains('.') {
-                text.push_str(".0");
-            }
-            serde_json::json!(text)
-        }
-        Value::Numeric(t) => serde_json::json!(t),
-        Value::Json(j) => serde_json::json!(j.to_string()),
-        Value::Array(_) => serde_json::json!(show(value, dialect)),
-    }
-}
-
-/// The bytes as lowercase hex.
-fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
-            let _ = write!(out, "{b:02x}");
-            out
-        })
 }
 
 #[cfg(test)]

@@ -42,7 +42,7 @@ EXTERNAL = [  # (regex, modules where allowed)
     (re.compile(r"\bsea_query\b(?!_)"), set()),
     (re.compile(r"\bsqlx\b"), {"driver"}),
     (re.compile(r"\b(loco_rs|axum)\b"), set()),
-    (re.compile(r"\btask_local!"), {"encryption_context", "locale", "zone", "unprepared"}),  # D1039: I18n.with_locale scope; D1993: Time.use_zone scope; D1998: unprepared_statement scope
+    (re.compile(r"\btask_local!"), {"encryption_context", "locale", "zone", "unprepared", "exec"}),  # D1039: I18n.with_locale scope; D1993: Time.use_zone scope; D1998: unprepared_statement scope; D3822: Db::scope / transaction self-scope
 ]
 
 

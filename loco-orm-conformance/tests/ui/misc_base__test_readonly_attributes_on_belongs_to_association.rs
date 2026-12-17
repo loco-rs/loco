@@ -15,7 +15,7 @@ pub struct ReadonlyAuthorPost {
 }
 
 async fn write(tx: &Transaction<'_>, post: ReadonlyAuthorPost, author2: Author) {
-    let _ = post.change().author_id(author2.id.get()).update(tx).await;
+    let _ = post.change().set(ReadonlyAuthorPost::author_id, author2.id.get()).update(tx).await;
 }
 
 fn main() {}

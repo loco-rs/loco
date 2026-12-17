@@ -19,5 +19,5 @@ pub struct Company {
 }
 
 fn main() {
-    let _ = Company::new().type_("SpecialCo");
+    let _ = Company::new().set(Company::type_, "SpecialCo");
 }

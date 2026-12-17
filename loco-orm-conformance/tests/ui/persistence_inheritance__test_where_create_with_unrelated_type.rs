@@ -25,7 +25,7 @@ pub struct Company {
 }
 
 async fn run(db: &Db) -> Result<Company> {
-    Company::new().type_(WhichAccount::Account).create(db).await
+    Company::new().set(Company::type_, WhichAccount::Account).create(db).await
 }
 
 fn main() {}

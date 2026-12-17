@@ -28,7 +28,10 @@ async fn test_can_validate_model() {
         .expect("Failed to boot test application");
 
     // The remaining required columns are not set: `validate()` checks the rules without writing.
-    let res = User::new().name("1").email("invalid-email").validate();
+    let res = User::new()
+        .set(User::name, "1")
+        .set(User::email, "invalid-email")
+        .validate();
 
     // `Error::Validation` carries a typed `ValidationErrors`; snapshot its `(field, message)` pairs.
     let errors = res.expect_err("the name and the email are invalid");
@@ -369,10 +372,10 @@ async fn unique_email_is_validated_by_the_model() {
     // `create_with_password` checks first and answers `EntityAlreadyExists`; the model's own
     // `#[validate(uniqueness)]` is the net under every other writer.
     let res = User::new()
-        .email("user1@example.com")
-        .password("x")
-        .api_key("lo-other")
-        .name("framework")
+        .set(User::email, "user1@example.com")
+        .set(User::password, "x")
+        .set(User::api_key, "lo-other")
+        .set(User::name, "framework")
         .create(&boot.app_context.db)
         .await;
 

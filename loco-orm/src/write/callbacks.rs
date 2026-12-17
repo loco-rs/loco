@@ -39,7 +39,7 @@ pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 /// An `after_create` / `after_update` / `after_save` callback: the stored row and what the write changed.
-pub type AfterWrite<M> = Box<dyn Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync>;
+pub(crate) type AfterWrite<M> = Box<dyn Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync>;
 
 /// What the last write changed (Rails `saved_changes`, `saved_change_to_<attr>?`,
 /// `attribute_before_last_save`), read in `after_create` / `after_update` / `after_save`.
@@ -831,7 +831,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `around_create` that may not yield ([`Yield::Skip`]).
-    pub fn around_create_or_skip(
+    pub(crate) fn around_create_or_skip(
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {
@@ -842,7 +842,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `around_update` that may not yield ([`Yield::Skip`]).
-    pub fn around_update_or_skip(
+    pub(crate) fn around_update_or_skip(
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {

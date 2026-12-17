@@ -67,7 +67,7 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
-```rust,no_run
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
@@ -192,11 +192,12 @@ rows)], &["aircraft"])` writes rows as given, with no labels or generated keys;
 `has_many :through` one join model as well as a `has_and_belongs_to_many`, with a composite owner
 key too. A list or map in a plain text column is written as its YAML (Rails' `with_yaml_fallback`).
 
-```rust,ignore
+```rust
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # #[model(table_name = "cats")]
+# #[has_and_belongs_to_many(posts: Post)]
 # pub struct Cat { pub id: Id<Cat>, pub name: String }
 # #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String }
@@ -207,8 +208,10 @@ Ok(Fixtures::new()
     .with_template(|expr| Ok(expr.trim().to_uppercase()))
     .table::<Cat>("tom:\n  name: <%= tom %>\n")?
     .table::<Post>("one:\n  title: First\n")?
-    // A habtm join table: label -> label.
-    .join_table("cats_posts", "- cat: tom\n  post: one\n")?
+    // A habtm join table (`cats_posts`); `cat:` and `post:` name fixture labels.
+    .join_source_ref(Cat::posts, "cat")
+    .join_target_ref(Cat::posts, "post")
+    .join_table(Cat::posts, "tom_one:\n  cat: tom\n  post: one\n")?
     .chunk_rows(500)
     .chunk_bytes(64 * 1024))
 # };
@@ -256,7 +259,7 @@ assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().fir
 
 `Fixtures::table::<M>(yaml)` rejects a file whose `_fixture: model_class:` names another model. `Fixtures::table_as::<M>(yaml)` loads the file as `M` whatever it names, the way Rails' `set_fixture_class bad_posts: Post` prevails over the file's own `model_class`. An unquoted all-zero scalar (`000`, which Psych reads as the octal integer 0) is the integer 0 in an integer column.
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;
 # fn main() {}
@@ -266,3 +269,23 @@ assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().fir
 let fx = Fixtures::new().table_as::<Post>("_fixture:\n  model_class: BadPostModel\n\nwelcome:\n  title: Welcome\n")?;
 # Ok(()) }
 ```
+
+## 596. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Fixture helpers**
+
+| Name | What it is |
+|---|---|
+| `CompositeFixtureKey` | A composite key of integer columns, built from the per-column values of a fixture row. |
+| `FixtureRow` | One row of Fixtures::table_rows: `(column, value)` in Rails' key order. |
+| `all_table_names` | The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of `paths`, at any depth, named by its path below that director |
+| `composite_key` | The key tuple of the composite-key row labelled `label`: each key column's value as the row gives it, else Rails' `composite_identify` for that column (a partia |
+| `config_model_class` | The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`). |
+| `encrypted_document` | encrypted for a `json` column: the YAML mapping is encrypted as a JSON document and stored as the column's JSON value (`EncryptedDocument`, D2131). |
+| `enum_names_bool` | enum_names for a boolean enum (Rails' `enum :boolean_status, &#123; enabled: true, disabled: false }`). |
+| `enum_names_nullable` | enum_names for an enum with a name for NULL (Rails' `enum :last_read, &#123; unread: 0, forgotten: nil }`): `None` stands for NULL. |
+| `from_parts` | The key from one value per key column, `None` when the width differs. |
+| `get_composite` | The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`). |
+| `raw_value` | The raw value of `column` in the row labelled `label` of `M`'s table, as read from the file (Rails `FixtureSet::File#each` yields each row's hash): `None` when  |

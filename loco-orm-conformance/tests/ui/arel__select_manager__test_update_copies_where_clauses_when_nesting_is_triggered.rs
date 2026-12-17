@@ -10,6 +10,6 @@ fn main() {
     let _ = User::filter(User::id.eq(Id::<User>::new(10)))
         .limit(42)
         .change()
-        .id(Id::<User>::new(1));
+        .set(User::id, Id::<User>::new(1));
 }
 // probe-expects: E0599

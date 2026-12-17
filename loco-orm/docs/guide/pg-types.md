@@ -175,7 +175,7 @@ SQLite the use fails with `Error::Unsupported { feature: "jsonb containment", ..
 
 Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -218,7 +218,7 @@ The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polyg
 `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
 copied out of `psql` is a Rust value:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -257,7 +257,7 @@ On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitStr
 
 Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -293,7 +293,11 @@ Test: `tests/sr_generated.rs` (`guide_collate`).
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::pg::*;
+# use std::net::IpAddr;
+# fn main() {}
 #[model(table_name = "bookings")]
 pub struct Booking {
     pub id: Id<Booking>,
@@ -305,11 +309,13 @@ pub struct Booking {
     pub tags: Option<Hstore>,              // hstore (needs `CREATE EXTENSION hstore`)
 }
 
-Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(&db).await?;
+# async fn run(db: Db, d1: Date, d2: Date, d: Date, addr: IpAddr) -> Result<()> {
+Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create(&db).await?;
 Booking::query().filter(Booking::stay.contains_value(d)).all(&db).await?;   // stay @> $1
 Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(&db).await?; // <<=
 Booking::query().filter(Booking::tags.has_key("color")).all(&db).await?;    // tags ? $1
-Booking::new().stay(PgRange::from(d1..d2)).expires(Infinitable::Infinity).create(db).await?;
+# let db = &db;
+Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create(db).await?;
 Booking::query().filter(Booking::stay.contains_value(d)).all(db).await?;   // stay @> $1
 Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all(db).await?; // <<=
 Booking::query().filter(Booking::tags.has_key("color")).all(db).await?;    // tags ? $1
@@ -360,13 +366,12 @@ as its JSON text.
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
 because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
 
-<!-- no_run: PostgreSQL only (interval columns); SQLite answers `Unsupported` -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # use loco_orm::pg::PgInterval;
 #[model(table_name = "spans")]
 pub struct Span {
@@ -387,13 +392,16 @@ Rails: `t.interval`.
 
 Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn run(s: &mut Schema) {
 s.create_schema("app");
 s.create_enum("app.mood", ["sad", "ok"]);
 s.create_table("app.people", |t| { t.id(); t.enum_native("feel", "app.mood"); });
 s.add_enum_value("app.mood", "happy");
 s.rename_enum_value("app.mood", "ok", "fine");
 s.rename_enum("app.mood", "feeling");      // stays in `app`
+# }
 ```
 
 `create_enum` / `drop_enum` / `add_enum_value` / `rename_enum` / `rename_enum_value` and the
@@ -404,13 +412,12 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 
 `float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
 
-<!-- no_run: PostgreSQL only (infinite dates); SQLite answers `Unsupported` -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Thing>(&db).await?; run(&db).await }
+# fn main() {}
 # use loco_orm::pg::Infinitable;
 # #[model(table_name = "qc_things")]
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
@@ -426,7 +433,7 @@ Dates before the common era are written the way PostgreSQL wants them: chrono ye
 
 `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -448,7 +455,7 @@ PostgreSQL only.
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -472,7 +479,7 @@ an hstore expression, so `update_all` edits keys in place; both key tests are ty
 list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
 `is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -493,10 +500,15 @@ Store::filter(Store::name.eq("a")).change()
 
 In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
 
-```rust,ignore
+```rust,no_run
+# // no_run: needs PostgreSQL (installed extensions)
+# use loco_orm::prelude::*;
+# async fn run(db: &Db) -> Result<()> {
 let schema = db.schema();
 schema.extension_enabled("hstore").await?;      // true / false
 schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
+# Ok(()) }
+# fn main() {}
 ```
 
 `extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
@@ -530,7 +542,7 @@ schema.foreign_table_exists("foreign_professors").await?;   // true
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn run(db: &Db) -> Result<()> {
@@ -555,7 +567,7 @@ db.schema().table_exists("other.moods").await?;       // schema-qualified table 
 `DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
 `Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -586,7 +598,7 @@ reject invalid text on write, so there `value` is only `None` for a document tha
 let item = Item::find(id, db).await?;
 if let Some(p) = &item.payload {
     // p.raw == "---", p.value == None  when the column holds invalid JSON
-    # let _ = (&p.raw, &p.value);
+# let _ = (&p.raw, &p.value);
 }
 item.change()
     .set(Item::payload, LenientJson::new(serde_json::json!("fixed")))
@@ -599,13 +611,12 @@ item.change()
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
 
-<!-- no_run: PostgreSQL only (ltree); SQLite answers `Unsupported` -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Tree>(&db).await?; run(&db).await }
+# fn main() {}
 # use loco_orm::pg::*;
 # #[model(table_name = "qc_trees")]
 # pub struct Tree { pub id: Id<Tree>, pub path: Option<Ltree> }
@@ -669,13 +680,12 @@ Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(k
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
 (`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
 
-<!-- no_run: PostgreSQL only (array columns); SQLite answers `Unsupported` -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
+# fn main() {}
 # use serde_json::json;
 # #[model(table_name = "events")]
 # pub struct Event {
@@ -702,7 +712,7 @@ added after the table with `s.add_exclusion_constraint("availabilities", "listin
 (needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
 `Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -740,7 +750,7 @@ in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as 
 `!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
 returns `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -759,7 +769,7 @@ Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("engl
 `Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
 `t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -831,7 +841,7 @@ Price::query().select((Price::cost.cash_words(),));                 // "Two doll
 `BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
 `Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -854,7 +864,7 @@ Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep t
 and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
 `polygon` does not compile. PostgreSQL only; SQLite returns `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -908,7 +918,7 @@ one as an array of ranges; this is invisible in the typed API, but a hand-writte
 selects a bare multirange column still fails, so use the typed form. PostgreSQL only; SQLite returns
 `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -941,7 +951,7 @@ change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infin
 `PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
 an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -999,7 +1009,7 @@ form, so use it in a condition or a rank, not as a selected column.
 Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
 stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1055,12 +1065,20 @@ Every operator trait below is re-exported from `loco_orm::prelude::*`; import th
 - Money: `MoneyOps` (`divided_by`).
 - XML: `XmlOps` and `XmlText`.
 
-```rust,ignore
+```rust
 use loco_orm::prelude::*;
+# use loco_orm::pg::{BitString, Box2D};
+# fn main() {}
+# #[model(table_name = "shapes")]
+# pub struct Shape { pub id: Id<Shape>, pub dims: Box2D }
+# #[model(table_name = "flags")]
+# pub struct Flags { pub id: Id<Flags>, pub mask: BitString }
+# fn run() {
 
 // the same shape for every trait: import the prelude, call on a typed column
-let wide = Shape::Dims.height().gt(10.0);
-let bits = Flags::Mask.set_bit(3, 1).concat_bits(Flags::Mask);
+let wide = Shape::dims.height().gt(10.0);
+let bits = Flags::mask.set_bit(3, 1).concat_bits(Flags::mask);
+# }
 ```
 
 ## 422. `hstore` columns: stores, arrays and store accessors (EA, D706)
@@ -1072,7 +1090,7 @@ An `hstore` column is a typed `Hstore` (a map of text keys to optional text), an
 
 Rails' `store_accessor :settings, :language` over an `hstore` is a typed key projection, `Key::hstore`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -1156,13 +1174,17 @@ answers `Error::Unsupported`.
 `Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
 It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table_name = "holes")]
 pub struct Hole {
     pub id: Id<Hole>,
     pub ints: Vec<Option<i32>>,
 }
-Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
+# async fn run(db: Db) -> Result<()> {
+Hole::new().set(Hole::ints, vec![Some(1), None, Some(3)]).create(&db).await?;
+# Ok(()) }
 ```
 
 ## 435. Two-dimensional arrays (D781)
@@ -1172,13 +1194,17 @@ that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `b
 `Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
 NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table_name = "grids")]
 pub struct Grid {
     pub id: Id<Grid>,
     pub cells: Vec<Vec<i32>>,
 }
-Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+# async fn run(db: Db) -> Result<()> {
+Grid::new().set(Grid::cells, vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+# Ok(()) }
 ```
 
 ## 436. Native PostgreSQL enums (D782, D783)
@@ -1188,13 +1214,17 @@ column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_lis
 reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
 are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[db_enum(native = "mood")]
 pub enum Mood { Happy, Sad }
 
 #[model(table_name = "people")]
 pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
+# async fn run(db: Db) -> Result<()> {
 Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+# Ok(()) }
 ```
 
 ## 456. The other PostgreSQL operator traits (SX, D1130)
@@ -1327,9 +1357,12 @@ spelling or case is not a change, while a changed prefix is.
 
 ## 503. PostgreSQL index operator classes
 
-```rust,ignore
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn run(s: &mut Schema) {
 s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 // CREATE INDEX ... ON "things" ("name" text_pattern_ops)
+# }
 ```
 
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
@@ -1360,7 +1393,7 @@ is a `match`; an illegal move is a `ValidationErrors` with a base error, so call
 like a failed `create`. A helper that writes one model takes `&impl Writes<Model>` and runs on the pool
 or in a transaction alike; `db.now()` is the clock `created_at` uses.
 
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 use loco_orm::error::ValidationErrors;
@@ -1406,17 +1439,23 @@ Rails' `x.tags << "three"; x.save!` changes the array in place. A record here ne
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
 
 > Syntax sketch, not compiled (the bookstore has no array column); `tests/st_array_mutate.rs` runs it.
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "st_posts")]
+# pub struct Post { pub id: Id<Post>, pub tags: Vec<String> }
+# async fn run(db: Db, x: Post) -> Result<()> {
 let mut tags = x.tags.clone();
 tags.push("three".to_string());
-let change = x.change().tags(tags);
+let change = x.change().set(Post::tags, tags);
 assert!(change.has_changes_to_save());
 let x = change.update(&db).await?;
+# Ok(()) }
 ```
 
 ## 515. `tsvector` and domain columns (AH, D1250)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;

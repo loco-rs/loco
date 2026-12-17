@@ -1,41 +1,5 @@
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:21:20
+error[E0063]: missing field `company_id` in initializer of `NewAccount`
+  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:21:21
    |
-21 |     Account::new().create(db).await
-   |                    ^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:13:1
-   |
-13 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:21:5
-   |
-21 |     Account::new().create(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:13:1
-   |
-13 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
-
-error[E0277]: cannot create `Account`: required column `account::__names::company_id` (`loco_orm::Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:21:31
-   |
-21 |     Account::new().create(db).await
-   |                               ^^^^^ set this column before `.create(..)`
-   |
-   = help: the trait `loco_orm::col::IsSet<Account, account::__names::company_id, loco_orm::Id<Company>>` is not implemented for `loco_orm::write::Unset`
-note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_not_optional_relation.rs:13:1
-   |
-13 | #[model(table_name = "accounts")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewAccount::<(S0,)>::create`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+21 |     Account::create(NewAccount {}, db).await
+   |                     ^^^^^^^^^^ missing `company_id`

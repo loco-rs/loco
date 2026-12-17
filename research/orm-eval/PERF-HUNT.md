@@ -518,3 +518,33 @@ python3 research/orm-eval/perf-hunt/pg-table.py /tmp/pgtable   # prints the tabl
 ```
 
 Notes: the raw-sqlx b2-b4 values here (367/448/346) are higher than the in-repo `loco-orm-bench` harness gave earlier (229/319/263), so ratios differ by harness; both put loco-orm at or below raw. c10 and c11 are included in the table. Rails ActiveRecord is not in this run (no Ruby/pg gem here). No loco-orm code changed for this section.
+
+## Profile of the engine-bound cells (callgrind, client process, release)
+
+Cells profiled: SQLite b3 insert, b4 update, b5 eager; PostgreSQL b1, b2, b5. Instruction counts are per-op deltas between a low and a high iteration run, so setup (connect, seed, statement prepare) is excluded.
+
+| Cell | client instr / op | Where it goes | Verdict |
+|---|---|---|---|
+| sqlite b3 | 49k | `sqlite3_step` 48.2M of 50.1M inclusive (about 95%); WAL checksum/frame lookup inside it | engine-bound |
+| sqlite b4 | 26k | `sqlite3_step` 22.3M of 23.3M inclusive (about 95%); `format_inner` 4.8% | engine-bound |
+| sqlite b5 | 6.7M / iter | `sqlite3_step` about 40%; `Post::__from_row` 17%; malloc/free about 9% | engine plus decode |
+| pg b1 | 23k | one round trip; client side is a small slice | network/server-bound |
+| pg b2 | 663k (6.6k/row) | `__from_row` 42% of `fetch_models`; `String` decode + `get_string` 7% | network/server-bound |
+| pg b5 | 7.8M / iter | `Include::load_with` 89%, `__from_row` 20%, string decode 12%, `binary_cell` 8% | network/server-bound |
+
+Fixed cost, not per-op: PostgreSQL connection setup (SCRAM sha256) is 85.6M instructions per process, 58% of a short pg_b1 profile.
+
+Code candidates, in order: N1 text decode (`get_string` / `SqlType::decode`), N2 PostgreSQL `binary_cell`, N3 `format_inner` in SQL building on the update path, N4 `Mutex::lock_contended` in the SQLite direct path. Each is worth a few percent of client CPU and under 5% of a ratio on PostgreSQL; none changes the engine-bound verdict. They supersede the earlier c2/c3/c5/c9/c10 items.
+
+### Bench change: content checks moved out of the timed loop
+
+b2 and b5 used to run `Sums::assert_seeded` (and, in b5, `users_sum`) inside the timed loop for loco-orm and raw sqlx, about 21-25% of b5 client CPU; sea-orm and diesel only checked counts. The loop now keeps the last result and runs the full check once after the clock stops (`timed_then!`), for every contender. The cheap structural asserts (row counts, first id) stay in the loop.
+
+5 passes, medians, SeaORM / loco-orm (min-max) [loco-orm / raw sqlx]:
+
+| | b1 | b2 | b3 | b4 | b5 |
+|---|---|---|---|---|---|
+| SQLite | 43.4x (42.5-44.3) [0.06] | 14.2x (13.9-14.6) [0.06] | 5.0x (4.8-5.1) [0.15] | 8.6x (8.3-8.7) [0.15] | 2.9x (2.7-2.9) [0.37] |
+| PostgreSQL | 1.32x (1.28-1.39) [0.91] | 1.47x (1.40-1.55) [0.76] | 2.55x (2.34-2.93) [0.40] | 2.50x (2.34-2.86) [0.45] | 1.10x (1.05-1.11) [0.96] |
+
+Microseconds per op (loco-orm / SeaORM / raw sqlx): SQLite b1 2.0/86.0/31.9, b2 31.8/447.5/532.7, b3 17.9/89.2/116.7, b4 10.0/85.8/66.1, b5 2089/5924/5685. PostgreSQL b1 55.6/73.3/62.5, b2 142.8/209.3/187.9, b3 140.4/360.6/325.1, b4 116.2/316.8/256.4, b5 11022/12050/11514.

@@ -1,8 +1,8 @@
-error[E0599]: no method named `title_unknown` found for struct `NewTopic<__State>` in the current scope
-  --> tests/ui/attributes_attribute_methods__test_bulk_updates_respect_access_control.rs:13:26
+error[E0599]: no associated function or constant named `title_unknown` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_bulk_updates_respect_access_control.rs:13:37
    |
- 6 | #[model(table_name = "topics")]
-   | ------------------------------- method `title_unknown` not found for this struct
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `title_unknown` not found for this struct
 ...
-13 |     let _ = Topic::new().title_unknown(1);
-   |                          ^^^^^^^^^^^^^ method not found in `NewTopic<()>`
+13 |     let _ = Topic::new().set(Topic::title_unknown, 1);
+   |                                     ^^^^^^^^^^^^^ associated function or constant not found in `Topic`

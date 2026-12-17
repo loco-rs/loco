@@ -7,22 +7,38 @@ use loco_orm_conformance::prelude::*;
 
 /// `CREATE TABLE`, then `dump_table_schema(table)`, then drop.
 async fn dumped(setup: &[&str], table: &str) -> (String, Mig) {
+    dumped_on(setup, table, false).await
+}
+
+/// [`dumped`] with `public` on the `search_path`, for a type an extension installs there.
+async fn dumped_with_public(setup: &[&str], table: &str) -> (String, Mig) {
+    dumped_on(setup, table, true).await
+}
+
+async fn dumped_on(setup: &[&str], table: &str, public: bool) -> (String, Mig) {
     let m = Mig::new().await;
-    m.execute(&format!("DROP TABLE IF EXISTS {table}"))
+    let db = if public {
+        m.db_with_public().await
+    } else {
+        m.db().clone()
+    };
+    raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+        .run(&db)
         .await
         .unwrap();
     for sql in setup {
-        m.execute(sql)
+        raw::execute(sql)
+            .run(&db)
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
-    let out = m
-        .db()
+    let out = db
         .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
-    m.execute(&format!("DROP TABLE IF EXISTS {table}"))
+    raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+        .run(&db)
         .await
         .unwrap();
     (out, m)
@@ -96,9 +112,9 @@ async fn adapters__postgresql__citext__test_schema_dump_with_shorthand() {
     if rails_skipped() {
         return;
     }
-    let (out, _m) = dumped(
+    let (out, _m) = dumped_with_public(
         &[
-            "CREATE EXTENSION IF NOT EXISTS citext",
+            "CREATE EXTENSION IF NOT EXISTS citext SCHEMA public",
             "CREATE TABLE citexts (id serial primary key, cival citext default 'Cased Text'::citext)",
         ],
         "citexts",
@@ -147,9 +163,9 @@ async fn adapters__postgresql__ltree__test_schema_dump_with_shorthand() {
     if rails_skipped() {
         return;
     }
-    let (out, _m) = dumped(
+    let (out, _m) = dumped_with_public(
         &[
-            "CREATE EXTENSION IF NOT EXISTS ltree",
+            "CREATE EXTENSION IF NOT EXISTS ltree SCHEMA public",
             "CREATE TABLE ltrees (id serial primary key, path ltree)",
         ],
         "ltrees",
