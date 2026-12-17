@@ -1037,7 +1037,7 @@ impl DatabaseTasks {
     /// `development` the `test` databases come too, unless `skip_test_database` (Rails'
     /// `SKIP_TEST_DATABASE` or a `DATABASE_URL`) is set.
     #[must_use]
-    pub fn current_environments(environment: &str, skip_test_database: bool) -> Vec<String> {
+    pub(crate) fn current_environments(environment: &str, skip_test_database: bool) -> Vec<String> {
         let mut envs = vec![environment.to_owned()];
         if environment == "development" && !skip_test_database {
             envs.push("test".to_owned());
@@ -1354,8 +1354,8 @@ impl Cached<'_, Db> {
     ///
     /// # Errors
     /// The database's.
-    pub async fn truncate(&self, table: &str) -> Result<()> {
-        let done = DatabaseTasks::truncate(self.inner(), table).await;
+    pub async fn truncate(&self, table: impl AsRef<str>) -> Result<()> {
+        let done = DatabaseTasks::truncate(self.inner(), table.as_ref()).await;
         self.clear();
         done
     }
@@ -1364,8 +1364,9 @@ impl Cached<'_, Db> {
     ///
     /// # Errors
     /// The database's.
-    pub async fn truncate_tables(&self, tables: &[&str]) -> Result<()> {
-        let done = DatabaseTasks::truncate_tables(self.inner(), tables).await;
+    pub async fn truncate_tables(&self, tables: &[impl AsRef<str>]) -> Result<()> {
+        let names: Vec<&str> = tables.iter().map(AsRef::as_ref).collect();
+        let done = DatabaseTasks::truncate_tables(self.inner(), &names).await;
         self.clear();
         done
     }

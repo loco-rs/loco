@@ -273,7 +273,7 @@ impl DatabaseUrl {
 
     /// Rails `db_config._database=`: name the database, in the place it was named (`database`, else the
     /// `dbname` parameter).
-    pub fn set_database_name(&mut self, name: &str) {
+    pub(crate) fn set_database_name(&mut self, name: &str) {
         if self.database.is_some() || !self.params.iter().any(|(k, _)| k == "dbname") {
             self.database = Some(name.to_owned());
         } else if let Some((_, v)) = self.params.iter_mut().find(|(k, _)| k == "dbname") {
@@ -405,7 +405,7 @@ type ConfigHandler = std::sync::Arc<dyn Fn(&EnvConfig) -> Option<CustomConfig> +
 impl EnvConfig {
     /// Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned off).
     #[must_use]
-    pub const fn runs_database_tasks(&self) -> bool {
+    pub(crate) const fn runs_database_tasks(&self) -> bool {
         !self.replica && self.database_tasks
     }
 
@@ -567,7 +567,7 @@ impl DatabaseConfigs {
     /// Rails `configs_for(env_name:, include_hidden: true).each { |c| c._database = .. }`: give every
     /// configuration of `env` the database name `rename` makes of its current one. Each keeps its place,
     /// so the order of the configurations does not change.
-    pub fn rename_databases(&mut self, env: &str, mut rename: impl FnMut(&str) -> String) {
+    pub(crate) fn rename_databases(&mut self, env: &str, mut rename: impl FnMut(&str) -> String) {
         for (name, url, _) in &mut self.envs {
             if name == env
                 && let Some(db) = url.database_name().map(str::to_owned)

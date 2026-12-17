@@ -781,3 +781,37 @@ let r = with_encryption_context(EncryptionContext::new().frozen_encryption(true)
     book.change().set(Book::name, Some(Encrypted::new("New"))).update(&db)).await; // Err(Validation)
 # Ok(()) }
 ```
+
+## 592. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Crypto items**
+
+| Name | What it is |
+|---|---|
+| `decrypting` | Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`. |
+| `derive_from_with` | Key::derive_from with the configured digest (Rails `Key.derive_from` goes through `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class |
+
+**Encryption items**
+
+| Name | What it is |
+|---|---|
+| `EncryptedDocument` | A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is written as JSON, the JSON text is encrypted, and the encrypt |
+| `auto_filtered_parameters` | The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails `ActiveRecord::Encryption::AutoFilteredParameters`): `mod |
+| `compressor_id` | The compressor of this key set (Rails `encryptor.compressor`), as its type: crate::crypto::Zlib unless Encryptor::with_compressor set another (D2129). |
+| `try_with_compressor` | Encryptor::with_compressor that reports the refused combination: a custom compressor with `compress` off is `Errors::Configuration` ("compressor: can't be used  |
+| `unique_forms` | The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the current ciphertext, each previous deterministic scheme's, then  |
+
+**Key providers**
+
+| Name | What it is |
+|---|---|
+| `with_digest` | new with the derivation digest (`config.hash_digest_class`). |
+
+**Passwords**
+
+| Name | What it is |
+|---|---|
+| `PasswordInput` | What an assignment of the virtual `password`, `password_confirmation` and `password_challenge` attributes of Rails' `has_secure_password` carries (`None`: not a |
+| `validate_password` | Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order. |

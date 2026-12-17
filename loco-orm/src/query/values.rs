@@ -47,6 +47,7 @@ pub struct QueryValues {
     /// `none`: the query matches nothing.
     pub none: bool,
     /// `table`: the name a `from_table` reads.
+    #[doc(hidden)]
     pub table: Option<&'static str>,
 }
 

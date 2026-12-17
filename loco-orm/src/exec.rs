@@ -145,7 +145,7 @@ pub fn set_strict_strings_by_default(on: bool) {
 
 /// The current process-wide `strict_strings` default.
 #[must_use]
-pub fn strict_strings_by_default() -> bool {
+pub(crate) fn strict_strings_by_default() -> bool {
     STRICT_STRINGS_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
@@ -215,7 +215,7 @@ pub struct ConnectOptions {
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
 /// show secrets, D2134).
 #[must_use]
-pub fn redact_url(url: &str) -> String {
+pub(crate) fn redact_url(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };
@@ -639,7 +639,7 @@ impl ConnectOptions {
     /// Rails `keepalive`: the reaper pings a slot silent this long (less its jitter) and disconnects it when it does not
     /// answer. `None` (the default) never does.
     #[must_use]
-    pub const fn slot_keepalive(mut self, after: Option<Duration>) -> Self {
+    pub(crate) const fn slot_keepalive(mut self, after: Option<Duration>) -> Self {
         self.slot_keepalive = after;
         self
     }
@@ -654,7 +654,7 @@ impl ConnectOptions {
 
     /// Rails `max_connections: nil` or `-1`: the pool opens as many connections as are asked for.
     #[must_use]
-    pub const fn unlimited_connections(mut self, on: bool) -> Self {
+    pub(crate) const fn unlimited_connections(mut self, on: bool) -> Self {
         self.unlimited = on;
         self
     }
@@ -1716,7 +1716,7 @@ impl Db {
 
     /// Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on).
     #[must_use]
-    pub fn foreign_keys_enabled(&self) -> bool {
+    pub(crate) fn foreign_keys_enabled(&self) -> bool {
         self.inner.foreign_keys
     }
 
@@ -2138,7 +2138,7 @@ impl Db {
 
     /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
     /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
-    pub async fn subscribed<F, T>(
+    pub(crate) async fn subscribed<F, T>(
         &self,
         hook: impl Fn(&StatementEvent<'_>) + Send + Sync + 'static,
         fut: F,
@@ -2742,8 +2742,8 @@ impl Db {
 
     /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
     /// [`Db::columns_hash`] reads it again.
-    pub fn reset_column_information(&self, table: &str) {
-        self.inner.hooks.forget_table(table);
+    pub fn reset_column_information(&self, table: impl AsRef<str>) {
+        self.inner.hooks.forget_table(table.as_ref());
     }
 
     /// Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil).
@@ -2805,12 +2805,6 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
-    }
-
-    /// The pool's `query_cache:` setting ([`ConnectOptions::query_cache`]).
-    #[must_use]
-    pub fn query_cache_setting(&self) -> QueryCacheSetting {
-        self.inner.query_cache
     }
 
     /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'

@@ -2757,12 +2757,6 @@ pub enum Entry<T: Model> {
 }
 
 impl<T: Model> Entry<T> {
-    /// Whether this is a new record.
-    #[must_use]
-    pub const fn is_built(&self) -> bool {
-        matches!(self, Self::Built(_))
-    }
-
     /// The stored row, if this is one.
     #[must_use]
     pub fn stored(&self) -> Option<&T> {
