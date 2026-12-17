@@ -89,7 +89,10 @@ crate::ser_model!(BkStrictLog);
 impl Callbacks for BkFailing {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save_with_children(|_, pending| {
-            pending.build(BkFailing::audit_logs, BkStrictLog::new().set(BkStrictLog::message, "short"));
+            pending.build(
+                BkFailing::audit_logs,
+                BkStrictLog::new().set(BkStrictLog::message, "short"),
+            );
             Ok(())
         });
     }
