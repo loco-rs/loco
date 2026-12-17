@@ -115,6 +115,18 @@ pub struct Lifted {
     pub(crate) rest: Node,
 }
 
+/// The bound values of an `IN` list, as nodes.
+fn bind_list<E, T, L>(values: L) -> Vec<Node>
+where
+    L: IntoIterator,
+    L::Item: Value<E, T>,
+{
+    values
+        .into_iter()
+        .map(|v| Node::Bind(v.into_bind()))
+        .collect()
+}
+
 impl<S> Cond<S> {
     #[must_use]
     pub(crate) fn from_node(node: Node) -> Self {
@@ -186,11 +198,7 @@ impl<S> Cond<S> {
     pub fn any_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
         let mut conditions = conditions.into_iter().peekable();
         if conditions.peek().is_none() {
-            return Self::from_node(Node::In {
-                expr: Box::new(Node::Const(false)),
-                list: Vec::new(),
-                negated: false,
-            });
+            return Self::from_node(Node::within(Node::Const(false), Vec::new(), false));
         }
         Self::from_node(conditions.fold(Node::Const(false), |acc, c| acc.or(c.node)))
     }
@@ -1192,19 +1200,12 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let mut list: Vec<Node> = values
-            .into_iter()
-            .map(|v| Node::Bind(v.into_bind()))
-            .collect();
+        let mut list = bind_list::<Self, Self::Type, _>(values);
         // Rails' `ArrayHandler`: a one-value list is `col = value`.
         if list.len() == 1 {
             return Cond::from_node(self.into_node().binary(BinOp::Eq, list.remove(0)));
         }
-        Cond::from_node(Node::In {
-            expr: Box::new(self.into_node()),
-            list,
-            negated: false,
-        })
+        Cond::from_node(Node::within(self.into_node(), list, false))
     }
 
     /// Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`,
@@ -1230,29 +1231,16 @@ pub trait Compare: IntoExpr {
         let node = match (list.is_empty(), nil) {
             (true, false) => {
                 debug_assert!(!any);
-                Node::In {
-                    expr: Box::new(Node::Const(false)),
-                    list: Vec::new(),
-                    negated: false,
-                }
+                Node::within(Node::Const(false), Vec::new(), false)
             }
             (true, true) => is_null(expr),
-            (false, false) => Node::In {
-                expr: Box::new(expr),
-                list,
-                negated: false,
-            },
+            (false, false) => Node::within(expr, list, false),
             // A one-value list is `col = value` here too (Rails `ArrayHandler`).
             (false, true) if list.len() == 1 => expr
                 .clone()
                 .binary(BinOp::Eq, list.remove(0))
                 .or(is_null(expr)),
-            (false, true) => Node::In {
-                expr: Box::new(expr.clone()),
-                list,
-                negated: false,
-            }
-            .or(is_null(expr)),
+            (false, true) => Node::within(expr.clone(), list, false).or(is_null(expr)),
         };
         Cond::from_node(node)
     }
@@ -1263,19 +1251,12 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let mut list: Vec<Node> = values
-            .into_iter()
-            .map(|v| Node::Bind(v.into_bind()))
-            .collect();
+        let mut list = bind_list::<Self, Self::Type, _>(values);
         // `where.not(col: [value])` is `col != value`.
         if list.len() == 1 {
             return Cond::from_node(self.into_node().binary(BinOp::Ne, list.remove(0)));
         }
-        Cond::from_node(Node::In {
-            expr: Box::new(self.into_node()),
-            list,
-            negated: true,
-        })
+        Cond::from_node(Node::within(self.into_node(), list, true))
     }
 
     /// Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as
@@ -1285,15 +1266,8 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values
-            .into_iter()
-            .map(|v| Node::Bind(v.into_bind()))
-            .collect();
-        Cond::from_node(Node::In {
-            expr: Box::new(self.into_node()),
-            list,
-            negated: false,
-        })
+        let list = bind_list::<Self, Self::Type, _>(values);
+        Cond::from_node(Node::within(self.into_node(), list, false))
     }
 
     /// Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. An empty list is `1=1`.
@@ -1302,15 +1276,8 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values
-            .into_iter()
-            .map(|v| Node::Bind(v.into_bind()))
-            .collect();
-        Cond::from_node(Node::In {
-            expr: Box::new(self.into_node()),
-            list,
-            negated: true,
-        })
+        let list = bind_list::<Self, Self::Type, _>(values);
+        Cond::from_node(Node::within(self.into_node(), list, true))
     }
 
     /// `low <= self AND self <= high`.
@@ -1339,30 +1306,18 @@ pub trait Compare: IntoExpr {
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
             // Arel: a range that starts at +Infinity or ends at -Infinity is `attribute.in([])`, `1=0`.
-            return Cond::from_node(Node::In {
-                expr: Box::new(expr),
-                list: Vec::new(),
-                negated: false,
-            });
+            return Cond::from_node(Node::within(expr, Vec::new(), false));
         }
         let node = match (range.start_bound(), range.end_bound()) {
             // Arel writes a range with no bounds `attribute.not_in([])`, `1=1`.
-            (Bound::Unbounded, Bound::Unbounded) => Node::In {
-                expr: Box::new(expr),
-                list: Vec::new(),
-                negated: true,
-            },
+            (Bound::Unbounded, Bound::Unbounded) => Node::within(expr, Vec::new(), true),
             // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
             (Bound::Included(lo), Bound::Included(hi))
                 if infinite_bind(&lo.clone().into_bind())
                     && infinite_bind(&hi.clone().into_bind()) =>
             {
                 // `attribute.not_in([])`, which Arel writes `1=1`.
-                Node::In {
-                    expr: Box::new(expr),
-                    list: Vec::new(),
-                    negated: true,
-                }
+                Node::within(expr, Vec::new(), true)
             }
             // Rails: a range whose ends are equal is an equality.
             (Bound::Included(lo), Bound::Included(hi))
@@ -1408,11 +1363,7 @@ pub trait Compare: IntoExpr {
         let bind = |v: &V| Node::Bind(v.clone().into_bind());
         if empty_by_infinity(&range, |v: &V| v.clone().into_bind()) {
             // The range holds no value, so every row is outside it: `attribute.not_in([])`, `1=1`.
-            return Cond::from_node(Node::In {
-                expr: Box::new(expr),
-                list: Vec::new(),
-                negated: true,
-            });
+            return Cond::from_node(Node::within(expr, Vec::new(), true));
         }
         let mut parts = Vec::new();
         match range.start_bound() {
@@ -1425,11 +1376,11 @@ pub trait Compare: IntoExpr {
             Bound::Excluded(v) => parts.push(expr.clone().binary(BinOp::Ge, bind(v))),
             Bound::Unbounded => {}
         }
-        Cond::from_node(parts.into_iter().reduce(Node::or).unwrap_or(Node::In {
-            expr: Box::new(expr),
-            list: Vec::new(),
-            negated: false,
-        }))
+        Cond::from_node(parts.into_iter().reduce(Node::or).unwrap_or(Node::within(
+            expr,
+            Vec::new(),
+            false,
+        )))
     }
 
     /// `self IS NULL`.
@@ -3339,21 +3290,13 @@ pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<
                 .reduce(|all, next| all.or(next))
                 .expect("a group holds a key")
         } else {
-            Node::In {
-                expr: Box::new(key),
-                list: ids.into_iter().map(Node::Bind).collect(),
-                negated: false,
-            }
+            Node::within(key, ids.into_iter().map(Node::Bind).collect(), false)
         };
         morph_kind::<P>(stored).and(ids)
     });
     let Some(first) = terms.next() else {
         // `where(author: [])`: Rails writes `1=0`, the `IN ()` form (D249).
-        return Cond::from_node(Node::In {
-            expr: Box::new(Node::Const(false)),
-            list: Vec::new(),
-            negated: false,
-        });
+        return Cond::from_node(Node::within(Node::Const(false), Vec::new(), false));
     };
     Cond::from_node(terms.fold(first, |left, right| left.or(right)))
 }
@@ -3395,11 +3338,7 @@ pub trait RowCompare: Sized {
         let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
         match one_tuple(self.row_node(), &mut list) {
             Ok(all) => Cond::from_node(all),
-            Err(columns) => Cond::from_node(Node::In {
-                expr: Box::new(columns),
-                list,
-                negated: false,
-            }),
+            Err(columns) => Cond::from_node(Node::within(columns, list, false)),
         }
     }
 
@@ -3429,11 +3368,7 @@ pub trait RowCompare: Sized {
         let mut list: Vec<Node> = values.into_iter().map(Self::values_node).collect();
         match one_tuple(self.row_node(), &mut list) {
             Ok(all) => Cond::from_node(all.negate()),
-            Err(columns) => Cond::from_node(Node::In {
-                expr: Box::new(columns),
-                list,
-                negated: true,
-            }),
+            Err(columns) => Cond::from_node(Node::within(columns, list, true)),
         }
     }
 }
@@ -3624,14 +3559,14 @@ pub(crate) fn where_attribute<M: Model>(
         || vec![value.to_owned()],
         |encryption| (encryption.stored_forms)(value),
     );
-    Ok(Cond::from_node(Node::In {
-        expr: Box::new(Node::column(M::TABLE, column.name)),
-        list: forms
+    Ok(Cond::from_node(Node::within(
+        Node::column(M::TABLE, column.name),
+        forms
             .into_iter()
             .map(|text| Node::Bind(Bind::Text(text)))
             .collect(),
-        negated: false,
-    }))
+        false,
+    )))
 }
 
 /// The sign of a float infinity bound: `Some(1)` for `+inf`, `Some(-1)` for `-inf`.
