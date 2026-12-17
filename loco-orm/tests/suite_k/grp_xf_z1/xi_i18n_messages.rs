@@ -47,9 +47,9 @@ pub struct Memo {
 
 fn bad() -> loco_orm::error::ValidationErrors {
     Post::new()
-        .title("")
-        .qty(0)
-        .status("x")
+        .set(Post::title, "")
+        .set(Post::qty, 0)
+        .set(Post::status, "x")
         .validate()
         .unwrap_err()
 }
@@ -72,9 +72,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .message(&ErrorKind::Inclusion, "%{value} is not a %{attribute}")
         .model_name::<Post>("Article");
     let e = Post::new()
-        .title("ab")
-        .qty(1)
-        .status("x")
+        .set(Post::title, "ab")
+        .set(Post::qty, 1)
+        .set(Post::status, "x")
         .validate()
         .unwrap_err();
     assert_eq!(
@@ -86,7 +86,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // A rule's own `message` is interpolated too (Rails passes it through I18n with the same options).
-    let e = Memo::new().title("a").validate().unwrap_err();
+    let e = Memo::new().set(Memo::title, "a").validate().unwrap_err();
     assert_eq!(
         Messages::new()
             .translate::<Memo>(&e)
@@ -129,7 +129,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ["Article", "Articles", "Articles"]
     );
     assert_eq!(m.human_model_name::<Featured>(), "Article");
-    let e = Featured::new().title("").validate().unwrap_err();
+    let e = Featured::new()
+        .set(Featured::title, "")
+        .validate()
+        .unwrap_err();
     assert_eq!(
         m.translate::<Featured>(&e).details().next().unwrap().2,
         "(post) empty"
@@ -140,9 +143,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let title = |m: &Messages| {
         m.translate::<Post>(
             &Post::new()
-                .title("")
-                .qty(1)
-                .status("live")
+                .set(Post::title, "")
+                .set(Post::qty, 1)
+                .set(Post::status, "live")
                 .validate()
                 .unwrap_err(),
         )
@@ -165,9 +168,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .attribute_name(Post::title, "Headline");
     let t = m.translate::<Post>(
         &Post::new()
-            .title("")
-            .qty(1)
-            .status("live")
+            .set(Post::title, "")
+            .set(Post::qty, 1)
+            .set(Post::status, "live")
             .validate()
             .unwrap_err(),
     );
@@ -177,7 +180,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // A write that fails still hands the errors to the catalog.
-    let Err(Error::Validation(e)) = Post::new().title("").qty(0).status("x").create(db).await
+    let Err(Error::Validation(e)) = Post::new()
+        .set(Post::title, "")
+        .set(Post::qty, 0)
+        .set(Post::status, "x")
+        .create(db)
+        .await
     else {
         panic!("invalid");
     };

@@ -19,7 +19,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     let guard = db.preventing_writes();
     assert!(guard.is_preventing_writes());
 
-    let refused = Note::new().body("a").create(&guard).await;
+    let refused = Note::new().set(Note::body, "a").create(&guard).await;
     assert!(
         matches!(refused, Err(Error::ReadOnly { .. })),
         "{refused:?}"
@@ -28,11 +28,15 @@ async fn run(db: &Db, ddl: &[&str]) {
     // Nested `while_preventing_writes(false)`: writes through the inner executor land.
     let inner = guard.allowing_writes();
     assert!(!inner.is_preventing_writes());
-    let made = Note::new().body("b").create(inner).await.unwrap();
+    let made = Note::new()
+        .set(Note::body, "b")
+        .create(inner)
+        .await
+        .unwrap();
     assert_eq!(made.body, "b");
 
     // The guard is untouched: it still refuses, and still reads what was written.
-    let again = Note::new().body("c").create(&guard).await;
+    let again = Note::new().set(Note::body, "c").create(&guard).await;
     assert!(matches!(again, Err(Error::ReadOnly { .. })), "{again:?}");
     assert_eq!(Note::query().count(&guard).await.unwrap(), 1);
 }

@@ -93,7 +93,11 @@ async fn key_tests_and_edits() -> Result<()> {
         ("a", Hstore::new().with("a", "1")),
         ("c", Hstore::new().with("c", "3")),
     ] {
-        Store::new().name(n).attrs(h).create(&db).await?;
+        Store::new()
+            .set(Store::name, n)
+            .set(Store::attrs, h)
+            .create(&db)
+            .await?;
     }
     let count = |c: Cond<Store>| {
         let db = &db;
@@ -107,7 +111,10 @@ async fn key_tests_and_edits() -> Result<()> {
     // Edit keys in place with update_all.
     let n = Store::filter(Store::name.eq("a"))
         .change()
-        .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
+        .set(
+            Store::attrs,
+            Store::attrs.merge(Hstore::new().with("z", "9")),
+        )
         .update_all(&db)
         .await?;
     assert_eq!(n, 1);
@@ -115,7 +122,7 @@ async fn key_tests_and_edits() -> Result<()> {
     assert_eq!(a.attrs.unwrap().get("z"), Some("9"));
     Store::filter(Store::name.eq("ab"))
         .change()
-        .attrs(Store::attrs.without_key("b"))
+        .set(Store::attrs, Store::attrs.without_key("b"))
         .update_all(&db)
         .await?;
     let ab = Store::filter(Store::name.eq("ab")).sole(&db).await?;

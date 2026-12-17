@@ -31,9 +31,9 @@ async fn postgres_network_dirty_tracking() {
     .await
     .unwrap();
     let rec = Net::new()
-        .cidr(Some("192.168.0.0/24".parse().unwrap()))
-        .inet(Some("10.1.2.3".parse().unwrap()))
-        .mac(Some("aa:bb:cc:dd:ee:ff".parse().unwrap()))
+        .set(Net::cidr, Some("192.168.0.0/24".parse().unwrap()))
+        .set(Net::inet, Some("10.1.2.3".parse().unwrap()))
+        .set(Net::mac, Some("aa:bb:cc:dd:ee:ff".parse().unwrap()))
         .create(&db)
         .await
         .unwrap();
@@ -42,13 +42,13 @@ async fn postgres_network_dirty_tracking() {
     assert!(!rec
         .clone()
         .change()
-        .mac(Some("AA-BB-CC-DD-EE-FF".parse().unwrap()))
+        .set(Net::mac, Some("AA-BB-CC-DD-EE-FF".parse().unwrap()))
         .has_changes_to_save());
     // Changing only the prefix of a cidr is.
     assert!(rec
         .clone()
         .change()
-        .cidr(Some("192.168.0.0/25".parse().unwrap()))
+        .set(Net::cidr, Some("192.168.0.0/25".parse().unwrap()))
         .has_changes_to_save());
     // An invalid address is refused when parsed.
     assert!("not an address".parse::<Inet>().is_err());

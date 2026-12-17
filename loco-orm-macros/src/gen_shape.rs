@@ -78,6 +78,7 @@ impl<'a> Generator<'a> {
                     });
                     // The setter under its own name, then under each alias name.
                     let setter = |name: &Ident| {
+                        codemod_dump(&self.model_name, name, "plain", ident);
                         quote! {
                             pub fn #name(
                                 mut self,
@@ -122,6 +123,7 @@ impl<'a> Generator<'a> {
                         let bind = morph.bind_of(&p, &quote!(id));
                         quote! { #key_enum::#variant(id) => (#stored, #bind) }
                     });
+                    codemod_dump(&self.model_name, ident, "morph", ident);
                     quote! {
                         pub fn #ident(
                             mut self,
@@ -178,6 +180,7 @@ impl<'a> Generator<'a> {
                     let bind = morph.bind_of(&p, &quote!(id));
                     quote! { #key_enum::#variant(id) => (#stored, #bind) }
                 });
+                codemod_dump(&self.model_name, ident, "morph", ident);
                 optional.push(quote! {
                     pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(mut self, value: V) -> Self {
                         match #p::MorphAssign::<#key_enum, W>::into_morph(value) {
@@ -213,6 +216,7 @@ impl<'a> Generator<'a> {
             }
             for (name, _) in self.aliases.iter().filter(|(_, t)| t == &field.column) {
                 let name = format_ident!("{}", name);
+                codemod_dump(&self.model_name, &name, "plain", ident);
                 if field.nullable {
                     optional.push(quote! {
                         pub fn #name<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
@@ -235,6 +239,7 @@ impl<'a> Generator<'a> {
                     });
                 }
             }
+            codemod_dump(&self.model_name, ident, "plain", ident);
             if field.nullable {
                 optional.push(quote! {
                     pub fn #ident<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
@@ -264,6 +269,7 @@ impl<'a> Generator<'a> {
             let column = format!("~{}", field.ident.unraw());
             if let Some((precision, scale)) = field.decimal_cast {
                 let (precision, scale) = (opt_u32(precision), opt_u32(scale));
+                codemod_dump(&self.model_name, ident, "decimal", ident);
                 optional.push(quote! {
                     /// `#[transient(decimal(..))]`: cast as Rails' decimal attribute, read by the validations.
                     pub fn #ident(mut self, value: impl ::core::convert::Into<#krate::validate::DecimalInput>) -> Self {
@@ -277,6 +283,7 @@ impl<'a> Generator<'a> {
                 });
                 continue;
             }
+            codemod_dump(&self.model_name, ident, "plain", ident);
             optional.push(quote! {
                 /// `#[transient]`: read by the validations, never stored.
                 pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
@@ -674,7 +681,7 @@ impl<'a> Generator<'a> {
     }
 
     /// `NewPost`: one public field per insertable column, the plain-struct form of the create
-    /// shape (`Post::create(db, NewPost { title, ..Default::default() })`). A column the insert
+    /// shape (`Post::create(NewPost { title, ..Default::default() }, db)`). A column the insert
     /// needs is `T`; a nullable, defaulted, generated or `#[param(skip)]` one is `Option<T>`.
     pub(crate) fn new_struct(&self) -> Tokens {
         let krate = &self.krate;
@@ -715,7 +722,7 @@ impl<'a> Generator<'a> {
         }
         let de = self.de_impl(&name, &reads, &de_bounds);
         quote! {
-            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(db, NewPost { .. })`,
+            /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }, db)`,
             /// or deserialized from request params. `validate` checks the model's rules without the database.
             #[allow(dead_code)]
             #vis struct #name { #(#fields)* }
@@ -783,7 +790,7 @@ impl<'a> Generator<'a> {
     }
 
     /// `PostChanges`: one `Option` per settable column, the plain-struct form of an update
-    /// (`post.update(db, PostChanges { title: Some(..), ..Default::default() })`). `None` leaves
+    /// (`post.update(PostChanges { title: Some(..), ..Default::default() }, db)`). `None` leaves
     /// the column alone; a nullable column is `Option<Option<T>>`, so `Some(None)` writes NULL.
     pub(crate) fn changes_struct(&self) -> Tokens {
         let krate = &self.krate;
@@ -822,7 +829,7 @@ impl<'a> Generator<'a> {
         }
         let de = self.de_impl(&name, &reads, &bounds);
         quote! {
-            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(db, PostChanges { .. })`,
+            /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }, db)`,
             /// or deserialized from PATCH params. A `None` field is left as it is.
             #[allow(dead_code)]
             #[derive(::core::default::Default)]

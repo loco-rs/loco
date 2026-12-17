@@ -53,9 +53,9 @@ async fn join_rows(db: &Db) -> Result<i64> {
 
 /// Delete keeps the join rows, restore returns the labels, force delete takes them.
 async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
-    let bug = Label::new().name("bug").create(db).await?;
-    let docs = Label::new().name("docs").create(db).await?;
-    let issue = Issue::new().title("Crash").create(db).await?;
+    let bug = Label::new().set(Label::name, "bug").create(db).await?;
+    let docs = Label::new().set(Label::name, "docs").create(db).await?;
+    let issue = Issue::new().set(Issue::title, "Crash").create(db).await?;
     issue.assoc(Issue::labels).push(&bug, db).await?;
     issue.assoc(Issue::labels).push(&docs, db).await?;
     assert_eq!(join_rows(db).await?, 2);
@@ -98,10 +98,16 @@ pub struct Sticker {
 /// A polymorphic target that is gone: strict preload is `NotFound`, `.optional()` answers nil
 /// (Rails' default `preload(:subject)`), and the other rows still load.
 async fn guide_morph_optional(db: &Db) -> Result<()> {
-    let bug = Label::new().name("keep").create(db).await?;
-    let gone = Issue::new().title("gone").create(db).await?;
-    Sticker::new().subject(bug.id).create(db).await?;
-    Sticker::new().subject(gone.id).create(db).await?;
+    let bug = Label::new().set(Label::name, "keep").create(db).await?;
+    let gone = Issue::new().set(Issue::title, "gone").create(db).await?;
+    Sticker::new()
+        .set_morph(Sticker::subject, bug.id)
+        .create(db)
+        .await?;
+    Sticker::new()
+        .set_morph(Sticker::subject, gone.id)
+        .create(db)
+        .await?;
     gone.force_destroy(db).await?;
     let strict = Sticker::query().includes(Sticker::subject).all(db).await;
     assert!(matches!(strict, Err(Error::NotFound { .. })));
@@ -132,9 +138,12 @@ pub struct Profile {
 async fn guide_apply_to_nil(db: &Db) -> Result<()> {
     let unset = Profile::new().create(db).await?;
     assert_eq!(unset.nick, None);
-    let nil = Profile::new().nick(None::<String>).create(db).await?;
+    let nil = Profile::new()
+        .set(Profile::nick, None::<String>)
+        .create(db)
+        .await?;
     assert_eq!(nil.nick.as_deref(), Some("anon"));
-    let spaced = Profile::new().nick("  x ").create(db).await?;
+    let spaced = Profile::new().set(Profile::nick, "  x ").create(db).await?;
     assert_eq!(spaced.nick.as_deref(), Some("x"));
     assert_eq!(
         Profile::normalize_nick(None::<String>).as_deref(),
@@ -159,11 +168,15 @@ pub struct Page {
 /// `alias_attribute :heading, :title`: the alias is a second const of the column and a second setter
 /// on the create shape and the changeset; the SQL names the real column.
 async fn guide_alias_attribute(db: &Db) -> Result<()> {
-    let page = Page::new().heading("Hi").reads(2).create(db).await?;
+    let page = Page::new()
+        .set(Page::title, "Hi")
+        .set(Page::hits, 2)
+        .create(db)
+        .await?;
     let page = page
         .change()
-        .heading("Bye")
-        .reads(Page::reads + 1)
+        .set(Page::title, "Bye")
+        .set(Page::hits, Page::reads + 1)
         .update(db)
         .await?;
     assert_eq!((page.title.as_str(), page.hits), ("Bye", 3));
@@ -188,10 +201,11 @@ pub struct Locked {
 
 /// Rails' `StaleObjectError#attempted_action`: `update`, `destroy` or `touch`.
 async fn guide_stale_action(db: &Db) -> Result<()> {
-    let one = Locked::new().n(1).create(db).await?;
+    let one = Locked::new().set(Locked::n, 1).create(db).await?;
     let two = Locked::find(one.id, db).await?;
-    one.change().n(2).update(db).await?;
-    let Err(Error::Stale { action, model, .. }) = two.change().n(3).update(db).await else {
+    one.change().set(Locked::n, 2).update(db).await?;
+    let Err(Error::Stale { action, model, .. }) = two.change().set(Locked::n, 3).update(db).await
+    else {
         panic!("update")
     };
     assert_eq!((action, model), ("update", "Locked"));
@@ -244,7 +258,10 @@ pub struct Thing {
 /// Rails `action_on_strict_loading_violation = :log`: the lazy read runs and is reported.
 async fn guide_strict_log(db: &Db) -> Result<()> {
     let owner = Owner::new().create(db).await?;
-    Thing::new().owner_id(owner.id).create(db).await?;
+    Thing::new()
+        .set(Thing::owner_id, owner.id)
+        .create(db)
+        .await?;
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let sink = seen.clone();
     db.on_strict_loading_violation(move |e| {

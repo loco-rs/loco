@@ -131,15 +131,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let dee = Author::new().name("Dee").create(db).await?;
-    let ann = Author::new().name("Ann").create(db).await?;
+    let dee = Author::new().set(Author::name, "Dee").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
     let books = dee.assoc(Author::books);
     for title in ["a", "b", "c", "d", "e"] {
-        books.create(Book::new().title(title), db).await?;
+        books
+            .create(Book::new().set(Book::title, title), db)
+            .await?;
     }
     let other = ann
         .assoc(Author::books)
-        .create(Book::new().title("z"), db)
+        .create(Book::new().set(Book::title, "z"), db)
         .await?;
     seen.take();
 
@@ -170,7 +172,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         0,
         "a loaded collection answers without a statement"
     );
-    let fresh = books.create(Book::new().title("f"), db).await?;
+    let fresh = books.create(Book::new().set(Book::title, "f"), db).await?;
     assert_eq!(loaded.len(), 5, "the value is a snapshot");
     loaded.append(fresh.clone());
     assert_eq!(loaded.len(), 6);
@@ -222,18 +224,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `first_or_create` / `find_or_create_by` are scoped to the owner.
     let (found, created) = books
-        .first_or_create(Book::new().title("never"), db)
+        .first_or_create(Book::new().set(Book::title, "never"), db)
         .await?;
     assert_eq!((found.title.as_str(), created), ("a", false));
     let (made, created) = books
-        .find_or_create_by(Book::title.eq("g"), Book::new().title("g"), db)
+        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"), db)
         .await?;
     assert_eq!(
         (made.title.as_str(), made.author_id, created),
         ("g", Some(dee.id), true)
     );
     let (again, created) = books
-        .find_or_create_by(Book::title.eq("g"), Book::new().title("g"), db)
+        .find_or_create_by(Book::title.eq("g"), Book::new().set(Book::title, "g"), db)
         .await?;
     assert_eq!((again.id, created), (made.id, false));
     let empty = ann
@@ -259,8 +261,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Through: the same reads over the join.
     let (red, blue) = (
-        Tag::new().name("red").create(db).await?,
-        Tag::new().name("blue").create(db).await?,
+        Tag::new().set(Tag::name, "red").create(db).await?,
+        Tag::new().set(Tag::name, "blue").create(db).await?,
     );
     let tags = other.assoc(Book::tags);
     assert!(!other.related(Book::tags).exists(db).await?);
@@ -281,7 +283,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         names
     };
     assert_eq!(tag_names, ["red", "blue"]);
-    let (through_first, created) = tags.first_or_create(Tag::new().name("never"), db).await?;
+    let (through_first, created) = tags
+        .first_or_create(Tag::new().set(Tag::name, "never"), db)
+        .await?;
     assert_eq!((through_first.name.as_str(), created), ("red", false));
     assert_eq!(tags.delete_all(Dependent::DeleteAll, db).await?, 2);
     assert_eq!(Tag::query().count(db).await?, 2, "the targets stay");
@@ -290,13 +294,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 }
 
 async fn guide_example(db: &Db) -> Result<()> {
-    let author = Author::new().name("Guide").create(db).await?;
+    let author = Author::new().set(Author::name, "Guide").create(db).await?;
     let books = author.assoc(Author::books);
-    books.create(Book::new().title("One"), db).await?;
+    books
+        .create(Book::new().set(Book::title, "One"), db)
+        .await?;
     // Nothing loads behind your back: read the collection into a value on purpose.
     let mut loaded = books.load(db).await?;
     assert_eq!(loaded.len(), 1);
-    books.create(Book::new().title("Two"), db).await?;
+    books
+        .create(Book::new().set(Book::title, "Two"), db)
+        .await?;
     assert_eq!(loaded.len(), 1); // a snapshot...
     loaded.reload(db).await?; // ...until you reload it
     assert_eq!(loaded.len(), 2);

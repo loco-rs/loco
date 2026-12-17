@@ -51,7 +51,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         "1": {"name": "Zazu", "parts_attributes": [{"name": "tail"}]}
     }))
     .unwrap();
-    let captain = Graph::create(Captain::new().name("Deep"))
+    let captain = Graph::create(Captain::new().set(Captain::name, "Deep"))
         .nested(Captain::birds, form)
         .save(db)
         .await

@@ -47,8 +47,8 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
             (1, "g"),
         ] {
             Person::new()
-                .team(team)
-                .name(name)
+                .set(Person::team, team)
+                .set(Person::name, name)
                 .create(&db)
                 .await
                 .unwrap();

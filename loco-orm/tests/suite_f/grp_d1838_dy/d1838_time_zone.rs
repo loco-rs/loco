@@ -67,7 +67,7 @@ async fn scalar(db: &Db, ddl: &str) {
     let pacific = Zone::named("America/Los_Angeles").unwrap();
     let wall = "2016-07-01 10:15:00";
     let row = Zoned::new()
-        .at(pacific.parse(wall).unwrap())
+        .set(Zoned::at, pacific.parse(wall).unwrap())
         .create(db)
         .await
         .unwrap();
@@ -88,7 +88,11 @@ async fn array(db: &Db, ddl: &str) {
     raw::execute(ddl).run(db).await.unwrap();
     let pacific = Zone::named("America/Los_Angeles").unwrap();
     let time = pacific.parse("2016-01-01 10:15:00").unwrap();
-    let row = ZonedArr::new().ats(vec![time]).create(db).await.unwrap();
+    let row = ZonedArr::new()
+        .set(ZonedArr::ats, vec![time])
+        .create(db)
+        .await
+        .unwrap();
     let row = ZonedArr::find(row.id, db).await.unwrap();
     assert_eq!(row.ats, [time]);
     assert_eq!(

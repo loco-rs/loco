@@ -99,10 +99,28 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         }
     };
     let log = record(db);
-    let post = Post::new().blog_id(1).title("p").create(db).await?;
-    let other = Post::new().blog_id(1).title("q").create(db).await?;
-    let a = Tag::new().shop_id(5).code(10).name("a").create(db).await?;
-    let b = Tag::new().shop_id(5).code(11).name("b").create(db).await?;
+    let post = Post::new()
+        .set(Post::blog_id, 1)
+        .set(Post::title, "p")
+        .create(db)
+        .await?;
+    let other = Post::new()
+        .set(Post::blog_id, 1)
+        .set(Post::title, "q")
+        .create(db)
+        .await?;
+    let a = Tag::new()
+        .set(Tag::shop_id, 5)
+        .set(Tag::code, 10)
+        .set(Tag::name, "a")
+        .create(db)
+        .await?;
+    let b = Tag::new()
+        .set(Tag::shop_id, 5)
+        .set(Tag::code, 11)
+        .set(Tag::name, "b")
+        .create(db)
+        .await?;
     take(&log);
 
     // `dependent = nullify` over a composite link: every component of the tag link goes NULL

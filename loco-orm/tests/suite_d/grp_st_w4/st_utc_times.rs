@@ -26,8 +26,11 @@ async fn round_trip(db: &Db, ddl: &str) {
     let other: DateTime<FixedOffset> =
         DateTime::parse_from_rfc3339("2020-06-01T00:30:00-08:00").unwrap();
     let row = UtcTime::new()
-        .at(local.with_timezone(&Utc))
-        .ats(vec![local.with_timezone(&Utc), other.with_timezone(&Utc)])
+        .set(UtcTime::at, local.with_timezone(&Utc))
+        .set(
+            UtcTime::ats,
+            vec![local.with_timezone(&Utc), other.with_timezone(&Utc)],
+        )
         .create(db)
         .await
         .unwrap();
@@ -74,7 +77,7 @@ async fn offset_times_are_stored_as_utc_instants_on_sqlite() {
     .unwrap();
     let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00").unwrap();
     let row = UtcOne::new()
-        .at(local.with_timezone(&Utc))
+        .set(UtcOne::at, local.with_timezone(&Utc))
         .create(&db)
         .await
         .unwrap();

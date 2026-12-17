@@ -81,22 +81,30 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("ann").active(true).create(db).await?;
-    let bob = Author::new().name("bob").active(false).create(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "ann")
+        .set(Author::active, true)
+        .create(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "bob")
+        .set(Author::active, false)
+        .create(db)
+        .await?;
     for (author, title) in [(&ann, "one"), (&ann, "two"), (&bob, "three")] {
         Post::new()
-            .author_id(author.id)
-            .title(title)
+            .set(Post::author_id, author.id)
+            .set(Post::title, title)
             .create(db)
             .await?;
     }
-    let rust = Topic::new().label("rust").create(db).await?;
-    let sql = Topic::new().label("sql").create(db).await?;
+    let rust = Topic::new().set(Topic::label, "rust").create(db).await?;
+    let sql = Topic::new().set(Topic::label, "sql").create(db).await?;
     for (author, topic, body) in [(&ann, &rust, "a"), (&ann, &sql, "b"), (&bob, &rust, "c")] {
         Note::new()
-            .author_id(author.id)
-            .topic_id(topic.id)
-            .body(body)
+            .set(Note::author_id, author.id)
+            .set(Note::topic_id, topic.id)
+            .set(Note::body, body)
             .create(db)
             .await?;
     }

@@ -46,29 +46,32 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
-    let _cy = Author::new().name("Cy").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
+    let _cy = Author::new().set(Author::name, "Cy").create(db).await?;
     let one = Book::new()
-        .author_id(ann.id)
-        .title("One")
-        .kind("novel")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
+        .set(Book::kind, "novel")
         .create(db)
         .await?;
     let _two = Book::new()
-        .author_id(ann.id)
-        .title("Two")
-        .kind("memo")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "Two")
+        .set(Book::kind, "memo")
         .create(db)
         .await?;
     let _three = Book::new()
-        .author_id(bob.id)
-        .title("Three")
-        .kind("memo")
+        .set(Book::author_id, bob.id)
+        .set(Book::title, "Three")
+        .set(Book::kind, "memo")
         .create(db)
         .await?;
     for _ in 0..3 {
-        Review::new().book_id(one.id).create(db).await?;
+        Review::new()
+            .set(Review::book_id, one.id)
+            .create(db)
+            .await?;
     }
 
     let seen = capture(db);

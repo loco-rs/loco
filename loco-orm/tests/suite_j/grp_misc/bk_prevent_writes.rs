@@ -61,14 +61,18 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
     let out: Result<()> = db
         .transaction(async |tx| {
             let g = tx.preventing_writes();
-            Item::new().name("a").create(&g).await.map(|_| ())
+            Item::new()
+                .set(Item::name, "a")
+                .create(&g)
+                .await
+                .map(|_| ())
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     assert_eq!(Item::query().count(db).await.unwrap(), 0);
 
     // The same connection writes again once the guard is out of the picture.
-    Item::new().name("b").create(db).await.unwrap();
+    Item::new().set(Item::name, "b").create(db).await.unwrap();
     assert_eq!(Item::query().count(&guard).await.unwrap(), 1);
 }
 

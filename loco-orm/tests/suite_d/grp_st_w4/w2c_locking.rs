@@ -38,11 +38,16 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     let other = Gadget::find(id, db).await?;
     assert_eq!(one.revision, None);
 
-    let one = one.change().title("second").update(db).await?;
+    let one = one.change().set(Gadget::title, "second").update(db).await?;
     assert_eq!(one.revision, Some(1));
 
     // The other copy still holds NULL: stale, and the error names the record.
-    let stale = other.clone().change().title("third").update(db).await;
+    let stale = other
+        .clone()
+        .change()
+        .set(Gadget::title, "third")
+        .update(db)
+        .await;
     let Err(Error::Stale { model, key, action }) = stale else {
         panic!("expected a stale error, got {stale:?}");
     };
@@ -51,7 +56,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
     assert!(key.contains(&id.to_string()), "{key}");
     assert!(matches!(other.destroy(db).await, Err(Error::Stale { .. })));
 
-    let again = one.change().title("fourth").update(db).await?;
+    let again = one.change().set(Gadget::title, "fourth").update(db).await?;
     assert_eq!(again.revision, Some(2));
     raw::execute("DROP TABLE w2c_gadgets").run(db).await?;
     Ok(())

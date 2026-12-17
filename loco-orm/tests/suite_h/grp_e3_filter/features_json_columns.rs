@@ -52,8 +52,8 @@ fn dark() -> Settings {
 
 async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let created = Profile::new()
-        .name("ann")
-        .settings(Json(dark()))
+        .set(Profile::name, "ann")
+        .set(Profile::settings, Json(dark()))
         .create(db)
         .await?;
     assert_eq!(created.settings.0, dark());
@@ -68,15 +68,15 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     light.tags.clear();
     let updated = found
         .change()
-        .settings(Json(light.clone()))
+        .set(Profile::settings, Json(light.clone()))
         .update(db)
         .await?;
     assert_eq!(updated.settings.0, light);
     assert_eq!(Profile::find(created.id, db).await?.settings.0, light);
 
     let bob = Profile::new()
-        .name("bob")
-        .settings(Json(dark()))
+        .set(Profile::name, "bob")
+        .set(Profile::settings, Json(dark()))
         .create(db)
         .await?;
     let all = Profile::query().order(Profile::id).all(db).await?;

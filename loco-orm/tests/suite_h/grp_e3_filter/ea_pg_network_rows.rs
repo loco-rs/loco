@@ -84,9 +84,9 @@ async fn network_columns_and_round_trip() {
 
     // test_network_types.
     Net::new()
-        .cidr_address(cidr("192.168.0.0/24"))
-        .inet_address(inet("172.16.1.254/32"))
-        .mac_address(mac("01:23:45:67:89:0a"))
+        .set(Net::cidr_address, cidr("192.168.0.0/24"))
+        .set(Net::inet_address, inet("172.16.1.254/32"))
+        .set(Net::mac_address, mac("01:23:45:67:89:0a"))
         .create(&db)
         .await
         .unwrap();
@@ -96,9 +96,9 @@ async fn network_columns_and_round_trip() {
     assert_eq!(row.mac_address.unwrap().to_string(), "01:23:45:67:89:0a");
     let row = row
         .change()
-        .cidr_address(cidr("10.1.2.3/32"))
-        .inet_address(inet("10.0.0.0/8"))
-        .mac_address(mac("bc:de:f0:12:34:56"))
+        .set(Net::cidr_address, cidr("10.1.2.3/32"))
+        .set(Net::inet_address, inet("10.0.0.0/8"))
+        .set(Net::mac_address, mac("bc:de:f0:12:34:56"))
         .update(&db)
         .await
         .unwrap();
@@ -109,26 +109,29 @@ async fn network_columns_and_round_trip() {
 
     // test_cidr_change_prefix, test_mac_address_change_case_does_not_mark_dirty: dirty tracking.
     let row = Net::new()
-        .cidr_address(cidr("192.168.1.0/24"))
-        .mac_address(mac("Ab:Cd:Ef:01:02:03"))
+        .set(Net::cidr_address, cidr("192.168.1.0/24"))
+        .set(Net::mac_address, mac("Ab:Cd:Ef:01:02:03"))
         .create(&db)
         .await
         .unwrap();
-    let same = row.clone().change().cidr_address(cidr("192.168.1.0/24"));
+    let same = row
+        .clone()
+        .change()
+        .set(Net::cidr_address, cidr("192.168.1.0/24"));
     assert!(!same.has_changes_to_save());
     assert!(row
         .clone()
         .change()
-        .cidr_address(cidr("192.168.2.0/24"))
+        .set(Net::cidr_address, cidr("192.168.2.0/24"))
         .has_changes_to_save());
     assert!(row
         .clone()
         .change()
-        .cidr_address(cidr("192.168.1.0/25"))
+        .set(Net::cidr_address, cidr("192.168.1.0/25"))
         .has_changes_to_save());
     assert!(!row
         .change()
-        .mac_address(mac("aB:cD:eF:01:02:03"))
+        .set(Net::mac_address, mac("aB:cD:eF:01:02:03"))
         .has_changes_to_save());
 
     // test_schema_dump_with_shorthand: the three types, with their defaults.

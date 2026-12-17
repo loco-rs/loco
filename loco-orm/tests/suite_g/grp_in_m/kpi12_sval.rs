@@ -98,7 +98,12 @@ async fn int_bounds(d: &str, db: &Db) -> Result<()> {
         (9, 9, i64::MAX - 1),
     ];
     for (s, m, b) in rows {
-        let made = Ib::new().s(s).m(m).b(b).create(db).await?;
+        let made = Ib::new()
+            .set(Ib::s, s)
+            .set(Ib::m, m)
+            .set(Ib::b, b)
+            .create(db)
+            .await?;
         let back = Ib::find(made.id, db).await?;
         assert_eq!((back.s, back.m, back.b), (s, m, b), "{d}");
         assert_eq!(Ib::filter(Ib::b.eq(b)).count(db).await?, 1, "{d} b={b}");
@@ -161,17 +166,25 @@ pub struct Io {
 }
 
 async fn int_overflow(d: &str, db: &Db) -> Result<()> {
-    let top = Io::new().n(i64::MAX).s(1).create(db).await?;
-    let bottom = Io::new().n(i64::MIN).s(2).create(db).await?;
+    let top = Io::new()
+        .set(Io::n, i64::MAX)
+        .set(Io::s, 1)
+        .create(db)
+        .await?;
+    let bottom = Io::new()
+        .set(Io::n, i64::MIN)
+        .set(Io::s, 2)
+        .create(db)
+        .await?;
     // an increment past the maximum, and a decrement past the minimum, are rejected, never wrapped
     let up = Io::filter(Io::id.eq(top.id))
         .change()
-        .n(Io::n + 1)
+        .set(Io::n, Io::n + 1)
         .update_all(db)
         .await;
     let down = Io::filter(Io::id.eq(bottom.id))
         .change()
-        .n(Io::n - 1)
+        .set(Io::n, Io::n - 1)
         .update_all(db)
         .await;
     if d == "postgres" {
@@ -190,7 +203,11 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Io::find(top.id, db).await?.n, i64::MAX, "{d}");
     assert_eq!(Io::find(bottom.id, db).await?.n, i64::MIN, "{d}");
     // a sum past i64 is an error, not a wrapped value
-    Io::new().n(i64::MAX).s(3).create(db).await?;
+    Io::new()
+        .set(Io::n, i64::MAX)
+        .set(Io::s, 3)
+        .create(db)
+        .await?;
     let total = Io::filter(Io::n.gt(0)).sum(Io::n, db).await;
     if d == "postgres" {
         assert!(total.is_err(), "{d}: sum wrapped to {total:?}");
@@ -200,10 +217,14 @@ async fn int_overflow(d: &str, db: &Db) -> Result<()> {
         assert_eq!(total.unwrap(), Some(i64::MAX), "{d}");
     }
     // a narrow column rejects out-of-range input from the database side
-    let wide = Io::new().n(0).s(i16::MAX).create(db).await?;
+    let wide = Io::new()
+        .set(Io::n, 0)
+        .set(Io::s, i16::MAX)
+        .create(db)
+        .await?;
     let over = Io::filter(Io::id.eq(wide.id))
         .change()
-        .s(Io::s + 1)
+        .set(Io::s, Io::s + 1)
         .update_all(db)
         .await;
     assert!(
@@ -257,13 +278,17 @@ async fn float_special(d: &str, db: &Db) -> Result<()> {
         f64::NEG_INFINITY,
     ];
     for x in finite {
-        let made = Fl::new().x(x).y(0.0).create(db).await?;
+        let made = Fl::new().set(Fl::x, x).set(Fl::y, 0.0).create(db).await?;
         let back = Fl::find(made.id, db).await?;
         assert_eq!(back.x.to_bits(), x.to_bits(), "{d}: {x:e}");
         assert_eq!(Fl::filter(Fl::x.eq(x)).count(db).await?, 1, "{d}: {x:e}");
     }
     // f32 round trip, and the f32 0.1 is not the f64 0.1
-    let made = Fl::new().x(0.0).y(0.1_f32).create(db).await?;
+    let made = Fl::new()
+        .set(Fl::x, 0.0)
+        .set(Fl::y, 0.1_f32)
+        .create(db)
+        .await?;
     assert_eq!(Fl::find(made.id, db).await?.y, 0.1_f32, "{d}");
     assert_eq!(Fl::filter(Fl::y.eq(0.1_f32)).count(db).await?, 1, "{d}");
     // order puts -inf first and +inf last
@@ -272,13 +297,21 @@ async fn float_special(d: &str, db: &Db) -> Result<()> {
     assert_eq!(ordered.last().unwrap().x, f64::INFINITY, "{d}");
     // negative zero is equal to zero in a comparison; both zeros are found by either
     assert_eq!(Fl::filter(Fl::x.eq(-0.0)).count(db).await?, 2, "{d}");
-    let nz = Fl::new().x(-0.0).y(0.0).create(db).await?;
+    let nz = Fl::new()
+        .set(Fl::x, -0.0)
+        .set(Fl::y, 0.0)
+        .create(db)
+        .await?;
     assert_eq!(Fl::find(nz.id, db).await?.x, 0.0, "{d}");
     assert_eq!(Fl::filter(Fl::x.eq(0.0)).count(db).await?, 3, "{d}");
 
     // NaN: PostgreSQL stores it and orders it above everything; SQLite turns it into NULL, which
     // the NOT NULL column rejects with a typed error.
-    let nan = Fl::new().x(f64::NAN).y(0.0).create(db).await;
+    let nan = Fl::new()
+        .set(Fl::x, f64::NAN)
+        .set(Fl::y, 0.0)
+        .create(db)
+        .await;
     if d == "postgres" {
         let made = nan?;
         assert!(Fl::find(made.id, db).await?.x.is_nan(), "{d}");
@@ -340,7 +373,11 @@ fn dec(s: &str) -> Decimal {
 async fn dec_precision(d: &str, db: &Db) -> Result<()> {
     // 18 integer digits and 10 fractional digits: at the edge of what a Decimal holds
     let wide = dec("999999999999999999.9999999999");
-    let made = Dc::new().label("wide").amt(wide).create(db).await?;
+    let made = Dc::new()
+        .set(Dc::label, "wide")
+        .set(Dc::amt, wide)
+        .create(db)
+        .await?;
     let back = Dc::find(made.id, db).await?;
     if d == "postgres" {
         assert_eq!(back.amt, wide, "{d}");
@@ -354,7 +391,11 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
         );
     }
     // trailing zeros do not change the value or the match
-    let a = Dc::new().label("1.10").amt(dec("1.10")).create(db).await?;
+    let a = Dc::new()
+        .set(Dc::label, "1.10")
+        .set(Dc::amt, dec("1.10"))
+        .create(db)
+        .await?;
     assert_eq!(Dc::find(a.id, db).await?.amt, dec("1.1"), "{d}");
     assert_eq!(
         Dc::filter(Dc::amt.eq(dec("1.1"))).count(db).await?,
@@ -367,8 +408,16 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
         "{d}"
     );
     // zero and negative zero are one value
-    let z = Dc::new().label("z").amt(dec("0.00")).create(db).await?;
-    let nz = Dc::new().label("nz").amt(dec("-0.00")).create(db).await?;
+    let z = Dc::new()
+        .set(Dc::label, "z")
+        .set(Dc::amt, dec("0.00"))
+        .create(db)
+        .await?;
+    let nz = Dc::new()
+        .set(Dc::label, "nz")
+        .set(Dc::amt, dec("-0.00"))
+        .create(db)
+        .await?;
     assert_eq!(Dc::find(z.id, db).await?.amt, Decimal::ZERO, "{d}");
     assert_eq!(Dc::find(nz.id, db).await?.amt, Decimal::ZERO, "{d}");
     assert_eq!(
@@ -378,8 +427,8 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
     );
     // the smallest and a tiny negative step
     let tiny = Dc::new()
-        .label("tiny")
-        .amt(dec("0.0000000001"))
+        .set(Dc::label, "tiny")
+        .set(Dc::amt, dec("0.0000000001"))
         .create(db)
         .await?;
     assert_eq!(Dc::find(tiny.id, db).await?.amt, dec("0.0000000001"), "{d}");
@@ -387,8 +436,16 @@ async fn dec_precision(d: &str, db: &Db) -> Result<()> {
     Dc::filter(Dc::label.in_list(["p", "q"]))
         .delete_all(db)
         .await?;
-    Dc::new().label("p").amt(dec("0.1")).create(db).await?;
-    Dc::new().label("q").amt(dec("0.2")).create(db).await?;
+    Dc::new()
+        .set(Dc::label, "p")
+        .set(Dc::amt, dec("0.1"))
+        .create(db)
+        .await?;
+    Dc::new()
+        .set(Dc::label, "q")
+        .set(Dc::amt, dec("0.2"))
+        .create(db)
+        .await?;
     let sum = Dc::filter(Dc::label.in_list(["p", "q"]))
         .sum(Dc::amt, db)
         .await?
@@ -415,12 +472,18 @@ async fn dec_scale(_d: &str, db: &Db) -> Result<()> {
         ("0.004", "0.00"),
         ("0.005", "0.01"),
     ] {
-        let made = Dr::new().amt(dec(input)).create(db).await?;
+        let made = Dr::new().set(Dr::amt, dec(input)).create(db).await?;
         assert_eq!(Dr::find(made.id, db).await?.amt, dec(want), "{input}");
     }
-    let max = Dr::new().amt(dec("9999999999.99")).create(db).await?;
+    let max = Dr::new()
+        .set(Dr::amt, dec("9999999999.99"))
+        .create(db)
+        .await?;
     assert_eq!(Dr::find(max.id, db).await?.amt, dec("9999999999.99"));
-    let over = Dr::new().amt(dec("10000000000.00")).create(db).await;
+    let over = Dr::new()
+        .set(Dr::amt, dec("10000000000.00"))
+        .create(db)
+        .await;
     assert!(
         matches!(over, Err(Error::ValueOutOfRange { .. })),
         "11 integer digits into numeric(12,2): {over:?}"
@@ -466,9 +529,9 @@ pub struct Bl {
 }
 
 async fn bool_repr(d: &str, db: &Db) -> Result<()> {
-    let t = Bl::new().flag(Some(true)).create(db).await?;
-    let f = Bl::new().flag(Some(false)).create(db).await?;
-    let n = Bl::new().flag(None).create(db).await?;
+    let t = Bl::new().set(Bl::flag, Some(true)).create(db).await?;
+    let f = Bl::new().set(Bl::flag, Some(false)).create(db).await?;
+    let n = Bl::new().set(Bl::flag, None).create(db).await?;
     assert_eq!(Bl::find(t.id, db).await?.flag, Some(true), "{d}");
     assert_eq!(Bl::find(f.id, db).await?.flag, Some(false), "{d}");
     assert_eq!(Bl::find(n.id, db).await?.flag, None, "{d}");
@@ -494,7 +557,7 @@ async fn bool_repr(d: &str, db: &Db) -> Result<()> {
         "{d}"
     );
     // update flips it and the filter follows
-    t.change().flag(Some(false)).update(db).await?;
+    t.change().set(Bl::flag, Some(false)).update(db).await?;
     assert_eq!(Bl::filter(Bl::flag.eq(false)).count(db).await?, 2, "{d}");
     Ok(())
 }
@@ -526,7 +589,7 @@ pub struct Tx {
 /// when `unique` (else at least once).
 async fn round_trip(d: &str, db: &Db, values: &[String]) -> Result<()> {
     for v in values {
-        let made = Tx::new().v(v.clone()).create(db).await?;
+        let made = Tx::new().set(Tx::v, v.clone()).create(db).await?;
         let back = Tx::find(made.id, db).await?;
         assert_eq!(&back.v, v, "{d}: read back differs for {v:?}");
         assert_eq!(back.v.as_bytes(), v.as_bytes(), "{d}: bytes for {v:?}");
@@ -550,9 +613,9 @@ async fn str_empty_ws(d: &str, db: &Db) -> Result<()> {
         "", " ", "   ", "\t", "\n", "\r\n", "a ", " a", "a", " a ", "\u{a0}", "\u{3000}",
     ];
     for v in values {
-        Tn::new().v(Some(v.to_string())).create(db).await?;
+        Tn::new().set(Tn::v, Some(v.to_string())).create(db).await?;
     }
-    let null = Tn::new().v(None).create(db).await?;
+    let null = Tn::new().set(Tn::v, None).create(db).await?;
     assert_eq!(Tn::count(db).await?, 13, "{d}");
     // every value is distinct, and the empty string is not NULL
     for v in values {
@@ -593,14 +656,14 @@ pub struct Tu {
 
 async fn str_case(d: &str, db: &Db) -> Result<()> {
     for v in ["a", "A", "ß", "ss", "É", "é", "B", "b"] {
-        Tu::new().v(v).create(db).await?;
+        Tu::new().set(Tu::v, v).create(db).await?;
     }
     // case is part of the value: distinct under equality and under a UNIQUE index
     assert_eq!(Tu::filter(Tu::v.eq("a")).count(db).await?, 1, "{d}");
     assert_eq!(Tu::filter(Tu::v.eq("A")).count(db).await?, 1, "{d}");
     assert_eq!(Tu::filter(Tu::v.eq("ß")).count(db).await?, 1, "{d}");
     assert_eq!(Tu::filter(Tu::v.eq("ss")).count(db).await?, 1, "{d}");
-    let dup = Tu::new().v("a").create(db).await;
+    let dup = Tu::new().set(Tu::v, "a").create(db).await;
     assert!(
         matches!(dup, Err(Error::UniqueViolation(_))),
         "{d}: {dup:?}"
@@ -673,7 +736,7 @@ async fn str_like_meta(d: &str, db: &Db) -> Result<()> {
         "a\\_b",
     ];
     for v in values {
-        Tx::new().v(v).create(db).await?;
+        Tx::new().set(Tx::v, v).create(db).await?;
     }
     let count = |needle: &str, mode: u8| {
         let needle = needle.to_string();
@@ -745,7 +808,7 @@ async fn str_quoting(d: &str, db: &Db) -> Result<()> {
     round_trip(d, db, &values).await?;
     // the same strings as a membership list and as a LIKE needle
     for v in &values {
-        Tx::new().v(v.clone()).create(db).await?;
+        Tx::new().set(Tx::v, v.clone()).create(db).await?;
     }
     let n = Tx::filter(Tx::v.in_list(values.clone())).count(db).await?;
     assert_eq!(n as usize, values.len(), "{d}");
@@ -758,7 +821,7 @@ async fn str_quoting(d: &str, db: &Db) -> Result<()> {
     // the table survived the injection attempt
     assert_eq!(Tx::count(db).await? as usize, values.len(), "{d}");
     // U+0000: PostgreSQL rejects it with a typed error; SQLite stores it
-    let nul = Tx::new().v("a\0b").create(db).await;
+    let nul = Tx::new().set(Tx::v, "a\0b").create(db).await;
     if d == "postgres" {
         assert!(nul.is_err(), "{d}: NUL accepted: {nul:?}");
     } else {
@@ -790,14 +853,14 @@ pub struct Tv {
 
 async fn str_limit(d: &str, db: &Db) -> Result<()> {
     let at_limit = "x".repeat(20);
-    let made = Tl::new().v(at_limit.clone()).create(db).await?;
+    let made = Tl::new().set(Tl::v, at_limit.clone()).create(db).await?;
     assert_eq!(Tl::find(made.id, db).await?.v, at_limit, "{d}");
     // 20 four-byte characters: the limit counts characters, not bytes
     let wide = "\u{1f600}".repeat(20);
-    let made = Tl::new().v(wide.clone()).create(db).await?;
+    let made = Tl::new().set(Tl::v, wide.clone()).create(db).await?;
     assert_eq!(Tl::find(made.id, db).await?.v, wide, "{d}");
     let over = "x".repeat(21);
-    let res = Tl::new().v(over.clone()).create(db).await;
+    let res = Tl::new().set(Tl::v, over.clone()).create(db).await;
     if d == "postgres" {
         assert!(
             matches!(res, Err(Error::ValueTooLong { .. })),
@@ -805,7 +868,7 @@ async fn str_limit(d: &str, db: &Db) -> Result<()> {
         );
         // the excess being spaces is silently dropped by the database
         let padded = format!("{at_limit}   ");
-        let made = Tl::new().v(padded).create(db).await?;
+        let made = Tl::new().set(Tl::v, padded).create(db).await?;
         assert_eq!(Tl::find(made.id, db).await?.v, at_limit, "{d}");
     } else {
         // SQLite does not enforce a declared length: it stores all 21.
@@ -813,16 +876,30 @@ async fn str_limit(d: &str, db: &Db) -> Result<()> {
         assert_eq!(Tl::find(made.id, db).await?.v, over, "{d}");
     }
     // the model-side check refuses on both dialects, with a typed validation error
-    let res = Tv::new().v(over).create(db).await;
+    let res = Tv::new().set(Tv::v, over).create(db).await;
     assert!(matches!(res, Err(Error::Validation(_))), "{d}: {res:?}");
-    assert!(Tv::new().v("x".repeat(20)).create(db).await.is_ok(), "{d}");
     assert!(
-        Tv::new().v("\u{1f600}".repeat(20)).create(db).await.is_ok(),
+        Tv::new()
+            .set(Tv::v, "x".repeat(20))
+            .create(db)
+            .await
+            .is_ok(),
+        "{d}"
+    );
+    assert!(
+        Tv::new()
+            .set(Tv::v, "\u{1f600}".repeat(20))
+            .create(db)
+            .await
+            .is_ok(),
         "{d}"
     );
     assert!(
         matches!(
-            Tv::new().v("\u{1f600}".repeat(21)).create(db).await,
+            Tv::new()
+                .set(Tv::v, "\u{1f600}".repeat(21))
+                .create(db)
+                .await,
             Err(Error::Validation(_))
         ),
         "{d}"
@@ -848,7 +925,7 @@ async fn str_large(d: &str, db: &Db) -> Result<()> {
     assert_eq!(ascii.len(), 1 << 20);
     assert_eq!(emoji.len(), 1 << 20);
     for v in [ascii, emoji] {
-        let made = Tx::new().v(v.clone()).create(db).await?;
+        let made = Tx::new().set(Tx::v, v.clone()).create(db).await?;
         let back = Tx::find(made.id, db).await?;
         assert!(back.v == v, "{d}: 1 MiB value differs");
         assert_eq!(Tx::filter(Tx::v.eq(v.clone())).count(db).await?, 1, "{d}");
@@ -892,7 +969,7 @@ async fn uni_astral(d: &str, db: &Db) -> Result<()> {
     .collect();
     round_trip(d, db, &values).await?;
     for v in &values {
-        Tx::new().v(v.clone()).create(db).await?;
+        Tx::new().set(Tx::v, v.clone()).create(db).await?;
     }
     // astral needles for contains / starts_with / ends_with
     assert_eq!(
@@ -913,10 +990,14 @@ async fn uni_astral(d: &str, db: &Db) -> Result<()> {
     assert_eq!(ordered.len(), values.len(), "{d}");
     // the model-side length counts characters (code points), not UTF-16 units or bytes
     assert!(
-        Ua::new().v("\u{1f600}".repeat(4)).create(db).await.is_ok(),
+        Ua::new()
+            .set(Ua::v, "\u{1f600}".repeat(4))
+            .create(db)
+            .await
+            .is_ok(),
         "{d}"
     );
-    let five = Ua::new().v("\u{1f600}".repeat(5)).create(db).await;
+    let five = Ua::new().set(Ua::v, "\u{1f600}".repeat(5)).create(db).await;
     assert!(matches!(five, Err(Error::Validation(_))), "{d}: {five:?}");
     Ok(())
 }
@@ -968,7 +1049,7 @@ async fn uni_bidi_invisible(d: &str, db: &Db) -> Result<()> {
     .collect();
     round_trip(d, db, &values).await?;
     // invisible characters make a distinct value: `ab` does not find `a<ZWSP>b`
-    Tx::new().v("a\u{200b}b").create(db).await?;
+    Tx::new().set(Tx::v, "a\u{200b}b").create(db).await?;
     assert_eq!(Tx::filter(Tx::v.eq("ab")).count(db).await?, 0, "{d}");
     assert_eq!(
         Tx::filter(Tx::v.eq("a\u{200b}b")).count(db).await?,
@@ -977,16 +1058,16 @@ async fn uni_bidi_invisible(d: &str, db: &Db) -> Result<()> {
     );
     // presence treats an ordinary space as blank; whether it does for NBSP / U+3000 is the
     // validator's Unicode-whitespace rule, so assert what it does and that it is consistent
-    let blank = Tp::new().v("   ").create(db).await;
+    let blank = Tp::new().set(Tp::v, "   ").create(db).await;
     assert!(matches!(blank, Err(Error::Validation(_))), "{d}: {blank:?}");
     for ws in ["\u{a0}", "\u{3000}"] {
-        let res = Tp::new().v(ws).create(db).await;
+        let res = Tp::new().set(Tp::v, ws).create(db).await;
         assert!(
             matches!(res, Err(Error::Validation(_))),
             "{d}: presence let {ws:?} through: {res:?}"
         );
     }
-    let zwsp = Tp::new().v("\u{200b}").create(db).await;
+    let zwsp = Tp::new().set(Tp::v, "\u{200b}").create(db).await;
     assert!(
         zwsp.is_ok() || matches!(zwsp, Err(Error::Validation(_))),
         "{d}"
@@ -1020,9 +1101,9 @@ async fn uni_normalization(d: &str, db: &Db) -> Result<()> {
         ("\u{fb01}", "fi"),               // fi ligature vs fi
     ];
     for (a, b) in pairs {
-        Tu2::new().v(a).create(db).await?;
+        Tu2::new().set(Tu2::v, a).create(db).await?;
         // both forms are insertable under a UNIQUE index: the database does not normalise
-        Tu2::new().v(b).create(db).await?;
+        Tu2::new().set(Tu2::v, b).create(db).await?;
         assert_eq!(Tu2::filter(Tu2::v.eq(a)).count(db).await?, 1, "{d}: {a:?}");
         assert_eq!(Tu2::filter(Tu2::v.eq(b)).count(db).await?, 1, "{d}: {b:?}");
         let found = Tu2::filter(Tu2::v.eq(a)).sole(db).await?;
@@ -1032,7 +1113,7 @@ async fn uni_normalization(d: &str, db: &Db) -> Result<()> {
     }
     assert_eq!(Tu2::count(db).await?, 8, "{d}");
     // a repeat of either form is still a unique violation
-    let dup = Tu2::new().v("\u{e9}").create(db).await;
+    let dup = Tu2::new().set(Tu2::v, "\u{e9}").create(db).await;
     assert!(
         matches!(dup, Err(Error::UniqueViolation(_))),
         "{d}: {dup:?}"
@@ -1084,7 +1165,7 @@ async fn blob_edge(d: &str, db: &Db) -> Result<()> {
         big,
     ];
     for v in &values {
-        let made = Bb::new().b(Some(v.clone())).create(db).await?;
+        let made = Bb::new().set(Bb::b, Some(v.clone())).create(db).await?;
         let back = Bb::find(made.id, db).await?;
         assert!(
             back.b.as_ref() == Some(v),
@@ -1099,7 +1180,7 @@ async fn blob_edge(d: &str, db: &Db) -> Result<()> {
         );
     }
     // empty is not NULL
-    let null = Bb::new().b(None).create(db).await?;
+    let null = Bb::new().set(Bb::b, None).create(db).await?;
     assert_eq!(Bb::find(null.id, db).await?.b, None, "{d}");
     assert_eq!(Bb::filter(Bb::b.is_null()).count(db).await?, 1, "{d}");
     assert_eq!(
@@ -1145,7 +1226,11 @@ async fn json_null(d: &str, db: &Db) -> Result<()> {
         ("nested_null", Some(json!({"a": null, "b": [null]}))),
     ];
     for (tag, doc) in &cases {
-        let made = Jn::new().tag(*tag).doc(doc.clone()).create(db).await?;
+        let made = Jn::new()
+            .set(Jn::tag, *tag)
+            .set(Jn::doc, doc.clone())
+            .create(db)
+            .await?;
         let back = Jn::find(made.id, db).await?;
         if *tag == "json_null" {
             // a JSON null and an SQL NULL are different things where the database can tell them
@@ -1223,11 +1308,11 @@ async fn json_structure(d: &str, db: &Db) -> Result<()> {
     // depth 100 round trips; past the parser's recursion limit it is an error, never a panic
     for depth in [1, 100] {
         let doc = nested(depth);
-        let made = Js::new().doc(doc.clone()).create(db).await?;
+        let made = Js::new().set(Js::doc, doc.clone()).create(db).await?;
         assert_eq!(Js::find(made.id, db).await?.doc, doc, "{d}: depth {depth}");
     }
     let deep = nested(200);
-    let outcome = match Js::new().doc(deep.clone()).create(db).await {
+    let outcome = match Js::new().set(Js::doc, deep.clone()).create(db).await {
         Ok(made) => Js::find(made.id, db).await.map(|r| r.doc),
         Err(e) => Err(e),
     };
@@ -1238,25 +1323,28 @@ async fn json_structure(d: &str, db: &Db) -> Result<()> {
     // numbers past 2^53 stay exact; so do the widest integers
     let big = json!({"a": 9_007_199_254_740_993_i64, "b": u64::MAX, "c": i64::MIN, "d": 1.5e300,
                      "e": -0.5, "f": 0});
-    let made = Js::new().doc(big.clone()).create(db).await?;
+    let made = Js::new().set(Js::doc, big.clone()).create(db).await?;
     assert_eq!(Js::find(made.id, db).await?.doc, big, "{d}");
     // key order is not significant: compared as values; duplicate keys are not representable in
     // a `Value`, so that shape is not constructible here
     let a = json!({"z": 1, "a": [3, 2, 1], "m": {"y": 1, "x": 2}});
-    let made = Js::new().doc(a.clone()).create(db).await?;
+    let made = Js::new().set(Js::doc, a.clone()).create(db).await?;
     assert_eq!(Js::find(made.id, db).await?.doc, a, "{d}");
     // unicode inside strings and keys, and a 1 MiB document
     let uni = json!({"\u{1f600}": "\u{e9}\u{200b}\"\\\n", "": ""});
-    let made = Js::new().doc(uni.clone()).create(db).await?;
+    let made = Js::new().set(Js::doc, uni.clone()).create(db).await?;
     assert_eq!(Js::find(made.id, db).await?.doc, uni, "{d}");
     let mb = json!({"s": "x".repeat(1 << 20)});
-    let made = Js::new().doc(mb.clone()).create(db).await?;
+    let made = Js::new().set(Js::doc, mb.clone()).create(db).await?;
     assert!(
         Js::find(made.id, db).await?.doc == mb,
         "{d}: 1 MiB document differs"
     );
     // an escaped U+0000: jsonb refuses it with a typed error, SQLite stores it
-    let nul = Js::new().doc(json!({"s": "a\u{0}b"})).create(db).await;
+    let nul = Js::new()
+        .set(Js::doc, json!({"s": "a\u{0}b"}))
+        .create(db)
+        .await;
     if d == "postgres" {
         assert!(nul.is_err(), "{d}: {nul:?}");
     } else {
@@ -1269,7 +1357,7 @@ async fn json_structure(d: &str, db: &Db) -> Result<()> {
     }
     // scalars at the top level
     for v in [json!(1), json!("s"), json!(true), json!([]), json!({})] {
-        let made = Js::new().doc(v.clone()).create(db).await?;
+        let made = Js::new().set(Js::doc, v.clone()).create(db).await?;
         assert_eq!(Js::find(made.id, db).await?.doc, v, "{d}");
     }
     if d == "postgres" {
@@ -1330,9 +1418,9 @@ fn noon() -> Time {
 
 async fn put(db: &Db, at: Timestamp) -> Result<Tm> {
     Tm::new()
-        .at(at)
-        .day(ymd(2000, 1, 1))
-        .clock(noon())
+        .set(Tm::at, at)
+        .set(Tm::day, ymd(2000, 1, 1))
+        .set(Tm::clock, noon())
         .create(db)
         .await
 }
@@ -1372,9 +1460,9 @@ async fn time_precision(d: &str, db: &Db) -> Result<()> {
     // time of day and date keep microseconds too
     let clock = Time::from_hms_micro_opt(1, 2, 3, 456_789).unwrap();
     let made = Tm::new()
-        .at(when(0, 0))
-        .day(ymd(2000, 1, 1))
-        .clock(clock)
+        .set(Tm::at, when(0, 0))
+        .set(Tm::day, ymd(2000, 1, 1))
+        .set(Tm::clock, clock)
         .create(db)
         .await?;
     assert_eq!(Tm::find(made.id, db).await?.clock, clock, "{d}");
@@ -1419,9 +1507,9 @@ async fn time_range(d: &str, db: &Db) -> Result<()> {
         ymd(1900, 2, 28),
     ] {
         let made = Tm::new()
-            .at(when(0, 0))
-            .day(day)
-            .clock(noon())
+            .set(Tm::at, when(0, 0))
+            .set(Tm::day, day)
+            .set(Tm::clock, noon())
             .create(db)
             .await?;
         assert_eq!(Tm::find(made.id, db).await?.day, day, "{d}: {day}");
@@ -1430,9 +1518,9 @@ async fn time_range(d: &str, db: &Db) -> Result<()> {
     let leap_next = ymd(2024, 2, 29).succ_opt().unwrap();
     assert_eq!(leap_next, ymd(2024, 3, 1));
     let made = Tm::new()
-        .at(when(0, 0))
-        .day(leap_next)
-        .clock(noon())
+        .set(Tm::at, when(0, 0))
+        .set(Tm::day, leap_next)
+        .set(Tm::clock, noon())
         .create(db)
         .await?;
     assert_eq!(Tm::find(made.id, db).await?.day, ymd(2024, 3, 1), "{d}");
@@ -1440,9 +1528,9 @@ async fn time_range(d: &str, db: &Db) -> Result<()> {
     // is stored as 23:59:59.999999..., never as the next day
     let leap = Time::from_hms_nano_opt(23, 59, 59, 1_999_999_999).unwrap();
     let res = Tm::new()
-        .at(when(0, 0))
-        .day(ymd(2000, 1, 1))
-        .clock(leap)
+        .set(Tm::at, when(0, 0))
+        .set(Tm::day, ymd(2000, 1, 1))
+        .set(Tm::clock, leap)
         .create(db)
         .await;
     if let Ok(made) = res {
@@ -1522,11 +1610,21 @@ async fn time_offset(d: &str, db: &Db) -> Result<()> {
     // a date is not shifted by the session, and a time of day is not either
     let day = ymd(2024, 3, 31);
     let edge = Time::from_hms_micro_opt(0, 0, 0, 0).unwrap();
-    let made = Tm::new().at(a).day(day).clock(edge).create(db).await?;
+    let made = Tm::new()
+        .set(Tm::at, a)
+        .set(Tm::day, day)
+        .set(Tm::clock, edge)
+        .create(db)
+        .await?;
     let back = Tm::find(made.id, db).await?;
     assert_eq!((back.day, back.clock), (day, edge), "{d}");
     let late = Time::from_hms_micro_opt(23, 59, 59, 999_999).unwrap();
-    let made = Tm::new().at(a).day(day).clock(late).create(db).await?;
+    let made = Tm::new()
+        .set(Tm::at, a)
+        .set(Tm::day, day)
+        .set(Tm::clock, late)
+        .create(db)
+        .await?;
     assert_eq!(Tm::find(made.id, db).await?.clock, late, "{d}");
     Ok(())
 }
@@ -1649,12 +1747,20 @@ async fn enum_values(d: &str, db: &Db) -> Result<()> {
         Word::Emoji,
     ];
     for w in all {
-        let made = Ev::new().kind(w).maybe(Some(w)).create(db).await?;
+        let made = Ev::new()
+            .set(Ev::kind, w)
+            .set(Ev::maybe, Some(w))
+            .create(db)
+            .await?;
         let back = Ev::find(made.id, db).await?;
         assert_eq!((back.kind, back.maybe), (w, Some(w)), "{d}: {w:?}");
         assert_eq!(Ev::filter(Ev::kind.eq(w)).count(db).await?, 1, "{d}: {w:?}");
     }
-    let null = Ev::new().kind(Word::Plain).maybe(None).create(db).await?;
+    let null = Ev::new()
+        .set(Ev::kind, Word::Plain)
+        .set(Ev::maybe, None)
+        .create(db)
+        .await?;
     assert_eq!(Ev::find(null.id, db).await?.maybe, None, "{d}");
     assert_eq!(Ev::filter(Ev::maybe.is_null()).count(db).await?, 2, "{d}"); // + the fixture row
     assert_eq!(Ev::filter(Ev::kind.in_list(all)).count(db).await?, 7, "{d}");
@@ -1733,14 +1839,14 @@ pub struct Ok1 {
 async fn ident_odd(d: &str, db: &Db) -> Result<()> {
     let make = |n: i64| {
         Od::new()
-            .spaced(format!("s{n}"))
-            .dash(format!("d{n}"))
-            .dot(format!("o{n}"))
-            .digit(n)
-            .accent(format!("a{n}"))
-            .quote(format!("q{n}"))
-            .upper(format!("u{n}"))
-            .long(format!("l{n}"))
+            .set(Od::spaced, format!("s{n}"))
+            .set(Od::dash, format!("d{n}"))
+            .set(Od::dot, format!("o{n}"))
+            .set(Od::digit, n)
+            .set(Od::accent, format!("a{n}"))
+            .set(Od::quote, format!("q{n}"))
+            .set(Od::upper, format!("u{n}"))
+            .set(Od::long, format!("l{n}"))
     };
     let one = make(1).create(db).await?;
     let two = make(2).create(db).await?;
@@ -1787,8 +1893,8 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Od::query().sum(Od::digit, db).await?, Some(3), "{d}");
     let n = Od::filter(Od::dot.eq("o1"))
         .change()
-        .quote("changed")
-        .long("l1b")
+        .set(Od::quote, "changed")
+        .set(Od::long, "l1b")
         .update_all(db)
         .await?;
     assert_eq!(n, 1, "{d}");
@@ -1796,8 +1902,16 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
     one.destroy(db).await?;
     assert_eq!(Od::count(db).await?, 1, "{d}");
     // a primary key that is not `id`, in a table with a hyphen in its name
-    Ok1::new().code("k1").label("one").create(db).await?;
-    Ok1::new().code("k2").label("two").create(db).await?;
+    Ok1::new()
+        .set(Ok1::code, "k1")
+        .set(Ok1::label, "one")
+        .create(db)
+        .await?;
+    Ok1::new()
+        .set(Ok1::code, "k2")
+        .set(Ok1::label, "two")
+        .create(db)
+        .await?;
     let got = Ok1::find("k2".to_string(), db).await?;
     assert_eq!(got.label, "two", "{d}");
     assert_eq!(Ok1::filter(Ok1::code.eq("k1")).count(db).await?, 1, "{d}");
@@ -1871,26 +1985,26 @@ pub struct Grp {
 }
 
 async fn ident_reserved(d: &str, db: &Db) -> Result<()> {
-    let g1 = Grp::new().table_("t1").create(db).await?;
-    let g2 = Grp::new().table_("t2").create(db).await?;
+    let g1 = Grp::new().set(Grp::table_, "t1").create(db).await?;
+    let g2 = Grp::new().set(Grp::table_, "t2").create(db).await?;
     let make = |g: Id<Grp>, key: &str, n: i64| {
         Ord1::new()
-            .group_id(g)
-            .from_(format!("f{n}"))
-            .to_(format!("t{n}"))
-            .key_(key)
-            .index_(n)
-            .default_("dflt")
-            .desc_("d")
-            .type_("ty")
-            .values_("v")
-            .limit_(n * 10)
-            .offset_(n * 100)
-            .primary_("p")
-            .references_("r")
-            .check_("c")
-            .select_("s")
-            .user_("u")
+            .set(Ord1::group_id, g)
+            .set(Ord1::from_, format!("f{n}"))
+            .set(Ord1::to_, format!("t{n}"))
+            .set(Ord1::key_, key)
+            .set(Ord1::index_, n)
+            .set(Ord1::default_, "dflt")
+            .set(Ord1::desc_, "d")
+            .set(Ord1::type_, "ty")
+            .set(Ord1::values_, "v")
+            .set(Ord1::limit_, n * 10)
+            .set(Ord1::offset_, n * 100)
+            .set(Ord1::primary_, "p")
+            .set(Ord1::references_, "r")
+            .set(Ord1::check_, "c")
+            .set(Ord1::select_, "s")
+            .set(Ord1::user_, "u")
     };
     let a = make(g1.id, "ka", 1).create(db).await?;
     make(g1.id, "kb", 2).create(db).await?;
@@ -1946,8 +2060,8 @@ async fn ident_reserved(d: &str, db: &Db) -> Result<()> {
     // update, upsert on a reserved conflict target, delete
     let n = Ord1::filter(Ord1::key_.eq("kb"))
         .change()
-        .from_("changed")
-        .limit_(Ord1::limit_ + 1)
+        .set(Ord1::from_, "changed")
+        .set(Ord1::limit_, Ord1::limit_ + 1)
         .update_all(db)
         .await?;
     assert_eq!(n, 1, "{d}");
@@ -2030,11 +2144,11 @@ const PG_NL: &str = "CREATE TABLE kv_nl (id bigserial PRIMARY KEY, g text NOT NU
 async fn null_all(d: &str, db: &Db) -> Result<()> {
     for _ in 0..5 {
         Nl::new()
-            .g("x")
-            .a(None)
-            .b(None)
-            .c(None)
-            .p(None)
+            .set(Nl::g, "x")
+            .set(Nl::a, None)
+            .set(Nl::b, None)
+            .set(Nl::c, None)
+            .set(Nl::p, None)
             .create(db)
             .await?;
     }
@@ -2097,20 +2211,20 @@ async fn s_null_all() {
 async fn null_heavy(d: &str, db: &Db) -> Result<()> {
     for i in 0..100_i64 {
         Nl::new()
-            .g(if i < 50 { "lo" } else { "hi" })
-            .a((i % 10 < 3).then_some(i))
-            .b((i % 10 > 6).then(|| format!("b{i}")))
-            .c((i % 10 == 5).then_some(i as f64 / 2.0))
-            .p((i % 2 == 0).then_some(i))
+            .set(Nl::g, if i < 50 { "lo" } else { "hi" })
+            .set(Nl::a, (i % 10 < 3).then_some(i))
+            .set(Nl::b, (i % 10 > 6).then(|| format!("b{i}")))
+            .set(Nl::c, (i % 10 == 5).then_some(i as f64 / 2.0))
+            .set(Nl::p, (i % 2 == 0).then_some(i))
             .create(db)
             .await?;
     }
     Nl::new()
-        .g("none")
-        .a(None)
-        .b(None)
-        .c(None)
-        .p(None)
+        .set(Nl::g, "none")
+        .set(Nl::a, None)
+        .set(Nl::b, None)
+        .set(Nl::c, None)
+        .set(Nl::p, None)
         .create(db)
         .await?;
     assert_eq!(Nl::count(db).await?, 101, "{d}");
@@ -2165,11 +2279,11 @@ async fn s_null_heavy() {
 async fn null_in_predicate(d: &str, db: &Db) -> Result<()> {
     for (a, b) in [(Some(1), Some("x")), (Some(2), Some("y")), (None, None)] {
         Nl::new()
-            .g("r")
-            .a(a)
-            .b(b.map(str::to_string))
-            .c(None)
-            .p(None)
+            .set(Nl::g, "r")
+            .set(Nl::a, a)
+            .set(Nl::b, b.map(str::to_string))
+            .set(Nl::c, None)
+            .set(Nl::p, None)
             .create(db)
             .await?;
     }
@@ -2210,11 +2324,11 @@ async fn in_cells(d: &str, db: &Db) -> Result<()> {
     for a in [Some(1), Some(2), Some(3), None] {
         ids.push(
             Nl::new()
-                .g("r")
-                .a(a)
-                .b(None)
-                .c(None)
-                .p(None)
+                .set(Nl::g, "r")
+                .set(Nl::a, a)
+                .set(Nl::b, None)
+                .set(Nl::c, None)
+                .set(Nl::p, None)
                 .create(db)
                 .await?
                 .id,
@@ -2333,7 +2447,7 @@ pub struct Sn {
 async fn sort_nulls(d: &str, db: &Db) -> Result<()> {
     for i in 1..=20_i64 {
         let key = (i % 10 != 0 && i % 10 != 3 && i % 10 != 6).then_some(i % 5);
-        Sn::new().k(key).create(db).await?;
+        Sn::new().set(Sn::k, key).create(db).await?;
     }
     let nulls = Sn::filter(Sn::k.is_null()).count(db).await?;
     assert_eq!(nulls, 6, "{d}");
@@ -2450,10 +2564,10 @@ pub struct St {
 
 async fn sort_ties(d: &str, db: &Db) -> Result<()> {
     for i in 0..1000_i64 {
-        St::new().k(i % 10).create(db).await?;
+        St::new().set(St::k, i % 10).create(db).await?;
     }
     for _ in 0..100 {
-        St::new().k(99).create(db).await?;
+        St::new().set(St::k, 99).create(db).await?;
     }
     let ids = |rows: Vec<St>| rows.into_iter().map(|r| r.id).collect::<Vec<_>>();
     let whole = ids(St::query()
@@ -2550,12 +2664,20 @@ pub struct Dk {
 }
 
 async fn dup_values(d: &str, db: &Db) -> Result<()> {
-    let p1 = Dp::new().name("same").create(db).await?;
-    let p2 = Dp::new().name("same").create(db).await?;
+    let p1 = Dp::new().set(Dp::name, "same").create(db).await?;
+    let p2 = Dp::new().set(Dp::name, "same").create(db).await?;
     for label in ["x", "x", "x", "x ", "X", "x"] {
-        Dk::new().dp_id(p1.id).label(label).create(db).await?;
+        Dk::new()
+            .set(Dk::dp_id, p1.id)
+            .set(Dk::label, label)
+            .create(db)
+            .await?;
     }
-    Dk::new().dp_id(p2.id).label("x").create(db).await?;
+    Dk::new()
+        .set(Dk::dp_id, p2.id)
+        .set(Dk::label, "x")
+        .create(db)
+        .await?;
     // identical non-key values are distinct rows with distinct keys
     let rows = Dk::filter(Dk::label.eq("x")).all(db).await?;
     assert_eq!(rows.len(), 5, "{d}");
@@ -2650,32 +2772,35 @@ async fn array_edge(d: &str, db: &Db) -> Result<()> {
     .map(ToString::to_string)
     .collect();
     let empty = Ar::new()
-        .tags(Vec::<String>::new())
-        .opt(Some(Vec::<String>::new()))
-        .els(Vec::<Option<String>>::new())
+        .set(Ar::tags, Vec::<String>::new())
+        .set(Ar::opt, Some(Vec::<String>::new()))
+        .set(Ar::els, Vec::<Option<String>>::new())
         .create(db)
         .await?;
     let null = Ar::new()
-        .tags(Vec::<String>::new())
-        .opt(None)
-        .els(Vec::<Option<String>>::new())
+        .set(Ar::tags, Vec::<String>::new())
+        .set(Ar::opt, None)
+        .set(Ar::els, Vec::<Option<String>>::new())
         .create(db)
         .await?;
     let w = Ar::new()
-        .tags(weird.clone())
-        .opt(Some(weird.clone()))
-        .els(Vec::<Option<String>>::new())
+        .set(Ar::tags, weird.clone())
+        .set(Ar::opt, Some(weird.clone()))
+        .set(Ar::els, Vec::<Option<String>>::new())
         .create(db)
         .await?;
     let nulls = Ar::new()
-        .tags(vec!["x".to_string()])
-        .opt(None)
-        .els(vec![
-            Some("a".into()),
-            None,
-            Some("NULL".into()),
-            Some(String::new()),
-        ])
+        .set(Ar::tags, vec!["x".to_string()])
+        .set(Ar::opt, None)
+        .set(
+            Ar::els,
+            vec![
+                Some("a".into()),
+                None,
+                Some("NULL".into()),
+                Some(String::new()),
+            ],
+        )
         .create(db)
         .await?;
     // empty is not NULL, and a NULL array is not empty
@@ -2742,9 +2867,9 @@ async fn array_edge(d: &str, db: &Db) -> Result<()> {
     // 10,000 elements
     let big: Vec<String> = (0..10_000).map(|i| format!("e{i}")).collect();
     let made = Ar::new()
-        .tags(big.clone())
-        .opt(None)
-        .els(Vec::<Option<String>>::new())
+        .set(Ar::tags, big.clone())
+        .set(Ar::opt, None)
+        .set(Ar::els, Vec::<Option<String>>::new())
         .create(db)
         .await?;
     assert!(Ar::find(made.id, db).await?.tags == big, "{d}");
@@ -2787,7 +2912,7 @@ pub struct Dd {
 
 async fn db_default(d: &str, db: &Db) -> Result<()> {
     let before = chrono::Utc::now() - chrono::Duration::seconds(5);
-    let row = Dd::new().name("abc").create(db).await?;
+    let row = Dd::new().set(Dd::name, "abc").create(db).await?;
     // the stored row, defaults included, comes back from the insert
     assert_eq!(row.score, 7, "{d}");
     assert!(
@@ -2814,13 +2939,17 @@ async fn db_default(d: &str, db: &Db) -> Result<()> {
     }
     // an explicit value beats the default; an explicit NULL beats it too
     let set = Dd::new()
-        .name("n")
-        .score(99)
-        .note(Some("mine".into()))
+        .set(Dd::name, "n")
+        .set(Dd::score, 99)
+        .set(Dd::note, Some("mine".into()))
         .create(db)
         .await?;
     assert_eq!((set.score, set.note.as_deref()), (99, Some("mine")), "{d}");
-    let null = Dd::new().name("n2").note(None).create(db).await?;
+    let null = Dd::new()
+        .set(Dd::name, "n2")
+        .set(Dd::note, None)
+        .create(db)
+        .await?;
     assert_eq!(
         null.note, None,
         "{d}: an explicit NULL must not become the default"
@@ -2830,7 +2959,7 @@ async fn db_default(d: &str, db: &Db) -> Result<()> {
     assert_eq!(Dd::filter(Dd::score.eq(7)).count(db).await?, 2, "{d}");
     // a generated column follows its source and is never written
     let rid = row.id;
-    let up = row.change().name("xyz").update(db).await?;
+    let up = row.change().set(Dd::name, "xyz").update(db).await?;
     assert_eq!(up.name, "xyz", "{d}");
     let again = Dd::find(rid, db).await?;
     assert_eq!(again.shout.as_deref(), Some("XYZ"), "{d}");

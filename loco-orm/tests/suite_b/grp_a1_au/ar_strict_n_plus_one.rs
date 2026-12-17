@@ -46,24 +46,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
     let one = Book::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
         .create(db)
         .await?;
     Book::new()
-        .author_id(ann.id)
-        .title("Two")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "Two")
         .create(db)
         .await?;
     Book::new()
-        .author_id(bob.id)
-        .title("Three")
+        .set(Book::author_id, bob.id)
+        .set(Book::title, "Three")
         .create(db)
         .await?;
-    Review::new().book_id(one.id).create(db).await?;
+    Review::new()
+        .set(Review::book_id, one.id)
+        .create(db)
+        .await?;
     let seen = capture(db);
 
     // Rails `author.strict_loading!(mode: :n_plus_one_only)`: the record may lazy-load anything ...

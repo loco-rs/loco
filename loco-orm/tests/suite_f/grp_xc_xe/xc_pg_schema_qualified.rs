@@ -243,9 +243,9 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .unwrap();
     assert!(sql.contains(r#""xc_sq"."things"."name""#), "{sql}");
     Thing1::new()
-        .id(Id::new(1))
-        .name("thing1")
-        .email("thing1@localhost")
+        .set(Thing1::id, Id::new(1))
+        .set(Thing1::name, "thing1")
+        .set(Thing1::email, "thing1@localhost")
         .create(&db)
         .await
         .unwrap();
@@ -271,9 +271,9 @@ async fn schema_qualified_models_where_pluck_and_counts() {
     assert_eq!(Thing3::query().count(&db).await.unwrap(), 0);
     assert_eq!(Thing4::query().count(&db).await.unwrap(), 0);
     Thing1::new()
-        .id(Id::new(1))
-        .name("thing1")
-        .email("e")
+        .set(Thing1::id, Id::new(1))
+        .set(Thing1::name, "thing1")
+        .set(Thing1::email, "e")
         .create(&db)
         .await
         .unwrap();
@@ -287,9 +287,9 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         [1, 0, 0, 0]
     );
     Thing2::new()
-        .id(Id::new(1))
-        .name("thing1")
-        .email("e")
+        .set(Thing2::id, Id::new(1))
+        .set(Thing2::name, "thing1")
+        .set(Thing2::email, "e")
         .create(&db)
         .await
         .unwrap();
@@ -303,16 +303,16 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         [1, 1, 0, 0]
     );
     Thing3::new()
-        .id(Id::new(1))
-        .name("thing1")
-        .email("e")
+        .set(Thing3::id, Id::new(1))
+        .set(Thing3::name, "thing1")
+        .set(Thing3::email, "e")
         .create(&db)
         .await
         .unwrap();
     Thing4::new()
-        .id(Id::new(1))
-        .name("thing1")
-        .email("e")
+        .set(Thing4::id, Id::new(1))
+        .set(Thing4::name, "thing1")
+        .set(Thing4::email, "e")
         .create(&db)
         .await
         .unwrap();

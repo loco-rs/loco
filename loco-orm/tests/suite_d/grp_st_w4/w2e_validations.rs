@@ -63,7 +63,11 @@ fn kinds(error: &Error, column: impl loco_orm::error::ErrorKey) -> Vec<ErrorKind
 
 /// Validations in the guide: a rule per column, run before the statement.
 async fn guide_validations(db: &Db) -> Result<()> {
-    let failed = Post::new().title("ab").create(db).await.unwrap_err();
+    let failed = Post::new()
+        .set(Post::title, "ab")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(
         kinds(&failed, Post::title),
         vec![ErrorKind::TooShort { count: 3 }]
@@ -76,9 +80,13 @@ async fn guide_validations(db: &Db) -> Result<()> {
         vec!["Title is too short (minimum is 3 characters)"]
     );
     // `valid?` without writing.
-    assert!(Post::new().title("hello").validate().is_ok());
+    assert!(Post::new().set(Post::title, "hello").validate().is_ok());
     // `save(validate: false)`.
-    Post::new().title("ab").skip_validation().create(db).await?;
+    Post::new()
+        .set(Post::title, "ab")
+        .skip_validation()
+        .create(db)
+        .await?;
     Ok(())
 }
 
@@ -91,11 +99,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Every rule, each answering its own kind.
     let bad = Post::new()
-        .title("   ")
-        .slug("Not A Slug")
-        .rating(9)
-        .state("gone")
-        .internal("x")
+        .set(Post::title, "   ")
+        .set(Post::slug, "Not A Slug")
+        .set(Post::rating, 9)
+        .set(Post::state, "gone")
+        .set(Post::internal, "x")
         .create(db)
         .await
         .unwrap_err();
@@ -108,8 +116,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(kinds(&bad, Post::state), vec![ErrorKind::Inclusion]);
     assert_eq!(kinds(&bad, Post::internal), vec![ErrorKind::Present]);
     let custom = Post::new()
-        .title("fine")
-        .slug("admin")
+        .set(Post::title, "fine")
+        .set(Post::slug, "admin")
         .create(db)
         .await
         .unwrap_err();
@@ -119,15 +127,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Post::query().count(db).await?, before);
 
     // NULL passes every rule but presence and absence.
-    let ok = Post::new().title("hello").create(db).await?;
+    let ok = Post::new().set(Post::title, "hello").create(db).await?;
 
     // An update checks the columns it sets, not the ones it leaves.
-    let kept = ok.change().slug("fine-slug").update(db).await?;
+    let kept = ok.change().set(Post::slug, "fine-slug").update(db).await?;
     assert_eq!(kept.slug.as_deref(), Some("fine-slug"));
     let broken = kept
         .clone()
         .change()
-        .rating(0)
+        .set(Post::rating, 0)
         .update(db)
         .await
         .unwrap_err();
@@ -137,16 +145,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let stored = Post::find(kept.id, db).await?;
     assert_eq!(stored.rating, None);
-    assert!(stored.clone().change().rating(0).validate().is_err());
+    assert!(stored
+        .clone()
+        .change()
+        .set(Post::rating, 0)
+        .validate()
+        .is_err());
     stored
         .change()
-        .rating(0)
+        .set(Post::rating, 0)
         .skip_validation()
         .update(db)
         .await?;
 
     // Bulk inserts check every row before the first statement.
-    let rows = [Post::new().title("good"), Post::new().title("x")];
+    let rows = [
+        Post::new().set(Post::title, "good"),
+        Post::new().set(Post::title, "x"),
+    ];
     let result = db
         .transaction(async |tx| Post::insert_all(rows).run(tx).await)
         .await;

@@ -95,7 +95,7 @@ async fn the_default_is_utc_and_the_option_reads_back() {
     for db in sessions("xf_tz_default", |o| o).await {
         assert_eq!(db.default_timezone(), DefaultTimezone::Utc);
         Ev::new()
-            .at(at("2026-01-15T12:00:00Z"))
+            .set(Ev::at, at("2026-01-15T12:00:00Z"))
             .create(&db)
             .await
             .unwrap();
@@ -118,17 +118,22 @@ async fn the_default_is_utc_and_the_option_reads_back() {
 async fn sqlite_writes_and_reads_local_wall_time() {
     for db in sessions("xf_tz_bind", |o| o.default_timezone(DefaultTimezone::Local)).await {
         let winter = Ev::new()
-            .at(at("2026-01-15T12:00:00Z"))
+            .set(Ev::at, at("2026-01-15T12:00:00Z"))
             .create(&db)
             .await
             .unwrap();
         let summer = Ev::new()
-            .at(at("2026-07-15T12:00:00.250000Z"))
+            .set(Ev::at, at("2026-07-15T12:00:00.250000Z"))
             .create(&db)
             .await
             .unwrap();
         let in_tx = db
-            .transaction(async |tx| Ev::new().at(at("2026-01-15T18:30:00Z")).create(tx).await)
+            .transaction(async |tx| {
+                Ev::new()
+                    .set(Ev::at, at("2026-01-15T18:30:00Z"))
+                    .create(tx)
+                    .await
+            })
             .await
             .unwrap();
         if db.dialect() == Dialect::Sqlite {
@@ -235,7 +240,7 @@ async fn postgres_session_zone_follows_the_option() {
             assert_eq!(zone, expected, "{zone_opt:?}");
             // The instants are the same either way: a timestamptz round trip.
             let made = Ev::new()
-                .at(at("2026-07-15T12:00:00Z"))
+                .set(Ev::at, at("2026-07-15T12:00:00Z"))
                 .create(&db)
                 .await
                 .unwrap();

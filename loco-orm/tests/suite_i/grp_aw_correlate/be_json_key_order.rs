@@ -17,10 +17,11 @@ pub struct Payload {
 async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
     raw::execute(ddl).run(db).await?;
     Payload::insert_all([
-        Payload::new().doc(Json(
-            json!({"zeta": 1, "alpha": {"y": 2, "x": 3}, "mid": [1, 2]}),
-        )),
-        Payload::new().doc(Json(json!({"unit": "C", "seq": 7}))),
+        Payload::new().set(
+            Payload::doc,
+            Json(json!({"zeta": 1, "alpha": {"y": 2, "x": 3}, "mid": [1, 2]})),
+        ),
+        Payload::new().set(Payload::doc, Json(json!({"unit": "C", "seq": 7}))),
     ])
     .run(db)
     .await?;

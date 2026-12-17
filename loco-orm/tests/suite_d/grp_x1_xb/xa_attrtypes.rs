@@ -75,36 +75,42 @@ async fn a_type_decides_what_a_change_is() {
             .await
             .unwrap();
         let item = Item::new()
-            .code(Attr("abc".to_owned()))
-            .price(Attr(100))
+            .set(Item::code, Attr("abc".to_owned()))
+            .set(Item::price, Attr(100))
             .create(&db)
             .await
             .unwrap();
         // Same value in another case: no change (Rails `changed?` of the type).
         assert!(!item
             .change()
-            .code(Attr("ABC".to_owned()))
+            .set(Item::code, Attr("ABC".to_owned()))
             .will_save_change_to(Item::code));
         assert!(!item
             .change()
-            .code(Attr("ABC".to_owned()))
+            .set(Item::code, Attr("ABC".to_owned()))
             .has_changes_to_save());
         // A different value is.
         assert!(item
             .change()
-            .code(Attr("xyz".to_owned()))
+            .set(Item::code, Attr("xyz".to_owned()))
             .will_save_change_to(Item::code));
         // NULL to a value, and the default comparison of another type.
         assert!(item
             .change()
-            .other(Some(Attr("a".to_owned())))
+            .set(Item::other, Some(Attr("a".to_owned())))
             .will_save_change_to(Item::other));
-        assert!(!item.change().price(Attr(100)).has_changes_to_save());
-        assert!(item.change().price(Attr(101)).has_changes_to_save());
+        assert!(!item
+            .change()
+            .set(Item::price, Attr(100))
+            .has_changes_to_save());
+        assert!(item
+            .change()
+            .set(Item::price, Attr(101))
+            .has_changes_to_save());
         // The record is written with what was assigned when it does change.
         let saved = item
             .change()
-            .code(Attr("XYZ".to_owned()))
+            .set(Item::code, Attr("XYZ".to_owned()))
             .update(&db)
             .await
             .unwrap();

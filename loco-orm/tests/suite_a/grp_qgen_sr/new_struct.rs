@@ -41,12 +41,12 @@ async fn db() -> Db {
 async fn create_from_struct() {
     let db = db().await;
     let book = Book::create(
-        &db,
         NewBook {
             title: "Dune".into(),
             subtitle: Some("A novel".into()),
             ..Default::default()
         },
+        &db,
     )
     .await
     .unwrap();
@@ -58,9 +58,11 @@ async fn create_from_struct() {
         ..Default::default()
     };
     assert!(blank.validate().is_err());
-    assert!(Book::create(&db, blank).await.is_err());
+    assert!(Book::create(blank, &db).await.is_err());
     // The draft is a create shape too.
-    let drafted = Book::create(&db, Book::new().title("Emma")).await.unwrap();
+    let drafted = Book::create(Book::new().set(Book::title, "Emma"), &db)
+        .await
+        .unwrap();
     assert_eq!(drafted.title, "Emma");
 }
 
@@ -84,23 +86,23 @@ async fn deserializes_and_skips() {
 async fn find_or_create_by_matches_given_fields() {
     let db = db().await;
     let first = Tag::find_or_create_by(
-        &db,
         NewTag {
             name: "rust".into(),
         },
+        &db,
     )
     .await
     .unwrap();
     let again = Tag::find_or_create_by(
-        &db,
         NewTag {
             name: "rust".into(),
         },
+        &db,
     )
     .await
     .unwrap();
     assert_eq!(first.id, again.id);
-    let other = Tag::find_or_create_by(&db, NewTag { name: "go".into() })
+    let other = Tag::find_or_create_by(NewTag { name: "go".into() }, &db)
         .await
         .unwrap();
     assert_ne!(first.id, other.id);
@@ -125,7 +127,7 @@ async fn generic_builder_sets_columns() {
     .run(&db)
     .await
     .unwrap();
-    let book = Book::draft()
+    let book = Book::new()
         .set(Book::title, "Dune")
         .set(Book::subtitle, None)
         .create(&db)
@@ -136,14 +138,14 @@ async fn generic_builder_sets_columns() {
         ("Dune", None, 7)
     );
     // A NOT NULL column without a default that was never set is `Blank`, before any SQL.
-    let missing = Book::draft().set(Book::pages, 3);
+    let missing = Book::new().set(Book::pages, 3);
     let errors = missing.validate().unwrap_err();
     assert!(errors.to_string().contains("title"), "{errors}");
     assert!(matches!(
         missing.create(&db).await,
         Err(loco_orm::Error::Validation(_))
     ));
-    let mark = Mark::draft()
+    let mark = Mark::new()
         .set(Mark::note, "hi")
         .set_morph(Mark::markable, Some(Markable::from(book.id)))
         .create(&db)
@@ -151,7 +153,7 @@ async fn generic_builder_sets_columns() {
         .unwrap();
     assert_eq!(mark.note.as_deref(), Some("hi"));
     assert!(mark.markable.is_some());
-    let cleared = Mark::draft()
+    let cleared = Mark::new()
         .set_morph(Mark::markable, None)
         .create(&db)
         .await

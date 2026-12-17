@@ -22,8 +22,8 @@ async fn sqlite_refuses() -> Result<()> {
     .run(&db)
     .await?;
     let err = Span::new()
-        .label("x")
-        .len(PgInterval::days(1))
+        .set(Span::label, "x")
+        .set(Span::len, PgInterval::days(1))
         .create(&db)
         .await
         .unwrap_err();
@@ -49,13 +49,17 @@ async fn interval_round_trip_and_order() -> Result<()> {
 
     // Months, days and time stay apart: a day is not 24 hours, a month is not 30 days.
     let mixed = PgInterval::new(14, 3, 4_000_000 * 3600 + 5_500_000);
-    let a = Span::new().label("mixed").len(mixed).create(&db).await?;
-    let b = Span::new()
-        .label("neg")
-        .len(PgInterval::new(-1, -2, -3))
+    let a = Span::new()
+        .set(Span::label, "mixed")
+        .set(Span::len, mixed)
         .create(&db)
         .await?;
-    let c = Span::new().label("none").create(&db).await?;
+    let b = Span::new()
+        .set(Span::label, "neg")
+        .set(Span::len, PgInterval::new(-1, -2, -3))
+        .create(&db)
+        .await?;
+    let c = Span::new().set(Span::label, "none").create(&db).await?;
     assert_eq!(Span::find(a.id, &db).await?.len, Some(mixed));
     assert_eq!(
         Span::find(b.id, &db).await?.len,
@@ -78,8 +82,8 @@ async fn interval_round_trip_and_order() -> Result<()> {
 
     // PostgreSQL orders by its own normalised length (a month is 30 days, a day 24 hours).
     let hours25 = Span::new()
-        .label("h25")
-        .len(PgInterval::hours(25))
+        .set(Span::label, "h25")
+        .set(Span::len, PgInterval::hours(25))
         .create(&db)
         .await?;
     let found = Span::query()

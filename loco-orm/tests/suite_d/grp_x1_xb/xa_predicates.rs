@@ -42,7 +42,7 @@ async fn ranges_and_lists_with_nil_follow_rails() {
             .await
             .unwrap();
         for a in [Some(1), Some(2), Some(3), None, Some(5)] {
-            Item::new().a(a).create(&db).await.unwrap();
+            Item::new().set(Item::a, a).create(&db).await.unwrap();
         }
         let sql = |c: Cond<Item>| Item::filter(c).to_sql(db.dialect()).unwrap();
 

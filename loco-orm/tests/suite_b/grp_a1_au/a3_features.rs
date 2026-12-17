@@ -98,9 +98,9 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         ("Coffee", 90, None),
     ] {
         Item::new()
-            .name(name)
-            .price(price)
-            .karma(karma)
+            .set(Item::name, name)
+            .set(Item::price, price)
+            .set(Item::karma, karma)
             .create(db)
             .await?;
     }

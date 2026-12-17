@@ -135,8 +135,8 @@ async fn postgres() -> Result<()> {
         ("south", "tea"),
     ] {
         Sale::new()
-            .region(region)
-            .product(product)
+            .set(Sale::region, region)
+            .set(Sale::product, product)
             .create(&db)
             .await?;
     }

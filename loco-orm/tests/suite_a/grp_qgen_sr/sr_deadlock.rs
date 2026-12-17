@@ -38,7 +38,7 @@ async fn guide_stock_transfer(
         let attempt = attempts.fetch_add(1, Ordering::SeqCst);
         Stock::filter(Stock::id.eq(from))
             .change()
-            .qty(Stock::qty - 1)
+            .set(Stock::qty, Stock::qty - 1)
             .update_all(tx)
             .await?;
         if attempt < 2 {
@@ -49,7 +49,7 @@ async fn guide_stock_transfer(
         }
         Stock::filter(Stock::id.eq(to))
             .change()
-            .qty(Stock::qty + 1)
+            .set(Stock::qty, Stock::qty + 1)
             .update_all(tx)
             .await?;
         Ok::<_, Error>(())

@@ -144,8 +144,8 @@ async fn postgres() {
 
     // test_insert_record: an explicit id, the remote default is not reachable through the wrapper
     ForeignProfessorWithPk::new()
-        .id(100)
-        .name("Leonardo")
+        .set(ForeignProfessorWithPk::id, 100)
+        .set(ForeignProfessorWithPk::name, "Leonardo")
         .create(&db)
         .await
         .unwrap();
@@ -156,7 +156,7 @@ async fn postgres() {
     let updated = nicola
         .clone()
         .change()
-        .name("Albert")
+        .set(ForeignProfessorWithPk::name, "Albert")
         .update(&db)
         .await
         .unwrap();

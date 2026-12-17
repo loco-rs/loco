@@ -63,8 +63,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     .run(db)
     .await?;
     let made = Vehicle::new()
-        .kind(Some(Kind::Car))
-        .name("new")
+        .set(Vehicle::kind, Some(Kind::Car))
+        .set(Vehicle::name, "new")
         .create(db)
         .await?;
     assert_eq!(

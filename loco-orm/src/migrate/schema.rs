@@ -4804,7 +4804,7 @@ impl Schema {
     ///
     /// ```ignore
     /// s.run(|db| Box::pin(async move {
-    ///     for post in Post::all(db).await? { post.update(db, ..).await?; }
+    ///     for post in Post::all(db).await? { post.update(.., db).await?; }
     ///     Ok(())
     /// }));
     /// ```

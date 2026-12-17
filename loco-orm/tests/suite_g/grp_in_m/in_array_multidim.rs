@@ -26,12 +26,15 @@ async fn postgres_two_dimensional() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let row = Grid::new()
-        .cells(vec![vec![1, 2, 3], vec![4, 5, 6]])
-        .names(vec![
-            vec!["a".into(), "b,c".into()],
-            vec!["d".into(), "e\"f".into()],
-        ])
-        .flags(vec![vec![true, false], vec![false, true]])
+        .set(Grid::cells, vec![vec![1, 2, 3], vec![4, 5, 6]])
+        .set(
+            Grid::names,
+            vec![
+                vec!["a".into(), "b,c".into()],
+                vec!["d".into(), "e\"f".into()],
+            ],
+        )
+        .set(Grid::flags, vec![vec![true, false], vec![false, true]])
         .create(&db)
         .await
         .unwrap();
@@ -47,9 +50,9 @@ async fn postgres_two_dimensional() {
     assert_eq!(found.flags, vec![vec![true, false], vec![false, true]]);
 
     let empty = Grid::new()
-        .cells(vec![])
-        .names(vec![])
-        .flags(vec![])
+        .set(Grid::cells, vec![])
+        .set(Grid::names, vec![])
+        .set(Grid::flags, vec![])
         .create(&db)
         .await
         .unwrap();
@@ -70,9 +73,9 @@ async fn sqlite_has_no_arrays() {
     .await
     .unwrap();
     let made = Grid::new()
-        .cells(vec![vec![1]])
-        .names(vec![vec!["a".into()]])
-        .flags(vec![vec![true]])
+        .set(Grid::cells, vec![vec![1]])
+        .set(Grid::names, vec![vec!["a".into()]])
+        .set(Grid::flags, vec![vec![true]])
         .create(&db)
         .await;
     assert!(made.is_err());

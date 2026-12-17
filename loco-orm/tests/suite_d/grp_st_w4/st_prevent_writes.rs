@@ -21,7 +21,10 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert!(!db.is_preventing_writes());
 
     // Model writes are refused, and nothing was stored.
-    let created = Subscriber::new().nick("a").create(&guard).await;
+    let created = Subscriber::new()
+        .set(Subscriber::nick, "a")
+        .create(&guard)
+        .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
@@ -29,11 +32,16 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert_eq!(Subscriber::query().count(db).await.unwrap(), 0);
 
     let row = Subscriber::new()
-        .nick("138853948594")
+        .set(Subscriber::nick, "138853948594")
         .create(db)
         .await
         .unwrap();
-    let updated = row.clone().change().nick("9989").update(&guard).await;
+    let updated = row
+        .clone()
+        .change()
+        .set(Subscriber::nick, "9989")
+        .update(&guard)
+        .await;
     assert!(
         matches!(updated, Err(Error::ReadOnly { .. })),
         "{updated:?}"

@@ -26,18 +26,18 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for st in ddl {
         raw::execute(st).run(db).await?;
     }
-    let ok = || Member::new().code("c");
+    let ok = || Member::new().set(Member::code, "c");
     // allow_nil: NULL passes; "" and " " are checked.
     assert!(ok().validate().is_ok());
-    assert!(ok().name(None::<String>).validate().is_ok());
-    assert!(ok().name(s("")).validate().is_err());
-    assert!(ok().name(s("ab")).validate().is_err());
-    assert!(ok().name(s("abc")).validate().is_ok());
+    assert!(ok().set(Member::name, None::<String>).validate().is_ok());
+    assert!(ok().set(Member::name, s("")).validate().is_err());
+    assert!(ok().set(Member::name, s("ab")).validate().is_err());
+    assert!(ok().set(Member::name, s("abc")).validate().is_ok());
     // allow_blank: NULL, "" and whitespace pass; a short value fails.
     for blank in [None, s(""), s("  ")] {
-        assert!(ok().nick(blank).validate().is_ok());
+        assert!(ok().set(Member::nick, blank).validate().is_ok());
     }
-    assert!(ok().nick(s("ab")).validate().is_err());
+    assert!(ok().set(Member::nick, s("ab")).validate().is_err());
 
     // strict: the failure is raised, as the full message of the first strict failure.
     let errors = Member::new().validate().unwrap_err();
@@ -51,14 +51,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(message, "Code can't be blank");
     assert_eq!(Member::query().count(db).await?, 0);
     // A failing rule that is not strict is collected as before.
-    let errors = ok().nick(s("ab")).validate().unwrap_err();
+    let errors = ok().set(Member::nick, s("ab")).validate().unwrap_err();
     assert!(errors.strict_failure().is_none());
 
     // allow_blank on `unique`: a blank email is never a duplicate.
-    ok().email(s("a@x.io")).create(db).await?;
-    assert!(ok().email(s("a@x.io")).validate_with(db).await.is_err());
-    ok().email(s("")).create(db).await?;
-    assert!(ok().email(s("")).validate_with(db).await.is_ok());
+    ok().set(Member::email, s("a@x.io")).create(db).await?;
+    assert!(ok()
+        .set(Member::email, s("a@x.io"))
+        .validate_with(db)
+        .await
+        .is_err());
+    ok().set(Member::email, s("")).create(db).await?;
+    assert!(ok()
+        .set(Member::email, s(""))
+        .validate_with(db)
+        .await
+        .is_ok());
     Ok(())
 }
 

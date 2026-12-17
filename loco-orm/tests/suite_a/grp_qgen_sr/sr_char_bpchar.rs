@@ -29,8 +29,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    Part::new().code("AB").label("short").create(db).await?;
-    Part::new().code("ABCDEF").label("full").create(db).await?;
+    Part::new()
+        .set(Part::code, "AB")
+        .set(Part::label, "short")
+        .create(db)
+        .await?;
+    Part::new()
+        .set(Part::code, "ABCDEF")
+        .set(Part::label, "full")
+        .create(db)
+        .await?;
     // Full-width keys first and last, short keys in between, more times than the pool has
     // connections, so every connection sees both shapes in both orders.
     for _ in 0..12 {

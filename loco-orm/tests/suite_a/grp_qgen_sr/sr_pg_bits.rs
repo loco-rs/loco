@@ -99,8 +99,8 @@ async fn pg_bits() -> Result<()> {
 
     // round trip, then an update
     let mut r = Bits::new()
-        .a_bit("00001010".parse::<BitString>().unwrap())
-        .a_bit_varying("0101".parse::<BitString>().unwrap())
+        .set(Bits::a_bit, "00001010".parse::<BitString>().unwrap())
+        .set(Bits::a_bit_varying, "0101".parse::<BitString>().unwrap())
         .create(&db)
         .await?;
     assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
@@ -108,8 +108,8 @@ async fn pg_bits() -> Result<()> {
     assert_eq!(r.a_bit_varying.as_ref().unwrap().to_string(), "0101");
     let r = r
         .change()
-        .a_bit("11111111".parse::<BitString>().unwrap())
-        .a_bit_varying("0xF".parse::<BitString>().unwrap())
+        .set(Bits::a_bit, "11111111".parse::<BitString>().unwrap())
+        .set(Bits::a_bit_varying, "0xF".parse::<BitString>().unwrap())
         .update(&db)
         .await?;
     let r = Bits::find(r.id, &db).await?;
@@ -118,12 +118,12 @@ async fn pg_bits() -> Result<()> {
 
     // a value of the wrong length is the server's error, not a silent cut
     assert!(Bits::new()
-        .a_bit("1111".parse::<BitString>().unwrap())
+        .set(Bits::a_bit, "1111".parse::<BitString>().unwrap())
         .create(&db)
         .await
         .is_err());
     assert!(Bits::new()
-        .a_bit_varying("11111".parse::<BitString>().unwrap())
+        .set(Bits::a_bit_varying, "11111".parse::<BitString>().unwrap())
         .create(&db)
         .await
         .is_err());
@@ -137,7 +137,7 @@ async fn sqlite_refuses() -> Result<()> {
         .run(&db)
         .await?;
     let err = Bits::new()
-        .a_bit("1".parse::<BitString>().unwrap())
+        .set(Bits::a_bit, "1".parse::<BitString>().unwrap())
         .create(&db)
         .await
         .unwrap_err();

@@ -132,7 +132,7 @@ async fn extended_query_finds_current_previous_and_plain_rows() {
     assert_eq!(only.len(), 1);
     // Creating downcases what is stored.
     let p = Person::new()
-        .email(Some(Encrypted::new("Carl@X.io")))
+        .set(Person::email, Some(Encrypted::new("Carl@X.io")))
         .create(&db)
         .await
         .unwrap();

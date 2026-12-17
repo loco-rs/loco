@@ -39,7 +39,7 @@ async fn setup(schema: &str) -> Option<(Db, PostgresqlOid)> {
     .await
     .unwrap();
     let first = PostgresqlOid::new()
-        .obj_id(Oid(1234))
+        .set(PostgresqlOid::obj_id, Oid(1234))
         .create(&db)
         .await
         .unwrap();
@@ -64,7 +64,7 @@ async fn test_update_oid() {
     first
         .clone()
         .change()
-        .obj_id(new_value)
+        .set(PostgresqlOid::obj_id, new_value)
         .update(&db)
         .await
         .unwrap();

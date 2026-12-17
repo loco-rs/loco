@@ -74,7 +74,7 @@ async fn off_refuses_unencrypted_data_and_reads_encrypted_data_normally() {
     let db = setup().await;
     assert!(StrictRow::find(Id::new(1), &db).await.is_err());
     let made = StrictRow::new()
-        .body(Some(Encrypted::new("secret")))
+        .set(StrictRow::body, Some(Encrypted::new("secret")))
         .create(&db)
         .await
         .unwrap();
@@ -90,7 +90,7 @@ async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
     let row = LenientRow::find(Id::new(1), &db).await.unwrap();
     assert_eq!(row.body.as_ref().unwrap().0, "written before encryption");
     row.change()
-        .body(Some(Encrypted::new("now encrypted")))
+        .set(LenientRow::body, Some(Encrypted::new("now encrypted")))
         .update(&db)
         .await
         .unwrap();

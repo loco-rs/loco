@@ -65,9 +65,9 @@ async fn scopes_chain_from_the_model_and_from_a_query() {
         ("d", true, 3),
     ] {
         Post::new()
-            .title(title)
-            .is_published(published)
-            .votes(votes)
+            .set(Post::title, title)
+            .set(Post::is_published, published)
+            .set(Post::votes, votes)
             .create(&db)
             .await
             .unwrap();

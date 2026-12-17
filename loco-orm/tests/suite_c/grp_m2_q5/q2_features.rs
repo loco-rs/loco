@@ -89,38 +89,38 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create(db).await?;
     let tea = Item::new()
-        .shop_id(north.id)
-        .name("Tea")
-        .price(40)
+        .set(Item::shop_id, north.id)
+        .set(Item::name, "Tea")
+        .set(Item::price, 40)
         .create(db)
         .await?;
     let green = Item::new()
-        .shop_id(north.id)
-        .parent_id(tea.id)
-        .name("Green tea")
-        .price(55)
+        .set(Item::shop_id, north.id)
+        .set(Item::parent_id, tea.id)
+        .set(Item::name, "Green tea")
+        .set(Item::price, 55)
         .create(db)
         .await?;
     Item::new()
-        .shop_id(north.id)
-        .parent_id(green.id)
-        .name("Sencha")
-        .price(70)
+        .set(Item::shop_id, north.id)
+        .set(Item::parent_id, green.id)
+        .set(Item::name, "Sencha")
+        .set(Item::price, 70)
         .create(db)
         .await?;
     Item::new()
-        .shop_id(north.id)
-        .name("Coffee")
-        .price(90)
+        .set(Item::shop_id, north.id)
+        .set(Item::name, "Coffee")
+        .set(Item::price, 90)
         .create(db)
         .await?;
     Item::new()
-        .shop_id(south.id)
-        .name("Mug")
-        .price(60)
+        .set(Item::shop_id, south.id)
+        .set(Item::name, "Mug")
+        .set(Item::price, 60)
         .create(db)
         .await?;
     Ok((north, south))

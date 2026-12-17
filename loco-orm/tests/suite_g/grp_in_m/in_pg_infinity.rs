@@ -52,8 +52,8 @@ async fn postgres_datetime_infinity() {
     .unwrap();
 
     let a = Inf::new()
-        .at(Some("infinity".parse().unwrap()))
-        .at_tz(Some(Infinitable::NegInfinity))
+        .set(Inf::at, Some("infinity".parse().unwrap()))
+        .set(Inf::at_tz, Some(Infinitable::NegInfinity))
         .create(&db)
         .await
         .unwrap();
@@ -63,7 +63,7 @@ async fn postgres_datetime_infinity() {
 
     let now = "2024-05-06T07:08:09".parse::<NaiveDateTime>().unwrap();
     let b = Inf::new()
-        .at(Some(Infinitable::Finite(now)))
+        .set(Inf::at, Some(Infinitable::Finite(now)))
         .create(&db)
         .await
         .unwrap();
@@ -78,7 +78,7 @@ async fn postgres_datetime_infinity() {
     let n = Inf::query()
         .filter(Inf::at.is_not_null())
         .change()
-        .at(Infinitable::<NaiveDateTime>::Infinity)
+        .set(Inf::at, Infinitable::<NaiveDateTime>::Infinity)
         .update_all(&db)
         .await
         .unwrap();

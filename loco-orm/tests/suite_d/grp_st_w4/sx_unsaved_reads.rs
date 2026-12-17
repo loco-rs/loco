@@ -34,7 +34,7 @@ async fn unsaved_belongs_to_reads_nothing() -> Result<()> {
         .await?
         .is_none());
     assert!(Post::new()
-        .title("t")
+        .set(Post::title, "t")
         .related(Post::author)
         .first(&db)
         .await?

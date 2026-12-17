@@ -36,8 +36,12 @@ const fn assert_send<F: Future + Send>(future: F) -> F {
 /// The one path: a create, an update with an expression, a read and a count. It
 /// asks only for "an executor that may write".
 async fn record<E: Primary>(label: &str, db: &E) -> Result<Entry> {
-    let entry = Entry::new().label(label).create(db).await?;
-    let entry = entry.change().hits(Entry::hits + 1).update(db).await?;
+    let entry = Entry::new().set(Entry::label, label).create(db).await?;
+    let entry = entry
+        .change()
+        .set(Entry::hits, Entry::hits + 1)
+        .update(db)
+        .await?;
     let again = Entry::find(entry.id, db).await?;
     assert_eq!(again, entry);
     assert_eq!(Entry::filter(Entry::label.eq(label)).count(db).await?, 1);

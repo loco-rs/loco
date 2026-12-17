@@ -81,8 +81,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<Id<Topic>> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let topic = Topic::new().title("First").create(db).await?;
-    Reply::new().topic_id(topic.id).create(db).await?;
+    let topic = Topic::new().set(Topic::title, "First").create(db).await?;
+    Reply::new()
+        .set(Reply::topic_id, topic.id)
+        .create(db)
+        .await?;
     Ok(topic.id)
 }
 

@@ -25,8 +25,8 @@ async fn a_written_value_is_unchanged_and_reads_back_as_written() {
     let blob = vec![0u8, 0xFF, 0xFE, b'h', b'i'];
     let (name_before, blob_before) = (name.clone(), blob.clone());
     let owner = Owner::new()
-        .name(name.clone())
-        .blob(blob.clone())
+        .set(Owner::name, name.clone())
+        .set(Owner::blob, blob.clone())
         .create(&db)
         .await
         .unwrap();

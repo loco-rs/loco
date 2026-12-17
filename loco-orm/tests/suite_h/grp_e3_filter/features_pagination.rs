@@ -26,8 +26,8 @@ async fn every_check(db: &Db) -> Result<()> {
     for n in 1..=7 {
         let kind = if n % 2 == 0 { "even" } else { "odd" };
         Item::new()
-            .name(format!("i{n}"))
-            .kind(kind)
+            .set(Item::name, format!("i{n}"))
+            .set(Item::kind, kind)
             .create(db)
             .await?;
     }

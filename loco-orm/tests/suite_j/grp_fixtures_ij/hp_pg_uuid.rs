@@ -147,7 +147,11 @@ async fn adapters__postgresql__uuid__test_treat_blank_uuid_as_nil() {
     let Some(db) = uuid_data_type("hp_uu2").await else {
         return;
     };
-    UuidType::new().guid(guid("")).create(&db).await.unwrap();
+    UuidType::new()
+        .set(UuidType::guid, guid(""))
+        .create(&db)
+        .await
+        .unwrap();
     let last = UuidType::query().first(&db).await.unwrap().unwrap();
     assert!(last.guid.is_none());
 }
@@ -158,7 +162,7 @@ async fn adapters__postgresql__uuid__test_treat_invalid_uuid_as_nil() {
         return;
     };
     let rec = UuidType::new()
-        .guid(guid("foobar"))
+        .set(UuidType::guid, guid("foobar"))
         .create(&db)
         .await
         .unwrap();
@@ -202,7 +206,11 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
         return;
     };
     let text = "abcd-0123-4567-89ef-dead-beef-0101-1010";
-    let model = UuidType::new().guid(guid(text)).create(&db).await.unwrap();
+    let model = UuidType::new()
+        .set(UuidType::guid, guid(text))
+        .create(&db)
+        .await
+        .unwrap();
     let swapped: String = text
         .chars()
         .map(|c| {
@@ -216,12 +224,12 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
     assert!(!model
         .clone()
         .change()
-        .guid(guid(swapped.as_str()))
+        .set(UuidType::guid, guid(swapped.as_str()))
         .has_changes_to_save());
     assert!(!model
         .clone()
         .change()
-        .guid(guid(format!("{{{swapped}}}")))
+        .set(UuidType::guid, guid(format!("{{{swapped}}}")))
         .has_changes_to_save());
 }
 
@@ -268,7 +276,11 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
         "a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11",
         "{a0eebc99-9c0b4ef8-bb6d6bb9-bd380a11}",
     ] {
-        UuidType::new().guid(guid(valid)).create(&db).await.unwrap();
+        UuidType::new()
+            .set(UuidType::guid, guid(valid))
+            .create(&db)
+            .await
+            .unwrap();
         let last = UuidType::query()
             .order(UuidType::id.desc())
             .first(&db)
@@ -285,7 +297,10 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
         return;
     };
     let record = UuidType::new()
-        .guid(guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"))
+        .set(
+            UuidType::guid,
+            guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -370,7 +385,7 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     };
     let post = UuidPost::new().create(&db).await.unwrap();
     let comment = UuidComment::new()
-        .uuid_post_id(post.id)
+        .set(UuidComment::uuid_post_id, post.id)
         .create(&db)
         .await
         .unwrap();
@@ -427,14 +442,14 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     let mut want = Vec::new();
     for count in [2, 3] {
         let post = UuidPost::new()
-            .uuid_forum_id(forum.id)
+            .set(UuidPost::uuid_forum_id, forum.id)
             .create(&db)
             .await
             .unwrap();
         for _ in 0..count {
             want.push(
                 UuidComment::new()
-                    .uuid_post_id(post.id)
+                    .set(UuidComment::uuid_post_id, post.id)
                     .create(&db)
                     .await
                     .unwrap()

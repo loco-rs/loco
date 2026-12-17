@@ -67,7 +67,10 @@ async fn invalid_bytes_are_replaced_before_they_are_encrypted() -> Result<()> {
             .run(&db)
             .await?;
         let book = Book::new()
-            .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
+            .set(
+                Book::name,
+                Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")),
+            )
             .create(&db)
             .await?;
         let book = Book::find(book.id, &db).await?;

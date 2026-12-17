@@ -26,10 +26,14 @@ pub struct Person {
 }
 
 async fn exercise(db: &Db) {
-    let a = Person::new().mood(Mood::Happy).create(db).await.unwrap();
+    let a = Person::new()
+        .set(Person::mood, Mood::Happy)
+        .create(db)
+        .await
+        .unwrap();
     let b = Person::new()
-        .mood(Mood::Sad)
-        .later(Some(Mood::Happy))
+        .set(Person::mood, Mood::Sad)
+        .set(Person::later, Some(Mood::Happy))
         .create(db)
         .await
         .unwrap();
@@ -112,8 +116,8 @@ async fn postgres_native_enum_arrays() {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let row = MoodSet::new()
-        .moods(vec![SetMood::Sad, SetMood::Happy])
-        .gaps(vec![Some(SetMood::Happy), None])
+        .set(MoodSet::moods, vec![SetMood::Sad, SetMood::Happy])
+        .set(MoodSet::gaps, vec![Some(SetMood::Happy), None])
         .create(&db)
         .await
         .unwrap();
@@ -121,16 +125,16 @@ async fn postgres_native_enum_arrays() {
     assert_eq!(found.moods, vec![SetMood::Sad, SetMood::Happy]);
     assert_eq!(found.gaps, vec![Some(SetMood::Happy), None]);
     let empty = MoodSet::new()
-        .moods(vec![])
-        .gaps(vec![])
+        .set(MoodSet::moods, vec![])
+        .set(MoodSet::gaps, vec![])
         .create(&db)
         .await
         .unwrap();
     assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
     // D784: the array operators bind the values under the enum array cast.
     let sad_only = MoodSet::new()
-        .moods(vec![SetMood::Sad])
-        .gaps(vec![])
+        .set(MoodSet::moods, vec![SetMood::Sad])
+        .set(MoodSet::gaps, vec![])
         .create(&db)
         .await
         .unwrap();

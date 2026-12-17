@@ -27,12 +27,12 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     for s in ddl {
         raw::execute(s).run(db).await?;
     }
-    Line::new().price(d("19.99")).create(db).await?;
-    Line::new().price(d("1.5")).create(db).await?;
+    Line::new().set(Line::price, d("19.99")).create(db).await?;
+    Line::new().set(Line::price, d("1.5")).create(db).await?;
     // An expression writes more digits than the scale; PostgreSQL's numeric(8, 2) rounds them, SQLite keeps them.
     Line::filter(Line::id.eq(Id::new(1)))
         .change()
-        .price(Line::price + d("0.005"))
+        .set(Line::price, Line::price + d("0.005"))
         .update_all(db)
         .await?;
     let plucked: Vec<Option<Decimal>> = Line::query()
@@ -52,8 +52,8 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
 
     // A `numeric(28, 10)` is exact (PostgreSQL), and SQLite keeps an integral value as an INTEGER: neither is cut to a float's 16 digits.
     let big = Line::new()
-        .price(d("1"))
-        .wide(d("1234567890123456.1234567891"))
+        .set(Line::price, d("1"))
+        .set(Line::wide, d("1234567890123456.1234567891"))
         .create(db)
         .await?;
     let read = Line::find(big.id, db).await?;
@@ -62,16 +62,23 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         assert_eq!(read.wide, Some(d("1234567890123456.1234567891")));
     }
     // An `f32` field reads a `double precision` column (Rails' `t.float`) narrowed.
-    let f = Line::new().price(d("2")).single(0.5f32).create(db).await?;
+    let f = Line::new()
+        .set(Line::price, d("2"))
+        .set(Line::single, 0.5f32)
+        .create(db)
+        .await?;
     assert_eq!(Line::find(f.id, db).await?.single, Some(0.5f32));
 
     // `numericality(greater_than = Decimal::ZERO)` on a decimal column.
-    assert!(Line::new().price(d("0.01")).validate().is_ok());
-    let Err(e) = Line::new().price(d("0")).validate() else {
+    assert!(Line::new().set(Line::price, d("0.01")).validate().is_ok());
+    let Err(e) = Line::new().set(Line::price, d("0")).validate() else {
         panic!("zero is not greater than zero")
     };
     assert_eq!(e.full_messages(), ["Price must be greater than 0"]);
-    assert!(Line::new().price(None::<Decimal>).validate().is_ok());
+    assert!(Line::new()
+        .set(Line::price, None::<Decimal>)
+        .validate()
+        .is_ok());
     Ok(())
 }
 

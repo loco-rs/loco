@@ -465,7 +465,7 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 # let p: Person = any();
 type Name = IgnoreCase<NameFolded, NameOriginal>;
 let (name, original) = Name::pair("Alice Smith");
-Person::new().name(Some(name)).original_name(Some(original)).create(db).await?;
+Person::new().set(Person::name, Some(name)).set(Person::original_name, Some(original)).create(db).await?;
 Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(db).await?; // finds it
 Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
 # Ok(()) }

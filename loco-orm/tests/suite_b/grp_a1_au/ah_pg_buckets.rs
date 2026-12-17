@@ -45,7 +45,7 @@ async fn tsvector_column_round_trips() {
         .await
         .unwrap();
     let doc = Doc::new()
-        .text_vector(Tsvector::new("'text' 'vector'"))
+        .set(Doc::text_vector, Tsvector::new("'text' 'vector'"))
         .create(&db)
         .await
         .unwrap();
@@ -53,7 +53,7 @@ async fn tsvector_column_round_trips() {
     assert_eq!(first.text_vector, Some(Tsvector::new("'text' 'vector'")));
     let updated = first
         .change()
-        .text_vector(Tsvector::new("'new' 'text' 'vector'"))
+        .set(Doc::text_vector, Tsvector::new("'new' 'text' 'vector'"))
         .update(&db)
         .await
         .unwrap();
@@ -67,7 +67,10 @@ async fn tsvector_column_round_trips() {
     );
     // positions, weights and quoting come back as PostgreSQL prints them
     let weighted = Doc::new()
-        .text_vector(Tsvector::new("'a':1A,3 'it''s':2B 'b\\\\c':4"))
+        .set(
+            Doc::text_vector,
+            Tsvector::new("'a':1A,3 'it''s':2B 'b\\\\c':4"),
+        )
         .create(&db)
         .await
         .unwrap();
@@ -92,7 +95,7 @@ async fn sqlite_refuses_tsvector() {
     .unwrap();
     assert!(matches!(
         Doc::new()
-            .text_vector(Tsvector::new("'a'"))
+            .set(Doc::text_vector, Tsvector::new("'a'"))
             .create(&db)
             .await,
         Err(Error::Unsupported { .. })
@@ -123,7 +126,7 @@ async fn domain_column_acts_like_its_base_type() {
     assert_eq!(Priced::find(blank.id, &db).await.unwrap().price, None);
     let rec = Priced::find(blank.id, &db).await.unwrap();
     rec.change()
-        .price("34.15".parse::<Decimal>().unwrap())
+        .set(Priced::price, "34.15".parse::<Decimal>().unwrap())
         .update(&db)
         .await
         .unwrap();

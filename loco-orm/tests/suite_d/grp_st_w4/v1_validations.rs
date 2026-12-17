@@ -87,11 +87,11 @@ macro_rules! user {
     };
     ($email:expr, $org:expr, $handle:expr, $nick:expr) => {
         User::new()
-            .email($email)
-            .org($org)
-            .handle($handle)
-            .nick($nick)
-            .password("secret")
+            .set(User::email, $email)
+            .set(User::org, $org)
+            .set(User::handle, $handle)
+            .set(User::nick, $nick)
+            .set(User::password, "secret")
     };
 }
 
@@ -105,12 +105,12 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
     // persisted record, as Rails' `on: :update` does, so the note is given.)
     ann.clone()
         .change()
-        .email("ann@example.com")
-        .note("n")
+        .set(User::email, "ann@example.com")
+        .set(User::note, "n")
         .update(db)
         .await?;
     // `on = create` runs only on an insert; `on = update` only on an update.
-    let no_note = ann.clone().change().note(" ").update(db).await;
+    let no_note = ann.clone().change().set(User::note, " ").update(db).await;
     assert_eq!(
         kinds(&no_note.unwrap_err(), User::note),
         vec![ErrorKind::Blank]
@@ -135,8 +135,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let _ = ann
         .clone()
         .change()
-        .handle("ann")
-        .note("n")
+        .set(User::handle, "ann")
+        .set(User::note, "n")
         .validate_with(db)
         .await;
     let selects = unique_selects(&log);
@@ -177,9 +177,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // NULL: `allow_null` skips the check; two NULL codes both pass. A taken code fails.
     user!("n1@example.com").create(db).await?;
     user!("n2@example.com").create(db).await?;
-    user!("c1@example.com").code("x").create(db).await?;
+    user!("c1@example.com")
+        .set(User::code, "x")
+        .create(db)
+        .await?;
     let code = user!("c2@example.com")
-        .code("x")
+        .set(User::code, "x")
         .create(db)
         .await
         .unwrap_err();
@@ -187,11 +190,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The same badge under another scope (handle) is free.
     user!("b1@example.com", 1, "bh", "b1@example.com")
-        .badge("q")
+        .set(User::badge, "q")
         .create(db)
         .await?;
     let badge = user!("b2@example.com", 1, "bh2", "b2@example.com")
-        .badge("q")
+        .set(User::badge, "q")
         .create(db)
         .await;
     assert!(
@@ -201,11 +204,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A custom message.
     user!("m1@example.com", 1, "mh", "m1@example.com")
-        .badge("z")
+        .set(User::badge, "z")
         .create(db)
         .await?;
     let taken = user!("m2@example.com", 1, "mh", "m2@example.com")
-        .badge("z")
+        .set(User::badge, "z")
         .create(db)
         .await
         .unwrap_err();
@@ -219,14 +222,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Contexts. `on = create` does not run on an update.
     let mut fresh = user!("ctx@example.com").create(db).await?;
-    fresh = fresh.change().password("").note("n").update(db).await?;
+    fresh = fresh
+        .change()
+        .set(User::password, "")
+        .set(User::note, "n")
+        .update(db)
+        .await?;
     assert_eq!(fresh.password.as_deref(), Some(""));
     // `on = create` runs on insert.
     let no_pw = User::new()
-        .email("pw@example.com")
-        .org(1)
-        .handle("pw")
-        .nick("pw")
+        .set(User::email, "pw@example.com")
+        .set(User::org, 1)
+        .set(User::handle, "pw")
+        .set(User::nick, "pw")
         .create(db)
         .await
         .unwrap_err();
@@ -246,14 +254,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     user!("i2@example.com")
         .context(UserContext::Import)
-        .source("csv")
+        .set(User::source, "csv")
         .create(db)
         .await?;
     // An update in a named context runs the plain rules, the update rules and the named.
     let upd = fresh
         .clone()
         .change()
-        .source(" ")
+        .set(User::source, " ")
         .context(UserContext::Import)
         .update(db)
         .await;

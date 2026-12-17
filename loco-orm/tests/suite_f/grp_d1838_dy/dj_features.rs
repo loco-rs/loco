@@ -106,16 +106,48 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Author, Author)> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let mary = Author::new().name("mary").create(db).await?;
-    let bob = Author::new().name("bob").create(db).await?;
-    let b = Post::new().author_id(mary.id).title("b").create(db).await?;
-    let a = Post::new().author_id(mary.id).title("a").create(db).await?;
-    let c1 = Comment::new().post_id(b.id).body("c1").create(db).await?;
-    Comment::new().post_id(b.id).body("c2").create(db).await?;
-    let c3 = Comment::new().post_id(a.id).body("c3").create(db).await?;
-    Rating::new().comment_id(c1.id).value(8).create(db).await?;
-    Rating::new().comment_id(c1.id).value(9).create(db).await?;
-    Rating::new().comment_id(c3.id).value(3).create(db).await?;
+    let mary = Author::new().set(Author::name, "mary").create(db).await?;
+    let bob = Author::new().set(Author::name, "bob").create(db).await?;
+    let b = Post::new()
+        .set(Post::author_id, mary.id)
+        .set(Post::title, "b")
+        .create(db)
+        .await?;
+    let a = Post::new()
+        .set(Post::author_id, mary.id)
+        .set(Post::title, "a")
+        .create(db)
+        .await?;
+    let c1 = Comment::new()
+        .set(Comment::post_id, b.id)
+        .set(Comment::body, "c1")
+        .create(db)
+        .await?;
+    Comment::new()
+        .set(Comment::post_id, b.id)
+        .set(Comment::body, "c2")
+        .create(db)
+        .await?;
+    let c3 = Comment::new()
+        .set(Comment::post_id, a.id)
+        .set(Comment::body, "c3")
+        .create(db)
+        .await?;
+    Rating::new()
+        .set(Rating::comment_id, c1.id)
+        .set(Rating::value, 8)
+        .create(db)
+        .await?;
+    Rating::new()
+        .set(Rating::comment_id, c1.id)
+        .set(Rating::value, 9)
+        .create(db)
+        .await?;
+    Rating::new()
+        .set(Rating::comment_id, c3.id)
+        .set(Rating::value, 3)
+        .create(db)
+        .await?;
     Ok((mary, bob))
 }
 

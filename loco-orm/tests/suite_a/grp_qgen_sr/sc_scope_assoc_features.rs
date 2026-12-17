@@ -183,28 +183,37 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let open = Shelf::unscoped()
-        .create(Shelf::new().open(true), db)
+        .create(Shelf::new().set(Shelf::open, true), db)
         .await?;
     let closed = Shelf::unscoped()
-        .create(Shelf::new().open(false), db)
+        .create(Shelf::new().set(Shelf::open, false), db)
         .await?;
     for (shelf, lent) in [(open.id, false), (open.id, true), (closed.id, false)] {
         Book::unscoped()
-            .create(Book::new().shelf_id(shelf).lent(lent), db)
+            .create(
+                Book::new().set(Book::shelf_id, shelf).set(Book::lent, lent),
+                db,
+            )
             .await?;
     }
     let mut tags = Vec::new();
     for shown in [true, false, true] {
         tags.push(
             Tag::unscoped()
-                .create(Tag::new().shown(shown), db)
+                .create(Tag::new().set(Tag::shown, shown), db)
                 .await?
                 .id,
         );
     }
     for (tag, live) in [(tags[0], true), (tags[1], true), (tags[2], false)] {
         Shelving::unscoped()
-            .create(Shelving::new().shelf_id(open.id).tag_id(tag).live(live), db)
+            .create(
+                Shelving::new()
+                    .set(Shelving::shelf_id, open.id)
+                    .set(Shelving::tag_id, tag)
+                    .set(Shelving::live, live),
+                db,
+            )
             .await?;
     }
 

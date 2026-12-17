@@ -38,8 +38,8 @@ async fn citext_features() -> Result<()> {
     .run(&db)
     .await?;
     let u = User::new()
-        .email(Citext::new("Ada@Example.com"))
-        .nick(Citext::new("Ada"))
+        .set(User::email, Citext::new("Ada@Example.com"))
+        .set(User::nick, Citext::new("Ada"))
         .create(&db)
         .await?;
     // The stored case is kept.
@@ -52,7 +52,7 @@ async fn citext_features() -> Result<()> {
     assert_eq!(found.len(), 1);
     // So does the unique index.
     let dup = User::new()
-        .email(Citext::new("ada@example.com"))
+        .set(User::email, Citext::new("ada@example.com"))
         .create(&db)
         .await;
     assert!(dup.is_err(), "case-insensitive duplicate must be refused");

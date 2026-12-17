@@ -106,42 +106,42 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 2. seed
     let alice = User::new()
-        .email("alice@x.test")
-        .name("alice")
+        .set(User::email, "alice@x.test")
+        .set(User::name, "alice")
         .create(db)
         .await?;
     let bob = User::new()
-        .email("bob@x.test")
-        .name("bob")
+        .set(User::email, "bob@x.test")
+        .set(User::name, "bob")
         .create(db)
         .await?;
     let a1 = Post::new()
-        .user_id(alice.id)
-        .title("A1")
-        .body("b")
-        .votes(5)
-        .published_at(at("2026-01-01T00:00:00Z"))
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A1")
+        .set(Post::body, "b")
+        .set(Post::votes, 5)
+        .set(Post::published_at, at("2026-01-01T00:00:00Z"))
         .create(db)
         .await?;
     Post::new()
-        .user_id(alice.id)
-        .title("A2")
-        .votes(20)
-        .published_at(at("2026-02-01T00:00:00Z"))
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A2")
+        .set(Post::votes, 20)
+        .set(Post::published_at, at("2026-02-01T00:00:00Z"))
         .create(db)
         .await?;
     Post::new()
-        .user_id(alice.id)
-        .title("A3")
-        .body("b")
-        .votes(30)
+        .set(Post::user_id, alice.id)
+        .set(Post::title, "A3")
+        .set(Post::body, "b")
+        .set(Post::votes, 30)
         .create(db)
         .await?;
     Post::new()
-        .user_id(bob.id)
-        .title("B1")
-        .votes(15)
-        .published_at(at("2026-03-01T00:00:00Z"))
+        .set(Post::user_id, bob.id)
+        .set(Post::title, "B1")
+        .set(Post::votes, 15)
+        .set(Post::published_at, at("2026-03-01T00:00:00Z"))
         .create(db)
         .await?;
     let seed = json!({
@@ -165,7 +165,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let filter: Vec<&str> = filtered.iter().map(|p| p.title.as_str()).collect();
 
     // 5. update
-    let a1 = a1.change().title("A1-edited").update(db).await?;
+    let a1 = a1.change().set(Post::title, "A1-edited").update(db).await?;
     let update = Post::find(a1.id, db).await?.title;
 
     // 6. eager loading, both directions
@@ -214,11 +214,15 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let outcome: std::result::Result<(), AppError> = db
         .transaction(async |tx| {
             let carol = User::new()
-                .email("carol@x.test")
-                .name("carol")
+                .set(User::email, "carol@x.test")
+                .set(User::name, "carol")
                 .create(tx)
                 .await?;
-            Post::new().user_id(carol.id).title("C1").create(tx).await?;
+            Post::new()
+                .set(Post::user_id, carol.id)
+                .set(Post::title, "C1")
+                .create(tx)
+                .await?;
             Err(AppError::Deliberate("deliberate failure".to_string()))
         })
         .await;

@@ -43,7 +43,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     for title in ["a", "b", "c", "d"] {
-        Note::new().title(title).create(db).await?;
+        Note::new().set(Note::title, title).create(db).await?;
     }
     guide_find_many_page(db).await?;
     // `limit` and `offset` slice the keys first when there is no order.

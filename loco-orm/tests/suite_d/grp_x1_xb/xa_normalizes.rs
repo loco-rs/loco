@@ -55,8 +55,8 @@ async fn apply_to_nil_normalizes_an_assigned_nil_only() {
         );
 
         let assigned = User::new()
-            .nickname(None::<String>)
-            .phone(None::<String>)
+            .set(User::nickname, None::<String>)
+            .set(User::phone, None::<String>)
             .create(&db)
             .await
             .unwrap();
@@ -81,7 +81,7 @@ async fn apply_to_nil_normalizes_an_assigned_nil_only() {
         assert_eq!(anon, vec![assigned.id]);
         // A value that normalizes to nothing is NULL.
         let blank = User::new()
-            .phone(Some("---".to_owned()))
+            .set(User::phone, Some("---".to_owned()))
             .create(&db)
             .await
             .unwrap();

@@ -997,7 +997,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Insert a row from a `NewPost` (or a `Post::new()` draft) and return it as the database
     /// stored it (Rails `Post.create(..)`).
-    fn create<E, N>(db: &E, new: N) -> impl Future<Output = Result<Self>> + Send
+    fn create<E, N>(new: N, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         E: Executor + Suits<Self::Write>,
         N: crate::write::NewRow<Self>,
@@ -1007,7 +1007,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The first row whose columns equal the ones `new` was given, else the row `new` creates
     /// (Rails `Tag.find_or_create_by(name: "rust")`).
-    fn find_or_create_by<E, N>(db: &E, new: N) -> impl Future<Output = Result<Self>> + Send
+    fn find_or_create_by<E, N>(new: N, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable + Keyed,
         E: crate::query::Writes<Self>,
@@ -2557,9 +2557,9 @@ pub trait Record: Keyed {
     }
 
     /// Write the columns `changes` sets and return the stored row (Rails
-    /// `post.update(title: ..)`): `post.update(db, PostChanges { title: Some(..), ..Default::default() })`.
+    /// `post.update(title: ..)`): `post.update(PostChanges { title: Some(..), ..Default::default() }, db)`.
     /// Validations, callbacks, `updated_at` and the lock version work as for [`change`](Self::change).
-    fn update<E, C>(&self, db: &E, changes: C) -> impl Future<Output = Result<Self>> + Send
+    fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -2573,7 +2573,7 @@ pub trait Record: Keyed {
     }
 
     /// Start a changeset for this record. Borrows the record (the changeset keeps its own
-    /// copy as the baseline), so `product.change().stock(product.stock - n)` reads the old
+    /// copy as the baseline), so `product.change().set(Product::stock, product.stock - n)` reads the old
     /// value in the same expression; `update` returns the new record.
     fn change(&self) -> Self::Changes<OneRow>
     where

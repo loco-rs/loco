@@ -47,8 +47,8 @@ async fn run(db: &Db, names: &[&str]) -> (bool, bool, Result<()>) {
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, names).await?;
             let created = Author::new()
-                .name("John Doe")
-                .author_address_id(-1)
+                .set(Author::name, "John Doe")
+                .set(Author::author_address_id, -1)
                 .create(tx)
                 .await;
             steps.lock().unwrap().0 = created.is_ok();
@@ -98,8 +98,8 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &["xc_dc_lessons_students_fk"]).await?;
             let created = Author::new()
-                .name("John Doe")
-                .author_address_id(-1)
+                .set(Author::name, "John Doe")
+                .set(Author::author_address_id, -1)
                 .create(tx)
                 .await;
             *steps.lock().unwrap() = Some(created.is_ok());
@@ -129,8 +129,8 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &[]).await?;
             Author::new()
-                .name("late parent")
-                .author_address_id(7)
+                .set(Author::name, "late parent")
+                .set(Author::author_address_id, 7)
                 .create(tx)
                 .await?;
             raw::execute("INSERT INTO xc_dc_addresses (id) VALUES (7)")

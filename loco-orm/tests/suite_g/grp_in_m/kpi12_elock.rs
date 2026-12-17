@@ -221,10 +221,10 @@ async fn each_db(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) ->
 macro_rules! item {
     ($ex:expr, $code:expr, $n:expr) => {
         Item::new()
-            .code($code)
-            .n($n)
-            .state("new")
-            .owner("")
+            .set(Item::code, $code)
+            .set(Item::n, $n)
+            .set(Item::state, "new")
+            .set(Item::owner, "")
             .create($ex)
             .await
             .unwrap()
@@ -236,7 +236,7 @@ macro_rules! bump {
     ($ex:expr, $id:expr) => {
         Item::filter(Item::id.eq($id))
             .change()
-            .n(Item::n + 1)
+            .set(Item::n, Item::n + 1)
             .update_all($ex)
             .await
             .map(|_| ())
@@ -343,7 +343,7 @@ async fn e_serialization_failure() {
                             rendezvous(&both_read).await;
                             Item::filter(Item::id.eq(x))
                                 .change()
-                                .n(n + delta)
+                                .set(Item::n, n + delta)
                                 .update_all(tx)
                                 .await
                                 .map(|_| ())
@@ -465,7 +465,7 @@ async fn e_lock_timeout() {
                     "bulk",
                     Item::filter(Item::state.eq("new"))
                         .change()
-                        .state("seen")
+                        .set(Item::state, "seen")
                         .update_all(db)
                         .await
                         .map(|_| ()),
@@ -561,7 +561,7 @@ async fn e_stmt_timeout() {
                     "bulk",
                     Item::filter(Item::state.eq("new"))
                         .change()
-                        .state("seen")
+                        .set(Item::state, "seen")
                         .update_all(db)
                         .await
                         .map(|_| ()),
@@ -636,10 +636,10 @@ async fn e_sqlite_busy() {
             timed(
                 "create",
                 Item::new()
-                    .code("w")
-                    .n(0)
-                    .state("new")
-                    .owner("")
+                    .set(Item::code, "w")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, "")
                     .create(db)
                     .await
                     .map(|_| ()),
@@ -651,7 +651,7 @@ async fn e_sqlite_busy() {
                 Item::query()
                     .all_rows()
                     .change()
-                    .state("x")
+                    .set(Item::state, "x")
                     .update_all(db)
                     .await
                     .map(|_| ()),
@@ -662,10 +662,10 @@ async fn e_sqlite_busy() {
                 "transaction",
                 db.transaction(async |tx| -> Result<()> {
                     Item::new()
-                        .code("t")
-                        .n(0)
-                        .state("new")
-                        .owner("")
+                        .set(Item::code, "t")
+                        .set(Item::n, 0)
+                        .set(Item::state, "new")
+                        .set(Item::owner, "")
                         .create(tx)
                         .await
                         .map(|_| ())
@@ -687,10 +687,10 @@ async fn e_sqlite_busy() {
             item!(db, "w", 0);
             db.transaction(async |tx| -> Result<()> {
                 Item::new()
-                    .code("t")
-                    .n(0)
-                    .state("new")
-                    .owner("")
+                    .set(Item::code, "t")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, "")
                     .create(tx)
                     .await
                     .map(|_| ())
@@ -725,10 +725,10 @@ async fn e_sqlite_busy_snapshot() {
                 assert_eq!(Item::query().count(tx).await?, 1); // the read snapshot
                 item!(db, "peer", 0); // another connection commits
                 Item::new()
-                    .code("mine")
-                    .n(0)
-                    .state("new")
-                    .owner("")
+                    .set(Item::code, "mine")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, "")
                     .create(tx)
                     .await?;
                 Ok(())
@@ -752,10 +752,10 @@ async fn e_sqlite_busy_snapshot() {
         db.transaction_with(TxOptions::new().deferred(), async |tx| -> Result<()> {
             Item::query().count(tx).await?;
             Item::new()
-                .code("mine")
-                .n(0)
-                .state("new")
-                .owner("")
+                .set(Item::code, "mine")
+                .set(Item::n, 0)
+                .set(Item::state, "new")
+                .set(Item::owner, "")
                 .create(tx)
                 .await?;
             Ok(())
@@ -793,10 +793,10 @@ async fn e_violation_unique() {
             item!(db, "dup", 1);
             // single_write
             let err = Item::new()
-                .code("dup")
-                .n(2)
-                .state("new")
-                .owner("")
+                .set(Item::code, "dup")
+                .set(Item::n, 2)
+                .set(Item::state, "new")
+                .set(Item::owner, "")
                 .create(db)
                 .await
                 .unwrap_err();
@@ -808,8 +808,16 @@ async fn e_violation_unique() {
             assert!(!err.is_retryable());
             // bulk_write: one statement, so the good row of the batch is not there either
             let err = Item::insert_all([
-                Item::new().code("fresh").n(0).state("new").owner(""),
-                Item::new().code("dup").n(0).state("new").owner(""),
+                Item::new()
+                    .set(Item::code, "fresh")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, ""),
+                Item::new()
+                    .set(Item::code, "dup")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, ""),
             ])
             .run(db)
             .await
@@ -827,10 +835,10 @@ async fn e_violation_unique() {
                 .transaction(async |tx| -> Result<()> {
                     item!(tx, "tx_first", 0);
                     Item::new()
-                        .code("dup")
-                        .n(0)
-                        .state("new")
-                        .owner("")
+                        .set(Item::code, "dup")
+                        .set(Item::n, 0)
+                        .set(Item::state, "new")
+                        .set(Item::owner, "")
                         .create(tx)
                         .await?;
                     Ok(())
@@ -852,10 +860,10 @@ async fn e_violation_unique() {
                     .transaction(async |sp| -> Result<()> {
                         item!(sp, "inner", 0);
                         Item::new()
-                            .code("dup")
-                            .n(0)
-                            .state("new")
-                            .owner("")
+                            .set(Item::code, "dup")
+                            .set(Item::n, 0)
+                            .set(Item::state, "new")
+                            .set(Item::owner, "")
                             .create(sp)
                             .await?;
                         Ok(())
@@ -889,7 +897,12 @@ async fn e_violation_unique() {
             );
             // an update into a taken key is the same error
             let other = item!(db, "other", 0);
-            let err = other.change().code("dup").update(db).await.unwrap_err();
+            let err = other
+                .change()
+                .set(Item::code, "dup")
+                .update(db)
+                .await
+                .unwrap_err();
             assert!(err.is_unique_violation(), "{d}: {err:?}");
             assert_eq!(
                 Item::filter(Item::code.eq("other"))
@@ -911,12 +924,16 @@ async fn e_violation_fk() {
     local(async {
         for env in each_db("vfk", |o| o).await {
             let (d, db) = (env.d, &env.db);
-            let parent = Parent::new().name("p").create(db).await.unwrap();
+            let parent = Parent::new()
+                .set(Parent::name, "p")
+                .create(db)
+                .await
+                .unwrap();
             let ghost = Id::<Parent>::from(parent.id.get() + 1000);
             // insert of a child without a parent
             let err = Child::new()
-                .parent_id(ghost)
-                .name("orphan")
+                .set(Child::parent_id, ghost)
+                .set(Child::name, "orphan")
                 .create(db)
                 .await
                 .unwrap_err();
@@ -927,13 +944,13 @@ async fn e_violation_fk() {
             let err = db
                 .transaction(async |tx| -> Result<()> {
                     Child::new()
-                        .parent_id(parent.id)
-                        .name("fine")
+                        .set(Child::parent_id, parent.id)
+                        .set(Child::name, "fine")
                         .create(tx)
                         .await?;
                     Child::new()
-                        .parent_id(ghost)
-                        .name("orphan")
+                        .set(Child::parent_id, ghost)
+                        .set(Child::name, "orphan")
                         .create(tx)
                         .await?;
                     Ok(())
@@ -942,8 +959,12 @@ async fn e_violation_fk() {
                 .unwrap_err();
             assert!(matches!(err, Error::ForeignKeyViolation(_)), "{d}: {err:?}");
             let err = Child::insert_all([
-                Child::new().parent_id(parent.id).name("fine"),
-                Child::new().parent_id(ghost).name("orphan"),
+                Child::new()
+                    .set(Child::parent_id, parent.id)
+                    .set(Child::name, "fine"),
+                Child::new()
+                    .set(Child::parent_id, ghost)
+                    .set(Child::name, "orphan"),
             ])
             .run(db)
             .await
@@ -952,8 +973,8 @@ async fn e_violation_fk() {
             assert_eq!(Child::query().count(db).await.unwrap(), 0);
             // delete of a parent that has a child
             Child::new()
-                .parent_id(parent.id)
-                .name("kid")
+                .set(Child::parent_id, parent.id)
+                .set(Child::name, "kid")
                 .create(db)
                 .await
                 .unwrap();
@@ -975,7 +996,7 @@ async fn e_violation_fk() {
             let err = Child::query()
                 .all_rows()
                 .change()
-                .parent_id(ghost)
+                .set(Child::parent_id, ghost)
                 .update_all(db)
                 .await
                 .unwrap_err();
@@ -984,8 +1005,8 @@ async fn e_violation_fk() {
             let err = db
                 .transaction(async |tx| -> Result<()> {
                     DChild::new()
-                        .parent_id(ghost)
-                        .name("late")
+                        .set(DChild::parent_id, ghost)
+                        .set(DChild::name, "late")
                         .create(tx)
                         .await?;
                     Ok(())
@@ -1000,11 +1021,14 @@ async fn e_violation_fk() {
             // a deferred child that is repaired before COMMIT is fine
             db.transaction(async |tx| -> Result<()> {
                 let late = DChild::new()
-                    .parent_id(ghost)
-                    .name("late")
+                    .set(DChild::parent_id, ghost)
+                    .set(DChild::name, "late")
                     .create(tx)
                     .await?;
-                late.change().parent_id(parent.id).update(tx).await?;
+                late.change()
+                    .set(DChild::parent_id, parent.id)
+                    .update(tx)
+                    .await?;
                 Ok(())
             })
             .await
@@ -1024,7 +1048,7 @@ async fn e_violation_not_null() {
         for env in each_db("vnotnull", |o| o).await {
             let (d, db) = (env.d, &env.db);
             let err = Slot::new()
-                .label(None::<String>)
+                .set(Slot::label, None::<String>)
                 .create(db)
                 .await
                 .unwrap_err();
@@ -1038,10 +1062,10 @@ async fn e_violation_not_null() {
             assert!(!err.is_retryable());
             assert_eq!(Slot::query().count(db).await.unwrap(), 0);
             // update_all
-            let slot = Slot::new().label("ok").create(db).await.unwrap();
+            let slot = Slot::new().set(Slot::label, "ok").create(db).await.unwrap();
             let err = Slot::filter(Slot::id.eq(slot.id))
                 .change()
-                .label(None::<String>)
+                .set(Slot::label, None::<String>)
                 .update_all(db)
                 .await
                 .unwrap_err();
@@ -1051,18 +1075,20 @@ async fn e_violation_not_null() {
                 Some("ok")
             );
             // bulk insert and a transaction
-            let err =
-                Slot::insert_all([Slot::new().label("good"), Slot::new().label(None::<String>)])
-                    .run(db)
-                    .await
-                    .unwrap_err();
+            let err = Slot::insert_all([
+                Slot::new().set(Slot::label, "good"),
+                Slot::new().set(Slot::label, None::<String>),
+            ])
+            .run(db)
+            .await
+            .unwrap_err();
             assert!(matches!(err, Error::NotNullViolation(_)), "{d}: {err:?}");
             let err = db
                 .transaction(async |tx| -> Result<()> {
-                    Slot::new().label("in tx").create(tx).await?;
+                    Slot::new().set(Slot::label, "in tx").create(tx).await?;
                     Slot::filter(Slot::id.eq(slot.id))
                         .change()
-                        .label(None::<String>)
+                        .set(Slot::label, None::<String>)
                         .update_all(tx)
                         .await?;
                     Ok(())
@@ -1085,10 +1111,10 @@ async fn e_violation_check() {
         for env in each_db("vcheck", |o| o).await {
             let (d, db) = (env.d, &env.db);
             let err = Item::new()
-                .code("neg")
-                .n(-1)
-                .state("new")
-                .owner("")
+                .set(Item::code, "neg")
+                .set(Item::n, -1)
+                .set(Item::state, "new")
+                .set(Item::owner, "")
                 .create(db)
                 .await
                 .unwrap_err();
@@ -1104,19 +1130,33 @@ async fn e_violation_check() {
             // update_all: n - 100 goes negative
             let err = Item::filter(Item::id.eq(ok.id))
                 .change()
-                .n(Item::n - 100)
+                .set(Item::n, Item::n - 100)
                 .update_all(db)
                 .await
                 .unwrap_err();
             assert!(matches!(err, Error::CheckViolation(_)), "{d}: {err:?}");
             // update of a record
-            let err = ok.clone().change().n(-3).update(db).await.unwrap_err();
+            let err = ok
+                .clone()
+                .change()
+                .set(Item::n, -3)
+                .update(db)
+                .await
+                .unwrap_err();
             assert!(matches!(err, Error::CheckViolation(_)), "{d}: {err:?}");
             assert_eq!(n_of(db, ok.id).await, 5);
             // bulk insert: all or none
             let err = Item::insert_all([
-                Item::new().code("b1").n(1).state("new").owner(""),
-                Item::new().code("b2").n(-1).state("new").owner(""),
+                Item::new()
+                    .set(Item::code, "b1")
+                    .set(Item::n, 1)
+                    .set(Item::state, "new")
+                    .set(Item::owner, ""),
+                Item::new()
+                    .set(Item::code, "b2")
+                    .set(Item::n, -1)
+                    .set(Item::state, "new")
+                    .set(Item::owner, ""),
             ])
             .run(db)
             .await
@@ -1128,7 +1168,7 @@ async fn e_violation_check() {
                     bump!(tx, ok.id)?;
                     Item::filter(Item::id.eq(ok.id))
                         .change()
-                        .n(-1)
+                        .set(Item::n, -1)
                         .update_all(tx)
                         .await?;
                     Ok(())
@@ -1153,8 +1193,18 @@ async fn e_violation_exclusion() {
                 continue; // no exclusion constraints on SQLite
             }
             let db = &env.db;
-            Booking::new().lo(1).hi(5).create(db).await.unwrap();
-            let err = Booking::new().lo(3).hi(8).create(db).await.unwrap_err();
+            Booking::new()
+                .set(Booking::lo, 1)
+                .set(Booking::hi, 5)
+                .create(db)
+                .await
+                .unwrap();
+            let err = Booking::new()
+                .set(Booking::lo, 3)
+                .set(Booking::hi, 8)
+                .create(db)
+                .await
+                .unwrap_err();
             let Error::ExclusionViolation(v) = &err else {
                 panic!("{err:?}")
             };
@@ -1165,24 +1215,39 @@ async fn e_violation_exclusion() {
             );
             assert!(!err.is_retryable());
             // [5, 9) touches [1, 5) without overlapping it
-            let touching = Booking::new().lo(5).hi(9).create(db).await.unwrap();
-            let err =
-                Booking::insert_all([Booking::new().lo(20).hi(25), Booking::new().lo(24).hi(30)])
-                    .run(db)
-                    .await
-                    .unwrap_err();
+            let touching = Booking::new()
+                .set(Booking::lo, 5)
+                .set(Booking::hi, 9)
+                .create(db)
+                .await
+                .unwrap();
+            let err = Booking::insert_all([
+                Booking::new().set(Booking::lo, 20).set(Booking::hi, 25),
+                Booking::new().set(Booking::lo, 24).set(Booking::hi, 30),
+            ])
+            .run(db)
+            .await
+            .unwrap_err();
             assert!(matches!(err, Error::ExclusionViolation(_)), "{err:?}");
             let err = Booking::filter(Booking::id.eq(touching.id))
                 .change()
-                .lo(2)
+                .set(Booking::lo, 2)
                 .update_all(db)
                 .await
                 .unwrap_err();
             assert!(matches!(err, Error::ExclusionViolation(_)), "{err:?}");
             let err = db
                 .transaction(async |tx| -> Result<()> {
-                    Booking::new().lo(40).hi(50).create(tx).await?;
-                    Booking::new().lo(45).hi(46).create(tx).await?;
+                    Booking::new()
+                        .set(Booking::lo, 40)
+                        .set(Booking::hi, 50)
+                        .create(tx)
+                        .await?;
+                    Booking::new()
+                        .set(Booking::lo, 45)
+                        .set(Booking::hi, 46)
+                        .create(tx)
+                        .await?;
                     Ok(())
                 })
                 .await
@@ -1221,10 +1286,10 @@ async fn e_race_unique() {
                                 if in_tx {
                                     db.transaction(async |tx| -> Result<()> {
                                         Item::new()
-                                            .code(&code)
-                                            .n(i as i64)
-                                            .state("new")
-                                            .owner("")
+                                            .set(Item::code, &code)
+                                            .set(Item::n, i as i64)
+                                            .set(Item::state, "new")
+                                            .set(Item::owner, "")
                                             .create(tx)
                                             .await
                                             .map(|_| ())
@@ -1232,10 +1297,10 @@ async fn e_race_unique() {
                                     .await
                                 } else {
                                     Item::new()
-                                        .code(&code)
-                                        .n(i as i64)
-                                        .state("new")
-                                        .owner("")
+                                        .set(Item::code, &code)
+                                        .set(Item::n, i as i64)
+                                        .set(Item::state, "new")
+                                        .set(Item::owner, "")
                                         .create(&db)
                                         .await
                                         .map(|_| ())
@@ -1277,7 +1342,7 @@ async fn e_race_fk() {
             let (d, db) = (env.d, &env.db);
             for round in 0..6 {
                 let parent = Parent::new()
-                    .name(format!("p{round}"))
+                    .set(Parent::name, format!("p{round}"))
                     .create(db)
                     .await
                     .unwrap();
@@ -1289,7 +1354,11 @@ async fn e_race_fk() {
                         db.transaction_with(TxOptions::new().deferred(), async |tx| -> Result<()> {
                             Parent::find(pid, tx).await?;
                             rendezvous(&both_read).await;
-                            Child::new().parent_id(pid).name("kid").create(tx).await?;
+                            Child::new()
+                                .set(Child::parent_id, pid)
+                                .set(Child::name, "kid")
+                                .create(tx)
+                                .await?;
                             Ok(())
                         })
                         .await
@@ -1340,7 +1409,7 @@ async fn e_race_stale() {
         for env in each_db("racestale", |o| o.max_connections(4)).await {
             let (d, db) = (env.d, &env.db);
             for in_tx in [false, true] {
-                let doc = Doc::new().title("v0").create(db).await.unwrap();
+                let doc = Doc::new().set(Doc::title, "v0").create(db).await.unwrap();
                 let before = doc.version;
                 let (x, y) = (
                     Doc::find(doc.id, db).await.unwrap(),
@@ -1353,11 +1422,19 @@ async fn e_race_stale() {
                         barrier.wait().await;
                         if in_tx {
                             db.transaction(async |tx| -> Result<()> {
-                                row.change().title(title).update(tx).await.map(|_| ())
+                                row.change()
+                                    .set(Doc::title, title)
+                                    .update(tx)
+                                    .await
+                                    .map(|_| ())
                             })
                             .await
                         } else {
-                            row.change().title(title).update(&db).await.map(|_| ())
+                            row.change()
+                                .set(Doc::title, title)
+                                .update(&db)
+                                .await
+                                .map(|_| ())
                         }
                     })
                 };
@@ -1412,7 +1489,7 @@ async fn e_race_lost_update() {
                                             .one(tx)
                                             .await?;
                                         let n = row.n;
-                                        row.change().n(n + 1).update(tx).await?;
+                                        row.change().set(Item::n, n + 1).update(tx).await?;
                                         Ok(())
                                     })
                                     .await
@@ -1449,10 +1526,12 @@ async fn e_race_double_claim() {
         .await
         {
             let (d, db) = (env.d, &env.db);
-            let seeded = Job::insert_all((0..1000).map(|_| Job::new().state("new").owner("")))
-                .run(db)
-                .await
-                .unwrap();
+            let seeded = Job::insert_all(
+                (0..1000).map(|_| Job::new().set(Job::state, "new").set(Job::owner, "")),
+            )
+            .run(db)
+            .await
+            .unwrap();
             assert_eq!(seeded, 1000);
             let handles: Vec<_> = (0..8)
                 .map(|w| {
@@ -1474,8 +1553,8 @@ async fn e_race_double_claim() {
                                     };
                                     let id = job.id;
                                     job.change()
-                                        .state("claimed")
-                                        .owner(me.clone())
+                                        .set(Job::state, "claimed")
+                                        .set(Job::owner, me.clone())
                                         .update(tx)
                                         .await?;
                                     Ok(Some(id))
@@ -1560,10 +1639,10 @@ async fn e_pool_exhausted() {
             timed(
                 "write",
                 Item::new()
-                    .code("w")
-                    .n(0)
-                    .state("new")
-                    .owner("")
+                    .set(Item::code, "w")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, "")
                     .create(db)
                     .await
                     .map(|_| ()),
@@ -1574,10 +1653,10 @@ async fn e_pool_exhausted() {
                 "transaction",
                 db.transaction(async |tx| -> Result<()> {
                     Item::new()
-                        .code("t")
-                        .n(0)
-                        .state("new")
-                        .owner("")
+                        .set(Item::code, "t")
+                        .set(Item::n, 0)
+                        .set(Item::state, "new")
+                        .set(Item::owner, "")
                         .create(tx)
                         .await
                         .map(|_| ())
@@ -1655,20 +1734,20 @@ async fn e_pool_closed() {
             let read = Item::query().count(db).await;
             assert!(matches!(read, Err(Error::PoolClosed)), "{d}: {read:?}");
             let write = Item::new()
-                .code("late")
-                .n(0)
-                .state("new")
-                .owner("")
+                .set(Item::code, "late")
+                .set(Item::n, 0)
+                .set(Item::state, "new")
+                .set(Item::owner, "")
                 .create(db)
                 .await;
             assert!(matches!(write, Err(Error::PoolClosed)), "{d}: {write:?}");
             let tx = db
                 .transaction(async |tx| -> Result<()> {
                     Item::new()
-                        .code("late")
-                        .n(0)
-                        .state("new")
-                        .owner("")
+                        .set(Item::code, "late")
+                        .set(Item::n, 0)
+                        .set(Item::state, "new")
+                        .set(Item::owner, "")
                         .create(tx)
                         .await
                         .map(|_| ())
@@ -1737,10 +1816,10 @@ async fn e_read_only_write() {
         denied(
             "create",
             Item::new()
-                .code("w")
-                .n(0)
-                .state("new")
-                .owner("")
+                .set(Item::code, "w")
+                .set(Item::n, 0)
+                .set(Item::state, "new")
+                .set(Item::owner, "")
                 .create(&ro)
                 .await
                 .map(|_| ()),
@@ -1748,12 +1827,12 @@ async fn e_read_only_write() {
         denied("update_all", bump!(&ro, row.id));
         denied(
             "update",
-            row.clone().change().n(9).update(&ro).await.map(|_| ()),
+            row.clone().change().set(Item::n, 9).update(&ro).await.map(|_| ()),
         );
         denied("delete", row.clone().destroy(&ro).await.map(|_| ()));
         denied(
             "bulk",
-            Item::insert_all([Item::new().code("b").n(0).state("new").owner("")])
+            Item::insert_all([Item::new().set(Item::code, "b").set(Item::n, 0).set(Item::state, "new").set(Item::owner, "")])
                 .run(&ro)
                 .await
                 .map(|_| ()),
@@ -1762,10 +1841,10 @@ async fn e_read_only_write() {
             "transaction",
             ro.transaction(async |tx| -> Result<()> {
                 Item::new()
-                    .code("t")
-                    .n(0)
-                    .state("new")
-                    .owner("")
+                    .set(Item::code, "t")
+                    .set(Item::n, 0)
+                    .set(Item::state, "new")
+                    .set(Item::owner, "")
                     .create(tx)
                     .await
                     .map(|_| ())
@@ -1892,7 +1971,7 @@ async fn e_schema_changed_under_cache() {
         }
 
         // add column
-        G1::new().name("one").create(db).await.unwrap();
+        G1::new().set(G1::name, "one").create(db).await.unwrap();
         assert_eq!(G1::query().all(db).await.unwrap().len(), 1);
         assert_eq!(
             G1::find(G1::query().first(db).await.unwrap().unwrap().id, db)
@@ -1907,12 +1986,12 @@ async fn e_schema_changed_under_cache() {
             .unwrap();
         let rows = G1::query().order(G1::id).all(db).await.unwrap();
         assert_eq!(rows.len(), 1, "{d}: read after add column");
-        let two = G1::new().name("two").create(db).await.unwrap();
+        let two = G1::new().set(G1::name, "two").create(db).await.unwrap();
         assert_eq!(G1::find(two.id, db).await.unwrap().name, "two");
         assert_eq!(G1::query().count(db).await.unwrap(), 2);
 
         // change type
-        G2::new().label("short").create(db).await.unwrap();
+        G2::new().set(G2::label, "short").create(db).await.unwrap();
         assert_eq!(
             G2::query().select(G2::label).all(db).await.unwrap(),
             ["short"]
@@ -1946,14 +2025,14 @@ async fn e_schema_changed_under_cache() {
         let again = G2::query().select(G2::label).all(db).await.unwrap();
         assert_eq!(again, ["short"], "{d}: not recovered");
         G2::new()
-            .label("longer than twenty characters")
+            .set(G2::label, "longer than twenty characters")
             .create(db)
             .await
             .unwrap();
         assert_eq!(G2::query().count(db).await.unwrap(), 2);
 
         // drop a selected column
-        G3::new().name("n").note("x").create(db).await.unwrap();
+        G3::new().set(G3::name, "n").set(G3::note, "x").create(db).await.unwrap();
         assert_eq!(G3::query().all(db).await.unwrap().len(), 1);
         raw::execute("ALTER TABLE ke_g3 DROP COLUMN note")
             .run(db)
@@ -1961,7 +2040,7 @@ async fn e_schema_changed_under_cache() {
             .unwrap();
         let err = G3::query().all(db).await.unwrap_err();
         assert!(matches!(err, Error::Database(_)), "{d}: {err:?}");
-        let err = G3::new().name("m").note("y").create(db).await.unwrap_err();
+        let err = G3::new().set(G3::name, "m").set(G3::note, "y").create(db).await.unwrap_err();
         assert!(matches!(err, Error::Database(_)), "{d}: {err:?}");
         // Nothing half-written, and a statement over the surviving columns is fine.
         assert_eq!(

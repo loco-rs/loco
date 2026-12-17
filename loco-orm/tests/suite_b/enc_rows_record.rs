@@ -467,15 +467,15 @@ const BODY: &str = "<p>the Starfleet is here, we are safe now!</p>";
 
 async fn new_post(db: &Db, title: &str, body: &str) -> Post {
     Post::new()
-        .title(Some(Encrypted::new(title)))
-        .body(Some(Encrypted::new(body)))
+        .set(Post::title, Some(Encrypted::new(title)))
+        .set(Post::body, Some(Encrypted::new(body)))
         .create(db)
         .await
         .unwrap()
 }
 async fn new_book(db: &Db, name: &str) -> Book {
     Book::new()
-        .name(Some(Encrypted::new(name)))
+        .set(Book::name, Some(Encrypted::new(name)))
         .create(db)
         .await
         .unwrap()
@@ -509,21 +509,27 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
         assert_title(&db, &post, TITLE).await;
         let post = post
             .change()
-            .title(Some(Encrypted::new("The Klingons are coming!")))
+            .set(
+                Post::title,
+                Some(Encrypted::new("The Klingons are coming!")),
+            )
             .update(&db)
             .await
             .unwrap();
         assert_title(&db, &post, "The Klingons are coming!").await;
         let post = post
             .change()
-            .title(Some(Encrypted::new("You sure?")))
+            .set(Post::title, Some(Encrypted::new("You sure?")))
             .update(&db)
             .await
             .unwrap();
         assert_title(&db, &post, "You sure?").await;
         let post = post
             .change()
-            .title(Some(Encrypted::new("The Klingons are leaving!")))
+            .set(
+                Post::title,
+                Some(Encrypted::new("The Klingons are leaving!")),
+            )
             .update(&db)
             .await
             .unwrap();
@@ -580,7 +586,7 @@ async fn encryption__encryptable_record__test_swapping_key_providers_via_with_en
 #[tokio::test]
 async fn encryption__encryptable_record__test_ignores_nil_values() {
     on_both(|db| async move {
-        let book = Book::new().name(None).create(&db).await.unwrap();
+        let book = Book::new().set(Book::name, None).create(&db).await.unwrap();
         assert!(book.name.is_none());
         assert!(Book::find(book.id, &db).await.unwrap().name.is_none());
     })
@@ -605,8 +611,8 @@ fn states() -> Vec<String> {
 async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
     on_both(|db| async move {
         let light = Light::new()
-            .state(Some(EncryptedSerialized::new(states())))
-            .long_state(Some(EncryptedSerialized::new(states())))
+            .set(Light::state, Some(EncryptedSerialized::new(states())))
+            .set(Light::long_state, Some(EncryptedSerialized::new(states())))
             .create(&db)
             .await
             .unwrap();
@@ -636,8 +642,11 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
     // declaration here is the same shape under a deterministic scheme.
     on_both(|db| async move {
         let light = LightFirst::new()
-            .state(Some(EncryptedSerialized::new(states())))
-            .long_state(Some(EncryptedSerialized::new(states())))
+            .set(LightFirst::state, Some(EncryptedSerialized::new(states())))
+            .set(
+                LightFirst::long_state,
+                Some(EncryptedSerialized::new(states())),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -669,10 +678,16 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
 async fn encryption__encryptable_record__test_encrypts_store_attributes_with_accessors() {
     on_both(|db| async move {
         let light = LightWithStore::new()
-            .state(Some(EncryptedSerialized::new(Colors {
-                color: "red".to_owned(),
-            })))
-            .long_state(Some(EncryptedSerialized::new(states())))
+            .set(
+                LightWithStore::state,
+                Some(EncryptedSerialized::new(Colors {
+                    color: "red".to_owned(),
+                })),
+            )
+            .set(
+                LightWithStore::long_state,
+                Some(EncryptedSerialized::new(states())),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -722,7 +737,7 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_on_a_pe
 ) {
     on_both(|db| async move {
         let author = AuthorWithKey::new()
-            .name(Some(Encrypted::new("Stephen King")))
+            .set(AuthorWithKey::name, Some(Encrypted::new("Stephen King")))
             .create(&db)
             .await
             .unwrap();
@@ -843,7 +858,7 @@ const DUNE_CIPHERTEXT: &str =
 async fn encryption__encryptable_record__test_deterministic_ciphertexts_remain_constant() {
     on_both(|db| async move {
         let book = BookDisk::new()
-            .name(Some(DUNE_CIPHERTEXT.to_owned()))
+            .set(BookDisk::name, Some(DUNE_CIPHERTEXT.to_owned()))
             .create(&db)
             .await
             .unwrap();
@@ -865,7 +880,7 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
     on_both(|db| async move {
         let before = BookFailing::count(&db).await.unwrap();
         let saved = BookFailing::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(BookFailing::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await;
         assert!(saved.is_err());
@@ -877,8 +892,10 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
 #[tokio::test]
 async fn encryption__encryptable_record__test_can_work_with_pre_encryption_nil_values() {
     on_both(|db| async move {
-        let book =
-            without_encryption(async { Book::new().name(None).create(&db).await.unwrap() }).await;
+        let book = without_encryption(async {
+            Book::new().set(Book::name, None).create(&db).await.unwrap()
+        })
+        .await;
         assert!(book.name.is_none());
         assert!(BookLenient::find(Id::new(*book.id.get()), &db)
             .await
@@ -894,7 +911,7 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_empty
     on_both(|db| async move {
         let book = without_encryption(async {
             Book::new()
-                .name(Some(Encrypted::new("")))
+                .set(Book::name, Some(Encrypted::new("")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -933,7 +950,7 @@ async fn encryption__encryptable_record__test_when_using_downcase_true_it_ignore
 ) {
     on_both(|db| async move {
         BookDowncase::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(BookDowncase::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -952,7 +969,7 @@ async fn encryption__encryptable_record__test_when_using_downcase_true_it_ignore
 async fn encryption__encryptable_record__test_when_downcase_true_it_creates_content_downcased() {
     on_both(|db| async move {
         let book = BookDowncase::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(BookDowncase::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -974,8 +991,8 @@ async fn encryption__encryptable_record__test_when_downcase_true_it_creates_cont
 async fn new_ignoring_case(db: &Db, plain: &str) -> BookIgnoresCase {
     let (name, original_name) = Ignore::pair(plain);
     BookIgnoresCase::new()
-        .name(Some(name))
-        .original_name(Some(original_name))
+        .set(BookIgnoresCase::name, Some(name))
+        .set(BookIgnoresCase::original_name, Some(original_name))
         .create(db)
         .await
         .unwrap()
@@ -1026,8 +1043,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_
         let (name, original_name) = Ignore::pair("Dune II");
         let book = book
             .change()
-            .name(Some(name))
-            .original_name(Some(original_name))
+            .set(BookIgnoresCase::name, Some(name))
+            .set(BookIgnoresCase::original_name, Some(original_name))
             .update(&db)
             .await
             .unwrap();
@@ -1049,7 +1066,7 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_returns_t
 ) {
     on_both(|db| async move {
         let plain = BookDisk::new()
-            .name(Some("Dune".to_owned()))
+            .set(BookDisk::name, Some("Dune".to_owned()))
             .create(&db)
             .await
             .unwrap();
@@ -1070,8 +1087,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_users_can_ov
     on_both(|db| async move {
         let (name, original_name) = IgnoreLenient::pair("Dune");
         BookIgnoresCaseLenient::new()
-            .name(Some(name))
-            .original_name(Some(original_name))
+            .set(BookIgnoresCaseLenient::name, Some(name))
+            .set(BookIgnoresCaseLenient::original_name, Some(original_name))
             .create(&db)
             .await
             .unwrap();
@@ -1094,8 +1111,8 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_will
         let book = without_encryption(async {
             let (name, original_name) = Ignore::pair("dune");
             BookIgnoresCase::new()
-                .name(Some(name))
-                .original_name(Some(original_name))
+                .set(BookIgnoresCase::name, Some(name))
+                .set(BookIgnoresCase::original_name, Some(original_name))
                 .create(&db)
                 .await
                 .unwrap()
@@ -1112,7 +1129,7 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_won_
     on_both(|db| async move {
         let author = without_encryption(async {
             AuthorLenient::new()
-                .name(Some(Encrypted::new("Stephen King")))
+                .set(AuthorLenient::name, Some(Encrypted::new("Stephen King")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -1138,14 +1155,14 @@ async fn encryption__encryptable_record__test_track_previous_changes_properly_fo
         // A change to another column leaves the encrypted one unchanged.
         let book = book
             .change()
-            .format(Some("paperback".to_owned()))
+            .set(Book::format, Some("paperback".to_owned()))
             .update_saved(&db)
             .await
             .unwrap();
         assert!(book.saved_change_to(Book::name).is_none());
         let book = Clone::clone(&*book)
             .change()
-            .name(Some(Encrypted::new("A new title!")))
+            .set(Book::name, Some(Encrypted::new("A new title!")))
             .update_saved(&db)
             .await
             .unwrap();
@@ -1197,7 +1214,7 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
     // written under keys derived with the old digest is read through the scheme's `previous`.
     on_both(|db| async move {
         let post = PostOldDigest::new()
-            .title(Some(Encrypted::new("Post 1")))
+            .set(PostOldDigest::title, Some(Encrypted::new("Post 1")))
             .create(&db)
             .await
             .unwrap();
@@ -1207,7 +1224,7 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
         assert_eq!(read.title.unwrap().0, "Post 1");
         // Rewriting goes through the current digest and still reads back.
         let again = PostNewDigest::new()
-            .title(Some(Encrypted::new("Post 2")))
+            .set(PostNewDigest::title, Some(Encrypted::new("Post 2")))
             .create(&db)
             .await
             .unwrap();
@@ -1243,7 +1260,10 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
     on_both(|db| async move {
         let all_bytes: Vec<u8> = (0..=255).collect();
         let book = BookBinary::new()
-            .logo(Some(EncryptedBytes::new(all_bytes.clone())))
+            .set(
+                BookBinary::logo,
+                Some(EncryptedBytes::new(all_bytes.clone())),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -1257,10 +1277,14 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
                 .0,
             all_bytes
         );
-        let none = BookBinary::new().logo(None).create(&db).await.unwrap();
+        let none = BookBinary::new()
+            .set(BookBinary::logo, None)
+            .create(&db)
+            .await
+            .unwrap();
         assert!(BookBinary::find(none.id, &db).await.unwrap().logo.is_none());
         let empty = BookBinary::new()
-            .logo(Some(EncryptedBytes::new(Vec::new())))
+            .set(BookBinary::logo, Some(EncryptedBytes::new(Vec::new())))
             .create(&db)
             .await
             .unwrap();
@@ -1284,7 +1308,7 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
         let high: Vec<u8> = (128..=255).collect();
         for bytes in [low, high] {
             let book = BookBinary::new()
-                .logo(Some(EncryptedBytes::new(bytes.clone())))
+                .set(BookBinary::logo, Some(EncryptedBytes::new(bytes.clone())))
                 .create(&db)
                 .await
                 .unwrap();
@@ -1319,7 +1343,10 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
     on_both(|db| async move {
         let json_bytes: Vec<String> = (32u8..127).map(|b| char::from(b).to_string()).collect();
         let book = BookSerializedBinary::new()
-            .logo(Some(EncryptedJson::new(json_bytes.clone())))
+            .set(
+                BookSerializedBinary::logo,
+                Some(EncryptedJson::new(json_bytes.clone())),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -1348,7 +1375,7 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
     on_both(|db| async move {
         let name = "a".repeat(141);
         let book = BookCompressed::new()
-            .name(Some(Encrypted::new(name.clone())))
+            .set(BookCompressed::name, Some(Encrypted::new(name.clone())))
             .create(&db)
             .await
             .unwrap();
@@ -1362,7 +1389,7 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
 async fn encryption__encryptable_record__test_encrypts_normalized_data() {
     on_both(|db| async move {
         let book = BookNormalized::new()
-            .name(Some(Encrypted::new("Book")))
+            .set(BookNormalized::name, Some(Encrypted::new("Book")))
             .create(&db)
             .await
             .unwrap();
@@ -1391,7 +1418,7 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
     on_both(|db| async move {
         let date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
         let book = BookDated::new()
-            .name(Some(EncryptedSerialized::new(date)))
+            .set(BookDated::name, Some(EncryptedSerialized::new(date)))
             .create(&db)
             .await
             .unwrap();

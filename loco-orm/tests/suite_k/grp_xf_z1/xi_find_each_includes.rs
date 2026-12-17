@@ -37,7 +37,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Owner::new().name("Ann").create(db).await?;
+    let ann = Owner::new().set(Owner::name, "Ann").create(db).await?;
     for (title, published, scores) in [
         ("a", true, vec![1, 2]),
         ("b", false, vec![]),
@@ -46,13 +46,20 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ("e", false, vec![7]),
     ] {
         let doc = Doc::new()
-            .title(title)
-            .published(published)
-            .owner_id(if title == "c" { None } else { Some(ann.id) })
+            .set(Doc::title, title)
+            .set(Doc::published, published)
+            .set(
+                Doc::owner_id,
+                if title == "c" { None } else { Some(ann.id) },
+            )
             .create(db)
             .await?;
         for s in scores {
-            Review::new().doc_id(doc.id).score(s).create(db).await?;
+            Review::new()
+                .set(Review::doc_id, doc.id)
+                .set(Review::score, s)
+                .create(db)
+                .await?;
         }
     }
     let statements = Arc::new(Mutex::new(Vec::<String>::new()));

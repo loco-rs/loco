@@ -96,8 +96,8 @@ async fn encrypt_and_decrypt_rewrite_the_row_postgres() {
 async fn rewrite_round_trip(db: &Db) {
     let db = db.clone();
     let rec = Secret::new()
-        .email(Some(Encrypted::new("a@b.io")))
-        .note(None)
+        .set(Secret::email, Some(Encrypted::new("a@b.io")))
+        .set(Secret::note, None)
         .create(&db)
         .await
         .unwrap();
@@ -144,14 +144,14 @@ pub struct RawBook {
 
 async fn nil_empty_default(db: &Db) {
     // nil and empty values round-trip (`test_ignores_nil_values`, `test_ignores_empty_values`).
-    let nil = Book::new().name(None).create(db).await.unwrap();
+    let nil = Book::new().set(Book::name, None).create(db).await.unwrap();
     assert!(Book::find(Id::new(*nil.id.get()), db)
         .await
         .unwrap()
         .name
         .is_none());
     let empty = Book::new()
-        .name(Some(Encrypted::new("")))
+        .set(Book::name, Some(Encrypted::new("")))
         .create(db)
         .await
         .unwrap();
@@ -231,7 +231,7 @@ pub struct Titled {
 
 async fn previous_changes(db: &Db) {
     let book = Titled::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(Titled::name, Some(Encrypted::new("Dune")))
         .create(db)
         .await
         .unwrap();
@@ -239,7 +239,7 @@ async fn previous_changes(db: &Db) {
     let other = book
         .clone()
         .change()
-        .format(Some("pb".to_owned()))
+        .set(Titled::format, Some("pb".to_owned()))
         .update_saved(db)
         .await
         .unwrap();
@@ -248,7 +248,7 @@ async fn previous_changes(db: &Db) {
     let same = other
         .into_record()
         .change()
-        .name(Some(Encrypted::new("Dune")))
+        .set(Titled::name, Some(Encrypted::new("Dune")))
         .update_saved(db)
         .await
         .unwrap();
@@ -256,11 +256,11 @@ async fn previous_changes(db: &Db) {
     let changing = same
         .into_record()
         .change()
-        .name(Some(Encrypted::new("Dune")));
+        .set(Titled::name, Some(Encrypted::new("Dune")));
     assert!(!changing.has_changes_to_save());
     // A different plaintext is, with the plaintext on both sides.
     let renamed = changing
-        .name(Some(Encrypted::new("A new title!")))
+        .set(Titled::name, Some(Encrypted::new("A new title!")))
         .update_saved(db)
         .await
         .unwrap();
@@ -333,7 +333,7 @@ async fn app_side_default(db: &Db) {
     assert!(Encrypted::<Det>::encrypted(&stored));
     // A value given wins over the default.
     let given = Defaulted::new()
-        .name(Some(Encrypted::new("Dune")))
+        .set(Defaulted::name, Some(Encrypted::new("Dune")))
         .create(db)
         .await
         .unwrap();

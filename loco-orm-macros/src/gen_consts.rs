@@ -288,7 +288,6 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let krate = &self.krate;
         let p = quote!(#krate::__private);
-        let new_shape = &self.new_shape;
         let names = self
             .fields
             .iter()
@@ -444,16 +443,6 @@ impl<'a> Generator<'a> {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
         });
-        let state = self
-            .required()
-            .iter()
-            .map(|_| quote!(#p::Unset))
-            .collect::<Vec<_>>();
-        let set_state = self
-            .required()
-            .iter()
-            .map(|_| quote!(#p::Set))
-            .collect::<Vec<_>>();
         let init = self.callbacks.then(|| {
             quote! {
                 if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
@@ -511,25 +500,17 @@ impl<'a> Generator<'a> {
                 /// timestamps and the lock version (D741: a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
-                pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
+                pub fn new_from(record: &#model) -> #krate::Build<#model> {
                     #init
                     // Start from what `new()` holds, so a column the copy leaves out (the lock
                     // version) keeps its default instead of going missing.
-                    let values = #p::__new_from_values(record, Self::column_defaults());
-                    #new_shape { values, state: ::core::marker::PhantomData }
+                    #krate::Build::__start(#p::__new_from_values(record, Self::column_defaults()))
                 }
 
-                /// A new record to fill with `.set(column, value)` and `.create(db)`.
-                #[allow(clippy::self_named_constructors)]
-                pub fn draft() -> #krate::Build<#model> {
+                /// A new record: `.set(column, value)` each column, then `.create(db)`.
+                pub fn new() -> #krate::Build<#model> {
                     #init
                     #krate::Build::__start(Self::column_defaults())
-                }
-
-                /// The create shape with nothing set.
-                pub fn new() -> #new_shape<(#(#state,)*)> {
-                    #init
-                    #new_shape { values: ::std::vec![#(#initial_tokens),*], state: ::core::marker::PhantomData }
                 }
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
@@ -831,13 +812,13 @@ impl<'a> Generator<'a> {
         let blank = self.writable.then(|| {
             quote! {
                 impl #p::Blank for #model {
-                    type Shape = #new_shape<(#(#state,)*)>;
+                    type Shape = #krate::Build<#model>;
                     fn blank() -> Self::Shape {
                         #model::new()
                     }
                 }
                 impl #p::Instantiable for #model {
-                    type Shape = #new_shape<(#(#state,)*)>;
+                    type Shape = #krate::Build<#model>;
                     fn instantiate() -> Self::Shape {
                         #model::new()
                     }

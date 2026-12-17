@@ -37,8 +37,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Tag::Blue.as_db(), "b");
     assert_eq!(Tag::Plain.label(), "plain");
 
-    Item::new().name("a").tag(Tag::Red).create(db).await?;
-    Item::new().name("b").tag(Tag::Blue).create(db).await?;
+    Item::new()
+        .set(Item::name, "a")
+        .set(Item::tag, Tag::Red)
+        .create(db)
+        .await?;
+    Item::new()
+        .set(Item::name, "b")
+        .set(Item::tag, Tag::Blue)
+        .create(db)
+        .await?;
     let stored: Vec<(String, Option<String>)> =
         raw::query("SELECT name, tag FROM xi_enum_tags ORDER BY id")
             .all(db)
@@ -57,7 +65,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(red, ["a"]);
     Item::filter(Item::tag.eq(Tag::Red))
         .change()
-        .tag(Tag::Blue)
+        .set(Item::tag, Tag::Blue)
         .update_all(db)
         .await?;
     let blues = Item::filter(Item::tag.eq(Tag::Blue)).count(db).await?;

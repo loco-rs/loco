@@ -167,7 +167,7 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let log = record(db);
 
     // A record: "<name>/<id>-<timestamp>", the timestamp the largest updated column in UTC.
-    let note = Note::new().title("a").create(db).await?;
+    let note = Note::new().set(Note::title, "a").create(db).await?;
     let stamp = note.updated_at.format("%Y%m%d%H%M%S%6f").to_string();
     assert_eq!(note.cache_key(), format!("notes/{}-{stamp}", note.id.get()));
     assert_eq!(note.cache_version(), None);
@@ -192,8 +192,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let early = NaiveDateTime::parse_from_str("2026-01-02 03:04:05", "%Y-%m-%d %H:%M:%S").unwrap();
     let late = NaiveDateTime::parse_from_str("2026-01-02 04:04:05", "%Y-%m-%d %H:%M:%S").unwrap();
     let pair = Pair::new()
-        .updated_at(early)
-        .updated_on(late)
+        .set(Pair::updated_at, early)
+        .set(Pair::updated_on, late)
         .create(db)
         .await?;
     assert_eq!(
@@ -203,15 +203,15 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let blank = Pair::new().create(db).await?;
     let blank = blank
         .change()
-        .updated_at(None::<NaiveDateTime>)
-        .updated_on(None::<NaiveDateTime>)
+        .set(Pair::updated_at, None::<NaiveDateTime>)
+        .set(Pair::updated_on, None::<NaiveDateTime>)
         .no_touch()
         .update(db)
         .await?;
     assert_eq!(blank.cache_key(), format!("pairs/{}", blank.id.get()));
 
     // A collection: one statement, "<name>/query-<md5>-<size>-<timestamp>".
-    Note::new().title("b").create(db).await?;
+    Note::new().set(Note::title, "b").create(db).await?;
     take(&log);
     let key = Note::query().cache_key(db).await?;
     let sent = take(&log);
@@ -270,7 +270,10 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // `to_param`.
-    let firm = Firm::new().name("Flamboyant Software").create(db).await?;
+    let firm = Firm::new()
+        .set(Firm::name, "Flamboyant Software")
+        .create(db)
+        .await?;
     assert_eq!(
         firm.to_param(),
         format!("{}-flamboyant-software", firm.id.get())
@@ -280,26 +283,35 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Client::query().build(Client::new()).to_param(), None);
     assert_eq!(
         Order::query()
-            .build(Order::new().shop_id(1).id(123))
+            .build(Order::new().set(Order::shop_id, 1).set(Order::id, 123))
             .to_param(),
         Some("1_123".to_owned())
     );
     assert_eq!(
         CommaOrder::query()
-            .build(CommaOrder::new().shop_id(1).id(123))
+            .build(
+                CommaOrder::new()
+                    .set(CommaOrder::shop_id, 1)
+                    .set(CommaOrder::id, 123)
+            )
             .to_param(),
         Some("1,123".to_owned())
     );
     assert_eq!(
-        Order::query().build(Order::new().shop_id(1)).to_param(),
+        Order::query()
+            .build(Order::new().set(Order::shop_id, 1))
+            .to_param(),
         None
     );
 
     // A secure password: the digest column hashes, `authenticate` and `authenticate_by` verify.
     let digest = User::password_digest.digest("abc123").unwrap();
     let user = User::new()
-        .password_digest(digest)
-        .recovery_password_digest(User::recovery_password_digest.digest("123abc").unwrap())
+        .set(User::password_digest, digest)
+        .set(
+            User::recovery_password_digest,
+            User::recovery_password_digest.digest("123abc").unwrap(),
+        )
         .create(db)
         .await?;
     assert!(User::password_digest

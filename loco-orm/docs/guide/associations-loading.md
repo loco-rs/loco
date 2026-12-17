@@ -340,7 +340,7 @@ targets): `has_many(patients: Patient, through = appointments, source = patient,
 // One DELETE, the FunkyBulb hook never runs.
 let n = car.related(Car::funky_bulbs).delete_all(&tx).await?;
 // Moving a reply moves `replies_count` from the old topic to the new one.
-reply.change().parent_id(other.id).update(&tx).await?;
+reply.change().set(Reply::parent_id, other.id).update(&tx).await?;
 // A belongs_to without `counter_cache` leaves the parent's `*_count` column alone.
 # Ok(()) }
 ```
@@ -350,6 +350,7 @@ reply.change().parent_id(other.id).update(&tx).await?;
 `includes(author: :posts)` over a `has_one` is a nested `.includes(..)`: one statement per level, and the loaded accessors read without a query.
 
 ```rust
+# #![recursion_limit = "256"]
 # fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table_name = "g46_addressed_authors")]
@@ -449,11 +450,11 @@ last argument of every writer, as everywhere in loco-orm.
 # #[model(table_name = "w1g_tags")]
 # pub struct Tag { pub id: Id<Tag>, pub name: String }
 # async fn guide_assoc(db: &Db) -> Result<()> {
-let author = Author::new().name("Dee").create(db).await?;
+let author = Author::new().set(Author::name, "Dee").create(db).await?;
 // `author.books.create(title: ..)`: the key of the owner is filled in.
-let book = author.assoc(Author::books).create(Book::new().title("Typed"), db).await?;
+let book = author.assoc(Author::books).create(Book::new().set(Book::title, "Typed"), db).await?;
 // `book.tags.create(..)` through the join model: the tag, then its join row.
-let tag = book.assoc(Book::tags).create(Tag::new().name("new"), db).await?;
+let tag = book.assoc(Book::tags).create(Tag::new().set(Tag::name, "new"), db).await?;
 // `author.books.clear`: `dependent: :nullify` sets the key to NULL.
 author.assoc(Author::books).clear(db).await?;
 # let _ = tag; Ok(()) }
@@ -496,20 +497,20 @@ memory, say so: `load(&db)` answers a `Collection<R>` value.
 # #[belongs_to(author: Author)]
 # pub struct Book { pub id: Id<Book>, pub author_id: Option<Id<Author>>, pub title: String }
 # async fn guide_collection(db: &Db) -> Result<()> {
-let author = Author::new().name("Guide").create(db).await?;
+let author = Author::new().set(Author::name, "Guide").create(db).await?;
 let books = author.assoc(Author::books);
-books.create(Book::new().title("One"), db).await?;
+books.create(Book::new().set(Book::title, "One"), db).await?;
 
 let n = author.related(Author::books).count(db).await?;   // `size` of an unloaded collection: a COUNT
 let any = author.related(Author::books).exists(db).await?; // `any?` / `exists?`
 let ids = books.ids(db).await?;                // `book_ids`
-let (first, _created) = books.first_or_create(Book::new().title("Fallback"), db).await?;
-let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().title("Two"), db).await?;
+let (first, _created) = books.first_or_create(Book::new().set(Book::title, "Fallback"), db).await?;
+let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().set(Book::title, "Two"), db).await?;
 let inside = books.contains(&made, db).await?; // `include?`: one SELECT by key within the owner
 
 // A loaded collection is a value, a snapshot: it never refreshes itself.
 let mut loaded = books.load(db).await?;        // `load_target`
-loaded.append(books.create(Book::new().title("Three"), db).await?);
+loaded.append(books.create(Book::new().set(Book::title, "Three"), db).await?);
 let size = loaded.size(db).await?;             // from memory: no statement
 loaded.reset();                                // `reset`: forget the rows
 let again = loaded.reload(db).await?.len();    // `reload`: read them again
@@ -593,9 +594,9 @@ is a create shape for the target that writes nothing.
 # async fn run(db: &Db) -> Result<()> {
 # let team: Team = any();
 # let player: Player = any();
-let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), db).await?;
+let captain = team.assoc(Team::captain).create(Player::new().set(Player::name, "Cy"), db).await?;
 let fresh = team.assoc(Team::captain).reload(db).await?;          // Option<Player>
-let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(db).await?;
+let green = player.assoc(Player::team).build(Team::new().set(Team::name, "Greens")).create(db).await?;
 let player = player.assoc(Player::team).set(&green, db).await?;   // store the key
 # Ok(()) }
 ```
@@ -663,8 +664,8 @@ let rows = Beast::query()
     .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
     .all(db)
     .await?;
-Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
-Mutt::insert_all([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+Hound::query().create(Hound::new().set(Hound::name, "Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")]).run(&tx).await?;          // kind = 'Mutt'
 # Ok(()) }
 ```
 
@@ -688,7 +689,7 @@ use loco_orm::prelude::*;
 // in hand: `dev`: Dev, `a`: Project, `b`: Project
 let projects = dev.assoc(Dev::projects);
 projects.push(&a, db).await?;                         // dev.projects << a
-projects.create(Project::new().name("c"), db).await?; // the target, then its join row
+projects.create(Project::new().set(Project::name, "c"), db).await?; // the target, then its join row
 projects.replace(&[b.clone()], db).await?;            // dev.projects = [b]
 projects.set_ids([a.id, b.id], db).await?;            // dev.project_ids = [..]
 projects.clear(db).await?;                            // join rows go, the projects stay
@@ -719,7 +720,7 @@ use loco_orm::prelude::*;
 # async fn run(db: &Db, club: Club) -> Result<()> {
 // in hand: `club`: Club
 club.assoc(Club::members)
-    .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
+    .create_with(Member::new().set(Member::name, "Cy"), Membership::new().set(Membership::note, "founder"), db)
     .await?;
 # Ok(()) }
 ```
@@ -807,12 +808,12 @@ linked through the join table once. A collection validates by default.
 # let crew: Crew = any();
 # let tag: Tag = any();
 // crew.tags.build(name: "salty"); crew.save
-Graph::create(Crew::new().name("Hook"))
-    .habtm(Crew::tags, Tag::new().name("salty"))
+Graph::create(Crew::new().set(Crew::name, "Hook"))
+    .habtm(Crew::tags, Tag::new().set(Tag::name, "salty"))
     .save(db)
     .await?;
 // tags autosave: the stored tag's change is written, and it is linked once
-Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().name("briny"))).save(db).await?;
+Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().set(Tag::name, "briny"))).save(db).await?;
 # Ok(()) }
 ```
 
@@ -1029,7 +1030,7 @@ pub struct Board { /* .. */
 # let topic: Topic = any();
 # let board: Board = any();
 // writer.topics.create(name: "Primary"): the mark stores topic_name = "Primary"
-writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
+writer.assoc(Writer::topics).create(Topic::new().set(Topic::name, "Primary"), db).await?;
 writer.assoc(Writer::topics).delete(&topic, db).await?;
 
 let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
@@ -1127,8 +1128,8 @@ have an `upsert_all` twin. A has-many-through proxy has neither method, where Ra
 # }
 # async fn run(db: &Db) -> Result<()> {
 # let author: Author = any();
-author.assoc(Author::books).insert_all([Book::new().name("My little book")]).run(db).await?;
-Book::query().create_with(Book::new().format("X")).insert_all([Book::new().name("A")]).run(db).await?;
+author.assoc(Author::books).insert_all([Book::new().set(Book::name, "My little book")]).run(db).await?;
+Book::query().create_with(Book::new().set(Book::format, "X")).insert_all([Book::new().set(Book::name, "A")]).run(db).await?;
 # Ok(()) }
 ```
 
@@ -1145,7 +1146,7 @@ update leaves `created_at` / `updated_at` alone); `record_timestamps: true | fal
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-# let row = Ship::new().name("Pearl");
+# let row = Ship::new().set(Ship::name, "Pearl");
 Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
 # Ok(()) }
 ```
@@ -1163,7 +1164,7 @@ scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
 # #[model(table_name = "books")]
 # pub struct Book { pub id: Id<Book>, pub name: String, pub format: Option<String>, pub status: i32 }
 # async fn run(db: &Db) -> Result<()> {
-# let rows = [Book::new().name("A").status(1)];
+# let rows = [Book::new().set(Book::name, "A").set(Book::status, 1)];
 Book::upsert_all(rows).on_conflict(Book::id).set(Book::status, greatest(Book::status, 1)).run(db).await?;
 # Ok(()) }
 ```
@@ -1296,11 +1297,11 @@ impl Callbacks for Person {
 # let wheel: Wheel = any();
 # let toy: Toy = any();
 // `car.lock_version = 42; car.save`
-let stale = car.change().name("zyke").expect_lock_version(42).update(tx).await.unwrap_err();
+let stale = car.change().set(Car::name, "zyke").expect_lock_version(42).update(tx).await.unwrap_err();
 assert_eq!(stale.label(), "stale");
 
 // `belongs_to :wheelable, polymorphic: true, touch: true`
-wheel.change().wheelable(WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
+wheel.change().set_morph(Wheel::wheelable, WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
 # Ok(()) }
 ```
 
@@ -1378,8 +1379,8 @@ pub struct Aircraft { /* .. */
 # let aircraft: Aircraft = any();
 # let car: Car = any();
 # let wheel: Wheel = any();
-Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
-wheel.clone().change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+Wheel::new().set_morph(Wheel::wheelable, WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
+wheel.clone().change().set_morph(Wheel::wheelable, WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
 wheel.destroy(db).await?;                                                      // car - 1
 Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
 # Ok(()) }
@@ -1569,9 +1570,9 @@ pub struct Pin {
 # async fn run(db: &Db) -> Result<()> {
 # let post: Post = any();
 # let pin: Pin = any();
-Pin::new().note("loose").create(db).await?;                   // both columns NULL: `target` is None
-Pin::new().note("on a post").target(post.id).create(db).await?;
-pin.change().target(None).update(db).await?;                  // clears kind and key together
+Pin::new().set(Pin::note, "loose").create(db).await?;                   // both columns NULL: `target` is None
+Pin::new().set(Pin::note, "on a post").set_morph(Pin::target, post.id).create(db).await?;
+pin.change().set_morph(Pin::target, None).update(db).await?;                  // clears kind and key together
 Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
 Pin::query().includes(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 # Ok(()) }
@@ -1687,7 +1688,7 @@ inside the graph's transaction, so a missing key undoes the row update as well.
 # async fn run(db: &Db) -> Result<()> {
 # let author: Author = any();
 # let post: Post = any();
-Graph::update(author.change().name("Dave"))
+Graph::update(author.change().set(Author::name, "Dave"))
     .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
     .save(db)
     .await?;
@@ -1838,7 +1839,7 @@ pub struct Tag { pub blog_id: i32, #[column(default)] pub id: i64, pub name: Str
 
 # async fn run(db: &Db, post: Post, tag: Tag, rust: Tag) -> Result<()> {
 post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
-post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
+post.assoc(Post::tags).create(Tag::new().set(Tag::blog_id, 7).set(Tag::name, "new"), db).await?;
 post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
 post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
 post.assoc(Post::tags).clear(db).await?;
@@ -2113,9 +2114,9 @@ Nothing is read from the database.
 # #[belongs_to(shop: Shop)]
 # pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
 # async fn guide_targets_page(db: &Db) -> Result<()> {
-let graph = Graph::create(Shop::new().name("North"))
-    .has_many(Shop::items, Item::new().name("Tea"))
-    .has_many(Shop::items, Item::new().name("Mug"));
+let graph = Graph::create(Shop::new().set(Shop::name, "North"))
+    .has_many(Shop::items, Item::new().set(Item::name, "Tea"))
+    .has_many(Shop::items, Item::new().set(Item::name, "Mug"));
 let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
 # let _ = names;
 let shop = graph.save(db).await?;
@@ -2314,7 +2315,7 @@ let crew = Crew::query()
     .await?;
 let (crew, created) = Crew::query()
     .create_with_nested(Crew::sailors, params)
-    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().set(Crew::name, "Blue"), db)
     .await?;
 # Ok(()) }
 ```
@@ -2460,7 +2461,7 @@ value until then: it can be assigned again and read back, and only the write fai
 #     pub body: Option<Attr<Picky>>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+let note = Note::new().set(Note::body, Attr::<Picky>("!first".into())).set(Note::body, Attr::<Picky>("!second".into()));
 assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
 assert!(note.create(db).await.is_err());
 # Ok(()) }

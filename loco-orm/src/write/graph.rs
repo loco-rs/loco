@@ -722,7 +722,7 @@ impl<M: Keyed + Writable> Graph<M, ()> {
         Self::rooted(Root::New(Vec::new()))
     }
 
-    /// A stored record with changes: `Graph::update(post.change().title("x"))`.
+    /// A stored record with changes: `Graph::update(post.change().set(Post::title, "x"))`.
     pub fn update(changes: impl Into<Changes<M, OneRow>>) -> Self {
         Self::rooted(Root::Existing(changes.into()))
     }

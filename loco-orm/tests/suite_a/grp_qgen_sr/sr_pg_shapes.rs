@@ -149,7 +149,7 @@ async fn pg_shapes() -> Result<()> {
         .await?;
 
     // defaults come from the database, the dump keeps the type and the default
-    let row = Shape::new().name("d").create(&db).await?;
+    let row = Shape::new().set(Shape::name, "d").create(&db).await?;
     assert_eq!(
         Shape::find(row.id, &db).await?.spot,
         Some(Point::new(1.0, 2.0))
@@ -169,9 +169,9 @@ async fn pg_shapes() -> Result<()> {
     let trail = vec![Point::new(0.0, 0.0), Point::new(1.5, 2.5)];
     let hosts = vec!["10.0.0.1".parse::<Inet>().unwrap(), "::1".parse().unwrap()];
     let a = Shape::new()
-        .name("arrays")
-        .trail(trail.clone())
-        .hosts(hosts.clone())
+        .set(Shape::name, "arrays")
+        .set(Shape::trail, trail.clone())
+        .set(Shape::hosts, hosts.clone())
         .create(&db)
         .await?;
     let back = Shape::find(a.id, &db).await?;
@@ -187,8 +187,8 @@ async fn sqlite_refuses() -> Result<()> {
         .run(&db)
         .await?;
     let err = Shape::new()
-        .name("x")
-        .spot(Point::new(1.0, 1.0))
+        .set(Shape::name, "x")
+        .set(Shape::spot, Point::new(1.0, 1.0))
         .create(&db)
         .await
         .unwrap_err();

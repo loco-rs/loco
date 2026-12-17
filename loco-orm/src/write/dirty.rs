@@ -1,7 +1,7 @@
 //! Dirty tracking (SPEC §6.3.1): what a changeset would change, and what a save did change.
 //!
 //! A record is a value and never mutates, so "dirty" belongs to the changeset
-//! (`record.change().title("x")`), and "saved changes" to what `update_saved` returns.
+//! (`record.change().set(Post::title, "x")`), and "saved changes" to what `update_saved` returns.
 //! Columns are named by the typed column constant, never by a string: [`ColumnRef`]
 //! identifies one without exposing its name, and `AttributeChange::was(Post::title)` reads a value
 //! at its Rust type.

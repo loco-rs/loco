@@ -17,7 +17,11 @@ pub struct Post {
 
 #[test]
 fn catalog_names_values_and_record_invalid() {
-    let errors = Post::new().title("").views(-4).validate().unwrap_err();
+    let errors = Post::new()
+        .set(Post::title, "")
+        .set(Post::views, -4)
+        .validate()
+        .unwrap_err();
     let messages = Messages::new()
         .attribute_name(Post::title, "Headline")
         .attribute_message(

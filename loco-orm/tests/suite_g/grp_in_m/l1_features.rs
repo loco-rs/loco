@@ -40,8 +40,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     for n in 1..=5 {
         Post::new()
-            .title(format!("post {n}"))
-            .author_id(n % 2)
+            .set(Post::title, format!("post {n}"))
+            .set(Post::author_id, n % 2)
             .create(db)
             .await?;
     }
@@ -186,7 +186,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Bulk writes per batch.
     let n = Post::query()
         .in_batches(2)
-        .update_all(db, |c| c.title("x"))
+        .update_all(db, |c| c.set(Post::title, "x"))
         .await?;
     assert_eq!(n, 5);
     assert_eq!(Post::filter(Post::title.eq("x")).count(db).await?, 5);

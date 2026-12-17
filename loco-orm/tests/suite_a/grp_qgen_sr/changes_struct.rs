@@ -33,7 +33,7 @@ async fn dune(db: &Db) -> Book {
         pages: 412,
         ..Default::default()
     };
-    Book::create(db, new).await.unwrap()
+    Book::create(new, db).await.unwrap()
 }
 
 #[tokio::test]
@@ -42,11 +42,11 @@ async fn update_sets_only_given_columns() {
     let book = dune(&db).await;
     let book = book
         .update(
-            &db,
             BookChanges {
                 title: Some("Dune Messiah".into()),
                 ..Default::default()
             },
+            &db,
         )
         .await
         .unwrap();
@@ -57,11 +57,11 @@ async fn update_sets_only_given_columns() {
     // `Some(None)` writes NULL.
     let book = book
         .update(
-            &db,
             BookChanges {
                 subtitle: Some(None),
                 ..Default::default()
             },
+            &db,
         )
         .await
         .unwrap();
@@ -77,7 +77,7 @@ async fn update_validates() {
         title: Some(String::new()),
         ..Default::default()
     };
-    assert!(book.update(&db, blank).await.is_err());
+    assert!(book.update(blank, &db).await.is_err());
     assert_eq!(Book::find(book.id, &db).await.unwrap().title, "Dune");
 }
 

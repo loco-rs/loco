@@ -117,12 +117,12 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let shelf = Shelf::new().name("main").create(db).await?;
+    let shelf = Shelf::new().set(Shelf::name, "main").create(db).await?;
     for (title, archived) in [("Plan", false), ("Old", true), ("Draft", false)] {
         Note::new()
-            .shelf_id(shelf.id)
-            .title(title)
-            .archived(archived)
+            .set(Note::shelf_id, shelf.id)
+            .set(Note::title, title)
+            .set(Note::archived, archived)
             .create(db)
             .await?;
     }
@@ -151,7 +151,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `update_all` and `delete_all` touch only what the scope leaves in.
     let changed = Note::query()
         .change()
-        .title("Renamed")
+        .set(Note::title, "Renamed")
         .update_all(db)
         .await?;
     assert_eq!(changed, 2);

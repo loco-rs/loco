@@ -158,8 +158,8 @@ async fn hash_assignment() {
         return;
     };
     let p = Pt::new()
-        .x(Point { x: 1.0, y: 2.0 })
-        .y(Point::from((3.0, 4.0)))
+        .set(Pt::x, Point { x: 1.0, y: 2.0 })
+        .set(Pt::y, Point::from((3.0, 4.0)))
         .create(&db)
         .await
         .unwrap();
@@ -176,7 +176,7 @@ async fn point_values() {
     };
     // test_roundtrip (and legacy): `[10, 25.2]` is a point, then replaced and reloaded.
     let made = Pt::new()
-        .x(Point::from([10.0, 25.2]))
+        .set(Pt::x, Point::from([10.0, 25.2]))
         .create(&db)
         .await
         .unwrap();
@@ -184,7 +184,7 @@ async fn point_values() {
     assert_eq!(rec.x, Some(Point::new(10.0, 25.2)));
     let rec = rec
         .change()
-        .x(Point::new(1.1, 2.2))
+        .set(Pt::x, Point::new(1.1, 2.2))
         .update(&db)
         .await
         .unwrap();
@@ -193,9 +193,9 @@ async fn point_values() {
     // test_mutation (and legacy): change one coordinate of the loaded point, save, reload;
     // nothing is left changed.
     let mut moved = Point::new(10.0, 20.0);
-    let p = Pt::new().x(moved).create(&db).await.unwrap();
+    let p = Pt::new().set(Pt::x, moved).create(&db).await.unwrap();
     moved.y = 25.0;
-    let p = p.change().x(moved).update(&db).await.unwrap();
+    let p = p.change().set(Pt::x, moved).update(&db).await.unwrap();
     let p = Pt::find(p.id, &db).await.unwrap();
     assert_eq!(p.x, Some(Point::new(10.0, 25.0)));
     assert!(!p.clone().change().has_changes_to_save());
@@ -216,7 +216,7 @@ async fn point_values() {
         Point::new(3.0, 4.0),
     ];
     let a = Pt::new()
-        .array_of_points(want.clone())
+        .set(Pt::array_of_points, want.clone())
         .create(&db)
         .await
         .unwrap();
@@ -245,19 +245,24 @@ async fn geometric_types_text_and_dump() {
     };
     // test_geometric_types: the text forms parse and PostgreSQL stores its canonical text.
     let g = Geo::new()
-        .a_line_segment("(2.0, 3), (5.5, 7.0)".parse::<LSeg>().unwrap())
-        .a_box("2.0, 3, 5.5, 7.0".parse::<Box2D>().unwrap())
-        .a_path(
+        .set(
+            Geo::a_line_segment,
+            "(2.0, 3), (5.5, 7.0)".parse::<LSeg>().unwrap(),
+        )
+        .set(Geo::a_box, "2.0, 3, 5.5, 7.0".parse::<Box2D>().unwrap())
+        .set(
+            Geo::a_path,
             "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]"
                 .parse::<Path>()
                 .unwrap(),
         )
-        .a_polygon(
+        .set(
+            Geo::a_polygon,
             "((2.0, 3), (5.5, 7.0), (8.5, 11.0))"
                 .parse::<Polygon>()
                 .unwrap(),
         )
-        .a_circle("<(5.3, 10.4), 2>".parse::<Circle>().unwrap())
+        .set(Geo::a_circle, "<(5.3, 10.4), 2>".parse::<Circle>().unwrap())
         .create(&db)
         .await
         .unwrap();
@@ -286,15 +291,22 @@ async fn geometric_types_text_and_dump() {
     assert_eq!(h.a_box.unwrap().upper_right, Point::new(5.5, 7.0));
     // test_alternative_format.
     let g = Geo::new()
-        .a_line_segment("((2.0, 3), (5.5, 7.0))".parse::<LSeg>().unwrap())
-        .a_box("(2.0, 3), (5.5, 7.0)".parse::<Box2D>().unwrap())
-        .a_path(
+        .set(
+            Geo::a_line_segment,
+            "((2.0, 3), (5.5, 7.0))".parse::<LSeg>().unwrap(),
+        )
+        .set(Geo::a_box, "(2.0, 3), (5.5, 7.0)".parse::<Box2D>().unwrap())
+        .set(
+            Geo::a_path,
             "((2.0, 3), (5.5, 7.0), (8.5, 11.0))"
                 .parse::<Path>()
                 .unwrap(),
         )
-        .a_polygon("2.0, 3, 5.5, 7.0, 8.5, 11.0".parse::<Polygon>().unwrap())
-        .a_circle("((5.3, 10.4), 2)".parse::<Circle>().unwrap())
+        .set(
+            Geo::a_polygon,
+            "2.0, 3, 5.5, 7.0, 8.5, 11.0".parse::<Polygon>().unwrap(),
+        )
+        .set(Geo::a_circle, "((5.3, 10.4), 2)".parse::<Circle>().unwrap())
         .create(&db)
         .await
         .unwrap();
@@ -325,7 +337,8 @@ async fn geometric_types_text_and_dump() {
         .await
         .unwrap();
     Geo::new()
-        .a_path(
+        .set(
+            Geo::a_path,
             "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]"
                 .parse::<Path>()
                 .unwrap(),
@@ -334,7 +347,8 @@ async fn geometric_types_text_and_dump() {
         .await
         .unwrap();
     Geo::new()
-        .a_path(
+        .set(
+            Geo::a_path,
             "((2.0, 3), (5.5, 7.0), (8.5, 11.0))"
                 .parse::<Path>()
                 .unwrap(),
@@ -384,7 +398,7 @@ async fn line_type() {
     };
     // test_geometric_line_type.
     let g = Ln::new()
-        .a_line("{2.0, 3, 5.5}".parse::<Line>().unwrap())
+        .set(Ln::a_line, "{2.0, 3, 5.5}".parse::<Line>().unwrap())
         .create(&db)
         .await
         .unwrap();
@@ -394,7 +408,7 @@ async fn line_type() {
     );
     // test_alternative_format_line_type: two points.
     let g = Ln::new()
-        .a_line("(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap())
+        .set(Ln::a_line, "(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap())
         .create(&db)
         .await
         .unwrap();

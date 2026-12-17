@@ -106,9 +106,13 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<Shop> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let north = Shop::new().name("North").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create(db).await?;
     for name in ["Tea", "Coffee"] {
-        Item::new().shop_id(north.id).name(name).create(db).await?;
+        Item::new()
+            .set(Item::shop_id, north.id)
+            .set(Item::name, name)
+            .create(db)
+            .await?;
     }
     Ok(north)
 }
@@ -151,7 +155,11 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     // A rolled back savepoint of a parent that had written nothing restarts the parent.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-            Item::new().shop_id(north.id).name("Mug").create(sp).await?;
+            Item::new()
+                .set(Item::shop_id, north.id)
+                .set(Item::name, "Mug")
+                .create(sp)
+                .await?;
             sp.set_rollback_only();
             Ok(())
         })
@@ -241,8 +249,16 @@ async fn guide_section_66(db: &Db) -> Result<()> {
     assert_eq!(scope.unscoped().count(db).await?, 1);
     assert_eq!(scope.all().count(db).await?, 1);
     // `unscoped` also drops the model's default scope, as `Model.unscoped` does.
-    Note::new().title("live").archived(false).create(db).await?;
-    Note::new().title("gone").archived(true).create(db).await?;
+    Note::new()
+        .set(Note::title, "live")
+        .set(Note::archived, false)
+        .create(db)
+        .await?;
+    Note::new()
+        .set(Note::title, "gone")
+        .set(Note::archived, true)
+        .create(db)
+        .await?;
     let notes = Note::query().scoping();
     assert_eq!(notes.all().count(db).await?, 1);
     assert_eq!(notes.unscoped().count(db).await?, 2);
@@ -257,7 +273,7 @@ async fn bulk_deprecations(db: &Db, north: &Shop) -> Result<()> {
     let updated = north
         .related(Shop::old_items)
         .change()
-        .name("x")
+        .set(Item::name, "x")
         .update_all(db)
         .await;
     assert!(matches!(updated, Err(Error::DeprecatedAssociation(_))));

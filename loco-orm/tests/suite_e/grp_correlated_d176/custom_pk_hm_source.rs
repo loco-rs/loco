@@ -52,13 +52,25 @@ async fn has_many_through_with_custom_primary_key_on_has_many_source() {
         for statement in ddl(db.dialect()) {
             raw::execute(statement).run(&db).await.unwrap();
         }
-        let david = Author::new().name("David").create(&db).await.unwrap();
-        let bob = Author::new().name("Bob").create(&db).await.unwrap();
-        let post = Post::new().title("thinking").create(&db).await.unwrap();
+        let david = Author::new()
+            .set(Author::name, "David")
+            .create(&db)
+            .await
+            .unwrap();
+        let bob = Author::new()
+            .set(Author::name, "Bob")
+            .create(&db)
+            .await
+            .unwrap();
+        let post = Post::new()
+            .set(Post::title, "thinking")
+            .create(&db)
+            .await
+            .unwrap();
         for author in [&david, &bob] {
             Categorization::new()
-                .post_id(*post.id.get())
-                .category_id(*author.id.get())
+                .set(Categorization::post_id, *post.id.get())
+                .set(Categorization::category_id, *author.id.get())
                 .create(&db)
                 .await
                 .unwrap();

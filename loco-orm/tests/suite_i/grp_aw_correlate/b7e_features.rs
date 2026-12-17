@@ -186,7 +186,11 @@ async fn setup(db: &Db, ddl: &[&str]) -> Result<()> {
 }
 
 async fn add_tag(db: &impl Writes<Tag>, name: &str, qty: i64) -> Result<Tag> {
-    Tag::new().name(name).qty(qty).create(db).await
+    Tag::new()
+        .set(Tag::name, name)
+        .set(Tag::qty, qty)
+        .create(db)
+        .await
 }
 
 #[derive(Debug)]
@@ -304,7 +308,11 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     assert_eq!(Score::query().minimum(Score::points, db).await?, None);
     assert_eq!(Score::query().average(Score::points, db).await?, None);
     for (points, ratio) in [(2, 0.5), (4, 1.5), (9, 2.0)] {
-        Score::new().points(points).ratio(ratio).create(db).await?;
+        Score::new()
+            .set(Score::points, points)
+            .set(Score::ratio, ratio)
+            .create(db)
+            .await?;
     }
     assert_eq!(Score::query().sum(Score::points, db).await?, Some(15));
     assert_eq!(Score::query().minimum(Score::points, db).await?, Some(2));
@@ -348,11 +356,19 @@ async fn select_one_tuple(db: &Db) -> Result<()> {
 
 async fn find_or_create_by_reports_created(db: &Db) -> Result<()> {
     let (made, created) = Tag::query()
-        .find_or_create_by(Tag::name.eq("x"), Tag::new().qty(1).name("x"), db)
+        .find_or_create_by(
+            Tag::name.eq("x"),
+            Tag::new().set(Tag::qty, 1).set(Tag::name, "x"),
+            db,
+        )
         .await?;
     assert!(created);
     let (found, created) = Tag::query()
-        .find_or_create_by(Tag::name.eq("x"), Tag::new().qty(9).name("x"), db)
+        .find_or_create_by(
+            Tag::name.eq("x"),
+            Tag::new().set(Tag::qty, 9).set(Tag::name, "x"),
+            db,
+        )
         .await?;
     assert!(!created);
     assert_eq!((found.id, found.qty), (made.id, 1));
@@ -361,7 +377,11 @@ async fn find_or_create_by_reports_created(db: &Db) -> Result<()> {
 
 async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
     let (made, created) = Tag::query()
-        .create_or_find_by(Tag::name.eq("y"), Tag::new().qty(1).name("y"), db)
+        .create_or_find_by(
+            Tag::name.eq("y"),
+            Tag::new().set(Tag::qty, 1).set(Tag::name, "y"),
+            db,
+        )
         .await?;
     assert!(created);
     // The row exists and the model validates `unique`: Rails' `create` returns the invalid record
@@ -369,7 +389,11 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
     // validation error, and an enclosing transaction is still usable.
     db.transaction(async |tx| {
         let refused = Tag::query()
-            .create_or_find_by(Tag::name.eq("y"), Tag::new().qty(2).name("y"), tx)
+            .create_or_find_by(
+                Tag::name.eq("y"),
+                Tag::new().set(Tag::qty, 2).set(Tag::name, "y"),
+                tx,
+            )
             .await;
         assert!(
             refused
@@ -385,15 +409,23 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
     let _ = made;
     // An index-only unique column, inside a transaction: the refused insert must not abort
     // it (on PostgreSQL), so a later statement in the same transaction still runs.
-    Slug::new().code("same").create(db).await?;
+    Slug::new().set(Slug::code, "same").create(db).await?;
     db.transaction(async |tx| {
         let (found, created) = Slug::query()
-            .create_or_find_by(Slug::code.eq("same"), Slug::new().code("same"), tx)
+            .create_or_find_by(
+                Slug::code.eq("same"),
+                Slug::new().set(Slug::code, "same"),
+                tx,
+            )
             .await?;
         assert!(!created);
         assert_eq!(found.code, "same");
         let (fresh, created) = Slug::query()
-            .create_or_find_by(Slug::code.eq("other"), Slug::new().code("other"), tx)
+            .create_or_find_by(
+                Slug::code.eq("other"),
+                Slug::new().set(Slug::code, "other"),
+                tx,
+            )
             .await?;
         assert!(created);
         assert_eq!(Slug::query().count(tx).await?, 2);
@@ -407,8 +439,8 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
         .run(db)
         .await?;
     let violation = Tag::new()
-        .name("z")
-        .qty(2)
+        .set(Tag::name, "z")
+        .set(Tag::qty, 2)
         .skip_validation()
         .create(db)
         .await
@@ -433,16 +465,16 @@ async fn validation_details_codes(db: &Db) -> Result<()> {
         .run(db)
         .await?;
     let error = Rule::new()
-        .a(None::<String>)
-        .b("b")
-        .c("ccc")
-        .d("d")
-        .e(1)
-        .f(9)
-        .g("not")
-        .h("x")
-        .i(Some("present".to_owned()))
-        .j("taken")
+        .set(Rule::a, None::<String>)
+        .set(Rule::b, "b")
+        .set(Rule::c, "ccc")
+        .set(Rule::d, "d")
+        .set(Rule::e, 1)
+        .set(Rule::f, 9)
+        .set(Rule::g, "not")
+        .set(Rule::h, "x")
+        .set(Rule::i, Some("present".to_owned()))
+        .set(Rule::j, "taken")
         .create(db)
         .await
         .unwrap_err();

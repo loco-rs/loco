@@ -343,8 +343,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
             }
             2 => {
                 let p = Post::new()
-                    .user_id(Id::<User>::new(1))
-                    .title(format!("new {i}"))
+                    .set(Post::user_id, Id::<User>::new(1))
+                    .set(Post::title, format!("new {i}"))
                     .create(db)
                     .await
                     .unwrap();
@@ -354,8 +354,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
             3 => {
                 let r = Post::insert_all((0..im_rows()).map(|j| {
                     Post::new()
-                        .user_id(Id::<User>::new(1))
-                        .title(format!("bulk {j}"))
+                        .set(Post::user_id, Id::<User>::new(1))
+                        .set(Post::title, format!("bulk {j}"))
                 }))
                 .run(db)
                 .await
@@ -367,7 +367,12 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 let title = format!("t{n}");
                 // the update alone is timed on a held record: `change().update()` is one statement
                 let held = HELD.with(|h| h.borrow().clone()).unwrap();
-                let upd = held.change().title(title.clone()).update(db).await.unwrap();
+                let upd = held
+                    .change()
+                    .set(Post::title, title.clone())
+                    .update(db)
+                    .await
+                    .unwrap();
                 assert_eq!(upd.title, title);
                 HELD.with(|h| *h.borrow_mut() = Some(upd));
             }

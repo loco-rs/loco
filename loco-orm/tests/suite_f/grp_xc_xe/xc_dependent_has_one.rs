@@ -66,7 +66,11 @@ fn take() -> Vec<String> {
 async fn a_has_one_without_a_row_writes_nothing() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let p = Person::new().name("a").create(&db).await.unwrap();
+    let p = Person::new()
+        .set(Person::name, "a")
+        .create(&db)
+        .await
+        .unwrap();
     take();
     p.destroy(&db).await.unwrap();
     assert_eq!(take(), ["xc_dho_notes", "xc_dho_people"]);
@@ -76,16 +80,20 @@ async fn a_has_one_without_a_row_writes_nothing() {
 async fn a_has_one_with_a_row_is_acted_on() {
     let _g = SERIAL.lock().await;
     let db = setup().await;
-    let p = Person::new().name("b").create(&db).await.unwrap();
+    let p = Person::new()
+        .set(Person::name, "b")
+        .create(&db)
+        .await
+        .unwrap();
     Badge::new()
-        .name("x")
-        .person_id(p.id)
+        .set(Badge::name, "x")
+        .set(Badge::person_id, p.id)
         .create(&db)
         .await
         .unwrap();
     Avatar::new()
-        .name("y")
-        .person_id(p.id)
+        .set(Avatar::name, "y")
+        .set(Avatar::person_id, p.id)
         .create(&db)
         .await
         .unwrap();

@@ -17,8 +17,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
         raw::execute(s).run(db).await?;
     }
-    let n = Note::new().title("alpha").score(3).create(db).await?;
-    let c = n.clone().change().title("memory").score(99);
+    let n = Note::new()
+        .set(Note::title, "alpha")
+        .set(Note::score, 3)
+        .create(db)
+        .await?;
+    let c = n
+        .clone()
+        .change()
+        .set(Note::title, "memory")
+        .set(Note::score, 99);
     assert_eq!(c.changed().len(), 2);
     let c = c.clear_changes();
     assert!(!c.has_changes_to_save());
@@ -34,8 +42,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let c = n
         .clone()
         .change()
-        .title("kept")
-        .score(8)
+        .set(Note::title, "kept")
+        .set(Note::score, 8)
         .clear_change(Note::title);
     assert_eq!(c.changed().len(), 1);
     let saved = c.update_saved(db).await?;

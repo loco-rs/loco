@@ -43,7 +43,11 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
     .run(&db)
     .await
     .unwrap();
-    let person = Person::new().name("a").create(&db).await.unwrap();
+    let person = Person::new()
+        .set(Person::name, "a")
+        .create(&db)
+        .await
+        .unwrap();
     let sid = person
         .signed_id_with(&db, Signing::new().expires_in(Duration::from_secs(3600)))
         .unwrap();

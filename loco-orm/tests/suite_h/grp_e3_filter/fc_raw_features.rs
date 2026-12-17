@@ -33,7 +33,7 @@ async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
             "?".to_owned()
         }
     };
-    let firm = Firm::new().name("RailsCore").create(db).await?;
+    let firm = Firm::new().set(Firm::name, "RailsCore").create(db).await?;
     for limit in [50_i32, 55] {
         raw::execute(&format!(
             "INSERT INTO fcr_accounts (firm_id, credit_limit) VALUES ({}, {})",

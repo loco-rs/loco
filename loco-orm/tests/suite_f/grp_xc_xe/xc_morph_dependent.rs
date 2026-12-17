@@ -48,11 +48,31 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let m = Message::new().subject("m").create(db).await.unwrap();
-    let c = Comment::new().body("c").create(db).await.unwrap();
-    let keep = Message::new().subject("keep").create(db).await.unwrap();
-    let rm = Receipt::new().entryable(m.id).create(db).await.unwrap();
-    let rc = Receipt::new().entryable(c.id).create(db).await.unwrap();
+    let m = Message::new()
+        .set(Message::subject, "m")
+        .create(db)
+        .await
+        .unwrap();
+    let c = Comment::new()
+        .set(Comment::body, "c")
+        .create(db)
+        .await
+        .unwrap();
+    let keep = Message::new()
+        .set(Message::subject, "keep")
+        .create(db)
+        .await
+        .unwrap();
+    let rm = Receipt::new()
+        .set_morph(Receipt::entryable, m.id)
+        .create(db)
+        .await
+        .unwrap();
+    let rc = Receipt::new()
+        .set_morph(Receipt::entryable, c.id)
+        .create(db)
+        .await
+        .unwrap();
     LOG.lock().unwrap().clear();
     rm.destroy(db).await.unwrap();
     assert_eq!(

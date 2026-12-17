@@ -35,7 +35,7 @@ async fn after_validation_runs_on_invalid() -> Result<()> {
     )
     .run(&db)
     .await?;
-    let bad = Note::new().title("").create(&db).await;
+    let bad = Note::new().set(Note::title, "").create(&db).await;
     assert!(matches!(bad, Err(Error::Validation(_))));
     assert_eq!(
         std::mem::take(&mut *HISTORY.lock().unwrap()),

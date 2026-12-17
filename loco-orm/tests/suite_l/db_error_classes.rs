@@ -169,7 +169,7 @@ async fn cross(
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
-        .value(7)
+        .set(Sample::value, 7)
         .update_all(tx)
         .await?;
     Ok(())

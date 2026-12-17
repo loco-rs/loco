@@ -138,12 +138,27 @@ fn reflection() {
 
 /// `Entry.create! entryable: Message.new(..)`, `Entry.create! thing: post`, the typed accessors.
 async fn delegated_behaviour(db: &Db) -> Result<()> {
-    let message = Message::new().subject("Hello world!").create(db).await?;
-    let comment = Comment::new().body("a comment").create(db).await?;
-    let post = Post::new().title("a post").create(db).await?;
-    let with_message = Entry::new().entryable(message.id).create(db).await?;
-    let with_comment = Entry::new().entryable(comment.id).create(db).await?;
-    let with_post = Entry::new().entryable(post.id).create(db).await?;
+    let message = Message::new()
+        .set(Message::subject, "Hello world!")
+        .create(db)
+        .await?;
+    let comment = Comment::new()
+        .set(Comment::body, "a comment")
+        .create(db)
+        .await?;
+    let post = Post::new().set(Post::title, "a post").create(db).await?;
+    let with_message = Entry::new()
+        .set_morph(Entry::entryable, message.id)
+        .create(db)
+        .await?;
+    let with_comment = Entry::new()
+        .set_morph(Entry::entryable, comment.id)
+        .create(db)
+        .await?;
+    let with_post = Entry::new()
+        .set_morph(Entry::entryable, post.id)
+        .create(db)
+        .await?;
 
     // `entryable_class`, `entryable_name`, `thing_class`: the class of the stored type, whichever
     // declaration reads it.
@@ -176,8 +191,14 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
 
 /// The guide page (§128): the same calls, run.
 async fn guide_delegated_page(db: &Db) -> Result<()> {
-    let message = Message::new().subject("guide").create(db).await?;
-    let entry = Entry::new().entryable(message.id).create(db).await?;
+    let message = Message::new()
+        .set(Message::subject, "guide")
+        .create(db)
+        .await?;
+    let entry = Entry::new()
+        .set_morph(Entry::entryable, message.id)
+        .create(db)
+        .await?;
     assert_eq!(entry.entryable_class().singular(), "message");
     assert!(entry.is_message() && !entry.is_comment());
     let messages = Entry::messages().all(db).await?;
@@ -234,7 +255,10 @@ async fn instrumentation(db: &Db) -> Result<()> {
         Some((Operation::Select, true))
     );
     // A write is an `Insert`.
-    Message::new().subject("one more").create(db).await?;
+    Message::new()
+        .set(Message::subject, "one more")
+        .create(db)
+        .await?;
     assert_eq!(
         statements.lock().unwrap().last().map(|s| s.0),
         Some(Operation::Insert)

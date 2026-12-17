@@ -42,7 +42,7 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
     for db in dbs("xf_managed_option").await {
         schema(&db).await;
         // Create stamps both; the record holds them.
-        let made = Note::new().title("a").create(&db).await.unwrap();
+        let made = Note::new().set(Note::title, "a").create(&db).await.unwrap();
         assert!(made.created_at.is_some() && made.updated_at.is_some());
         assert_eq!(made.created_at, made.updated_at);
         assert!(made
@@ -61,7 +61,12 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
             .unwrap();
         assert_eq!((blank.created_at, blank.updated_at), (None, None));
         assert_eq!(blank.cache_key(), format!("notes/{}", blank.id.get()));
-        let updated = blank.change().title("blank2").update(&db).await.unwrap();
+        let updated = blank
+            .change()
+            .set(Note::title, "blank2")
+            .update(&db)
+            .await
+            .unwrap();
         assert!(updated.updated_at.is_some());
         assert_eq!(updated.created_at, None, "an update does not create");
         raw::execute("INSERT INTO xfm_notes (title) VALUES ('blank3')")
@@ -78,10 +83,13 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
         assert!(touched.cache_key().contains('-'));
 
         // Bulk paths stamp it too: `insert_all`, `touch_all`, and an `update_all` that names it.
-        Note::insert_all([Note::new().title("m1"), Note::new().title("m2")])
-            .run(&db)
-            .await
-            .unwrap();
+        Note::insert_all([
+            Note::new().set(Note::title, "m1"),
+            Note::new().set(Note::title, "m2"),
+        ])
+        .run(&db)
+        .await
+        .unwrap();
         let bulk = Note::filter(Note::title.starts_with("m"))
             .all(&db)
             .await

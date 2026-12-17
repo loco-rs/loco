@@ -40,16 +40,16 @@ async fn setup(db: &Db, pg: bool) {
 async fn scenario(db: &Db, pg: bool) {
     setup(db, pg).await;
     let ann = AdAuthor::new()
-        .name("ann")
-        .rank(1)
+        .set(AdAuthor::name, "ann")
+        .set(AdAuthor::rank, 1)
         .create(db)
         .await
         .unwrap();
 
     // unique
     let err = AdAuthor::new()
-        .name("ann")
-        .rank(2)
+        .set(AdAuthor::name, "ann")
+        .set(AdAuthor::rank, 2)
         .skip_validation()
         .create(db)
         .await
@@ -58,8 +58,8 @@ async fn scenario(db: &Db, pg: bool) {
 
     // not null (a nullable model field over a NOT NULL column)
     let err = AdBook::new()
-        .author_id(ann.id)
-        .title(None)
+        .set(AdBook::author_id, ann.id)
+        .set(AdBook::title, None)
         .create(db)
         .await
         .unwrap_err();
@@ -67,15 +67,15 @@ async fn scenario(db: &Db, pg: bool) {
 
     // foreign key on insert, then on delete of the parent
     let err = AdBook::new()
-        .author_id(Id::new(987_654))
-        .title(Some("x".to_owned()))
+        .set(AdBook::author_id, Id::new(987_654))
+        .set(AdBook::title, Some("x".to_owned()))
         .create(db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
     let book = AdBook::new()
-        .author_id(ann.id)
-        .title(Some("t".to_owned()))
+        .set(AdBook::author_id, ann.id)
+        .set(AdBook::title, Some("t".to_owned()))
         .create(db)
         .await
         .unwrap();
@@ -84,15 +84,15 @@ async fn scenario(db: &Db, pg: bool) {
 
     if pg {
         let err = AdAuthor::new()
-            .name("abcdefghijk")
-            .rank(0)
+            .set(AdAuthor::name, "abcdefghijk")
+            .set(AdAuthor::rank, 0)
             .create(db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::ValueTooLong { .. }), "{err:?}");
         let err = AdAuthor::new()
-            .name("big")
-            .rank(40_000)
+            .set(AdAuthor::name, "big")
+            .set(AdAuthor::rank, 40_000)
             .create(db)
             .await
             .unwrap_err();
@@ -117,9 +117,9 @@ async fn scenario(db: &Db, pg: bool) {
 
     // a record created with a primary key of zero
     let zero = AdAuthor::new()
-        .id(Id::new(0))
-        .name("zero")
-        .rank(0)
+        .set(AdAuthor::id, Id::new(0))
+        .set(AdAuthor::name, "zero")
+        .set(AdAuthor::rank, 0)
         .create(db)
         .await
         .unwrap();

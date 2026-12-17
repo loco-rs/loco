@@ -56,15 +56,15 @@ async fn binary_round_trip(db: &Db) {
     // `test_binary_data_can_be_encrypted`: all 256 byte values (compressed), NULL and "".
     let all = bytes(0..=255);
     let book = Book::new()
-        .logo(Some(EncryptedBytes::new(all.clone())))
+        .set(Book::logo, Some(EncryptedBytes::new(all.clone())))
         .create(db)
         .await
         .unwrap();
     assert_eq!(book.logo.unwrap().0, all);
-    let nil = Book::new().logo(None).create(db).await.unwrap();
+    let nil = Book::new().set(Book::logo, None).create(db).await.unwrap();
     assert!(nil.logo.is_none());
     let empty = Book::new()
-        .logo(Some(EncryptedBytes::new(Vec::new())))
+        .set(Book::logo, Some(EncryptedBytes::new(Vec::new())))
         .create(db)
         .await
         .unwrap();
@@ -73,7 +73,7 @@ async fn binary_round_trip(db: &Db) {
     // `..uncompressed`: 128 bytes stay under the 140 threshold; the stored value is a message.
     for part in [bytes(0..=127), bytes(128..=255)] {
         let rec = Book::new()
-            .logo(Some(EncryptedBytes::new(part.clone())))
+            .set(Book::logo, Some(EncryptedBytes::new(part.clone())))
             .create(db)
             .await
             .unwrap();
@@ -92,7 +92,7 @@ async fn serialized_round_trip(db: &Db) {
     // `test_serialized_binary_data_can_be_encrypted`: a JSON-serialized value in a binary column.
     let json: Vec<String> = (32u8..=127).map(|b| char::from(b).to_string()).collect();
     let rec = Light::new()
-        .logo(Some(EncryptedJson::new(json.clone())))
+        .set(Light::logo, Some(EncryptedJson::new(json.clone())))
         .create(db)
         .await
         .unwrap();

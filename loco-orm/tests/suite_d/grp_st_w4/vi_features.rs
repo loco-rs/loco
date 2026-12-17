@@ -104,7 +104,7 @@ fn guide_decimal_transient() {
         DecimalInput::from(99.994_f64),
         DecimalInput::from(d(99_994, 3)),
     ] {
-        let price = Price::new().amount(raw);
+        let price = Price::new().set_decimal(Price::amount, raw);
         assert_eq!(price.attribute(Price::amount), Some(d(9999, 2)));
         assert!(price.validate().is_ok());
     }
@@ -113,7 +113,7 @@ fn guide_decimal_transient() {
         DecimalInput::from(99.999_f64),
         DecimalInput::from(d(99_999, 3)),
     ] {
-        let price = Price::new().amount(raw);
+        let price = Price::new().set_decimal(Price::amount, raw);
         assert_eq!(price.attribute(Price::amount), Some(d(10_000, 2)));
         assert_eq!(
             price
@@ -190,7 +190,11 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
         many.to_string(),
         "Couldn't find all Cars with 'name': (\"Hello\", \"World!\") (found 0 results, but was looking for 2)."
     );
-    Car::new().name("Beetle").wheels(4).create(db).await?;
+    Car::new()
+        .set(Car::name, "Beetle")
+        .set(Car::wheels, 4)
+        .create(db)
+        .await?;
     let partial = Car::find_many(["Beetle".to_owned(), "Ghost".to_owned()], db)
         .await
         .unwrap_err();
@@ -242,8 +246,11 @@ fn empty_any_of_is_one_equals_zero() {
 
 /// `validates_associated :notes, on: :audit, message: ".."`, validated in the owner's context.
 async fn guide_associated_contexts(db: &Db) -> Result<()> {
-    let post = Post::new().title("Hello").create(db).await?;
-    let blank = Reviewed::new().post_id(*post.id.get()).create(db).await?;
+    let post = Post::new().set(Post::title, "Hello").create(db).await?;
+    let blank = Reviewed::new()
+        .set(Reviewed::post_id, *post.id.get())
+        .create(db)
+        .await?;
     let held = [blank];
     let notes = || Post::notes.holding(&held).on(PostContext::Audit);
     // the default context skips the rule; `:audit` runs it and passes the context along

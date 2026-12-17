@@ -89,22 +89,25 @@ async fn kinds(member: &Member, tx: &Transaction<'_>) -> Result<Vec<(i32, i64)>>
 async fn guide_na_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         let (a, b, c) = (
-            Club::new().name("a").create(tx).await?,
-            Club::new().name("b").create(tx).await?,
-            Club::new().name("c").create(tx).await?,
+            Club::new().set(Club::name, "a").create(tx).await?,
+            Club::new().set(Club::name, "b").create(tx).await?,
+            Club::new().set(Club::name, "c").create(tx).await?,
         );
-        let member = Member::new().name("groucho").create(tx).await?;
+        let member = Member::new()
+            .set(Member::name, "groucho")
+            .create(tx)
+            .await?;
         // A row of another kind sits beside the one `current` reaches.
         Membership::new()
-            .member_id(*member.id.get())
-            .club_id(a.id)
-            .kind(0)
+            .set(Membership::member_id, *member.id.get())
+            .set(Membership::club_id, a.id)
+            .set(Membership::kind, 0)
             .create(tx)
             .await?;
         Membership::new()
-            .member_id(*member.id.get())
-            .club_id(a.id)
-            .kind(1)
+            .set(Membership::member_id, *member.id.get())
+            .set(Membership::club_id, a.id)
+            .set(Membership::kind, 1)
             .create(tx)
             .await?;
 
@@ -146,12 +149,12 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         // owner is stored, so `validates_presence_of :owner` holds; without `inverse_of` it
         // does not.
         let items = || vec![ItemParams::new().label("a"), ItemParams::new().label("b")];
-        let owner = Graph::create(Owner::new().name("o"))
+        let owner = Graph::create(Owner::new().set(Owner::name, "o"))
             .nested(Owner::items, items())
             .save(tx)
             .await?;
         assert_eq!(owner.related(Owner::items).count(tx).await?, 2);
-        let blank = Graph::create(Owner::new().name("p"))
+        let blank = Graph::create(Owner::new().set(Owner::name, "p"))
             .nested(Owner::plain_items, items())
             .save(tx)
             .await
@@ -164,7 +167,12 @@ async fn guide_na_page(db: &Db) -> Result<()> {
             [("plain_items.owner_id", "can't be blank")]
         );
         // A child with no owner and no parent is blank on its own key.
-        let Error::Validation(errors) = Item::new().label("x").create(tx).await.unwrap_err() else {
+        let Error::Validation(errors) = Item::new()
+            .set(Item::label, "x")
+            .create(tx)
+            .await
+            .unwrap_err()
+        else {
             panic!("expected a validation error");
         };
         assert_eq!(

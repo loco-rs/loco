@@ -47,10 +47,10 @@ macro_rules! rows {
                 // `dup_at` repeats the first row's key late in the list: a later chunk violates.
                 let k = if Some(n) == dup_at { 0 } else { n };
                 Reading::new()
-                    .device_id(1)
-                    .metric("temp")
-                    .recorded_at(base + chrono::Duration::seconds(k))
-                    .payload(Some(Json(serde_json::json!({"seq": n}))))
+                    .set(Reading::device_id, 1)
+                    .set(Reading::metric, "temp")
+                    .set(Reading::recorded_at, base + chrono::Duration::seconds(k))
+                    .set(Reading::payload, Some(Json(serde_json::json!({"seq": n}))))
             })
             .collect::<Vec<_>>()
     }};
@@ -271,7 +271,11 @@ macro_rules! devices {
     () => {
         ["M-1", "M-2", "M-3"]
             .iter()
-            .map(|s| Device::new().serial(*s).name("renamed"))
+            .map(|s| {
+                Device::new()
+                    .set(Device::serial, *s)
+                    .set(Device::name, "renamed")
+            })
             .collect::<Vec<_>>()
     };
 }
@@ -293,8 +297,8 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
     ddl(&db, true).await;
     for s in ["M-1", "M-2"] {
         Device::new()
-            .serial(s)
-            .name("orig")
+            .set(Device::serial, s)
+            .set(Device::name, "orig")
             .create(&db)
             .await
             .unwrap();
@@ -358,8 +362,8 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
     let admin = pg(|o| o.max_connections(1)).await.unwrap();
     ddl(&db, true).await;
     Device::new()
-        .serial("M-2")
-        .name("orig")
+        .set(Device::serial, "M-2")
+        .set(Device::name, "orig")
         .create(&db)
         .await
         .unwrap();

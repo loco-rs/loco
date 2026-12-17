@@ -48,18 +48,20 @@ async fn merges_and_round_trips() -> Result<()> {
     }
     // `[m,p) [a,c) [b,d)` is stored as `[a,d) [m,p)`.
     let made = Row::new()
-        .words(PgMultirange::new(vec![
-            span("m", "p"),
-            span("a", "c"),
-            span("b", "d"),
-        ]))
+        .set(
+            Row::words,
+            PgMultirange::new(vec![span("m", "p"), span("a", "c"), span("b", "d")]),
+        )
         .create(&db)
         .await?;
     let got = Row::find(made.id, &db).await?.words.unwrap();
     assert_eq!(got.ranges(), &[span("a", "d"), span("m", "p")]);
     // An array of the custom range type keeps its members, in order, empty ones included.
     let made = Row::new()
-        .spans(vec![span("m", "p"), PgRange::empty(), span("a", "c")])
+        .set(
+            Row::spans,
+            vec![span("m", "p"), PgRange::empty(), span("a", "c")],
+        )
         .create(&db)
         .await?;
     let got = Row::find(made.id, &db).await?.spans.unwrap();

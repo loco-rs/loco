@@ -63,8 +63,8 @@ async fn setup() -> Db {
 async fn insert(db: &Db, plain: &str) {
     let (name, original_name) = Name::pair(plain);
     Person::new()
-        .name(Some(name))
-        .original_name(Some(original_name))
+        .set(Person::name, Some(name))
+        .set(Person::original_name, Some(original_name))
         .create(db)
         .await
         .unwrap();
@@ -113,8 +113,8 @@ async fn update_rewrites_both_columns() {
     let p = Person::all(&db).await.unwrap().remove(0);
     let (name, original_name) = Name::pair("BOB Jones");
     p.change()
-        .name(Some(name))
-        .original_name(Some(original_name))
+        .set(Person::name, Some(name))
+        .set(Person::original_name, Some(original_name))
         .update(&db)
         .await
         .unwrap();

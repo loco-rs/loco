@@ -46,26 +46,51 @@ async fn set_skip_and_on_filters() {
     let log = Arc::new(Mutex::new(Vec::new()));
     recorder(&db, "one", Some(Op::Update), &log);
     recorder(&db, "two", Some(Op::Update), &log);
-    let topic = Topic::new().title("a").create(&db).await.unwrap();
+    let topic = Topic::new()
+        .set(Topic::title, "a")
+        .create(&db)
+        .await
+        .unwrap();
     assert!(
         log.lock().unwrap().is_empty(),
         "on: update does not run for a create"
     );
-    topic.clone().change().title("b").update(&db).await.unwrap();
+    topic
+        .clone()
+        .change()
+        .set(Topic::title, "b")
+        .update(&db)
+        .await
+        .unwrap();
     // Reverse of the order set.
     assert_eq!(*log.lock().unwrap(), ["two", "one"]);
     log.lock().unwrap().clear();
     db.skip_callback::<Topic>(CallbackPhase::AfterCommit, "two");
-    topic.clone().change().title("c").update(&db).await.unwrap();
+    topic
+        .clone()
+        .change()
+        .set(Topic::title, "c")
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(*log.lock().unwrap(), ["one"]);
     log.lock().unwrap().clear();
     // Setting the name again puts it last in the chain and turns it back on.
     recorder(&db, "two", Some(Op::Update), &log);
-    topic.change().title("d").update(&db).await.unwrap();
+    topic
+        .change()
+        .set(Topic::title, "d")
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(*log.lock().unwrap(), ["two", "one"]);
     db.reset_callbacks();
     log.lock().unwrap().clear();
-    Topic::new().title("e").create(&db).await.unwrap();
+    Topic::new()
+        .set(Topic::title, "e")
+        .create(&db)
+        .await
+        .unwrap();
     assert!(log.lock().unwrap().is_empty());
 }
 
@@ -75,6 +100,10 @@ async fn in_order_runs_in_definition_order() {
     let log = Arc::new(Mutex::new(Vec::new()));
     recorder(&db, "one", None, &log);
     recorder(&db, "two", None, &log);
-    Topic::new().title("a").create(&db).await.unwrap();
+    Topic::new()
+        .set(Topic::title, "a")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(*log.lock().unwrap(), ["one", "two"]);
 }

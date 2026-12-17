@@ -103,13 +103,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let reds = Team::new().name("Reds").create(db).await?;
-    let blues = Team::new().name("Blues").create(db).await?;
+    let reds = Team::new().set(Team::name, "Reds").create(db).await?;
+    let blues = Team::new().set(Team::name, "Blues").create(db).await?;
 
     // has_one: create, reload.
     let ann = reds
         .assoc(Team::captain)
-        .create(Player::new().name("Ann"), db)
+        .create(Player::new().set(Player::name, "Ann"), db)
         .await?;
     seen.take();
     let again = reds.assoc(Team::captain).reload(db).await?.unwrap();
@@ -123,10 +123,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(blues.assoc(Team::captain).reload(db).await?.is_none());
 
     // belongs_to: build writes nothing; reload reads the stored target; set then reload.
-    let bob = Player::new().name("Bob").create(db).await?;
+    let bob = Player::new().set(Player::name, "Bob").create(db).await?;
     assert!(bob.assoc(Player::team).reload(db).await?.is_none());
     seen.take();
-    let built = bob.assoc(Player::team).build(Team::new().name("Greens"));
+    let built = bob
+        .assoc(Player::team)
+        .build(Team::new().set(Team::name, "Greens"));
     assert!(seen.take().is_empty());
     let greens = built.create(db).await?;
     assert_eq!(Player::find(bob.id, db).await?.team_id, None);
@@ -143,9 +145,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // habtm: reattach makes exactly the given tags linked; one DELETE for those that left,
     // one INSERT per new tag.
-    let a = Tag::new().name("a").create(db).await?;
-    let b = Tag::new().name("b").create(db).await?;
-    let c = Tag::new().name("c").create(db).await?;
+    let a = Tag::new().set(Tag::name, "a").create(db).await?;
+    let b = Tag::new().set(Tag::name, "b").create(db).await?;
+    let c = Tag::new().set(Tag::name, "c").create(db).await?;
     reds.assoc(Team::tags)
         .replace(&[a.clone(), b.clone()], db)
         .await?;
@@ -195,14 +197,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// The guide's example (`docs/guide/querying.md` §58).
 async fn guide_example(db: &Db) -> Result<()> {
-    let team = Team::new().name("Gold").create(db).await?;
+    let team = Team::new().set(Team::name, "Gold").create(db).await?;
     let captain = team
         .assoc(Team::captain)
-        .create(Player::new().name("Cy"), db)
+        .create(Player::new().set(Player::name, "Cy"), db)
         .await?;
     let fresh = team.assoc(Team::captain).reload(db).await?;
     assert_eq!(fresh.map(|p| p.id), Some(captain.id));
-    let tag = Tag::new().name("x").create(db).await?;
+    let tag = Tag::new().set(Tag::name, "x").create(db).await?;
     team.assoc(Team::tags).replace(&[tag], db).await?;
     Ok(())
 }

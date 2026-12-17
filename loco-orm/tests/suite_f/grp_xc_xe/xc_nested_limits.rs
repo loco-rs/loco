@@ -53,8 +53,16 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run(db).await.unwrap();
     }
-    let tight = Captain::new().name("Tight").create(db).await.unwrap();
-    let roomy = Captain::new().name("Roomy").create(db).await.unwrap();
+    let tight = Captain::new()
+        .set(Captain::name, "Tight")
+        .create(db)
+        .await
+        .unwrap();
+    let roomy = Captain::new()
+        .set(Captain::name, "Roomy")
+        .create(db)
+        .await
+        .unwrap();
     let charms = |names: &[&str]| {
         names
             .iter()

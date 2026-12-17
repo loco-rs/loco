@@ -65,9 +65,9 @@ async fn setup(db: &Db, ddl: &[&str]) {
 }
 
 async fn yard_with_pegs(db: &Db, name: &str, n: usize) -> Yard {
-    let y = Yard::new().name(name).create(db).await.unwrap();
+    let y = Yard::new().set(Yard::name, name).create(db).await.unwrap();
     for _ in 0..n {
-        Peg::new().yard_id(y.id).create(db).await.unwrap();
+        Peg::new().set(Peg::yard_id, y.id).create(db).await.unwrap();
     }
     y
 }
@@ -124,10 +124,14 @@ async fn run(url: &str, ddl: &[&str]) {
     // (here, recreated under its key) is asked first, and a false answer keeps them.
     for (answer, expected) in [(false, 0), (true, 2)] {
         let (id, name) = if answer {
-            let owner = Allow::new().name("allow").create(&db).await.unwrap();
+            let owner = Allow::new()
+                .set(Allow::name, "allow")
+                .create(&db)
+                .await
+                .unwrap();
             for _ in 0..2 {
                 Peg::new()
-                    .yard_id(Id::new(*owner.id.get()))
+                    .set(Peg::yard_id, Id::new(*owner.id.get()))
                     .create(&db)
                     .await
                     .unwrap();
@@ -136,10 +140,14 @@ async fn run(url: &str, ddl: &[&str]) {
             owner.destroy(&db).await.unwrap();
             (id, "allow")
         } else {
-            let owner = Keep::new().name("keep").create(&db).await.unwrap();
+            let owner = Keep::new()
+                .set(Keep::name, "keep")
+                .create(&db)
+                .await
+                .unwrap();
             for _ in 0..2 {
                 Peg::new()
-                    .yard_id(Id::new(*owner.id.get()))
+                    .set(Peg::yard_id, Id::new(*owner.id.get()))
                     .create(&db)
                     .await
                     .unwrap();

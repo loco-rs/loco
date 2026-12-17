@@ -70,13 +70,13 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let north = Shop::new()
-        .name("North")
-        .meta(Json(Meta { note: "n".into() }))
+        .set(Shop::name, "North")
+        .set(Shop::meta, Json(Meta { note: "n".into() }))
         .create(db)
         .await?;
     let south = Shop::new()
-        .name("South")
-        .meta(Json(Meta { note: "s".into() }))
+        .set(Shop::name, "South")
+        .set(Shop::meta, Json(Meta { note: "s".into() }))
         .create(db)
         .await?;
     for (shop, name) in [
@@ -88,14 +88,14 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         // Two items share the home `South`: their owner scopes tell them apart.
         let home = name.ends_with("Mug").then_some(south.id);
         let item = Item::new()
-            .shop_id(shop)
-            .home_id(home)
-            .name(name)
+            .set(Item::shop_id, shop)
+            .set(Item::home_id, home)
+            .set(Item::name, name)
             .create(db)
             .await?;
         Tag::new()
-            .item_id(item.id)
-            .label(format!("tag of {name}"))
+            .set(Tag::item_id, item.id)
+            .set(Tag::label, format!("tag of {name}"))
             .create(db)
             .await?;
     }

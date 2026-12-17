@@ -90,8 +90,8 @@ async fn server_side(db: &Db) -> i64 {
 async fn unprepared_statements_carry_their_values() {
     for db in sessions("xf_stmt_inline", false).await {
         Widget::new()
-            .name("o'brien")
-            .qty(7)
+            .set(Widget::name, "o'brien")
+            .set(Widget::qty, 7)
             .create(&db)
             .await
             .unwrap();
@@ -116,8 +116,13 @@ async fn unprepared_statements_carry_their_values() {
 #[tokio::test]
 async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_driver() {
     for db in sessions("xf_stmt_reads", true).await {
-        let w = Widget::new().name("a").qty(1).create(&db).await.unwrap();
-        w.change().qty(2).update(&db).await.unwrap();
+        let w = Widget::new()
+            .set(Widget::name, "a")
+            .set(Widget::qty, 1)
+            .create(&db)
+            .await
+            .unwrap();
+        w.change().set(Widget::qty, 2).update(&db).await.unwrap();
         assert!(
             db.prepared_statements().is_empty(),
             "writes are not in the registry"

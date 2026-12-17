@@ -208,7 +208,7 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     let aircraft = Aircraft::new().create(db).await?;
     let car = Car::new().create(db).await?;
     let wheel = Wheel::new()
-        .wheelable(WheelWheelable::from(aircraft.id))
+        .set_morph(Wheel::wheelable, WheelWheelable::from(aircraft.id))
         .create(db)
         .await?;
     // Created: the aircraft's count is up by one; the car's is untouched (NULL).
@@ -217,7 +217,7 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     // Moved to a car: the old target goes down, the new one up (a NULL column starts at 0).
     let wheel = wheel
         .change()
-        .wheelable(WheelWheelable::from(car.id))
+        .set_morph(Wheel::wheelable, WheelWheelable::from(car.id))
         .update(db)
         .await?;
     assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 0);
@@ -230,7 +230,7 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(0));
     // `reset_counters`: counts the rows through the `has_many`.
     Wheel::new()
-        .wheelable(WheelWheelable::from(aircraft.id))
+        .set_morph(Wheel::wheelable, WheelWheelable::from(aircraft.id))
         .create(db)
         .await?;
     Aircraft::counters([aircraft.id])
@@ -258,7 +258,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // transaction.
     let got = sent(db, || async {
         Wheel::new()
-            .wheelable(WheelWheelable::from(car.id))
+            .set_morph(Wheel::wheelable, WheelWheelable::from(car.id))
             .create(db)
             .await
             .map(|_| ())

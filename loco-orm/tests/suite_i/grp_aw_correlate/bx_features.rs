@@ -69,16 +69,17 @@ const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
 
 async fn seed(db: &Db) -> Result<()> {
     Book::insert_all(
-        [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)].map(|(a, i)| Book::new().author_id(a).id(i)),
+        [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)]
+            .map(|(a, i)| Book::new().set(Book::author_id, a).set(Book::id, i)),
     )
     .run(db)
     .await?;
-    let david = Author::new().name("David").create(db).await?;
-    let mary = Author::new().name("Mary").create(db).await?;
+    let david = Author::new().set(Author::name, "David").create(db).await?;
+    let mary = Author::new().set(Author::name, "Mary").create(db).await?;
     for (author, kind) in [(&david, "memo"), (&david, "todo"), (&mary, "memo")] {
         Note::new()
-            .author_id(*author.id.get())
-            .kind(kind)
+            .set(Note::author_id, *author.id.get())
+            .set(Note::kind, kind)
             .create(db)
             .await?;
     }
@@ -299,7 +300,11 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
 /// path and the range path, ascending and descending.
 async fn tied_cursor(db: &Db) -> Result<()> {
     for (grp, seq) in [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)] {
-        Tie::new().grp(grp).seq(seq).create(db).await?;
+        Tie::new()
+            .set(Tie::grp, grp)
+            .set(Tie::seq, seq)
+            .create(db)
+            .await?;
     }
     db.clear_schema_cache();
     let asc = [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)];

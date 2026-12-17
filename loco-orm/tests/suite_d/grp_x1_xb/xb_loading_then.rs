@@ -18,7 +18,7 @@ async fn then_maps_chains_and_skips_on_error() {
         .await
         .unwrap();
     for n in [1, 2, 3] {
-        LtNote::new().n(n).create(&db).await.unwrap();
+        LtNote::new().set(LtNote::n, n).create(&db).await.unwrap();
     }
     let total = LtNote::query()
         .sum_async(LtNote::n, &db)

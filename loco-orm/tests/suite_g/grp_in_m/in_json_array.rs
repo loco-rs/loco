@@ -24,14 +24,17 @@ async fn round_trip(db: &Db, element: &str) -> Result<()> {
     .run(db)
     .await?;
     let docs = vec![Json(json!({"foo": "bar"})), Json(json!([1, "two", null]))];
-    let item = Item::new().objects(Some(docs.clone())).create(db).await?;
+    let item = Item::new()
+        .set(Item::objects, Some(docs.clone()))
+        .create(db)
+        .await?;
     let found = Item::find(item.id, db).await?;
     assert_eq!(found.objects, Some(docs.clone()));
     // A document with quotes and backslashes survives; NULL stays `None`.
     let tricky = vec![Json(json!({"q": "a \"b\" \\ c"}))];
     let updated = found
         .change()
-        .objects(Some(tricky.clone()))
+        .set(Item::objects, Some(tricky.clone()))
         .update(db)
         .await?;
     assert_eq!(Item::find(updated.id, db).await?.objects, Some(tricky));

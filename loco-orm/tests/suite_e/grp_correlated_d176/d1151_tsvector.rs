@@ -33,7 +33,7 @@ async fn tsvector_round_trip_and_update() -> Result<()> {
     // test_update_tsvector: the server normalises the text it is given.
     let doc = doc
         .change()
-        .text_vector(Tsvector::new("'text' 'vector'"))
+        .set(Doc::text_vector, Tsvector::new("'text' 'vector'"))
         .update(&db)
         .await?;
     assert_eq!(
@@ -44,7 +44,10 @@ async fn tsvector_round_trip_and_update() -> Result<()> {
     // Positions and weights survive, and the lexemes come back sorted.
     let doc = doc
         .change()
-        .text_vector(Tsvector::new("'fat':2A,4 'cat':3 'it''s':1C"))
+        .set(
+            Doc::text_vector,
+            Tsvector::new("'fat':2A,4 'cat':3 'it''s':1C"),
+        )
         .update(&db)
         .await?;
     assert_eq!(

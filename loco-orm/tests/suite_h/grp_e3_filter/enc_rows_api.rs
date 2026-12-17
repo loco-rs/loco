@@ -328,8 +328,8 @@ fn encrypted(s: &Option<String>) -> bool {
 async fn plain_post(db: &Db) -> Post {
     without_encryption(async {
         Post::new()
-            .title(Some(Encrypted::new(TITLE)))
-            .body(Some(Encrypted::new(BODY)))
+            .set(Post::title, Some(Encrypted::new(TITLE)))
+            .set(Post::body, Some(Encrypted::new(BODY)))
             .create(db)
             .await
             .unwrap()
@@ -365,7 +365,7 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes
 ) {
     on_both(|db| async move {
         let row = PlainRow::new()
-            .title(Some("welcome".into()))
+            .set(PlainRow::title, Some("welcome".into()))
             .create(&db)
             .await
             .unwrap();
@@ -379,8 +379,8 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes
 async fn encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_attributes() {
     on_both(|db| async move {
         let post = Post::new()
-            .title(Some(Encrypted::new(TITLE)))
-            .body(Some(Encrypted::new(BODY)))
+            .set(Post::title, Some(Encrypted::new(TITLE)))
+            .set(Post::body, Some(Encrypted::new(BODY)))
             .create(&db)
             .await
             .unwrap();
@@ -399,8 +399,8 @@ async fn encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_att
 async fn encryption__encryptable_record_api__test_decrypt_can_be_invoked_multiple_times() {
     on_both(|db| async move {
         let post = Post::new()
-            .title(Some(Encrypted::new("the Starfleet is here")))
-            .body(Some(Encrypted::new(BODY)))
+            .set(Post::title, Some(Encrypted::new("the Starfleet is here")))
+            .set(Post::body, Some(Encrypted::new(BODY)))
             .create(&db)
             .await
             .unwrap();
@@ -420,8 +420,8 @@ async fn encryption__encryptable_record_api__test_decrypt_can_be_invoked_multipl
 async fn encryption__encryptable_record_api__test_encrypt_can_be_invoked_multiple_times() {
     on_both(|db| async move {
         let post = Post::new()
-            .title(Some(Encrypted::new("the Starfleet is here")))
-            .body(Some(Encrypted::new(BODY)))
+            .set(Post::title, Some(Encrypted::new("the Starfleet is here")))
+            .set(Post::body, Some(Encrypted::new(BODY)))
             .create(&db)
             .await
             .unwrap();
@@ -443,7 +443,11 @@ async fn encryption__encryptable_record_api__test_encrypt_can_be_invoked_multipl
 async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_regular_attributes(
 ) {
     on_both(|db| async move {
-        let book = Book::new().pages(Some(7)).create(&db).await.unwrap();
+        let book = Book::new()
+            .set(Book::pages, Some(7))
+            .create(&db)
+            .await
+            .unwrap();
         // A regular column has no ciphertext; an encrypted one does.
         assert!(book.ciphertext_for("pages").is_none());
         assert!(book.ciphertext_for("no_such_column").is_none());
@@ -456,7 +460,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
 ) {
     on_both(|db| async move {
         let book = Book::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(Book::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -472,7 +476,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
     on_both(|db| async move {
         let book = without_encryption(async {
             Book::new()
-                .name(Some(Encrypted::new("Dune")))
+                .set(Book::name, Some(Encrypted::new("Dune")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -489,7 +493,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 ) {
     on_both(|db| async move {
         let book = Book::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(Book::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -505,8 +509,11 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_per
 ) {
     on_both(|db| async move {
         let post = Post::new()
-            .title(Some(Encrypted::new("Fear is the mind-killer")))
-            .body(Some(Encrypted::new("Fear is the little-death...")))
+            .set(Post::title, Some(Encrypted::new("Fear is the mind-killer")))
+            .set(
+                Post::body,
+                Some(Encrypted::new("Fear is the little-death...")),
+            )
             .create(&db)
             .await
             .unwrap();
@@ -531,7 +538,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 ) {
     on_both(|db| async move {
         let mut book = Book::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(Book::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -547,7 +554,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 ) {
     on_both(|db| async move {
         let book = Book::new()
-            .name(Some(Encrypted::new("Dune")))
+            .set(Book::name, Some(Encrypted::new("Dune")))
             .create(&db)
             .await
             .unwrap();
@@ -576,8 +583,8 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_change_the_encod
         let title = format!("The Starfleet is here  {}!", "OMG👌".repeat(50));
         let post = without_encryption(async {
             Post::new()
-                .title(Some(Encrypted::new(title.clone())))
-                .body(Some(Encrypted::new("some body")))
+                .set(Post::title, Some(Encrypted::new(title.clone())))
+                .set(Post::body, Some(Encrypted::new("some body")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -596,8 +603,8 @@ async fn encryption__encryptable_record_api__test_encrypt_won_t_change_the_encod
 async fn ic_book(db: &Db) -> IcBook {
     without_encryption(async {
         IcBook::new()
-            .name(Some(Encrypted::new("Dune")))
-            .original_name(Some(Encrypted::new("Dune")))
+            .set(IcBook::name, Some(Encrypted::new("Dune")))
+            .set(IcBook::original_name, Some(Encrypted::new("Dune")))
             .create(db)
             .await
             .unwrap()
@@ -660,7 +667,7 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
 ) {
     on_both(|db| async move {
         let author = Author::new()
-            .name(Some(Encrypted::new("david")))
+            .set(Author::name, Some(Encrypted::new("david")))
             .create(&db)
             .await
             .unwrap();
@@ -671,7 +678,7 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
             .await
             .unwrap()
             .change()
-            .name(Some(old.clone()))
+            .set(RawAuthor::name, Some(old.clone()))
             .update(&db)
             .await
             .unwrap();
@@ -706,7 +713,7 @@ async fn encryption__encryptable_record_api__test_encrypt_attributes_encrypted_w
 
 async fn assert_encrypted_binary(db: &Db, clear: Vec<u8>) {
     let rec = Bin::new()
-        .logo(Some(EncryptedBinary::new(clear.clone())))
+        .set(Bin::logo, Some(EncryptedBinary::new(clear.clone())))
         .create(db)
         .await
         .unwrap();
@@ -836,8 +843,8 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     on_both(|db| async move {
         let post = without_encryption(async {
             Post::new()
-                .title(Some(Encrypted::new(TITLE)))
-                .body(Some(Encrypted::new("take cover!")))
+                .set(Post::title, Some(Encrypted::new(TITLE)))
+                .set(Post::body, Some(Encrypted::new("take cover!")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -849,7 +856,7 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         let post = Post::find(Id::new(id), &db).await.unwrap();
         assert_eq!(post.title.as_ref().unwrap().0, TITLE);
         post.change()
-            .title(Some(Encrypted::new("Other title")))
+            .set(Post::title, Some(Encrypted::new("Other title")))
             .update(&db)
             .await
             .unwrap();
@@ -869,8 +876,8 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     on_both(|db| async move {
         let post = without_encryption(async {
             Post::new()
-                .title(Some(Encrypted::new(TITLE)))
-                .body(Some(Encrypted::new("take cover!")))
+                .set(Post::title, Some(Encrypted::new(TITLE)))
+                .set(Post::body, Some(Encrypted::new("take cover!")))
                 .create(&db)
                 .await
                 .unwrap()
@@ -888,12 +895,12 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
 async fn encryption__uniqueness_validations__test_uniqueness_validations_work() {
     on_both(|db| async move {
         UqBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(UqBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap();
         let e = UqBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(UqBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap_err();
@@ -907,12 +914,12 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
 ) {
     on_both(|db| async move {
         UqPlain::new()
-            .name(Some("dune".into()))
+            .set(UqPlain::name, Some("dune".into()))
             .create(&db)
             .await
             .unwrap();
         let e = UqBook::new()
-            .name(Some(Encrypted::new("DUNE")))
+            .set(UqBook::name, Some(Encrypted::new("DUNE")))
             .create(&db)
             .await
             .unwrap_err();
@@ -926,12 +933,12 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_do_not_
 ) {
     on_both(|db| async move {
         UqPlain::new()
-            .name(Some("dune".into()))
+            .set(UqPlain::name, Some("dune".into()))
             .create(&db)
             .await
             .unwrap();
         OptOutBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(OptOutBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap();
@@ -944,12 +951,12 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
 ) {
     on_both(|db| async move {
         UqPlain::new()
-            .name(Some("dune".into()))
+            .set(UqPlain::name, Some("dune".into()))
             .create(&db)
             .await
             .unwrap();
         let e = OptInBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(OptInBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap_err();
@@ -963,12 +970,12 @@ async fn encryption__uniqueness_validations__test_uniqueness_validations_work_wh
 ) {
     on_both(|db| async move {
         OldBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(OldBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap();
         let e = OldBook::new()
-            .name(Some(Encrypted::new("DUNE")))
+            .set(OldBook::name, Some(Encrypted::new("DUNE")))
             .create(&db)
             .await
             .unwrap_err();
@@ -982,12 +989,12 @@ async fn encryption__uniqueness_validations__test_uniqueness_validation_does_not
 ) {
     on_both(|db| async move {
         UqBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(UqBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap();
         let e = UqBook::new()
-            .name(Some(Encrypted::new("dune")))
+            .set(UqBook::name, Some(Encrypted::new("dune")))
             .create(&db)
             .await
             .unwrap_err();

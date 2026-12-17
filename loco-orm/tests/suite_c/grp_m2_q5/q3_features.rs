@@ -60,7 +60,7 @@ async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     for qty in [2, 2, 4, 6] {
-        Line::new().qty(qty).create(db).await?;
+        Line::new().set(Line::qty, qty).create(db).await?;
     }
     let total: Option<i64> = Line::query().select(sum(Line::qty)).one(db).await?;
     let distinct_total: Option<i64> = Line::query()
@@ -80,7 +80,11 @@ async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `Select::count_values` counts the values of the first column inside the window.
 async fn count_values_checks(db: &Db) -> Result<()> {
-    Line::new().qty(8).note("late").create(db).await?;
+    Line::new()
+        .set(Line::qty, 8)
+        .set(Line::note, "late")
+        .create(db)
+        .await?;
     // Rows 1..=4 have no note, row 5 has one.
     let window = |limit| {
         Line::query()

@@ -14,7 +14,6 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use loco_orm::__private::Set;
 use loco_orm::exec::Clock;
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
@@ -132,8 +131,11 @@ fn snap(log: &Log, db: &Db, verb: &str, sqlite: &str, postgres: &str) {
     assert_eq!(got, [want], "{:?}", db.dialect());
 }
 
-fn book(isbn: &str, title: &str, pages: i32) -> BookDraft<(Set, Set, Set)> {
-    Book::new().isbn(isbn).title(title).pages(pages)
+fn book(isbn: &str, title: &str, pages: i32) -> loco_orm::Build<Book> {
+    Book::new()
+        .set(Book::isbn, isbn)
+        .set(Book::title, title)
+        .set(Book::pages, pages)
 }
 
 async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
@@ -269,7 +271,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     let _ = seen(&log, "INSERT");
     let none = db
         .transaction(async |tx| {
-            Book::upsert_all(Vec::<BookDraft<(Set, Set, Set)>>::new())
+            Book::upsert_all(Vec::<loco_orm::Build<Book>>::new())
                 .on_conflict(Book::isbn)
                 .update_all_columns()
                 .run(tx)
@@ -283,7 +285,11 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
 
 async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(0);
-    let doc = Doc::new().name("spec").hits(0).create(db).await?;
+    let doc = Doc::new()
+        .set(Doc::name, "spec")
+        .set(Doc::hits, 0)
+        .create(db)
+        .await?;
     assert_eq!(doc.lock_version, 0);
     let mut other = Doc::find(doc.id, db).await?;
 
@@ -292,7 +298,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     // Loco since D1885) leave `updated_at` out of the SET, as it is unchanged.
     clock.set(1);
     let log = record(db);
-    let first = doc.change().name("spec v2").update(db).await?;
+    let first = doc.change().set(Doc::name, "spec v2").update(db).await?;
     assert_eq!((first.name.as_str(), first.lock_version), ("spec v2", 1));
     snap(
         &log,
@@ -303,7 +309,12 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     );
 
     // A copy read before is stale: update, touch and delete all say so.
-    let stale = other.clone().change().name("lost").update(db).await;
+    let stale = other
+        .clone()
+        .change()
+        .set(Doc::name, "lost")
+        .update(db)
+        .await;
     assert!(
         matches!(stale, Err(Error::Stale { model: "Doc", .. })),
         "{stale:?}"
@@ -316,7 +327,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
 
     // Read again, write again.
     other = Doc::find(first.id, db).await?;
-    let again = other.change().name("spec v3").update(db).await?;
+    let again = other.change().set(Doc::name, "spec v3").update(db).await?;
     assert_eq!(again.lock_version, 2);
 
     // An unchanged changeset sends nothing and keeps the version.
@@ -331,13 +342,13 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     // `update_all` moves the version up by one, as Rails' does (D175).
     Doc::filter(Doc::id.eq(first.id))
         .change()
-        .hits(Doc::hits + 1)
+        .set(Doc::hits, Doc::hits + 1)
         .update_all(db)
         .await?;
     assert_eq!(Doc::find(first.id, db).await?.lock_version, 4);
     Doc::filter(Doc::id.eq(first.id))
         .change()
-        .hits(Doc::hits + 1)
+        .set(Doc::hits, Doc::hits + 1)
         .bump_lock_version()
         .update_all(db)
         .await?;
@@ -353,7 +364,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
 
 async fn touching(db: &Db, clock: &Tick) -> Result<()> {
     // A model without timestamps: touch is a no-op and sends nothing.
-    let plain = Plain::new().name("p").create(db).await?;
+    let plain = Plain::new().set(Plain::name, "p").create(db).await?;
     let log = record(db);
     let same = plain.touch(db).await?;
     assert_eq!(same.name, "p");
@@ -362,9 +373,9 @@ async fn touching(db: &Db, clock: &Tick) -> Result<()> {
     // updated_at only; nothing else changes.
     clock.set(0);
     let book = Book::new()
-        .isbn("t1")
-        .title("T")
-        .pages(1)
+        .set(Book::isbn, "t1")
+        .set(Book::title, "T")
+        .set(Book::pages, 1)
         .create(db)
         .await?;
     clock.set(60);
@@ -381,7 +392,7 @@ async fn touching(db: &Db, clock: &Tick) -> Result<()> {
 
     // Named columns too, all with one clock reading.
     clock.set(0);
-    let legacy = Legacy::new().name("l").create(db).await?;
+    let legacy = Legacy::new().set(Legacy::name, "l").create(db).await?;
     assert_eq!((legacy.created_on, legacy.changed_on), (at(0), at(0)));
     assert_eq!(legacy.read_at, None);
     clock.set(90);
@@ -393,10 +404,10 @@ async fn touching(db: &Db, clock: &Tick) -> Result<()> {
 
 async fn aliases(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(0);
-    let row = Legacy::new().name("a").create(db).await?;
+    let row = Legacy::new().set(Legacy::name, "a").create(db).await?;
     assert_eq!((row.created_on, row.changed_on), (at(0), at(0)));
     clock.set(15);
-    let row = row.change().name("b").update(db).await?;
+    let row = row.change().set(Legacy::name, "b").update(db).await?;
     assert_eq!((row.created_on, row.changed_on), (at(0), at(15)));
     Ok(())
 }

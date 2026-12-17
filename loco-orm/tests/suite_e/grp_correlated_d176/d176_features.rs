@@ -69,16 +69,16 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = Arc::clone(&seen);
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    let nest = Nest::new().name("tree").create(db).await?;
-    let other = Nest::new().name("roof").create(db).await?;
+    let nest = Nest::new().set(Nest::name, "tree").create(db).await?;
+    let other = Nest::new().set(Nest::name, "roof").create(db).await?;
     let birds = nest.assoc(Nest::birds);
     let mut made = Vec::new();
     for name in ["a", "b", "c"] {
-        made.push(birds.create(Bird::new().name(name), db).await?);
+        made.push(birds.create(Bird::new().set(Bird::name, name), db).await?);
     }
     let stray = other
         .assoc(Nest::birds)
-        .create(Bird::new().name("stray"), db)
+        .create(Bird::new().set(Bird::name, "stray"), db)
         .await?;
 
     // `delete` of a relation with no `dependent` clears the key; `destroy` removes the row.
@@ -119,8 +119,8 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
 
     // `destroy_many` and `destroy_all`: one transaction, each row through its own delete.
     let two = [
-        birds.create(Bird::new().name("d"), db).await?,
-        birds.create(Bird::new().name("e"), db).await?,
+        birds.create(Bird::new().set(Bird::name, "d"), db).await?,
+        birds.create(Bird::new().set(Bird::name, "e"), db).await?,
     ];
     seen.lock().unwrap().clear();
     let destroyed = birds.destroy_many(&two, db).await?;
@@ -147,7 +147,9 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     );
 
     // The child's callbacks run: a refused destroy is an error and keeps the row.
-    let keeper = birds.create(Bird::new().name("protected"), db).await?;
+    let keeper = birds
+        .create(Bird::new().set(Bird::name, "protected"), db)
+        .await?;
     assert!(birds.destroy(&keeper, db).await.is_err());
     assert!(birds.destroy_all(db).await.is_err());
     assert_eq!(nest.related(Nest::birds).count(db).await?, 1);

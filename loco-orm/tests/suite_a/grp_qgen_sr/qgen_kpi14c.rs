@@ -20,7 +20,6 @@ use chrono::NaiveDateTime;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::joined;
-use loco_orm::write::Set;
 use loco_orm::{excluded, Dialect};
 
 #[model(table_name = "qgc_owners")]
@@ -90,18 +89,18 @@ fn code(rng: &mut Rng) -> String {
     format!("c{}{}", rng.below(10), rng.below(6))
 }
 
-fn fresh(rng: &mut Rng) -> ItemDraft<(Set, Set, Set)> {
+fn fresh(rng: &mut Rng) -> loco_orm::Build<Item> {
     let c = code(rng);
     fresh_coded(rng, c)
 }
 
-fn fresh_coded(rng: &mut Rng, c: String) -> ItemDraft<(Set, Set, Set)> {
+fn fresh_coded(rng: &mut Rng, c: String) -> loco_orm::Build<Item> {
     let v = (rng.below(3) != 0).then(|| rng.below(9) as i64);
     Item::new()
-        .owner_id(Id::<Owner>::new(1 + rng.below(6) as i64))
-        .code(c)
-        .v(v)
-        .hits(rng.below(9) as i64)
+        .set(Item::owner_id, Id::<Owner>::new(1 + rng.below(6) as i64))
+        .set(Item::code, c)
+        .set(Item::v, v)
+        .set(Item::hits, rng.below(9) as i64)
 }
 
 async fn digest(db: &Db) -> String {
@@ -193,8 +192,8 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let c = cond(&mut rng, 2);
                 let r = Item::filter(c)
                     .change()
-                    .v(Some(a))
-                    .hits(b)
+                    .set(Item::v, Some(a))
+                    .set(Item::hits, b)
                     .update_all(db)
                     .await;
                 (format!("update v={a} hits={b}"), show(r))
@@ -204,15 +203,19 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let c = cond(&mut rng, 2);
                 let r = Item::filter(c)
                     .change()
-                    .hits(Item::hits + a)
-                    .v(Item::v + a)
+                    .set(Item::hits, Item::hits + a)
+                    .set(Item::v, Item::v + a)
                     .update_all(db)
                     .await;
                 (format!("update hits+{a}"), show(r))
             }
             4 => {
                 let c = cond(&mut rng, 2);
-                let r = Item::filter(c).change().v(None::<i64>).update_all(db).await;
+                let r = Item::filter(c)
+                    .change()
+                    .set(Item::v, None::<i64>)
+                    .update_all(db)
+                    .await;
                 ("update v=null".into(), show(r))
             }
             5 => {
@@ -220,7 +223,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let a = rng.below(9) as i64;
                 let r = Item::filter(Item::owner_id.in_query(sub))
                     .change()
-                    .hits(a)
+                    .set(Item::hits, a)
                     .update_all(db)
                     .await;
                 (format!("update in_query hits={a}"), show(r))
@@ -231,7 +234,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                     .joins(Item::owner)
                     .filter(Owner::a.lt(k))
                     .change()
-                    .hits(joined::<Item, _>(Owner::a))
+                    .set(Item::hits, joined::<Item, _>(Owner::a))
                     .update_all(db)
                     .await;
                 (format!("update joined a<{k}"), show(r))
@@ -318,7 +321,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let a = rng.below(9) as i64;
                 let r = Item::filter(c)
                     .in_batches(2)
-                    .update_all(db, |c| c.hits(a))
+                    .update_all(db, |c| c.set(Item::hits, a))
                     .await;
                 (format!("in_batches update hits={a}"), show(r))
             }

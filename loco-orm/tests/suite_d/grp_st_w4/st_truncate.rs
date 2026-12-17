@@ -75,7 +75,7 @@ async fn run(url: &str) {
     assert_eq!(count(&db, "st_tr_b").await, 1);
 
     // typed form
-    TrA::new().name("q").create(&db).await.unwrap();
+    TrA::new().set(TrA::name, "q").create(&db).await.unwrap();
     DatabaseTasks::truncate_model::<TrA>(&db).await.unwrap();
     assert_eq!(count(&db, "st_tr_a").await, 0);
 

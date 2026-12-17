@@ -73,11 +73,15 @@ async fn commit_callback_order() {
 async fn the_default_is_the_written_order() {
     let db = db(None).await;
     take();
-    Plain::new().title("a").create(&db).await.unwrap();
+    Plain::new()
+        .set(Plain::title, "a")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["plain:first", "plain:second"]);
     let _: Result<()> = db
         .transaction(async |tx| {
-            Plain::new().title("b").create(tx).await?;
+            Plain::new().set(Plain::title, "b").create(tx).await?;
             Err(Error::RolledBack)
         })
         .await;
@@ -87,14 +91,30 @@ async fn the_default_is_the_written_order() {
 async fn the_pool_setting_reverses_it_and_a_chain_overrides_it() {
     let db = db(Some(false)).await;
     take();
-    Plain::new().title("a").create(&db).await.unwrap();
+    Plain::new()
+        .set(Plain::title, "a")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["plain:second", "plain:first"]);
     // A chain's own choice wins over the pool's.
-    Reversed::new().title("r").create(&db).await.unwrap();
+    Reversed::new()
+        .set(Reversed::title, "r")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["rev:second", "rev:first"]);
     db.set_run_after_transaction_callbacks_in_order_defined(true);
-    Plain::new().title("c").create(&db).await.unwrap();
+    Plain::new()
+        .set(Plain::title, "c")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["plain:first", "plain:second"]);
-    Reversed::new().title("r2").create(&db).await.unwrap();
+    Reversed::new()
+        .set(Reversed::title, "r2")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(take(), ["rev:second", "rev:first"]);
 }

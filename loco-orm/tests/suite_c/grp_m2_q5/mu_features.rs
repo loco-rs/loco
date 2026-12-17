@@ -89,7 +89,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A decimal keeps every place it was given (class: decimal-precision-lost).
     let amount: Decimal = "19.987654".parse().unwrap();
-    let saved = Price::new().amount(amount).create(db).await?;
+    let saved = Price::new().set(Price::amount, amount).create(db).await?;
     let read = Price::find(saved.id, db).await?;
     assert_eq!(read.amount, amount);
 
@@ -104,7 +104,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `paginate` owns limit and offset, and the total is of the query without them, even when
     // the caller's query already carried a limit (class: paginate-total-is-window).
-    let shelf = Shelf::new().name("main").create(db).await?;
+    let shelf = Shelf::new().set(Shelf::name, "main").create(db).await?;
     let mut ids = Vec::new();
     for (title, archived, pinned) in [
         ("a", false, true),
@@ -114,10 +114,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ("e", false, false),
     ] {
         let note = Note::new()
-            .shelf_id(shelf.id)
-            .title(title)
-            .archived(archived)
-            .pinned(pinned)
+            .set(Note::shelf_id, shelf.id)
+            .set(Note::title, title)
+            .set(Note::archived, archived)
+            .set(Note::pinned, pinned)
             .create(db)
             .await?;
         ids.push(note.id);
@@ -138,15 +138,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A composite key is compared component by component in declaration order: `(1, 2)` and
     // `(2, 1)` are two rows, and each is found by its own key.
     CpkBook::new()
-        .author_id(1)
-        .id(2)
-        .title("one-two")
+        .set(CpkBook::author_id, 1)
+        .set(CpkBook::id, 2)
+        .set(CpkBook::title, "one-two")
         .create(db)
         .await?;
     CpkBook::new()
-        .author_id(2)
-        .id(1)
-        .title("two-one")
+        .set(CpkBook::author_id, 2)
+        .set(CpkBook::id, 1)
+        .set(CpkBook::title, "two-one")
         .create(db)
         .await?;
     assert_eq!(CpkBook::find((1, 2), db).await?.title, "one-two");

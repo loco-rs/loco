@@ -78,15 +78,15 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
         )
     };
     let book = Book::new()
-        .author_id(5)
-        .id(6)
-        .title("Sql")
+        .set(Book::author_id, 5)
+        .set(Book::id, 6)
+        .set(Book::title, "Sql")
         .create(db)
         .await?;
     Book::new()
-        .author_id(5)
-        .id(7)
-        .title("Sql 2")
+        .set(Book::author_id, 5)
+        .set(Book::id, 7)
+        .set(Book::title, "Sql 2")
         .create(db)
         .await?;
 
@@ -112,7 +112,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     );
 
     // The key column changes (id 6 -> 8): SET names the new value, WHERE the key it was read with.
-    let (moved, update) = sent(&log, book.clone().change().id(8).update(db)).await?;
+    let (moved, update) = sent(&log, book.clone().change().set(Book::id, 8).update(db)).await?;
     assert_eq!(moved.key().0, (5, 8));
     assert_eq!(
         update,
@@ -148,9 +148,24 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
 /// `filter_keys` composes with other conditions without losing precedence, takes an empty list
 /// as no row, and deletes through `delete_all`.
 async fn guide_filter_keys(db: &Db) -> Result<()> {
-    Book::new().author_id(1).id(1).title("A").create(db).await?;
-    Book::new().author_id(1).id(2).title("B").create(db).await?;
-    Book::new().author_id(2).id(1).title("A").create(db).await?;
+    Book::new()
+        .set(Book::author_id, 1)
+        .set(Book::id, 1)
+        .set(Book::title, "A")
+        .create(db)
+        .await?;
+    Book::new()
+        .set(Book::author_id, 1)
+        .set(Book::id, 2)
+        .set(Book::title, "B")
+        .create(db)
+        .await?;
+    Book::new()
+        .set(Book::author_id, 2)
+        .set(Book::id, 1)
+        .set(Book::title, "A")
+        .create(db)
+        .await?;
     assert_eq!(
         Book::query()
             .filter_keys(Vec::<(i64, i64)>::new())
@@ -187,22 +202,22 @@ async fn guide_filter_keys(db: &Db) -> Result<()> {
 async fn guide_composite_keys(db: &Db) -> Result<()> {
     // `create` takes every key component: they are plain required columns.
     let a = Book::new()
-        .author_id(1)
-        .id(1)
-        .title("Alpha")
+        .set(Book::author_id, 1)
+        .set(Book::id, 1)
+        .set(Book::title, "Alpha")
         .create(db)
         .await?;
     let b = Book::new()
-        .author_id(1)
-        .id(2)
-        .title("Beta")
+        .set(Book::author_id, 1)
+        .set(Book::id, 2)
+        .set(Book::title, "Beta")
         .create(db)
         .await?;
     let c = Book::new()
-        .author_id(2)
-        .id(1)
-        .title("Gamma")
-        .pages(Some(30))
+        .set(Book::author_id, 2)
+        .set(Book::id, 1)
+        .set(Book::title, "Gamma")
+        .set(Book::pages, Some(30))
         .create(db)
         .await?;
     assert_eq!(a.key().0, (1, 1));
@@ -254,12 +269,17 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
         "Alpha"
     );
     // `update` writes by the whole key; `reload` reads it back.
-    let renamed = b.clone().change().title("Beta 2").update(db).await?;
+    let renamed = b
+        .clone()
+        .change()
+        .set(Book::title, "Beta 2")
+        .update(db)
+        .await?;
     assert_eq!(renamed.title, "Beta 2");
     assert_eq!(b.reload(db).await?.title, "Beta 2");
     assert_eq!(Book::find((2, 1), db).await?.title, "Gamma");
     // The key columns are writable too (Rails allows assigning a composite key).
-    let moved = a.change().id(7).update(db).await?;
+    let moved = a.change().set(Book::id, 7).update(db).await?;
     assert_eq!(moved.key().0, (1, 7));
     assert_eq!(Book::find((1, 7), db).await?.title, "Alpha");
     assert!(matches!(
@@ -287,9 +307,9 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
         Some(CompositeKey((2, 1)))
     );
     Book::new()
-        .author_id(1)
-        .id(9)
-        .title("Delta")
+        .set(Book::author_id, 1)
+        .set(Book::id, 9)
+        .set(Book::title, "Delta")
         .create(db)
         .await?;
     let mut seen = Vec::new();
@@ -315,12 +335,17 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
 }
 
 async fn guide_three_components(db: &Db) -> Result<()> {
-    Slot::new().room("A").day(1).hour(9).create(db).await?;
     Slot::new()
-        .room("A")
-        .day(1)
-        .hour(10)
-        .note("lunch")
+        .set(Slot::room, "A")
+        .set(Slot::day, 1)
+        .set(Slot::hour, 9)
+        .create(db)
+        .await?;
+    Slot::new()
+        .set(Slot::room, "A")
+        .set(Slot::day, 1)
+        .set(Slot::hour, 10)
+        .set(Slot::note, "lunch")
         .create(db)
         .await?;
     let found = Slot::find(("A".to_owned(), 1, 10), db).await?;
@@ -329,7 +354,12 @@ async fn guide_three_components(db: &Db) -> Result<()> {
     assert!(Slot::query().contains(("A".to_owned(), 1, 9), db).await?);
     assert!(!Slot::query().contains(("B".to_owned(), 1, 9), db).await?);
     // A duplicate key is a database error, not a second row.
-    let again = Slot::new().room("A").day(1).hour(9).create(db).await;
+    let again = Slot::new()
+        .set(Slot::room, "A")
+        .set(Slot::day, 1)
+        .set(Slot::hour, 9)
+        .create(db)
+        .await;
     assert!(matches!(again, Err(Error::UniqueViolation(_))), "{again:?}");
     Ok(())
 }

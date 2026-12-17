@@ -93,31 +93,49 @@ async fn geometry_ops() -> Result<()> {
     .run(&db)
     .await?;
     Shape::new()
-        .name("a")
-        .seg(LSeg {
-            start: p(0.0, 0.0),
-            end: p(3.0, 4.0),
-        })
-        .trail(Path {
-            closed: false,
-            points: vec![p(0.0, 0.0), p(3.0, 4.0), p(3.0, 0.0)],
-        })
-        .area_poly(Polygon {
-            points: vec![p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0), p(0.0, 3.0)],
-        })
-        .disc(Circle {
-            center: p(1.0, 1.0),
-            radius: 2.0,
-        })
-        .fence(Box2D {
-            upper_right: p(4.0, 3.0),
-            lower_left: p(0.0, 0.0),
-        })
-        .axis(Line {
-            a: 1.0,
-            b: 0.0,
-            c: -2.0,
-        })
+        .set(Shape::name, "a")
+        .set(
+            Shape::seg,
+            LSeg {
+                start: p(0.0, 0.0),
+                end: p(3.0, 4.0),
+            },
+        )
+        .set(
+            Shape::trail,
+            Path {
+                closed: false,
+                points: vec![p(0.0, 0.0), p(3.0, 4.0), p(3.0, 0.0)],
+            },
+        )
+        .set(
+            Shape::area_poly,
+            Polygon {
+                points: vec![p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0), p(0.0, 3.0)],
+            },
+        )
+        .set(
+            Shape::disc,
+            Circle {
+                center: p(1.0, 1.0),
+                radius: 2.0,
+            },
+        )
+        .set(
+            Shape::fence,
+            Box2D {
+                upper_right: p(4.0, 3.0),
+                lower_left: p(0.0, 0.0),
+            },
+        )
+        .set(
+            Shape::axis,
+            Line {
+                a: 1.0,
+                b: 0.0,
+                c: -2.0,
+            },
+        )
         .create(&db)
         .await?;
     let one = Shape::query();

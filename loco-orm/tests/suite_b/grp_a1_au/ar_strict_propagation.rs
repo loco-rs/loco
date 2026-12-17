@@ -49,10 +49,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let post = Post::new().title("p").create(db).await?;
-    Comment::new().post_id(post.id).create(db).await?;
+    let post = Post::new().set(Post::title, "p").create(db).await?;
+    Comment::new()
+        .set(Comment::post_id, post.id)
+        .create(db)
+        .await?;
     Tagging::new()
-        .taggable(Some(Taggable::from(post.id)))
+        .set_morph(Tagging::taggable, Some(Taggable::from(post.id)))
         .create(db)
         .await?;
     let seen = capture(db);

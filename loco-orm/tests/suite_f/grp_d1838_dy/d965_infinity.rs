@@ -42,10 +42,18 @@ async fn infinity_features() -> Result<()> {
         ("neg", f64::NEG_INFINITY),
         ("one", 1.5),
     ] {
-        let t = Thing::new().name(name).f(v).create(&db).await?;
+        let t = Thing::new()
+            .set(Thing::name, name)
+            .set(Thing::f, v)
+            .create(&db)
+            .await?;
         assert_eq!(Thing::find(t.id, &db).await?.f, Some(v), "{name}");
     }
-    let nan = Thing::new().name("nan").f(f64::NAN).create(&db).await?;
+    let nan = Thing::new()
+        .set(Thing::name, "nan")
+        .set(Thing::f, f64::NAN)
+        .create(&db)
+        .await?;
     assert!(Thing::find(nan.id, &db).await?.f.unwrap().is_nan());
 
     // BC dates: chrono year 0 is 1 BC, -1 is 2 BC (PostgreSQL has no year zero).
@@ -55,8 +63,8 @@ async fn infinity_features() -> Result<()> {
         ("leap", d(0, 2, 29)),
     ] {
         let t = Thing::new()
-            .name(name)
-            .day(Infinitable::Finite(date))
+            .set(Thing::name, name)
+            .set(Thing::day, Infinitable::Finite(date))
             .create(&db)
             .await?;
         assert_eq!(
@@ -68,13 +76,13 @@ async fn infinity_features() -> Result<()> {
 
     // `between` over infinite bounds takes every finite date and both infinities.
     Thing::new()
-        .name("pinf")
-        .day(Infinitable::Infinity)
+        .set(Thing::name, "pinf")
+        .set(Thing::day, Infinitable::Infinity)
         .create(&db)
         .await?;
     Thing::new()
-        .name("ninf")
-        .day(Infinitable::NegInfinity)
+        .set(Thing::name, "ninf")
+        .set(Thing::day, Infinitable::NegInfinity)
         .create(&db)
         .await?;
     let all = Thing::query()
@@ -95,7 +103,7 @@ async fn infinity_features() -> Result<()> {
     let n = Thing::query()
         .filter(Thing::name.eq("bc1"))
         .change()
-        .day(Infinitable::Infinity)
+        .set(Thing::day, Infinitable::Infinity)
         .update_all(&db)
         .await?;
     assert_eq!(n, 1);

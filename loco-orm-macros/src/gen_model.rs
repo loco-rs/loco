@@ -11,7 +11,6 @@ impl<'a> Generator<'a> {
         let table = &self.table;
         let loaded = &self.loaded;
         let changes = &self.changes_trait;
-        let new_shape = &self.new_shape;
         let within = &self.sti_within;
 
         let spike_fields: Vec<_> = self.fields.iter().filter(|f| f.spike_plain()).collect();
@@ -1237,12 +1236,6 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let state = self
-            .required()
-            .iter()
-            .map(|_| quote!(#p::Unset))
-            .collect::<Vec<_>>();
-        let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
             quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
@@ -1268,7 +1261,7 @@ impl<'a> Generator<'a> {
         let writable = self.writable.then(|| {
             quote! {
                 impl #p::Writable for #model {
-                    type New = #new_shape<#state>;
+                    type New = #krate::Build<#model>;
                 }
 
                 impl #p::Joined for #model {

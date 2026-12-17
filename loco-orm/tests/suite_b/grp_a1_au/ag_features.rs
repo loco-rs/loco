@@ -82,16 +82,19 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let firm = Firm::new().name("Acme").create(db).await?;
+    let firm = Firm::new().set(Firm::name, "Acme").create(db).await?;
     // No dependents: the destroy goes through.
     Firm::new()
-        .name("Empty")
+        .set(Firm::name, "Empty")
         .create(db)
         .await?
         .destroy(db)
         .await?;
 
-    Client::new().firm_id(firm.id).create(db).await?;
+    Client::new()
+        .set(Client::firm_id, firm.id)
+        .create(db)
+        .await?;
     let err = firm.clone().destroy(db).await.unwrap_err();
     let errors = err.validation().expect("a validation error");
     assert_eq!(
@@ -105,7 +108,10 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     Client::filter(Client::firm_id.eq(firm.id))
         .delete_all(db)
         .await?;
-    Account::new().firm_id(firm.id).create(db).await?;
+    Account::new()
+        .set(Account::firm_id, firm.id)
+        .create(db)
+        .await?;
     let err = firm.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()
@@ -123,7 +129,11 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     // lets the delete through.
     let doc = Doc::new().create(db).await?;
     let tag = Tag::new().create(db).await?;
-    Link::new().doc_id(doc.id).tag_id(tag.id).create(db).await?;
+    Link::new()
+        .set(Link::doc_id, doc.id)
+        .set(Link::tag_id, tag.id)
+        .create(db)
+        .await?;
     let err = doc.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()

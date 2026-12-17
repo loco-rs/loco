@@ -58,26 +58,29 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let ann = Author::new().name("Ann").create(db).await?;
-    let bob = Author::new().name("Bob").create(db).await?;
-    let _cy = Author::new().name("Cy").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let bob = Author::new().set(Author::name, "Bob").create(db).await?;
+    let _cy = Author::new().set(Author::name, "Cy").create(db).await?;
     let one = Book::new()
-        .author_id(ann.id)
-        .title("One")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "One")
         .create(db)
         .await?;
     Book::new()
-        .author_id(ann.id)
-        .title("Two")
+        .set(Book::author_id, ann.id)
+        .set(Book::title, "Two")
         .create(db)
         .await?;
     Book::new()
-        .author_id(bob.id)
-        .title("Three")
+        .set(Book::author_id, bob.id)
+        .set(Book::title, "Three")
         .create(db)
         .await?;
     for _ in 0..3 {
-        Review::new().book_id(one.id).create(db).await?;
+        Review::new()
+            .set(Review::book_id, one.id)
+            .create(db)
+            .await?;
     }
 
     // Parents read without `with_count`; one statement counts them all, aligned.
@@ -127,11 +130,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // Composite-key parents.
-    Cart::new().shop_id(1).id(1).create(db).await?;
-    Cart::new().shop_id(1).id(2).create(db).await?;
-    Cart::new().shop_id(2).id(1).create(db).await?;
+    Cart::new()
+        .set(Cart::shop_id, 1)
+        .set(Cart::id, 1)
+        .create(db)
+        .await?;
+    Cart::new()
+        .set(Cart::shop_id, 1)
+        .set(Cart::id, 2)
+        .create(db)
+        .await?;
+    Cart::new()
+        .set(Cart::shop_id, 2)
+        .set(Cart::id, 1)
+        .create(db)
+        .await?;
     for (shop, cart) in [(1, 1), (1, 1), (2, 1)] {
-        Item::new().shop_id(shop).cart_id(cart).create(db).await?;
+        Item::new()
+            .set(Item::shop_id, shop)
+            .set(Item::cart_id, cart)
+            .create(db)
+            .await?;
     }
     let carts = Cart::query()
         .order(Cart::shop_id)

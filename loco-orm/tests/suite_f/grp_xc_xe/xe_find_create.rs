@@ -40,9 +40,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    Tag::new().name("rust").create(db).await?;
-    Person::new().email("a@x.io").name("Ann").create(db).await?;
-    Person::new().email("b@x.io").name("Bea").create(db).await?;
+    Tag::new().set(Tag::name, "rust").create(db).await?;
+    Person::new()
+        .set(Person::email, "a@x.io")
+        .set(Person::name, "Ann")
+        .create(db)
+        .await?;
+    Person::new()
+        .set(Person::email, "b@x.io")
+        .set(Person::name, "Bea")
+        .create(db)
+        .await?;
 
     // The validation says `taken` before the INSERT: the error comes back, no row is read.
     let taken = Tag::query()
@@ -64,7 +72,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The database's unique violation reads the row back (no validation to answer first).
     let (found, created) = Person::query()
-        .create_or_find_by(Person::email.eq("a@x.io"), Person::new().name("Dup"), db)
+        .create_or_find_by(
+            Person::email.eq("a@x.io"),
+            Person::new().set(Person::name, "Dup"),
+            db,
+        )
         .await?;
     assert_eq!((found.name.as_str(), created), ("Ann", false));
     // ... and a row that differs on another attribute of the condition is `RecordNotFound`.

@@ -49,11 +49,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
         raw::execute(s).run(db).await?;
     }
-    let a = Writer::new().name("a").latest_year(0).create(db).await?;
-    let b = Writer::new().name("b").latest_year(0).create(db).await?;
-    let c = Writer::new().name("c").latest_year(7).create(db).await?;
+    let a = Writer::new()
+        .set(Writer::name, "a")
+        .set(Writer::latest_year, 0)
+        .create(db)
+        .await?;
+    let b = Writer::new()
+        .set(Writer::name, "b")
+        .set(Writer::latest_year, 0)
+        .create(db)
+        .await?;
+    let c = Writer::new()
+        .set(Writer::name, "c")
+        .set(Writer::latest_year, 7)
+        .create(db)
+        .await?;
     for (w, y) in [(a.id, 1990), (a.id, 2005), (b.id, 1970)] {
-        Volume::new().writer_id(w).year(y).create(db).await?;
+        Volume::new()
+            .set(Volume::writer_id, w)
+            .set(Volume::year, y)
+            .create(db)
+            .await?;
     }
     // Filter: writers whose stored year is behind their newest volume (c has no volume: NULL).
     let behind = Writer::filter(Writer::latest_year.lt(latest()))
@@ -67,7 +83,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Update: copy each writer's newest volume year; a writer with none keeps its value.
     let n = Writer::filter(Writer::name.ne(""))
         .change()
-        .latest_year(coalesce_of(latest(), Writer::latest_year))
+        .set(
+            Writer::latest_year,
+            coalesce_of(latest(), Writer::latest_year),
+        )
         .update_all(db)
         .await?;
     assert_eq!(n, 3);

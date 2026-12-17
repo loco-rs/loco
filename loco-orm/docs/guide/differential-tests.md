@@ -88,10 +88,10 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 # pub struct Item { pub id: Id<Item>, pub owner_id: Id<Owner>, pub code: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
 # let cond: Cond<Item> = any();
-# let rows = vec![Item::new().owner_id(Id::<Owner>::new(1i64)).code("a").hits(1i64)];
-Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
+# let rows = vec![Item::new().set(Item::owner_id, Id::<Owner>::new(1i64)).set(Item::code, "a").set(Item::hits, 1i64)];
+Item::filter(cond).change().set(Item::hits, Item::hits + 2).update_all(db).await?;
 Item::query().joins(Item::owner).filter(Owner::a.lt(3))
-    .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
+    .change().set(Item::hits, joined::<Item, _>(Owner::a)).update_all(db).await?;
 Item::upsert_all(rows).on_conflict(Item::code)
     .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
 # Ok(()) }

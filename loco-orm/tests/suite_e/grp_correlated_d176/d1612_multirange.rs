@@ -79,25 +79,25 @@ async fn multirange_features() -> Result<()> {
 
     // Write and read back: overlapping and adjacent members merge, a NULL stays NULL.
     let a = Shift::new()
-        .name("a")
-        .hours(mr(&[1..3, 2..5, 5..6, 10..12]))
+        .set(Shift::name, "a")
+        .set(Shift::hours, mr(&[1..3, 2..5, 5..6, 10..12]))
         .create(&db)
         .await?;
     assert_eq!(a.hours, Some(mr(&[1..6, 10..12])));
     let b = Shift::new()
-        .name("b")
-        .hours(one(20..30))
+        .set(Shift::name, "b")
+        .set(Shift::hours, one(20..30))
         .create(&db)
         .await?;
-    let n = Shift::new().name("n").create(&db).await?;
+    let n = Shift::new().set(Shift::name, "n").create(&db).await?;
     assert_eq!(
         Shift::find(a.id, &db).await?.hours,
         Some(mr(&[1..6, 10..12]))
     );
     assert_eq!(Shift::find(n.id, &db).await?.hours, None);
     let empty = Shift::new()
-        .name("e")
-        .hours(PgMultirange::new(Vec::new()))
+        .set(Shift::name, "e")
+        .set(Shift::hours, PgMultirange::new(Vec::new()))
         .create(&db)
         .await?;
     assert_eq!(Shift::find(empty.id, &db).await?.hours, Some(mr(&[])));
@@ -163,7 +163,7 @@ async fn multirange_features() -> Result<()> {
     Shift::query()
         .filter(Shift::id.eq(b.id))
         .change()
-        .hours(one(40..50))
+        .set(Shift::hours, one(40..50))
         .update_all(&db)
         .await?;
     assert_eq!(Shift::find(b.id, &db).await?.hours, Some(one(40..50)));

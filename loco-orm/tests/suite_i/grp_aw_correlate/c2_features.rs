@@ -162,12 +162,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let seen = Seen::on(db);
-    let ann = Dev::new().name("Ann").create(db).await?;
-    let bob = Dev::new().name("Bob").create(db).await?;
+    let ann = Dev::new().set(Dev::name, "Ann").create(db).await?;
+    let bob = Dev::new().set(Dev::name, "Bob").create(db).await?;
     let (p1, p2, p3) = (
-        Project::new().name("p1").create(db).await?,
-        Project::new().name("p2").create(db).await?,
-        Project::new().name("p3").create(db).await?,
+        Project::new().set(Project::name, "p1").create(db).await?,
+        Project::new().set(Project::name, "p2").create(db).await?,
+        Project::new().set(Project::name, "p3").create(db).await?,
     );
     seen.take();
 
@@ -194,7 +194,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Project::query().count(db).await?, 3);
 
     // `create`: the target, then the join row, in one transaction.
-    let made = projects.create(Project::new().name("made"), db).await?;
+    let made = projects
+        .create(Project::new().set(Project::name, "made"), db)
+        .await?;
     assert_eq!(made.name, "made");
     assert_eq!(projects.ids(db).await?.len(), 2);
     assert!(made.assoc(Project::devs).contains(&ann, db).await?);
@@ -239,9 +241,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 /// join row, so it is not inserted twice), links a repeated target once, and reports a
 /// deprecated habtm's writers.
 async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> {
-    let dev = Dev::new().name("Scoped").create(db).await?;
-    let a = Project::new().name("p1").create(db).await?;
-    let b = Project::new().name("other").create(db).await?;
+    let dev = Dev::new().set(Dev::name, "Scoped").create(db).await?;
+    let a = Project::new().set(Project::name, "p1").create(db).await?;
+    let b = Project::new()
+        .set(Project::name, "other")
+        .create(db)
+        .await?;
     dev.assoc(Dev::projects)
         .push_all(&[a.clone(), b.clone()], db)
         .await?;
@@ -288,10 +293,10 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
 
 async fn through_and_counters(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
-    let club = Club::new().name("Rails").create(db).await?;
+    let club = Club::new().set(Club::name, "Rails").create(db).await?;
     let (ann, bob) = (
-        Member::new().name("Ann").create(db).await?,
-        Member::new().name("Bob").create(db).await?,
+        Member::new().set(Member::name, "Ann").create(db).await?,
+        Member::new().set(Member::name, "Bob").create(db).await?,
     );
 
     // A through link's scope (`favorite: true`) is written on the join row it creates.
@@ -306,8 +311,8 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     let made = club
         .assoc(Club::members)
         .create_with(
-            Member::new().name("Cy"),
-            Membership::new().note("founder"),
+            Member::new().set(Member::name, "Cy"),
+            Membership::new().set(Membership::note, "founder"),
             db,
         )
         .await?;
@@ -322,7 +327,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
         (made.id, Some("founder"))
     );
     club.assoc(Club::members)
-        .push_with(&bob, Membership::new().note("guest"), db)
+        .push_with(&bob, Membership::new().set(Membership::note, "guest"), db)
         .await?;
     assert_eq!(club.related(Club::members).count(db).await?, 3);
 
@@ -358,12 +363,14 @@ async fn through_and_counters(db: &Db) -> Result<()> {
 }
 
 async fn guide_example(db: &Db) -> Result<()> {
-    let dev = Dev::new().name("Guide").create(db).await?;
-    let a = Project::new().name("a").create(db).await?;
-    let b = Project::new().name("b").create(db).await?;
+    let dev = Dev::new().set(Dev::name, "Guide").create(db).await?;
+    let a = Project::new().set(Project::name, "a").create(db).await?;
+    let b = Project::new().set(Project::name, "b").create(db).await?;
     let projects = dev.assoc(Dev::projects);
     projects.push(&a, db).await?; // `dev.projects << a`
-    projects.create(Project::new().name("c"), db).await?; // `dev.projects.create(name: "c")`
+    projects
+        .create(Project::new().set(Project::name, "c"), db)
+        .await?; // `dev.projects.create(name: "c")`
     projects.replace(std::slice::from_ref(&b), db).await?; // `dev.projects = [b]`
     assert_eq!(projects.ids(db).await?, vec![b.id]);
     projects.set_ids([a.id, b.id], db).await?; // `dev.project_ids = [..]`

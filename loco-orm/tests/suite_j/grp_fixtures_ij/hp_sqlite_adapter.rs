@@ -169,8 +169,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it
     raw::execute("CREATE TABLE IF NOT EXISTS dual_encodings (id integer PRIMARY KEY AUTOINCREMENT, name varchar(255), data binary)")
         .run(&db).await.unwrap();
     let row = DualEncoding::new()
-        .name("いただきます！")
-        .data(vec![0x80_u8])
+        .set(DualEncoding::name, "いただきます！")
+        .set(DualEncoding::data, vec![0x80_u8])
         .create(&db)
         .await
         .unwrap();

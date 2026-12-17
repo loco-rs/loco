@@ -38,7 +38,7 @@ async fn check(db: &Db, ddl: &[&str]) {
     take();
     // joinable (default): commit callbacks wait for the outermost commit
     db.transaction::<_, _, Error>(async |tx| {
-        Jc::new().name("j1").create(tx).await?;
+        Jc::new().set(Jc::name, "j1").create(tx).await?;
         assert!(take().is_empty());
         Ok(())
     })
@@ -47,17 +47,17 @@ async fn check(db: &Db, ddl: &[&str]) {
     assert_eq!(take(), ["commit:j1"]);
     // joinable(false): the write commits as it ends, and a rolled-back inner block rolls back at once
     db.transaction_with::<_, _, Error>(TxOptions::new().joinable(false), async |tx| {
-        Jc::new().name("n1").create(tx).await?;
+        Jc::new().set(Jc::name, "n1").create(tx).await?;
         assert_eq!(take(), ["commit:n1"]);
         tx.transaction::<_, _, Error>(async |sp| {
-            Jc::new().name("n2").create(sp).await?;
+            Jc::new().set(Jc::name, "n2").create(sp).await?;
             sp.set_rollback_only();
             Ok(())
         })
         .await?;
         assert_eq!(take(), ["rollback:n2"]);
         tx.transaction::<_, _, Error>(async |sp| {
-            Jc::new().name("n3").create(sp).await?;
+            Jc::new().set(Jc::name, "n3").create(sp).await?;
             assert!(take().is_empty());
             Ok(())
         })

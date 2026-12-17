@@ -811,8 +811,8 @@ update and delete:
 let c1 = Customer::find(1, db).await?;
 let c2 = Customer::find(1, db).await?;
 
-c1.change().first_name("Sandra").update(db).await?;
-let second = c2.change().first_name("Michael").update(db).await;
+c1.change().set(Customer::first_name, "Sandra").update(db).await?;
+let second = c2.change().set(Customer::first_name, "Michael").update(db).await;
 assert!(matches!(second, Err(Error::Stale { .. })));
 # Ok(()) }
 ```
@@ -829,7 +829,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
     let book = Book::filter(Book::id.eq(id)).lock().one(tx).await?;
-    book.change().views(Book::views + 1).update(tx).await?;
+    book.change().set(Book::views, Book::views + 1).update(tx).await?;
     Ok(())
 }).await?;
 
@@ -863,7 +863,7 @@ takes the options first and the same block as `transaction`:
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
     let book = Book::find(id, tx).await?;
-    book.change().views(Book::views + 1).update(tx).await?;
+    book.change().set(Book::views, Book::views + 1).update(tx).await?;
     Ok(())
 }).await?;
 # Ok(()) }
@@ -1593,7 +1593,7 @@ let restocked = Item::query()
     .order((Item::stock, Item::id))
     .limit(3)
     .change()
-    .stock(Item::stock + 10)
+    .set(Item::stock, Item::stock + 10)
     .update_all(db)
     .await?;
 // Delete the oldest sold-out item, if there is one.
@@ -1603,7 +1603,7 @@ let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
     .delete_all(db)
     .await?;
 # assert_eq!((restocked, removed), (3, 0));
-# Item::filter(Item::stock.gt(0)).change().stock(0).update_all(db).await?;
+# Item::filter(Item::stock.gt(0)).change().set(Item::stock, 0).update_all(db).await?;
 # Ok(()) }
 ```
 
@@ -1853,9 +1853,9 @@ update answers `Error::Validation` and sends nothing; `validate()` checks withou
 #     pub title: String,
 # }
 # async fn guide_validate(db: &Db) -> Result<()> {
-assert!(Post::new().title("ab").validate().is_err());
-assert!(Post::new().title("hello").validate().is_ok());
-Post::new().title("ab").skip_validation().create(db).await?;
+assert!(Post::new().set(Post::title, "ab").validate().is_err());
+assert!(Post::new().set(Post::title, "hello").validate().is_ok());
+Post::new().set(Post::title, "ab").skip_validation().create(db).await?;
 # Ok(()) }
 ```
 
@@ -1973,7 +1973,7 @@ an argument.
 // One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
 // a constrained one by `id IN (..)`.
 let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
-let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+let written = Post::query().in_batches(1000).update_all(db, |c| c.set(Post::title, "archived")).await?;
 
 // Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
 Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
@@ -3122,7 +3122,7 @@ let live = Post::query().count(db).await?;      // SELECT COUNT(*) FROM sj_posts
                                                 //   ON .. WHERE sj_authors.active = ?
 let all = Post::unscoped().count(db).await?;    // no join, no condition
 let one = Post::query().find(1, db).await;      // NotFound for a post of an inactive author
-let n = Post::query().change().title("x").update_all(db).await?;
+let n = Post::query().change().set(Post::title, "x").update_all(db).await?;
 let m = Post::query().delete_all(db).await?;
 # let _ = (live, all, one, n, m);
 # Ok(()) }

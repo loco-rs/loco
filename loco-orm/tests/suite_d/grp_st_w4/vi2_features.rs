@@ -47,7 +47,7 @@ fn nanos(n: u32) -> NaiveDateTime {
 
 /// docs/guide/querying.md §146 (precision).
 fn guide_precision() {
-    let event = Event::new().starts_at(nanos(123_456_789));
+    let event = Event::new().set(Event::starts_at, nanos(123_456_789));
     assert_eq!(
         event.attribute(Event::starts_at).map(|t| t.nanosecond()),
         Some(123_000_000)
@@ -59,13 +59,15 @@ fn guide_attributes() {
     let event = Event::new();
     assert_eq!(event.attribute(Event::title), Some("untitled".to_owned()));
     assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(500));
-    let event = Event::new().score(
+    let event = Event::new().set(
+        Event::score,
         Attr::<IntegerAttr<f64>>::cast("1.9")
             .expect("cast")
             .expect("not nil"),
     );
     assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
-    let event = Event::new().ratio(
+    let event = Event::new().set(
+        Event::ratio,
         Attr::<FloatAttr>::cast("1.9")
             .expect("cast")
             .expect("not nil"),
@@ -121,7 +123,10 @@ fn guide_casts() {
         ]
     );
     // A transient typed by an attribute type casts too.
-    let event = Event::new().note(Attr::<StringAttr<5>>::cast(12).unwrap().unwrap());
+    let event = Event::new().set(
+        Event::note,
+        Attr::<StringAttr<5>>::cast(12).unwrap().unwrap(),
+    );
     assert_eq!(
         event.attribute(Event::note).map(|a| a.0).as_deref(),
         Some("12")
@@ -136,7 +141,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_attributes();
     guide_casts();
     let saved = Event::new()
-        .starts_at(nanos(123_456_789))
+        .set(Event::starts_at, nanos(123_456_789))
         .create(db)
         .await?;
     let found = Event::find(saved.id, db).await?;

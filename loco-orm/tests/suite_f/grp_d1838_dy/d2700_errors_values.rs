@@ -24,7 +24,11 @@ pub struct Member {
 }
 
 fn bad() -> loco_orm::error::ValidationErrors {
-    let r = Member::new().name("ab").email("nope").age(5).role("boss");
+    let r = Member::new()
+        .set(Member::name, "ab")
+        .set(Member::email, "nope")
+        .set(Member::age, 5)
+        .set(Member::role, "boss");
     r.validate().expect_err("the record is invalid")
 }
 

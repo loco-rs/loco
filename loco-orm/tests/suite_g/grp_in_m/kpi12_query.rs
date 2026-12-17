@@ -35,9 +35,9 @@ async fn seed(db: &Db) {
         ("echo", 5, Some("z")),
         ("echo", 5, None),
     ] {
-        let mut r = Row::new().name(name).qty(qty);
+        let mut r = Row::new().set(Row::name, name).set(Row::qty, qty);
         if let Some(n) = note {
-            r = r.note(n);
+            r = r.set(Row::note, n);
         }
         r.create(db).await.unwrap();
     }

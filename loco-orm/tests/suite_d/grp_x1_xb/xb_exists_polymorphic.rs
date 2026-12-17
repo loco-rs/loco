@@ -76,28 +76,28 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
         }
         // Pad the tables so that the posts' key and the taggings' key differ.
         Tagging::new()
-            .comment(Some("other".into()))
+            .set(Tagging::comment, Some("other".into()))
             .create(&db)
             .await?;
         Tagging::new()
-            .comment(Some("other".into()))
+            .set(Tagging::comment, Some("other".into()))
             .create(&db)
             .await?;
         let post = Post::new()
-            .title("Post")
-            .body("default")
+            .set(Post::title, "Post")
+            .set(Post::body, "default")
             .create(&db)
             .await?;
         Tagging::new()
-            .comment(Some("tagging comment".into()))
-            .taggable(Some(Taggable::from(post.id)))
+            .set(Tagging::comment, Some("tagging comment".into()))
+            .set_morph(Tagging::taggable, Some(Taggable::from(post.id)))
             .create(&db)
             .await?;
         // A tagging with the same comment on a different taggable type does not count.
-        let item = Item::new().name("dvd").create(&db).await?;
+        let item = Item::new().set(Item::name, "dvd").create(&db).await?;
         Tagging::new()
-            .comment(Some("elsewhere".into()))
-            .taggable(Some(Taggable::from(item.id)))
+            .set(Tagging::comment, Some("elsewhere".into()))
+            .set_morph(Tagging::taggable, Some(Taggable::from(item.id)))
             .create(&db)
             .await?;
 
@@ -119,7 +119,11 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
         assert!(!rel().filter(Post::title.eq("Nope")).exists(&db).await?);
         assert!(!tagged_with_comment("missing").exists(&db).await?);
         assert!(!tagged_with_comment("elsewhere").exists(&db).await?);
-        let other = Post::new().title("Post").body("x").create(&db).await?;
+        let other = Post::new()
+            .set(Post::title, "Post")
+            .set(Post::body, "x")
+            .create(&db)
+            .await?;
         assert!(!rel().filter(Post::id.eq(other.id)).exists(&db).await?);
     }
     Ok(())

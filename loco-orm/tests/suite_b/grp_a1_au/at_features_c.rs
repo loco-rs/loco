@@ -103,9 +103,9 @@ async fn guide_null_reads_as_the_default() {
 async fn guide_a_document_is_written_as_the_document() {
     for db in databases("at_serialized_write").await {
         let topic = Topic::new()
-            .settings(Serialized(hash(&[("color", "blue")])))
-            .tags(Serialized(vec!["a".to_owned()]))
-            .blob(SerializedBlob(vec!["b".to_owned()]))
+            .set(Topic::settings, Serialized(hash(&[("color", "blue")])))
+            .set(Topic::tags, Serialized(vec!["a".to_owned()]))
+            .set(Topic::blob, SerializedBlob(vec!["b".to_owned()]))
             .create(&db)
             .await
             .unwrap();
@@ -118,14 +118,14 @@ async fn guide_a_document_is_written_as_the_document() {
         // `None` is NULL, and so is the empty document (D396, as in Rails).
         let cleared = found
             .change()
-            .settings(None::<Serialized<Hash>>)
+            .set(Topic::settings, None::<Serialized<Hash>>)
             .update(&db)
             .await
             .unwrap();
         assert_eq!(cleared.settings, Some(Serialized(Hash::new())));
         assert_eq!(nulls(&db, "settings").await, 1);
         let emptied = Topic::new()
-            .settings(Serialized(Hash::new()))
+            .set(Topic::settings, Serialized(Hash::new()))
             .create(&db)
             .await
             .unwrap();
@@ -174,7 +174,7 @@ async fn guide_the_json_text_null_and_a_blank_blob_read_as_the_default() {
 async fn guide_a_document_of_another_type_is_an_error() {
     for db in databases("at_serialized_mismatch").await {
         let topic = Topic::new()
-            .settings(Serialized(hash(&[("zomg", "true")])))
+            .set(Topic::settings, Serialized(hash(&[("zomg", "true")])))
             .create(&db)
             .await
             .unwrap();

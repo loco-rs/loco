@@ -326,8 +326,12 @@ pub struct Bulk {
 
 const ROWS: i32 = 25_000;
 
-fn bulk_rows() -> impl Iterator<Item = BulkDraft<(loco_orm::write::Set, loco_orm::write::Set)>> {
-    (0..ROWS).map(|i| Bulk::new().code(format!("bulk-{i}")).hits(i))
+fn bulk_rows() -> impl Iterator<Item = loco_orm::Build<Bulk>> {
+    (0..ROWS).map(|i| {
+        Bulk::new()
+            .set(Bulk::code, format!("bulk-{i}"))
+            .set(Bulk::hits, i)
+    })
 }
 
 /// A bulk insert of 25 000 rows runs in several statements inside a transaction of its own.

@@ -106,7 +106,7 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
     // text goes in as its UTF-8 bytes and comes back as bytes, never as text
     let data = "\u{1F}\u{8B}";
     let rec = ByteaDataType::new()
-        .payload(data.as_bytes().to_vec())
+        .set(ByteaDataType::payload, data.as_bytes().to_vec())
         .create(&db)
         .await
         .unwrap();
@@ -121,7 +121,7 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_value() {
     };
     let data = vec![0x1F_u8, 0x8B];
     let rec = ByteaDataType::new()
-        .payload(data.clone())
+        .set(ByteaDataType::payload, data.clone())
         .create(&db)
         .await
         .unwrap();
@@ -177,7 +177,7 @@ async fn adapters__postgresql__bytea__test_write_value() {
         return;
     };
     let rec = ByteaDataType::new()
-        .payload(vec![0x1F_u8])
+        .set(ByteaDataType::payload, vec![0x1F_u8])
         .create(&db)
         .await
         .unwrap();
@@ -193,7 +193,7 @@ async fn adapters__postgresql__bytea__test_write_binary() {
     let data: Vec<u8> = (0..=255_u8).cycle().take(4096).collect();
     assert!(data.len() > 1);
     let rec = ByteaDataType::new()
-        .payload(data.clone())
+        .set(ByteaDataType::payload, data.clone())
         .create(&db)
         .await
         .unwrap();
@@ -212,7 +212,7 @@ async fn adapters__postgresql__bytea__test_write_nil() {
         return;
     };
     let rec = ByteaDataType::new()
-        .payload(None::<Vec<u8>>)
+        .set(ByteaDataType::payload, None::<Vec<u8>>)
         .create(&db)
         .await
         .unwrap();
