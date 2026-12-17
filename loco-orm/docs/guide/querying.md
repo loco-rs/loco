@@ -195,25 +195,17 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-Not built: `stream(db)`, one statement read row by row. The driver returns a statement's
-rows whole, and a cursor-backed stream is a driver feature. The block below is the planned
-shape and is not compiled; `find_each` bounds memory today:
-
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-# let book: Book = any();
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
 let mut rows = Book::query().order(Book::id).stream(db).await?;
 while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
-# Ok(()) }
 # Ok(()) }
 ```
 
@@ -519,15 +511,12 @@ This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
-A named projection struct, `#[projection(Book)]` with `select_as`, is §354.
-> Not yet implemented — planned (deferred: projection-structs).
-Not built: a named projection struct (`#[projection(Book)]` with `select_as`). The shape
-below is planned and not compiled; today select a tuple (`select((Book::id, Book::title))`)
-or a `Partial`:
+A named projection struct, `#[projection(Book)]` with `select_as` (§354):
 
-```rust,ignore
+```rust
 use loco_orm::prelude::*;
 use loco_orm::guide::bookstore::*;
+# fn main() {}
 
 #[projection(Book)]
 pub struct BookLine {
@@ -1184,16 +1173,11 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
 ```
 
 A typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`, is §354. The block
-below reads the same query into a struct and is not compiled (it shows a raw fragment as well):
+below reads the same query into a struct (it shows a raw fragment as well):
 
-> Not yet implemented — planned (deferred: raw-typed).
-Not built: a typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`
-(the driver reads columns by position and a derive needs its own decode path; the guide's
-`raw::query(..).all(db)` answers `ResultRow`s). The block below is the planned shape and is not
-compiled:
-
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# fn main() {}
 #[derive(Row)]
 pub struct Bestseller {
     pub title: String,
@@ -1209,7 +1193,7 @@ let rows: Vec<Bestseller> = raw::query::<Bestseller>(
     .all(db).await?;
 
 // A raw fragment inside a typed query.
-let odd = Book::filter(Cond::raw("books.id % 2 = ?", (1_i64,))).count(db).await?;
+let odd = Book::filter(raw::condition("books.id % 2 = ?").bind(1_i64)).count(db).await?;
 # let _ = (rows, odd);
 # Ok(()) }
 ```
@@ -1873,17 +1857,27 @@ query holds, the scope's included: a `Clause` (`Where`, `Order`, `Limit`, `Offse
 of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preloads.
 `Query::raw()` is the query the scope never touches.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::Clause;
+# fn main() {}
 #[model(table_name = "notes", default_scope = live, default_scope = by_title)]
-pub struct Note { /* .. */ }
+pub struct Note {
+#     pub id: Id<Note>,
+#     pub title: String,
+#     pub archived: bool,
+    /* .. */
+}
 
 fn live(q: Query<Note>) -> Query<Note> { q.filter(Note::archived.eq(false)) }
 fn by_title(q: Query<Note>) -> Query<Note> { q.order(Note::title.asc()) }
 
+# async fn run(db: &Db) -> Result<()> {
 let shown = Note::query().all(db).await?;                          // live, by title
 let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
+# Ok(()) }
 ```
 
 ## 54. Merging queries
@@ -1896,7 +1890,15 @@ Orders add up (a `reorder` in the other query replaces them), `limit` and `offse
 other query win, and joins, groups, `distinct`, row locks and loaded relations add up. A
 `Query` always reads its model's columns, so a select list is not merged.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "writers")]
+# pub struct Writer { pub id: Id<Writer>, pub name: String }
+# #[model(table_name = "notes")]
+# #[belongs_to(writer: Writer)]
+# pub struct Note { pub id: Id<Note>, pub writer_id: Id<Writer>, pub score: i32 }
+# async fn run(db: &Db) -> Result<()> {
 // later equality wins; the order of the left query stays
 let merged = Note::filter(Note::score.in_list([1, 2]))
     .order(Note::id.asc())
@@ -1911,6 +1913,7 @@ let bobs = Note::query()
     .merge_joined(Writer::filter(Writer::name.eq("Bob")))
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 `merge_joined` takes a query of a model that is already in this query's scope (a join); its
@@ -1936,14 +1939,21 @@ statement; any write through the same handle empties the cache first; a transact
 that fails empties it too. The cache is the handle the block receives, not a thread or task:
 a statement sent on `db` itself, or on another connection, is invisible to it.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::CacheStats;
+# fn main() {}
+# #[model(table_name = "notes")]
+# pub struct Note { pub id: Id<Note>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
 db.cached(async |db| {
     let first = Note::query().filter(Note::title.eq("a")).all(db).await?;
     let again = Note::query().filter(Note::title.eq("a")).all(db).await?; // no statement
     assert_eq!(db.stats(), CacheStats { hits: 1, misses: 1, clears: 0, size: 1 });
-    Note::new().title("b").create(db).await?;                             // empties it
+    Note::new().set(Note::title, "b").create(db).await?;                  // empties it
     Ok::<_, Error>(())
 }).await?;
+# Ok(()) }
 ```
 
 For a cache that outlives one block (a request, a test) make it with `Cached::new(&db)` (or
@@ -1962,7 +1972,7 @@ bulk write runs once per batch without loading the rows. `load_async` starts a q
 returns a handle that is read later. Neither has an ambient connection: the executor is always
 an argument.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2003,12 +2013,18 @@ keys; a key with no row is `NotFound`, a repeated key counts once and no keys is
 statement). `offset` and `limit` slice the keys first, as Rails does; once the query has an
 `order`, the database's order wins and the window goes to the statement.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "notes")]
+# pub struct Note { pub id: Id<Note>, pub title: String }
+# async fn run(db: &Db, keys: [Id<Note>; 3]) -> Result<()> {
 let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
 // "c", "a", "b": the order asked for, not the table's
 
 let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[1..3]
 let sorted = Note::query().order(Note::id.asc()).find_many(keys, db).await?;
+# Ok(()) }
 ```
 
 `include?`/`member?` is `Query::contains(key, db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
@@ -2028,13 +2044,19 @@ most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
 `load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
 them and send nothing; `reset()` forgets them.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
 let posts = || Post::query();
 let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
 let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
 let mut loaded = posts().load(db).await?;      // one statement
 let (size, any) = (loaded.size(), loaded.any()); // no statement
 loaded.reset();                                // loaded.loaded() == false
+# Ok(()) }
 ```
 
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
@@ -2045,10 +2067,16 @@ and Postgres (`guide_relation_state`).
 
 Rails' `Topic.second!`, `Topic.offset(2).third` and `Topic.where(..).find(1)` are `nth`, `nth_last`, `required()` and `find` on a query; `order(nil)` is no order at all, so the call is the same:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "topics")]
+# pub struct Topic { pub id: Id<Topic>, pub approved: bool }
+# async fn run(tx: Transaction<'_>) -> Result<()> {
 let second = Topic::query().offset(2).nth(2, &tx).await?;      // `Topic.offset(2).third`
 let last = Topic::query().last(&tx).await.required()?;           // `Topic.last!`: NotFound when empty
 let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
+# Ok(()) }
 ```
 
 An aggregate over an included table is a left join: `Account::query().left_joins(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
@@ -2091,7 +2119,7 @@ assert!(locked.locked());
 
 Recipes for `finder_test.rb` rows; no new API.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2154,12 +2182,18 @@ select has the same three predicates (`COUNT(*)` over the select as it is, a dis
 `SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
 select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "things")]
+# pub struct Thing { pub id: Id<Thing>, pub name: String, pub kind: String }
+# async fn run(db: &Db) -> Result<()> {
 let names = || Thing::query().select((Thing::name, Thing::kind));
 let n = names().size(db).await?;                       // `Thing.select(:name, :kind).size`
 let none = names().is_empty(db).await?;                // `.empty?`
 let many = names().many(db).await?;                    // `.many?`
 let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
+# Ok(()) }
 ```
 
 `create_or_find_by` reads the colliding row back with `rewhere(condition)`, so a scope that pins the
@@ -2169,7 +2203,15 @@ finds `bob`).
 Rails' `Comment.from(Comment.all.distinct, Comment.quoted_table_name).joins(:post)` is `from_query`: the rows
 come from another query of the same model as a derived table aliased as the model's table:
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table_name = "comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post> }
+# async fn run(db: &Db) -> Result<()> {
 let rows = Comment::query()
     .from_query(Comment::query().distinct())
     .joins(Comment::post)
@@ -2177,6 +2219,7 @@ let rows = Comment::query()
     .order(Comment::id.asc())
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 `tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
@@ -2191,7 +2234,7 @@ its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an 
 (the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `includes`, `joins`,
 `left_joins` and `exists` all read the chain this way.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2230,13 +2273,17 @@ takes it off again), and `Grouped::unscope_group` turns a grouped query back int
 (Rails `unscope(:group)`): its conditions, order and `HAVING` stay. A merged query that unscoped its notes takes
 the receiver's notes off too.
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::Clause;
+# async fn run(db: &Db) -> Result<()> {
 // `Item.annotate("note").unscope(:annotate)`
 let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).await?;
 // `Item.having("name = 'x'").unscope(:having)`
 let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
 // `Item.group(:name).unscope(:group)`
 let rows = Item::query().group(Item::name).unscope_group().all(db).await?;
+# Ok(()) }
 ```
 
 `tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
@@ -2290,7 +2337,12 @@ firm that also answers `avg_credit_limit`. A record has no field its struct does
 extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model's columns (they come first,
 in the struct's order) followed by one to four values, by position.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "firms")]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# async fn run(db: &Db, firm: Firm) -> Result<()> {
 use loco_orm::raw::{self, WithValues};
 
 let row = raw::query::<WithValues<Firm, (f64,)>>(
@@ -2303,6 +2355,7 @@ let row = raw::query::<WithValues<Firm, (f64,)>>(
 .await?;
 assert_eq!(row.model, firm);   // the record
 assert_eq!(row.values.0, 52.5); // the virtual attribute
+# Ok(()) }
 ```
 
 A value is `T` for a column that is never NULL and `Option<T>` for one that can be. An `AVG` of an
@@ -2317,7 +2370,7 @@ default scope). `reorder` in a scope replaces it, as Rails' `has_one :last_post,
 reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`includes`)
 and the other readers of the link all read the replaced order.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2412,7 +2465,7 @@ by `b`.
 **`extending`.** A Rails extension is a module mixed into one relation. Here it is a trait
 implemented for the query of one model, in scope where the extension is wanted:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2467,7 +2520,7 @@ direction for every column; `orders([..])` is one per column (`order: [:asc, :de
 count is `Error::Configuration` before any statement is sent, and a direction that is not
 `BatchOrder::Asc` / `Desc` does not compile (Rails' `order: :invalid` is a runtime `ArgumentError`).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2520,7 +2573,7 @@ condition, the subquery's `WHERE`, then the outer `WHERE`.
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
 relations every `Model::query()` loads, and the output type has the accessors.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -2582,13 +2635,12 @@ has a default scope puts the scope in the join's `ON`.
 
 ## 166. Date parts, `extract` (CW, D561)
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # use loco_orm::sql::{cast, extract, DatePart};
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{cast, extract, DatePart};
@@ -2641,14 +2693,17 @@ Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attribut
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
 `fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
 fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
+# async fn run(db: &Db) -> Result<()> {
 // `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
 let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
 let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
 let n = names_only(Shop::query()).count(db).await?; // counts the name column
+# Ok(()) }
 ```
 
 `select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
@@ -2661,13 +2716,12 @@ joins the relation (rows stay the projected value), while `.includes(Post::comme
 
 ## 170. Lateral joins, `join_lateral` (CW, D562)
 
-<!-- no_run: PostgreSQL only (lateral joins); SQLite answers `Unsupported` -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Owner>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Bar>(&db).await?; run(&db).await }
+# fn main() {}
 # #[model(table_name = "qc_owners")]
 # pub struct Owner { pub id: Id<Owner>, pub name: String }
 # #[model(table_name = "qc_bar", primary_key = none)]
@@ -2690,13 +2744,17 @@ Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs
 
 ## 171. Named windows
 
-```rust,ignore
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::{count_of, Window};
+# async fn run(tx: Transaction<'_>) -> Result<()> {
 let rows = Order::query()
-    .select((Order::id, count_of(Order::id).over(Window::named("w"))))
     .window("w", Window::new().partition_by(Order::customer_id).order(Order::id))
+    .select((Order::id, count_of(Order::id).over(Window::named("w"))))
     .all(&tx)
     .await?;
 // SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
+# Ok(()) }
 ```
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
@@ -2833,7 +2891,12 @@ and false on PostgreSQL. Compare in integer cents (cast the decimal side down, o
 
 ## 188. Days between two dates, `days_between` (SR, D1963)
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "jobs")]
+# pub struct Job { pub id: Id<Job>, pub due: Option<Date>, pub started: Option<Date> }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::days_between;
 
 let late = Job::query()
@@ -2841,6 +2904,7 @@ let late = Job::query()
     .count(db)
     .await?;
 let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
+# Ok(()) }
 ```
 
 Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - julianday(date(b))` on SQLite, `a - b` on PostgreSQL).
@@ -2884,7 +2948,9 @@ PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
 
 ## 190. Blank-padded `char` columns, `char = N` (SR, D1965)
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table_name = "parts")]
 pub struct Part {
     #[primary_key]
@@ -2893,9 +2959,11 @@ pub struct Part {
     #[column(char = 4)]
     pub bin: Option<String>,
 }
-Part::new().code("AB").create(db).await?;        // stored "AB    "
+# async fn run(db: &Db) -> Result<()> {
+Part::new().set(Part::code, "AB").create(db).await?;  // stored "AB    "
 let part = Part::find("AB", db).await?;           // part.code == "AB"
 let same = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
+# Ok(()) }
 ```
 
 A legacy `CHAR(n)` key holds its text right-padded with spaces, and SQLite and PostgreSQL (`varchar`/`text` holding
@@ -2913,7 +2981,7 @@ A report that shows every day, including days with no rows, needs the days thems
 over a one-column shape and `add_days`, then LEFT JOIN the facts on the day. Put the fact filters in the ON clause, so a
 day with no matching row stays in the result with zero counts.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -3240,7 +3308,7 @@ truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate to
 
 ## 410. Row-value ordering, the keyset predicate (HP, D1155)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -3325,7 +3393,17 @@ strictness: a `String` against an integer still does not compile.
 
 ## 412. The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64` (HP, D1157)
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "items")]
+# pub struct Item { pub id: Id<Item>, pub qty: i32, pub big: i64, pub price: Decimal, pub ratio: f64 }
+# #[model(table_name = "stock_levels")]
+# pub struct StockLevel { pub id: Id<StockLevel>, pub on_hand: i32 }
+# #[model(table_name = "ledger_moves")]
+# pub struct LedgerMove { pub id: Id<LedgerMove>, pub qty: i64 }
+# async fn run(db: &Db) -> Result<()> {
+# let ledger = LedgerMove::query().select(loco_orm::sql::sum(LedgerMove::qty)).scalar();
 // Item.where("qty * price > 30")                      integer first, decimal second
 let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all(db).await?;
 // Item.where("qty = big")                             i32 column against an i64 column
@@ -3334,6 +3412,7 @@ let same = Item::filter(Item::qty.eq(Item::big)).all(db).await?;
 let above = Item::filter(Item::price.gt(Item::ratio)).all(db).await?;
 // StockLevel.where.not("on_hand = (SELECT SUM(qty) ...)")   a counter against a ledger sum (i64)
 let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
+# Ok(()) }
 ```
 
 §411 left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
@@ -3357,13 +3436,19 @@ ledger step is now cast-free.
 
 ## 413. Mixed integer widths in arithmetic, decimal and `f64` literals (HP, D1158)
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "items")]
+# pub struct Item { pub id: Id<Item>, pub qty: i32, pub big: i64, pub price: Decimal, pub ratio: f64 }
+# async fn run(db: &Db) -> Result<()> {
 // Item.where("qty + big > 10")                  i32 column plus i64 column
 let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all(db).await?;
 // Item.where("price > 5.0")                     decimal column against a f64 literal
 let priced = Item::filter(Item::price.gt(5.0_f64)).all(db).await?;
 // Item.where("ratio < 5.00")                    f64 column against a decimal literal
 let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
+# Ok(()) }
 ```
 
 - **Two integer widths in arithmetic** (`+ - * / %`, either order) give the wider one: `i16` with `i32` is an `i32`, and
@@ -3386,10 +3471,16 @@ A window-ranked or recursive select is easier to read when its result has a name
 that name: the struct's fields are the select's columns, in order, and the struct is a read-only model
 you can filter, join and order like any other.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::sql::{row_number, Window};
+# fn main() {}
+# #[model(table_name = "posts")]
+# pub struct Post { pub id: Id<Post>, pub author: i64, pub views: i64 }
 #[cte]
 pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
 
+# async fn run(db: Db) -> Result<()> {
 let top: Vec<Ranked> = Ranked::from(Post::query().select((
         Post::id,
         Post::author,
@@ -3398,6 +3489,7 @@ let top: Vec<Ranked> = Ranked::from(Post::query().select((
     .filter(Ranked::rank.eq(1))
     .all(&db)
     .await?;
+# Ok(()) }
 ```
 
 `Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
@@ -3413,13 +3505,12 @@ a write returns an empty set with `affected_rows`; a statement with `RETURNING` 
 `.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
 insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
+# fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(db).await?;
 assert_eq!(rs.columns(), ["id", "title"]);
@@ -3434,7 +3525,8 @@ PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` to be in 
 stripped of `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` and skipping blanks, becomes `expr AS alias_N`
 ahead of `columns`.
 
-```rust,ignore
+```rust
+# use loco_orm::raw::quoting::columns_for_distinct;
 columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
 // "posts.created_at AS alias_0, posts.id"
 ```
@@ -3450,10 +3542,15 @@ PostgreSQL requires the `ORDER BY` to start with those expressions, so when the 
 they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite answers
 `Error::Unsupported`.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "posts")]
+# pub struct Post { pub id: Id<Post>, pub author: i64, pub score: i64 }
+# async fn run(db: Db) -> Result<()> {
 // the highest-scoring post of each author
 Post::query().distinct_on(Post::author).order(Post::score.desc()).all(&db).await?;
-
+# Ok(()) }
 ```
 
 ## 510. DISTINCT with ORDER BY on another column
@@ -3461,7 +3558,7 @@ Post::query().distinct_on(Post::author).order(Post::score.desc()).all(&db).await
 PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
 list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
 
-```rust,no_run
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let titles: Vec<String> = Book::query().distinct().select(Book::title)
@@ -3477,10 +3574,17 @@ Note that the extra column takes part in the distinct, as it does in Rails.
 Rails converts times per attribute through `Time.zone`. A `Timestamp` here is always a UTC instant: convert an offset time
 when you set it, and every read returns the same instant in UTC.
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use chrono::{DateTime, Utc};
+# fn main() {}
+# #[model(table_name = "utc_times")]
+# pub struct UtcTime { pub id: Id<UtcTime>, pub at: Timestamp }
+# async fn run(db: Db) -> std::result::Result<(), Box<dyn std::error::Error>> {
 let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
-let row = UtcTime::new().at(local.with_timezone(&Utc)).create(&db).await?;
+let row = UtcTime::new().set(UtcTime::at, local.with_timezone(&Utc)).create(&db).await?;
 assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
+# Ok(()) }
 ```
 SQLite and `i64` overflow (documented behaviour, same as Rails): `update_all` with `n + 1` at
 `i64::MAX` stores a REAL and the write reports success; the row reads back clamped, and a `sum` over such
@@ -3526,11 +3630,34 @@ offset keeps it), reading gives a `TimeWithZone` (`utc()`, `time()`, `time_zone(
 
 ## 583. A relation scope that preloads, and grouped hop-by-hop preloads (XD, D2313)
 
-```rust,ignore
+```rust
+# fn main() {}
+# mod plain {
+# use loco_orm::prelude::*;
+# #[model(table_name = "tags")]
+# #[has_one(tagging: Tagging)]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
 #[model(table_name = "taggings")]
 #[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging))]          // Rails: `-> { includes(:tagging) }`
+pub struct Tagging {
+#     pub id: Id<Tagging>,
+#     pub tag_id: Id<Tag>,
+    /* .. */
+}
+# }
+# mod inverse {
+# use loco_orm::prelude::*;
+# #[model(table_name = "tags")]
+# #[has_one(tagging: Tagging)]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag, scope = |q| q.includes(Tag::tagging), inverse_of = tagging)] // the inverse already holds it
-pub struct Tagging { /* .. */ }
+pub struct Tagging {
+#     pub id: Id<Tagging>,
+#     pub tag_id: Id<Tag>,
+    /* .. */
+}
+# }
 ```
 
 Preloading `tag` also reads `Tag::tagging` for the tags that came back (one statement, merged with any sibling that reads the same
@@ -3546,7 +3673,16 @@ includes whose scopes read the same SQL but preload different relations stay two
 2 statements, and 3 when one scope preloads `author_address`).
 ## 582. SQL text where the typed builders have no spelling (XP, D3515)
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw::InsertValue;
+# use loco_orm::sql::raw_expr;
+# fn main() {}
+# #[model(table_name = "foos")]
+# pub struct Foo { pub id: Id<Foo> }
+# #[model(table_name = "bar")]
+# pub struct Bar { pub id: Id<Bar> }
+# async fn run(db: &Db) -> Result<()> {
 // A value written as SQL text, unescaped: `INSERT INTO "users" ("name") VALUES ('david'), (DEFAULT)`.
 raw::insert_values("users").columns(["name"])
     .row([InsertValue::bound("david")])
@@ -3556,6 +3692,7 @@ raw::update("users").set_sql("foo = bar").run(db).await?;   // UPDATE "users" SE
 // A common table named by text, no column list: WITH expr1 AS (SELECT * FROM "bar") SELECT * FROM expr1
 Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
     .with_text_cte("expr1", Bar::query().select(raw_expr::<i64>("*")));
+# Ok(()) }
 ```
 
 `RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::joins_text("")` refuses blank text as `EmptyJoinError`.
