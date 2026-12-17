@@ -1,1 +1,5 @@
 2026-12-17T22:51:32Z loco-rs postgres: run separately on 9ba8e10cf because the 2h task limit killed the original run; fresh db orm_verify_161_9210
+  - loco-rs postgres: 1104 passed, 0 failed, 48 not run: no Docker (tally rc=0)
+2026-12-17T22:53:54Z eval: run separately on 9ba8e10cf because the 2h task limit killed the original run
+  - eval: rc=0 (2026-12-17T22:53:54Z)
+2026-12-17T22:54:21Z round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
