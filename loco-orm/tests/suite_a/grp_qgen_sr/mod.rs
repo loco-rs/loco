@@ -38,6 +38,7 @@ mod sa_features;
 mod sc_default_load_features;
 mod sc_features;
 mod sc_none_features;
+mod sc_scope_assoc_features;
 mod sg_features;
 mod so_features;
 mod sr_char;
