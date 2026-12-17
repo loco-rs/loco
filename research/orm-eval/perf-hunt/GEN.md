@@ -146,3 +146,11 @@ are visible in the table: tag scan and intern hash 0.8k (measured earlier: a pat
 wall time), pre-sizing the query Vecs 0.45k, avoiding the `Vec<Bind>` clone/rebuild and the `String` clone 0.6k.
 Together about 1.8k (9%), short of 2.3k, and the remaining items are decode (kept: `from_utf8` is needed because SQLite does
 not guarantee UTF-8), the SQLite step, and the by-value model return. So c11 is client-bound but the named cuts land at about 9.3x-9.6x, not 10x.
+
+## c11 tag/intern-hash cuts: measured, dropped
+
+Callgrind per op (instructions at 3 runs minus 1 run of 5000 iterations, same binary otherwise):
+base 18.96k; byte-scan `has_in_list_of_binds` plus Fx `LABELS` 19.80k (+0.84k, worse). A byte-wise
+scan over a ~100 byte statement costs more than the two-way substring searcher it replaces, and the
+`LABELS` hash is only about 0.4k of the 19k. Neither is near the 2.3k (12%) c11 needs for 10x, so the
+cuts were not committed. An earlier wall-time check of the same patch was noise (3.40 vs 3.67 us).
