@@ -57,3 +57,27 @@ The remaining PostgreSQL gap is the second statement: the joined load returns 60
 
 b5 on PostgreSQL, 10 interleaved loco/raw pairs (5 runs each): ratios 1.23 0.98 0.99 0.88 1.02
 0.92 1.07 1.10 1.03 1.08, median 1.02. The earlier 1.18 was noise.
+
+## c12 like-for-like, and b5 pinned
+
+The 2-statement shape is the Rails shape: `eager_load` of a has_many under a limit runs a DISTINCT
+id select, then one joined select narrowed to those ids. loco-orm does that. The 1-query raw
+contender (`c12`) reads 20 posts and then their comments. A second raw contender (`c12b`, in
+`sqlx-raw/src/bin/bench_extra.rs`) runs the same two statements as loco-orm and groups in Rust.
+Five interleaved passes of c12 alone (µs/op):
+
+| backend | loco-orm | raw, 1 query (`c12`) | raw, same 2 statements (`c12b`) | loco / 1-query | loco / 2-statement |
+|---|---|---|---|---|---|
+| PostgreSQL | 1054 1099 1130 1185 1156 | 941 894 914 830 886 | 1110 1146 1213 1136 1278 | 1.26 | 0.96 |
+| SQLite, pinned | 105 94 99 94 94 | 171 175 184 180 181 | 284 280 289 296 289 | 0.54 | 0.33 |
+
+Ratios are of medians. Against the same two statements, loco-orm is at or below raw on both
+backends; the PostgreSQL gap to the 1-query contender is the statement shape, not client cost.
+
+b5 on PostgreSQL with the client pinned (`taskset -c 0`), 10 interleaved loco/raw pairs: ratios
+0.75 0.76 0.92 0.86 0.99 1.01 0.82 0.99 0.80 0.88, median 0.87.
+
+## Ties
+
+c5, c7 and c8 on PostgreSQL (1.01, 1.01, 1.01 above) are ties: the work is one statement the
+server executes, and both sides spend the same time waiting for it.
