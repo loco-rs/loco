@@ -31,6 +31,11 @@ import terminals as T
 FN = re.compile(r'\bfn\s+(\w+)\s*(?:<[^()]*?>)?\s*\(')
 
 
+# `db.now()` -> `now()`, `db.transaction(..)` -> `transaction(..)` (loco_orm::{now, transaction}, D3822)
+RECV = re.compile(r'(?<![\w.])(\w+)\s*\.\s*(now|transaction)\s*\(')
+AMB_RECV = re.compile(r'(?<![\w])((?:[A-Za-z_]\w*\.)*(?:ctx|app_context|context|app_ctx|state)\.db)\s*\.\s*(now|transaction)\s*\(')
+
+
 def project_of(rel):
     p = rel.split(os.sep)
     return '/'.join(p[:2]) if p[0] in ('examples', 'loco-new') else p[0]
@@ -170,6 +175,9 @@ def main():
                     if mm and (mm.group(1) or mm.group(2)) == f['db']:
                         li = frag.rfind(la, op, cl)
                         ok_uses.add(li + la.index(f['db']) - bs)
+                for m in RECV.finditer(frag, bs, be):
+                    if m.group(1) == f['db']:
+                        ok_uses.add(m.start(1) - bs)
                 bad = [u for u in uses if (u + 0) not in ok_uses]
                 if bad:
                     line = frag.count('\n', 0, bs + bad[0]) + 1
@@ -210,6 +218,21 @@ def main():
                 if inner.rstrip().endswith(',') or '\n' in inner[inner.rfind(lastp) + len(lastp):]:
                     new += ',' + inner[inner.rfind(lastp) + len(lastp):]
             edits[reg['path']].append((off + f['op'] + 1, off + f['cl'], new))
+        # edits: `db.now()` / `db.transaction(` inside candidate bodies, `ctx.db.now()` anywhere
+        for f in cand.values():
+            reg = f['reg']; off = reg['a']; frag = reg['text'][off:reg['b']]
+            bs, be = f['body']
+            for m in RECV.finditer(frag, bs, be):
+                if m.group(1) == f['db']:
+                    kind = 'now' if m.group(2) == 'now' else 'tx-open'
+                    result.append((kind, reg['rel'], reg['text'].count('\n', 0, off + m.start(1)) + 1, m.group(2)))
+                    edits[reg['path']].append((off + m.start(1), off + m.start(2), ''))
+        for r in rs:
+            off = r['a']; frag = r['text'][off:r['b']]
+            for m in AMB_RECV.finditer(frag):
+                kind = 'now' if m.group(2) == 'now' else 'tx-open'
+                result.append((kind, r['rel'], r['text'].count('\n', 0, off + m.start(1)) + 1, m.group(2)))
+                edits[r['path']].append((off + m.start(1), off + m.start(2), ''))
         # edits: call sites (any region of the project)
         if names:
             pat = re.compile(r'(?:\.|::|(?<![\w]))(' + '|'.join(map(re.escape, sorted(names, key=len, reverse=True))) + r')\s*\(')
@@ -253,19 +276,19 @@ def main():
                     edits[r['path']].append((off + op + 1, off + cl, new))
 
     # report
-    kinds = ['def', 'call-ambient', 'call-tx', 'call-param', 'other-arg', 'tx-escape', 'blocked', 'collision']
+    kinds = ['def', 'call-ambient', 'call-tx', 'call-param', 'now', 'tx-open', 'other-arg', 'tx-escape', 'blocked', 'collision']
     cnt = collections.defaultdict(collections.Counter)
     for k, rel, line, d in result:
         parts = rel.split(os.sep)
         area = '/'.join(parts[:a.area_depth]) if len(parts) > a.area_depth else '/'.join(parts[:-1])
         cnt[area][k] += 1
     print(f'{len(terms)} terminal names; mode={"APPLY" if a.apply else "dry-run"}')
-    print(f'{"area":38}' + ''.join(f'{k:>13}' for k in kinds))
+    print(f'{"area":38}' + ''.join(f'{k:>12}' for k in kinds))
     tot = collections.Counter()
     for area in sorted(cnt):
         tot.update(cnt[area])
-        print(f'{area:38}' + ''.join(f'{cnt[area][k]:>13}' for k in kinds))
-    print(f'{"TOTAL":38}' + ''.join(f'{tot[k]:>13}' for k in kinds))
+        print(f'{area:38}' + ''.join(f'{cnt[area][k]:>12}' for k in kinds))
+    print(f'{"TOTAL":38}' + ''.join(f'{tot[k]:>12}' for k in kinds))
     print('cascade depth (1 = calls only terminals): ' + ', '.join(f'{d}:{n}' for d, n in sorted(depth_hist.items())))
     for k, rel, line, d in result:
         if k in ('other-arg', 'tx-escape', 'blocked', 'collision') or (a.list):
