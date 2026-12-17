@@ -3560,3 +3560,118 @@ Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
 
 `RawCond::literal()` makes Arel's `BoundSqlLiteral` checks (mixed binds, wrong count, missing name) and `Query::joins_text("")` refuses blank text as `EmptyJoinError`.
 `min_distinct` / `max_distinct` join `sum_distinct` and `avg_distinct`.
+
+## 595. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Expressions**
+
+| Name | What it is |
+|---|---|
+| `ArrayFuncs` | `array_append`, `array_prepend`, `array_remove`, `array_cat` and `cardinality`, on every `Vec&lt;T>` array expression (PostgreSQL only; on SQLite each is `Error |
+| `array_append` | `array_append(self, value)`. |
+| `array_cat` | `array_cat(self, other)`. |
+| `array_prepend` | `array_prepend(value, self)`. |
+| `array_remove` | `array_remove(self, value)`: every element equal to the value goes. |
+| `cardinality` | `cardinality(self)`: the number of elements (0 for an empty array). |
+| `in_list_nullable` | Rails `where(col: 1, nil)` (`ArrayHandler`): the values that are there go in `IN (..)`, and a `None` among them adds `OR self IS NULL`. |
+| `in_values` | Arel's `attribute.in(..)`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as Rails' `ArrayHandler` does). |
+| `not_in_range` | Arel's `not_between`: the rows outside a Rust range. |
+| `not_in_values` | Arel's `attribute.not_in(..)`: always `self NOT IN (..)`, even for one value. |
+| `to_dot` | The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`). |
+| `typed_as` | Read an expression through an attribute type, with no change to the SQL: Rails types a plucked column or a select alias by the attribute of the same name (`pluc |
+| `unqualified_column` | A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)` when `status` is a column of a joined table): writ |
+
+**Query builders and relations**
+
+| Name | What it is |
+|---|---|
+| `BindCollector` | Rails `Collectors::Bind`: the values bound to the placeholders, in order. |
+| `ExtensionSet` | What Query::extending takes: one Extension, a tuple of them, or `()`. |
+| `QueryValues` | See its rustdoc. |
+| `ReadAs` | See its rustdoc. |
+| `ReadAsAttribute` | See its rustdoc. |
+| `Retryable` | A collector that carries the `retryable` flag. |
+| `SqlString` | Rails `Collectors::SQLString`: the statement text. |
+| `average_async` | Start `AVG(expr)` in the background (Rails `async_average`). |
+| `create_with_values` | Rails `create_with_value`: the column values a new row of this query starts with, by column name. |
+| `delete_all_dot` | The Graphviz text of the `DELETE` that `delete_all` would send for this query. |
+| `first_async` | Start reading the first selected row in the background (Rails `async_pick`). |
+| `first_or_fail` | The first row by key order, or `Error::NotFound` (Rails `first!`). |
+| `first_or_initialize_with` | first_or_initialize whose new row is built only when no row matched. |
+| `group_records` | `GROUP BY` on a query that still reads whole records, with its loads (Rails `Developer.includes(projects: :developers).group("developers.id, ..")`). |
+| `group_values` | Rails `group_values`: the columns the query groups by, by name. |
+| `ids_async` | Start reading the keys in the background (Rails `async_ids`). |
+| `insert_dot` | The Graphviz text of an `INSERT` into this query's table (no values yet). |
+| `is_empty_scope` | Rails `empty_scope?`: the query has nothing the model's own scope does not. |
+| `last_or_fail` | The last row by key order, or `Error::NotFound` (Rails `last!`). |
+| `limit_value` | The row limit (Rails `limit_value`, Arel `taken`): `None` without one. |
+| `maximum_async` | Start `MAX(expr)` in the background (Rails `async_maximum`). |
+| `merge_with` | Merge a scope given as a closure (Rails `relation.merge(-> &#123; select(:foo) })`, which runs the proc on the relation): `query.merge_with(\|q\| q.select(Post: |
+| `minimum_async` | Start `MIN(expr)` in the background (Rails `async_minimum`). |
+| `offset_value` | The row offset (Rails `offset_value`, Arel `offset`): `None` without one. |
+| `order_values` | Rails `order_values`: each order term as text. |
+| `persisted` | Whether a row matched (Rails `persisted?`): the opposite of new_record. |
+| `read_as` | See its rustdoc. |
+| `scope_opt` | A scope that may answer nothing (Rails `scope :x, -> &#123; .. |
+| `scoping_all_queries` | scoping that also applies to the record's own `UPDATE`, `DELETE` and reload, and to the association reads made through Scoped::apply (Rails `relation.scoping(al |
+| `scoping_with` | See its rustdoc. |
+| `select_values` | The select list as Rails' `select_values` reads it: a column by its name, an alias by its alias, a SQL fragment by its text, anything else by `"?"`. |
+| `set_retryable` | Set the flag. |
+| `source_text` | The source text from_raw / from_text set (Rails `Table.new(Arel.sql(..)).name`). |
+| `substitute_binds` | Rails `Collectors::SubstituteBinds`: the statement text with each placeholder (`?` or `$n`, outside quotes) replaced by what `quote` makes of its value. |
+| `sum_async` | Start `SUM(expr)` in the background (Rails `async_sum`). |
+| `to_cte` | This select as a common table named `name` (Arel `TableAlias#to_cte`). |
+| `try_update` | update without stopping at a failure (Rails `relation.update(attrs)`, not `update!`): every row is tried and answered with its own outcome, next to the record R |
+| `unscope_default_of` | Take the terms the default scope of `J` adds off this query (Rails `FirstPost.unscoped &#123; .. |
+| `update_all_dot` | The Graphviz text of an `UPDATE` of this query's rows (no assignments yet). |
+| `where_values_in` | The lists the query's `IN` conditions pin (Rails `where_values_hash` for `where(title: ..)`): the column's name and each bound value, for every top-level `AND`e |
+| `with_related` | Each row with the record its `belongs_to` key names (Rails `select(..).group(..).includes(:author)`: the relation is preloaded under a projection, one extra sta |
+| `with_seeded` | Hand every row a polymorphic reference answered from a record in hand (D1838). |
+| `with_text_cte_recursive` | with_text_cte as `WITH RECURSIVE` (Rails `manager.with(:recursive, ..)`). |
+| `with_text_cte_sql` | with_text_cte whose body is SQL text written as is (`WITH expr1 AS (SELECT * FROM bar)`). |
+
+**Raw SQL builders**
+
+| Name | What it is |
+|---|---|
+| `Fragments` | A run of SQL fragments joined by spaces (Arel's `Nodes::Fragments`, what `Arel.sql("a") + Arel.sql("b")` builds): compared by what it renders. |
+| `ListItem` | One item of RawCond::bind_items: a value, or a raw condition with its own binds. |
+| `QualifiedName` | A schema-qualified name (Rails `PostgreSQL::Name`, D2133): the schema is optional, a part given quoted (`"quoted_table"`) is held unquoted, `Display` is `schema |
+| `RawCompound` | Rails `Arel::Nodes::Union` / `UnionAll` over SQL texts: `( left UNION right UNION topright )`. |
+| `RawDelete` | `DELETE FROM t WHERE ..` written from SQL text (Rails `DeleteManager`); built by delete_from. |
+| `RawInsertValues` | `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped (Rails `create_values_list([1, Arel.sql("DEFAULT")])`); built by insert |
+| `RawSelect` | A `SELECT` written from parts of SQL text with no model behind it (Rails `SelectManager` with a `StringJoin` and no table: `SELECT FROM 'foo'`); built by select |
+| `RawUpdate` | `UPDATE t SET &lt;text>` where the assignment is SQL text written as is (Rails `UpdateManager#set(Arel.sql("foo = bar"))`); built by update. |
+| `abstract_bool` | A boolean written as Rails' abstract `Quoting` writes it, in place: `'t'` or `'f'` (`quoted_true` / `quoted_false`). |
+| `abstract_quote_string` | `quote_string` of Rails' abstract `Quoting` (the one an adapter without its own override inherits): the backslash is doubled first, then `'`. |
+| `abstract_quote_text` | `quote` of a text value on the abstract `Quoting`: the string quoted with abstract_quote_string. |
+| `bind_items` | Bind the next `?` to a list whose items are values or raw conditions with binds of their own (Rails `Arel.sql("?", 1, 2, Arel.sql("?", 3))`, written `?, ?, ?`): |
+| `bind_list` | Bind the next `?` to a list: it becomes `?, ?, ?` (Rails `where("id IN (?)", 1, 2, 3)`, written `1, 2, 3` in a condition and `1,2,3` by `sanitized`); an empty l |
+| `bind_named` | Bind the marker `:name` (Rails `where("qty > :min", min: 1)`); a `::` cast is left alone and a name used twice takes the value twice. |
+| `bind_named_list` | Bind the marker `:name` to a list (`:ids` in `id IN (:ids)`); an empty list is `NULL`. |
+| `bind_named_null` | Bind the marker `:name` to NULL. |
+| `bind_named_sql` | bind_sql for the marker `:name`. |
+| `bind_sql` | Fill the next `?` with SQL written as it is, not quoted: Rails passing a relation (`sanitize_sql_array("id in (?)", posts)` writes `posts.to_sql`) or an `Arel.s |
+| `declared_type` | The type of the column the driver declared (Rails `result.column_typesname`): `None` for an unknown column or one whose declared type is none of `CastType`'s. |
+| `declared_type_at` | declared_type by position (Rails `result.column_types0`). |
+| `delete_from` | Start a raw `DELETE` from `table`. |
+| `distinct_on_sql` | `DISTINCT ON ( text )` (PostgreSQL; Arel `DistinctOn`), the text written as is. |
+| `extract_table_ref_from_insert_sql` | Rails `extract_table_ref_from_insert_sql`: the table an `INSERT INTO &lt;table> ..` writes to, a quoted name (`"table-with-hyphen"`) read whole and unquoted. |
+| `from_sql` | The source after `FROM`, written as is. |
+| `group_sql` | A grouping key written as SQL text. |
+| `having_sql` | A `HAVING` condition written as SQL text, `AND`ed with the others. |
+| `id_value_of` | The id the caller already chose, of any type (`insert(sql, nil, nil, "vuvuzela")`): the insert runs and run_value answers it as given. |
+| `key_sql` | The key column the update selects its rows by (Rails `UpdateManager#key`): with an order or a limit the statement is `UPDATE t SET .. |
+| `native_database_types` | Rails' `native_database_types` keys: the column types a migration may name (`t.&lt;type>`), in the adapter's order. |
+| `order_sql` | An ordering term written as SQL text. |
+| `returning_primary_key` | `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema, `PRAGMA table_xinfo` and the table's `sqlite_master` row on SQ |
+| `run_value` | run, answering the id as a Cast: the one id_value_of chose, whatever its type, else the new row's id as an integer. |
+| `sanitized` | Rails `sanitize_sql_array`: the text with every value written in place as a literal, in the dialect's quoting, no parentheses. |
+| `select_text` | Start a raw `SELECT`: `raw::select_text().joins_sql("'foo'")` is `SELECT FROM 'foo'`. |
+| `set_projections` | Replace the projections (Arel `projections=`). |
+| `try_to_sql` | to_sql, refusing a statement with no table (Rails' `UpdateManager` that never had `table` called raises `UnsupportedVisitError` when it compiles). |
+| `try_to_sql_for` | to_sql_for, refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's. |
+| `valid_type` | Rails' `valid_type?(type)`: the dialect has a native type of that name. |
+| `where_sql` | A condition written as SQL text, `AND`ed with the others. |

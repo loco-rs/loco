@@ -986,14 +986,18 @@ impl Fixtures {
     /// file (Rails `FixtureSet::File#each` yields each row's hash): `None` when the row or the
     /// key is absent. Scalars are integers, floats, booleans or strings; anything else is `null`.
     #[must_use]
-    pub fn raw_value<M: Model>(&self, label: &str, column: &str) -> Option<serde_json::Value> {
+    pub fn raw_value<M: Model>(
+        &self,
+        label: &str,
+        column: impl AsRef<str>,
+    ) -> Option<serde_json::Value> {
         let row = self
             .tables
             .iter()
             .filter(|t| t.table == M::TABLE)
             .flat_map(|t| t.rows.iter())
             .find(|r| r.label == label)?;
-        let value = row.values.get(column)?;
+        let value = row.values.get(column.as_ref())?;
         Some(match value {
             Yaml::Bool(b) => serde_json::Value::Bool(*b),
             Yaml::Number(n) => n

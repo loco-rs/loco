@@ -900,3 +900,29 @@ Not mirrored: Rails' `strict: ArgumentError` (any exception class) is one error 
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
 `loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
 (`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.
+
+## 594. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Errors**
+
+| Name | What it is |
+|---|---|
+| `AssignmentError` | An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`). |
+| `BulkMethod` | Which bulk write a Deprecation is about (Rails' `insert_all`, `insert_all!`, `upsert_all`). |
+| `Deprecation` | What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association channel, which is Error::DeprecatedAss |
+| `MultiparameterErrors` | The errors of one assignment (Rails `MultiparameterAssignmentErrors`). |
+| `Warning` | One warning a statement raised. |
+| `added_message` | See its rustdoc. |
+| `connection_not_defined_text` | Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the shard unless it is `default`, the role unless it is `writing` |
+| `connection_pool` | The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`), comparable with Db::pool_id. |
+| `delete_kind` | See its rustdoc. |
+| `details_valued` | See its rustdoc. |
+| `full_messages_for` | Rails `errors.full_messages_for(:title)`. |
+| `in_pool` | Record the pool a database error came from, unless one is already named. |
+| `into_error` | Wrap these errors as crate::Error::MultiparameterAssignment. |
+| `mark_last_explicit` | See its rustdoc. |
+| `not_found_where` | A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`, `take!`, `sole`: `Couldn't find Book with WHERE ..`). |
+| `of_kind` | See its rustdoc. |
+| `with_last_value` | See its rustdoc. |

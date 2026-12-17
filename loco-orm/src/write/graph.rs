@@ -155,13 +155,6 @@ impl<'a, T> Attached<'a, T> {
         self.shape.is_some() && self.key.is_none() && self.stored.is_none()
     }
 
-    /// Whether the entry names a stored row (Rails `persisted?`): the opposite of
-    /// [`new_record`](Self::new_record).
-    #[must_use]
-    pub const fn persisted(&self) -> bool {
-        !self.new_record()
-    }
-
     /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
     /// when the target is not a nested entry. Such a target is a stored record the entry
     /// assigns to: [`get`](Self::get) reads the values it assigns (Rails

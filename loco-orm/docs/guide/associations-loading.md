@@ -3425,3 +3425,16 @@ The model's own table is never a reference to load (`order("posts.title")` stays
 - `from_raw("..")` takes a literal; `from_text(String)` takes text the program built (`format!("({}) grouped", relation.to_sql(..)?)`).
 - A bare `&str` is not an order term: `order("title")` does not compile, which is the "dangerous query method" guard.
 
+## 597. Reference: the remaining public names (D3817)
+
+Public names the topics of this page use that no earlier section names. Each is part of the Rails-shaped surface; the rustdoc has the signature.
+
+**Loading helpers**
+
+| Name | What it is |
+|---|---|
+| `CollectionMark` | The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading` runs in `load_target`): every row of the loaded  |
+| `CountAlias` | A marker type naming one `with_count_as` count. |
+| `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation, D2114): a set with it at its head is not st |
+| `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`, D2814): a relation with the same name on another model has |
+| `klass_of` | The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`, whose class is only known per row. |

@@ -240,12 +240,6 @@ impl ExplainOptions {
         self.word("wal")
     }
 
-    /// `:timing`.
-    #[must_use]
-    pub fn timing(self) -> Self {
-        self.word("timing")
-    }
-
     /// `:summary`.
     #[must_use]
     pub fn summary(self) -> Self {
