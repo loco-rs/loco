@@ -419,11 +419,46 @@ fn f32_same(a: &f32, b: &f32) -> bool {
 
 kind!(k_s, s, String, "type.string", |a, b| a == b, None);
 kind!(k_t, t, String, "type.text", |a, b| a == b, None);
-kind!(k_i2, i2, i16, "type.i16", |a, b| a == b, Some(|a, b| a.cmp(b)));
-kind!(k_i4, i4, i32, "type.i32", |a, b| a == b, Some(|a, b| a.cmp(b)));
-kind!(k_i8, i8, i64, "type.i64", |a, b| a == b, Some(|a, b| a.cmp(b)));
-kind!(k_d, d, Decimal, "type.decimal", |a, b| a == b, Some(|a, b| a.cmp(b)));
-kind!(k_d2, d2, Decimal, "type.decimal", |a, b| a == b, Some(|a, b| a.cmp(b)));
+kind!(
+    k_i2,
+    i2,
+    i16,
+    "type.i16",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
+kind!(
+    k_i4,
+    i4,
+    i32,
+    "type.i32",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
+kind!(
+    k_i8,
+    i8,
+    i64,
+    "type.i64",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
+kind!(
+    k_d,
+    d,
+    Decimal,
+    "type.decimal",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
+kind!(
+    k_d2,
+    d2,
+    Decimal,
+    "type.decimal",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
 kind!(
     k_f8,
     f8,
@@ -440,7 +475,14 @@ kind!(
     f32_same,
     Some(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal))
 );
-kind!(k_b, b, bool, "type.bool", |a, b| a == b, Some(|a, b| a.cmp(b)));
+kind!(
+    k_b,
+    b,
+    bool,
+    "type.bool",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
 kind!(
     k_ts,
     ts,
@@ -449,16 +491,43 @@ kind!(
     |a, b| a == b,
     Some(|a, b| a.cmp(b))
 );
-kind!(k_dt, dt, Date, "type.date", |a, b| a == b, Some(|a, b| a.cmp(b)));
-kind!(k_by, by, Vec<u8>, "type.bytes", |a, b| a == b, Some(|a, b| a.cmp(b)));
+kind!(
+    k_dt,
+    dt,
+    Date,
+    "type.date",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
+kind!(
+    k_by,
+    by,
+    Vec<u8>,
+    "type.bytes",
+    |a, b| a == b,
+    Some(|a, b| a.cmp(b))
+);
 
 /// Text predicates on the string column: like / not_like / ilike against the database's own LIKE
 /// (raw SQL), starts_with / ends_with / contains against Rust's literal substring test.
-async fn text_ops(cx: &mut Cx, s: &str, st: &[(i64, Option<String>)], colname: &str, tyf: &'static str) {
+async fn text_ops(
+    cx: &mut Cx,
+    s: &str,
+    st: &[(i64, Option<String>)],
+    colname: &str,
+    tyf: &'static str,
+) {
     let c = q(colname);
     for (m, (pid, pv)) in st.iter().enumerate() {
         let Some(pv) = pv.clone() else { continue };
-        for op in ["like", "not_like", "ilike", "starts_with", "ends_with", "contains"] {
+        for op in [
+            "like",
+            "not_like",
+            "ilike",
+            "starts_with",
+            "ends_with",
+            "contains",
+        ] {
             let ftag = match op {
                 "like" => "filter.like",
                 "not_like" => "filter.not_like",
@@ -485,10 +554,17 @@ async fn text_ops(cx: &mut Cx, s: &str, st: &[(i64, Option<String>)], colname: &
                 let got: Result<Vec<i64>, String> = async {
                     Ok(match op {
                         "like" => run!(Val::s.like(pv.clone()), Val::t.like(pv.clone())),
-                        "not_like" => run!(Val::s.not_like(pv.clone()), Val::t.not_like(pv.clone())),
+                        "not_like" => {
+                            run!(Val::s.not_like(pv.clone()), Val::t.not_like(pv.clone()))
+                        }
                         "ilike" => run!(Val::s.ilike(pv.clone()), Val::t.ilike(pv.clone())),
-                        "starts_with" => run!(Val::s.starts_with(pv.clone()), Val::t.starts_with(pv.clone())),
-                        "ends_with" => run!(Val::s.ends_with(pv.clone()), Val::t.ends_with(pv.clone())),
+                        "starts_with" => run!(
+                            Val::s.starts_with(pv.clone()),
+                            Val::t.starts_with(pv.clone())
+                        ),
+                        "ends_with" => {
+                            run!(Val::s.ends_with(pv.clone()), Val::t.ends_with(pv.clone()))
+                        }
                         _ => run!(Val::s.contains(pv.clone()), Val::t.contains(pv.clone())),
                     })
                 }
@@ -511,13 +587,19 @@ async fn text_ops(cx: &mut Cx, s: &str, st: &[(i64, Option<String>)], colname: &
                         ) {
                             // A pattern the database refuses (PostgreSQL: a trailing escape
                             // character) is refused through the ORM too.
-                            (Err(re), Err(oe)) => return Ok(Seen::Rejected(format!("{oe} / {re}"))),
+                            (Err(re), Err(oe)) => {
+                                return Ok(Seen::Rejected(format!("{oe} / {re}")))
+                            }
                             (r, _) => r?,
                         }
                     }
                     _ => {
-                        let texts = raw.texts(format!("SELECT {c} FROM edge_vals ORDER BY id")).await?;
-                        let ids = raw.ids("SELECT id FROM edge_vals ORDER BY id".into()).await?;
+                        let texts = raw
+                            .texts(format!("SELECT {c} FROM edge_vals ORDER BY id"))
+                            .await?;
+                        let ids = raw
+                            .ids("SELECT id FROM edge_vals ORDER BY id".into())
+                            .await?;
                         ids.into_iter()
                             .zip(texts)
                             .filter(|(_, t)| {
@@ -556,7 +638,8 @@ fn dec(s: &str) -> Decimal {
 async fn json_suite(cx: &mut Cx, s: &str, vals: Vec<Option<Value>>) {
     if !cx.list_only {
         if let Err(err) = cx.reset().await {
-            cx.case(s, 0, "reset", &[], async { Err::<Seen, String>(err) }).await;
+            cx.case(s, 0, "reset", &[], async { Err::<Seen, String>(err) })
+                .await;
             return;
         }
     }
@@ -596,10 +679,16 @@ async fn json_suite(cx: &mut Cx, s: &str, vals: Vec<Option<Value>>) {
     }
     let db = cx.db.clone();
     let nulls = nulls.into_inner();
-    cx.case(s, 0, "is_null", &["filter.is_null", "type.json"], async move {
-        let got = ids_of!(Val::filter(Val::j.is_null()), &db);
-        want("is_null", &got, &sorted(nulls))
-    })
+    cx.case(
+        s,
+        0,
+        "is_null",
+        &["filter.is_null", "type.json"],
+        async move {
+            let got = ids_of!(Val::filter(Val::j.is_null()), &db);
+            want("is_null", &got, &sorted(nulls))
+        },
+    )
     .await;
 }
 
@@ -616,31 +705,47 @@ async fn in_suite(cx: &mut Cx) {
     {
         let seeded = &seeded;
         let db = db.clone();
-        cx.case("in.empty", 0, "seed", &["write.create", "type.i32"], async move {
-            for k in 0..n {
-                let v = if k % 5 == 0 { None } else { Some(k) };
-                let r = Val::new()
-                    .set(Val::k, k)
-                    .set(Val::i4, v)
-                    .skip_validation()
-                    .create(&db)
-                    .await
-                    .map_err(e("create"))?;
-                seeded.borrow_mut().push((r.id.into_inner(), v));
-            }
-            Ok(Seen::Ok)
-        })
+        cx.case(
+            "in.empty",
+            0,
+            "seed",
+            &["write.create", "type.i32"],
+            async move {
+                for k in 0..n {
+                    let v = if k % 5 == 0 { None } else { Some(k) };
+                    let r = Val::new()
+                        .set(Val::k, k)
+                        .set(Val::i4, v)
+                        .skip_validation()
+                        .create(&db)
+                        .await
+                        .map_err(e("create"))?;
+                    seeded.borrow_mut().push((r.id.into_inner(), v));
+                }
+                Ok(Seen::Ok)
+            },
+        )
         .await;
     }
     let st = seeded.into_inner();
-    let non_null: Vec<i64> = st.iter().filter(|(_, v)| v.is_some()).map(|(i, _)| *i).collect();
+    let non_null: Vec<i64> = st
+        .iter()
+        .filter(|(_, v)| v.is_some())
+        .map(|(i, _)| *i)
+        .collect();
     let all: Vec<i64> = st.iter().map(|(i, _)| *i).collect();
     {
         let db = db.clone();
-        cx.case("in.empty", 0, "in_empty", &["filter.in", "type.i32"], async move {
-            let got = ids_of!(Val::filter(Val::i4.in_list(Vec::<i32>::new())), &db);
-            want("in []", &got, &[])
-        })
+        cx.case(
+            "in.empty",
+            0,
+            "in_empty",
+            &["filter.in", "type.i32"],
+            async move {
+                let got = ids_of!(Val::filter(Val::i4.in_list(Vec::<i32>::new())), &db);
+                want("in []", &got, &[])
+            },
+        )
         .await;
     }
     {
@@ -674,7 +779,10 @@ async fn in_suite(cx: &mut Cx) {
             "in_nullable",
             &["filter.in", "filter.is_null", "type.i32", "type.option"],
             async move {
-                let got = ids_of!(Val::filter(Val::i4.in_list_nullable(vec![Some(1i32), None])), &db);
+                let got = ids_of!(
+                    Val::filter(Val::i4.in_list_nullable(vec![Some(1i32), None])),
+                    &db
+                );
                 want("in (1, NULL)", &got, &sorted(exp))
             },
         )
@@ -682,11 +790,21 @@ async fn in_suite(cx: &mut Cx) {
     }
     {
         let db = db.clone();
-        let exp: Vec<i64> = st.iter().filter(|(_, v)| *v == Some(1)).map(|(i, _)| *i).collect();
-        cx.case("in.single", 0, "in_one", &["filter.in", "type.i32"], async move {
-            let got = ids_of!(Val::filter(Val::i4.in_list(vec![1i32])), &db);
-            want("in (1)", &got, &sorted(exp))
-        })
+        let exp: Vec<i64> = st
+            .iter()
+            .filter(|(_, v)| *v == Some(1))
+            .map(|(i, _)| *i)
+            .collect();
+        cx.case(
+            "in.single",
+            0,
+            "in_one",
+            &["filter.in", "type.i32"],
+            async move {
+                let got = ids_of!(Val::filter(Val::i4.in_list(vec![1i32])), &db);
+                want("in (1)", &got, &sorted(exp))
+            },
+        )
         .await;
     }
     for (m, size) in [33_000usize, 70_000].into_iter().enumerate() {
@@ -744,7 +862,11 @@ async fn rows_suite(cx: &mut Cx) {
                 let mx = Val::query().maximum(Val::i4, &db).await.map_err(e("max"))?;
                 let sm = Val::query().sum(Val::i4, &db).await.map_err(e("sum"))?;
                 let av = Val::query().average(Val::i4, &db).await.map_err(e("avg"))?;
-                let first = Val::query().order(Val::id).first(&db).await.map_err(e("first"))?;
+                let first = Val::query()
+                    .order(Val::id)
+                    .first(&db)
+                    .await
+                    .map_err(e("first"))?;
                 let ex = Val::query().exists(&db).await.map_err(e("exists"))?;
                 let out = json!([
                     n,
@@ -755,7 +877,14 @@ async fn rows_suite(cx: &mut Cx) {
                     first.is_some(),
                     ex
                 ]);
-                if n == 0 && mn.is_none() && mx.is_none() && sm.is_none() && av.is_none() && first.is_none() && !ex {
+                if n == 0
+                    && mn.is_none()
+                    && mx.is_none()
+                    && sm.is_none()
+                    && av.is_none()
+                    && first.is_none()
+                    && !ex
+                {
                     Ok(Seen::Ok)
                 } else {
                     Err(format!("empty table: {out}"))
@@ -793,8 +922,16 @@ async fn rows_suite(cx: &mut Cx) {
                 let mx = Val::query().maximum(Val::i4, &db).await.map_err(e("max"))?;
                 let sm = Val::query().sum(Val::i4, &db).await.map_err(e("sum"))?;
                 let av = Val::query().average(Val::i4, &db).await.map_err(e("avg"))?;
-                let f = Val::query().order(Val::id).first(&db).await.map_err(e("first"))?;
-                let l = Val::query().order(Val::id).last(&db).await.map_err(e("last"))?;
+                let f = Val::query()
+                    .order(Val::id)
+                    .first(&db)
+                    .await
+                    .map_err(e("first"))?;
+                let l = Val::query()
+                    .order(Val::id)
+                    .last(&db)
+                    .await
+                    .map_err(e("last"))?;
                 let good = n == 1
                     && mn == Some(7)
                     && mx == Some(7)
@@ -805,7 +942,9 @@ async fn rows_suite(cx: &mut Cx) {
                 if good {
                     Ok(Seen::Ok)
                 } else {
-                    Err(format!("single row: n={n} min={mn:?} max={mx:?} sum={sm:?} avg={av:?}"))
+                    Err(format!(
+                        "single row: n={n} min={mn:?} max={mx:?} sum={sm:?} avg={av:?}"
+                    ))
                 }
             },
         )
@@ -831,7 +970,8 @@ async fn rows_suite(cx: &mut Cx) {
                     .returning_keys(&db)
                     .await
                     .map_err(e("insert_all"))?;
-                ids.borrow_mut().extend(keys.into_iter().map(|k| k.into_inner()));
+                ids.borrow_mut()
+                    .extend(keys.into_iter().map(|k| k.into_inner()));
                 let n = Val::query().count(&db).await.map_err(e("count"))?;
                 if n as usize == total && ids.borrow().len() == total {
                     Ok(Seen::Ok)
@@ -856,7 +996,12 @@ async fn rows_suite(cx: &mut Cx) {
     ];
     for (m, (limit, offset)) in points.into_iter().enumerate() {
         let db = db.clone();
-        let exp: Vec<i64> = ids.iter().copied().skip(offset as usize).take(limit as usize).collect();
+        let exp: Vec<i64> = ids
+            .iter()
+            .copied()
+            .skip(offset as usize)
+            .take(limit as usize)
+            .collect();
         cx.case(
             "page.boundaries",
             m,
@@ -922,7 +1067,10 @@ async fn rows_suite(cx: &mut Cx) {
                 let n = if size == 0 {
                     0
                 } else {
-                    Val::insert_all(rows).run(&db).await.map_err(e("insert_all"))?
+                    Val::insert_all(rows)
+                        .run(&db)
+                        .await
+                        .map_err(e("insert_all"))?
                 };
                 let c = Val::query().count(&db).await.map_err(e("count"))?;
                 if n as usize == size && c as usize == size {
@@ -943,7 +1091,11 @@ async fn rows_suite(cx: &mut Cx) {
             "delete_all",
             &["write.delete_all", "agg.count", "type.i32"],
             async move {
-                let n = Val::query().all_rows().delete_all(&db).await.map_err(e("delete_all"))?;
+                let n = Val::query()
+                    .all_rows()
+                    .delete_all(&db)
+                    .await
+                    .map_err(e("delete_all"))?;
                 let c = Val::query().count(&db).await.map_err(e("count"))?;
                 if n == 1000 && c == 0 {
                     Ok(Seen::Ok)
@@ -1040,14 +1192,30 @@ pub async fn all(cx: &mut Cx) {
     let pg = cx.pg;
     // Strings: the varchar(255) column with the full predicate set.
     let groups: Vec<(&str, Vec<Mem<String>>)> = vec![
-        ("str.empty_ws", strs(&["", " ", "  ", "\t", "\n", " a ", "a"])),
+        (
+            "str.empty_ws",
+            strs(&["", " ", "  ", "\t", "\n", " a ", "a"]),
+        ),
         (
             "str.quoting",
-            strs(&["'", "''", "\"", "\\", "';--", "a'b\"c\\d", "$1", "?", ":name", "\\'"]),
+            strs(&[
+                "'",
+                "''",
+                "\"",
+                "\\",
+                "';--",
+                "a'b\"c\\d",
+                "$1",
+                "?",
+                ":name",
+                "\\'",
+            ]),
         ),
         (
             "str.like_meta",
-            strs(&["%", "_", "a%b", "a_b", "axb", "\\", "\\%", "[a]", "100%", "a"]),
+            strs(&[
+                "%", "_", "a%b", "a_b", "axb", "\\", "\\%", "[a]", "100%", "a",
+            ]),
         ),
         (
             "str.case",
@@ -1057,7 +1225,9 @@ pub async fn all(cx: &mut Cx) {
         ),
         (
             "uni.normalization",
-            strs(&["\u{e9}", "e\u{301}", "\u{c5}", "\u{212b}", "A\u{30a}", "\u{fb01}", "fi"]),
+            strs(&[
+                "\u{e9}", "e\u{301}", "\u{c5}", "\u{212b}", "A\u{30a}", "\u{fb01}", "fi",
+            ]),
         ),
         (
             "uni.astral",
@@ -1105,7 +1275,10 @@ pub async fn all(cx: &mut Cx) {
             ],
         ),
         ("null.all", vec![null(), null(), null()]),
-        ("dup.values", strs(&["same", "same", "same", "other", "same"])),
+        (
+            "dup.values",
+            strs(&["same", "same", "same", "other", "same"]),
+        ),
         (
             "sort.ties",
             vec![
@@ -1127,7 +1300,11 @@ pub async fn all(cx: &mut Cx) {
     k_t(
         cx,
         "str.large_1mb",
-        vec![ok("y".repeat(1 << 20)), ok("\u{e9}".repeat(1 << 19)), ok("z".into())],
+        vec![
+            ok("y".repeat(1 << 20)),
+            ok("\u{e9}".repeat(1 << 19)),
+            ok("z".into()),
+        ],
         ALL,
     )
     .await;
@@ -1172,8 +1349,20 @@ pub async fn all(cx: &mut Cx) {
     )
     .await;
     k_i4(cx, "null.all", vec![null(), null(), null(), null()], ALL).await;
-    k_i4(cx, "sort.nulls", vec![ok(2), null(), ok(1), null(), ok(3), ok(2)], ALL).await;
-    k_i4(cx, "sort.ties", vec![ok(1), ok(1), ok(1), ok(0), ok(1), ok(2)], ALL).await;
+    k_i4(
+        cx,
+        "sort.nulls",
+        vec![ok(2), null(), ok(1), null(), ok(3), ok(2)],
+        ALL,
+    )
+    .await;
+    k_i4(
+        cx,
+        "sort.ties",
+        vec![ok(1), ok(1), ok(1), ok(0), ok(1), ok(2)],
+        ALL,
+    )
+    .await;
     k_i4(cx, "dup.values", vec![ok(5), ok(5), ok(5), ok(5)], ALL).await;
     k_i8(
         cx,
@@ -1192,7 +1381,13 @@ pub async fn all(cx: &mut Cx) {
         ALL,
     )
     .await;
-    k_b(cx, "sort.nulls", vec![null(), ok(true), ok(false), null()], ALL).await;
+    k_b(
+        cx,
+        "sort.nulls",
+        vec![null(), ok(true), ok(false), null()],
+        ALL,
+    )
+    .await;
 
     // Decimals.
     k_d(
@@ -1244,7 +1439,12 @@ pub async fn all(cx: &mut Cx) {
     k_d(
         cx,
         "sort.ties",
-        vec![ok(dec("1.0")), ok(dec("1.00")), ok(dec("1")), ok(dec("0.9999999999"))],
+        vec![
+            ok(dec("1.0")),
+            ok(dec("1.00")),
+            ok(dec("1")),
+            ok(dec("0.9999999999")),
+        ],
         ALL,
     )
     .await;
@@ -1289,7 +1489,13 @@ pub async fn all(cx: &mut Cx) {
         ALL,
     )
     .await;
-    k_f4(cx, "float.special", vec![may(f32::NAN), may(f32::INFINITY)], RT).await;
+    k_f4(
+        cx,
+        "float.special",
+        vec![may(f32::NAN), may(f32::INFINITY)],
+        RT,
+    )
+    .await;
 
     // Timestamps and dates.
     k_ts(
@@ -1394,8 +1600,18 @@ pub async fn all(cx: &mut Cx) {
     update_suite(
         cx,
         "str.quoting",
-        vec![Some("'".into()), Some("a'b\"c\\d".into()), Some("';--".into()), None],
+        vec![
+            Some("'".into()),
+            Some("a'b\"c\\d".into()),
+            Some("';--".into()),
+            None,
+        ],
     )
     .await;
-    update_suite(cx, "str.empty_ws", vec![Some(String::new()), Some(" ".into()), None]).await;
+    update_suite(
+        cx,
+        "str.empty_ws",
+        vec![Some(String::new()), Some(" ".into()), None],
+    )
+    .await;
 }

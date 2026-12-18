@@ -111,8 +111,14 @@ impl Raw {
     }
     pub async fn exec(&self, sql: String) -> Result<(), String> {
         match self {
-            Raw::Lite(p) => sqlx::query(sqlx::AssertSqlSafe(sql)).execute(p).await.map(|_| ()),
-            Raw::Pg(p) => sqlx::query(sqlx::AssertSqlSafe(sql)).execute(p).await.map(|_| ()),
+            Raw::Lite(p) => sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(p)
+                .await
+                .map(|_| ()),
+            Raw::Pg(p) => sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(p)
+                .await
+                .map(|_| ()),
         }
         .map_err(|e| format!("raw: {e}"))
     }
@@ -171,7 +177,11 @@ impl Cx {
             drop(fut);
             return;
         }
-        let r = tokio::time::timeout(Duration::from_secs(120), AssertUnwindSafe(fut).catch_unwind()).await;
+        let r = tokio::time::timeout(
+            Duration::from_secs(120),
+            AssertUnwindSafe(fut).catch_unwind(),
+        )
+        .await;
         let out = match r {
             Err(_) => line("fail", "timeout after 120 s".into()),
             Ok(Err(p)) => {
@@ -214,7 +224,9 @@ async fn connect(url: &str, pg: bool) -> (Db, Raw) {
         let raw = sqlx::PgPool::connect(url).await.expect("raw connect");
         (db, Raw::Pg(raw))
     } else {
-        let db = Db::connect(&format!("{url}?mode=rwc")).await.expect("connect");
+        let db = Db::connect(&format!("{url}?mode=rwc"))
+            .await
+            .expect("connect");
         let raw = sqlx::SqlitePool::connect(url).await.expect("raw connect");
         (db, Raw::Lite(raw))
     }
@@ -260,9 +272,11 @@ async fn main() {
                 let (base, _) = split_pg(url);
                 let name = format!("mi_edge_{}", std::process::id());
                 let admin = sqlx::PgPool::connect(url).await.expect("admin connect");
-                let _ = sqlx::query(sqlx::AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name}")))
-                    .execute(&admin)
-                    .await;
+                let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "DROP DATABASE IF EXISTS {name}"
+                )))
+                .execute(&admin)
+                .await;
                 sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
                     .execute(&admin)
                     .await
@@ -274,10 +288,13 @@ async fn main() {
                 (format!("sqlite:{}", p.display()), None)
             };
             let (db, raw) = connect(&case_url, pg).await;
-            Migrator::new(&db, Migrations::new().add(20260101000001, "create_edge", CreateEdge))
-                .up()
-                .await
-                .expect("migrate");
+            Migrator::new(
+                &db,
+                Migrations::new().add(20260101000001, "create_edge", CreateEdge),
+            )
+            .up()
+            .await
+            .expect("migrate");
             let mut cx = Cx {
                 db,
                 raw,
