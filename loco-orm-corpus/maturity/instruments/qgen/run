@@ -28,13 +28,19 @@ def load_qgen():
 
 # ---- taxonomy cells of a tree ----
 def cells(qgen, t):
-    F = {"find.all"} if t["op"] == "rows" else {"find.ids"} if t["op"] == "ids" else {"agg.count"} if t["op"] == "count" else {"find.exists"}
+    F = {"find.all"} if t["op"] in ("rows", "preload") else {"find.ids"} if t["op"] == "ids" else {"agg.count"} if t["op"] == "count" else {"find.exists"}
     S = set()
     if t.get("where"): S |= walk(qgen, t["table"], t["where"], F)
     if t.get("order"):
         F.add("order.by")
         if any(qgen.nullable(qgen.COLS[t["table"]][o["col"]]) for o in t["order"]): S.add("sort.nulls")
         if len(t["order"]) > 1 or t["order"][0]["col"] != "id": S.add("sort.ties")
+    j = t.get("join")
+    if j:
+        F.add("join.inner" if j["kind"] == "inner" else "join.left"); F.add("join.relation")
+    if t["op"] == "preload":
+        F.add("preload.with"); F.add("rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
+    if t.get("distinct"): F.add("page.distinct")
     if "limit" in t: F.add("page.limit"); S.add("page.boundaries")
     if "offset" in t: F.add("page.offset"); S.add("page.boundaries")
     return sorted("F." + f for f in F), sorted("S." + s for s in S)

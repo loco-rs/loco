@@ -60,6 +60,11 @@ def gen_tree(r):
         if paged:
             t["limit"] = r.randint(0, 12)
             if r.random() < .5: t["offset"] = r.randint(0, 30)
+    rels = sorted(SCHEMA["assocs"][table])
+    if r.random() < .12 and t["op"] in ("rows", "ids"):
+        t["op"] = "preload"; t["rel"] = r.choice(rels)
+    elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
+    if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -93,6 +98,8 @@ def metamorphic(t):
     """(role, derived-tree) list for a base tree; check() below says what must hold."""
     d = []
     full = {k: v for k, v in t.items() if k not in ("limit", "offset", "order")}
+    if t["op"] == "preload":
+        d.append(("joincount", {"table": t["table"], **({"where": t["where"]} if "where" in t else {}), "op": "count", "join": {"rel": t["rel"], "kind": "inner"}}))
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -113,6 +120,9 @@ def check_meta(t, res):
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
         if res["exists"]["ok"] != (res["count"]["ok"] > 0): out.append("exists != count>0")
+    if "joincount" in res and "ok" in base and "ok" in res["joincount"] and not (t.get("limit") is not None or t.get("offset")):
+        n = sum(len(x["ids"]) for x in base["ok"])
+        if n != res["joincount"]["ok"]: out.append(f"preload children {n} != inner-join count {res['joincount']['ok']}")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
@@ -141,10 +151,10 @@ def evaluate(trees, db):
 # ---- shrinker ----
 def shrinks(t):
     """Smaller candidates of a tree, simplest first."""
-    for k in ("offset", "limit", "order"):
+    for k in ("offset", "limit", "order", "join", "distinct"):
         if k in t: u = copy.deepcopy(t); del u[k]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u

@@ -4,9 +4,9 @@ require "json"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
-class Author < ActiveRecord::Base; self.table_name = "authors"; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; end
-class Comment < ActiveRecord::Base; self.table_name = "comments"; end
+class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
+class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
 COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status],
          "comments" => %w[id post_id body likes flagged] }.freeze
@@ -41,7 +41,14 @@ def run(tree)
   (tree["order"] || []).each { |o| rel = rel.order(t.arel_table[o["col"]].send(o["dir"] == "desc" ? :desc : :asc)) }
   rel = rel.limit(tree["limit"]) if tree["limit"]
   rel = rel.offset(tree["offset"]) if tree["offset"]
+  rel = rel.distinct if tree["distinct"]
+  if (j = tree["join"])
+    rel = j["kind"] == "left" ? rel.left_joins(j["rel"].to_sym) : rel.joins(j["rel"].to_sym)
+  end
   case tree["op"] || "rows"
+  when "preload"
+    reflection = t.reflect_on_association(tree["rel"].to_sym)
+    return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
   when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }

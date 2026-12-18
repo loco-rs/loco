@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use std::io::BufRead;
 
 #[model(table_name = "authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -19,9 +20,11 @@ pub struct Author {
 }
 
 #[model(table_name = "posts")]
+#[belongs_to(author: Author, foreign_key = author_id)]
+#[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
-    pub author_id: i64,
+    pub author_id: Id<Author>,
     pub title: String,
     pub views: i64,
     pub rating: Option<i64>,
@@ -30,9 +33,10 @@ pub struct Post {
 }
 
 #[model(table_name = "comments")]
+#[belongs_to(post: Post, foreign_key = post_id)]
 pub struct Comment {
     pub id: Id<Comment>,
-    pub post_id: i64,
+    pub post_id: Id<Post>,
     pub body: String,
     pub likes: i64,
     pub flagged: bool,
@@ -54,7 +58,7 @@ fn as_bool(v: &Value) -> Res<bool> {
 
 /// Per column: how to turn a JSON value into the column's Rust value, plus the row field.
 macro_rules! tables {
-    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } )*) => {
+    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] )*) => {
         $(
         #[allow(non_snake_case)]
         mod $modname {
@@ -117,13 +121,27 @@ macro_rules! tables {
                 }
                 if let Some(n) = t["limit"].as_u64() { q = q.limit(n); }
                 if let Some(n) = t["offset"].as_u64() { q = q.offset(n); }
-                match t["op"].as_str().unwrap_or("rows") {
-                    "rows" => Ok(Value::Array(q.all(db).await.map_err(|e| e.to_string())?.iter().map(row).collect())),
-                    "ids" => Ok(Value::Array(q.all(db).await.map_err(|e| e.to_string())?.iter().map(|r| json!(r.id.into_inner())).collect())),
-                    "count" => Ok(json!(q.count(db).await.map_err(|e| e.to_string())?)),
-                    "exists" => Ok(json!(q.exists(db).await.map_err(|e| e.to_string())?)),
-                    other => Err(format!("op {other}")),
+                if t["distinct"] == true { q = q.distinct(); }
+                let op = t["op"].as_str().unwrap_or("rows");
+                if op == "preload" {
+                    let rel = t["rel"].as_str().ok_or("preload needs rel")?;
+                    return match rel {
+                        $( $rname => preload_arm!(q, db, super::$model, $rel, $rkind), )*
+                        other => Err(format!("{}: no relation {other}", $tname)),
+                    };
                 }
+                if let Some(j) = t.get("join") {
+                    let rel = j["rel"].as_str().ok_or("join needs rel")?;
+                    let left = j["kind"] == "left";
+                    return match (rel, left) {
+                        $(
+                        ($rname, false) => exec!(q.joins(super::$model::$rel), op, db),
+                        ($rname, true) => exec!(q.left_joins(super::$model::$rel), op, db),
+                        )*
+                        (other, _) => Err(format!("{}: no relation {other}", $tname)),
+                    };
+                }
+                exec!(q, op, db)
             }
             pub fn row(r: &super::$model) -> Value {
                 let mut m = serde_json::Map::new();
@@ -135,8 +153,56 @@ macro_rules! tables {
     };
 }
 
+macro_rules! exec {
+    ($q:expr, $op:expr, $db:expr) => {{
+        let q = $q;
+        match $op {
+            "rows" => Ok(Value::Array(
+                q.all($db)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .map(row)
+                    .collect(),
+            )),
+            "ids" => Ok(Value::Array(
+                q.all($db)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .map(|r| json!(r.id.into_inner()))
+                    .collect(),
+            )),
+            "count" => Ok(json!(q.count($db).await.map_err(|e| e.to_string())?)),
+            "exists" => Ok(json!(q.exists($db).await.map_err(|e| e.to_string())?)),
+            other => Err(format!("op {other}")),
+        }
+    }};
+}
+
+macro_rules! preload_arm {
+    ($q:expr, $db:expr, $m:ty, $rel:ident, many) => {{
+        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        Ok(Value::Array(rows.iter().map(|r| {
+            let mut ids: Vec<i64> = r.$rel().iter().map(|c| c.id.into_inner()).collect();
+            ids.sort_unstable();
+            json!({"id": r.id.into_inner(), "ids": ids})
+        }).collect()))
+    }};
+    ($q:expr, $db:expr, $m:ty, $rel:ident, one) => {{
+        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        Ok(Value::Array(rows.iter().map(|r| {
+            let ids: Vec<i64> = vec![r.$rel().id.into_inner()];
+            json!({"id": r.id.into_inner(), "ids": ids})
+        }).collect()))
+    }};
+}
+
 macro_rules! conv {
     (pk, $v:expr) => {
+        Id::from(as_i64($v)?)
+    };
+    (fk, $v:expr) => {
         Id::from(as_i64($v)?)
     };
     (int, $v:expr) => {
@@ -214,15 +280,18 @@ macro_rules! row_arm {
     ($e:expr, pk) => {
         json!($e.into_inner())
     };
+    ($e:expr, fk) => {
+        json!($e.into_inner())
+    };
     ($e:expr, $k:ident) => {
         json!($e)
     };
 }
 
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn }
-    Post => posts["posts"] { id: pk, author_id: int, title: text, views: int, rating: intn, status: text }
-    Comment => comments["comments"] { id: pk, post_id: int, body: text, likes: int, flagged: bool }
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text } rels ["author": author / one, "comments": comments / many]
+    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one]
 }
 
 #[tokio::main]
