@@ -9,6 +9,8 @@
 //! covered by a unique index. Anchor rows are never touched. A row a constraint refuses is
 //! skipped; a table the helper cannot copy (no rowid, composite key) is left as it was.
 
+#![allow(dead_code)]
+
 use sqlx::{Connection, Row, SqliteConnection};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
