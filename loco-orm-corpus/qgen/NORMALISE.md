@@ -53,3 +53,14 @@ association read through the association itself: `related(..)` against `record.a
 `authors -> posts -> comments` are `dependent = delete` in Loco and `dependent: :destroy` in Rails;
 `delete` (`delete_all`) must not cascade on either side. `destroy` is treated like `delete` for the
 cross-dialect id-reuse exclusion and joins the count-then-write identity.
+
+## counter_cache
+
+`authors.posts_count` is a Rails `counter_cache` on `posts.author_id`
+(loco-orm: `has_many(.., counter_cache = posts_count)` plus
+`belongs_to(.., counter_cache = posts_count)`). It is seeded consistent, never
+supplied by `create` steps (both sides use the column default), and compared
+through the table dump after every sequence. Steps that move it: `create` and
+`destroy` on posts, and `reassign` (per-row `author_id` update, so the cache is
+decremented on the old author and incremented on the new one). Nothing is
+normalised: any difference in the cache value is a finding.

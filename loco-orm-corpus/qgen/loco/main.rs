@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 
 #[model(table_name = "authors")]
-#[has_many(posts: Post, foreign_key = author_id, dependent = delete)]
+#[has_many(posts: Post, foreign_key = author_id, dependent = delete, counter_cache = posts_count)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 pub struct Author {
     pub id: Id<Author>,
@@ -19,6 +19,8 @@ pub struct Author {
     pub age: Option<i64>,
     pub active: bool,
     pub city: Option<String>,
+    #[column(default)]
+    pub posts_count: i64,
 }
 
 /// The values `posts.status` holds: a closed enum stored as text (qgen/schema.json `enums`).
@@ -35,7 +37,7 @@ pub enum Status {
 }
 
 #[model(table_name = "posts")]
-#[belongs_to(author: Author, foreign_key = author_id)]
+#[belongs_to(author: Author, foreign_key = author_id, counter_cache = posts_count)]
 #[has_many(comments: Comment, foreign_key = post_id, dependent = delete)]
 pub struct Post {
     pub id: Id<Post>,
@@ -754,9 +756,31 @@ impl SubFilter for Comment {
 }
 
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many, "comments": comments / many] agg [age: intn] grp [name, age, active, city]
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": posts / many, "comments": comments / many] agg [age: intn, posts_count: int] grp [name, age, active, city, posts_count]
     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
+}
+
+/// `reassign`: each post matching `where`, in id order, is moved to another author through its own
+/// update (not `update_all`), so the counter caches on both authors are maintained.
+async fn reassign<E>(s: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<u64>
+where
+    E: loco_orm::exec::Transact,
+{
+    let to = idv(&s["to"], made)?;
+    let rows = Post::filter(posts::filter_of(&s["where"])?)
+        .order(Post::id.asc())
+        .all(db)
+        .await
+        .map_err(|e| e.to_string())?;
+    for r in &rows {
+        r.change()
+            .set(Post::author_id, Id::<Author>::from(to))
+            .update(db)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(rows.len() as u64)
 }
 
 /// One step of a write sequence. `made` maps a create step's `as` label to the id it got.
@@ -796,6 +820,7 @@ where
             "comments" => comments::destroy(s, db).await?,
             other => return Err(format!("table {other}")),
         })),
+        "reassign" => Ok(json!(reassign(s, made, db).await?)),
         "assoc" => match table {
             "authors" => authors::assoc(s, db).await,
             "posts" => posts::assoc(s, db).await,
