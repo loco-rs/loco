@@ -8,6 +8,14 @@ slow third party, fanning out webhooks.
 not retried, not observable, and dies with the process. If you are reaching for
 it, you want a worker.
 
+For in-process concurrency that is not a job (fanning out inside a handler, a
+loop an initializer starts), use `loco_rs::spawn`, not `tokio::spawn`. A tokio
+task does not inherit the request's database scope, so the ORM calls in it fall
+back to the process default; `loco_rs::spawn` runs the future on the caller's
+database. Inside a `transaction(..)` block the task gets the transaction's pool,
+not the transaction, so it does not see the block's uncommitted writes.
+`cargo loco doctor` flags a bare `tokio::spawn` whose future reaches the ORM.
+
 ```sh
 cargo loco generate worker onboarding
 ```

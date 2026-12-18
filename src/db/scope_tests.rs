@@ -261,3 +261,96 @@ async fn task_runs_on_the_app_database_sqlite() {
 async fn task_runs_on_the_app_database_postgres() {
     task_runs_on_the_app_database(Backend::Postgres).await;
 }
+
+/// Like [`on_app_db`], but false when no database resolves: a bare
+/// `tokio::spawn` may run after another test has dropped its default.
+async fn resolves_to_app_db() -> bool {
+    match Current::get() {
+        Ok(current) => current.schema().table_exists(PROBE).await.unwrap_or(false),
+        Err(_) => false,
+    }
+}
+
+async fn spawn_runs_on_the_spawning_database(backend: Backend) {
+    let f = fixture(backend).await;
+    let (spawned, bare) = f
+        .ctx
+        .db
+        .scope(async {
+            let spawned = crate::spawn(on_app_db()).await.expect("join");
+            let bare = tokio::spawn(resolves_to_app_db()).await.expect("join");
+            (spawned, bare)
+        })
+        .await;
+    assert!(spawned, "loco_rs::spawn keeps the app database");
+    assert!(!bare, "a bare tokio::spawn loses it");
+}
+
+#[tokio::test]
+async fn spawn_runs_on_the_spawning_database_sqlite() {
+    spawn_runs_on_the_spawning_database(Backend::Sqlite).await;
+}
+
+#[cfg(feature = "postgres")]
+#[tokio::test]
+async fn spawn_runs_on_the_spawning_database_postgres() {
+    spawn_runs_on_the_spawning_database(Backend::Postgres).await;
+}
+
+/// The probe table's visible rows, counted through the statement's
+/// affected-row count.
+async fn probe_rows(current: &Current) -> u64 {
+    loco_orm::raw::execute(&format!("UPDATE {PROBE} SET id = id"))
+        .run(current)
+        .await
+        .expect("count the probe rows")
+}
+
+/// What a task spawned inside the block saw: the probe table, and its rows.
+async fn spawned_view() -> (bool, u64) {
+    let current = Current::get().expect("a database to run on");
+    let exists = current
+        .schema()
+        .table_exists(PROBE)
+        .await
+        .expect("read the schema");
+    (exists, probe_rows(&current).await)
+}
+
+async fn spawn_in_a_transaction_runs_on_its_pool(backend: Backend) {
+    let f = fixture(backend).await;
+    let task = f
+        .ctx
+        .db
+        .scope(loco_orm::transaction(async |cur| {
+            loco_orm::raw::execute(&format!("INSERT INTO {PROBE} (id) VALUES (1)"))
+                .run(cur)
+                .await?;
+            let task = crate::spawn(spawned_view());
+            if matches!(backend, Backend::Postgres) {
+                // The task has its own connection: it runs while the block is
+                // open, and the uncommitted row is not visible to it.
+                assert_eq!(task.await.expect("join"), (true, 0));
+                return Ok::<_, loco_orm::Error>(None);
+            }
+            // SQLite in memory has one connection, held by the block, so the
+            // task can only run once the block commits.
+            Ok(Some(task))
+        }))
+        .await
+        .expect("transaction");
+    if let Some(task) = task {
+        assert_eq!(task.await.expect("join"), (true, 1));
+    }
+}
+
+#[tokio::test]
+async fn spawn_in_a_transaction_runs_on_its_pool_sqlite() {
+    spawn_in_a_transaction_runs_on_its_pool(Backend::Sqlite).await;
+}
+
+#[cfg(feature = "postgres")]
+#[tokio::test]
+async fn spawn_in_a_transaction_runs_on_its_pool_postgres() {
+    spawn_in_a_transaction_runs_on_its_pool(Backend::Postgres).await;
+}
