@@ -251,7 +251,7 @@ def _n9(t, dialect):
     # authors joined to `comments` (through posts) while a top-level `exists posts` is also a join:
     # Rails reuses the posts join, loco-orm joins posts twice and the rows multiply by the post count
     return t.get("table") == "authors" and (t.get("join") or {}).get("rel") == "comments" and _has_rel(t.get("where"), "posts", "exists")
-KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N9", "APPS", _n9)]
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N9", "CORE-2", _n9)]
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
