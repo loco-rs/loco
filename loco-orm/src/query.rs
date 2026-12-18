@@ -130,10 +130,9 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
     }
 }
 
-/// The query read backwards: every ordering term reversed (NULL placement included),
-/// skipping `skip` rows, at most `n` rows. A query with a limit or offset of its own
-/// is first turned into a derived table that also returns its sort keys, so the
-/// window is the one being read backwards.
+/// The query read backwards: every ordering term reversed (NULL placement included), skipping
+/// `skip` rows, at most `n` rows. A query with a limit or offset of its own is first turned into a
+/// derived table that also returns its sort keys, so the window is the one being read backwards.
 fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst {
     let terms = std::mem::take(&mut ast.order);
     if ast.limit.is_none() && ast.offset.is_none() {
@@ -381,9 +380,8 @@ pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -
 
 pub(crate) use model_columns as model_columns_of;
 
-/// `SELECT COUNT(*) FROM (<ast>) AS "__counted"`, the optimizer hints on the outer select
-/// (Rails `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting
-/// statement).
+/// `SELECT COUNT(*) FROM (<ast>) AS "__counted"`, the optimizer hints on the outer select (Rails
+/// `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting statement).
 fn counted_subquery(mut ast: SelectAst) -> SelectAst {
     let hints = std::mem::take(&mut ast.optimizer_hints);
     let mut outer = ast.wrapped("__counted", vec![Node::CountStar]);
@@ -985,9 +983,8 @@ impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
 }
 
 impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
-    /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all`
-    /// would do for a soft-delete model. Rows already soft-deleted stay unless the query
-    /// says `with_deleted()`.
+    /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all` would do for
+    /// a soft-delete model. Rows already soft-deleted stay unless the query says `with_deleted()`.
     pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -1366,9 +1363,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// v1 THEN 1 WHEN column = v2 THEN 2 .. END`, after any order already set. A `None` value
     /// is the NULL rows (`column IS NULL`). No values match no row.
     ///
-    /// ```ignore
-    /// Post::query().in_order_of(Post::id, [3, 4, 1])
-    /// Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")])
+    /// ```
+    /// # use loco_orm::prelude::*; #[model] struct Post { id: Id<Post> } #[model] struct Book { id: Id<Book>, format: Option<String> } fn main() {
+    /// Post::query().in_order_of(Post::id, [3, 4, 1].map(Id::new));
+    /// Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
+    /// # }
     /// ```
     pub fn in_order_of<X, V, W, I>(self, column: X, values: V) -> Self
     where
@@ -1733,9 +1732,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Load a relation with the rows in a separate statement (Rails `preload`): the same
-    /// loading as [`includes`](Self::includes), which already reads each relation with a
-    /// statement of its own.
+    /// Load a relation with the rows in a separate statement (Rails `preload`): the same loading as
+    /// [`includes`](Self::includes), which already reads each relation with a statement of its own.
     pub fn preload<P, I>(self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
@@ -2098,12 +2096,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and
     /// joins; an `order` or `limit` set earlier applies inside the derived table.
     ///
-    /// ```rust,ignore
+    /// ```
+    /// # use loco_orm::prelude::*; #[model] struct Like { id: Id<Like>, post_id: i64, created_at: Timestamp }
+    /// # fn main() {} async fn run(post_ids: [i64; 3], db: &Db) -> Result<()> {
     /// // The three newest likes of each of three posts, newest first.
     /// Like::filter(Like::post_id.in_list(post_ids))
     ///     .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
     ///     .all(db)
     ///     .await?;
+    /// # Ok(()) }
     /// ```
     #[must_use]
     pub fn limit_per<P, O, I, J>(self, partition: P, order: O, n: u64) -> Self
@@ -2311,12 +2312,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(out)
     }
 
-    /// `all` with an extra projection read beside each record (Rails
-    /// `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries
-    /// the extra attribute): the projection leads the select list, the records and their
-    /// `eager_load`ed targets follow, and each result is the loaded record with the projected
-    /// value of its first row. Needs an `eager_load` (the joined statement is the one that
-    /// carries both).
+    /// `all` with an extra projection read beside each record (Rails `Post.select("posts.id * 1.1
+    /// AS foo").eager_load(:comments)`, where each record carries the extra attribute): the
+    /// projection leads the select list, the records and their `eager_load`ed targets follow, and
+    /// each result is the loaded record with the projected value of its first row. Needs an
+    /// `eager_load` (the joined statement is the one that carries both).
     pub async fn all_with<P, I, E>(
         mut self,
         projection: P,
@@ -2405,9 +2405,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.order(order).last_unchecked(db).await
     }
 
-    /// The last row: the first one with every ordering term reversed, NULL placement
-    /// included. A limit or offset is applied first, so this is the last row of that
-    /// window.
+    /// The last row: the first one with every ordering term reversed, NULL placement included. A
+    /// limit or offset is applied first, so this is the last row of that window.
     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
@@ -2457,10 +2456,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(rows)
     }
 
-    /// The row at `index` (0 is `first`), in primary-key order when the query has no
-    /// order: Rails' `second`, `third`, `fourth` and `fifth` are `nth(1)` to `nth(4)`.
-    /// An existing offset is counted from, an existing limit is the window the row
-    /// is counted in.
+    /// The row at `index` (0 is `first`), in primary-key order when the query has no order: Rails'
+    /// `second`, `third`, `fourth` and `fifth` are `nth(1)` to `nth(4)`. An existing offset is
+    /// counted from, an existing limit is the window the row is counted in.
     pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
@@ -2694,8 +2692,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.aggregate(expr::max(expr), db).await?.map(X::post))
     }
 
-    /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
-    /// over no rows.
+    /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None` over no rows.
     pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<Option<f64>>
     where
         X: IntoExpr,
@@ -3009,11 +3006,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .ok_or_else(|| crate::model::key_not_found_where::<M>(&[&key], 0, conditions))
     }
 
-    /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
-    /// once and no keys is no rows (no statement). Without an order the rows come back
-    /// in the order of `keys`, `offset` and `limit` slice the keys first; with an order
-    /// the database's order wins and the window applies to the statement. A key with no
-    /// row is `Error::NotFound`.
+    /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts once and no
+    /// keys is no rows (no statement). Without an order the rows come back in the order of `keys`,
+    /// `offset` and `limit` slice the keys first; with an order the database's order wins and the
+    /// window applies to the statement. A key with no row is `Error::NotFound`.
     pub async fn find_many<E, K, I>(mut self, wanted: I, db: &E) -> Result<Vec<L::Output>>
     where
         E: Executor,
@@ -3887,10 +3883,9 @@ impl<S, M, K> Grouped<S, M, K> {
         }
     }
 
-    /// The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT
-    /// posts.* .. GROUP BY posts.id`). The grouping and `HAVING` stay; a database that
-    /// needs every selected column grouped (PostgreSQL) accepts it only when the grouping
-    /// covers the key.
+    /// The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT posts.* ..
+    /// GROUP BY posts.id`). The grouping and `HAVING` stay; a database that needs every selected
+    /// column grouped (PostgreSQL) accepts it only when the grouping covers the key.
     #[must_use]
     pub fn records(self) -> Query<M, S> {
         Query {
@@ -4162,8 +4157,7 @@ impl<S, T> Select<S, T> {
             .await
     }
 
-    /// [`explain`](Self::explain) with options (`explain(:analyze)`), as
-    /// [`Query::explain_with`].
+    /// [`explain`](Self::explain) with options (`explain(:analyze)`), as [`Query::explain_with`].
     pub async fn explain_with<E: Executor>(
         self,
         db: &E,
@@ -4238,8 +4232,7 @@ impl<S, T> Select<S, T> {
         Ok(count_rows::<E>(self.ast, db).await? > 1)
     }
 
-    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most
-    /// two.
+    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most two.
     pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
         self.ast.cap(2);
         Ok(count_rows::<E>(self.ast, db).await? == 1)
@@ -4321,9 +4314,8 @@ impl<M: Model> OrNew<M> {
         }
     }
 
-    /// Rails `valid?`: a found row passes without being checked (it was written, and its
-    /// rules are not run again); an unsaved one is checked against the model's `#[validate]`
-    /// rules.
+    /// Rails `valid?`: a found row passes without being checked (it was written, and its rules are
+    /// not run again); an unsaved one is checked against the model's `#[validate]` rules.
     ///
     /// # Errors
     /// The rules that failed.
@@ -4377,10 +4369,9 @@ impl<M: Model> ScopeForCreate<M> {
 }
 
 impl<M: Writable, S> Query<M, S, ()> {
-    /// Values a row created through this query starts with (Rails `create_with`). Calls
-    /// accumulate and a later value for a column replaces an earlier one; they take
-    /// precedence over the query's equality conditions and lose to the values given to
-    /// `create`.
+    /// Values a row created through this query starts with (Rails `create_with`). Calls accumulate
+    /// and a later value for a column replaces an earlier one; they take precedence over the
+    /// query's equality conditions and lose to the values given to `create`.
     #[must_use]
     pub fn create_with<N: PartialRow<M>>(mut self, defaults: N) -> Self {
         for (column, bind) in defaults.__partial() {
@@ -4735,15 +4726,14 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         }
     }
 
-    /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
-    /// a `unique` validation says so) read the row matching `condition`. Race-safe where
-    /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
-    /// executor is a transaction, so the failed insert leaves it usable. The read back is
-    /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
-    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`. A failed
-    /// validation (a `unique` rule included) is the insert's own error and is returned as it
-    /// is: Rails' `create` hands back the invalid record without raising, so no row is read
-    /// back (D1893).
+    /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or a
+    /// `unique` validation says so) read the row matching `condition`. Race-safe where
+    /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the executor is a
+    /// transaction, so the failed insert leaves it usable. The read back is `rewhere(condition)`
+    /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
+    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`
+    /// rule included) is the insert's own error and is returned as it is: Rails' `create` hands
+    /// back the invalid record without raising, so no row is read back (D1893).
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,

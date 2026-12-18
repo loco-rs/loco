@@ -5,11 +5,14 @@
 //! caller's values in the slots. The text is shared (`Arc`), not re-rendered; the values of one
 //! call never reach the next.
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::statement_cache::StatementCache; #[model] struct Book { id: Id<Book>, name: String }
+//! # fn main() {} async fn run(db: Db) -> Result<()> {
 //! let by_name = StatementCache::<Book, (String,)>::new(|(name,)| {
 //!     Book::filter(Book::name.eq(name))
 //! });
 //! let books = by_name.execute(("my book".to_owned(),), &db).await?;
+//! # Ok(()) }
 //! ```
 
 use std::marker::PhantomData;

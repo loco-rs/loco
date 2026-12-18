@@ -6,16 +6,21 @@
 //! together: [`IgnoreCase::pair`] builds both on write, [`IgnoreCase::read`] picks the value on
 //! read, and [`IgnoreCase::query`] is the filter operand.
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::{encryption::*, IgnoreCase}; fn enc() -> &'static Encryptor { unimplemented!() }
 //! struct NameFolded; // Scheme: DETERMINISTIC = true, DOWNCASE = true
+//! # impl Scheme for NameFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { enc() } }
 //! struct NameOriginal; // Scheme: default (random IV)
+//! # impl Scheme for NameOriginal { fn encryptor() -> &'static Encryptor { enc() } }
 //! type Name = IgnoreCase<NameFolded, NameOriginal>;
 //! #[model(table_name = "people")]
 //! struct Person { id: Id<Person>, name: Option<Encrypted<NameFolded>>,
 //!                 original_name: Option<Encrypted<NameOriginal>> }
+//! # fn main() {} fn run(row: Person) {
 //! let (name, original_name) = Name::pair("Alice");
-//! Person::filter(Person::name.eq(Name::query("ALICE"))) // finds it
-//! Name::read(row.name.as_ref(), row.original_name.as_ref()) // Some("Alice")
+//! let found = Person::filter(Person::name.eq(Name::query("ALICE"))); // finds it
+//! let shown = Name::read(row.name.as_ref(), row.original_name.as_ref()); // Some("Alice")
+//! # }
 //! ```
 
 use std::marker::PhantomData;
