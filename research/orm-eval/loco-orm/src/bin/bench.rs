@@ -79,17 +79,17 @@ async fn setup_with(backend: &str, extra: bool) -> Db {
     // 100 users x 10 posts, through the ORM (not timed).
     for u in 0..100 {
         let user = User::new()
-            .email(format!("u{u}@x.test"))
-            .name(format!("User {u}"))
+            .set(User::email, format!("u{u}@x.test"))
+            .set(User::name, format!("User {u}"))
             .create(&db)
             .await
             .expect("seed user");
         for p in 0..10 {
             Post::new()
-                .user_id(user.id)
-                .title(format!("P{u}-{p}"))
-                .body("body".to_owned())
-                .votes(p)
+                .set(Post::user_id, user.id)
+                .set(Post::title, format!("P{u}-{p}"))
+                .set(Post::body, "body".to_owned())
+                .set(Post::votes, p)
                 .create(&db)
                 .await
                 .expect("seed post");
@@ -126,7 +126,7 @@ macro_rules! med {
 async fn extra(backend: &str) -> Value {
     let db = setup_with(backend, true).await;
     let db = &db;
-    let sink = User::new().email("sink@x.test".to_owned()).name("Sink".to_owned()).create(db).await.unwrap();
+    let sink = User::new().set(User::email, "sink@x.test".to_owned()).set(User::name, "Sink".to_owned()).create(db).await.unwrap();
     let c1 = med!("c1", 200, i, {
         let users = User::query().includes(User::posts.includes(Post::comments)).order(User::id).limit(20).all(db).await.unwrap();
         assert_eq!(users.len(), 20);
@@ -155,7 +155,7 @@ async fn extra(backend: &str) -> Value {
         for _ in 0..runs_for("c5") {
             let mut total = Duration::ZERO;
             for _ in 0..10 {
-                let rows: Vec<_> = (0..1000).map(|i| Post::new().user_id(sink.id).title(format!("bulk{i}")).votes(0)).collect();
+                let rows: Vec<_> = (0..1000).map(|i| Post::new().set(Post::user_id, sink.id).set(Post::title, format!("bulk{i}")).set(Post::votes, 0)).collect();
                 let start = Instant::now();
                 let n = Post::insert_all(rows).run(db).await.unwrap();
                 total += start.elapsed();
@@ -168,7 +168,7 @@ async fn extra(backend: &str) -> Value {
         median(samples)
     };
     let c6 = med!("c6", 2_000, i, {
-        let n = Post::filter(Post::user_id.eq(Id::<User>::new(5))).change().votes(7).update_all(db).await.unwrap();
+        let n = Post::filter(Post::user_id.eq(Id::<User>::new(5))).change().set(Post::votes, 7).update_all(db).await.unwrap();
         assert_eq!(n, 10);
     });
     // c7: delete_all of 100 rows (the 100 rows are inserted untimed before each delete).
@@ -177,7 +177,7 @@ async fn extra(backend: &str) -> Value {
         for _ in 0..runs_for("c7") {
             let mut total = Duration::ZERO;
             for _ in 0..100 {
-                let rows: Vec<_> = (0..100).map(|i| Post::new().user_id(sink.id).title(format!("del{i}")).votes(0)).collect();
+                let rows: Vec<_> = (0..100).map(|i| Post::new().set(Post::user_id, sink.id).set(Post::title, format!("del{i}")).set(Post::votes, 0)).collect();
                 Post::insert_all(rows).run(db).await.unwrap();
                 let start = Instant::now();
                 let n = Post::filter(Post::user_id.eq(sink.id)).delete_all(db).await.unwrap();
@@ -250,7 +250,7 @@ async fn serial(backend: &str) -> Value {
         }
         return json!({"only": only, "iters": n});
     }
-    let sink = User::new().email("sink@x.test".to_owned()).name("Sink".to_owned()).create(db).await.unwrap();
+    let sink = User::new().set(User::email, "sink@x.test".to_owned()).set(User::name, "Sink".to_owned()).create(db).await.unwrap();
 
     let b1 = {
         let mut samples = Vec::new();
@@ -286,8 +286,8 @@ async fn serial(backend: &str) -> Value {
             let start = Instant::now();
             for i in 0..5_000 {
                 let p = Post::new()
-                    .user_id(sink.id)
-                    .title(format!("new{i}"))
+                    .set(Post::user_id, sink.id)
+                    .set(Post::title, format!("new{i}"))
                     .create(db)
                     .await
                     .unwrap();
@@ -311,7 +311,7 @@ async fn serial(backend: &str) -> Value {
             let start = Instant::now();
             for _ in 0..5_000 {
                 votes += 1;
-                post = post.clone().change().votes(votes).update(db).await.unwrap();
+                post = post.clone().change().set(Post::votes, votes).update(db).await.unwrap();
             }
             samples.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
         }
@@ -340,7 +340,7 @@ async fn serial(backend: &str) -> Value {
             for _ in 0..RUNS {
                 let start = Instant::now();
                 for i in 0..5_000 {
-                    let p = $ty::new().user_id(sink.id).title(format!("new{i}")).create(db).await.unwrap();
+                    let p = $ty::new().set($ty::user_id, sink.id).set($ty::title, format!("new{i}")).create(db).await.unwrap();
                     std::hint::black_box(p);
                 }
                 b3s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
@@ -356,7 +356,7 @@ async fn serial(backend: &str) -> Value {
                 let start = Instant::now();
                 for _ in 0..5_000 {
                     votes += 1;
-                    hp = hp.clone().change().votes(votes).update(db).await.unwrap();
+                    hp = hp.clone().change().set($ty::votes, votes).update(db).await.unwrap();
                 }
                 b4s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
             }
