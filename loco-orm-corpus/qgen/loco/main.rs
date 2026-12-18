@@ -30,7 +30,7 @@ pub struct Post {
     pub views: i64,
     pub rating: Option<i64>,
     pub status: String,
-    pub published_at: Option<String>,
+    pub published_at: Option<loco_orm::types::Timestamp>,
 }
 
 #[model(table_name = "comments")]
@@ -52,6 +52,15 @@ fn as_str(v: &Value) -> Res<String> {
     v.as_str()
         .map(str::to_owned)
         .ok_or_else(|| format!("expected text, got {v}"))
+}
+fn as_ts(v: &Value) -> Res<loco_orm::types::Timestamp> {
+    let s = as_str(v)?;
+    chrono::DateTime::parse_from_rfc3339(&s)
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .map_err(|e| format!("bad timestamp {s}: {e}"))
+}
+fn ts_json(t: &loco_orm::types::Timestamp) -> Value {
+    json!(t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
 }
 fn as_bool(v: &Value) -> Res<bool> {
     v.as_bool().ok_or_else(|| format!("expected bool, got {v}"))
@@ -248,6 +257,15 @@ macro_rules! set_arm {
             },
         ))
     };
+    ($n:expr, $m:ident, $c:ident, ts, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_ts($v)?))
+    };
+    ($n:expr, $m:ident, $c:ident, tsn, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(
+            super::$m::$c,
+            if $v.is_null() { None } else { Some(as_ts($v)?) },
+        ))
+    };
     ($n:expr, $m:ident, $c:ident, textn, $v:expr, $made:expr) => {
         Ok::<_, String>($n.set(
             super::$m::$c,
@@ -353,6 +371,12 @@ macro_rules! conv {
     (textn, $v:expr) => {
         as_str($v)?
     };
+    (ts, $v:expr) => {
+        as_ts($v)?
+    };
+    (tsn, $v:expr) => {
+        as_ts($v)?
+    };
     (bool, $v:expr) => {
         as_bool($v)?
     };
@@ -401,6 +425,13 @@ macro_rules! null_arm {
             super::$m::$c.is_not_null()
         })
     };
+    ($m:ident, $c:ident, tsn, $is:expr) => {
+        Ok(if $is {
+            super::$m::$c.is_null()
+        } else {
+            super::$m::$c.is_not_null()
+        })
+    };
     ($m:ident, $c:ident, textn, $is:expr) => {
         Ok(if $is {
             super::$m::$c.is_null()
@@ -418,6 +449,12 @@ macro_rules! row_arm {
     };
     ($e:expr, fk) => {
         json!($e.into_inner())
+    };
+    ($e:expr, ts) => {
+        ts_json(&$e)
+    };
+    ($e:expr, tsn) => {
+        $e.as_ref().map_or(Value::Null, ts_json)
     };
     ($e:expr, $k:ident) => {
         json!($e)
@@ -511,7 +548,7 @@ impl SubFilter for Comment {
 
 tables! {
     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many]
-    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text } rels ["author": author / one, "comments": comments / many]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text, published_at: tsn } rels ["author": author / one, "comments": comments / many]
     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one]
 }
 

@@ -6,7 +6,7 @@ import qgen
 
 BASE = {"authors": 24, "posts": 160, "comments": 420}  # seeded rows per table: ids above are created ones
 FK = {"posts": {"author_id": "authors"}, "comments": {"post_id": "posts"}}
-SETCOLS = {"authors": ["name", "age", "active", "city"], "posts": ["title", "views", "rating", "status"], "comments": ["body", "likes", "flagged"]}
+SETCOLS = {"authors": ["name", "age", "active", "city"], "posts": ["title", "views", "rating", "status", "published_at"], "comments": ["body", "likes", "flagged"]}
 NEWTEXT = ["new", "", "o'brien", "100%", "naïve", "日本", "  ", "Z"]
 
 def val(r, table, c):

@@ -14,10 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCHEMA = json.load(open(os.path.join(HERE, "schema.json")))
 REGRESSIONS = os.environ.get("QGEN_REGRESSIONS") or os.path.join(ROOT, "loco-orm-corpus", "maturity", "regressions")
-# Columns the Loco model declares (published_at is not mapped yet).
-COLS = {t: {c: k for c, k in d["columns"].items() if c != "published_at"} for t, d in SCHEMA["tables"].items()}
+COLS = {t: dict(d["columns"]) for t, d in SCHEMA["tables"].items()}
 POOL = {"int": [0, 1, 2, 3, 5, 17, 18, 30, 100, 2**31 - 1], "text": ["Ada", "Bo", "alpha", "Gamma", "", "100%", "x y", "published", "draft", "Oslo", "naïve"],
-        "bool": [True, False]}
+        "bool": [True, False],
+        "ts": ["2024-01-01T00:00:00.000000Z", "2024-03-05T07:00:00.000000Z", "2024-06-15T12:00:00.000000Z", "2024-06-15T12:00:00.000001Z", "2024-12-28T23:00:00.000000Z", "2025-01-01T00:00:00.000000Z", "1999-12-31T23:59:59.999999Z"]}
 LIKE_PATS = ["%a%", "A%", "%o", "_o", "%", "", "a_b", "%\\%%", "x y", "%ï%"]
 
 def kind(k): return k.rstrip("?")
@@ -86,7 +86,7 @@ def gen_tree(r):
     elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
-        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id")]
+        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
         t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
     return t
