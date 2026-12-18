@@ -2254,18 +2254,14 @@ pub(crate) fn stored_row_into<M: Model>(
     stored_row_hinted::<M>(given, now, record, columns, &mut RowHint::default())
 }
 
-/// The names and column slots of the last row that took [`stored_row_into`]'s fast path: a
-/// bulk insert's rows nearly always set the same names in the same order, and then the next
-/// row needs no search for its slots.
+/// The last fast-path row's names and slots: a bulk insert's rows nearly always repeat them.
 #[derive(Default)]
 pub(crate) struct RowHint {
     names: Vec<&'static str>,
     at: Option<[u8; 64]>,
-    /// The managed timestamps the last row set itself.
     pub(crate) explicit: Vec<&'static str>,
 }
 
-/// [`stored_row_into`] that remembers, and reuses, the slot map of the row before.
 pub(crate) fn stored_row_hinted<M: Model>(
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
