@@ -427,12 +427,13 @@ struct RequestScope {
 /// app's database as the one loco-orm statements use when none is named
 /// (`loco_orm::Current`).
 async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
-    let run = scope::with_routes(
-        scope.routes,
-        scope::with_errors(scope.errors, next.run(req)),
-    );
+    let (routes, errors) = (scope.routes, scope.errors);
+    let run = || scope::with_routes(routes, scope::with_errors(errors, next.run(req)));
+    // The handler's future is built inside the database scope, not moved into it.
     #[cfg(loco_db)]
-    let run = scope.db.scope(run);
+    let run = scope.db.scope_with(run);
+    #[cfg(not(loco_db))]
+    let run = run();
     scope.clock.scope(run).await
 }
 

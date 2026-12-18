@@ -145,7 +145,7 @@ where
             match args {
                 Ok(args) => {
                     // Wrap the perform call in catch_unwind to handle panics
-                    match std::panic::AssertUnwindSafe(scope.run(w.perform(args)))
+                    match std::panic::AssertUnwindSafe(scope.run(|| w.perform(args)))
                         .catch_unwind()
                         .await
                     {
@@ -178,12 +178,12 @@ pub(crate) struct JobScope {
 }
 
 impl JobScope {
-    async fn run<F: std::future::Future>(&self, fut: F) -> F::Output {
+    async fn run<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
         #[cfg(loco_db)]
         if let Some(db) = &self.db {
-            return db.scope(fut).await;
+            return db.scope_with(make).await;
         }
-        fut.await
+        make().await
     }
 }
 
@@ -1184,7 +1184,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     if let Ok(wait) = (run_at - Utc::now()).to_std() {
                         tokio::time::sleep(wait).await;
                     }
-                    if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
+                    let worker = Self::build(&dx);
+                    if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1241,7 +1242,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
+                    let worker = Self::build(&dx);
+                    if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1327,7 +1329,8 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
+                            let worker = Self::build(&dx);
+                            if let Err(err) = dx.db_scope(|| worker.perform(args)).await {
                                 tracing::error!(
                                     err = err.to_string(),
                                     "worker failed to perform job"

@@ -1842,6 +1842,7 @@ since they restate the trait's own API.
 - **schema_cache_loaded**`(self: &Self) -> bool`
 - **schema_cache_size**`(self: &Self) -> usize`
 - **schema_cache_version**`(self: &Self) -> Result<i64>`
+- **scope_with**`(self: &Self, make: impl Trait) -> impl Trait`
 - **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)`
 - **set_error_on_ignored_order**`(self: &Self, on: bool)`
 - **set_message_verifiers**`(self: &Self, verifiers: MessageVerifiers)`

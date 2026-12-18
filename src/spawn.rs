@@ -36,7 +36,7 @@ where
         #[cfg(loco_db)]
         let run = async move {
             match db {
-                Some(db) => db.scope(fut).await,
+                Some(db) => db.scope_with(|| fut).await,
                 None => fut.await,
             }
         };
