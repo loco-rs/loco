@@ -2221,7 +2221,8 @@ where
     fn number_at(self, path: &[&str]) -> Expr<Self::Scope, f64, Nullable> {
         Expr::from_node(json_at_node(Func::JsonNumberAt, self.into_node(), path))
     }
-    /// The JSON **string** at `path` as text; NULL when missing or not a string.
+    /// The JSON **string** at `path` as text; NULL when missing or not a string. Unlike `->>`,
+    /// an object, array or number at `path` is NULL, not its JSON text (typed reads, D643).
     fn text_at(self, path: &[&str]) -> Expr<Self::Scope, String, Nullable> {
         Expr::from_node(json_at_node(Func::JsonTextAt, self.into_node(), path))
     }

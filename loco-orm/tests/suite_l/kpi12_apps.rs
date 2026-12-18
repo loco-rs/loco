@@ -86,14 +86,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 /// Runs that differ from ActiveRecord today, each with the reason (verify 163). `dialect` is
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
-    ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
     ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
-    ("callbackscope", "sqlite", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
-    ("callbackscope", "pg", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
-    ("errorsapi", "sqlite", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
-    ("errorsapi", "pg", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
-    ("shards", "sqlite", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
-    ("shards", "pg", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
 ];
 
 fn known_failing(app: &str, dialect: &str) -> Option<&'static str> {

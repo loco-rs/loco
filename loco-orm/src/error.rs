@@ -1225,7 +1225,7 @@ impl fmt::Display for Error {
                 connection_name,
                 shard,
                 role,
-            } => write!(f, "configuration: {}", Self::connection_not_defined_text(connection_name, shard, role)),
+            } => f.write_str(&Self::connection_not_defined_text(connection_name, shard, role)),
             Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),
             Self::TooManyRecords {
                 relation,

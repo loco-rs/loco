@@ -5939,7 +5939,9 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().only_deleted()
     }
 
-    /// Source rows that have at least one related row (`EXISTS`).
+    /// Source rows that have at least one related row (Rails `where.associated`). In `filter` this
+    /// is an `INNER JOIN` of the relation, so a row with several related rows comes back once per
+    /// match (add `distinct` to collapse them); anywhere else it is an `EXISTS` subquery.
     fn exists(self) -> Cond<Self::Source> {
         let node = Node::Exists {
             query: Box::new(subquery::<Self>(None)),
