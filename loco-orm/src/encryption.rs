@@ -15,9 +15,10 @@
 //! [`Encryptor`] is built from it once at boot. A [`Scheme`] names the encryptor and whether the
 //! attribute is deterministic; the model field is `Option<Encrypted<MyScheme>>`.
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::encryption::*; use std::sync::OnceLock;
 //! static ENC: OnceLock<Encryptor> = OnceLock::new();
-//! pub fn install(cfg: &EncryptionConfig) -> Result<()> { /* ENC.set(Encryptor::new(cfg)?) */ }
+//! pub fn install(cfg: &EncryptionConfig) -> Result<(), EncryptionError> { let _ = ENC.set(Encryptor::new(cfg)?); Ok(()) }
 //!
 //! struct EmailScheme;
 //! impl Scheme for EmailScheme {

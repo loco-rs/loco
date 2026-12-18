@@ -4,13 +4,14 @@
 //! The record dump of a time column is unchanged (`NaiveDateTime` as `2006-08-01T00:00:00`, a
 //! `Timestamp` as RFC 3339 with its full precision). A field that wants Rails' shape says so:
 //!
-//! ```rust,ignore
+//! ```
+//! # use loco_orm::prelude::*; fn main() {}
 //! #[derive(serde::Serialize)]
 //! #[model]
 //! pub struct Contact {
 //!     pub id: Id<Contact>,
 //!     #[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]
-//!     pub created_at: Option<NaiveDateTime>,
+//!     pub seen_at: Option<NaiveDateTime>,
 //! }
 //! ```
 //!
@@ -131,9 +132,8 @@ impl Zone {
         }
     }
 
-    /// `Time.zone.parse(string)`: `YYYY-MM-DD HH:MM[:SS[.f]]` (or with a `T`) is read in the
-    /// zone; a string with its own offset or `Z` keeps that offset, so the instant is the one
-    /// written.
+    /// `Time.zone.parse(string)`: `YYYY-MM-DD HH:MM[:SS[.f]]` (or with a `T`) is read in the zone;
+    /// a string with its own offset or `Z` keeps that offset, so the instant is the one written.
     ///
     /// # Errors
     /// `ZoneError` for text that is not a date and time.

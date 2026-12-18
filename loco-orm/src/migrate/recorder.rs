@@ -67,9 +67,8 @@ fn added_column(op: Option<&Op>) -> Option<ColumnSpec> {
     }
 }
 
-/// Rails' join table name: the two names sorted and joined with `_`, a common
-/// prefix ending in `_` or `.` written once (`audio_artists` + `audio_musics` is
-/// `audio_artists_musics`).
+/// Rails' join table name: the two names sorted and joined with `_`, a common prefix ending in `_`
+/// or `.` written once (`audio_artists` + `audio_musics` is `audio_artists_musics`).
 fn join_table_name(first: &str, second: &str) -> String {
     let rest = first
         .char_indices()
@@ -88,11 +87,13 @@ fn join_table_name(first: &str, second: &str) -> String {
 
 /// `join_table(a, b)`: a join table with options, then `.create(..)` or `.drop(..)`.
 ///
-/// ```ignore
+/// ```
+/// # use loco_orm::migrate::prelude::*; fn run(s: &mut Schema) {
 /// s.join_table("artists", "musics")
 ///     .table_name("catalog")
 ///     .columns(|c| { c.null(); })
 ///     .create(|_| {});
+/// # }
 /// ```
 #[must_use = "a join table is recorded by `.create(..)` or `.drop(..)`"]
 pub struct JoinTable<'s, C = fn(&mut ColumnBuilder)> {
@@ -347,9 +348,8 @@ impl Schema {
         }
     }
 
-    /// `<a>_<b>` (names sorted, a common prefix written once) with
-    /// `<a singular>_id` and `<b singular>_id`, `bigint NOT NULL`, no `id`; inverse
-    /// `drop_join_table`.
+    /// `<a>_<b>` (names sorted, a common prefix written once) with `<a singular>_id` and `<b
+    /// singular>_id`, `bigint NOT NULL`, no `id`; inverse `drop_join_table`.
     pub fn create_join_table(&mut self, a: &str, b: &str, f: impl FnOnce(&mut TableBuilder)) {
         self.join_table(a, b).create(f);
     }
@@ -424,9 +424,8 @@ impl Schema {
         )
     }
 
-    /// A polymorphic reference on an existing table: `<name>_type varchar`, then
-    /// `<name>_id bigint`, both NOT NULL, and an index on the pair; inverse
-    /// `remove_morph`.
+    /// A polymorphic reference on an existing table: `<name>_type varchar`, then `<name>_id
+    /// bigint`, both NOT NULL, and an index on the pair; inverse `remove_morph`.
     pub fn add_morph(&mut self, table: &str, name: &str, f: impl FnOnce(&mut MorphBuilder)) {
         let mut m = MorphBuilder::new();
         f(&mut m);

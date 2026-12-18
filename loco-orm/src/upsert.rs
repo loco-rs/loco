@@ -1,17 +1,19 @@
 //! `INSERT … ON CONFLICT (target) DO UPDATE` (SPEC §6.2, §6.4): `Post::upsert(row)` and
 //! `Post::upsert_all(rows)`, then the unique columns, then what a conflict does.
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::excluded; #[model] struct Book { id: Id<Book>, author_id: i64, name: String } #[model] struct Counter { id: Id<Counter>, name: String, hits: i64 }
+//! # fn main() {} async fn run(rows: Vec<Book>, row: Counter, tx: Transaction<'_>, db: Db) -> Result<()> {
 //! // update every column the rows set, except the conflict target and the key
 //! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
 //! // or name the columns, or compute them from the stored and the proposed value
 //! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
+//! # Ok(()) }
 //! ```
 //!
-//! The conflict target is a typed set of columns; Rails' `unique_by:` names the index
-//! and looks its columns up, here the columns are named directly (a partial index adds
-//! `.target_where(..)`). Rails' rule for `updated_at` holds: it moves only when a value
-//! the conflict writes changes.
+//! The conflict target is a typed set of columns; Rails' `unique_by:` names the index and looks its
+//! columns up, here the columns are named directly (a partial index adds `.target_where(..)`).
+//! Rails' rule for `updated_at` holds: it moves only when a value the conflict writes changes.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
