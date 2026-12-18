@@ -23,3 +23,6 @@ Cov: PG-heavy column types queried through the ORM: `text[]` and `integer[]` (co
 | GD14 | PG: sum of region population grouped by enum through a join |
 | GD15 | PG: delete by array overlap; counts |
 | GD16 | final tallies |
+| GD17 | JSON meta scalars off a `json` (not jsonb) column: a number written `1e2` (regions 7) and a duplicate key (region 8, last wins) |
+
+Reference script note: on PostgreSQL `sites.attrs` is a `json` column, and `attrs @> $1::jsonb` is not valid for `json`, so run.rb casts it (`attrs::jsonb @> ..`). The schema stays `t.json`, so the loco-orm json-column path is still exercised. Regions 7 and 8 (kind `lake`) were added to the seed for GD17.

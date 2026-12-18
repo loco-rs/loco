@@ -112,8 +112,8 @@ STEPS["GD09"] = lambda do
   next n_a unless IS_PG
 
   pick = ->(rel) { rel.order(:id).pluck(:id) }
-  { open: pick.call(Site.where("attrs @> ?::jsonb", { open: true }.to_json)),
-    gold_open: pick.call(Site.where("attrs @> ?::jsonb", { tier: "gold", open: true }.to_json)),
+  { open: pick.call(Site.where("attrs::jsonb @> ?::jsonb", { open: true }.to_json)),
+    gold_open: pick.call(Site.where("attrs::jsonb @> ?::jsonb", { tier: "gold", open: true }.to_json)),
     tiers: Site.group(Arel.sql("attrs->>'tier'")).having("count(*) >= 2").order(Arel.sql("attrs->>'tier'"))
                .pluck(Arel.sql("attrs->>'tier'"), Arel.sql("count(*)")) }
 end
@@ -160,6 +160,18 @@ end
 
 STEPS["GD16"] = lambda do
   { regions: Region.count, by_kind: Region.group(:kind).order(:kind).count.to_a, sites: IS_PG ? Site.count : n_a }
+end
+
+# GD17: scalars out of a json (not jsonb) column: a number written 1e2 and a duplicate key.
+STEPS["GD17"] = lambda do
+  if IS_PG
+    num = "(meta::jsonb ->> 'n')::float8"
+    dup = "meta::jsonb ->> 'dup'"
+  else
+    num = "json_extract(meta, '$.n')"
+    dup = "json_extract(meta, '$.dup')"
+  end
+  { number: Region.where(name: "Gull Bay").pick(Arel.sql(num)), dup: Region.where(name: "Heron Bay").pick(Arel.sql(dup)) }
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|

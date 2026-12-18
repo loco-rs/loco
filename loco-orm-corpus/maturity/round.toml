@@ -27,8 +27,8 @@ compare = ["returned-values", "final-table-dump"]
 
 # Step 2 — query generator (PLAN §5A.6 initial setting).
 [qgen]
-read_trees_per_dialect = 20000      # calibrate
-write_sequences_per_dialect = 2000  # calibrate
+read_trees_per_dialect = 238000     # calibrate
+write_sequences_per_dialect = 23800 # calibrate
 max_tree_depth = 6                  # calibrate
 max_write_sequence_len = 20         # calibrate
 oracles = ["activerecord", "cross-dialect", "metamorphic"]
@@ -37,8 +37,8 @@ regressions = "all"                 # maturity/regressions/ always replayed in f
 # Step 3 — fault matrix.
 [fault]
 matrix = "faults.toml"              # every row of [faults].rows and [cancellation].rows, plus [[extra]]
-repeats_per_row = 3                 # calibrate
-random_schedules_per_dialect = 200  # calibrate; random interleavings of 2..8 tasks over the race.* scenarios
+repeats_per_row = 5                 # calibrate
+random_schedules_per_dialect = 10000 # calibrate; random interleavings of 2..8 tasks over the race.* scenarios
 cancel_points = "every-await"       # drop the future at each k up to the operation's await count
 drop_points = "every-statement"     # conn.drop_mid_tx: between statement i and i+1 for every i
 client_deadline_seconds = 5

@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::expr::JsonPath;
 use loco_orm::prelude::*;
 use loco_orm::sql::json_text;
 use serde_json::{json, Value};
@@ -17,6 +18,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("A03", |db| Box::pin(a03(db))),
     ("A04", |db| Box::pin(a04(db))),
     ("A05", |db| Box::pin(a05(db))),
+    ("A06", |db| Box::pin(a06(db))),
 ];
 
 fn ids(rows: Vec<Id<Doc>>) -> Vec<i64> {
@@ -80,4 +82,19 @@ async fn a05(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"null_kind": ids(rows)})
+}
+
+/// A06 scalars out of a json column: a number written `1e2` and a duplicate key.
+async fn a06(db: &Db) -> Value {
+    let number: Vec<Option<f64>> = Doc::filter(Doc::meta.number_at(&["n"]).is_not_null())
+        .select(Doc::meta.number_at(&["n"]))
+        .all(db)
+        .await
+        .unwrap();
+    let dup: Vec<Option<String>> = Doc::filter(Doc::meta.text_at(&["dup"]).is_not_null())
+        .select(Doc::meta.text_at(&["dup"]))
+        .all(db)
+        .await
+        .unwrap();
+    json!({"number": number.first().copied().flatten(), "dup": dup.into_iter().next().flatten()})
 }

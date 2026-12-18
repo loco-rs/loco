@@ -1,4 +1,4 @@
-//! Geodata steps GD01..GD16. Portable steps run on both dialects; the `sites` steps need PostgreSQL and
+//! Geodata steps GD01..GD17. Portable steps run on both dialects; the `sites` steps need PostgreSQL and
 //! print `{"n_a":"sqlite"}` on SQLite.
 
 use std::future::Future;
@@ -32,6 +32,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("GD14", |db| Box::pin(gd14(db))),
     ("GD15", |db| Box::pin(gd15(db))),
     ("GD16", |db| Box::pin(gd16(db))),
+    ("GD17", |db| Box::pin(gd17(db))),
 ];
 
 pub fn now() -> Timestamp {
@@ -490,4 +491,19 @@ async fn gd16(db: &Db) -> Value {
         "by_kind": by_kind.iter().map(|(k, n)| json!([kind_s(k), n])).collect::<Vec<_>>(),
         "sites": if is_pg(db) { json!(Site::query().count(db).await.unwrap()) } else { n_a() },
     })
+}
+
+/// GD17: scalars out of a json column: a number written `1e2` and a duplicate key.
+async fn gd17(db: &Db) -> Value {
+    let number: Vec<Option<f64>> = Region::filter(Region::name.eq("Gull Bay"))
+        .select(Region::meta.number_at(&["n"]))
+        .all(db)
+        .await
+        .unwrap();
+    let dup: Vec<Option<String>> = Region::filter(Region::name.eq("Heron Bay"))
+        .select(Region::meta.text_at(&["dup"]))
+        .all(db)
+        .await
+        .unwrap();
+    json!({"number": number.first().copied().flatten(), "dup": dup.into_iter().next().flatten()})
 }
