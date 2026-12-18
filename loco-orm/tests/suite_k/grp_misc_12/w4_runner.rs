@@ -57,6 +57,11 @@ async fn user_tables(db: &Db) -> Vec<String> {
         .collect()
 }
 
+/// The Postgres migration lock is keyed on the database alone (Rails' `crc32(current_database)`),
+/// and these tests share one: those that hold it, or time how long the next runner waits for it,
+/// take turns.
+static ADVISORY: scratch::Serial = scratch::Serial::new("w4_runner_ADVISORY");
+
 async fn count(db: &Db, sql: &str) -> i64 {
     let (n,): (i64,) = raw::query(sql).one(db).await.unwrap();
     n
@@ -496,6 +501,7 @@ async fn sqlite_lock_times_out() {
 
 #[tokio::test]
 async fn postgres_lock_times_out() {
+    let _turn = ADVISORY.lock().await;
     let Some(db) = common::pg("w4_run_lock").await else {
         return;
     };
@@ -522,6 +528,7 @@ async fn postgres_lock_times_out() {
 
 #[tokio::test]
 async fn two_runners_apply_once() {
+    let _turn = ADVISORY.lock().await;
     for db in dbs("w4_run_two").await {
         if db.dialect() == Dialect::Sqlite {
             // One in-memory connection: the runners queue on the pool instead.
@@ -579,6 +586,7 @@ async fn one_connection(name: &str) -> (scratch::Scratch, Vec<(Db, &'static str)
 /// instead of waiting for the dead run's statement to end.
 #[tokio::test]
 async fn dropped_run_stops_its_statement() {
+    let _turn = ADVISORY.lock().await;
     let (_file, dbs) = one_connection("w4_run_dropped").await;
     for (db, slow) in dbs {
         let m = Migrations::new()
