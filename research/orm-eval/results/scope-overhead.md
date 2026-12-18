@@ -45,3 +45,26 @@ and a `scope` wrap about 46 ns per request, which is below measurement noise on 
 a handler that wraps `db.scope` per request around a single SQLite find costs a repeatable +265..326 ns (16-19 %) on a 1.7 µs
 statement, a cost not explained by the 46 ns wrap plus 17 ns lookup (b1 with one scope open shows +65 ns), so it is negligible
 on Postgres and for any statement over about 10 µs, and still to be explained for in-process SQLite point reads.
+
+## After CORE item 7 (D3835, `25dd95d26`)
+
+Same harness, same VM, merged `claude/orm-unit-core @ 25dd95d26` (`Db::scope` returns `impl Future`, `Current::db()`).
+Raw data: `scope-overhead/scope-{sqlite,pg}-item7.json`.
+
+| measure | before | after | target |
+|---|---:|---:|---|
+| process default lookup, median / p99 ns | 44.6 / 81.7 | 21.1 / 38.8 | |
+| process default, allocations per op | 1 | **0** | 0: met |
+| `db.scope` lookup, median ns | 17.5 | 17.0 | |
+| trivial handler wrapped in `db.scope`, ns | +46 | +40..43 | |
+| handler with one find, sqlite, `scope` + `Current::get()` over explicit (1.66 µs) | +265..326 ns | **+159..200 ns** (3 reruns: 177, 159, 200; one earlier run 166) | < 70: **not met** |
+| handler with one find, PG | -0.6% | -1.1% (noise) | |
+
+End to end (scoped vs explicit), sqlite b1-b5: +2.6%, -0.1%, +3.5%, +1.7%, -1.9%; PG b1-b5: -1.7, -2.0, -3.8, -0.8, -2.4 %
+(inside the run-to-run noise on PG). Concurrency (1/64/1024/10k tasks): no errors, no contention; same-mode noise is still up to 25%.
+
+The per-request SQLite cost fell by about 40% but is 2-3x the target. The harness measures `db.scope(handler)` plus
+`&Current::get().unwrap()` inside it (the full pattern), so the number includes the 40 ns wrap and the 21 ns default
+lookup is not part of it; CORE's paired numbers (scope(Current) +116..129 ns) are lower than mine by about 50 ns.
+Both agree it is above 70 ns. Remaining suspects (not profiled yet): the extra allocation CORE reports for the scoped
+path (9 vs 8 per find), and the future wrapper not inlining across the async boundary.
