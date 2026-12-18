@@ -9,7 +9,7 @@ use chrono::{Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
 #[allow(dead_code)]
-pub const NOW: &str = "2026-03-15 12:00:00.000000";
+pub const NOW: &str = "2026-03-15 12:00:00";
 
 fn d(y: i32, m: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, day).unwrap()
@@ -34,7 +34,12 @@ fn milli(q: i64) -> String {
 }
 
 fn ts(date: NaiveDate, h: u32, mi: u32, s: u32, us: u32) -> String {
-    format!("{date} {h:02}:{mi:02}:{s:02}.{us:06}")
+    let frac = if us == 0 {
+        String::new()
+    } else {
+        format!(".{us:06}")
+    };
+    format!("{date} {h:02}:{mi:02}:{s:02}{frac}")
 }
 
 fn at(date: NaiveDate, h: u32) -> String {
@@ -98,13 +103,13 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
         .execute(&mut c)
         .await?;
     let mut tx = c.begin().await?;
-    let t0 = "2025-09-01 09:30:00.000000";
+    let t0 = "2025-09-01 09:30:00";
 
     for (id, code, name, price, uup, inc, active) in PLANS {
         sqlx::query("INSERT INTO plans (id, code, name, price, usage_unit_price, included_units, active, created_at) VALUES (?,?,?,?,?,?,?,?)")
             .bind(id).bind(code).bind(name).bind(cents(*price))
             .bind(uup.map(e4))
-            .bind(milli(*inc)).bind(active).bind("2025-01-01 00:00:00.000000")
+            .bind(milli(*inc)).bind(active).bind("2025-01-01 00:00:00")
             .execute(&mut *tx).await?;
     }
 
@@ -127,9 +132,9 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
             "umbrella",
             "Umbrella",
             "active",
-            Some("2026-02-01 08:00:00.000000"),
+            Some("2026-02-01 08:00:00"),
             1,
-            "2026-02-01 08:00:00.000000",
+            "2026-02-01 08:00:00",
         ),
         (5, "hooli", "Hooli", "active", None, 0, t0),
     ];
@@ -162,7 +167,7 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
             4,
             d(2026, 2, 1),
             d(2026, 2, 28),
-            Some("2026-02-01 08:00:00.000000"),
+            Some("2026-02-01 08:00:00"),
         ),
         (5, 5, 4, "active", 10, d(2026, 3, 1), d(2026, 3, 31), None),
         (
@@ -173,7 +178,7 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
             2,
             d(2025, 9, 1),
             d(2025, 9, 30),
-            Some("2025-10-01 00:00:00.000000"),
+            Some("2025-10-01 00:00:00"),
         ),
     ];
     for (id, t, p, st, seats, a, b, can) in &subs {
@@ -289,11 +294,11 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
 
     // credits
     let credits: &[(i64, i64, i64, &str, &str)] = &[
-        (1, 1, 5000, "goodwill", "2026-01-10 10:00:00.000000"),
-        (2, 1, -2000, "applied", "2026-02-01 09:00:00.000000"),
-        (3, 1, 1500, "referral", "2026-02-20 14:30:00.000000"),
-        (4, 1, 500, "promo", "2026-02-20 14:30:00.000000"),
-        (5, 2, 10000, "migration", "2026-02-05 00:00:00.000000"),
+        (1, 1, 5000, "goodwill", "2026-01-10 10:00:00"),
+        (2, 1, -2000, "applied", "2026-02-01 09:00:00"),
+        (3, 1, 1500, "referral", "2026-02-20 14:30:00"),
+        (4, 1, 500, "promo", "2026-02-20 14:30:00"),
+        (5, 2, 10000, "migration", "2026-02-05 00:00:00"),
     ];
     for (id, t, a, r, at_) in credits {
         sqlx::query(
@@ -312,17 +317,10 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     type AnchorRow<'a> = (i64, i64, i64, i64, &'a str, Option<&'a str>);
     let anchors: &[AnchorRow] = &[
         (1, 1, 1, 3000, "2026-01-31 23:59:59.999999", None),
-        (2, 1, 1, 5000, "2026-02-01 00:00:00.000000", None),
-        (
-            3,
-            1,
-            1,
-            1000,
-            "2026-03-14 10:00:00.000000",
-            Some("k-existing"),
-        ),
+        (2, 1, 1, 5000, "2026-02-01 00:00:00", None),
+        (3, 1, 1, 1000, "2026-03-14 10:00:00", Some("k-existing")),
         (4, 2, 2, 7000, "2026-02-28 23:59:59.999999", None),
-        (5, 2, 2, 11000, "2026-03-01 00:00:00.000000", None),
+        (5, 2, 2, 11000, "2026-03-01 00:00:00", None),
         (6, 2, 2, 13000, "2026-03-01 00:00:00.000001", None),
     ];
     for (id, t, s, q, at_, key) in anchors {

@@ -13,17 +13,6 @@ DIALECT = ar_connect(path)
 # server is configured like the process). `ar_connect` pins UTC, so say it here (D2500).
 ActiveRecord::Base.connection.execute("SET TIME ZONE '#{ENV.fetch("TZ")}'") if LOCAL && DIALECT == :postgres
 
-unless DIALECT == :postgres
-  # The SQLite text form the Loco side writes (six digits), as the other corpus apps do.
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = (LOCAL ? value.getlocal : value.getutc) if value.acts_like?(:time)
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
-
 BASE = Time.utc(2026, 12, 10, 12, 0, 0)
 $offset = 0
 class << Time

@@ -22,7 +22,12 @@ pub fn dt(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32, us: u32) -> NaiveDat
 }
 
 pub fn ts(t: NaiveDateTime) -> String {
-    t.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 pub fn dec(s: &str) -> Decimal {

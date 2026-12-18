@@ -6,7 +6,7 @@ mod seedvary;
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
-const SEED: &str = "2026-02-01 00:00:00.000000";
+const SEED: &str = "2026-02-01 00:00:00";
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     seed_base(url).await?;

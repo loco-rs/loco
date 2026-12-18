@@ -18,7 +18,7 @@ pub fn at(off: i64) -> NaiveDateTime {
 }
 
 pub fn ts(off: i64) -> String {
-    at(off).format("%Y-%m-%d %H:%M:%S.000000").to_string()
+    at(off).format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 pub struct A {

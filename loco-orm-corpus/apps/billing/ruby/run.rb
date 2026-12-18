@@ -12,15 +12,6 @@ DIALECT = ar_connect(path, timeout_ms: 5000)
 IS_PG = DIALECT == :postgres
 
 NOW = Time.utc(2026, 3, 15, 12, 0, 0)
-unless IS_PG
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
 class << Time
   def now(**) = NOW.dup
 end

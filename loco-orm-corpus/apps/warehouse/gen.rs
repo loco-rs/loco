@@ -12,7 +12,7 @@ pub const NOW: i64 = 1_772_809_200;
 pub fn db_ts(utc: i64) -> String {
     DateTime::from_timestamp(utc, 0)
         .unwrap()
-        .format("%Y-%m-%d %H:%M:%S.000000")
+        .format("%Y-%m-%d %H:%M:%S")
         .to_string()
 }
 

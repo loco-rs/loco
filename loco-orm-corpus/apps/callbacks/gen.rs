@@ -18,7 +18,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (title, hits) in POSTS {
-        sqlx::query("INSERT INTO posts (title, hits, created_at, updated_at) VALUES (?,?,'2026-02-01 00:00:00.000000','2026-02-01 00:00:00.000000')")
+        sqlx::query("INSERT INTO posts (title, hits, created_at, updated_at) VALUES (?,?,'2026-02-01 00:00:00','2026-02-01 00:00:00')")
             .bind(title)
             .bind(hits)
             .execute(&mut *tx)

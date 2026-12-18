@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2025-01-01 00:30:00.000000";
+pub const NOW: &str = "2025-01-01 00:30:00";
 
 /// (id, owner, balance)
 const ACCOUNTS: &[(i64, &str, i64)] = &[
