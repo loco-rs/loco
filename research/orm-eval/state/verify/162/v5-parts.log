@@ -1,0 +1,6 @@
+2026-12-17T23:26:49Z part a start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-17T23:26:49Z   - guide_cov rc=0
+2026-12-18T00:04:39Z   - mutants rc=0
+2026-12-18T00:05:01Z   - rustdoc rc=0
+2026-12-18T00:05:01Z   - api_scan rc=0 api_scan: 0 violations over 5363 public items
+2026-12-18T00:05:01Z part a end
