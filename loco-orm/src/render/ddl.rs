@@ -16,12 +16,9 @@ use crate::ast::ddl::{
 };
 use crate::error::{Dialect, Error, Result};
 use crate::pg_value::PgKind;
-use crate::types::Bind;
+use crate::types::{quoted_date, quoted_time, Bind};
 
 const MAX_NAME: usize = 63;
-const SQLITE_TIMESTAMP: &str = "%Y-%m-%d %H:%M:%S%.6f";
-/// Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
-const SQLITE_TIME: &str = "2000-01-01 %H:%M:%S%.6f";
 
 pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
@@ -328,13 +325,12 @@ fn textual_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
 fn temporal_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     let sqlite = dialect == Dialect::Sqlite;
     Ok(match bind {
-        Bind::Timestamp(v) if sqlite => {
-            text_literal(&v.naive_utc().format(SQLITE_TIMESTAMP).to_string())
-        }
+        Bind::Timestamp(v) if sqlite => text_literal(&quoted_date(&v.naive_utc())),
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
-        Bind::NaiveDateTime(v) => text_literal(&v.format(SQLITE_TIMESTAMP).to_string()),
+        Bind::NaiveDateTime(v) => text_literal(&quoted_date(v)),
         Bind::Date(v) => text_literal(&v.format("%Y-%m-%d").to_string()),
-        Bind::Time(v) if sqlite => text_literal(&v.format(SQLITE_TIME).to_string()),
+        // Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
+        Bind::Time(v) if sqlite => text_literal(&quoted_time(*v)),
         Bind::Time(v) => text_literal(&v.format("%H:%M:%S%.6f").to_string()),
         _ => return Err(misrouted_literal()),
     })

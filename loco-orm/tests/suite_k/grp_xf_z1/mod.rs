@@ -33,6 +33,7 @@ mod xi_preload_hops;
 mod xi_self_exists;
 mod xi_strict_assoc_option;
 mod xi_validate_options;
+mod xi_whole_second;
 mod xj_required;
 mod xj_trial;
 mod xj_views;
