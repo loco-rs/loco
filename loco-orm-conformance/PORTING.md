@@ -192,8 +192,8 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
 `tests/transactions/transactions.rs` are the first ports of the write path.
 
 - **No `save`.** Rails `topic.approved = true; topic.save` is
-  `topic.change().approved(true).update(&tx)`, which returns the stored row; a new
-  record is `Topic::new().title(..).create(&tx)`. Where Rails then reads the in-memory
+  `topic.change().set(Topic::approved, true).update(&tx)`, which returns the stored row; a new
+  record is `Topic::new().set(Topic::title, ..).create(&tx)`. Where Rails then reads the in-memory
   object, keep the row `update` returned (or `reload`); where it re-finds, `find`.
   `update_columns`, `update_column` and `update!` are the same call (no hooks to skip).
 - **`assert_difference "X.count", n`** is a count before and after; `check` the
