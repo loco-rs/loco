@@ -88,8 +88,6 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
     ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
     ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
-    ("trial_xj", "sqlite", "T13 `update_all` without `no_touch` leaves `updated_at` where ActiveRecord's reference stamps it (table issues, row 3)"),
-    ("trial_xj", "pg", "T13 `update_all` without `no_touch` leaves `updated_at` where ActiveRecord's reference stamps it (table issues, row 3)"),
 ];
 
 fn known_failing(app: &str, dialect: &str) -> Option<&'static str> {

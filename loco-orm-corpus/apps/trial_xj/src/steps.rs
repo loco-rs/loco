@@ -483,6 +483,7 @@ async fn t13(db: &Db) -> Value {
     let b = Issue::filter(Issue::state.eq(IssueState::InProgress))
         .change()
         .set(Issue::priority, Issue::priority + 10)
+        .set(Issue::updated_at, db.now())
         .update_all(db)
         .await
         .unwrap();
