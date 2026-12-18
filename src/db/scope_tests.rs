@@ -262,23 +262,44 @@ async fn task_runs_on_the_app_database_postgres() {
     task_runs_on_the_app_database(Backend::Postgres).await;
 }
 
-/// Like [`on_app_db`], but false when no database resolves: a bare
-/// `tokio::spawn` may run after another test has dropped its default.
-async fn resolves_to_app_db() -> bool {
+/// A table name no other test's database has.
+fn unique_table() -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("spawn_mark_{}_{n}", std::process::id())
+}
+
+/// Whether the database statements run on when none is named holds `table`;
+/// false when none resolves.
+async fn resolves_to_db_with(table: String) -> bool {
     match Current::get() {
-        Ok(current) => current.schema().table_exists(PROBE).await.unwrap_or(false),
+        Ok(current) => current.schema().table_exists(&table).await.unwrap_or(false),
         Err(_) => false,
     }
 }
 
 async fn spawn_runs_on_the_spawning_database(backend: Backend) {
     let f = fixture(backend).await;
+    // The process default is global, and a concurrent test may make its own
+    // app database (with its own probe table) the default. So this test marks
+    // its app database with a table only it has, and probes for that.
+    let mark = unique_table();
+    f.ctx
+        .db
+        .raw_connection()
+        .execute(&format!("CREATE TABLE {mark} (id integer)"))
+        .await
+        .expect("create the marker table");
     let (spawned, bare) = f
         .ctx
         .db
         .scope(async {
-            let spawned = crate::spawn(on_app_db()).await.expect("join");
-            let bare = tokio::spawn(resolves_to_app_db()).await.expect("join");
+            let spawned = crate::spawn(resolves_to_db_with(mark.clone()))
+                .await
+                .expect("join");
+            let bare = tokio::spawn(resolves_to_db_with(mark.clone()))
+                .await
+                .expect("join");
             (spawned, bare)
         })
         .await;

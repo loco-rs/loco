@@ -153,6 +153,37 @@ async fn drift(db: &Db) -> Result<()> {
     let mut keys: Vec<Option<Decimal>> = grouped.iter().map(|(k, _)| *k).collect();
     keys.dedup();
     assert_eq!(keys, [Some(d("2.5")), Some(d("19.99"))]);
+    // As ActiveRecord 8.1: `distinct` compares the stored floats, so 19.99 comes twice; a grouped calculation merges the keys
+    // after the read and the last group in the SQL order wins (`group(:price).order(..).maximum(:id)`).
+    let distinct = Line::query()
+        .distinct()
+        .order(Line::price)
+        .pluck(Line::price, db)
+        .await?;
+    assert_eq!(
+        distinct,
+        [Some(d("2.5")), Some(d("19.99")), Some(d("19.99"))]
+    );
+    let n = Line::query()
+        .group(Line::price)
+        .order(Line::price)
+        .count(db)
+        .await?;
+    assert_eq!((n.len(), n[&Some(d("19.99"))]), (2, 1));
+    let by = |o| {
+        Line::query()
+            .group(Line::price)
+            .order(o)
+            .maximum(Line::id, db)
+    };
+    assert_eq!(
+        by(Line::price.asc()).await?[&Some(d("19.99"))],
+        Some(Id::new(11))
+    );
+    assert_eq!(
+        by(Line::price.desc()).await?[&Some(d("19.99"))],
+        Some(Id::new(10))
+    );
     let max = Line::query().maximum(Line::price, db).await?;
     assert_eq!(max, Some(d("19.99")));
     let min = Line::query().minimum(Line::price, db).await?;
