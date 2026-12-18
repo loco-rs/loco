@@ -584,7 +584,7 @@ macro_rules! agg_plain {
     ($q:expr, $db:expr, $c:expr, $f:expr) => {{
         let e = |e: loco_orm::Error| e.to_string();
         match $f {
-            "sum" => Ok(json!($q.sum($c, $db).await.map_err(e)?.unwrap_or(0))), // N6
+            "sum" => Ok(json!($q.sum($c, $db).await.map_err(e)?)),
             "min" => Ok(json!(Flat::flat($q.minimum($c, $db).await.map_err(e)?))),
             "max" => Ok(json!(Flat::flat($q.maximum($c, $db).await.map_err(e)?))),
             "avg" => Ok($q
@@ -605,8 +605,8 @@ macro_rules! agg_grouped {
                 .await
                 .map_err(e)?
                 .into_iter()
-                .map(|(k, n)| json!([kj(&k), n.unwrap_or(0)]))
-                .collect(), // N6
+                .map(|(k, n)| json!([kj(&k), n]))
+                .collect(),
             "min" => $g
                 .minimum($c, $db)
                 .await
