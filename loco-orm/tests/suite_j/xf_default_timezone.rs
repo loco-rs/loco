@@ -100,7 +100,7 @@ async fn the_default_is_utc_and_the_option_reads_back() {
             .await
             .unwrap();
         if db.dialect() == Dialect::Sqlite {
-            assert_eq!(stored_text(&db).await, ["2026-01-15 12:00:00.000000"]);
+            assert_eq!(stored_text(&db).await, ["2026-01-15 12:00:00"]);
         }
     }
     for db in sessions("xf_tz_local_opt", |o| {
@@ -140,9 +140,9 @@ async fn sqlite_writes_and_reads_local_wall_time() {
             assert_eq!(
                 stored_text(&db).await,
                 [
-                    "2026-01-15 07:00:00.000000",
+                    "2026-01-15 07:00:00",
                     "2026-07-15 08:00:00.250000",
-                    "2026-01-15 13:30:00.000000"
+                    "2026-01-15 13:30:00"
                 ]
             );
         }
@@ -201,8 +201,8 @@ async fn sqlite_decodes_wall_time_with_dst_edges() {
 #[tokio::test]
 async fn an_inlined_literal_is_local_wall_time() {
     for (zone_opt, expected) in [
-        (DefaultTimezone::Local, "2026-01-15 07:00:00.000000"),
-        (DefaultTimezone::Utc, "2026-01-15 12:00:00.000000"),
+        (DefaultTimezone::Local, "2026-01-15 07:00:00"),
+        (DefaultTimezone::Utc, "2026-01-15 12:00:00"),
     ] {
         for db in sessions("xf_tz_literal", |o| {
             o.default_timezone(zone_opt).prepared_statements(false)

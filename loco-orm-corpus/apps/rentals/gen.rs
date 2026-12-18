@@ -17,7 +17,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         .execute(&mut c)
         .await?;
     let mut tx = c.begin().await?;
-    let ts = "2025-01-01 00:00:00.000000";
+    let ts = "2025-01-01 00:00:00";
 
     for (id, name, superhost) in [
         (1, "Ana Ruiz", 1),

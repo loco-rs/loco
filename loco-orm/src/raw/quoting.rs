@@ -46,17 +46,7 @@ pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
         Bind::F64(v) if !v.is_finite() => non_finite(*v),
         Bind::Decimal(d) => d.to_string(),
         Bind::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
-        // Rails' `quoted_date` appends `.usec` (six digits) only when `usec > 0`.
-        Bind::Time(t) => {
-            use chrono::Timelike as _;
-            let micros = t.nanosecond() / 1000;
-            let tail = if micros > 0 {
-                format!(".{micros:06}")
-            } else {
-                String::new()
-            };
-            format!("'2000-01-01 {}{tail}'", t.format("%H:%M:%S"))
-        }
+        Bind::Time(t) => format!("'{}'", crate::types::quoted_time(*t)),
         other => ddl::literal(other, dialect)?,
     })
 }

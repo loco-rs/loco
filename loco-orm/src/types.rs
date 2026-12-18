@@ -283,6 +283,53 @@ impl Bind {
     }
 }
 
+/// Rails' `quoted_date`: `YYYY-MM-DD HH:MM:SS`, with `.ffffff` only when the microseconds are not
+/// zero; as chrono's `%F %T%.6f` without its per-call format-string parse (~4.3 M instructions per
+/// 1000-row insert). Anything outside the plain shape (year outside 0..=9999, leap-second nanos)
+/// goes through chrono.
+pub(crate) fn quoted_date(v: &NaiveDateTime) -> String {
+    use chrono::{Datelike, Timelike};
+    let (year, nanos) = (v.year(), v.nanosecond());
+    if !(0..=9999).contains(&year) || nanos >= 1_000_000_000 {
+        return v
+            .format(if nanos < 1000 { "%F %T" } else { "%F %T%.6f" })
+            .to_string();
+    }
+    let mut out = [b'0'; 26];
+    let mut put = |at: usize, width: usize, mut n: u32| {
+        for i in (0..width).rev() {
+            out[at + i] = b'0' + (n % 10) as u8;
+            n /= 10;
+        }
+    };
+    put(0, 4, year as u32);
+    put(5, 2, v.month());
+    put(8, 2, v.day());
+    put(11, 2, v.hour());
+    put(14, 2, v.minute());
+    put(17, 2, v.second());
+    put(20, 6, nanos / 1000);
+    out[4] = b'-';
+    out[7] = b'-';
+    out[10] = b' ';
+    out[13] = b':';
+    out[16] = b':';
+    out[19] = b'.';
+    // Every byte is ASCII: one bulk copy, not a push per char.
+    std::str::from_utf8(&out[..if nanos < 1000 { 19 } else { 26 }])
+        .map(str::to_owned)
+        .unwrap_or_default()
+}
+
+/// Rails' `quoted_time`: the time of day on 2000-01-01, as [`quoted_date`] writes it.
+pub(crate) fn quoted_time(t: Time) -> String {
+    quoted_date(
+        &chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+            .unwrap_or_default()
+            .and_time(t),
+    )
+}
+
 /// Truncate a timestamp to microseconds, the precision both dialects store.
 #[must_use]
 #[doc(hidden)]

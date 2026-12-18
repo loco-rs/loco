@@ -13,17 +13,6 @@ IS_PG = DIALECT == :postgres
 BUSY_ERROR = IS_PG ? ActiveRecord::LockWaitTimeout : SQLite3::BusyException
 
 NOW = Time.utc(2025, 3, 10, 15, 30, 0)
-# SQLite timestamps are text. AR omits ".000000" when usec = 0; the corpus stores the fixed
-# 6-digit form (gen.rs, CONVENTIONS section 13.3) and text comparison needs the same form.
-unless IS_PG
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
 # Every timestamp a step writes is NOW (CONVENTIONS section 2).
 class << Time
   def now(**) = NOW.dup
@@ -183,8 +172,7 @@ STEPS["saas.12"] = lambda do
   p1 = base.limit(50).to_a
   next { page1: p1.map(&:id), cursor: nil, page2: [] } if p1.size < 50
   l = p1.last
-  # SQLite stores text with six fractional digits; bind the same text so equality holds.
-  c = l.created_at.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
+  c = l.created_at
   p2 = base.where("created_at < ? OR (created_at = ? AND id < ?)", c, c, l.id).limit(50).to_a
   { page1: p1.map(&:id), cursor: "#{ts(l.created_at)}|#{l.id}", page2: p2.map(&:id) }
 end

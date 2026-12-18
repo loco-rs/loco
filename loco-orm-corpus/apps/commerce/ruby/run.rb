@@ -64,9 +64,7 @@ def tsv(t)
   t.nil? ? nil : t.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")
 end
 
-def stor(t)
-  t.utc.strftime("%Y-%m-%d %H:%M:%S.%6N")
-end
+def stor(t) = ActiveRecord::Base.connection.quoted_date(t.utc)
 
 # No process clock (CONVENTIONS): every automatic timestamp is exactly NOW.
 module FixedNow
@@ -74,15 +72,6 @@ module FixedNow
 end
 ActiveRecord::Base.singleton_class.prepend(FixedNow)
 ActiveRecord::Base.prepend(Module.new { private def current_time_from_proper_timezone = NOW })
-
-# Stored timestamps are fixed-width text (CONVENTIONS 3): always six fractional digits.
-module Micros
-  def quoted_date(value)
-    s = super
-    value.respond_to?(:usec) && !s.include?(".") ? "#{s}.#{format("%06d", value.usec)}" : s
-  end
-end
-ActiveRecord::Base.connection.class.prepend(Micros)
 
 STEPS = {}
 

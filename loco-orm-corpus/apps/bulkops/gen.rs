@@ -41,7 +41,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             .await?;
     }
     for (t, e, n, s, v, a) in MEMBERS {
-        sqlx::query("INSERT INTO members (team_id, email, name, score, visits, active, created_at, updated_at) VALUES (?,?,?,?,?,?,'2026-02-01 00:00:00.000000','2026-02-01 00:00:00.000000')")
+        sqlx::query("INSERT INTO members (team_id, email, name, score, visits, active, created_at, updated_at) VALUES (?,?,?,?,?,?,'2026-02-01 00:00:00','2026-02-01 00:00:00')")
             .bind(t).bind(e).bind(n).bind(s).bind(v).bind(a)
             .execute(&mut *tx).await?;
     }

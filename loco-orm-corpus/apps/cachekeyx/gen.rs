@@ -36,14 +36,14 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             "beta",
             "2026-01-09 00:00:01.000001",
             Some("2026-02-01 08:00:00.500000"),
-            Some("2026-02-02 08:00:00.000000"),
+            Some("2026-02-02 08:00:00"),
         ),
         (
             3,
             2,
             "gamma",
-            "2026-01-10 10:10:10.000000",
-            Some("2026-01-10 10:10:10.000000"),
+            "2026-01-10 10:10:10",
+            Some("2026-01-10 10:10:10"),
             None,
         ),
         (
@@ -52,9 +52,9 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             "delta",
             "2026-01-11 23:59:59.999999",
             Some("2026-03-05 01:02:03.040506"),
-            Some("2026-03-04 00:00:00.000000"),
+            Some("2026-03-04 00:00:00"),
         ),
-        (5, 1, "epsilon", "2026-01-12 06:00:00.000000", None, None),
+        (5, 1, "epsilon", "2026-01-12 06:00:00", None, None),
     ];
     for (id, shop, title, created, updated, edited) in notes {
         sqlx::query("INSERT INTO notes (id, shop_id, title, created_at, updated_at, edited_at) VALUES (?,?,?,?,?,?)")
