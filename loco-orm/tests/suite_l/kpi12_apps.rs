@@ -92,12 +92,6 @@ const KNOWN_FAILING: &[(&str, &str, &str)] = &[
     ("scopesx2", "pg", "X05-X06: same as guild (42P10)"),
     ("wherex", "sqlite", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
     ("wherex", "pg", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
-    ("callbackscope", "sqlite", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
-    ("callbackscope", "pg", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
-    ("errorsapi", "sqlite", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
-    ("errorsapi", "pg", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
-    ("shards", "sqlite", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
-    ("shards", "pg", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
 ];
 
 fn known_failing(app: &str, dialect: &str) -> Option<&'static str> {
