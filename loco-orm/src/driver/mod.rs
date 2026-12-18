@@ -910,13 +910,15 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
                 let conn = conn.ok_or_else(gone)?;
-                let tx = opentx::PgTx::begin(
-                    conn,
-                    sql,
-                    copy_at.timeout.map(|d| (d, copy_at.lost.clone())),
-                )
-                .await
-                .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
+                // Under the deadline like any round-trip: on expiry the half-begun
+                // transaction is dropped, and its drop rolls back or closes the connection.
+                let deadline = copy_at.timeout.map(|d| (d, copy_at.lost.clone()));
+                let tx = bounded(copy_at.timeout, Phase::InTransaction, async {
+                    opentx::PgTx::begin(conn, sql, deadline)
+                        .await
+                        .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
+                })
+                .await?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
         }
