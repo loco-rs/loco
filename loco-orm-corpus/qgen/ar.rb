@@ -6,7 +6,9 @@ require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
 class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id
+  enum :status, %w[draft review published archived].index_by(&:itself)
+end
 class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
 COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
