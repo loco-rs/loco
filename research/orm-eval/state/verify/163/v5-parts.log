@@ -19,3 +19,9 @@
 2026-12-18T02:47:05Z   - eval rc=0
 2026-12-18T02:47:05Z   - round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
 2026-12-18T02:47:05Z part e end
+2026-12-18T02:47:22Z part bench start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T02:56:16Z   - bench rc=0
+2026-12-18T02:56:16Z part bench end
+2026-12-18T02:56:27Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T03:08:02Z   - kpi12 apps rc=0 test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 460.57s
+2026-12-18T03:08:02Z part kpi12 end
