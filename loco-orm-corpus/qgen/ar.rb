@@ -14,6 +14,7 @@ MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
 COLS = { "authors" => %w[id name age active city posts_count], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
+TS_COLS = %w[published_at].freeze
 
 def jv(x)
   x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
