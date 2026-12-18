@@ -628,7 +628,7 @@ pg_type!(
 
 /// A `money` amount. PostgreSQL stores whole cents; the fractional digits are the database's
 /// `lc_monetary` (two for the usual locales).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Money(pub Decimal);
 
 impl Money {

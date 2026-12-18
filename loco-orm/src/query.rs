@@ -47,7 +47,10 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::expr::{self, ByExpr, ByGrouping, Cond, GroupingElement, IntoCond, IntoExpr, IntoOrder};
+use crate::expr::{
+    self, ByExpr, ByGrouping, Cond, Expr, GroupingElement, IntoCond, IntoExpr, IntoOrder, NullSafe,
+    Summable,
+};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
@@ -1374,7 +1377,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X: IntoExpr,
         X::Scope: Within<S, I>,
         V: IntoIterator,
-        V::Item: crate::expr::NullSafe<X, W>,
+        V::Item: NullSafe<X, W>,
     {
         self.in_order_values(column, values, true)
     }
@@ -1386,7 +1389,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X: IntoExpr,
         X::Scope: Within<S, I>,
         V: IntoIterator,
-        V::Item: crate::expr::NullSafe<X, W>,
+        V::Item: NullSafe<X, W>,
     {
         self.in_order_values(column, values, false)
     }
@@ -1395,12 +1398,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         X: IntoExpr,
         V: IntoIterator,
-        V::Item: crate::expr::NullSafe<X, W>,
+        V::Item: NullSafe<X, W>,
     {
         let column = column.into_node();
         let values: Vec<Node> = values
             .into_iter()
-            .map(|v| crate::expr::NullSafe::null_safe_node(v).0)
+            .map(|v| NullSafe::null_safe_node(v).0)
             .collect();
         if values.is_empty() {
             return self.none();
@@ -2652,24 +2655,28 @@ impl<M: Model, S, L> Query<M, S, L> {
         })
     }
 
-    /// `SUM(expr)` over the matching rows (Rails `sum(:col)`); `None` over no rows.
+    /// `SUM(expr)` over the matching rows (Rails `sum(:col)`); zero over no rows, as Rails.
     pub async fn sum<X, I, E>(
         mut self,
         expr: X,
         db: &E,
-    ) -> Result<Option<<X::Type as crate::expr::Summable>::Sum>>
+    ) -> Result<Option<<X::Type as Summable>::Sum>>
     where
         X: IntoExpr,
-        X::Type: crate::expr::Summable,
+        X::Type: Summable,
         X::Scope: Within<S, I>,
         E: Executor,
     {
         // Rails `distinct.sum(:col)` is `SUM(DISTINCT col)` (HT, D202).
-        if self.ast.distinct {
-            self.ast.distinct = false;
-            return self.aggregate(crate::expr::sum_distinct(expr), db).await;
-        }
-        self.aggregate(expr::sum(expr), db).await
+        let sum = if std::mem::take(&mut self.ast.distinct) {
+            self.aggregate(expr::sum_distinct(expr), db).await?
+        } else {
+            self.aggregate(expr::sum(expr), db).await?
+        };
+        Ok(<X::Type as Summable>::read_sum::<X>(
+            sum,
+            db.dialect() == Dialect::Sqlite,
+        ))
     }
 
     /// `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows.
@@ -2696,14 +2703,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<Option<f64>>
     where
         X: IntoExpr,
-        X::Type: crate::expr::Summable,
+        X::Type: Summable,
         X::Scope: Within<S, I>,
         E: Executor,
     {
         // `distinct.average(:col)` is `AVG(DISTINCT col)`.
-        if self.ast.distinct {
-            self.ast.distinct = false;
-            return self.aggregate(crate::expr::avg_distinct(expr), db).await;
+        if std::mem::take(&mut self.ast.distinct) {
+            return self.aggregate(expr::avg_distinct(expr), db).await;
         }
         self.aggregate(expr::avg(expr), db).await
     }
@@ -2714,7 +2720,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// row sends no statement and is `None`.
     pub async fn calculate<Sc, T, N, I, E>(
         self,
-        aggregate: crate::expr::Expr<crate::scope::Agg<Sc>, T, N>,
+        aggregate: Expr<crate::scope::Agg<Sc>, T, N>,
         db: &E,
     ) -> Result<Option<T>>
     where
@@ -2724,14 +2730,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
     {
         // Read as nullable whatever the aggregate's own nullability: an empty window has no row.
-        self.aggregate::<Sc, T, I, E>(crate::expr::Expr::from_node(aggregate.into_node()), db)
+        self.aggregate::<Sc, T, I, E>(Expr::from_node(aggregate.into_node()), db)
             .await
     }
 
     /// One aggregate over the whole query: the order goes (a grouped database rejects it).
     async fn aggregate<Sc, T, I, E>(
         mut self,
-        agg: crate::expr::Expr<crate::scope::Agg<Sc>, T, crate::types::Nullable>,
+        agg: Expr<crate::scope::Agg<Sc>, T, crate::types::Nullable>,
         db: &E,
     ) -> Result<Option<T>>
     where
@@ -3807,16 +3813,18 @@ impl<S, M, K> Grouped<S, M, K> {
         self,
         expr: X,
         db: &E,
-    ) -> Result<HashMap<K, Option<<X::Type as crate::expr::Summable>::Sum>>>
+    ) -> Result<HashMap<K, Option<<X::Type as Summable>::Sum>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
-        X::Type: crate::expr::Summable,
+        X::Type: Summable,
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::sum(expr),), db, |(v,)| v)
-            .await
+        let sqlite = db.dialect() == Dialect::Sqlite;
+        let sums = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::sum(expr),), db, |(v,)| v);
+        let read = |(k, v)| (k, <X::Type as Summable>::read_sum::<X>(v, sqlite));
+        Ok(sums.await?.into_iter().map(read).collect())
     }
 
     /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
@@ -3824,7 +3832,7 @@ impl<S, M, K> Grouped<S, M, K> {
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
-        X::Type: crate::expr::Summable,
+        X::Type: Summable,
         X::Scope: Within<S, I>,
         E: Executor,
     {

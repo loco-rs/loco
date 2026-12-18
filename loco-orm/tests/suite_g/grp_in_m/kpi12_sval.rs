@@ -2152,16 +2152,16 @@ async fn null_all(d: &str, db: &Db) -> Result<()> {
             .create(db)
             .await?;
     }
-    // aggregates over an all-NULL column are NULL, over no rows too, and never an error
-    assert_eq!(Nl::query().sum(Nl::a, db).await?, None, "{d}");
+    // aggregates over an all-NULL column are NULL (a sum is zero, as Rails), over no rows too, and never an error
+    assert_eq!(Nl::query().sum(Nl::a, db).await?, Some(0), "{d}");
     assert_eq!(Nl::query().minimum(Nl::a, db).await?, None, "{d}");
     assert_eq!(Nl::query().maximum(Nl::a, db).await?, None, "{d}");
     assert_eq!(Nl::query().average(Nl::a, db).await?, None, "{d}");
-    assert_eq!(Nl::query().sum(Nl::c, db).await?, None, "{d}");
+    assert_eq!(Nl::query().sum(Nl::c, db).await?, Some(0.0), "{d}");
     assert_eq!(Nl::query().minimum(Nl::b, db).await?, None, "{d}");
     assert_eq!(Nl::query().maximum(Nl::b, db).await?, None, "{d}");
     let none = Nl::filter(Nl::g.eq("none"));
-    assert_eq!(none.sum(Nl::a, db).await?, None, "{d}");
+    assert_eq!(none.sum(Nl::a, db).await?, Some(0), "{d}");
     assert_eq!(Nl::filter(Nl::g.eq("none")).count(db).await?, 0, "{d}");
     // the rows themselves are there: five rows, NULL in every nullable column
     assert_eq!(Nl::count(db).await?, 5, "{d}");
