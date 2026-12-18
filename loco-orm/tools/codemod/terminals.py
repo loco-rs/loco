@@ -239,7 +239,7 @@ def process_file(path, rel, names, apply, tx_mode, report):
         text = open(path, encoding='utf-8').read()
     except (UnicodeDecodeError, OSError):
         return False
-    if opens_many_dbs(text) and not path.endswith(('.md', '.mdx')):
+    if opens_many_dbs(text) and not path.endswith(('.md', '.mdx')) and rel not in FORCE_MULTI_DB:
         MULTI_DB.append(rel)
         return False
     starts = [0] + [m.end() for m in re.finditer('\n', text)]
@@ -257,6 +257,7 @@ def process_file(path, rel, names, apply, tx_mode, report):
 
 
 MULTI_DB = []
+FORCE_MULTI_DB = set()
 
 
 def opens_many_dbs(text):
@@ -277,10 +278,12 @@ def main():
     ap.add_argument('--index', default='skills/loco/orm-index.md')
     ap.add_argument('--apply', action='store_true', help='write the rewrites (default: dry run)')
     ap.add_argument('--tx-mode', choices=['on', 'drop'], default='drop', help="tx sites: drop the arg (default; the transaction block scopes itself) or `.on(tx)`")
+    ap.add_argument('--force-multi-db', nargs='*', default=[], help='files (relative to --root) that open several Dbs but whose terminals all use one handle: process them anyway')
     ap.add_argument('--area-depth', type=int, default=2)
     ap.add_argument('--list', action='store_true', help='print every site, not only the counts')
     ap.add_argument('--exts', default='.rs,.t,.md,.mdx')
     a = ap.parse_args()
+    FORCE_MULTI_DB.update(a.force_multi_db)
 
     if a.names:
         names = {l.strip() for l in open(a.names) if l.strip()}
