@@ -25,3 +25,10 @@
 2026-12-18T02:56:27Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
 2026-12-18T03:08:02Z   - kpi12 apps rc=0 test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 460.57s
 2026-12-18T03:08:02Z part kpi12 end
+2026-12-18T03:19:28Z part clippy start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T03:20:38Z   - clippy loco-orm --all-features rc=0
+2026-12-18T03:24:11Z   - clippy loco-orm-conformance rc=0
+2026-12-18T03:25:11Z   - clippy loco-rs rc=0
+2026-12-18T03:25:16Z   - clippy loco-gen rc=0
+2026-12-18T03:25:17Z   - clippy loco-gen --all-features rc=0
+2026-12-18T03:25:17Z part clippy end
