@@ -131,7 +131,7 @@ def run(tree)
     return g.public_send(fn, tree["col"]).map { |k, v| [k, norm.(v)] }
   when "preload"
     reflection = t.reflect_on_association(tree["rel"].to_sym)
-    return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
+    return rel.preload(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
   when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, jv(r[c])] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }

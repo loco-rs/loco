@@ -199,7 +199,8 @@ def check_meta(t, res):
     if "aggwhole" in res and "ok" in base and "ok" in res["aggwhole"]:
         vals = [v for _, v in base["ok"] if v is not None]
         whole = res["aggwhole"]["ok"]
-        if t["fn"] == "sum": want = sum(vals)
+        # a distinct sum does not decompose: a value in two groups counts once in the whole but once per group
+        if t["fn"] == "sum" and not t.get("distinct"): want = sum(vals)
         elif t["fn"] == "min": want = min(vals) if vals else None
         elif t["fn"] == "max": want = max(vals) if vals else None
         else: want = "skip"
