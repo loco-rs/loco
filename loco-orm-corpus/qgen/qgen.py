@@ -89,6 +89,15 @@ def gen_tree(r):
         gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
         t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
+    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:
+        icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
+        if icols:
+            w = {"where": t["where"]} if "where" in t else {}
+            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w}
+            if r.random() < .65:
+                gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
+                t["op"] = "gagg"; t["group"] = r.choice(gcols)
+                if r.random() < .7: t["having"] = r.randint(2, 6)
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -142,6 +151,11 @@ def metamorphic(t):
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
         d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+    if t["op"] == "gagg" and "having" not in t:
+        d.append(("aggwhole", {k: v for k, v in t.items() if k not in ("group", "having")} | {"op": "agg"}))
+    if t["op"] == "gagg" and "having" in t:
+        d.append(("aggnohaving", {k: v for k, v in t.items() if k != "having"}))
+        d.append(("aggcount", {k: v for k, v in t.items() if k not in ("fn", "col")} | {"op": "group"}))
     if t["op"] in ("rows", "ids") and total(t) and t.get("limit") and not t.get("distinct") and not t.get("join"):
         lim = t["limit"]; whole = {k: v for k, v in t.items() if k not in ("limit", "offset")}
         d.append(("whole", whole))
@@ -174,6 +188,18 @@ def check_meta(t, res):
     if "nohaving" in res and "ok" in base and "ok" in res["nohaving"]:
         want = [x for x in res["nohaving"]["ok"] if x[1] >= t["having"]]
         if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having != filtered groups")
+    if "aggwhole" in res and "ok" in base and "ok" in res["aggwhole"]:
+        vals = [v for _, v in base["ok"] if v is not None]
+        whole = res["aggwhole"]["ok"]
+        if t["fn"] == "sum": want = sum(vals)
+        elif t["fn"] == "min": want = min(vals) if vals else None
+        elif t["fn"] == "max": want = max(vals) if vals else None
+        else: want = "skip"
+        if want != "skip" and want != whole: out.append(f"group {t['fn']}s combine to {want}, whole is {whole}")
+    if "aggnohaving" in res and "ok" in base and "ok" in res["aggnohaving"] and "aggcount" in res and "ok" in res["aggcount"]:
+        keep = {json.dumps(k) for k, n in res["aggcount"]["ok"]}
+        want = [x for x in res["aggnohaving"]["ok"] if json.dumps(x[0]) in keep]
+        if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having drops the wrong groups")
     if "count" in res and "ok" in base and "ok" in res["count"]:
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
@@ -253,7 +279,7 @@ def shrinks(t):
     if t["op"] == "group" and "having" in t:
         u = copy.deepcopy(t); del u["having"]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("fn", None); u.pop("col", None); u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u
