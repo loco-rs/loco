@@ -1,5 +1,8 @@
 //! Deterministic hand-written seed over raw sqlx: 3 reps, 8 customers, 30 orders, 1 to 3 items an order.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
@@ -9,6 +12,11 @@ const CHANNELS: [&str; 2] = ["web", "shop"];
 const TIERS: [&str; 2] = ["gold", "basic"];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, name) in [(1, "ann"), (2, "bo"), (3, "cy")] {

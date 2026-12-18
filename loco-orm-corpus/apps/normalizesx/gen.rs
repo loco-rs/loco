@@ -2,6 +2,9 @@
 //! the way `normalizes` would have), one without a phone or nickname. `ssn` is left empty: encrypted
 //! values are written through the models.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (id, email, phone, nickname, code)
@@ -13,6 +16,11 @@ const USERS: &[(i64, &str, Option<&str>, Option<&str>, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, email, phone, nickname, code) in USERS {

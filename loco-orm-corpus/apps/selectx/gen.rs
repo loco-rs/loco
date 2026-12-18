@@ -1,8 +1,16 @@
 //! Selectx seed over raw sqlx: three authors, seven books.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, name, born) in [(1i64, "ann", 1970i64), (2, "bob", 1985), (3, "cy", 1990)] {

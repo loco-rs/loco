@@ -1,6 +1,9 @@
 //! Estate seed over raw sqlx (D1841): five estates, parcels, leases (one locked), tenants, deeds, notes
 //! (one without an estate), liens, heirs.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (name, status)
@@ -46,6 +49,17 @@ const LIENS: &[(i64, i32)] = &[(1, 500), (1, 200), (2, 300), (5, 10)];
 const HEIRS: &[(i64, &str)] = &[(2, "Dee"), (2, "Eve")];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(
+        url,
+        &[
+            "estates", "parcels", "tenants", "leases", "notes", "liens", "heirs",
+        ],
+    )
+    .await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

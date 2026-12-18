@@ -1,6 +1,9 @@
 //! Deterministic fleet seed over raw sqlx (CONVENTIONS section 1). Fixed data, no randomness.
 //! Only the portable tables are seeded; the PostgreSQL-only tables are filled by the steps.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2026-04-01 12:00:00.000000";
@@ -168,6 +171,11 @@ const RESERVATIONS: &[(i64, i64, i64, &str, &str, &str, i64)] = &[
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

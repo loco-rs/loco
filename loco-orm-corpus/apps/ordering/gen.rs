@@ -1,6 +1,9 @@
 //! Ordering seed over raw sqlx: three authors, ten books. NULLs in `format` and `rating`, mixed-case titles,
 //! `position` shuffled against `id` (the model's implicit order column).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const AUTHORS: &[(i64, &str)] = &[(1, "Ann"), (2, "bob"), (3, "Cleo")];
@@ -29,6 +32,11 @@ const BOOKS: &[BookRow] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,6 +1,9 @@
 //! Franchise seed over raw sqlx: two franchises, five stores (numbers repeat across franchises), nine employees,
 //! ten sales, sixteen sale items, five shifts. employees_count matches the employees.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const TS: &str = "2025-01-01 00:00:00.000000";
@@ -67,6 +70,11 @@ const SHIFTS: &[(i32, &str, i32)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

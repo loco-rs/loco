@@ -1,6 +1,9 @@
 //! saas seed (SPEC section 5): anchors plus a small deterministic bulk. Raw sqlx so the
 //! generator never depends on the ORM under test. SQLite only for now.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// "2025-03-01T10:00[:SS[.ffffff]][Z]" or "2025-03-01" -> "2025-03-01 10:00:00.000000".
@@ -48,6 +51,11 @@ fn project_account(p: i64) -> i64 {
 }
 
 pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, _seed, _scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys=ON")
         .execute(&mut c)

@@ -1,6 +1,9 @@
 //! Predicates seed over raw sqlx: twelve rows with NULLs in `a`, `b` and `name`, and names holding the
 //! LIKE metacharacters (`%`, `_`, backslash, the escape `!`, a quote).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (id, a, b, name)
@@ -21,6 +24,11 @@ const ITEMS: &[Row] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, a, b, name) in ITEMS {

@@ -1,5 +1,8 @@
 //! Deterministic hand-written seed over raw sqlx: 3 categories, 9 items.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
@@ -141,6 +144,11 @@ const ITEMS: [Row; 9] = [
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, name) in CATEGORIES {

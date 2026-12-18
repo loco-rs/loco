@@ -1,6 +1,9 @@
 //! Deterministic seed over raw sqlx (CONVENTIONS section 1). Stock levels are derived from the
 //! generated moves so the invariants hold at seed.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use std::collections::BTreeMap;
 
 use sqlx::{Connection, SqliteConnection};
@@ -106,6 +109,11 @@ fn dec(cents: i64) -> String {
 }
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

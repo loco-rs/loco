@@ -1,10 +1,18 @@
 //! Lifecycle seed over raw sqlx: eight items, four notes. Rows stamped `OLD`.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const OLD: &str = "2026-12-01 09:00:00.000000";
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     let items: [(i64, &str, i64, bool, Option<i64>); 8] = [

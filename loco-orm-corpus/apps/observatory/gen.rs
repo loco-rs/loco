@@ -1,6 +1,9 @@
 //! Observatory seed over raw sqlx (CONVENTIONS section 1). Fixed data, no randomness. Four stations;
 //! stations 1 to 3 carry 48 hourly `pm25` samples ending at `NOW`. The PostgreSQL-only tables start empty.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
@@ -23,6 +26,11 @@ const STATIONS: &[(i64, &str, &str, &str)] = &[
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

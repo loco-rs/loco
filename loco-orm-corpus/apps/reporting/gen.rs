@@ -1,6 +1,9 @@
 //! Reporting seed over raw sqlx: 12 customers, orders and items from fixed formulas (no randomness).
 //! Customers 6 and 12 have no orders.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const REGIONS: [&str; 4] = ["north", "south", "east", "west"];
@@ -8,6 +11,11 @@ const STATUS: [&str; 4] = ["open", "paid", "shipped", "void"];
 const SKUS: [&str; 5] = ["A1", "B2", "C3", "D4", "E5"];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

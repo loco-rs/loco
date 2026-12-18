@@ -1,6 +1,9 @@
 //! Deterministic LMS seed over raw sqlx (CONVENTIONS section 1). Fixed data, no randomness:
 //! anchors only (ids 1-99), timestamps are exactly `NOW`.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2026-03-01 12:00:00.000000";
@@ -102,6 +105,11 @@ const CERTIFICATES: &[(i64, i64, &str)] =
     &[(1, 1, "CERT-1-1"), (2, 3, "CERT-1-3"), (3, 6, "CERT-2-1")];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

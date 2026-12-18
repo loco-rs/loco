@@ -1,6 +1,9 @@
 //! School seed (anchors 1-99, shape rows 100-999). SQLite only; the PG tier loads the snapshot
 //! (corpus_diff.py). Deterministic: no clock, no random source.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::DateTime;
 use sqlx::{Connection, SqliteConnection};
 
@@ -68,6 +71,16 @@ pub const ENROLLS: &[(i64, i64, &str, &str, Option<&str>)] = &[
 ];
 
 pub async fn seed_with(
+    url: &str,
+    _seed: u64,
+    scale: u32,
+    shapes: &[String],
+) -> Result<(), sqlx::Error> {
+    seed_with_base(url, _seed, scale, shapes).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_with_base(
     url: &str,
     _seed: u64,
     scale: u32,

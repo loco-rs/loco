@@ -1,6 +1,9 @@
 //! Guild seed over raw sqlx (D1841): three guilds (one empty), nine members with a mentor tree, six skills
 //! (one unused), a habtm table, six quests, assignments across guilds, badges and crests.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const GUILDS: &[(&str, i32)] = &[
@@ -77,6 +80,11 @@ const BADGES: &[(i64, &str)] = &[(1, "Gold"), (2, "Silver"), (5, "Gold"), (6, "B
 const CRESTS: &[(i64, &str)] = &[(1, "Forge and Flame"), (3, "Moonrise")];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

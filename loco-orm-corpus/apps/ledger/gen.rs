@@ -2,6 +2,9 @@
 //! Pilot slice: anchor currencies, books and the chart of accounts (SPEC 5.1). Timestamps are
 //! written exactly as `NOW` (CONVENTIONS section 2) in the text form ActiveRecord reads.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Datelike, Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
@@ -556,6 +559,10 @@ fn journals(seed: u64, scale: u32) -> Vec<J> {
 
 /// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, scale).await
+}
+
+async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,10 +1,18 @@
 //! Touch seed over raw sqlx: two authors, one editor, two posts, one comment. Rows stamped `OLD`.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const OLD: &str = "2026-12-01 09:00:00.000000";
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary_tables(url, &["editors", "posts", "comments"]).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

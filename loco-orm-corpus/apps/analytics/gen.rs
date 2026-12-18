@@ -3,6 +3,9 @@
 //! conversions, funnel, rollups, import jobs). Bulk rows (5.2) and shapes (5.3) are a later slice.
 //! Timestamps are written as `YYYY-MM-DD HH:MM:SS.ffffff` (CONVENTIONS section 2 and 7).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 use std::collections::BTreeMap;
@@ -312,6 +315,11 @@ struct Visit {
 }
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,5 +1,8 @@
 //! Preload seed over raw sqlx (D1860): authors, categories, posts, comments, tags and taggings, polymorphic pictures.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const AUTHORS: &[(&str, i32)] = &[("Ann", 1), ("Bob", 1), ("Cy", 0)];
@@ -34,6 +37,11 @@ const PICTURES: &[(&str, i64, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

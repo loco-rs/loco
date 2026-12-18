@@ -2,6 +2,9 @@
 //! a base row (NULL), full class names (`Fleet::Car`), an overridden `sti_name` (`Sports`), a legacy name a
 //! `find_sti_class` override maps (`Legacy`), and a demodulized one (`Boat`).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const OWNERS: &[(i64, &str)] = &[(1, "Ann"), (2, "Bob")];
@@ -17,6 +20,11 @@ const VEHICLES: &[(i64, Option<&str>, &str, i64, Option<i64>)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, name) in OWNERS {

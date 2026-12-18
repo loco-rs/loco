@@ -2,6 +2,9 @@
 //! conditions and their diagnoses. Counter caches are consistent with the rows. The `ssn` column
 //! stays NULL: a step writes it through the model so both ORMs produce their own ciphertext.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2025-01-01 00:30:00.000000";
@@ -37,6 +40,11 @@ const CONDITIONS: [(&str, &str, bool); 6] = [
 const STATUSES: [&str; 3] = ["scheduled", "completed", "cancelled"];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

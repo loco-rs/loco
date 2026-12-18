@@ -1,6 +1,9 @@
 //! Stockroom seed over raw sqlx. Seven locations, eight items, sixteen moves.
 //! Timestamps `YYYY-MM-DD HH:MM:SS.ffffff`; JSON as text.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2025-01-01 00:30:00.000000";
@@ -133,6 +136,11 @@ const MOVES: &[(i64, i64, i32, &str, Option<&str>)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(url, &["items", "moves"]).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

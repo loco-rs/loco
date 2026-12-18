@@ -1,5 +1,8 @@
 //! Findcreate seed over raw sqlx: six users, four tags, seven notes (two bodies appear twice).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const NOW: &str = "2025-01-01 00:30:00.000000";
@@ -31,6 +34,11 @@ const NOTES: &[(&str, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (i, (e, n, r, a, l)) in USERS.iter().enumerate() {

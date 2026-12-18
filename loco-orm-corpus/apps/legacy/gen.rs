@@ -2,6 +2,9 @@
 //! Anchors first (SPEC 5.1), then generated rows (SPEC 5.2, scale 1 sizes). No timestamps exist in
 //! this app; dates are written as `YYYY-MM-DD`, money as plain decimal text.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 #[derive(Clone)]
@@ -172,6 +175,28 @@ async fn customer(
 }
 
 pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, _scale).await?;
+    seedvary::vary_tables(
+        url,
+        &[
+            "PriceLevel",
+            "SalesRep",
+            "user",
+            "group",
+            "WHSE",
+            "ITEM",
+            "CUSTMAST",
+            "ORDLINE",
+            "WHSE_STOCK",
+            "NEXTNUM",
+            "NOTES",
+            "AUDITLOG",
+        ],
+    )
+    .await
+}
+
+async fn seed_base(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

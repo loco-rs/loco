@@ -1,6 +1,9 @@
 //! Deterministic hand-written seed over raw sqlx (CONVENTIONS section 1). Timestamps are
 //! exactly `NOW`; dates are ISO text.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2026-03-01 12:00:00.000000";
@@ -106,6 +109,11 @@ const MEMBERS: &[MemberRow] = &[
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -3,6 +3,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{DateTime, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
@@ -48,6 +51,16 @@ pub fn watching(i: i64, u: i64) -> bool {
 }
 
 pub async fn seed_with(
+    url: &str,
+    _seed: u64,
+    _scale: u32,
+    _shapes: &[String],
+) -> Result<(), sqlx::Error> {
+    seed_with_base(url, _seed, _scale, _shapes).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_with_base(
     url: &str,
     _seed: u64,
     _scale: u32,
