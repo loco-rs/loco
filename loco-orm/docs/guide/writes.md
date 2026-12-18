@@ -35,14 +35,14 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
 let (tag, created): (Tag, bool) = Tag::query()
-    .find_or_create_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust"), db)
+    .find_or_create_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust")).on(db)
     .await?;
 
 // INSERT, and SELECT if a unique index refused it. Safe under concurrency;
 // needs a unique index on `name`. Inside a transaction the insert runs in a
 // savepoint, so the refused insert leaves the transaction usable.
 let (tag, created): (Tag, bool) = Tag::query()
-    .create_or_find_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust"), db)
+    .create_or_find_by(Tag::name.eq("rust"), Tag::new().set(Tag::name, "rust")).on(db)
     .await?;
 # let _ = (tag, created);
 # Ok(()) }
@@ -68,7 +68,7 @@ let one = Item::new()
     .set(Item::name, "Saucer")
     .set(Item::price, 30)
     .set(Item::flags, 0)
-    .insert(db)
+    .insert().on(db)
     .await?;
 // Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
 let many = db
@@ -80,11 +80,11 @@ let many = db
                 .set(Item::price, 15)
                 .set(Item::flags, 0)
         });
-        Item::insert_all(rows).run(tx).await
+        Item::insert_all(rows).run().on(tx).await
     })
     .await?;
 # assert_eq!((one, many), (1, 3));
-# Item::filter(Item::price.le(30)).delete_all(db).await?;
+# Item::filter(Item::price.le(30)).delete_all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -131,7 +131,7 @@ let copied = Item::insert_select(
     (Item::name, Item::qty),
     Draft::filter(Draft::qty.gt(0)).select((Draft::name, Draft::qty)),
 )
-.run(db)
+.run().on(db)
 .await?;
 # let _ = copied;
 # Ok(()) }
@@ -211,7 +211,7 @@ change.attribute_was(Bird::name);             // Some("hen")
 change.attribute_change(Bird::name);          // Some((Some("hen"), Some("cock")))
 let change = change.restore(Bird::name);      // take it back: nothing left to write
 
-let saved = bird.change().set(Bird::name, "cock").set(Bird::color, "grey").update_saved(db).await?;
+let saved = bird.change().set(Bird::name, "cock").set(Bird::color, "grey").update_saved().on(db).await?;
 saved.has_saved_changes();                    // true
 saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
 saved.attribute_before_last_save(Bird::name); // Some("hen")
@@ -235,13 +235,13 @@ A query is also where a new row starts. Its equality conditions are the row's fi
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let green = Bird::query().filter(Bird::color.eq("green"));
-let parrot = green.clone().create(Bird::new().set(Bird::name, "parrot"), db).await?;   // color green
+let parrot = green.clone().create(Bird::new().set(Bird::name, "parrot")).on(db).await?;   // color green
 let scope = green.create_with(Bird::new().set(Bird::color, "red"));
 scope.scope_for_create().get(Bird::color);                // Some("red")
 let (bird, created) = Bird::query()
     .filter(Bird::name.eq("bob"))
     .create_with(Bird::new().set(Bird::color, "teal"))
-    .first_or_create(Bird::new(), db)                     // find bob, else create him teal
+    .first_or_create(Bird::new()).on(db)                     // find bob, else create him teal
     .await?;
 # Ok(()) }
 ```
@@ -349,10 +349,10 @@ the record.
 # async fn run(db: &Db) -> Result<()> {
 // `pirate.catchphrase_will_change!`: the column is a change with the same value on both sides,
 // and the update writes it (one statement, only that column).
-let pirate = Pirate::new().set(Pirate::catchphrase, "arr").set(Pirate::ship, "Pearl").create(db).await?;
+let pirate = Pirate::new().set(Pirate::catchphrase, "arr").set(Pirate::ship, "Pearl").create().on(db).await?;
 let forced = pirate.clone().change().will_change(Pirate::catchphrase);
 assert!(forced.will_save_change_to(Pirate::catchphrase));
-forced.update(db).await?; // UPDATE "d2_pirates" SET "catchphrase" = ? WHERE ..
+forced.update().on(db).await?; // UPDATE "d2_pirates" SET "catchphrase" = ? WHERE ..
 
 // `pirate.clear_catchphrase_change`: keep "Ahoy!" readable, send nothing.
 let cleared = pirate
@@ -397,12 +397,12 @@ Rails' class-level counter methods are one builder on the keys of the rows, `Mod
 # let topic: Topic = any();
 # let t: chrono::DateTime<chrono::Utc> = any();
 // Topic.update_counters(id, replies_count: 2)       Topic.increment_counter(:replies_count, id)
-Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update().on(db).await?;
 // Topic.decrement_counter(:replies_count, id, by: 2, touch: true)
-Topic::counters([topic.id]).add(Topic::replies_count, -2).touch().update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -2).touch().update().on(db).await?;
 // touch: :written_on  (updated_at too)       touch: { time: t }
-Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_columns(Topic::written_on).update(db).await?;
-Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_at(t).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_columns(Topic::written_on).update().on(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_at(t).update().on(db).await?;
 # Ok(()) }
 ```
 
@@ -432,7 +432,7 @@ pub struct Topic { /* .. */
 # async fn run(db: &Db) -> Result<()> {
 # let id: Id<Topic> = any();
 // Topic.reset_counters(id, :replies, touch: true)
-Topic::counters([id]).reset(Topic::replies).touch().update(db).await?;
+Topic::counters([id]).reset(Topic::replies).touch().update().on(db).await?;
 
 // Topic.counter_cache_column?("replies_count")
 Topic::counter_cache_columns().contains(&"replies_count");
@@ -476,7 +476,7 @@ pub struct Nest { pub id: Id<Nest>, pub name: String }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 # let nest: Nest = any();
-nest.related(Nest::birds_with_note).all(db).await?;
+nest.related(Nest::birds_with_note).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -500,7 +500,7 @@ answers the rows created; the first error stops the loop, rows already inserted 
 # let nest: Nest = any();
 nest.related(Nest::birds)
     .filter(Bird::color.eq("blue"))
-    .create_all([Bird::new().set(Bird::name, "first"), Bird::new().set(Bird::name, "second")], db)
+    .create_all([Bird::new().set(Bird::name, "first"), Bird::new().set(Bird::name, "second")]).on(db)
     .await?;
 # Ok(()) }
 ```
@@ -541,14 +541,14 @@ let sql = Post::filter(Post::author_id.eq(Id::new(1))).to_sql_inline(Dialect::Sq
 // `Post.joins(:comments).group("posts.id").having("count(comments.id) >= 2").update_all(title: "ig")`
 Post::query().joins(Post::comments).group(Post::id)
     .having(count_of(Comment::id).ge(2))
-    .change().set(Post::title, "ig").update_all(db).await?;
+    .change().set(Post::title, "ig").update_all().on(db).await?;
 
 // `Toy.joins(:pet).update_all("name = pets.name")`
 Toy::query().joins(Toy::pet).all_rows()
-    .change().set(Toy::name, joined::<Toy, _>(Pet::name)).update_all(db).await?;
+    .change().set(Toy::name, joined::<Toy, _>(Pet::name)).update_all().on(db).await?;
 
 // `Topic.where([:title, :author_name] => [[a, b], [c, d]])`
-Topic::filter((Topic::title, Topic::author_name).in_list([(a, b), (c, d)])).all(db).await?;
+Topic::filter((Topic::title, Topic::author_name).in_list([(a, b), (c, d)])).all().on(db).await?;
 
 // `PriceEstimate.where(estimate_of: [treasure, car])`
 PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(treasure.id), Estimated::Car(car.id)]));
@@ -579,11 +579,11 @@ explicit query. A timestamp column that is not managed takes the instant you giv
 # }
 # async fn run(db: &Db) -> Result<()> {
 # let at: Timestamp = any();
-let topic = Topic::find(Id::new(1), db).await?;
-topic.clone().destroy(db).await?;                                          // `Topic.destroy(1)`
-Topic::filter(Topic::id.eq(Id::new(1))).delete_all(db).await?;    // `Topic.delete(1)`
-let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).first(db).await.required(); // `where("1=0")`
-let topic = topic.change().set(Topic::updated_at, at).set(Topic::title, "super_title").update(db).await?;
+let topic = Topic::find(Id::new(1)).on(db).await?;
+topic.clone().destroy().on(db).await?;                                          // `Topic.destroy(1)`
+Topic::filter(Topic::id.eq(Id::new(1))).delete_all().on(db).await?;    // `Topic.delete(1)`
+let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).first().on(db).await.required(); // `where("1=0")`
+let topic = topic.change().set(Topic::updated_at, at).set(Topic::title, "super_title").update().on(db).await?;
 # Ok(()) }
 ```
 
@@ -608,7 +608,7 @@ A loaded query is its rows: pass them to `excluding`.
 # let first: Book = any();
 # let second: Book = any();
 # let order: Order = any();
-let rest = Book::query().excluding([&first, &second]).all(db).await?;      // id NOT IN (?, ?)
+let rest = Book::query().excluding([&first, &second]).all().on(db).await?;      // id NOT IN (?, ?)
 let others = Book::query().excluding_query(Book::filter(Book::format.eq("ebook")));
 // WHERE id NOT IN (SELECT id FROM books WHERE format = ?)
 let siblings = Order::filter(Order::shop_id.eq(1)).excluding([&order]);   // composite key
@@ -673,11 +673,11 @@ let birds = Bird::filter(Bird::color.eq("green"))
     .build_many([Bird::new().set(Bird::name, "parrot"), Bird::new().set(Bird::name, "canary")]);
 assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
 // `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
-let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
+let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new()).on(db).await?;
 assert!(blank.new_record());
 blank.validate().unwrap_err();
 // `Post.where(title: t).having(id: 1).group(:id)`
-let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::id).records().all(db).await?;
+let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::id).records().all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -711,7 +711,7 @@ assert_eq!(draft.attribute(Note::tag), None);
 impl Callbacks for Note {
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create {
-            self.clone().change().set(Note::tag, "hooked").update_in_hook(db).await?;
+            self.clone().change().set(Note::tag, "hooked").update_in_hook().on(db).await?;
         }
         Ok(())
     }
@@ -784,14 +784,14 @@ use loco_orm::prelude::*;
 //     pub updated_at: Timestamp,
 // }
 
-post.destroy(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
-Post::find(id, db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
-Post::query().with_deleted().count(db).await?;   // no filter
-Post::query().only_deleted().all(db).await?;     // deleted_at IS NOT NULL
-let back = Post::query().only_deleted().sole(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
-back.force_destroy(db).await?;                    // DELETE FROM posts WHERE id = ?
-Post::filter(Post::author_id.eq(Id::new(1))).delete_all(db).await?;        // one UPDATE of the rows still live
-Post::filter(Post::author_id.eq(Id::new(1))).force_delete_all(db).await?;  // DELETE of the rows still live
+post.destroy().on(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+Post::find(id).on(db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
+Post::query().with_deleted().count().on(db).await?;   // no filter
+Post::query().only_deleted().all().on(db).await?;     // deleted_at IS NOT NULL
+let back = Post::query().only_deleted().sole().on(db).await?.restore().on(db).await?;   // deleted_at = NULL, updated_at = now
+back.force_destroy().on(db).await?;                    // DELETE FROM posts WHERE id = ?
+Post::filter(Post::author_id.eq(Id::new(1))).delete_all().on(db).await?;        // one UPDATE of the rows still live
+Post::filter(Post::author_id.eq(Id::new(1))).force_delete_all().on(db).await?;  // DELETE of the rows still live
 # Ok(()) }
 ```
 
@@ -876,10 +876,10 @@ association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()`
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let rows = Widget::query().order(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
+let rows = Widget::query().order(Widget::id).readonly().all().on(db).await?;   // Vec<Readonly<Widget>>
 let code = rows[0].attribute(Widget::code);                                    // Option<String>
 // rows[0].change();         // error: no method `change` on `Readonly<Widget>`
-let plain = Widget::query().readonly().writable().first(db).await?;           // readonly(false)
+let plain = Widget::query().readonly().writable().first().on(db).await?;           // readonly(false)
 # Ok(()) }
 ```
 
@@ -925,8 +925,8 @@ is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `
 // #[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
 // #[column(normalize = shout)]     pub code: String,            // fn(String) -> String
 
-Widget::new().set(Widget::name, "fly HIGH").set(Widget::code, "  ab1 ").create(db).await?;   // "Fly High", "AB1"
-Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).sole(db).await?;
+Widget::new().set(Widget::name, "fly HIGH").set(Widget::code, "  ab1 ").create().on(db).await?;   // "Fly High", "AB1"
+Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).sole().on(db).await?;
 # Ok(()) }
 ```
 
@@ -979,7 +979,7 @@ replaces it.
 # let widget: Widget = any();
 // #[column(secure_token)]              pub token: String,       // 24 characters
 // #[column(secure_token(length = 36))] pub auth_token: String,
-let again = widget.regenerate(Widget::token, db).await?;
+let again = widget.regenerate(Widget::token).on(db).await?;
 # Ok(()) }
 ```
 
@@ -996,8 +996,8 @@ parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at c
 # fn main() {}
 # async fn run(db: &Db, touched: Topic, then: Timestamp) -> Result<()> {
 let tx = db.begin().await?;
-touched.touch_later(&tx).await?;                    // no statement yet
-assert_eq!(touched.reload(&tx).await?.updated_at, then);
+touched.touch_later().on(&tx).await?;                    // no statement yet
+assert_eq!(touched.reload().on(&tx).await?.updated_at, then);
 tx.commit().await?;                                  // the one UPDATE
 # Ok(()) }
 ```
@@ -1046,7 +1046,7 @@ default.
 # fn main() {}
 # async fn run(db: &Db, developer: Developer) -> Result<()> {
 let copy = Developer::new_from(&developer).set(Developer::name, "Bjorn");
-let saved = copy.create(db).await?;
+let saved = copy.create().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1085,7 +1085,7 @@ A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `
 # pub struct Shelf { pub id: Id<Shelf>, pub name: Option<String> }
 # impl Callbacks for Shelf {
 async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
-    Book::new().create(db).await?;
+    Book::new().create().on(db).await?;
     Err(Error::aborted::<Self>(op))
 }
 # }
@@ -1117,7 +1117,7 @@ A statement event names its transaction: `StatementEvent::transaction()` is `Non
 User::filter(User::id.eq(Id::new(1)))
     .change()
     .set(User::sign_in_count, User::sign_in_count + 1)
-    .update_all(db)
+    .update_all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1158,7 +1158,7 @@ Visit::filter(Visit::ended_at.is_null())
     .change()
     .set(Visit::ended_at, last_event())
     .set(Visit::duration_s, seconds_between(last_event(), Visit::started_at))
-    .update_all(db)
+    .update_all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1229,10 +1229,10 @@ same one `create` returns, with no row read back. `find_or_create_by` reads firs
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 // Tag validates `unique` on `name`, and the table has a unique index on it.
-let refused = Tag::query().create_or_find_by(Tag::name.eq("rust"), Tag::new(), db).await;
+let refused = Tag::query().create_or_find_by(Tag::name.eq("rust"), Tag::new()).on(db).await;
 assert!(refused.unwrap_err().validation().is_some());      // Rails: an invalid, unsaved Tag
 // A model with only the index: the INSERT fails and the row is read back.
-let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().set(User::name, "Dup"), db).await?;
+let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().set(User::name, "Dup")).on(db).await?;
 # Ok(()) }
 ```
 
@@ -1262,7 +1262,7 @@ and the update writes it); `restore(col)` and `restore_all()` drop the assigned 
 let c = note.change().set(Note::title, "memory").set(Note::score, 99).clear_changes();
 assert!(!c.has_changes_to_save());
 assert_eq!(c.attribute(Note::score), Some(99));
-c.update_saved(&db).await?;   // no UPDATE
+c.update_saved().on(&db).await?;   // no UPDATE
 # Ok(()) }
 ```
 

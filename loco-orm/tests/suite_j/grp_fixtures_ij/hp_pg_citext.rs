@@ -29,11 +29,11 @@ async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;
     // reinstall into this test's schema: an earlier install in `public` is off its search_path
     raw::execute("DROP EXTENSION IF EXISTS citext CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     if raw::execute("CREATE EXTENSION citext")
-        .run(&db)
+        .run().on(&db)
         .await
         .is_err()
     {
@@ -61,11 +61,11 @@ async fn setup(name: &str) -> Option<Db> {
 
 async fn teardown(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS citexts")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute("DROP EXTENSION IF EXISTS citext")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
 }
@@ -128,18 +128,18 @@ async fn adapters__postgresql__citext__test_write() {
     };
     CitextRow::new()
         .set(CitextRow::cival, Citext::new("Some CI Text"))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let x = CitextRow::query().first(&db).await.unwrap().unwrap();
+    let x = CitextRow::query().first().on(&db).await.unwrap().unwrap();
     assert_eq!(x.cival.as_ref().unwrap().0, "Some CI Text");
     let x = x
         .change()
         .set(CitextRow::cival, Citext::new("Some NEW CI Text"))
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
-    let x = CitextRow::find(x.id, &db).await.unwrap();
+    let x = CitextRow::find(x.id).on(&db).await.unwrap();
     assert_eq!(x.cival.unwrap().0, "Some NEW CI Text");
     teardown(&db).await;
 }
@@ -151,12 +151,12 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
         return;
     };
     raw::execute("INSERT INTO citexts (cival) VALUES ('Cased Text')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let x = CitextRow::query()
         .filter(CitextRow::cival.eq(Citext::new("cased text")))
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();

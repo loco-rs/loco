@@ -41,32 +41,32 @@ async fn domain_column_acts_like_its_base_type_and_reverses() {
         "SELECT domain_name FROM information_schema.columns WHERE table_name = \
          'd1152_postgresql_domains' AND column_name = 'price' AND table_schema = current_schema()",
     )
-    .one(&db)
+    .one().on(&db)
     .await
     .unwrap();
     assert_eq!(ty, "custom_money");
 
     // test_domain_acts_like_basetype: a null reads as None, a decimal round-trips.
-    let empty = Domain::new().create(&db).await.unwrap();
-    assert_eq!(Domain::find(empty.id, &db).await.unwrap().price, None);
+    let empty = Domain::new().create().on(&db).await.unwrap();
+    assert_eq!(Domain::find(empty.id).on(&db).await.unwrap().price, None);
     let priced = Domain::new()
         .set(Domain::price, "34.15".parse::<Decimal>().unwrap())
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(
-        Domain::find(priced.id, &db).await.unwrap().price,
+        Domain::find(priced.id).on(&db).await.unwrap().price,
         "34.15".parse::<Decimal>().ok()
     );
 
     // The domain keeps the base type's scale.
     let rounded = Domain::new()
         .set(Domain::price, "1.239".parse::<Decimal>().unwrap())
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(
-        Domain::find(rounded.id, &db).await.unwrap().price,
+        Domain::find(rounded.id).on(&db).await.unwrap().price,
         "1.24".parse::<Decimal>().ok()
     );
 
@@ -74,7 +74,7 @@ async fn domain_column_acts_like_its_base_type_and_reverses() {
     Migrator::new(&db, migrations()).down(1).await.unwrap();
     let (n,): (i64,) =
         raw::query::<(i64,)>("SELECT count(*) FROM pg_type WHERE typname = 'custom_money'")
-            .one(&db)
+            .one().on(&db)
             .await
             .unwrap();
     assert_eq!(n, 0);

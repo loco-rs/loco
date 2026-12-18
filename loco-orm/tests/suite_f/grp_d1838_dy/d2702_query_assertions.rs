@@ -4,7 +4,7 @@ use loco_orm::query_assertions::*;
 use loco_orm::raw;
 
 async fn one(db: &Db) {
-    let _ = raw::execute("SELECT 1").run(db).await;
+    let _ = raw::execute("SELECT 1").run().on(db).await;
 }
 
 #[tokio::test]

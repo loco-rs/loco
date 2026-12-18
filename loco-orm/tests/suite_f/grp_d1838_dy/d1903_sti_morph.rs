@@ -42,13 +42,13 @@ async fn a_subtype_reads_its_toys_by_the_base_class_name() {
         "INSERT INTO d1903_animals VALUES (1, 'Dog', 'rex'), (2, NULL, 'plain')",
         "INSERT INTO d1903_toys VALUES (1, 'ball', 'Animal', 1), (2, 'bone', 'Dog', 1), (3, 'rope', 'Animal', 2)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
-    let rex = Dog::find(Id::new(1), &db).await.unwrap();
+    let rex = Dog::find(Id::new(1)).on(&db).await.unwrap();
     let names: Vec<String> = rex
         .related(Dog::toys)
         .order(Toy::id)
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap()
         .into_iter()

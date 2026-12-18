@@ -71,13 +71,13 @@ async fn ddl(db: &Db, pg: bool) {
              recorded_at {ts} NOT NULL, payload {js}, UNIQUE (device_id, metric, recorded_at))"
         ),
     ] {
-        raw::execute(&sql).run(db).await.unwrap();
+        raw::execute(&sql).run().on(db).await.unwrap();
     }
 }
 
 async fn count(db: &Db, table: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT count(*) FROM {table}"))
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -101,7 +101,7 @@ async fn pg(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db
 async fn alive(db: &Db) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
-        raw::query::<(i32,)>("SELECT 1").one(db),
+        raw::query::<(i32,)>("SELECT 1").one().on(db),
     )
     .await
     .expect("the pool hung")
@@ -116,13 +116,13 @@ async fn sqlite_unique_violation_in_a_later_chunk_leaves_no_rows() {
         .unwrap();
     ddl(&db, false).await;
     let err = Reading::insert_all(rows!(Some(ROWS - 1)))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
     assert_eq!(err.label(), "unique_violation");
     assert_eq!(count(&db, "kt_readings").await, 0, "partial rows");
-    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run().on(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
 }
 
@@ -134,21 +134,21 @@ async fn pg_unique_violation_in_a_later_chunk_leaves_no_rows() {
     };
     ddl(&db, true).await;
     let err = Reading::insert_all(rows!(Some(ROWS - 1)))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
     assert!(!err.is_retryable());
     assert_eq!(count(&db, "kt_readings").await, 0, "partial rows");
     alive(&db).await;
-    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run().on(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
     raw::execute("DROP TABLE kt_readings")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -175,7 +175,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
         proxy.mode(Mode::CutAfter(after));
         let started = Instant::now();
         let err = Reading::insert_all(rows!(None))
-            .run(&through)
+            .run().on(&through)
             .await
             .unwrap_err();
         assert!(started.elapsed() < BOUND, "hung");
@@ -197,16 +197,16 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
     proxy.pass();
     alive(&through).await;
     Reading::insert_all(rows!(None))
-        .run(&through)
+        .run().on(&through)
         .await
         .unwrap();
     assert_eq!(count(&direct, "kt_readings").await, ROWS);
     raw::execute("DROP TABLE kt_readings")
-        .run(&direct)
+        .run().on(&direct)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&direct)
+        .run().on(&direct)
         .await
         .unwrap();
 }
@@ -225,13 +225,13 @@ async fn pg_dropped_insert_many_future_leaves_no_rows() {
     for micros in [50u64, 500, 5_000, 20_000] {
         let out = tokio::time::timeout(
             Duration::from_micros(micros),
-            Reading::insert_all(rows!(None)).run(&db),
+            Reading::insert_all(rows!(None)).run().on(&db),
         )
         .await;
         if out.is_ok() {
             // Finished before the deadline: clear it for the next round.
             raw::execute("DELETE FROM kt_readings")
-                .run(&db)
+                .run().on(&db)
                 .await
                 .unwrap();
             continue;
@@ -247,7 +247,7 @@ async fn pg_dropped_insert_many_future_leaves_no_rows() {
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
              AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
         )
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap()
         .0;
@@ -258,11 +258,11 @@ async fn pg_dropped_insert_many_future_leaves_no_rows() {
     }
     assert_eq!(idle, 0, "session idle in a transaction");
     raw::execute("DROP TABLE kt_readings")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -299,14 +299,14 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
         Device::new()
             .set(Device::serial, s)
             .set(Device::name, "orig")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
     }
     // A second connection holds M-2's row.
     let holder = db.begin().await.unwrap();
     raw::execute("SELECT id FROM kt_devices WHERE serial = 'M-2' FOR UPDATE")
-        .run(&holder)
+        .run().on(&holder)
         .await
         .unwrap();
 
@@ -314,7 +314,7 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
     let err = Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
     assert!(started.elapsed() < Duration::from_secs(5), "hung");
@@ -323,7 +323,7 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
     holder.rollback().await.unwrap();
     let names: Vec<(String, String)> =
         raw::query("SELECT serial, name FROM kt_devices ORDER BY serial")
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap();
     assert_eq!(
@@ -339,16 +339,16 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
     Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     assert_eq!(count(&db, "kt_devices").await, 3);
     raw::execute("DROP TABLE kt_readings")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -364,12 +364,12 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
     Device::new()
         .set(Device::serial, "M-2")
         .set(Device::name, "orig")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let holder = db.begin().await.unwrap();
     raw::execute("SELECT id FROM kt_devices WHERE serial = 'M-2' FOR UPDATE")
-        .run(&holder)
+        .run().on(&holder)
         .await
         .unwrap();
     let canceller = {
@@ -381,7 +381,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
                     "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' \
                      AND query LIKE 'INSERT INTO \"kt_devices\"%'",
                 )
-                .one(&admin)
+                .one().on(&admin)
                 .await
                 .unwrap();
                 if n > 0 {
@@ -389,7 +389,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
                         "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
                          WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO \"kt_devices\"%'",
                     )
-                    .all(&admin)
+                    .all().on(&admin)
                     .await
                     .unwrap();
                     return true;
@@ -402,7 +402,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
     let err = Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
     assert!(canceller.await.unwrap(), "the upsert never waited");
@@ -414,11 +414,11 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
     assert_eq!(count(&db, "kt_devices").await, 1, "partial rows");
     alive(&db).await;
     raw::execute("DROP TABLE kt_readings")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -440,14 +440,14 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
     ddl(&db, true).await;
     let a = db.begin().await.unwrap();
     let b = db.begin().await.unwrap();
-    raw::execute("SELECT 1").run(&a).await.unwrap();
-    raw::execute("SELECT 1").run(&b).await.unwrap();
+    raw::execute("SELECT 1").run().on(&a).await.unwrap();
+    raw::execute("SELECT 1").run().on(&b).await.unwrap();
     let started = Instant::now();
     let mut waiters = Vec::new();
     for _ in 0..4 {
         let db = db.clone();
         waiters.push(tokio::spawn(async move {
-            Reading::insert_all(rows!(None)).run(&db).await.map(|_| ())
+            Reading::insert_all(rows!(None)).run().on(&db).await.map(|_| ())
         }));
     }
     for _ in 0..2 {
@@ -456,7 +456,7 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
             Device::upsert_all(devices!())
                 .on_conflict(Device::serial)
                 .update_all_columns()
-                .run(&db)
+                .run().on(&db)
                 .await
                 .map(|_| ())
         }));
@@ -471,14 +471,14 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
     b.rollback().await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, 0);
     assert_eq!(count(&db, "kt_devices").await, 0);
-    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run().on(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
     raw::execute("DROP TABLE kt_readings")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE kt_devices")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

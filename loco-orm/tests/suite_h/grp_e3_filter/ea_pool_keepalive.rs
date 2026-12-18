@@ -10,7 +10,7 @@ use loco_orm::{raw, ConnectOptions, Db};
 
 async fn pid(db: &Db) -> i32 {
     raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -45,7 +45,7 @@ async fn keepalive_with_max_age_jitter_replaces_a_dead_connection_and_spares_a_l
     // Dead: the timer notices, the next statement gets a new backend.
     raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
         .bind(first)
-        .one(&admin)
+        .one().on(&admin)
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(600)).await;

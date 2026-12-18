@@ -73,7 +73,7 @@ async fn schema(db: &Db) -> Result<()> {
         "prefix_topics_suffix",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await?;
     }
     for ddl in [
@@ -86,7 +86,7 @@ async fn schema(db: &Db) -> Result<()> {
         format!("CREATE TABLE fxt_lights (id {pk}, name text NOT NULL, state {json} NOT NULL)"),
         format!("CREATE TABLE prefix_topics_suffix (id {pk}, title text NOT NULL, author_email_address text)"),
     ] {
-        raw::execute(&ddl).run(db).await?;
+        raw::execute(&ddl).run().on(db).await?;
     }
     Ok(())
 }
@@ -178,7 +178,7 @@ async fn inserts_with_null_and_pre_and_suffix() -> Result<()> {
         let rows = raw::query::<(String, Option<String>)>(
             "SELECT title, author_email_address FROM prefix_topics_suffix ORDER BY title",
         )
-        .all(&db)
+        .all().on(&db)
         .await?;
         assert_eq!(rows[0].0, "The First Topic");
         assert_eq!(rows[1], ("The Second Topic".into(), None));
@@ -225,7 +225,7 @@ async fn ignore_labels_are_not_rows() -> Result<()> {
         )?;
         assert_eq!(fx.labels::<Dev>(), ["david", "mary"]);
         fx.load(&db).await?;
-        assert_eq!(Dev::count(&db).await?, 2);
+        assert_eq!(Dev::count().on(&db).await?, 2);
         assert_eq!(fx.get::<Dev, _>("mary", &db).await?.salary, 2);
     }
     Ok(())

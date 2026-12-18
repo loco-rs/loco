@@ -27,11 +27,11 @@ async fn db() -> Db {
         "CREATE TABLE ns_books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT, \
          pages INTEGER NOT NULL DEFAULT 7, owner_id INTEGER)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     raw::execute("CREATE TABLE ns_tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db
@@ -46,8 +46,7 @@ async fn create_from_struct() {
             subtitle: Some("A novel".into()),
             ..Default::default()
         },
-        &db,
-    )
+    ).on(&db)
     .await
     .unwrap();
     assert_eq!(book.title, "Dune");
@@ -58,9 +57,9 @@ async fn create_from_struct() {
         ..Default::default()
     };
     assert!(blank.validate().is_err());
-    assert!(Book::create(blank, &db).await.is_err());
+    assert!(Book::create(blank).on(&db).await.is_err());
     // The draft is a create shape too.
-    let drafted = Book::create(Book::new().set(Book::title, "Emma"), &db)
+    let drafted = Book::create(Book::new().set(Book::title, "Emma")).on(&db)
         .await
         .unwrap();
     assert_eq!(drafted.title, "Emma");
@@ -89,24 +88,22 @@ async fn find_or_create_by_matches_given_fields() {
         NewTag {
             name: "rust".into(),
         },
-        &db,
-    )
+    ).on(&db)
     .await
     .unwrap();
     let again = Tag::find_or_create_by(
         NewTag {
             name: "rust".into(),
         },
-        &db,
-    )
+    ).on(&db)
     .await
     .unwrap();
     assert_eq!(first.id, again.id);
-    let other = Tag::find_or_create_by(NewTag { name: "go".into() }, &db)
+    let other = Tag::find_or_create_by(NewTag { name: "go".into() }).on(&db)
         .await
         .unwrap();
     assert_ne!(first.id, other.id);
-    assert_eq!(Tag::query().count(&db).await.unwrap(), 2);
+    assert_eq!(Tag::query().count().on(&db).await.unwrap(), 2);
 }
 
 #[model(table_name = "ns_marks")]
@@ -124,13 +121,13 @@ async fn generic_builder_sets_columns() {
         "CREATE TABLE ns_marks (id INTEGER PRIMARY KEY, note TEXT, markable_type TEXT, \
          markable_id INTEGER)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let book = Book::new()
         .set(Book::title, "Dune")
         .set(Book::subtitle, None)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -142,20 +139,20 @@ async fn generic_builder_sets_columns() {
     let errors = missing.validate().unwrap_err();
     assert!(errors.to_string().contains("title"), "{errors}");
     assert!(matches!(
-        missing.create(&db).await,
+        missing.create().on(&db).await,
         Err(loco_orm::Error::Validation(_))
     ));
     let mark = Mark::new()
         .set(Mark::note, "hi")
         .set(Mark::markable, Some(Markable::from(book.id)))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(mark.note.as_deref(), Some("hi"));
     assert!(mark.markable.is_some());
     let cleared = Mark::new()
         .set(Mark::markable, None)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert!(cleared.markable.is_none());
@@ -164,18 +161,17 @@ async fn generic_builder_sets_columns() {
             note: None,
             markable: Some(Markable::from(book.id)),
         },
-        &db,
-    )
+    ).on(&db)
     .await
     .unwrap();
     assert_eq!(from_struct.markable, Some(Markable::from(book.id)));
-    let unset = Mark::create(NewMark::default(), &db).await.unwrap();
+    let unset = Mark::create(NewMark::default()).on(&db).await.unwrap();
     assert!(unset.markable.is_none() && unset.note.is_none());
     let renamed = book
         .change()
         .set(Book::title, "Emma")
         .set(Book::subtitle, "x")
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
     assert_eq!(

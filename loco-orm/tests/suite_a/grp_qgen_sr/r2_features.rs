@@ -30,17 +30,17 @@ const POSTGRES_DDL: [&str; 2] = [
 /// Rails `posts.many?`, `size`, `empty?`, `none?`, `one?` on a relation, and on a loaded one.
 async fn guide_relation_state(db: &Db) -> Result<()> {
     let things = || Thing::query();
-    assert_eq!(things().size(db).await?, 3);
-    assert!(!things().is_empty(db).await?);
-    assert!(things().many(db).await?);
-    assert!(!things().limit(1).many(db).await?);
-    assert!(!things().has_none(db).await?);
-    assert!(Thing::filter(Thing::name.eq("Tea")).exactly_one(db).await?);
-    assert!(Thing::query().limit(0).is_empty(db).await?);
+    assert_eq!(things().size().on(db).await?, 3);
+    assert!(!things().is_empty().on(db).await?);
+    assert!(things().many().on(db).await?);
+    assert!(!things().limit(1).many().on(db).await?);
+    assert!(!things().has_none().on(db).await?);
+    assert!(Thing::filter(Thing::name.eq("Tea")).exactly_one().on(db).await?);
+    assert!(Thing::query().limit(0).is_empty().on(db).await?);
     // `take` adds no ORDER BY; `first` does.
-    assert!(things().take(db).await?.is_some());
+    assert!(things().take().on(db).await?.is_some());
     // A loaded relation answers from its rows.
-    let mut loaded = things().load(db).await?;
+    let mut loaded = things().load().on(db).await?;
     assert!(loaded.loaded() && loaded.size() == 3 && loaded.many());
     assert!(loaded.one_of(|t| t.name == "Tea"));
     loaded.reset();
@@ -50,14 +50,14 @@ async fn guide_relation_state(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for name in ["Tea", "Coffee", "Mug"] {
-        Thing::new().set(Thing::name, name).create(db).await?;
+        Thing::new().set(Thing::name, name).create().on(db).await?;
     }
     guide_relation_state(db).await?;
     // `update_all` with nothing to set is Rails' "Empty list of attributes to change".
-    let none = Thing::query().all_rows().change().update_all(db).await;
+    let none = Thing::query().all_rows().change().update_all().on(db).await;
     assert!(matches!(none, Err(Error::Configuration(_))), "{none:?}");
     Ok(())
 }
@@ -76,6 +76,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE r2_things").run(&db).await?;
+    raw::execute("DROP TABLE r2_things").run().on(&db).await?;
     Ok(())
 }

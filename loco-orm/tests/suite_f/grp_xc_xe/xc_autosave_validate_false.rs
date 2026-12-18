@@ -25,7 +25,7 @@ pub struct Bird {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     Graph::create(Captain::new().set(Captain::name, "a"))
         .has_many(Captain::lax_birds, Bird::new().set(Bird::name, ""))
@@ -33,7 +33,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     assert_eq!(
-        Bird::query().count(db).await.unwrap(),
+        Bird::query().count().on(db).await.unwrap(),
         1,
         "autosave + validate: false writes the invalid child"
     );
@@ -43,7 +43,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     assert_eq!(
-        Bird::query().count(db).await.unwrap(),
+        Bird::query().count().on(db).await.unwrap(),
         1,
         "without autosave the invalid child is left unsaved"
     );
@@ -79,7 +79,7 @@ async fn postgres_autosave_validate_false() {
     )
     .await;
     raw::execute("DROP TABLE xc_av_birds, xc_av_captains")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

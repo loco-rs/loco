@@ -162,7 +162,7 @@ async fn statement_registry_lists_and_clears() {
         let one = |sql: &str| {
             let sql = sql.to_owned();
             let db = &db;
-            async move { raw::query::<(i64,)>(&sql).all(db).await.unwrap() }
+            async move { raw::query::<(i64,)>(&sql).all().on(db).await.unwrap() }
         };
         one("SELECT 1").await;
         one("SELECT 2").await;
@@ -183,7 +183,7 @@ async fn statement_registry_is_bounded_by_the_cache_capacity() {
         .await
         .unwrap();
     for sql in ["SELECT 1", "SELECT 2", "SELECT 3"] {
-        raw::query::<(i64,)>(sql).all(&db).await.unwrap();
+        raw::query::<(i64,)>(sql).all().on(&db).await.unwrap();
     }
     assert_eq!(db.prepared_statements(), ["SELECT 2", "SELECT 3"]);
 }
@@ -227,7 +227,7 @@ async fn statement_registry_with_no_cache_remembers_nothing() {
     let db = Db::connect_with(ConnectOptions::new("sqlite::memory:").statement_cache_capacity(0))
         .await
         .unwrap();
-    raw::query::<(i64,)>("SELECT 1").all(&db).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1").all().on(&db).await.unwrap();
     assert!(db.prepared_statements().is_empty());
 }
 
@@ -252,9 +252,9 @@ async fn savepoint_and_begin_carry_the_query_log_comment() {
         let sink = Arc::clone(&seen);
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().trim().to_owned()));
         let tx = db.begin().await.unwrap();
-        raw::execute("SELECT 1").run(&tx).await.unwrap();
+        raw::execute("SELECT 1").run().on(&tx).await.unwrap();
         let sp = tx.begin_savepoint().await.unwrap();
-        raw::execute("SELECT 2").run(&sp).await.unwrap();
+        raw::execute("SELECT 2").run().on(&sp).await.unwrap();
         sp.rollback_to().await.unwrap();
         sp.release().await.unwrap();
         tx.commit().await.unwrap();

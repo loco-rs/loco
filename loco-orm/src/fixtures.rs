@@ -1185,7 +1185,7 @@ impl Fixtures {
             .and_then(|text| text.parse::<i64>().ok());
         // Rails: `model_class.unscoped { model_class.find(..) }`: a default scope does not hide a fixture.
         M::unscoped()
-            .find(Id::new(given.unwrap_or_else(|| identify(label))), db)
+            .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
     }
 
@@ -1251,7 +1251,7 @@ impl Fixtures {
         M::Key: CompositeFixtureKey,
         E: Executor,
     {
-        M::find(self.composite_key::<M>(label)?, db).await
+        M::__in_find(self.composite_key::<M>(label)?, db).await
     }
 
     /// Several labelled rows, in the order given (`users(:david, :steve)`).
@@ -3136,7 +3136,7 @@ async fn restore_referential_integrity<E: Primary>(db: &E) -> Result<()> {
 
 async fn superuser<E: Primary>(db: &E) -> Result<bool> {
     let rows = crate::raw::query::<(String,)>("SHOW is_superuser")
-        .all(db)
+        .__in_all(db)
         .await?;
     Ok(rows.first().is_some_and(|r| r.0 == "on"))
 }

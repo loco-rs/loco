@@ -82,14 +82,14 @@ where
 }
 
 async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order(Item::id).select(Item::name).all(db).await
+    query.order(Item::id).select(Item::name).all().on(db).await
 }
 
 /// Tea (40, karma 1), Green tea (55, 5), Sencha (70, 9), Coffee (90, NULL); the
 /// average price is 63.75 and the average karma is 5.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (name, price, karma) in [
         ("Tea", 40, Some(1)),
@@ -101,7 +101,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Item::name, name)
             .set(Item::price, price)
             .set(Item::karma, karma)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -170,7 +170,7 @@ async fn guide_widening(db: &Db) -> Result<()> {
     // Items dearer than the average price: an integer column against a `f64` subquery.
     let average = Item::query().select(avg(Item::price));
     let above = Item::filter(Item::price.gt(average.scalar()))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(above, 2);
     Ok(())
@@ -181,9 +181,9 @@ async fn guide_widening(db: &Db) -> Result<()> {
 async fn default_values_checks(db: &Db) -> Result<()> {
     // No column is set: `INSERT INTO "a3_ticks" DEFAULT VALUES` on both dialects. On
     // PostgreSQL it was `VALUES (DEFAULT)`, which names only the first column.
-    let seen = capture_statements(db, || Tick::new().insert(db)).await?;
+    let seen = capture_statements(db, || Tick::new().insert().on(db)).await?;
     assert_eq!(seen, [r#"INSERT INTO "a3_ticks" DEFAULT VALUES"#]);
-    let only = Tick::query().sole(db).await?;
+    let only = Tick::query().sole().on(db).await?;
     assert_eq!((only.ticks, only.label.as_deref()), (7, Some("none")));
     Ok(())
 }
@@ -192,7 +192,7 @@ async fn default_values_checks(db: &Db) -> Result<()> {
 async fn capture_statements<F, Fut>(db: &Db, run: F) -> Result<Vec<String>>
 where
     F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<u64>>,
+    Fut: std::future::IntoFuture<Output = Result<u64>>,
 {
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let sink = seen.clone();
@@ -226,7 +226,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE a3_items", "DROP TABLE a3_ticks"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

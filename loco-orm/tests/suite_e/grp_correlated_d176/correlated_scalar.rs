@@ -51,13 +51,13 @@ async fn guide_close_visits(db: &Db) -> Result<u64> {
             Vis::duration_s,
             seconds_between(last_event(), Vis::started_at),
         )
-        .update_all(db)
+        .update_all().on(db)
         .await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for sql in [
         "INSERT INTO cs_visits (started_at) VALUES ('2025-01-01 00:00:00')",
@@ -67,13 +67,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "INSERT INTO cs_evts (vis_id, at) VALUES (1, '2025-01-01 00:10:30')",
         "INSERT INTO cs_evts (vis_id, at) VALUES (2, '2025-01-01 01:00:00')",
     ] {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     assert_eq!(guide_close_visits(db).await?, 3);
     let rows: Vec<(i64, Option<String>, Option<i64>)> = Vis::query()
         .order(Vis::id)
         .select((Vis::id, Vis::ended_at, Vis::duration_s))
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|(id, e, d): (Id<Vis>, Option<Timestamp>, Option<i64>)| {
@@ -106,7 +106,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE cs_evts").run(&db).await?;
-    raw::execute("DROP TABLE cs_visits").run(&db).await?;
+    raw::execute("DROP TABLE cs_evts").run().on(&db).await?;
+    raw::execute("DROP TABLE cs_visits").run().on(&db).await?;
     Ok(())
 }

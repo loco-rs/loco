@@ -20,7 +20,7 @@ async fn db(name: &str, shared: bool, conns: u32) -> (Db, scratch::Scratch) {
     .await
     .unwrap();
     raw::execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     (db, d)
@@ -28,7 +28,7 @@ async fn db(name: &str, shared: bool, conns: u32) -> (Db, scratch::Scratch) {
 
 async fn read_uncommitted(db: &impl loco_orm::Executor) -> i64 {
     raw::query::<(i64,)>("PRAGMA read_uncommitted")
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -75,7 +75,7 @@ async fn reads_another_transactions_uncommitted_row_and_resets() {
     let outer: Result<(), Error> = db
         .transaction(async |tx| {
             raw::execute("INSERT INTO notes (body) VALUES ('draft')")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             // A second connection with read_uncommitted sees the open transaction's row.
             let seen: Result<(i64, i64), Error> = db
@@ -85,7 +85,7 @@ async fn reads_another_transactions_uncommitted_row_and_resets() {
                         .deferred(),
                     async |inner| {
                         let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM notes")
-                            .one(inner)
+                            .one().on(inner)
                             .await?
                             .0;
                         Ok((n, read_uncommitted(inner).await))

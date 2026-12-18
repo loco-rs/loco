@@ -110,9 +110,9 @@ fn plain(statements: Vec<String>) -> Vec<String> {
 
 async fn names(db: &Db) -> Result<(i64, i64, i64)> {
     Ok((
-        Captain::query().count(db).await?,
-        Ship::query().count(db).await?,
-        Bird::query().count(db).await?,
+        Captain::query().count().on(db).await?,
+        Ship::query().count().on(db).await?,
+        Bird::query().count().on(db).await?,
     ))
 }
 
@@ -133,7 +133,7 @@ async fn guide_example(db: &Db) -> Result<Captain> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
 
@@ -148,7 +148,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     assert_eq!(names(db).await?, (1, 1, 1));
-    let ship = hook.related(Captain::ship).first(db).await?.unwrap();
+    let ship = hook.related(Captain::ship).first().on(db).await?.unwrap();
     assert_eq!(ship.name.as_deref(), Some("Jolly Roger"));
     assert_eq!(ship.captain_id, Some(hook.id));
 
@@ -165,7 +165,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "a2f_ships" ("name", "captain_id") VALUES (?, ?)"#,
         ]
     );
-    let teach = Captain::find(ship.captain_id.unwrap(), db).await?;
+    let teach = Captain::find(ship.captain_id.unwrap()).on(db).await?;
     assert_eq!(teach.name.as_deref(), Some("Teach"));
 
     // Validation: the failure is filed on the parent under the relation, nothing is sent.
@@ -222,10 +222,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(smee.name.as_deref(), Some(""));
-    assert_eq!(Ship::query().count(db).await?, before.1 + 1);
+    assert_eq!(Ship::query().count().on(db).await?, before.1 + 1);
 
     // A stored child is saved only with `autosave`; a destroy likewise.
-    let ship = hook.related(Captain::ship).first(db).await?.unwrap();
+    let ship = hook.related(Captain::ship).first().on(db).await?.unwrap();
     Graph::of(&hook)
         .has_one(
             Captain::plain_ship,
@@ -234,7 +234,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(
-        Ship::find(ship.id, db).await?.name.as_deref(),
+        Ship::find(ship.id).on(db).await?.name.as_deref(),
         Some("Jolly Roger")
     );
     Graph::of(&hook)
@@ -245,14 +245,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(
-        Ship::find(ship.id, db).await?.name.as_deref(),
+        Ship::find(ship.id).on(db).await?.name.as_deref(),
         Some("Black Pearl")
     );
     Graph::of(&hook)
         .has_one(Captain::plain_ship, Destroy(ship.clone()))
         .save(db)
         .await?;
-    assert!(Ship::find(ship.id, db).await.is_ok());
+    assert!(Ship::find(ship.id).on(db).await.is_ok());
     seen.take();
     Graph::of(&hook)
         .has_one(Captain::ship, Destroy(ship.clone()))
@@ -263,7 +263,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [r#"DELETE FROM "a2f_ships" WHERE "a2f_ships"."id" = ?"#]
     );
     assert!(matches!(
-        Ship::find(ship.id, db).await,
+        Ship::find(ship.id).on(db).await,
         Err(Error::NotFound { .. })
     ));
 
@@ -286,7 +286,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names(db).await?, before);
 
     // An update of the parent with an attached new child.
-    let flint = Captain::find(hook.id, db).await?;
+    let flint = Captain::find(hook.id).on(db).await?;
     Graph::update(flint.clone().change().set(Captain::name, "Hook II"))
         .has_many(
             Captain::birds,
@@ -297,10 +297,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(
-        Captain::find(hook.id, db).await?.name.as_deref(),
+        Captain::find(hook.id).on(db).await?.name.as_deref(),
         Some("Hook II")
     );
-    assert_eq!(hook.related(Captain::birds).count(db).await?, 2);
+    assert_eq!(hook.related(Captain::birds).count().on(db).await?, 2);
     Ok(())
 }
 
@@ -323,7 +323,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE a2f_ships",
         "DROP TABLE a2f_captains",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

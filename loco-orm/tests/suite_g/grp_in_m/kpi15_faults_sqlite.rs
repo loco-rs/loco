@@ -35,18 +35,18 @@ fn pg_url() -> Option<String> {
 
 async fn table(db: &Db, name: &str, rows: &[(i64, i64)]) {
     raw::execute(&format!("DROP TABLE IF EXISTS {name}"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {name} (id bigint PRIMARY KEY, n bigint NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
     for (id, n) in rows {
         raw::execute(&format!("INSERT INTO {name} VALUES ({id}, {n})"))
-            .run(db)
+            .run().on(db)
             .await
             .unwrap();
     }
@@ -54,7 +54,7 @@ async fn table(db: &Db, name: &str, rows: &[(i64, i64)]) {
 
 async fn value(db: &impl Executor, name: &str, id: i64) -> Option<i64> {
     raw::query::<(i64,)>(&format!("SELECT n FROM {name} WHERE id = {id}"))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap()
         .first()
@@ -63,7 +63,7 @@ async fn value(db: &impl Executor, name: &str, id: i64) -> Option<i64> {
 
 async fn count(db: &impl Executor, name: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT count(*) FROM {name}"))
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -73,7 +73,7 @@ async fn count(db: &impl Executor, name: &str) -> i64 {
 async fn serves(db: &Db) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
-        raw::query::<(i64,)>("SELECT 1").one(db),
+        raw::query::<(i64,)>("SELECT 1").one().on(db),
     )
     .await
     .expect("the pool hung")
@@ -100,14 +100,14 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
     table(&db, table_name, &[(1, 0)]).await;
     let hold_a = db.begin().await.unwrap();
     raw::execute(&format!("UPDATE {table_name} SET n = n + 1 WHERE id = 1"))
-        .run(&hold_a)
+        .run().on(&hold_a)
         .await
         .unwrap();
     // SQLite has one writer: a second open transaction would wait for the first one's lock, so
     // its pool is of one connection and one holder; PostgreSQL holds two.
     let hold_b = if holders > 1 {
         let b = db.begin().await.unwrap();
-        raw::execute("SELECT 1").run(&b).await.unwrap();
+        raw::execute("SELECT 1").run().on(&b).await.unwrap();
         Some(b)
     } else {
         None
@@ -120,7 +120,7 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
             let sql = format!("UPDATE {table_name} SET n = n + 1000 WHERE id = 1");
             tokio::spawn(async move {
                 db.transaction::<_, _, Error>(async |tx| {
-                    raw::execute(&sql).run(tx).await?;
+                    raw::execute(&sql).run().on(tx).await?;
                     Ok(())
                 })
                 .await
@@ -162,7 +162,7 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
                 loop {
                     let r = db
                         .transaction::<_, _, Error>(async |tx| {
-                            raw::execute(&sql).run(tx).await?;
+                            raw::execute(&sql).run().on(tx).await?;
                             Ok(())
                         })
                         .await;
@@ -183,7 +183,7 @@ async fn sixteen_tasks_on_an_exhausted_pool(url: &str, table_name: &str, holders
     assert_eq!(value(&db, table_name, 1).await, Some(17));
     serves(&db).await;
     raw::execute(&format!("DROP TABLE {table_name}"))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -224,7 +224,7 @@ async fn sqlite_a_held_write_lock_is_a_typed_lock_timeout_and_the_retry_lands() 
 
     let holder = db.begin().await.unwrap();
     raw::execute("UPDATE kfs_lock SET n = n + 1 WHERE id = 1")
-        .run(&holder)
+        .run().on(&holder)
         .await
         .unwrap();
 
@@ -232,7 +232,7 @@ async fn sqlite_a_held_write_lock_is_a_typed_lock_timeout_and_the_retry_lands() 
     let err = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("UPDATE kfs_lock SET n = n + 1000 WHERE id = 1")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         })
@@ -251,7 +251,7 @@ async fn sqlite_a_held_write_lock_is_a_typed_lock_timeout_and_the_retry_lands() 
     holder.commit().await.unwrap();
     db.transaction::<_, _, Error>(async |tx| {
         raw::execute("UPDATE kfs_lock SET n = n + 1000 WHERE id = 1")
-            .run(tx)
+            .run().on(tx)
             .await?;
         Ok(())
     })
@@ -278,13 +278,13 @@ async fn failure_mid_transaction_applies_nothing(url: &str, table_name: &str) {
     let err = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute(&format!("UPDATE {table_name} SET n = 99 WHERE id = 1"))
-                .run(tx)
+                .run().on(tx)
                 .await?;
             raw::execute(&format!("INSERT INTO {table_name} VALUES (2, 2)"))
-                .run(tx)
+                .run().on(tx)
                 .await?;
             raw::execute(&format!("INSERT INTO {table_name} VALUES (1, 3)"))
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         })
@@ -296,7 +296,7 @@ async fn failure_mid_transaction_applies_nothing(url: &str, table_name: &str) {
     assert_eq!(count(&db, table_name).await, 1);
     serves(&db).await;
     raw::execute(&format!("DROP TABLE {table_name}"))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -341,12 +341,12 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
             Duration::from_micros(u64::from(k) * 150),
             db.transaction::<_, _, Error>(async |tx| {
                 raw::execute("UPDATE kfs_cancel SET n = n + 1 WHERE id = 1")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 raw::execute("INSERT OR IGNORE INTO kfs_cancel VALUES (1001, 1)")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
-                raw::execute("SELECT 1").run(tx).await?;
+                raw::execute("SELECT 1").run().on(tx).await?;
                 Ok(())
             }),
         )
@@ -364,11 +364,11 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
         if finished || applied_whole {
             assert_eq!((n, rows), (1, 2), "a finished block applied wrongly");
             raw::execute("UPDATE kfs_cancel SET n = 0 WHERE id = 1")
-                .run(&db)
+                .run().on(&db)
                 .await
                 .unwrap();
             raw::execute("DELETE FROM kfs_cancel WHERE id <> 1")
-                .run(&db)
+                .run().on(&db)
                 .await
                 .unwrap();
         } else {
@@ -382,7 +382,7 @@ async fn sqlite_cancelled_transaction_future_rolls_back_at_every_poll_point() {
     assert!(completed, "no drop point let the block finish");
     serves(&db).await;
     raw::execute("DROP TABLE kfs_cancel")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -417,7 +417,7 @@ async fn sqlite_sixteen_writers_lose_no_update() {
                     let r = db
                         .transaction::<_, _, Error>(async |tx| {
                             raw::execute("UPDATE kfs_writers SET n = n + 1 WHERE id = 1")
-                                .run(tx)
+                                .run().on(tx)
                                 .await?;
                             Ok(())
                         })
@@ -462,7 +462,7 @@ async fn closed_pool_is_typed(url: &str, table_name: &str) {
     table(&db, table_name, &[(1, 0)]).await;
     let open = db.begin().await.unwrap();
     raw::execute(&format!("UPDATE {table_name} SET n = 5 WHERE id = 1"))
-        .run(&open)
+        .run().on(&open)
         .await
         .unwrap();
     let closer = {
@@ -471,7 +471,7 @@ async fn closed_pool_is_typed(url: &str, table_name: &str) {
     };
     tokio::time::sleep(Duration::from_millis(100)).await;
     // New work after the close began is refused with a typed error, within a bound.
-    let err = tokio::time::timeout(BOUND, raw::query::<(i64,)>("SELECT 1").one(&db))
+    let err = tokio::time::timeout(BOUND, raw::query::<(i64,)>("SELECT 1").one().on(&db))
         .await
         .expect("a query on a closing pool hung")
         .unwrap_err();
@@ -500,7 +500,7 @@ async fn postgres_closed_pool_is_typed() {
     let db = Db::connect_with(ConnectOptions::new(&url)).await.unwrap();
     assert_eq!(value(&db, "kfs_closed", 1).await, Some(0));
     raw::execute("DROP TABLE kfs_closed")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;

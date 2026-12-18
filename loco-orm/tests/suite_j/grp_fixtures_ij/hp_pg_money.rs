@@ -31,7 +31,7 @@ fn m(s: &str) -> Money {
 async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;
     raw::execute("SET lc_monetary = 'C'")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     Migrator::new(
@@ -77,9 +77,9 @@ async fn adapters__postgresql__money__test_default() {
     let depth = cols.iter().find(|c| c.name == "depth").unwrap();
     let default = format!("{:?}", depth.default);
     assert!(default.contains("150.55"), "{default}");
-    let row = PostgresqlMoney::new().create(&db).await.unwrap();
+    let row = PostgresqlMoney::new().create().on(&db).await.unwrap();
     assert_eq!(
-        PostgresqlMoney::find(row.id, &db).await.unwrap().depth,
+        PostgresqlMoney::find(row.id).on(&db).await.unwrap().depth,
         Some(m("150.55"))
     );
 }
@@ -90,15 +90,15 @@ async fn adapters__postgresql__money__test_money_values() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '567.89'::money)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (2, '-567.89'::money)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
-    let first = PostgresqlMoney::find(Id::new(1), &db).await.unwrap();
-    let second = PostgresqlMoney::find(Id::new(2), &db).await.unwrap();
+    let first = PostgresqlMoney::find(Id::new(1)).on(&db).await.unwrap();
+    let second = PostgresqlMoney::find(Id::new(2)).on(&db).await.unwrap();
     assert_eq!(first.wealth, Some(m("567.89")));
     assert_eq!(second.wealth, Some(m("-567.89")));
 }
@@ -109,12 +109,12 @@ async fn adapters__postgresql__money__test_sum_with_type_cast() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     // `sum("id * wealth")` with id = 1.
     let total = PostgresqlMoney::query()
-        .sum(PostgresqlMoney::wealth.times(1.0f64), &db)
+        .sum(PostgresqlMoney::wealth.times(1.0f64)).on(&db)
         .await
         .unwrap();
     assert_eq!(total, Some(m("123.45")));
@@ -126,12 +126,12 @@ async fn adapters__postgresql__money__test_pluck_with_type_cast() {
         return;
     };
     raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let rows: Vec<(Option<Money>,)> = PostgresqlMoney::query()
         .select((PostgresqlMoney::wealth.times(1.0f64),))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(rows, [(Some(m("123.45")),)]);
@@ -144,19 +144,19 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
     };
     let money = PostgresqlMoney::new()
         .set(PostgresqlMoney::wealth, m("987.65"))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(money.wealth, Some(m("987.65")));
     let money = money
         .change()
         .set(PostgresqlMoney::wealth, m("123.45"))
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
     assert_eq!(money.wealth, Some(m("123.45")));
     assert_eq!(
-        PostgresqlMoney::find(money.id, &db).await.unwrap().wealth,
+        PostgresqlMoney::find(money.id).on(&db).await.unwrap().wealth,
         Some(m("123.45"))
     );
 }
@@ -166,16 +166,16 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
     let Some(db) = setup("hp_money_ua").await else {
         return;
     };
-    let money = PostgresqlMoney::new().create(&db).await.unwrap();
+    let money = PostgresqlMoney::new().create().on(&db).await.unwrap();
     PostgresqlMoney::query()
         .all_rows()
         .change()
         .set(PostgresqlMoney::wealth, m("123.45"))
-        .update_all(&db)
+        .update_all().on(&db)
         .await
         .unwrap();
     assert_eq!(
-        PostgresqlMoney::find(money.id, &db).await.unwrap().wealth,
+        PostgresqlMoney::find(money.id).on(&db).await.unwrap().wealth,
         Some(m("123.45"))
     );
 }

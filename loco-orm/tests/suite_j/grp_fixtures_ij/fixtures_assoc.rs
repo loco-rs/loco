@@ -61,7 +61,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "fxa_vehicles",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await?;
     }
     let ddl = [
@@ -73,7 +73,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         format!("CREATE TABLE fxa_vehicles (id {pk}, type text NOT NULL, name text NOT NULL)"),
     ];
     for sql in ddl {
-        raw::execute(&sql).run(db).await?;
+        raw::execute(&sql).run().on(db).await?;
     }
 
     // Composite key: a label reference fills every key column with composite_identify.
@@ -84,13 +84,13 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let tx = db.begin().await?;
     fx.load(&tx).await?;
     let want = composite_identify("cpk_order", 2);
-    let order = Order::query().all(&tx).await?.pop().unwrap();
+    let order = Order::query().all().on(&tx).await?.pop().unwrap();
     assert_eq!(
         (order.shop_id, order.id),
         (want[0], want[1]),
         "the composite key"
     );
-    let item = Item::query().all(&tx).await?.pop().unwrap();
+    let item = Item::query().all().on(&tx).await?.pop().unwrap();
     assert_eq!(
         (item.shop_id, item.order_id),
         (Some(want[0]), Some(want[1]))
@@ -107,10 +107,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .habtm(Post::tags);
     let tx = db.begin().await?;
     assert_eq!(fx.load(&tx).await?, 2 + 2 + 3);
-    let welcome = Post::find(Id::new(4242), &tx).await?;
-    assert_eq!(welcome.related(Post::tags).all(&tx).await?.len(), 2);
+    let welcome = Post::find(Id::new(4242)).on(&tx).await?;
+    assert_eq!(welcome.related(Post::tags).all().on(&tx).await?.len(), 2);
     let plain: Post = fx.get("plain", &tx).await?;
-    assert_eq!(plain.related(Post::tags).all(&tx).await?.len(), 1);
+    assert_eq!(plain.related(Post::tags).all().on(&tx).await?.len(), 1);
     assert_eq!(plain.id.into_inner(), identify("plain"));
     drop(tx);
 
@@ -121,7 +121,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let tx = db.begin().await?;
     fx.load(&tx).await?;
     let kinds: Vec<String> = Vehicle::query()
-        .all(&tx)
+        .all().on(&tx)
         .await?
         .into_iter()
         .map(|v| v.r#type)

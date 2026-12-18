@@ -24,7 +24,7 @@ fn s(v: &str) -> Option<String> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for st in ddl {
-        raw::execute(st).run(db).await?;
+        raw::execute(st).run().on(db).await?;
     }
     let ok = || Member::new().set(Member::code, "c");
     // allow_nil: NULL passes; "" and " " are checked.
@@ -45,26 +45,26 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         errors.strict_failure().as_deref(),
         Some("Code can't be blank")
     );
-    let Err(Error::StrictValidation { message, .. }) = Member::new().create(db).await else {
+    let Err(Error::StrictValidation { message, .. }) = Member::new().create().on(db).await else {
         panic!("a blank strict field raises");
     };
     assert_eq!(message, "Code can't be blank");
-    assert_eq!(Member::query().count(db).await?, 0);
+    assert_eq!(Member::query().count().on(db).await?, 0);
     // A failing rule that is not strict is collected as before.
     let errors = ok().set(Member::nick, s("ab")).validate().unwrap_err();
     assert!(errors.strict_failure().is_none());
 
     // allow_blank on `unique`: a blank email is never a duplicate.
-    ok().set(Member::email, s("a@x.io")).create(db).await?;
+    ok().set(Member::email, s("a@x.io")).create().on(db).await?;
     assert!(ok()
         .set(Member::email, s("a@x.io"))
-        .validate_with(db)
+        .validate_with().on(db)
         .await
         .is_err());
-    ok().set(Member::email, s("")).create(db).await?;
+    ok().set(Member::email, s("")).create().on(db).await?;
     assert!(ok()
         .set(Member::email, s(""))
-        .validate_with(db)
+        .validate_with().on(db)
         .await
         .is_ok());
     Ok(())
@@ -84,6 +84,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     run(&db, &["DROP TABLE IF EXISTS xi_vo_members", "CREATE TABLE xi_vo_members (id bigserial PRIMARY KEY, name text, nick text, code text, email text)"]).await?;
-    raw::execute("DROP TABLE xi_vo_members").run(&db).await?;
+    raw::execute("DROP TABLE xi_vo_members").run().on(&db).await?;
     Ok(())
 }

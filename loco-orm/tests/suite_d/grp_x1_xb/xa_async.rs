@@ -21,7 +21,7 @@ pub struct Item {
 async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
     for db in common::dbs("xa_async").await {
         raw::execute("DROP TABLE IF EXISTS xa_async_posts")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -32,14 +32,14 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         raw::execute(&format!(
             "CREATE TABLE xa_async_posts ({id}, views bigint NOT NULL, name varchar(10) NOT NULL)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         for (v, n) in [(10, "a"), (20, "b"), (30, "c")] {
             Item::new()
                 .set(Item::views, v)
                 .set(Item::name, n)
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
         }
@@ -60,7 +60,7 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
                 .wait()
                 .await
                 .unwrap(),
-            Item::query().sum(Item::views, &db).await.unwrap()
+            Item::query().sum(Item::views).on(&db).await.unwrap()
         );
         assert_eq!(
             Item::query()
@@ -108,7 +108,7 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
 
         // The failure shows when the handle is read, not when it is started.
         raw::execute("DROP TABLE xa_async_posts")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let broken = Item::query().count_async(&db).unwrap();
@@ -131,7 +131,7 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
     dbs.extend(common::pg("xa_async_tx").await);
     for db in dbs {
         raw::execute("DROP TABLE IF EXISTS xa_async_posts")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -142,13 +142,13 @@ async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
         raw::execute(&format!(
             "CREATE TABLE xa_async_posts ({id}, views bigint NOT NULL, name varchar(10) NOT NULL)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         Item::new()
             .set(Item::views, 10)
             .set(Item::name, "a")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
 
@@ -217,10 +217,10 @@ pub struct Loose {
 async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
     let db = common::sqlite().await;
     raw::execute("CREATE TABLE xa_async_loose (name varchar(10) NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
-    let err = Loose::query().reverse_order().all(&db).await.unwrap_err();
+    let err = Loose::query().reverse_order().all().on(&db).await.unwrap_err();
     assert!(matches!(err, Error::IrreversibleOrder { model: "Loose" }));
     assert!(err
         .to_string()
@@ -229,7 +229,7 @@ async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
     assert!(Loose::query()
         .order(Loose::name)
         .reverse_order()
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap()
         .is_empty());

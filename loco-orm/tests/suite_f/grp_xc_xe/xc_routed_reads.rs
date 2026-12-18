@@ -10,7 +10,7 @@ use loco_orm::{raw, Base, ConnectOptions, Registry, Role, Scope, ShardKey};
 async fn run(url: &str, ddl: &[&str]) {
     let setup = Db::connect(url).await.unwrap();
     for s in ddl {
-        raw::execute(s).run(&setup).await.unwrap();
+        raw::execute(s).run().on(&setup).await.unwrap();
     }
     setup.close().await;
     let db = Db::connect_with(ConnectOptions::new(url).replica_url(url))
@@ -23,16 +23,16 @@ async fn run(url: &str, ddl: &[&str]) {
         .unwrap();
     for sql in ["SELECT 1", "EXPLAIN SELECT * FROM xc_rr_items"] {
         raw::execute(sql)
-            .run(&reading)
+            .run().on(&reading)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }
     let write = raw::execute("INSERT INTO xc_rr_items (name) VALUES ('x')")
-        .run(&reading)
+        .run().on(&reading)
         .await;
     assert!(matches!(write, Err(Error::ReadOnly { .. })), "{write:?}");
     let (n,): (i64,) = raw::query("SELECT count(*) FROM xc_rr_items")
-        .one(&reading)
+        .one().on(&reading)
         .await
         .unwrap();
     assert_eq!(n, 0);
@@ -68,7 +68,7 @@ async fn postgres_reading_role_executes_reads() {
     .await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE xc_rr_items")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

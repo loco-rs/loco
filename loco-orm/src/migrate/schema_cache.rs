@@ -58,14 +58,14 @@ impl Db {
             )
         };
         let has = crate::raw::query::<(i64,)>(exists)
-            .first(self)
+            .__in_first(self)
             .await?
             .is_some_and(|(n,)| n > 0);
         if !has {
             return Ok(0);
         }
         Ok(crate::raw::query::<(Option<i64>,)>(newest)
-            .first(self)
+            .__in_first(self)
             .await?
             .and_then(|(v,)| v)
             .unwrap_or(0))
@@ -189,7 +189,7 @@ impl SchemaCache {
         if db.dialect() == crate::error::Dialect::Postgres {
             crate::raw::query::<(i64,)>("SELECT $1::text::regtype::oid::int8")
                 .bind(found.sql_type.clone())
-                .first(db)
+                .__in_first(db)
                 .await?;
             return Ok(Some(super::reflect::rails_type_of(&found.sql_type)));
         }

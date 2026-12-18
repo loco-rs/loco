@@ -87,24 +87,24 @@ async fn guide_held_value(db: &Db) -> Result<()> {
         note.attribute(Note::body).map(|a| a.0),
         Some("!second".to_owned())
     );
-    assert!(note.create(db).await.is_err());
+    assert!(note.create().on(db).await.is_err());
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_held_value(db).await?;
     // Nothing was written, and a value the type accepts afterwards writes normally.
-    assert_eq!(Note::query().count(db).await?, 0);
+    assert_eq!(Note::query().count().on(db).await?, 0);
     let saved = Note::new()
         .set(Note::body, picky("!bad"))
         .set(Note::body, picky("good"))
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(saved.body.map(|a| a.0), Some("good".to_owned()));
-    assert_eq!(Note::query().count(db).await?, 1);
+    assert_eq!(Note::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -122,6 +122,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE py_notes").run(&db).await?;
+    raw::execute("DROP TABLE py_notes").run().on(&db).await?;
     Ok(())
 }

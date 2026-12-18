@@ -47,34 +47,34 @@ fn sql_names_the_outer_table() {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     let a = Writer::new()
         .set(Writer::name, "a")
         .set(Writer::latest_year, 0)
-        .create(db)
+        .create().on(db)
         .await?;
     let b = Writer::new()
         .set(Writer::name, "b")
         .set(Writer::latest_year, 0)
-        .create(db)
+        .create().on(db)
         .await?;
     let c = Writer::new()
         .set(Writer::name, "c")
         .set(Writer::latest_year, 7)
-        .create(db)
+        .create().on(db)
         .await?;
     for (w, y) in [(a.id, 1990), (a.id, 2005), (b.id, 1970)] {
         Volume::new()
             .set(Volume::writer_id, w)
             .set(Volume::year, y)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     // Filter: writers whose stored year is behind their newest volume (c has no volume: NULL).
     let behind = Writer::filter(Writer::latest_year.lt(latest()))
         .order(Writer::name)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         behind.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(),
@@ -87,12 +87,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             Writer::latest_year,
             coalesce_of(latest(), Writer::latest_year),
         )
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(n, 3);
     let years: Vec<(String, i32)> = Writer::query()
         .order(Writer::name)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|w| (w.name, w.latest_year))
@@ -136,7 +136,7 @@ async fn postgres() -> Result<()> {
     )
     .await;
     for s in ["DROP TABLE py_cs_books", "DROP TABLE py_cs_authors"] {
-        raw::execute(s).run(&db).await?;
+        raw::execute(s).run().on(&db).await?;
     }
     result
 }

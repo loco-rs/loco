@@ -147,7 +147,7 @@ async fn guide_conditional_ddl() {
         );
         forced.up().await.unwrap();
         raw::execute("INSERT INTO things (kind) VALUES ('x')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
@@ -311,13 +311,13 @@ async fn guide_constraints() {
     assert_eq!(exclusions[0].using, "gist");
     // A second row on the same range is refused.
     raw::execute("INSERT INTO invoices (start_date, end_date) VALUES ('2020-01-01', '2021-01-01')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let r = raw::execute(
         "INSERT INTO invoices (start_date, end_date) VALUES ('2020-12-31', '2021-01-01')",
     )
-    .run(&db)
+    .run().on(&db)
     .await;
     assert!(matches!(r, Err(Error::ExclusionViolation(_))), "{r:?}");
     // Reverting removes both.
@@ -587,12 +587,12 @@ async fn guide_bulk_change_table() {
         );
         migrator.up().await.unwrap();
         raw::execute("INSERT INTO people (first, last) VALUES ('a', 'b')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         migrator.down(1).await.unwrap();
         assert!(raw::execute("INSERT INTO people (first) VALUES ('a')")
-            .run(&db)
+            .run().on(&db)
             .await
             .is_err());
     }

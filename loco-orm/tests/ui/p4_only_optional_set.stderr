@@ -1,5 +1,5 @@
 error[E0063]: missing fields `title` and `user_id` in initializer of `NewPost`
  --> tests/ui/p4_only_optional_set.rs:5:26
   |
-5 |     let _ = Post::create(NewPost { body: Some("b".into()), votes: Some(1), published_at: None }, db).await;
+5 |     let _ = Post::create(NewPost { body: Some("b".into()), votes: Some(1), published_at: None }).on(db).await;
   |                          ^^^^^^^ missing `title` and `user_id`

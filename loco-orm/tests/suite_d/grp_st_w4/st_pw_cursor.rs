@@ -24,7 +24,7 @@ async fn cursor_statements_pass_the_guard() {
         "CREATE TABLE st_pw_cursor (id bigserial PRIMARY KEY, name text NOT NULL)",
         "INSERT INTO st_pw_cursor(name) VALUES ('a'), ('b'), ('c')",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let out: Result<()> = db
         .transaction(async |tx| {
@@ -36,17 +36,17 @@ async fn cursor_statements_pass_the_guard() {
                 "CLOSE st_cur",
             ] {
                 raw::execute(sql)
-                    .run(&g)
+                    .run().on(&g)
                     .await
                     .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
             }
             let w = raw::execute("INSERT INTO st_pw_cursor(name) VALUES ('d')")
-                .run(&g)
+                .run().on(&g)
                 .await;
             assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
             Ok(())
         })
         .await;
     out.unwrap();
-    assert_eq!(Row::query().count(&db).await.unwrap(), 3);
+    assert_eq!(Row::query().count().on(&db).await.unwrap(), 3);
 }

@@ -59,19 +59,19 @@ const POSTGRES_DDL: [&str; 2] = [
 ];
 
 async fn updated(db: &Db, id: Id<Post>) -> Result<Timestamp> {
-    Ok(Post::find(id, db).await?.updated_at)
+    Ok(Post::find(id).on(db).await?.updated_at)
 }
 
 async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let log: Arc<Mutex<Vec<String>>> = Arc::default();
     let sink = log.clone();
     db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
 
-    let first = Post::new().set(Post::title, "a").create(db).await?;
-    let second = Post::new().set(Post::title, "b").create(db).await?;
+    let first = Post::new().set(Post::title, "a").create().on(db).await?;
+    let second = Post::new().set(Post::title, "b").create().on(db).await?;
     let (born, other) = (first.updated_at, second.updated_at);
 
     // Create: the parent moves, in one transaction with the insert.
@@ -79,7 +79,7 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let comment = Comment::new()
         .set(Comment::post_id, first.id)
         .set(Comment::body, "hi")
-        .create(db)
+        .create().on(db)
         .await?;
     let statements = log.lock().unwrap().clone();
     assert!(statements[0].starts_with("BEGIN"), "{statements:?}");
@@ -101,10 +101,10 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .change()
         .set(Comment::body, "hi")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(updated(db, first.id).await?, after_create);
-    let comment = same.change().set(Comment::body, "ho").update(db).await?;
+    let comment = same.change().set(Comment::body, "ho").update().on(db).await?;
     let after_update = updated(db, first.id).await?;
     assert!(after_update > after_create);
 
@@ -112,14 +112,14 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let comment = comment
         .change()
         .set(Comment::post_id, second.id)
-        .update(db)
+        .update().on(db)
         .await?;
     assert!(updated(db, first.id).await? > after_update);
     assert!(updated(db, second.id).await? > other);
 
     // Delete: the parent it pointed at moves.
     let before = updated(db, second.id).await?;
-    comment.destroy(db).await?;
+    comment.destroy().on(db).await?;
     assert!(updated(db, second.id).await? > before);
 
     Ok(())
@@ -136,7 +136,7 @@ async fn touch_on_both_dialects() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url).clock(Tick::default())).await?;
     checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE w2c_comments").run(&db).await?;
-    raw::execute("DROP TABLE w2c_posts").run(&db).await?;
+    raw::execute("DROP TABLE w2c_comments").run().on(&db).await?;
+    raw::execute("DROP TABLE w2c_posts").run().on(&db).await?;
     Ok(())
 }

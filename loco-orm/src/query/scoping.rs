@@ -52,6 +52,7 @@ impl<M, S, L> Query<M, S, L> {
     }
 }
 
+#[crate::terminals]
 impl<M: Model, S, L: Clone> Scoped<M, S, L> {
     /// The relation inside the block (Rails `Model.all`): start any finder from it.
     #[must_use]
@@ -128,7 +129,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
         L: Sync,
     {
         if !self.all_queries {
-            return crate::model::Record::reload(record, db).await;
+            return crate::model::Record::__in_reload(record, db).await;
         }
         let mut ast = self.scope.clone().into_ast();
         ast.and_filter(crate::model::row_filter::<M>(record));

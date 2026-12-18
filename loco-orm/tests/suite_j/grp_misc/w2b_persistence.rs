@@ -120,7 +120,7 @@ async fn titles(db: &Db) -> Result<Vec<String>> {
     Note::filter(Note::title.ne(""))
         .order(Note::id)
         .select(Note::title)
-        .all(db)
+        .all().on(db)
         .await
 }
 
@@ -131,7 +131,7 @@ async fn halting(db: &Db) -> Result<()> {
 
     // A hook that normalises.
     let blank = db
-        .transaction(async |tx| Note::new().set(Note::title, "").create(tx).await)
+        .transaction(async |tx| Note::new().set(Note::title, "").create().on(tx).await)
         .await?;
     assert_eq!(blank.title, "untitled");
     events();
@@ -139,7 +139,7 @@ async fn halting(db: &Db) -> Result<()> {
     // before_create halts: a typed error, no INSERT.
     log.lock().unwrap().clear();
     let err = db
-        .transaction(async |tx| Note::new().set(Note::title, "abort").create(tx).await)
+        .transaction(async |tx| Note::new().set(Note::title, "abort").create().on(tx).await)
         .await
         .expect_err("aborted");
     assert!(
@@ -160,7 +160,7 @@ async fn halting(db: &Db) -> Result<()> {
 
     // before_update and before_destroy halt.
     let row = db
-        .transaction(async |tx| Note::new().set(Note::title, "keep").create(tx).await)
+        .transaction(async |tx| Note::new().set(Note::title, "keep").create().on(tx).await)
         .await?;
     events();
     let err = db
@@ -168,14 +168,14 @@ async fn halting(db: &Db) -> Result<()> {
             row.clone()
                 .change()
                 .set(Note::title, "abort")
-                .update(tx)
+                .update().on(tx)
                 .await
         })
         .await
         .expect_err("update halted");
     assert_eq!(err.label(), "aborted");
     let err = db
-        .transaction(async |tx| row.clone().destroy(tx).await)
+        .transaction(async |tx| row.clone().destroy().on(tx).await)
         .await
         .expect_err("delete halted");
     // Rails' `RecordNotDestroyed`: "Failed to destroy Note with id=N" (D1917)
@@ -193,12 +193,12 @@ async fn halting(db: &Db) -> Result<()> {
 
     // Rails `delete` skips the callbacks: the halting before_destroy does not run, and
     // neither does after_commit. Deleting a row that is already gone is Ok.
-    let gone = Note::new().set(Note::title, "keep").create(db).await?;
+    let gone = Note::new().set(Note::title, "keep").create().on(db).await?;
     events();
-    gone.clone().delete(db).await?;
+    gone.clone().delete().on(db).await?;
     assert_eq!(titles(db).await?, ["untitled", "keep"]);
     assert_eq!(events(), Vec::<String>::new(), "delete runs no callback");
-    gone.delete(db).await?;
+    gone.delete().on(db).await?;
     Ok(())
 }
 
@@ -208,8 +208,8 @@ async fn failing_after_write(db: &Db) -> Result<()> {
     // with it; after_rollback runs for the earlier write of the same transaction too.
     let err = db
         .transaction(async |tx| {
-            Note::new().set(Note::title, "first").create(tx).await?;
-            Note::new().set(Note::title, "boom").create(tx).await?;
+            Note::new().set(Note::title, "first").create().on(tx).await?;
+            Note::new().set(Note::title, "boom").create().on(tx).await?;
             Ok(())
         })
         .await
@@ -229,10 +229,10 @@ async fn ordering(db: &Db) -> Result<()> {
     // after_commit runs after COMMIT, in write order, once per record (D252 round 3): the
     // create and the update of `a` merge into one Create carrying the last write's state.
     db.transaction(async |tx| {
-        let a = Note::new().set(Note::title, "a").create(tx).await?;
+        let a = Note::new().set(Note::title, "a").create().on(tx).await?;
         note("body".into());
-        a.change().set(Note::title, "a2").update(tx).await?;
-        Note::new().set(Note::title, "b").create(tx).await?;
+        a.change().set(Note::title, "a2").update().on(tx).await?;
+        Note::new().set(Note::title, "b").create().on(tx).await?;
         Ok(())
     })
     .await?;
@@ -240,16 +240,16 @@ async fn ordering(db: &Db) -> Result<()> {
 
     // An explicit rollback runs after_rollback, never after_commit.
     let tx = db.begin().await?;
-    Note::new().set(Note::title, "gone").create(&tx).await?;
+    Note::new().set(Note::title, "gone").create().on(&tx).await?;
     tx.rollback().await?;
     assert_eq!(events(), ["rollback gone Create"]);
 
     // A savepoint that rolls back discards its writes' commit callbacks (they become
     // rollback callbacks, run at once); the outer writes keep theirs.
     db.transaction(async |tx| {
-        Note::new().set(Note::title, "outer").create(tx).await?;
+        Note::new().set(Note::title, "outer").create().on(tx).await?;
         let sp = tx.begin_savepoint().await?;
-        Note::new().set(Note::title, "inner").create(&sp).await?;
+        Note::new().set(Note::title, "inner").create().on(&sp).await?;
         sp.rollback().await?;
         assert_eq!(events(), ["rollback inner Create"]);
         Ok(())
@@ -260,7 +260,7 @@ async fn ordering(db: &Db) -> Result<()> {
     // A savepoint that commits keeps them.
     db.transaction(async |tx| {
         let sp = tx.begin_savepoint().await?;
-        Note::new().set(Note::title, "kept").create(&sp).await?;
+        Note::new().set(Note::title, "kept").create().on(&sp).await?;
         sp.commit().await?;
         Ok(())
     })
@@ -271,10 +271,10 @@ async fn ordering(db: &Db) -> Result<()> {
 
     // A delete reports Op::Delete with the deleted row.
     let victim = Note::filter(Note::title.eq("kept"))
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
-    db.transaction(async |tx| victim.destroy(tx).await).await?;
+    db.transaction(async |tx| victim.destroy().on(tx).await).await?;
     assert_eq!(events(), ["commit kept Delete"]);
     Ok(())
 }
@@ -286,7 +286,7 @@ async fn guide_hooks(db: &Db) -> Result<()> {
     // `db.transaction(..)` the write joins that transaction instead.
     let subscriber = Subscriber::new()
         .set(Subscriber::email, "  Ann@Example.test ")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(subscriber.email, "ann@example.test");
     // end guide
@@ -294,7 +294,7 @@ async fn guide_hooks(db: &Db) -> Result<()> {
         .transaction(async |tx| {
             Subscriber::new()
                 .set(Subscriber::email, "  ")
-                .create(tx)
+                .create().on(tx)
                 .await
         })
         .await;
@@ -332,16 +332,16 @@ async fn named_savepoints(db: &Db) -> Result<()> {
     // guide: savepoints
     let kept = db
         .transaction(async |tx| {
-            Note::new().set(Note::title, "one").create(tx).await?;
+            Note::new().set(Note::title, "one").create().on(tx).await?;
             let first = tx.savepoint("first").await?;
-            Note::new().set(Note::title, "two").create(&first).await?;
+            Note::new().set(Note::title, "two").create().on(&first).await?;
             first.rollback_to().await?; // "two" is gone, the savepoint is still open
-            Note::new().set(Note::title, "three").create(&first).await?;
+            Note::new().set(Note::title, "three").create().on(&first).await?;
             first.release().await?; // "three" stays, in the transaction
             Note::filter(Note::title.ne(""))
                 .order(Note::id)
                 .select(Note::title)
-                .all(tx)
+                .all().on(tx)
                 .await
         })
         .await?;
@@ -406,7 +406,7 @@ async fn on_the_pool(db: &Db) -> Result<()> {
     let sink = log.clone();
     db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
 
-    let made = Note::new().set(Note::title, "pooled").create(db).await?;
+    let made = Note::new().set(Note::title, "pooled").create().on(db).await?;
     assert_eq!(
         events(),
         ["commit pooled Create"],
@@ -419,15 +419,15 @@ async fn on_the_pool(db: &Db) -> Result<()> {
         "{sql:?}"
     );
 
-    let renamed = made.change().set(Note::title, "renamed").update(db).await?;
+    let renamed = made.change().set(Note::title, "renamed").update().on(db).await?;
     assert_eq!(events(), ["commit renamed Update"]);
-    renamed.destroy(db).await?;
+    renamed.destroy().on(db).await?;
     assert_eq!(events(), ["commit renamed Delete"]);
 
     // A failing hook takes the pool's own transaction back, the INSERT with it.
     let err = Note::new()
         .set(Note::title, "boom")
-        .create(db)
+        .create().on(db)
         .await
         .expect_err("after_write failed");
     assert!(matches!(err, Error::RolledBack), "{err:?}");
@@ -437,7 +437,7 @@ async fn on_the_pool(db: &Db) -> Result<()> {
     // A halted write sends nothing, not even a BEGIN that matters.
     let err = Note::new()
         .set(Note::title, "abort")
-        .create(db)
+        .create().on(db)
         .await
         .expect_err("halted");
     assert_eq!(err.label(), "aborted");
@@ -447,9 +447,9 @@ async fn on_the_pool(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    raw::execute(subscribers_ddl(db)).run(db).await?;
+    raw::execute(subscribers_ddl(db)).run().on(db).await?;
     guide_hooks(db).await?;
     halting(db).await?;
     failing_after_write(db).await?;
@@ -468,9 +468,9 @@ async fn hooks_on_both_dialects() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url)).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE w2b_notes").run(&db).await?;
+    raw::execute("DROP TABLE w2b_notes").run().on(&db).await?;
     raw::execute("DROP TABLE guide_subscribers")
-        .run(&db)
+        .run().on(&db)
         .await?;
     Ok(())
 }

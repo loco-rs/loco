@@ -12,7 +12,7 @@ pub struct DonPost {
 
 async fn setup(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS don_posts")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     let pk = if db.dialect() == loco_orm::error::Dialect::Postgres {
@@ -23,11 +23,11 @@ async fn setup(db: &Db) {
     raw::execute(&format!(
         "CREATE TABLE don_posts (id {pk}, author integer not null, score integer not null)"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
     raw::execute("INSERT INTO don_posts (author, score) VALUES (1,5),(1,9),(2,3),(2,1)")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
 }
@@ -42,7 +42,7 @@ async fn postgres_distinct_on() {
     // No order: the distinct_on column is prepended.
     let rows = DonPost::query()
         .distinct_on(DonPost::author)
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(rows.iter().map(|r| r.author).collect::<Vec<_>>(), [1, 2]);
@@ -50,7 +50,7 @@ async fn postgres_distinct_on() {
     let rows = DonPost::query()
         .distinct_on(DonPost::author)
         .order(DonPost::score.desc())
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(rows.iter().map(|r| r.score).collect::<Vec<_>>(), [9, 3]);
@@ -58,11 +58,11 @@ async fn postgres_distinct_on() {
     let rows = DonPost::query()
         .distinct_on(DonPost::author)
         .order((DonPost::author.desc(), DonPost::score.asc()))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(rows.iter().map(|r| r.score).collect::<Vec<_>>(), [1, 5]);
-    raw::execute("DROP TABLE don_posts").run(&db).await.unwrap();
+    raw::execute("DROP TABLE don_posts").run().on(&db).await.unwrap();
 }
 
 #[tokio::test]
@@ -71,7 +71,7 @@ async fn sqlite_is_unsupported() {
     setup(&db).await;
     let err = DonPost::query()
         .distinct_on(DonPost::author)
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap_err();
     assert!(

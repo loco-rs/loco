@@ -84,13 +84,13 @@ table named `schema.t` is quoted one part at a time.
 # pub struct Ledger { pub id: Id<Ledger, i32>, pub name: String }
 # async fn guide_stamps(gadget: Gadget, tx: &Transaction<'_>) -> Result<()> {
 // Both `updated` stamps are left as they are.
-let quiet = gadget.change().set(Gadget::name, "fan").no_touch().update(tx).await?;
+let quiet = gadget.change().set(Gadget::name, "fan").no_touch().update().on(tx).await?;
 // The keys, and nothing else, come back: `INSERT … RETURNING "id"`.
 let keys = Gadget::insert_all([Gadget::new().set(Gadget::name, "a"), Gadget::new().set(Gadget::name, "b")])
-    .returning_keys(tx)
+    .returning_keys().on(tx)
     .await?;
 // `FROM "public"."g43_ledgers"`.
-let ledgers = Ledger::query().all(tx).await?;
+let ledgers = Ledger::query().all().on(tx).await?;
 # let _ = (quiet, keys, ledgers);
 # Ok(()) }
 ```
@@ -229,7 +229,7 @@ pub struct Part {
 # async fn run(db: &Db) -> Result<()> {
 // No `db.transaction(..)` needed: any chunking is wrapped for you.
 Part::insert_all([Part::new().set(Part::code, "g1").set(Part::hits, 0), Part::new().set(Part::code, "g2").set(Part::hits, 0)])
-    .run(db)
+    .run().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -251,9 +251,9 @@ seeds and copies need:
 #     #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
-Part::filter(Part::code.like("g_")).delete_all(db).await?;
-Part::insert_all(snapshot).run(db).await?;   // the same ids and timestamps
+let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all().on(db).await?;
+Part::filter(Part::code.like("g_")).delete_all().on(db).await?;
+Part::insert_all(snapshot).run().on(db).await?;   // the same ids and timestamps
 # Ok(()) }
 ```
 
@@ -280,7 +280,7 @@ Part::upsert(Part::new().set(Part::code, "g1").set(Part::hits, 5))
     .on_conflict(Part::code)
     .set(Part::hits, Part::hits + excluded(Part::hits))
     .set(Part::note, None::<String>)
-    .run(db)
+    .run().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -449,7 +449,7 @@ trait CommentsExtension {
 }
 impl CommentsExtension for HasManyOf<'_, post::comments> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
-        self.query().order(Comment::id.desc()).first(db).await
+        self.query().order(Comment::id.desc()).first().on(db).await
     }
 }
 
@@ -572,7 +572,7 @@ db.set_query_logs(
         .cache(true),                                // build once per handle
 );
 let request = db.with_query_context(QueryContext::request("posts", "show").with(REQUEST_ID, "9f2"));
-Post::find(id, &request).await?;   // ... /*action:show,application:blog,controller:posts,request_id:9f2*/
+Post::find(id).on(&request).await?;   // ... /*action:show,application:blog,controller:posts,request_id:9f2*/
 # Ok(()) }
 ```
 
@@ -699,7 +699,7 @@ the stored key and `attribute(Person::id)` the assigned one. Another row's key i
 # async fn run(db: &Db) -> Result<()> {
 # let person: Person = any();
 # let db: Db = any();
-let moved = person.change().rekey(Id::new(42)).update(&db).await?;
+let moved = person.change().rekey(Id::new(42)).update().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -719,12 +719,12 @@ and the later `now`). A changeset and a create shape can also be cloned before t
 # let topic: Topic = any();
 # let db: Db = any();
 let saved = db.transaction(async |tx| {
-    let saved = topic.clone().change().set(Topic::title, "Ruby on Rails").update_saved(tx).await?;
+    let saved = topic.clone().change().set(Topic::title, "Ruby on Rails").update_saved().on(tx).await?;
     tx.set_rollback_only();
     Ok::<_, Error>(saved)
 }).await?;
 let dirty = saved.rolled_back(topic);                  // topic.changes["title"] == [was, now]
-let retried = dirty.update_saved(&db).await?;          // topic.save; topic.saved_changes
+let retried = dirty.update_saved().on(&db).await?;          // topic.save; topic.saved_changes
 # Ok(()) }
 ```
 
@@ -855,8 +855,8 @@ executor and a write through the wrapper is `Error::ReadOnly` before it reaches 
 # async fn run(db: &Db) -> Result<()> {
 let ro = db.preventing_writes();
 assert!(ro.is_preventing_writes());
-Subscriber::query().count(&ro).await?;                       // reads go through
-let err = Subscriber::new().set(Subscriber::nick, "a").create(&ro).await;     // Err(Error::ReadOnly)
+Subscriber::query().count().on(&ro).await?;                       // reads go through
+let err = Subscriber::new().set(Subscriber::nick, "a").create().on(&ro).await;     // Err(Error::ReadOnly)
 # Ok(()) }
 ```
 
@@ -967,7 +967,7 @@ the text out and still applies the filter. `from_table` is the quoted-name form 
 let n = Edge::query()
     .from_raw("g172_edges /*! USE INDEX (PRIMARY) */")
     .filter(Edge::sink_id.lt(5))
-    .count(tx)
+    .count().on(tx)
     .await?;
 # let _ = n;
 # Ok(()) }
@@ -988,8 +988,8 @@ let n = Edge::query()
 # let to: Id<Stock> = any();
 let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
 db.transaction_with(TxOptions::new().retry(retry), async |tx| {
-    Stock::filter(Stock::id.eq(from)).change().set(Stock::qty, Stock::qty - 1).update_all(tx).await?;
-    Stock::filter(Stock::id.eq(to)).change().set(Stock::qty, Stock::qty + 1).update_all(tx).await?;
+    Stock::filter(Stock::id.eq(from)).change().set(Stock::qty, Stock::qty - 1).update_all().on(tx).await?;
+    Stock::filter(Stock::id.eq(to)).change().set(Stock::qty, Stock::qty + 1).update_all().on(tx).await?;
     Ok::<_, Error>(())
 })
 .await?;
@@ -1027,10 +1027,10 @@ pub struct Line {
     pub total: i64,
 }
 # async fn run(db: &Db) -> Result<()> {
-let line = Line::new().set(Line::id, 1).set(Line::price, 3).set(Line::qty, 4).create(db).await?;
+let line = Line::new().set(Line::id, 1).set(Line::price, 3).set(Line::qty, 4).create().on(db).await?;
 assert_eq!(line.total, 12);
-Line::filter(Line::id.eq(1)).change().set(Line::qty, 10).update_all(db).await?;
-assert_eq!(Line::find(1, db).await?.total, 30);
+Line::filter(Line::id.eq(1)).change().set(Line::qty, 10).update_all().on(db).await?;
+assert_eq!(Line::find(1).on(db).await?.total, 30);
 # Ok(()) }
 ```
 
@@ -1057,11 +1057,11 @@ use loco_orm::migrate::Collation;
 
 let words = Name::query()
     .order(sql::collate(Name::word, Collation::NoCase).asc())
-    .all(db)
+    .all().on(db)
     .await?;
 let one = Name::query()
     .filter(sql::collate(Name::word, Collation::NoCase).eq("a"))
-    .count(db)
+    .count().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1245,7 +1245,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
     .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
     .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
     .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1346,10 +1346,10 @@ impl Change for Backfill {
         s.add_column("posts", "slug", |c| { c.string().null(); });
         s.run_with_down(
             |db| Box::pin(async move {
-                for p in Post::all(db).await? { p.set_slug_from_title(db).await?; }
+                for p in Post::all().on(db).await? { p.set_slug_from_title(db).await?; }
                 Ok(())
             }),
-            |db| Box::pin(async move { raw::execute("UPDATE posts SET slug = NULL").run(db).await?; Ok(()) }),
+            |db| Box::pin(async move { raw::execute("UPDATE posts SET slug = NULL").run().on(db).await?; Ok(()) }),
         );
     }
 }
@@ -1425,8 +1425,8 @@ let registry = Registry::new()
 let scope = Scope::new().role(Role::Writing);                     // everything
 let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
 let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
-User::query().all(&users).await?;                 // fine
-let _ = User::new().set(User::name, "x").create(&users).await; // Err(Error::ReadOnly): reading implies preventing_writes
+User::query().all().on(&users).await?;                 // fine
+let _ = User::new().set(User::name, "x").create().on(&users).await; // Err(Error::ReadOnly): reading implies preventing_writes
 let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
 # let _ = audit;
 # Ok(()) }
@@ -1522,8 +1522,8 @@ Here the guard hands back the executor it wraps:
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn guide_prevent_nested(db: &Db) -> Result<()> {
 let guard = db.preventing_writes();
-let _ = Note::new().set(Note::title, "a").set(Note::archived, false).set(Note::score, 1).set(Note::body, "a").create(&guard).await; // Err(Error::ReadOnly)
-Note::new().set(Note::title, "b").set(Note::archived, false).set(Note::score, 1).set(Note::body, "b").create(guard.allowing_writes()).await?; // lands
+let _ = Note::new().set(Note::title, "a").set(Note::archived, false).set(Note::score, 1).set(Note::body, "a").create().on(&guard).await; // Err(Error::ReadOnly)
+Note::new().set(Note::title, "b").set(Note::archived, false).set(Note::score, 1).set(Note::body, "b").create().on(guard.allowing_writes()).await?; // lands
 # Ok(())
 # }
 ```
@@ -1532,8 +1532,8 @@ Note::new().set(Note::title, "b").set(Note::archived, false).set(Note::score, 1)
 # use loco_orm::{prelude::*, guide::bookstore::worlds::Note};
 # async fn run(db: &Db) -> Result<()> {
 let guard = db.preventing_writes();
-let _ = Note::new().set(Note::body, "a").create(&guard).await;                  // Err(Error::ReadOnly)
-Note::new().set(Note::body, "b").create(guard.allowing_writes()).await?; // lands
+let _ = Note::new().set(Note::body, "a").create().on(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().set(Note::body, "b").create().on(guard.allowing_writes()).await?; // lands
 # Ok(()) }
 ```
 
@@ -1581,7 +1581,7 @@ that reads from the replica pool (the primary when none is configured) and refus
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 let reading = db.connected_to(Role::Reading);
-let n = Post::query().count(&reading).await?; // answered by the replica
+let n = Post::query().count().on(&reading).await?; // answered by the replica
 # let _ = n;
 # Ok(())
 # }

@@ -65,16 +65,16 @@ fn take(log: &Log) -> Vec<String> {
 /// Shops `North` (Tea, Coffee), `South` (Mug) and `Empty` (nothing).
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
-    Shop::new().set(Shop::name, "Empty").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
+    Shop::new().set(Shop::name, "Empty").create().on(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -87,7 +87,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     let shops = Shop::query()
         .eager_load(Shop::items)
         .order(Shop::id)
-        .all(db)
+        .all().on(db)
         .await?;
     let names: Vec<_> = shops.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["North", "South", "Empty"]);
@@ -99,7 +99,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     let tea = Shop::query()
         .eager_load(Shop::items)
         .filter(Item::name.eq("Tea"))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(tea.len(), 1);
     assert_eq!(tea[0].items().len(), 1);
@@ -108,7 +108,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     let items = Item::query()
         .eager_load(Item::shop)
         .order(Item::id)
-        .all(db)
+        .all().on(db)
         .await?;
     let owners: Vec<_> = items.iter().map(|i| i.shop().name.as_str()).collect();
     assert_eq!(owners, ["North", "North", "South"]);
@@ -117,7 +117,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
     // `first` over a `has_many` windows the shops, not the joined rows.
     let first = Shop::query()
         .eager_load(Shop::items)
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(first.name, "North");
@@ -127,7 +127,7 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
         .order(Shop::id)
         .limit(1)
         .offset(1)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(second.len(), 1);
     assert_eq!(second[0].name, "South");
@@ -149,7 +149,7 @@ async fn snapshots(db: &Db, log: &Log, expected: &str) -> Result<()> {
     Shop::query()
         .eager_load(Shop::items)
         .filter(Item::name.eq("Tea"))
-        .all(db)
+        .all().on(db)
         .await?;
     let sent = take(log);
     assert_eq!(sent.len(), 1);
@@ -186,7 +186,7 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     for statement in ["DROP TABLE e4_items", "DROP TABLE e4_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

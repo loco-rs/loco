@@ -19,11 +19,11 @@ async fn routes(primary: &str, replica: &str, ddl: &[&str]) {
     for url in [primary, replica] {
         let db = Db::connect(url).await.unwrap();
         for s in ddl {
-            raw::execute(s).run(&db).await.unwrap();
+            raw::execute(s).run().on(&db).await.unwrap();
         }
-        Note::new().set(Note::body, "a").create(&db).await.unwrap();
+        Note::new().set(Note::body, "a").create().on(&db).await.unwrap();
         if url == replica {
-            Note::new().set(Note::body, "b").create(&db).await.unwrap();
+            Note::new().set(Note::body, "b").create().on(&db).await.unwrap();
         }
         db.close().await;
     }
@@ -32,10 +32,10 @@ async fn routes(primary: &str, replica: &str, ddl: &[&str]) {
         .unwrap();
     let writing = db.connected_to(Role::Writing);
     assert_eq!(writing.role(), Role::Writing);
-    assert_eq!(Note::query().count(&writing).await.unwrap(), 1);
+    assert_eq!(Note::query().count().on(&writing).await.unwrap(), 1);
     let reading = db.connected_to(Role::Reading);
     assert_eq!(reading.role(), Role::Reading);
-    assert_eq!(Note::query().count(&reading).await.unwrap(), 2);
+    assert_eq!(Note::query().count().on(&reading).await.unwrap(), 2);
     db.close().await;
 }
 
@@ -59,10 +59,10 @@ async fn reading_without_a_replica_uses_the_primary() {
     raw::execute(
         "CREATE TABLE sr_role_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
-    Note::new().set(Note::body, "a").create(&db).await.unwrap();
+    Note::new().set(Note::body, "a").create().on(&db).await.unwrap();
     let reading = db.connected_to(Role::Reading);
-    assert_eq!(Note::query().count(&reading).await.unwrap(), 1);
+    assert_eq!(Note::query().count().on(&reading).await.unwrap(), 1);
 }

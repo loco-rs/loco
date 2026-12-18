@@ -18,21 +18,21 @@ async fn battery(ex: &impl Writes<DoPost>) -> Result<()> {
         DoPost::new()
             .set(DoPost::author, a)
             .set(DoPost::score, s)
-            .create(ex)
+            .create().on(ex)
             .await?;
     }
-    let rows = DoPost::query().distinct_on(DoPost::author).all(ex).await?;
+    let rows = DoPost::query().distinct_on(DoPost::author).all().on(ex).await?;
     assert_eq!(rows.iter().map(|r| r.author).collect::<Vec<_>>(), [1, 2, 3]);
     let best = DoPost::query()
         .distinct_on(DoPost::author)
         .order(DoPost::score.desc())
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(best.iter().map(|r| r.score).collect::<Vec<_>>(), [9, 3, 7]);
     let filtered = DoPost::filter(DoPost::score.gt(2))
         .distinct_on(DoPost::author)
         .order(DoPost::score.asc())
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(
         filtered.iter().map(|r| r.score).collect::<Vec<_>>(),
@@ -44,7 +44,7 @@ async fn battery(ex: &impl Writes<DoPost>) -> Result<()> {
 async fn unsupported(ex: &impl Writes<DoPost>) {
     let err = DoPost::query()
         .distinct_on(DoPost::author)
-        .all(ex)
+        .all().on(ex)
         .await
         .unwrap_err();
     assert!(
@@ -68,7 +68,7 @@ async fn each_db(
         "CREATE TABLE kdo_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author INTEGER NOT NULL, \
          score INTEGER NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     out.push(("sqlite", db));
@@ -79,7 +79,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let db = Db::connect_with(opts(
             ConnectOptions::new(&pg_url)
@@ -91,7 +91,7 @@ async fn each_db(
             "CREATE TABLE kdo_posts (id bigserial PRIMARY KEY, author integer NOT NULL, \
              score integer NOT NULL)",
         )
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         out.push(("postgres", db));

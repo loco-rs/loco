@@ -295,7 +295,7 @@ impl Db {
             DumpSchemas::All => crate::raw::query::<(String,)>(
                 "SELECT nspname::text FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY nspname",
             )
-            .all(self)
+            .__in_all(self)
             .await?
             .into_iter()
             .map(|r| r.0)
@@ -303,7 +303,7 @@ impl Db {
             DumpSchemas::SearchPath => crate::raw::query::<(String,)>(
                 "SELECT unnest(current_schemas(false))::text",
             )
-            .all(self)
+            .__in_all(self)
             .await?
             .into_iter()
             .map(|r| r.0)
@@ -316,7 +316,7 @@ impl Db {
             let mut part: SchemaDump = self
                 .transaction(async |tx| {
                     crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
-                        .run(tx)
+                        .__in_run(tx)
                         .await?;
                     dump_on(tx, options).await
                 })
@@ -365,7 +365,7 @@ impl Db {
             if concurrently { "CONCURRENTLY " } else { "" },
             crate::render::ddl::quote(M::TABLE)
         );
-        crate::raw::execute(&sql).run(self).await?;
+        crate::raw::execute(&sql).__in_run(self).await?;
         Ok(())
     }
 

@@ -1058,6 +1058,9 @@ impl<C: SelectorContext> Resolver<C> {
 
 impl sealed::Sealed for Routed {}
 impl Executor for Routed {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(self.clone())
+    }
     fn dialect(&self) -> Dialect {
         self.db.dialect()
     }

@@ -23,7 +23,7 @@ async fn up(db: &Db, version: i64, f: fn(&mut Schema)) -> Result<()> {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    let _ = raw::execute(sql).run(db).await;
+    let _ = raw::execute(sql).run().on(db).await;
 }
 
 async fn enum_types(db: &Db) -> Vec<(String, Vec<String>)> {

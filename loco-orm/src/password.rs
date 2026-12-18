@@ -88,6 +88,7 @@ pub trait SecurePassword: Column<Type = String> {
 
 /// A `#[column(secure_password)]` column that has a reset token (every one, unless it says
 /// `reset_token = false`; Rails `has_secure_password reset_token: ..`).
+#[crate::terminals]
 pub trait ResetsPassword: SecurePassword {
     /// The token's purpose (`password_reset`; `<attribute>_reset`).
     const RESET_NAME: &'static str;
@@ -124,7 +125,7 @@ pub trait ResetsPassword: SecurePassword {
         Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
         <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
     {
-        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for::<ResetToken<Self>, E>(
+        <Self::Model as crate::model::GeneratesTokens>::__in_find_by_token_for::<ResetToken<Self>, E>(
             token, db,
         )
     }
@@ -140,7 +141,7 @@ pub trait ResetsPassword: SecurePassword {
         Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
         <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
     {
-        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for_or_fail::<
+        <Self::Model as crate::model::GeneratesTokens>::__in_find_by_token_for_or_fail::<
             ResetToken<Self>,
             E,
         >(token, db)
@@ -236,6 +237,7 @@ impl<M: Model> Passwords<M> {
     }
 }
 
+#[crate::terminals]
 impl<M: Keyed, S> Query<M, S, ()> {
     /// Rails `authenticate_by`: the record the conditions find whose every password matches.
     /// A NULL or empty password answers `None` without a query. A record that is not found
@@ -260,7 +262,7 @@ impl<M: Keyed, S> Query<M, S, ()> {
         {
             return Ok(None);
         }
-        let Some(record) = self.find_by(conditions, db).await? else {
+        let Some(record) = self.__in_find_by(conditions, db).await? else {
             dummy_digests(&passwords.checks);
             return Ok(None);
         };

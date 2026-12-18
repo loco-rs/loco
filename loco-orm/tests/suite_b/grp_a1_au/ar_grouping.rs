@@ -85,7 +85,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let counts = Sale::query()
         .group(rollup((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all(db)
+        .all().on(db)
         .await?;
     // (north, tea) (north, coffee) (south, tea) + north + south + total.
     assert_eq!(counts.len(), 6);
@@ -93,7 +93,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let cells = Sale::query()
         .group(grouping_sets((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all(db)
+        .all().on(db)
         .await?;
     // Two regions and two products.
     assert_eq!(cells.len(), 4);
@@ -104,12 +104,12 @@ async fn guide_page(db: &Db) -> Result<()> {
 async fn sqlite_is_unsupported() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE ar_sales (id INTEGER PRIMARY KEY AUTOINCREMENT, region TEXT NOT NULL, product TEXT NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let outcome = Sale::query()
         .group(cube((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all(&db)
+        .all().on(&db)
         .await;
     assert!(outcome.is_err());
     Ok(())
@@ -126,7 +126,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE IF EXISTS ar_sales",
         "CREATE TABLE ar_sales (id bigserial PRIMARY KEY, region text NOT NULL, product text NOT NULL)",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     for (region, product) in [
         ("north", "tea"),
@@ -137,10 +137,10 @@ async fn postgres() -> Result<()> {
         Sale::new()
             .set(Sale::region, region)
             .set(Sale::product, product)
-            .create(&db)
+            .create().on(&db)
             .await?;
     }
     guide_page(&db).await?;
-    raw::execute("DROP TABLE ar_sales").run(&db).await?;
+    raw::execute("DROP TABLE ar_sales").run().on(&db).await?;
     Ok(())
 }

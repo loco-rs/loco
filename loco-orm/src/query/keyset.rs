@@ -235,6 +235,7 @@ pub struct KeysetPage<T, C> {
     pub next: Option<C>,
 }
 
+#[crate::terminals]
 impl<M: Model, S, L, C: Clone + Send + Sync> KeysetQuery<M, S, L, C> {
     /// Only the rows strictly after this cursor. `None` is the first page, so the `next` of
     /// the previous page goes in as it is.
@@ -276,7 +277,7 @@ impl<M: Model, S, L, C: Clone + Send + Sync> KeysetQuery<M, S, L, C> {
     where
         L: LoadSet<M>,
     {
-        self.into_query().all(db).await
+        self.into_query().__in_all(db).await
     }
 
     /// One page: the rows and the cursor of the next page. `cursor_of` reads the cursor from
@@ -296,7 +297,7 @@ impl<M: Model, S, L, C: Clone + Send + Sync> KeysetQuery<M, S, L, C> {
         if let Some(n) = limit {
             query.ast.limit = Some(n.saturating_add(1));
         }
-        let mut items = query.all(db).await?;
+        let mut items = query.__in_all(db).await?;
         let mut next = None;
         if let Some(n) = limit.and_then(|n| usize::try_from(n).ok())
             && items.len() > n

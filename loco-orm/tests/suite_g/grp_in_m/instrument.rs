@@ -108,7 +108,7 @@ async fn every_statement_reaches_the_hook() {
         let a = Item::new()
             .set(Item::name, "apple")
             .set(Item::qty, 3)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let [insert] = take(&log).try_into().unwrap();
@@ -123,7 +123,7 @@ async fn every_statement_reaches_the_hook() {
         // A read: the bound value is the one the filter named, not just a placeholder.
         let q = Item::filter(Item::qty.gt(2) & Item::name.eq("apple"));
         let (sql, binds) = q.to_sql_with_binds(db.dialect()).unwrap();
-        let found = q.all(&db).await.unwrap();
+        let found = q.all().on(&db).await.unwrap();
         assert_eq!(found.len(), 1);
         let [read] = take(&log).try_into().unwrap();
         assert_eq!(read.sql, sql);
@@ -144,7 +144,7 @@ async fn every_statement_reaches_the_hook() {
         let n = Item::filter(Item::id.eq(a.id))
             .change()
             .set(Item::qty, 4)
-            .update_all(&db)
+            .update_all().on(&db)
             .await
             .unwrap();
         assert_eq!(n, 1);
@@ -164,7 +164,7 @@ async fn every_statement_reaches_the_hook() {
             "SELECT name FROM ins_items WHERE qty = ?"
         })
         .bind(4)
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap();
         assert_eq!(name, "apple");
@@ -175,7 +175,7 @@ async fn every_statement_reaches_the_hook() {
         let dup = Item::new()
             .set(Item::name, "apple")
             .set(Item::qty, 1)
-            .create(&db)
+            .create().on(&db)
             .await;
         let err = dup.expect_err("a duplicate name");
         assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
@@ -188,13 +188,13 @@ async fn every_statement_reaches_the_hook() {
             Item::new()
                 .set(Item::name, "pear")
                 .set(Item::qty, 1)
-                .create(tx)
+                .create().on(tx)
                 .await?;
             tx.transaction(async |sp| {
                 Item::new()
                     .set(Item::name, "plum")
                     .set(Item::qty, 1)
-                    .create(sp)
+                    .create().on(sp)
                     .await?;
                 Err::<(), _>(Error::RolledBack)
             })
@@ -224,7 +224,7 @@ async fn every_statement_reaches_the_hook() {
             Item::new()
                 .set(Item::name, "fig")
                 .set(Item::qty, 1)
-                .create(&tx)
+                .create().on(&tx)
                 .await
                 .unwrap();
         }
@@ -235,9 +235,9 @@ async fn every_statement_reaches_the_hook() {
 
         // A dedicated connection, and the replica (the primary here).
         let conn = db.acquire().await.unwrap();
-        assert_eq!(Item::query().count(&conn).await.unwrap(), 2);
+        assert_eq!(Item::query().count().on(&conn).await.unwrap(), 2);
         drop(conn); // an in-memory SQLite pool has one connection
-        assert_eq!(Item::query().count(&db.replica()).await.unwrap(), 2);
+        assert_eq!(Item::query().count().on(&db.replica()).await.unwrap(), 2);
         let seen = take(&log);
         assert_eq!(seen.len(), 2, "{seen:#?}");
         assert!(seen.iter().all(|s| s.returned == Some(1)), "{seen:#?}");
@@ -259,7 +259,7 @@ async fn hooks_from_connect_options_see_the_first_statement() {
     .await
     .unwrap();
     raw::execute("CREATE TABLE t (x integer)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let seen = take(&log);
@@ -327,5 +327,5 @@ async fn the_guide_example_runs() {
         let _ = (ids, event.rows_returned(), event.rows_affected());
     });
     db.ping().await.unwrap();
-    raw::execute("SELECT nope").run(&db).await.unwrap_err();
+    raw::execute("SELECT nope").run().on(&db).await.unwrap_err();
 }

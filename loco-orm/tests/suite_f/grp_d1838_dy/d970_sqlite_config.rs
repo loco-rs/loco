@@ -11,7 +11,7 @@ use loco_orm::{ConnectOptions, Error, Isolation, TxOptions};
 
 async fn pragma(on: &impl Executor) -> i64 {
     raw::query::<(i64,)>("PRAGMA read_uncommitted")
-        .one(on)
+        .one().on(on)
         .await
         .unwrap()
         .0
@@ -115,7 +115,7 @@ async fn postgres_refuses_shared_cache() {
 #[tokio::test]
 async fn encoding_and_timeouts() {
     let db = open(false).await;
-    let (enc,): (String,) = raw::query("PRAGMA encoding").one(&*db).await.unwrap();
+    let (enc,): (String,) = raw::query("PRAGMA encoding").one().on(&*db).await.unwrap();
     assert_eq!(enc, "UTF-8");
     // No busy timeout (Rails `timeout: nil`) and a typed one both connect; a bad value cannot be written.
     for timeout in [None, Some(std::time::Duration::from_millis(250))] {
@@ -126,7 +126,7 @@ async fn encoding_and_timeouts() {
         )
         .await
         .unwrap();
-        let (one,): (i64,) = raw::query("SELECT 1").one(&db).await.unwrap();
+        let (one,): (i64,) = raw::query("SELECT 1").one().on(&db).await.unwrap();
         assert_eq!(one, 1);
     }
 }

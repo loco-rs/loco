@@ -25,7 +25,7 @@ async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
     let rows: Vec<(String, Id<Person>)> = q
         .order(Person::id)
         .select((Person::name, Person::id))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap();
     rows.into_iter().map(|(name, _)| name).collect()
@@ -33,7 +33,7 @@ async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = seen.clone();
@@ -41,30 +41,30 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let ann = Person::new()
         .set(Person::name, "Ann")
         .set(Person::level, 3)
-        .create(db)
+        .create().on(db)
         .await?;
     let bob = Person::new()
         .set(Person::name, "Bob")
         .set(Person::level, 2)
         .set(Person::boss_id, ann.id)
-        .create(db)
+        .create().on(db)
         .await?;
     Person::new()
         .set(Person::name, "Cy")
         .set(Person::level, 1)
         .set(Person::boss_id, bob.id)
-        .create(db)
+        .create().on(db)
         .await?;
     Person::new()
         .set(Person::name, "Di")
         .set(Person::level, 1)
         .set(Person::boss_id, ann.id)
-        .create(db)
+        .create().on(db)
         .await?;
     Person::new()
         .set(Person::name, "Ed")
         .set(Person::level, 1)
-        .create(db)
+        .create().on(db)
         .await?;
 
     // Rails `Person.where.associated(:reports)` joins: a boss with two reports is two rows, `.distinct` makes it one (D1891).
@@ -147,6 +147,6 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_people").run(&db).await?;
+    raw::execute("DROP TABLE xi_people").run().on(&db).await?;
     Ok(())
 }

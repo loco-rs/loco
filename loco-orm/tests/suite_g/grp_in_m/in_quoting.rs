@@ -88,12 +88,12 @@ async fn round_trip(db: &Db, d: Dialect) {
         } else {
             format!("SELECT CAST({lit} AS REAL)")
         };
-        let rs = loco_orm::raw::exec_query(&sql).run(db).await;
+        let rs = loco_orm::raw::exec_query(&sql).run().on(db).await;
         assert!(rs.is_ok(), "{sql}: {rs:?}");
     }
     let lit = quote_string("it's");
     let rs = loco_orm::raw::exec_query(&format!("SELECT '{lit}'"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     assert_eq!(rs.len(), 1);

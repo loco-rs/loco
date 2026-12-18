@@ -27,13 +27,13 @@ async fn infinity_features() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d965_things")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d965_things (id bigserial PRIMARY KEY, name text NOT NULL, f float8, \
          day date)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
 
     // Float infinities and NaN survive a round trip.
@@ -45,16 +45,16 @@ async fn infinity_features() -> Result<()> {
         let t = Thing::new()
             .set(Thing::name, name)
             .set(Thing::f, v)
-            .create(&db)
+            .create().on(&db)
             .await?;
-        assert_eq!(Thing::find(t.id, &db).await?.f, Some(v), "{name}");
+        assert_eq!(Thing::find(t.id).on(&db).await?.f, Some(v), "{name}");
     }
     let nan = Thing::new()
         .set(Thing::name, "nan")
         .set(Thing::f, f64::NAN)
-        .create(&db)
+        .create().on(&db)
         .await?;
-    assert!(Thing::find(nan.id, &db).await?.f.unwrap().is_nan());
+    assert!(Thing::find(nan.id).on(&db).await?.f.unwrap().is_nan());
 
     // BC dates: chrono year 0 is 1 BC, -1 is 2 BC (PostgreSQL has no year zero).
     for (name, date) in [
@@ -65,10 +65,10 @@ async fn infinity_features() -> Result<()> {
         let t = Thing::new()
             .set(Thing::name, name)
             .set(Thing::day, Infinitable::Finite(date))
-            .create(&db)
+            .create().on(&db)
             .await?;
         assert_eq!(
-            Thing::find(t.id, &db).await?.day,
+            Thing::find(t.id).on(&db).await?.day,
             Some(Infinitable::Finite(date)),
             "{name}"
         );
@@ -78,16 +78,16 @@ async fn infinity_features() -> Result<()> {
     Thing::new()
         .set(Thing::name, "pinf")
         .set(Thing::day, Infinitable::Infinity)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Thing::new()
         .set(Thing::name, "ninf")
         .set(Thing::day, Infinitable::NegInfinity)
-        .create(&db)
+        .create().on(&db)
         .await?;
     let all = Thing::query()
         .filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(all, 5);
     let finite = Thing::query()
@@ -95,7 +95,7 @@ async fn infinity_features() -> Result<()> {
             Infinitable::Finite(d(-5, 1, 1)),
             Infinitable::Finite(d(5, 1, 1)),
         ))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(finite, 3);
 
@@ -104,12 +104,12 @@ async fn infinity_features() -> Result<()> {
         .filter(Thing::name.eq("bc1"))
         .change()
         .set(Thing::day, Infinitable::Infinity)
-        .update_all(&db)
+        .update_all().on(&db)
         .await?;
     assert_eq!(n, 1);
     let inf = Thing::query()
         .filter(Thing::day.eq(Infinitable::Infinity))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(inf, 2);
     Ok(())

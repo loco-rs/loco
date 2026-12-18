@@ -18,20 +18,20 @@ async fn bodies(db: &Db) -> Result<Vec<String>> {
     Note::query()
         .order(Note::id)
         .select(Note::body)
-        .all(db)
+        .all().on(db)
         .await
 }
 
 async fn every_check(a: &Db, b: &Db) -> Result<()> {
-    Note::new().set(Note::body, "in a").create(a).await?;
+    Note::new().set(Note::body, "in a").create().on(a).await?;
     assert_eq!(bodies(a).await?, ["in a"]);
     assert!(bodies(b).await?.is_empty());
 
     // A model read from one database is written to the other by naming it.
-    let moved = Note::find_by(Note::body.eq("in a"), a).await?.unwrap();
+    let moved = Note::find_by(Note::body.eq("in a")).on(a).await?.unwrap();
     Note::new()
         .set(Note::body, moved.body.clone())
-        .create(b)
+        .create().on(b)
         .await?;
     assert_eq!(bodies(b).await?, ["in a"]);
 
@@ -39,14 +39,14 @@ async fn every_check(a: &Db, b: &Db) -> Result<()> {
     a.transaction(async |tx| -> Result<()> {
         Note::new()
             .set(Note::body, "a committed")
-            .create(tx)
+            .create().on(tx)
             .await?;
         Ok(())
     })
     .await?;
     let undone: Result<()> = b
         .transaction(async |tx| -> Result<()> {
-            Note::new().set(Note::body, "b undone").create(tx).await?;
+            Note::new().set(Note::body, "b undone").create().on(tx).await?;
             Err(Error::aborted::<Note>(Op::Create))
         })
         .await;
@@ -55,9 +55,9 @@ async fn every_check(a: &Db, b: &Db) -> Result<()> {
     assert_eq!(bodies(b).await?, ["in a"]);
 
     // A bulk write on one database does not touch the other.
-    assert_eq!(Note::filter(Note::body.eq("in a")).delete_all(a).await?, 1);
-    assert_eq!(Note::count(a).await?, 1);
-    assert_eq!(Note::count(b).await?, 1);
+    assert_eq!(Note::filter(Note::body.eq("in a")).delete_all().on(a).await?, 1);
+    assert_eq!(Note::count().on(a).await?, 1);
+    assert_eq!(Note::count().on(b).await?, 1);
     Ok(())
 }
 
@@ -74,7 +74,7 @@ async fn two_databases_stay_apart() -> Result<()> {
         raw::execute(
             "CREATE TABLE fmd_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
         )
-        .run(db)
+        .run().on(db)
         .await?;
     }
     let result = every_check(&a, &b).await;
@@ -92,21 +92,21 @@ async fn two_databases_stay_apart() -> Result<()> {
         let joiner = if url.contains('?') { '&' } else { '?' };
         let a = Db::connect(&url).await?;
         raw::execute("DROP SCHEMA IF EXISTS fmd_b CASCADE")
-            .run(&a)
+            .run().on(&a)
             .await?;
-        raw::execute("CREATE SCHEMA fmd_b").run(&a).await?;
+        raw::execute("CREATE SCHEMA fmd_b").run().on(&a).await?;
         let b = Db::connect(&format!("{url}{joiner}options=-c%20search_path%3Dfmd_b")).await?;
         raw::execute("DROP TABLE IF EXISTS fmd_notes")
-            .run(&a)
+            .run().on(&a)
             .await?;
         for db in [&a, &b] {
             raw::execute("CREATE TABLE fmd_notes (id bigserial PRIMARY KEY, body text NOT NULL)")
-                .run(db)
+                .run().on(db)
                 .await?;
         }
         let result = every_check(&a, &b).await;
-        raw::execute("DROP TABLE fmd_notes").run(&a).await?;
-        raw::execute("DROP SCHEMA fmd_b CASCADE").run(&a).await?;
+        raw::execute("DROP TABLE fmd_notes").run().on(&a).await?;
+        raw::execute("DROP SCHEMA fmd_b CASCADE").run().on(&a).await?;
         result?;
     }
     Ok(())

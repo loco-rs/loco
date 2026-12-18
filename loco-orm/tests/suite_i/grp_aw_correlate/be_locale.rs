@@ -49,18 +49,18 @@ fn texts(v: &loco_orm::error::ValidationErrors) -> Vec<String> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     Page::new()
         .set(Page::title, "Home")
         .set(Page::slug, "home")
-        .create(db)
+        .create().on(db)
         .await?;
     let taken = errors(
         &Page::new()
             .set(Page::title, "Again")
             .set(Page::slug, "home")
-            .create(db)
+            .create().on(db)
             .await
             .unwrap_err(),
     );
@@ -68,7 +68,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         &Page::new()
             .set(Page::title, "")
             .set(Page::slug, "other")
-            .create(db)
+            .create().on(db)
             .await
             .unwrap_err(),
     );
@@ -172,6 +172,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE be_loc_pages").run(&db).await?;
+    raw::execute("DROP TABLE be_loc_pages").run().on(&db).await?;
     Ok(())
 }

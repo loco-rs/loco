@@ -59,6 +59,7 @@ pub struct InsertSelect<M> {
     _marker: PhantomData<fn() -> M>,
 }
 
+#[crate::terminals]
 impl<M: Model> InsertSelect<M> {
     #[doc(hidden)]
     pub fn new<C, S, T>(columns: C, query: Select<S, T>) -> Self

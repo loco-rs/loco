@@ -64,7 +64,7 @@ pub struct OnDisk {
 async fn setup() -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE attr_people (id INTEGER PRIMARY KEY, email TEXT)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db
@@ -110,12 +110,12 @@ async fn extended_query_finds_current_previous_and_plain_rows() {
         raw::execute("INSERT INTO attr_people (id, email) VALUES (?, ?)")
             .bind(i)
             .bind(v)
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
     let found = Person::filter(Person::email.in_list(Encrypted::<Current>::candidates("bob@x.io")))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     let mut ids: Vec<i64> = found.iter().map(|p| *p.id.get()).collect();
@@ -126,17 +126,17 @@ async fn extended_query_finds_current_previous_and_plain_rows() {
         .all(|p| p.email.as_ref().unwrap().0 == "bob@x.io"));
     // A plain equality query only sees the current scheme.
     let only = Person::filter(Person::email.eq(Encrypted::<Current>::new("BOB@x.io")))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(only.len(), 1);
     // Creating downcases what is stored.
     let p = Person::new()
         .set(Person::email, Some(Encrypted::new("Carl@X.io")))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let disk = OnDisk::find(Id::new(*p.id.get()), &db).await.unwrap();
+    let disk = OnDisk::find(Id::new(*p.id.get())).on(&db).await.unwrap();
     assert_eq!(
         Encrypted::<Current>::decrypt_text(disk.email.as_deref().unwrap()).unwrap(),
         "carl@x.io"

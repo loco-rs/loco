@@ -36,13 +36,13 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for n in 1..=5 {
         Post::new()
             .set(Post::title, format!("post {n}"))
             .set(Post::author_id, n % 2)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -80,7 +80,7 @@ fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post
 
 /// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
 async fn guide_in_batches(db: &Db) -> Result<()> {
-    let batches = Post::query().batch_size(2).in_batches().all(db).await?;
+    let batches = Post::query().batch_size(2).in_batches().all().on(db).await?;
     assert_eq!(
         batches.iter().map(Batch::len).collect::<Vec<_>>(),
         [2, 2, 1]
@@ -89,7 +89,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     let constrained = Post::filter(Post::author_id.eq(1))
         .batch_size(2)
         .in_batches()
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(constrained.len(), 2);
     snapshots(&batches[0], &batches[1], &constrained[0]);
@@ -98,7 +98,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         loaded.iter().map(ids).collect::<Vec<_>>(),
@@ -112,7 +112,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .start(4)
         .finish(2)
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         walked.iter().map(ids).collect::<Vec<_>>(),
@@ -123,7 +123,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .first(db)
+            .first().on(db)
             .await?
             .map(|b| b.len()),
         Some(2)
@@ -135,11 +135,11 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .in_batches()
         .error_on_ignore(true);
     assert!(matches!(
-        refused.each(db, async |_| Ok(())).await,
+        refused.each(async |_| Ok(())).on(db).await,
         Err(Error::Configuration(_))
     ));
     // Rows already in memory are sliced with no statement.
-    let rows = Post::query().all(db).await?;
+    let rows = Post::query().all().on(db).await?;
     let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
     assert_eq!(slices.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
     Ok(())
@@ -157,7 +157,7 @@ async fn guide_load_async(db: &Db) -> Result<()> {
     assert_eq!((rows?.len(), *count?), (3, 5));
     assert!(!posts.is_scheduled());
     // Under a null executor the load happens at the call.
-    let now = Post::query().load_now(db).await?;
+    let now = Post::query().load_now().on(db).await?;
     assert!(!now.is_scheduled() && !now.is_async());
     // A transaction holds its connection: the query runs when the handle is read.
     db.transaction(async |tx| {
@@ -181,7 +181,7 @@ async fn zero_limit(db: &Db) -> Result<()> {
             .batch_size(2)
             .in_batches()
             .use_ranges(ranges)
-            .each(db, async |_| Ok(()))
+            .each(async |_| Ok(())).on(db)
             .await?;
         assert_eq!(n, 0);
     }
@@ -197,23 +197,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .update_all(db, |c| c.set(Post::title, "x"))
+        .update_all(|c| c.set(Post::title, "x")).on(db)
         .await?;
     assert_eq!(n, 5);
-    assert_eq!(Post::filter(Post::title.eq("x")).count(db).await?, 5);
+    assert_eq!(Post::filter(Post::title.eq("x")).count().on(db).await?, 5);
     let n = Post::filter(Post::id.gt(Id::new(2)))
         .batch_size(2)
         .in_batches()
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
     assert_eq!(n, 3);
-    assert_eq!(Post::query().count(db).await?, 2);
+    assert_eq!(Post::query().count().on(db).await?, 2);
     // A model with no `updated_at` has nothing to touch.
     assert_eq!(
         Post::query()
             .batch_size(2)
             .in_batches()
-            .touch_all(None, db)
+            .touch_all(None).on(db)
             .await?,
         0
     );
@@ -221,7 +221,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all(db)
+            .delete_all().on(db)
             .await?,
         2
     );
@@ -229,7 +229,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all(db)
+            .delete_all().on(db)
             .await?,
         0
     );
@@ -250,7 +250,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE l1_posts").run(&db).await?;
+    raw::execute("DROP TABLE l1_posts").run().on(&db).await?;
     Ok(())
 }
 

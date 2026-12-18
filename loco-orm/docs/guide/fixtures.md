@@ -246,12 +246,12 @@ anything. The `check_*` forms return the failure as a `String` instead of panick
 # let db = loco_orm::guide::bookstore::worlds::memory_db().await;
 # loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
 // A read sends one statement.
-assert_queries_count(&db, 1, async { let _ = Book::query().first(&db).await; }).await;
+assert_queries_count(&db, 1, async { let _ = Book::query().first().on(&db).await; }).await;
 // Rails `assert_no_queries { .. }`: nothing was sent.
 assert_no_queries(&db, async {}).await;
 // Only the matching statements count.
-assert_queries_match(&db, "SELECT", Some(1), async { let _ = Book::query().first(&db).await; }).await;
-assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().first(&db).await; }).await;
+assert_queries_match(&db, "SELECT", Some(1), async { let _ = Book::query().first().on(&db).await; }).await;
+assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().first().on(&db).await; }).await;
 # Ok(()) }
 ```
 

@@ -162,7 +162,7 @@ fn json_contains_snapshots() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (name, qty, note) in [
         ("tea", 4, Some("green".to_owned())),
@@ -173,7 +173,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Draft::name, name)
             .set(Draft::qty, qty)
             .set(Draft::note, note)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -189,10 +189,10 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
             Draft::note,
         )),
     )
-    .run(db)
+    .run().on(db)
     .await?;
     assert_eq!(copied, 2);
-    let rows = Item::query().order(Item::id).all(db).await?;
+    let rows = Item::query().order(Item::id).all().on(db).await?;
     let seen: Vec<_> = rows
         .iter()
         .map(|r| (r.name.as_str(), r.qty, r.note.as_deref()))
@@ -207,10 +207,10 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
         (Item::name, Item::qty),
         Draft::filter(Draft::qty.eq(1)).select((upper(Draft::name), Draft::qty + 100)),
     )
-    .run(db)
+    .run().on(db)
     .await?;
     assert_eq!(more, 1);
-    let last = Item::query().order(Item::id.desc()).first(db).await?;
+    let last = Item::query().order(Item::id.desc()).first().on(db).await?;
     let last = last.expect("a row");
     assert_eq!(
         (last.name.as_str(), last.qty, last.note),
@@ -222,22 +222,22 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
         Item::name,
         Draft::filter(Draft::qty.gt(1000)).select(Draft::name),
     )
-    .run(db)
+    .run().on(db)
     .await?;
     assert_eq!(none, 0);
-    assert_eq!(Item::query().count(db).await?, 3);
+    assert_eq!(Item::query().count().on(db).await?, 3);
 
     // A transaction undoes it.
     let outcome = db
         .transaction(async |tx| {
             Item::insert_select(Item::name, Draft::query().select(Draft::name))
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Err::<(), _>(Error::RolledBack)
         })
         .await;
     assert!(outcome.is_err());
-    assert_eq!(Item::query().count(db).await?, 3);
+    assert_eq!(Item::query().count().on(db).await?, 3);
     guide_insert_select(db).await
 }
 
@@ -248,7 +248,7 @@ async fn guide_insert_select(db: &Db) -> Result<()> {
         (Item::name, Item::qty),
         Draft::filter(Draft::qty.gt(0)).select((Draft::name, Draft::qty)),
     )
-    .run(db)
+    .run().on(db)
     .await?;
     assert_eq!(copied, 3);
     Ok(())
@@ -263,11 +263,11 @@ async fn json_contains_checks(db: &Db) -> Result<()> {
         DocRow::new()
             .set(DocRow::label, label)
             .set(DocRow::body, Json(body))
-            .create(db)
+            .create().on(db)
             .await?;
     }
     let labels =
-        |q: Query<DocRow>| async move { q.order(DocRow::id).select(DocRow::label).all(db).await };
+        |q: Query<DocRow>| async move { q.order(DocRow::id).select(DocRow::label).all().on(db).await };
     // Every key and value of the fragment, recursively; an array holds its elements.
     let teas = labels(DocRow::filter(
         DocRow::body.contains(Json(json!({"kind": "tea"}))),
@@ -293,7 +293,7 @@ async fn guide_json_contains(db: &Db) -> Result<()> {
     let fair =
         DocRow::filter(DocRow::body.contains(Json(json!({"kind": "tea", "tags": ["green"]}))))
             .select(DocRow::label)
-            .all(db)
+            .all().on(db)
             .await?;
     assert_eq!(fair, ["a"]);
     Ok(())
@@ -306,7 +306,7 @@ async fn sqlite() -> Result<()> {
     insert_select_checks(&db).await?;
     // jsonb containment does not exist on SQLite: the error names it, nothing is sent.
     let err = DocRow::filter(DocRow::body.contains(Json(json!({"a": 1}))))
-        .count(&db)
+        .count().on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err}");
@@ -328,7 +328,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE a4_items",
         "DROP TABLE a4_docs",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

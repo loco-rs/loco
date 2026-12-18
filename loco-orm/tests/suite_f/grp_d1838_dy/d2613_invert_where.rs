@@ -17,16 +17,16 @@ async fn invert_where_without_a_condition_is_refused() {
     raw::execute(
         "CREATE TABLE d2613_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
-    Item::new().set(Item::name, "a").create(&db).await.unwrap();
-    assert!(Item::query().invert_where().all(&db).await.is_err());
-    assert_eq!(Item::none().invert_where().count(&db).await.unwrap(), 0);
+    Item::new().set(Item::name, "a").create().on(&db).await.unwrap();
+    assert!(Item::query().invert_where().all().on(&db).await.is_err());
+    assert_eq!(Item::none().invert_where().count().on(&db).await.unwrap(), 0);
     assert_eq!(
         Item::filter(Item::name.eq("a"))
             .invert_where()
-            .count(&db)
+            .count().on(&db)
             .await
             .unwrap(),
         0

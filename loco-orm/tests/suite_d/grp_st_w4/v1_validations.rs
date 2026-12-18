@@ -97,9 +97,9 @@ macro_rules! user {
 
 /// Uniqueness and contexts in the guide.
 async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
-    let ann = user!("ann@example.com").create(db).await?;
+    let ann = user!("ann@example.com").create().on(db).await?;
     // A second row with the same email is `taken`, and nothing is inserted.
-    let dup = user!("ann@example.com").create(db).await.unwrap_err();
+    let dup = user!("ann@example.com").create().on(db).await.unwrap_err();
     assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
     // Updating the record itself does not count its own row. (`on = update` presence runs on every update of a
     // persisted record, as Rails' `on: :update` does, so the note is given.)
@@ -107,10 +107,10 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
         .change()
         .set(User::email, "ann@example.com")
         .set(User::note, "n")
-        .update(db)
+        .update().on(db)
         .await?;
     // `on = create` runs only on an insert; `on = update` only on an update.
-    let no_note = ann.clone().change().set(User::note, " ").update(db).await;
+    let no_note = ann.clone().change().set(User::note, " ").update().on(db).await;
     assert_eq!(
         kinds(&no_note.unwrap_err(), User::note),
         vec![ErrorKind::Blank]
@@ -120,13 +120,13 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let log = recording(db);
     guide_unique_and_contexts(db).await?;
     let ann = User::query()
         .filter(User::email.eq("ann@example.com"))
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
 
@@ -137,7 +137,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(User::handle, "ann")
         .set(User::note, "n")
-        .validate_with(db)
+        .validate_with().on(db)
         .await;
     let selects = unique_selects(&log);
     assert!(
@@ -151,39 +151,39 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Scope: the same handle in another org is free, in the same org it is taken.
     user!("bob@example.com", 2, "h", "bob@example.com")
-        .create(db)
+        .create().on(db)
         .await?;
     let other = user!("cat@example.com", 3, "h", "cat@example.com")
-        .create(db)
+        .create().on(db)
         .await;
     assert!(other.is_ok());
     let same = user!("dan@example.com", 2, "h", "dan@example.com")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&same, User::handle), vec![ErrorKind::Taken]);
 
     // Case-insensitive: `Eve` collides with `eve`; the default stays case-sensitive.
     user!("eve@example.com", 1, "eve@example.com", "eve")
-        .create(db)
+        .create().on(db)
         .await?;
     let nick = user!("eve2@example.com", 1, "eve2@example.com", "EVE")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&nick, User::nick), vec![ErrorKind::Taken]);
-    user!("Eve@Example.com").create(db).await?;
+    user!("Eve@Example.com").create().on(db).await?;
 
     // NULL: `allow_null` skips the check; two NULL codes both pass. A taken code fails.
-    user!("n1@example.com").create(db).await?;
-    user!("n2@example.com").create(db).await?;
+    user!("n1@example.com").create().on(db).await?;
+    user!("n2@example.com").create().on(db).await?;
     user!("c1@example.com")
         .set(User::code, "x")
-        .create(db)
+        .create().on(db)
         .await?;
     let code = user!("c2@example.com")
         .set(User::code, "x")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&code, User::code), vec![ErrorKind::Taken]);
@@ -191,11 +191,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The same badge under another scope (handle) is free.
     user!("b1@example.com", 1, "bh", "b1@example.com")
         .set(User::badge, "q")
-        .create(db)
+        .create().on(db)
         .await?;
     let badge = user!("b2@example.com", 1, "bh2", "b2@example.com")
         .set(User::badge, "q")
-        .create(db)
+        .create().on(db)
         .await;
     assert!(
         badge.is_ok(),
@@ -205,11 +205,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A custom message.
     user!("m1@example.com", 1, "mh", "m1@example.com")
         .set(User::badge, "z")
-        .create(db)
+        .create().on(db)
         .await?;
     let taken = user!("m2@example.com", 1, "mh", "m2@example.com")
         .set(User::badge, "z")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     let Error::Validation(errors) = &taken else {
@@ -221,12 +221,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .any(|m| m.contains("is taken here")));
 
     // Contexts. `on = create` does not run on an update.
-    let mut fresh = user!("ctx@example.com").create(db).await?;
+    let mut fresh = user!("ctx@example.com").create().on(db).await?;
     fresh = fresh
         .change()
         .set(User::password, "")
         .set(User::note, "n")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(fresh.password.as_deref(), Some(""));
     // `on = create` runs on insert.
@@ -235,7 +235,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(User::org, 1)
         .set(User::handle, "pw")
         .set(User::nick, "pw")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&no_pw, User::password), vec![ErrorKind::Blank]);
@@ -255,7 +255,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     user!("i2@example.com")
         .context(UserContext::Import)
         .set(User::source, "csv")
-        .create(db)
+        .create().on(db)
         .await?;
     // An update in a named context runs the plain rules, the update rules and the named.
     let upd = fresh
@@ -263,7 +263,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(User::source, " ")
         .context(UserContext::Import)
-        .update(db)
+        .update().on(db)
         .await;
     assert_eq!(
         kinds(&upd.unwrap_err(), User::source),
@@ -274,7 +274,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let before = unique_selects(&log).len();
     user!("ann@example.com")
         .skip_validation()
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(
         unique_selects(&log).len(),
@@ -285,14 +285,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The check runs inside the write's transaction: a duplicate made in it is seen.
     let result = db
         .transaction(async |tx| {
-            user!("tx@example.com").create(tx).await?;
-            user!("tx@example.com").create(tx).await
+            user!("tx@example.com").create().on(tx).await?;
+            user!("tx@example.com").create().on(tx).await
         })
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
     assert!(User::query()
         .filter(User::email.eq("tx@example.com"))
-        .first(db)
+        .first().on(db)
         .await?
         .is_none());
     Ok(())
@@ -314,7 +314,7 @@ async fn sqlite() -> Result<()> {
     every_check(&db, &SQLITE_DDL).await?;
     // The statement Rails sends for `validates_uniqueness_of :email` on create.
     let log = recording(&db);
-    let _ = user!("sql@example.com").validate_with(&db).await;
+    let _ = user!("sql@example.com").validate_with().on(&db).await;
     let selects = unique_selects(&log);
     assert_eq!(
         selects.first().map(String::as_str),
@@ -333,13 +333,13 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     let log = recording(&db);
-    let _ = user!("sql@example.com").validate_with(&db).await;
+    let _ = user!("sql@example.com").validate_with().on(&db).await;
     let selects = unique_selects(&log);
     assert_eq!(
         selects.first().map(String::as_str),
         Some(r#"SELECT 1 AS one FROM "v1_users" WHERE "v1_users"."email" = $1 LIMIT $2"#),
         "{selects:?}"
     );
-    raw::execute("DROP TABLE v1_users").run(&db).await?;
+    raw::execute("DROP TABLE v1_users").run().on(&db).await?;
     Ok(())
 }

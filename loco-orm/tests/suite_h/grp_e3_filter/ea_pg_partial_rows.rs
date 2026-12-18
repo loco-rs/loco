@@ -22,19 +22,19 @@ async fn serial_columns_with_collided_and_long_sequence_names() -> Result<()> {
     let long = "long_table_name_to_test_sequence_name_detection_for_serial_cols";
     for t in ["ea_foo", "ea_foo_bar", long] {
         raw::execute(&format!("DROP TABLE IF EXISTS \"{t}\""))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     raw::execute("CREATE TABLE ea_foo_bar (baz_id serial)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE TABLE ea_foo (bar_id serial, bar_baz_id bigserial)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE \"{long}\" (seq serial, bigseq bigserial)"
     ))
-    .run(&db)
+    .run().on(&db)
     .await?;
     for (table, want) in [
         (
@@ -53,7 +53,7 @@ async fn serial_columns_with_collided_and_long_sequence_names() -> Result<()> {
     }
     for t in ["ea_foo", "ea_foo_bar", long] {
         raw::execute(&format!("DROP TABLE \"{t}\""))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())
@@ -63,16 +63,16 @@ async fn serial_columns_with_collided_and_long_sequence_names() -> Result<()> {
 async fn ltree_column_reflection_and_citext_added_later() -> Result<()> {
     let Some(db) = pg().await else { return Ok(()) };
     raw::execute("CREATE EXTENSION IF NOT EXISTS ltree")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("DROP TABLE IF EXISTS ea_ltrees")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE TABLE ea_ltrees (path ltree)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let t = db.schema().table("ea_ltrees").await?.unwrap();
     let c = &t.columns[0];
@@ -80,11 +80,11 @@ async fn ltree_column_reflection_and_citext_added_later() -> Result<()> {
     assert!(!c.array);
 
     raw::execute("ALTER TABLE ea_ltrees ADD COLUMN username citext")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let t = db.schema().table("ea_ltrees").await?.unwrap();
     let u = t.columns.iter().find(|c| c.name == "username").unwrap();
     assert_eq!(u.pg_kind(), Some(PgKind::Citext));
-    raw::execute("DROP TABLE ea_ltrees").run(&db).await?;
+    raw::execute("DROP TABLE ea_ltrees").run().on(&db).await?;
     Ok(())
 }

@@ -370,18 +370,18 @@ async fn change_table_change_default_round_trips_and_applies() {
         );
         migrator.up().await.unwrap();
         raw::execute("INSERT INTO authors (name) VALUES ('a')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         raw::execute(
             "INSERT INTO posts (author_id, title, created_at, updated_at) \
              VALUES (1, 't', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         )
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         let (votes,): (i32,) = raw::query("SELECT votes FROM posts")
-            .one(&db)
+            .one().on(&db)
             .await
             .unwrap();
         assert_eq!(votes, 7, "{:?}", db.dialect());
@@ -421,24 +421,24 @@ async fn change_null_backfill_fills_rows() {
         );
         migrator.up_to(1).await.unwrap();
         raw::execute("INSERT INTO authors (name) VALUES ('a')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         raw::execute(
             "INSERT INTO posts (author_id, title, created_at, updated_at) \
              VALUES (1, 't', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         )
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         migrator.up().await.unwrap();
-        let (body,): (String,) = raw::query("SELECT body FROM posts").one(&db).await.unwrap();
+        let (body,): (String,) = raw::query("SELECT body FROM posts").one().on(&db).await.unwrap();
         assert_eq!(body, "empty");
         let err = raw::execute(
             "INSERT INTO posts (author_id, title, body, created_at, updated_at) \
              VALUES (1, 't', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         )
-        .run(&db)
+        .run().on(&db)
         .await;
         assert!(err.is_err(), "body is NOT NULL on {:?}", db.dialect());
     }
@@ -484,7 +484,7 @@ async fn references_without_foreign_key() {
         assert!(lines.iter().any(|l| l.contains("index_posts_on_editor_id")));
         // No constraint: a dangling id is accepted.
         raw::execute("INSERT INTO comments (post_id) VALUES (999)")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         // And it reverts.
@@ -514,11 +514,11 @@ async fn references_default_adds_no_foreign_key_and_true_adds_one() {
         );
         migrator.up().await.unwrap();
         raw::execute("INSERT INTO comments (post_id) VALUES (999)")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let err = raw::execute("INSERT INTO notes (post_id) VALUES (999)")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::ForeignKeyViolation { .. }), "{err:?}");
@@ -533,7 +533,7 @@ async fn index_sql(db: &Db, name: &str) -> String {
         Dialect::Postgres => format!("SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = '{name}'"),
         _ => format!("SELECT sql FROM sqlite_master WHERE name = '{name}'"),
     };
-    let (text,): (String,) = raw::query(&sql).one(db).await.unwrap();
+    let (text,): (String,) = raw::query(&sql).one().on(db).await.unwrap();
     text
 }
 

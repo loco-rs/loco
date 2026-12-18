@@ -176,14 +176,14 @@ fn guide_decimal_transient() {
 
 /// `find` names the key column and the ids as Rails does.
 async fn guide_key_not_found(db: &Db) -> Result<()> {
-    let one = Car::find("Hello World!".to_owned(), db).await.unwrap_err();
+    let one = Car::find("Hello World!".to_owned()).on(db).await.unwrap_err();
     assert!(one.is_not_found());
     assert_eq!(one.label(), "not_found");
     assert_eq!(
         one.to_string(),
         "Couldn't find Car with 'name'=\"Hello World!\""
     );
-    let many = Car::find_many(["Hello".to_owned(), "World!".to_owned()], db)
+    let many = Car::find_many(["Hello".to_owned(), "World!".to_owned()]).on(db)
         .await
         .unwrap_err();
     assert_eq!(
@@ -193,21 +193,20 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
     Car::new()
         .set(Car::name, "Beetle")
         .set(Car::wheels, 4)
-        .create(db)
+        .create().on(db)
         .await?;
-    let partial = Car::find_many(["Beetle".to_owned(), "Ghost".to_owned()], db)
+    let partial = Car::find_many(["Beetle".to_owned(), "Ghost".to_owned()]).on(db)
         .await
         .unwrap_err();
     assert_eq!(
         partial.to_string(),
         "Couldn't find all Cars with 'name': (\"Beetle\", \"Ghost\") (found 1 results, but was looking for 2)."
     );
-    assert_eq!(Car::find("Beetle".to_owned(), db).await?.wheels, 4);
+    assert_eq!(Car::find("Beetle".to_owned()).on(db).await?.wheels, 4);
     // Rails' `ids.uniq`: a repeated id is named and counted once
     let repeated = Car::find_many(
         ["Ghost".to_owned(), "Ghost".to_owned(), "Wraith".to_owned()],
-        db,
-    )
+    ).on(db)
     .await
     .unwrap_err();
     assert_eq!(
@@ -215,7 +214,7 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
         "Couldn't find all Cars with 'name': (\"Ghost\", \"Wraith\") (found 0 results, but was looking for 2)."
     );
     // a composite key is an array in the message
-    let pair = Pair::find((1, 2), db).await.unwrap_err();
+    let pair = Pair::find((1, 2)).on(db).await.unwrap_err();
     assert_eq!(
         pair.to_string(),
         "Couldn't find Pair with '[\"a\", \"b\"]'=[1, 2]"
@@ -246,10 +245,10 @@ fn empty_any_of_is_one_equals_zero() {
 
 /// `validates_associated :notes, on: :audit, message: ".."`, validated in the owner's context.
 async fn guide_associated_contexts(db: &Db) -> Result<()> {
-    let post = Post::new().set(Post::title, "Hello").create(db).await?;
+    let post = Post::new().set(Post::title, "Hello").create().on(db).await?;
     let blank = Reviewed::new()
         .set(Reviewed::post_id, *post.id.get())
-        .create(db)
+        .create().on(db)
         .await?;
     let held = [blank];
     let notes = || Post::notes.holding(&held).on(PostContext::Audit);
@@ -327,7 +326,7 @@ fn message_locale_chain() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_decimal_transient();
     guide_key_not_found(db).await?;
@@ -359,7 +358,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE vi_notes",
         "DROP TABLE vi_cars",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

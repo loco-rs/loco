@@ -25,12 +25,12 @@ async fn bodies(db: &Db) -> Result<Vec<String>> {
     Note::query()
         .order(Note::id)
         .select(Note::body)
-        .all(db)
+        .all().on(db)
         .await
 }
 
 async fn note(body: &str, db: &impl Writes<Note>) -> Result<()> {
-    Note::new().set(Note::body, body).create(db).await?;
+    Note::new().set(Note::body, body).create().on(db).await?;
     Ok(())
 }
 
@@ -88,16 +88,16 @@ async fn every_check(db: &Db) -> Result<()> {
 async fn savepoints_nest_and_roll_back_independently() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db).await?;
     if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db).await?;
-        raw::execute("DROP TABLE fsp_notes").run(&db).await?;
+        raw::execute("DROP TABLE fsp_notes").run().on(&db).await?;
     }
     Ok(())
 }

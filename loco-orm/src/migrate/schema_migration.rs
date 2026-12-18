@@ -71,7 +71,7 @@ impl SchemaMigration {
             "CREATE TABLE IF NOT EXISTS {} (version varchar NOT NULL PRIMARY KEY)",
             quote(&self.table)
         ))
-        .run(db)
+        .__in_run(db)
         .await
         .map(|_| ())
     }
@@ -82,7 +82,7 @@ impl SchemaMigration {
     /// The database error.
     pub async fn drop_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {}", quote(&self.table)))
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ())
     }
@@ -108,7 +108,7 @@ impl SchemaMigration {
             Self::ph(db.dialect())
         ))
         .bind(version.to_owned())
-        .run(db)
+        .__in_run(db)
         .await?;
         Ok(version.to_owned())
     }
@@ -124,7 +124,7 @@ impl SchemaMigration {
             Self::ph(db.dialect())
         ))
         .bind(version.to_owned())
-        .run(db)
+        .__in_run(db)
         .await?;
         Ok(removed > 0)
     }
@@ -140,7 +140,7 @@ impl SchemaMigration {
             Self::ph(db.dialect())
         ))
         .bind(version.to_owned())
-        .first(db)
+        .__in_first(db)
         .await?;
         Ok(row.is_some())
     }
@@ -154,7 +154,7 @@ impl SchemaMigration {
             "SELECT version FROM {} ORDER BY version",
             quote(&self.table)
         ))
-        .all(db)
+        .__in_all(db)
         .await?;
         Ok(rows.into_iter().map(|r| r.0).collect())
     }

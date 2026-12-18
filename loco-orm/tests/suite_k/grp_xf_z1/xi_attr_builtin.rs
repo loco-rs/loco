@@ -32,7 +32,7 @@ fn dec(s: &str) -> Decimal {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     let d = |i: AttributeInput| Attr::<D>::cast(i).unwrap().map(|a| a.0);
     assert_eq!(d("12.345".into()), Some(dec("12.35")));
@@ -94,9 +94,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Thing::flag, Attr::<BooleanAttr>::cast("t").unwrap())
         .set(Thing::born, Attr::<DateAttr>::cast("2026-06-07").unwrap())
         .set(Thing::cfg, Attr::<JsonAttr>::cast(json!([1, 2])).unwrap())
-        .create(db)
+        .create().on(db)
         .await?;
-    let r = Thing::find(t.id, db).await?;
+    let r = Thing::find(t.id).on(db).await?;
     assert_eq!(r.price.map(|a| a.0), Some(dec("1.24")));
     assert_eq!(r.flag.map(|a| a.0), Some(true));
     assert_eq!(
@@ -125,6 +125,6 @@ async fn postgres() -> Result<()> {
         &["DROP TABLE IF EXISTS xi_attr_things", "CREATE TABLE xi_attr_things (id bigserial PRIMARY KEY, price numeric(5,2), flag boolean, born date, cfg text)"],
     )
     .await?;
-    raw::execute("DROP TABLE xi_attr_things").run(&db).await?;
+    raw::execute("DROP TABLE xi_attr_things").run().on(&db).await?;
     Ok(())
 }

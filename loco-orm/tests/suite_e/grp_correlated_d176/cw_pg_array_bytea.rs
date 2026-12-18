@@ -44,14 +44,14 @@ async fn pg() -> Option<Db> {
 
 async fn arrays(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS cw_pab_arrays CASCADE")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE cw_pab_arrays (id bigserial PRIMARY KEY, tags text[] NOT NULL, \
          timestamps timestamp[] NOT NULL DEFAULT '{}')",
     )
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
@@ -63,7 +63,7 @@ async fn bytes_table(db: &Db, dialect: Dialect) {
         " CASCADE"
     };
     raw::execute(&format!("DROP TABLE IF EXISTS cw_pab_bytes{cascade}"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     let (pk, ty) = match dialect {
@@ -73,7 +73,7 @@ async fn bytes_table(db: &Db, dialect: Dialect) {
     raw::execute(&format!(
         "CREATE TABLE cw_pab_bytes (id {pk}, payload {ty})"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
@@ -101,25 +101,25 @@ async fn quoting_non_standard_delimiters() {
         let row = PgArray::new()
             .set(PgArray::tags, strings.clone())
             .set(PgArray::timestamps, vec![])
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
-        assert_eq!(PgArray::find(row.id, &db).await.unwrap().tags, strings);
+        assert_eq!(PgArray::find(row.id).on(&db).await.unwrap().tags, strings);
         // The element count is what the server parsed, not a lucky re-join.
         let n = PgArray::query()
             .filter(PgArray::id.eq(row.id))
             .filter(PgArray::tags.contains([strings[0].as_str()]))
-            .count(&db)
+            .count().on(&db)
             .await
             .unwrap();
         assert_eq!(n, 1);
     }
     raw::execute("DROP TABLE IF EXISTS cw_pab_boxes CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE cw_pab_boxes (id bigserial PRIMARY KEY, shapes box[] NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let boxes = vec![
@@ -134,10 +134,10 @@ async fn quoting_non_standard_delimiters() {
     ];
     let row = Boxes::new()
         .set(Boxes::shapes, boxes.clone())
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    assert_eq!(Boxes::find(row.id, &db).await.unwrap().shapes, boxes);
+    assert_eq!(Boxes::find(row.id).on(&db).await.unwrap().shapes, boxes);
 }
 
 /// `PostgresqlArrayTest#test_uniqueness_validation`: `validates_uniqueness_of :tags` on an
@@ -152,13 +152,13 @@ async fn uniqueness_validation() {
     PgArray::new()
         .set(PgArray::tags, tags.clone())
         .set(PgArray::timestamps, vec![])
-        .create(&db)
+        .create().on(&db)
         .await
         .expect("e1 is persisted");
     let e2 = PgArray::new()
         .set(PgArray::tags, tags)
         .set(PgArray::timestamps, vec![])
-        .create(&db)
+        .create().on(&db)
         .await
         .expect_err("e2 shouldn't be valid");
     match e2 {
@@ -168,12 +168,12 @@ async fn uniqueness_validation() {
         }
         other => panic!("expected a validation error, got {other:?}"),
     }
-    assert_eq!(PgArray::query().count(&db).await.unwrap(), 1);
+    assert_eq!(PgArray::query().count().on(&db).await.unwrap(), 1);
     // A different array is fine (element order matters, as `=` on arrays does).
     PgArray::new()
         .set(PgArray::tags, vec!["blue".to_owned(), "black".to_owned()])
         .set(PgArray::timestamps, vec![])
-        .create(&db)
+        .create().on(&db)
         .await
         .expect("reordered array is distinct");
 }
@@ -192,12 +192,12 @@ async fn precision_is_respected_on_timestamp_columns() {
     let record = PgArray::new()
         .set(PgArray::tags, Vec::<String>::new())
         .set(PgArray::timestamps, vec![time])
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     use chrono::Timelike;
     assert_eq!(record.timestamps[0].nanosecond() / 1000, 123);
-    let reloaded = PgArray::find(record.id, &db).await.unwrap();
+    let reloaded = PgArray::find(record.id).on(&db).await.unwrap();
     assert_eq!(reloaded.timestamps, vec![time]);
     assert_eq!(reloaded.timestamps[0].nanosecond() / 1000, 123);
 }
@@ -217,7 +217,7 @@ async fn insert_fixture() {
     assert_eq!(fx.load(&tx).await.unwrap(), 1);
     let last = PgArray::query()
         .order(PgArray::id.desc())
-        .first(&tx)
+        .first().on(&tx)
         .await
         .unwrap()
         .expect("a row");
@@ -278,21 +278,21 @@ async fn limitless_1gb() {
     bytes_table(&db, Dialect::Sqlite).await;
     let row = Bin::new()
         .set(Bin::payload, Some(big.clone()))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(
-        Bin::find(row.id, &db).await.unwrap().payload,
+        Bin::find(row.id).on(&db).await.unwrap().payload,
         Some(big.clone())
     );
     if let Some(pgdb) = pg().await {
         bytes_table(&pgdb, Dialect::Postgres).await;
         let row = Bin::new()
             .set(Bin::payload, Some(big.clone()))
-            .create(&pgdb)
+            .create().on(&pgdb)
             .await
             .unwrap();
-        assert_eq!(Bin::find(row.id, &pgdb).await.unwrap().payload, Some(big));
+        assert_eq!(Bin::find(row.id).on(&pgdb).await.unwrap().payload, Some(big));
     }
 }
 
@@ -322,15 +322,15 @@ async fn type_cast_binary_converts_the_encoding() {
         for data in [&utf8, &invalid] {
             let row = Bin::new()
                 .set(Bin::payload, Some(data.clone()))
-                .create(db)
+                .create().on(db)
                 .await
                 .unwrap();
-            assert_eq!(&Bin::find(row.id, db).await.unwrap().payload.unwrap(), data);
+            assert_eq!(&Bin::find(row.id).on(db).await.unwrap().payload.unwrap(), data);
             let (stored,): (i64,) = raw::query(&format!(
                 "SELECT {length} FROM cw_pab_bytes WHERE id = {}",
                 row.id
             ))
-            .one(db)
+            .one().on(db)
             .await
             .unwrap();
             assert_eq!(usize::try_from(stored).unwrap(), data.len());
@@ -351,21 +351,21 @@ async fn explicit_nil() {
         bytes_table(p, Dialect::Postgres).await;
     }
     for db in [Some(&db), pgdb.as_ref()].into_iter().flatten() {
-        let nil = Bin::new().set(Bin::payload, None).create(db).await.unwrap();
+        let nil = Bin::new().set(Bin::payload, None).create().on(db).await.unwrap();
         assert_eq!(nil.payload, None);
-        assert_eq!(Bin::find(nil.id, db).await.unwrap().payload, None);
+        assert_eq!(Bin::find(nil.id).on(db).await.unwrap().payload, None);
         let empty = Bin::new()
             .set(Bin::payload, Some(Vec::new()))
-            .create(db)
+            .create().on(db)
             .await
             .unwrap();
         assert_eq!(
-            Bin::find(empty.id, db).await.unwrap().payload,
+            Bin::find(empty.id).on(db).await.unwrap().payload,
             Some(Vec::new())
         );
         let nulls = Bin::query()
             .filter(Bin::payload.is_null())
-            .count(db)
+            .count().on(db)
             .await
             .unwrap();
         assert_eq!(nulls, 1);

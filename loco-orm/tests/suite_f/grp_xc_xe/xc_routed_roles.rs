@@ -22,7 +22,7 @@ const APP: Base = Base("primary");
 async fn run(url: &str, ddl: &[&str]) {
     let setup = Db::connect(url).await.unwrap();
     for s in ddl {
-        raw::execute(s).run(&setup).await.unwrap();
+        raw::execute(s).run().on(&setup).await.unwrap();
     }
     setup.close().await;
     let db = Db::connect_with(ConnectOptions::new(url).replica_url(url))
@@ -36,35 +36,35 @@ async fn run(url: &str, ddl: &[&str]) {
     // A transaction on the reading role: reads pass, a write is `ReadOnly`, and nothing is stored.
     let out: Result<i64> = reading
         .transaction(async |tx| {
-            let n = Thing::query().count(tx).await?;
-            Thing::new().set(Thing::name, "x").create(tx).await?;
+            let n = Thing::query().count().on(tx).await?;
+            Thing::new().set(Thing::name, "x").create().on(tx).await?;
             Ok(n)
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
-    assert_eq!(Thing::query().count(&db).await.unwrap(), 0);
+    assert_eq!(Thing::query().count().on(&db).await.unwrap(), 0);
     // A transaction on the writing role writes and commits; the reading role sees it.
     writing
         .transaction(async |tx| {
-            Thing::new().set(Thing::name, "kept").create(tx).await?;
+            Thing::new().set(Thing::name, "kept").create().on(tx).await?;
             Ok::<_, Error>(())
         })
         .await
         .unwrap();
-    assert_eq!(Thing::query().count(&reading).await.unwrap(), 1);
+    assert_eq!(Thing::query().count().on(&reading).await.unwrap(), 1);
     // A writing role under `preventing_writes` refuses in its transaction too, and rolls back.
     let prevented = route(&Scope::new().role(Role::Writing).preventing_writes(true));
     let out: Result<()> = prevented
         .transaction(async |tx| {
             Thing::new()
                 .set(Thing::name, "no")
-                .create(tx)
+                .create().on(tx)
                 .await
                 .map(|_| ())
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
-    assert_eq!(Thing::query().count(&db).await.unwrap(), 1);
+    assert_eq!(Thing::query().count().on(&db).await.unwrap(), 1);
 
     // One rule: `Db::connected_to(Reading)` refuses the way a reading `Routed` does.
     assert!(reading.is_preventing_writes() && !writing.is_preventing_writes());
@@ -120,7 +120,7 @@ async fn postgres_roles() {
     .await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE xc_rr_things")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

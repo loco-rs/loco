@@ -44,7 +44,7 @@ async fn schema(db: &Db) {
     };
     for t in ["xft_cards", "xft_boards", "xft_owners"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await
             .unwrap();
     }
@@ -53,7 +53,7 @@ async fn schema(db: &Db) {
         format!("CREATE TABLE xft_boards (id {pk}, owner_id bigint NOT NULL, seen_at {ts}, updated_at {ts} NOT NULL)"),
         format!("CREATE TABLE xft_cards (id {pk}, board_id bigint NOT NULL, updated_at {ts} NOT NULL)"),
     ] {
-        raw::execute(&ddl).run(db).await.unwrap();
+        raw::execute(&ddl).run().on(db).await.unwrap();
     }
 }
 
@@ -72,10 +72,10 @@ fn updates(seen: &Arc<Mutex<Vec<String>>>, table: &str) -> usize {
 async fn no_touching_holds_inside_the_transaction_a_write_opens() {
     for db in dbs("xf_touch_guard").await {
         schema(&db).await;
-        let owner = Owner::new().create(&db).await.unwrap();
+        let owner = Owner::new().create().on(&db).await.unwrap();
         let board = Board::new()
             .set(Board::owner_id, owner.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -85,7 +85,7 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         let guarded = db.no_touching::<Board>();
         Card::new()
             .set(Card::board_id, board.id)
-            .create(&guarded)
+            .create().on(&guarded)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 0, "the model guard holds");
@@ -94,7 +94,7 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         let all = db.no_touching_all();
         Card::new()
             .set(Card::board_id, board.id)
-            .create(&all)
+            .create().on(&all)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 0, "the global guard holds");
@@ -102,7 +102,7 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         // Without the guard the same create touches both levels.
         Card::new()
             .set(Card::board_id, board.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 1);
@@ -116,10 +116,10 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
 async fn repeated_touch_laters_are_one_update_and_touch_the_parents() {
     for db in dbs("xf_touch_later").await {
         schema(&db).await;
-        let owner = Owner::new().create(&db).await.unwrap();
+        let owner = Owner::new().create().on(&db).await.unwrap();
         let board = Board::new()
             .set(Board::owner_id, owner.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -127,9 +127,9 @@ async fn repeated_touch_laters_are_one_update_and_touch_the_parents() {
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
 
         db.transaction(async |tx| {
-            board.touch_later(tx).await?;
-            board.touch_columns_later(Board::seen_at, tx).await?;
-            board.touch_later(tx).await?;
+            board.touch_later().on(tx).await?;
+            board.touch_columns_later(Board::seen_at).on(tx).await?;
+            board.touch_later().on(tx).await?;
             assert_eq!(updates(&seen, "xft_boards"), 0, "queued, not sent");
             Ok::<_, loco_orm::Error>(())
         })
@@ -145,7 +145,7 @@ async fn repeated_touch_laters_are_one_update_and_touch_the_parents() {
             1,
             "the parent is touched behind it"
         );
-        let stored = board.reload(&db).await.unwrap();
+        let stored = board.reload().on(&db).await.unwrap();
         assert!(
             stored.seen_at.is_some(),
             "the column named by the second ask is stamped"

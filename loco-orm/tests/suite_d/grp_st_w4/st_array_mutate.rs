@@ -26,7 +26,7 @@ async fn copy_edit_set_marks_dirty_and_persists() {
         "CREATE EXTENSION IF NOT EXISTS hstore",
         "CREATE TABLE st_arr_mut (id bigserial PRIMARY KEY, tags text[] NOT NULL, hstores hstore[] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let x = ArrMut::new()
         .set(ArrMut::tags, vec!["one".to_string(), "two".to_string()])
@@ -37,7 +37,7 @@ async fn copy_edit_set_marks_dirty_and_persists() {
                 Hstore::from_iter([("b", "b")]),
             ]),
         )
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
 
@@ -47,8 +47,8 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let change = x.clone().change().set(ArrMut::tags, tags);
     assert!(change.has_changes_to_save());
     assert!(change.will_save_change_to(ArrMut::tags));
-    let x = change.update(&db).await.unwrap();
-    let x = ArrMut::find(x.id, &db).await.unwrap();
+    let x = change.update().on(&db).await.unwrap();
+    let x = ArrMut::find(x.id).on(&db).await.unwrap();
     assert_eq!(x.tags, ["one", "two", "three"]);
     assert!(!x.clone().change().has_changes_to_save());
 
@@ -58,10 +58,10 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let x = x
         .change()
         .set(ArrMut::tags, tags)
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
-    let x = ArrMut::find(x.id, &db).await.unwrap();
+    let x = ArrMut::find(x.id).on(&db).await.unwrap();
     assert_eq!(x.tags, ["uno", "two", "three"]);
     assert!(!x.clone().change().has_changes_to_save());
 
@@ -70,8 +70,8 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     stores.0[0] = stores.0[0].clone().map(|h| h.with("a", "c"));
     let change = x.change().set(ArrMut::hstores, stores);
     assert!(change.has_changes_to_save());
-    let x = change.update(&db).await.unwrap();
-    let x = ArrMut::find(x.id, &db).await.unwrap();
+    let x = change.update().on(&db).await.unwrap();
+    let x = ArrMut::find(x.id).on(&db).await.unwrap();
     assert_eq!(x.hstores.0[0].as_ref().unwrap().get("a"), Some("c"));
     assert_eq!(x.hstores.0[1].as_ref().unwrap().get("b"), Some("b"));
     assert!(!x.change().has_changes_to_save());
@@ -82,6 +82,6 @@ async fn copy_edit_set_marks_dirty_and_persists() {
         "DROP TABLE IF EXISTS st_arr_mut",
         "DROP EXTENSION IF EXISTS hstore",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
 }

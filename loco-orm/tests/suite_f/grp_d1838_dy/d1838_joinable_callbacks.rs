@@ -33,12 +33,12 @@ impl Callbacks for Jc {
 
 async fn check(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     take();
     // joinable (default): commit callbacks wait for the outermost commit
     db.transaction::<_, _, Error>(async |tx| {
-        Jc::new().set(Jc::name, "j1").create(tx).await?;
+        Jc::new().set(Jc::name, "j1").create().on(tx).await?;
         assert!(take().is_empty());
         Ok(())
     })
@@ -47,17 +47,17 @@ async fn check(db: &Db, ddl: &[&str]) {
     assert_eq!(take(), ["commit:j1"]);
     // joinable(false): the write commits as it ends, and a rolled-back inner block rolls back at once
     db.transaction_with::<_, _, Error>(TxOptions::new().joinable(false), async |tx| {
-        Jc::new().set(Jc::name, "n1").create(tx).await?;
+        Jc::new().set(Jc::name, "n1").create().on(tx).await?;
         assert_eq!(take(), ["commit:n1"]);
         tx.transaction::<_, _, Error>(async |sp| {
-            Jc::new().set(Jc::name, "n2").create(sp).await?;
+            Jc::new().set(Jc::name, "n2").create().on(sp).await?;
             sp.set_rollback_only();
             Ok(())
         })
         .await?;
         assert_eq!(take(), ["rollback:n2"]);
         tx.transaction::<_, _, Error>(async |sp| {
-            Jc::new().set(Jc::name, "n3").create(sp).await?;
+            Jc::new().set(Jc::name, "n3").create().on(sp).await?;
             assert!(take().is_empty());
             Ok(())
         })
@@ -95,5 +95,5 @@ async fn postgres() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE d1838_jc").run(&db).await.unwrap();
+    raw::execute("DROP TABLE d1838_jc").run().on(&db).await.unwrap();
 }

@@ -23,7 +23,7 @@ pub struct Num {
 
 async fn nums(db: &Db) -> Num {
     raw::execute("DROP TABLE IF EXISTS d262_nums")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     let ddl = match db.dialect() {
@@ -32,10 +32,10 @@ async fn nums(db: &Db) -> Num {
         }
         _ => "CREATE TABLE d262_nums (id bigserial PRIMARY KEY, name text NOT NULL)",
     };
-    raw::execute(ddl).run(db).await.unwrap();
+    raw::execute(ddl).run().on(db).await.unwrap();
     let mut last = None;
     for name in ["a", "b", "c"] {
-        last = Some(Num::new().set(Num::name, name).create(db).await.unwrap());
+        last = Some(Num::new().set(Num::name, name).create().on(db).await.unwrap());
     }
     last.unwrap()
 }
@@ -59,14 +59,14 @@ async fn long_in_list_is_written_as_literals() {
         let ids = move || (1..=n as i64).map(Id::<Num>::new);
         assert_eq!(
             Num::filter(Num::id.in_list(ids()))
-                .count(&db)
+                .count().on(&db)
                 .await
                 .unwrap(),
             3
         );
         assert_eq!(
             Num::filter(Num::id.not_in_list(ids()))
-                .count(&db)
+                .count().on(&db)
                 .await
                 .unwrap(),
             0
@@ -108,11 +108,11 @@ async fn the_whole_statement_is_counted() {
         let each = limit * 6 / 10;
         let a = move || (1..=each as i64).map(Id::<Num>::new);
         let both = Num::filter(Num::id.in_list(a()) & Num::id.in_list(a()));
-        assert_eq!(both.count(&db).await.unwrap(), 3);
+        assert_eq!(both.count().on(&db).await.unwrap(), 3);
         // One list exactly at the limit plus another bind: over the limit together.
         let at = move || (1..=limit as i64).map(Id::<Num>::new);
         let mixed = Num::filter(Num::id.in_list(at()) & Num::name.eq("a"));
-        assert_eq!(mixed.count(&db).await.unwrap(), 1);
+        assert_eq!(mixed.count().on(&db).await.unwrap(), 1);
     }
 }
 
@@ -122,7 +122,7 @@ async fn text_literals_are_quoted() {
         nums(&db).await;
         Num::new()
             .set(Num::name, "o'brien")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let n = limit(db.dialect()) + 10;
@@ -130,7 +130,7 @@ async fn text_literals_are_quoted() {
             std::iter::once("o'brien".to_owned()).chain((0..n).map(|i| format!("missing {i}")))
         };
         let found = Num::filter(Num::name.in_list(names()))
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1);
@@ -218,22 +218,22 @@ async fn parent_touches_in_a_transaction_are_one_update() {
             format!("CREATE TABLE d262_cards (id {pk}, board_id bigint)"),
             format!("CREATE TABLE d262_pins (id {pk}, board_id bigint)"),
         ] {
-            raw::execute(&ddl).run(&db).await.unwrap();
+            raw::execute(&ddl).run().on(&db).await.unwrap();
         }
-        let board = Board::new().create(&db).await.unwrap();
+        let board = Board::new().create().on(&db).await.unwrap();
         let one = Card::new()
             .set(Card::board_id, board.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let two = Card::new()
             .set(Card::board_id, board.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let pin = Pin::new()
             .set(Pin::board_id, board.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
 
@@ -250,8 +250,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
 
         // `Db::transaction`: both touches wait for the commit and one `UPDATE` covers them.
         db.transaction(async |tx| {
-            one.touch(tx).await?;
-            two.touch(tx).await?;
+            one.touch().on(tx).await?;
+            two.touch().on(tx).await?;
             assert_eq!(board_updates(), 0, "queued, not sent");
             Ok::<_, loco_orm::Error>(())
         })
@@ -262,8 +262,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         // A savepoint block inside a transaction: the same.
         let tx = db.begin().await.unwrap();
         let sp = tx.begin_savepoint().await.unwrap();
-        one.touch(&sp).await.unwrap();
-        two.touch(&sp).await.unwrap();
+        one.touch().on(&sp).await.unwrap();
+        two.touch().on(&sp).await.unwrap();
         sp.release().await.unwrap();
         tx.commit().await.unwrap();
         assert_eq!(board_updates(), 2);
@@ -271,8 +271,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         // Through a query cache over the transaction (wrapper executors forward the queue).
         db.transaction(async |tx| {
             tx.cached(async |cache| {
-                one.touch(cache).await?;
-                two.touch(cache).await?;
+                one.touch().on(cache).await?;
+                two.touch().on(cache).await?;
                 Ok::<_, loco_orm::Error>(())
             })
             .await
@@ -293,8 +293,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
                 .unwrap()
         };
         db.transaction(async |tx| {
-            one.touch(tx).await?;
-            pin.touch(tx).await?;
+            one.touch().on(tx).await?;
+            pin.touch().on(tx).await?;
             Ok::<_, loco_orm::Error>(())
         })
         .await
@@ -312,16 +312,16 @@ async fn parent_touches_in_a_transaction_are_one_update() {
 
         // A parent deleted in the transaction is not touched at its end.
         let before_destroy = board_updates();
-        let doomed = Board::new().create(&db).await.unwrap();
+        let doomed = Board::new().create().on(&db).await.unwrap();
         let child = Card::new()
             .set(Card::board_id, doomed.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let before_destroy = before_destroy.max(board_updates());
         db.transaction(async |tx| {
-            child.touch(tx).await?;
-            doomed.clone().destroy(tx).await?;
+            child.touch().on(tx).await?;
+            doomed.clone().destroy().on(tx).await?;
             Ok::<_, loco_orm::Error>(())
         })
         .await
@@ -334,8 +334,8 @@ async fn parent_touches_in_a_transaction_are_one_update() {
 
         // Without a transaction each touch is its own `UPDATE`.
         let before_plain = board_updates();
-        one.touch(&db).await.unwrap();
-        two.touch(&db).await.unwrap();
+        one.touch().on(&db).await.unwrap();
+        two.touch().on(&db).await.unwrap();
         assert_eq!(board_updates(), before_plain + 2);
     }
 }
@@ -377,10 +377,10 @@ async fn counter_and_touch_are_one_update() {
             ),
             format!("CREATE TABLE d262_ct_replies (id {pk}, topic_id bigint)"),
         ] {
-            raw::execute(&ddl).run(&db).await.unwrap();
+            raw::execute(&ddl).run().on(&db).await.unwrap();
         }
-        let a = CtTopic::new().create(&db).await.unwrap();
-        let b = CtTopic::new().create(&db).await.unwrap();
+        let a = CtTopic::new().create().on(&db).await.unwrap();
+        let b = CtTopic::new().create().on(&db).await.unwrap();
 
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let sink = Arc::clone(&seen);
@@ -395,7 +395,7 @@ async fn counter_and_touch_are_one_update() {
         let state = |id| {
             let db = &db;
             async move {
-                let t = CtTopic::find(id, db).await.unwrap();
+                let t = CtTopic::find(id).on(db).await.unwrap();
                 (t.replies_count, t.lock_version)
             }
         };
@@ -403,7 +403,7 @@ async fn counter_and_touch_are_one_update() {
         // Create: one `UPDATE` carries the counter, the stamp and the lock bump.
         let reply = CtReply::new()
             .set(CtReply::topic_id, a.id)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let sent = updates();
@@ -414,7 +414,7 @@ async fn counter_and_touch_are_one_update() {
         assert_eq!(state(a.id).await, (1, 1));
 
         // An update that moves no counter touches alone (lock bumped once, no count).
-        reply.touch(&db).await.unwrap();
+        reply.touch().on(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(!sent[0].contains("replies_count"), "{}", sent[0]);
@@ -424,7 +424,7 @@ async fn counter_and_touch_are_one_update() {
         let moved = reply
             .change()
             .set(CtReply::topic_id, b.id)
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         let sent = updates();
@@ -438,7 +438,7 @@ async fn counter_and_touch_are_one_update() {
         assert_eq!(state(b.id).await, (1, 1));
 
         // Delete: one `UPDATE`.
-        moved.destroy(&db).await.unwrap();
+        moved.destroy().on(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(

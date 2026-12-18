@@ -14,10 +14,10 @@ pub struct Post {
 }
 
 async fn run(db: &Db) -> Result<()> {
-    let comment = Comment::find(Id::new(1), db).await?;
+    let comment = Comment::find(Id::new(1)).on(db).await?;
     let _: Option<&'static [&'static str]> = Comment::query_constraints_list();
-    comment.reload(db).await?;
-    let post = Post::find((None, 1), db).await?;
+    comment.reload().on(db).await?;
+    let post = Post::find((None, 1)).on(db).await?;
     let _: CompositeKey<(Option<i32>, i64)> = post.key();
     Ok(())
 }

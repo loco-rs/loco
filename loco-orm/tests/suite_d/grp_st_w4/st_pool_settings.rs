@@ -115,7 +115,7 @@ async fn connect_and_query(url: &str) {
         .await
         .unwrap();
     assert_eq!(
-        raw::query::<(i64,)>("SELECT 1").one(&db).await.unwrap().0,
+        raw::query::<(i64,)>("SELECT 1").one().on(&db).await.unwrap().0,
         1
     );
 }

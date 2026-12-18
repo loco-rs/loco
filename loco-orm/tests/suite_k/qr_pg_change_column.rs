@@ -32,7 +32,7 @@ async fn col(db: &Db, table: &str, column: &str) -> (String, String, Option<Stri
     )
     .bind(table.to_owned())
     .bind(column.to_owned())
-    .one(db)
+    .one().on(db)
     .await
     .unwrap()
 }
@@ -377,7 +377,7 @@ async fn adapters__postgresql__array__test_change_column_cant_make_non_array_col
         .await
         .unwrap();
     raw::execute("INSERT INTO pg_arrays (a_string) VALUES ('x')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     fn bad(s: &mut Schema) {
@@ -476,7 +476,7 @@ async fn adapters__postgresql__timestamp__test_adds_column_as_custom_type() {
     };
     // gap: no typed `create_enum` with schema-local use in this test's raw DDL path.
     raw::execute("CREATE TYPE custom_time_format AS ENUM ('past', 'present', 'future')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     set_datetime_type(DatetimeType::Named("custom_time_format"));

@@ -59,15 +59,15 @@ async fn guide_generated(db: &Db) -> Result<()> {
         .set(Line::id, 1)
         .set(Line::price, 3)
         .set(Line::qty, 4)
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(line.total, 12);
     Line::filter(Line::id.eq(1))
         .change()
         .set(Line::qty, 10)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
-    assert_eq!(Line::find(1, db).await?.total, 30);
+    assert_eq!(Line::find(1).on(db).await?.total, 30);
     Ok(())
 }
 
@@ -78,12 +78,12 @@ async fn guide_collate(db: &Db) -> Result<()> {
         Name::new()
             .set(Name::id, id)
             .set(Name::word, word)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     let by_binary: Vec<String> = Name::query()
         .order(sql::collate(Name::word, Collation::Binary).asc())
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|n| n.word)
@@ -92,7 +92,7 @@ async fn guide_collate(db: &Db) -> Result<()> {
     if db.dialect() == Dialect::Sqlite {
         let by_nocase: Vec<String> = Name::query()
             .order(sql::collate(Name::word, Collation::NoCase).desc())
-            .all(db)
+            .all().on(db)
             .await?
             .into_iter()
             .map(|n| n.word)
@@ -100,13 +100,13 @@ async fn guide_collate(db: &Db) -> Result<()> {
         assert_eq!(by_nocase, ["c", "b", "A"]);
         let matched = Name::query()
             .filter(sql::collate(Name::word, Collation::NoCase).eq("a"))
-            .count(db)
+            .count().on(db)
             .await?;
         assert_eq!(matched, 1);
     } else {
         let refused = Name::query()
             .order(sql::collate(Name::word, Collation::NoCase).asc())
-            .all(db)
+            .all().on(db)
             .await;
         assert!(matches!(refused, Err(Error::Unsupported { .. })));
     }
@@ -116,14 +116,14 @@ async fn guide_collate(db: &Db) -> Result<()> {
 async fn drop_all(db: &Db) -> Result<()> {
     for table in ["srg_lines", "srg_names"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(db)
+            .run().on(db)
             .await?;
     }
     // The migration record outlives the tables on a shared PostgreSQL.
     raw::execute(
         "DELETE FROM schema_migrations WHERE version IN ('20240201000001', '20240201000002')",
     )
-    .run(db)
+    .run().on(db)
     .await
     .ok();
     Ok(())

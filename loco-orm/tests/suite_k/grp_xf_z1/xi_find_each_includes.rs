@@ -35,9 +35,9 @@ pub struct Review {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Owner::new().set(Owner::name, "Ann").create(db).await?;
+    let ann = Owner::new().set(Owner::name, "Ann").create().on(db).await?;
     for (title, published, scores) in [
         ("a", true, vec![1, 2]),
         ("b", false, vec![]),
@@ -52,13 +52,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 Doc::owner_id,
                 if title == "c" { None } else { Some(ann.id) },
             )
-            .create(db)
+            .create().on(db)
             .await?;
         for s in scores {
             Review::new()
                 .set(Review::doc_id, doc.id)
                 .set(Review::score, s)
-                .create(db)
+                .create().on(db)
                 .await?;
         }
     }
@@ -71,12 +71,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Doc::query()
         .includes(Doc::reviews)
         .batch_size(2)
-        .find_each(db, async |doc| {
+        .find_each(async |doc| {
             seen.lock()
                 .unwrap()
                 .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(n, 5);
     assert_eq!(
@@ -104,7 +104,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .includes(Doc::reviews)
         .includes(Doc::owner)
         .batch_size(2)
-        .find_in_batches(db, async |batch| {
+        .find_in_batches(async |batch| {
             batches.lock().unwrap().push(
                 batch
                     .iter()
@@ -118,7 +118,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                     .collect::<Vec<_>>(),
             );
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(
         batches.into_inner().unwrap(),
@@ -136,13 +136,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Doc::query()
         .eager_load(Doc::reviews)
         .batch_size(2)
-        .find_each(db, async |doc| {
+        .find_each(async |doc| {
             eager
                 .lock()
                 .unwrap()
                 .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(
         eager.into_inner().unwrap(),
@@ -159,10 +159,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let plain = Mutex::new(Vec::new());
     Doc::query()
         .batch_size(4)
-        .find_each(db, async |doc: Doc| {
+        .find_each(async |doc: Doc| {
             plain.lock().unwrap().push(doc.title);
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(plain.into_inner().unwrap(), ["a", "b", "c", "d", "e"]);
     Ok(())
@@ -203,7 +203,7 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["xi_fe_reviews", "xi_fe_docs", "xi_fe_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

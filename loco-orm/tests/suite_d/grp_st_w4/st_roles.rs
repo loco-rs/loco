@@ -51,11 +51,11 @@ impl Backend {
         ] {
             if let Some(admin) = admin {
                 raw::execute(&format!("DROP SCHEMA IF EXISTS st_rt_{schema} CASCADE"))
-                    .run(admin)
+                    .run().on(admin)
                     .await
                     .unwrap();
                 raw::execute(&format!("CREATE SCHEMA st_rt_{schema}"))
-                    .run(admin)
+                    .run().on(admin)
                     .await
                     .unwrap();
             }
@@ -68,12 +68,12 @@ impl Backend {
             raw::execute(&format!(
                 "CREATE TABLE st_rt_markers ({id}, name text NOT NULL)"
             ))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
             Marker::new()
                 .set(Marker::name, mark)
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
             db.close().await;
@@ -85,7 +85,7 @@ impl Backend {
 }
 
 async fn marker(on: &impl Executor) -> String {
-    Marker::query().first(on).await.unwrap().unwrap().name
+    Marker::query().first().on(on).await.unwrap().unwrap().name
 }
 
 /// The three bases of `test_connected_to_many`, shards default/one/two.
@@ -270,7 +270,7 @@ async fn every_check(r: &Registry) {
     // Reading routes to the replica pool and refuses writes; a prevented writing executor reads
     // the primary and refuses them too.
     let reading = r.route(PRIMARY, &Scope::new().role(Role::Reading)).unwrap();
-    let created = Marker::new().set(Marker::name, "x").create(&reading).await;
+    let created = Marker::new().set(Marker::name, "x").create().on(&reading).await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
@@ -281,7 +281,7 @@ async fn every_check(r: &Registry) {
     assert_eq!(marker(&prevent_only).await, "primary");
     let created = Marker::new()
         .set(Marker::name, "x")
-        .create(&prevent_only)
+        .create().on(&prevent_only)
         .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
@@ -290,11 +290,11 @@ async fn every_check(r: &Registry) {
     let writer = r.route(PRIMARY, &Scope::new()).unwrap();
     Marker::new()
         .set(Marker::name, "kept")
-        .create(&writer)
+        .create().on(&writer)
         .await
         .unwrap();
-    assert_eq!(Marker::query().count(&writer).await.unwrap(), 2);
-    assert_eq!(Marker::query().count(&reading).await.unwrap(), 1);
+    assert_eq!(Marker::query().count().on(&writer).await.unwrap(), 2);
+    assert_eq!(Marker::query().count().on(&reading).await.unwrap(), 1);
 
     // Per-model swapping: each call picks its executor, so two models of one app read from
     // different roles in the same statement sequence.
@@ -340,7 +340,7 @@ async fn roles_and_shards_on_postgres() {
                 raw::execute(&format!(
                     "DROP SCHEMA IF EXISTS st_rt_{base}{shard}{replica} CASCADE"
                 ))
-                .run(&admin)
+                .run().on(&admin)
                 .await
                 .unwrap();
             }

@@ -28,7 +28,7 @@ async fn every_check(db: &Db) -> Result<()> {
         Item::new()
             .set(Item::name, format!("i{n}"))
             .set(Item::kind, kind)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     let names = |page: &Page<Item>| {
@@ -38,33 +38,33 @@ async fn every_check(db: &Db) -> Result<()> {
             .collect::<Vec<_>>()
     };
 
-    let second = Item::query().order(Item::id).paginate(2, 3, db).await?;
+    let second = Item::query().order(Item::id).paginate(2, 3).on(db).await?;
     assert_eq!(names(&second), ["i4", "i5", "i6"]);
     assert_eq!((second.page, second.page_size), (2, 3));
     assert_eq!((second.total_items, second.total_pages), (7, 3));
 
     // The last page is short; a page past the end is empty but still reports the total.
-    let last = Item::query().order(Item::id).paginate(3, 3, db).await?;
+    let last = Item::query().order(Item::id).paginate(3, 3).on(db).await?;
     assert_eq!(names(&last), ["i7"]);
-    let beyond = Item::query().order(Item::id).paginate(4, 3, db).await?;
+    let beyond = Item::query().order(Item::id).paginate(4, 3).on(db).await?;
     assert!(beyond.items.is_empty());
     assert_eq!(beyond.total_items, 7);
 
     // Page 0 is page 1 and a page size of 0 is 1; neither is an error.
-    let first = Item::query().order(Item::id).paginate(0, 0, db).await?;
+    let first = Item::query().order(Item::id).paginate(0, 0).on(db).await?;
     assert_eq!((first.page, first.page_size, first.total_pages), (1, 1, 7));
     assert_eq!(names(&first), ["i1"]);
 
     // The total is of the filtered query, and order is the caller's.
     let odd = Item::filter(Item::kind.eq("odd"))
         .order(Item::id.desc())
-        .paginate(1, 3, db)
+        .paginate(1, 3).on(db)
         .await?;
     assert_eq!(names(&odd), ["i7", "i5", "i3"]);
     assert_eq!((odd.total_items, odd.total_pages), (4, 2));
 
     // The model-level shortcut pages the whole table.
-    let all = Item::paginate(1, 5, db).await?;
+    let all = Item::paginate(1, 5).on(db).await?;
     assert_eq!((all.items.len(), all.total_items), (5, 7));
     Ok(())
 }
@@ -73,16 +73,16 @@ async fn every_check(db: &Db) -> Result<()> {
 async fn paginate_returns_page_total_and_page_count() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db).await?;
     if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db).await?;
-        raw::execute("DROP TABLE fpg_items").run(&db).await?;
+        raw::execute("DROP TABLE fpg_items").run().on(&db).await?;
     }
     Ok(())
 }

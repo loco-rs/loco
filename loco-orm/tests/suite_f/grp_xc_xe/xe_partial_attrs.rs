@@ -26,16 +26,16 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Account::new()
         .set(Account::name, "Ada")
         .set(Account::age, Some(36))
-        .create(db)
+        .create().on(db)
         .await?;
     let p = Account::query()
         .select_partial(Account::name)
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     // The key is an attribute, nil.
@@ -45,7 +45,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // A selected key stays where it was selected.
     let p2 = Account::query()
         .select_partial((Account::id, Account::name))
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(p2.attribute_names(), ["id", "name"]);
@@ -71,6 +71,6 @@ async fn partial_attributes() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     run(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE xe_pa_accounts").run(&db).await?;
+    raw::execute("DROP TABLE xe_pa_accounts").run().on(&db).await?;
     Ok(())
 }

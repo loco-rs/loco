@@ -64,7 +64,7 @@ impl Callbacks for Captain {
     }
 
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        if self.related(Captain::ship).exists(db).await? {
+        if self.related(Captain::ship).exists().on(db).await? {
             return Err(Error::aborted::<Captain>(Op::Delete));
         }
         Ok(())
@@ -101,28 +101,28 @@ impl Seen {
 async fn guide_example(captain: &Captain, old: &Ship, new: &Ship, db: &Db) -> Result<Ship> {
     captain
         .assoc(Captain::ship)
-        .set_over(Some(old), new, db)
+        .set_over(Some(old), new).on(db)
         .await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let _serial = SERIAL.lock().await;
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let captain = Captain::new().set(Captain::name, "Ahab").create(db).await?;
+    let captain = Captain::new().set(Captain::name, "Ahab").create().on(db).await?;
     let old = captain
         .assoc(Captain::ship)
-        .create(Ship::new().set(Ship::name, "old"), db)
+        .create(Ship::new().set(Ship::name, "old")).on(db)
         .await?;
-    let new = Ship::new().set(Ship::name, "new").create(db).await?;
+    let new = Ship::new().set(Ship::name, "new").create().on(db).await?;
 
     // The same ship held and assigned: nothing is sent.
     seen.take();
     let same = captain
         .assoc(Captain::ship)
-        .set_over(Some(&old), &old, db)
+        .set_over(Some(&old), &old).on(db)
         .await?;
     assert_eq!(same.id, old.id);
     assert!(
@@ -138,25 +138,25 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "no read of the held target: {sent:?}"
     );
     assert_eq!(stored.id, new.id);
-    assert_eq!(Ship::find(new.id, db).await?.captain_id, Some(captain.id));
+    assert_eq!(Ship::find(new.id).on(db).await?.captain_id, Some(captain.id));
     // `Captain has_one :ship` without `dependent` nullifies the old ship's key.
-    assert_eq!(Ship::find(old.id, db).await?.captain_id, None);
+    assert_eq!(Ship::find(old.id).on(db).await?.captain_id, None);
 
     // Loaded and empty: only the new ship is written.
-    let other = Captain::new().set(Captain::name, "Nemo").create(db).await?;
+    let other = Captain::new().set(Captain::name, "Nemo").create().on(db).await?;
     seen.take();
-    let kept = Ship::new().set(Ship::name, "kept").create(db).await?;
+    let kept = Ship::new().set(Ship::name, "kept").create().on(db).await?;
     seen.take();
-    other.assoc(Captain::ship).set_over(None, &kept, db).await?;
+    other.assoc(Captain::ship).set_over(None, &kept).on(db).await?;
     let sent = seen.take();
     assert!(
         sent.iter().all(|s| !s.starts_with("SELECT")),
         "no read when the held target is none: {sent:?}"
     );
-    assert_eq!(Ship::find(kept.id, db).await?.captain_id, Some(other.id));
+    assert_eq!(Ship::find(kept.id).on(db).await?.captain_id, Some(other.id));
 
     // `before_destroy_in` reads through the delete's executor: a captain with a ship stays.
-    let refused = other.clone().destroy(db).await;
+    let refused = other.clone().destroy().on(db).await;
     assert!(
         matches!(refused, Err(Error::NotDestroyed { .. })),
         "a captain with a ship is not deleted: {refused:?}"
@@ -164,7 +164,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Captain::query()
             .filter(Captain::id.eq(other.id))
-            .count(db)
+            .count().on(db)
             .await?,
         1
     );
@@ -173,14 +173,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .transaction(async |tx| {
             let pending = Captain::new()
                 .set(Captain::name, "Pending")
-                .create(tx)
+                .create().on(tx)
                 .await?;
             Ship::new()
                 .set(Ship::name, "pending ship")
                 .set(Ship::captain_id, pending.id)
-                .create(tx)
+                .create().on(tx)
                 .await?;
-            let refused = pending.clone().destroy(tx).await;
+            let refused = pending.clone().destroy().on(tx).await;
             assert!(
                 matches!(refused, Err(Error::NotDestroyed { .. })),
                 "the hook reads the uncommitted ship: {refused:?}"
@@ -188,7 +188,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             assert_eq!(
                 Captain::query()
                     .filter(Captain::id.eq(pending.id))
-                    .count(tx)
+                    .count().on(tx)
                     .await?,
                 1
             );
@@ -201,26 +201,26 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Captain::query()
             .filter(Captain::name.eq("Pending"))
-            .count(db)
+            .count().on(db)
             .await?,
         0
     );
     // Two models over one table: each keeps its own commit callback for the same id.
     COMMITTED.lock().unwrap().clear();
-    let both = Captain::new().set(Captain::name, "Both").create(db).await?;
+    let both = Captain::new().set(Captain::name, "Both").create().on(db).await?;
     COMMITTED.lock().unwrap().clear();
     db.transaction(async |tx| {
-        Captain::find(both.id, tx)
+        Captain::find(both.id).on(tx)
             .await?
             .change()
             .set(Captain::name, "one")
-            .update(tx)
+            .update().on(tx)
             .await?;
-        Skipper::find(Id::<Skipper>::new(both.id.get().to_owned()), tx)
+        Skipper::find(Id::<Skipper>::new(both.id.get().to_owned())).on(tx)
             .await?
             .change()
             .set(Skipper::name, "two")
-            .update(tx)
+            .update().on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -236,34 +236,34 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // ... and one without goes.
     let lonely = Captain::new()
         .set(Captain::name, "Lonely")
-        .create(db)
+        .create().on(db)
         .await?;
-    lonely.clone().destroy(db).await?;
+    lonely.clone().destroy().on(db).await?;
     assert_eq!(
         Captain::query()
             .filter(Captain::id.eq(lonely.id))
-            .count(db)
+            .count().on(db)
             .await?,
         0
     );
 
     // A has_many counter and the child's polymorphic counter on one column count once.
-    let post = Post::new().create(db).await?;
-    post.assoc(Post::marks).create(Mark::new(), db).await?;
+    let post = Post::new().create().on(db).await?;
+    post.assoc(Post::marks).create(Mark::new()).on(db).await?;
     assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
+        Post::find(post.id).on(db).await?.marks_count,
         Some(1),
         "has_many create counts once"
     );
-    let direct = Mark::new().set(Mark::markable, post.id).create(db).await?;
+    let direct = Mark::new().set(Mark::markable, post.id).create().on(db).await?;
     assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
+        Post::find(post.id).on(db).await?.marks_count,
         Some(2),
         "the child's own counter counts once"
     );
-    direct.destroy(db).await?;
+    direct.destroy().on(db).await?;
     assert_eq!(
-        Post::find(post.id, db).await?.marks_count,
+        Post::find(post.id).on(db).await?.marks_count,
         Some(1),
         "destroy moves it once"
     );
@@ -303,7 +303,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE IF EXISTS aw_ships",
         "DROP TABLE IF EXISTS aw_captains",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in [
@@ -312,7 +312,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE aw_ships",
         "DROP TABLE aw_captains",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

@@ -26,7 +26,7 @@ async fn up(db: &Db, f: fn(&mut Schema)) -> loco_orm::Result<()> {
 }
 
 async fn run(db: &Db, sql: &str) {
-    raw::execute(sql).run(db).await.unwrap();
+    raw::execute(sql).run().on(db).await.unwrap();
 }
 
 async fn enabled(db: &Db, name: &str) -> bool {

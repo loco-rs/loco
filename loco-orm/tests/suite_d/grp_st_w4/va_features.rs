@@ -140,14 +140,14 @@ macro_rules! booking {
 
 /// Rails `validate :ends_after_start`, `errors.add(:base, ..)`, `valid?`.
 async fn guide_model_validate(db: &Db) -> Result<()> {
-    let bad = booking!(5, 5).create(db).await.unwrap_err();
+    let bad = booking!(5, 5).create().on(db).await.unwrap_err();
     assert_eq!(on(&bad, Booking::ends), vec!["must be after the start"]);
     assert_eq!(full(&bad), vec!["Ends must be after the start"]);
     let closed = Booking::new()
         .set(Booking::shop, "closed")
         .set(Booking::starts, 1)
         .set(Booking::ends, 2)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(full(&closed), vec!["the shop is closed"]);
@@ -158,43 +158,43 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
 /// A generated `Uuid` key is filled before the INSERT (run with `ORM_PG_URL` for the Postgres `uuid` column) by `create`, `insert_all` and `upsert`;
 /// a key the caller gives is kept.
 async fn generated_uuid_key(db: &Db) -> Result<()> {
-    let a = Note::new().set(Note::body, "a").create(db).await?;
+    let a = Note::new().set(Note::body, "a").create().on(db).await?;
     assert_ne!(a.id, Uuid::nil());
-    assert_eq!(Note::find(a.id, db).await?.body, "a");
+    assert_eq!(Note::find(a.id).on(db).await?.body, "a");
     let given = Uuid::from_u128(7);
     let b = Note::new()
         .set(Note::id, given)
         .set(Note::body, "b")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(b.id, given);
     let many = Note::insert_all([
         Note::new().set(Note::body, "c"),
         Note::new().set(Note::body, "d"),
     ])
-    .returning(db)
+    .returning().on(db)
     .await?;
     assert_ne!(many[0].id, many[1].id);
     assert_ne!(many[0].id, Uuid::nil());
     Note::upsert(Note::new().set(Note::body, "e"))
         .on_conflict(Note::id)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await?;
-    assert_eq!(Note::query().count(db).await?, 5);
+    assert_eq!(Note::query().count().on(db).await?, 5);
     Ok(())
 }
 
 /// A stored record that fails a rule is `valid()`-checked in full, and a validator files
 /// `is invalid` under the relation (Rails `validates_associated`).
 async fn associated_validation(db: &Db) -> Result<()> {
-    let ok = booking!(1, 9).create(db).await?;
+    let ok = booking!(1, 9).create().on(db).await?;
     assert!(ok.valid().is_ok());
     // Written around the rules, then read back: only a full check sees it.
     let bad = booking!(1, 9)
         .set(Booking::note, "x")
         .skip_validation()
-        .create(db)
+        .create().on(db)
         .await?;
     // Rails validates the whole record on every save (D1850): a changeset checks the stored values it leaves
     // alone too, so the short note fails an update of another column.
@@ -283,33 +283,33 @@ async fn unique_conditions(db: &Db) -> Result<()> {
     Topic::new()
         .set(Topic::title, "I'm a topic")
         .set(Topic::approved, true)
-        .create(db)
+        .create().on(db)
         .await?;
     Topic::new()
         .set(Topic::title, "I'm an unapproved topic")
         .set(Topic::approved, false)
-        .create(db)
+        .create().on(db)
         .await?;
     let taken = Topic::new()
         .set(Topic::title, "I'm a topic")
         .set(Topic::approved, true);
-    assert!(taken.validate_with(db).await.is_err());
+    assert!(taken.validate_with().on(db).await.is_err());
     let unapproved = Topic::new()
         .set(Topic::title, "I'm an unapproved topic")
         .set(Topic::approved, false);
-    assert!(unapproved.validate_with(db).await.is_ok());
+    assert!(unapproved.validate_with().on(db).await.is_ok());
     // The condition is the rule's, not the new row's: an unapproved duplicate of an approved
     // title is still taken.
     let dup = Topic::new()
         .set(Topic::title, "I'm a topic")
         .set(Topic::approved, false);
-    assert!(dup.validate_with(db).await.is_err());
+    assert!(dup.validate_with().on(db).await.is_err());
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     generated_uuid_key(db).await?;
     associated_validation(db).await?;
@@ -318,7 +318,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Field rules and the model-level validator both report, field rules first.
     let both = booking!(3, 1)
         .set(Booking::note, "x")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert_eq!(
@@ -329,14 +329,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // `on = create`: the past is refused on a create only.
-    let past = booking!(-4, 1).create(db).await.unwrap_err();
+    let past = booking!(-4, 1).create().on(db).await.unwrap_err();
     assert_eq!(on(&past, Booking::starts), vec!["is invalid"]);
-    let ok = booking!(1, 9).create(db).await?;
+    let ok = booking!(1, 9).create().on(db).await?;
     let moved = ok
         .clone()
         .change()
         .set(Booking::starts, -4)
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(moved.starts, -4);
     // Update: the validator sees the stored row with the changeset applied, so changing
@@ -345,11 +345,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .change()
         .set(Booking::ends, -10)
-        .update(db)
+        .update().on(db)
         .await
         .unwrap_err();
     assert_eq!(on(&err, Booking::ends), vec!["must be after the start"]);
-    assert_eq!(Booking::find(moved.id, db).await?.ends, 9);
+    assert_eq!(Booking::find(moved.id).on(db).await?.ends, 9);
     assert!(moved
         .clone()
         .change()
@@ -366,7 +366,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .change()
         .set(Booking::ends, -9)
-        .validate_with(db)
+        .validate_with().on(db)
         .await
         .is_err());
     // `skip_validation` skips the model-level validator too.
@@ -374,38 +374,38 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .change()
         .set(Booking::ends, -10)
         .skip_validation()
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(skipped.ends, -10);
-    let base = Booking::query().count(db).await?;
+    let base = Booking::query().count().on(db).await?;
     // `insert_all` checks every row before the first statement.
     let rows = [booking!(1, 2), booking!(4, 4)];
     let result = db
-        .transaction(async |tx| Booking::insert_all(rows).run(tx).await)
+        .transaction(async |tx| Booking::insert_all(rows).run().on(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, base);
+    assert_eq!(Booking::query().count().on(db).await?, base);
     // `upsert` and `upsert_all`.
     let up = Booking::upsert(booking!(7, 7))
         .on_conflict(Booking::id)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
     let up = Booking::upsert_all([booking!(7, 8), booking!(9, 9)])
         .on_conflict(Booking::id)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, base);
+    assert_eq!(Booking::query().count().on(db).await?, base);
     // Positive cases write, and a reload shows the rows.
     let rows = [booking!(10, 11), booking!(12, 13)];
-    db.transaction(async |tx| Booking::insert_all(rows).run(tx).await)
+    db.transaction(async |tx| Booking::insert_all(rows).run().on(tx).await)
         .await?;
     assert_eq!(
         Booking::filter(Booking::starts.eq(12))
-            .first(db)
+            .first().on(db)
             .await?
             .map(|b| b.ends),
         Some(13)
@@ -413,11 +413,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Booking::upsert(booking!(20, 21))
         .on_conflict(Booking::id)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await?;
     assert_eq!(
         Booking::filter(Booking::starts.eq(20))
-            .first(db)
+            .first().on(db)
             .await?
             .map(|b| b.ends),
         Some(21)
@@ -425,12 +425,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Booking::upsert_all([booking!(30, 31), booking!(40, 41)])
         .on_conflict(Booking::id)
         .ignore()
-        .run(db)
+        .run().on(db)
         .await?;
-    assert_eq!(Booking::query().count(db).await?, base + 5);
+    assert_eq!(Booking::query().count().on(db).await?, base + 5);
     assert_eq!(
         Booking::filter(Booking::starts.eq(40))
-            .first(db)
+            .first().on(db)
             .await?
             .map(|b| b.ends),
         Some(41)
@@ -459,7 +459,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE va_owners",
         "DROP TABLE va_topics",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }
@@ -597,14 +597,14 @@ async fn declarative_children() -> Result<()> {
     raw::execute(
         "CREATE TABLE va_teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     raw::execute(
         "CREATE TABLE va_members (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL, nick TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
-    let team = Team::new().set(Team::name, "red").create(&db).await?;
+    let team = Team::new().set(Team::name, "red").create().on(&db).await?;
     let member = |nick: &str| {
         Member::new()
             .set(Member::team_id, team.id)
@@ -659,7 +659,7 @@ async fn declarative_children() -> Result<()> {
     );
     // A record marked for destruction does not count: two new plus one marked is two (within
     // `1..=2`), and the only child being marked leaves none (`min = 1`).
-    let stored = member("zed").create(&db).await?;
+    let stored = member("zed").create().on(&db).await?;
     let marked = Graph::create(Team::new().set(Team::name, "green"))
         .has_many(Team::members, member("a"))
         .has_many(Team::members, member("b"))

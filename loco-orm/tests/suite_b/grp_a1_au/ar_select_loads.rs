@@ -41,23 +41,23 @@ const POSTGRES_DDL: [&str; 4] = [
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let north = Shop::new()
         .set(Shop::name, "North")
         .set(Shop::rank, 1)
-        .create(db)
+        .create().on(db)
         .await?;
     let south = Shop::new()
         .set(Shop::name, "South")
         .set(Shop::rank, 2)
-        .create(db)
+        .create().on(db)
         .await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -69,7 +69,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     let rows = Shop::query()
         .eager_load(Shop::items)
         .order(Shop::id.asc())
-        .all_with(Shop::rank * 10_i64, db)
+        .all_with(Shop::rank * 10_i64).on(db)
         .await?;
     let seen: Vec<(String, usize, i64)> = rows
         .iter()
@@ -90,7 +90,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .eager_load(Shop::items)
         .order(Shop::id.asc())
         .limit(1)
-        .all_with(Shop::rank * 10_i64, db)
+        .all_with(Shop::rank * 10_i64).on(db)
         .await?;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0.items().len(), 2);
@@ -113,7 +113,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE ar_sl_items", "DROP TABLE ar_sl_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

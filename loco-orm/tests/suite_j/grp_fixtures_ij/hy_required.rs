@@ -124,7 +124,7 @@ async fn databases(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
     for db in common::dbs(name).await {
         for statement in ddl(db.dialect()) {
-            raw::execute(statement).run(&db).await.unwrap();
+            raw::execute(statement).run().on(&db).await.unwrap();
         }
         out.push(db);
     }
@@ -177,18 +177,18 @@ async fn a_missing_parent_is_must_exist() {
         let error = Ship::new()
             .set(Ship::name, "Medusa")
             .set(Ship::parent_id, Some(Id::new(99)))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
         assert_eq!(verbs(&seen), ["SELECT hr_parents"]);
-        assert_eq!(Ship::query().count(&db).await.unwrap(), 0);
+        assert_eq!(Ship::query().count().on(&db).await.unwrap(), 0);
         verbs(&seen);
         // A NULL key is missing without asking the database.
         let error = Ship::new()
             .set(Ship::name, "Medusa")
             .set(Ship::parent_id, None)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
@@ -201,12 +201,12 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
     for db in databases("hr_lookup").await {
         let david = Parent::new()
             .set(Parent::name, "David")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let jamis = Parent::new()
             .set(Parent::name, "Jamis")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = listen(&db);
@@ -214,7 +214,7 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
         let ship = Ship::new()
             .set(Ship::name, "Medusa")
             .set(Ship::parent_id, Some(david.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_parents", "INSERT hr_ships"]);
@@ -222,7 +222,7 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
         let ship = ship
             .change()
             .set(Ship::name, "Leviathan")
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["UPDATE hr_ships"]);
@@ -230,7 +230,7 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
         let ship = ship
             .change()
             .set(Ship::parent_id, Some(david.id))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), Vec::<String>::new());
@@ -238,7 +238,7 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
         let ship = ship
             .change()
             .set(Ship::parent_id, Some(jamis.id))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_parents", "UPDATE hr_ships"]);
@@ -247,18 +247,18 @@ async fn the_parent_is_looked_up_only_when_the_key_is_new_or_changed() {
             .clone()
             .change()
             .set(Ship::parent_id, Some(Id::new(99)))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
         assert_eq!(verbs(&seen), ["SELECT hr_parents"]);
         // `skip_validation` (Rails `save(validate: false)`) runs no rule at all.
-        let ship = Ship::find(ship.id, &db).await.unwrap();
+        let ship = Ship::find(ship.id).on(&db).await.unwrap();
         verbs(&seen);
         ship.change()
             .set(Ship::parent_id, Some(Id::new(99)))
             .skip_validation()
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["UPDATE hr_ships"]);
@@ -270,19 +270,19 @@ async fn always_looks_the_unchanged_parent_up_too() {
     for db in databases("hr_always").await {
         let david = Parent::new()
             .set(Parent::name, "David")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let ship = Strict::new()
             .set(Strict::name, "Medusa")
             .set(Strict::parent_id, Some(david.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = listen(&db);
         ship.change()
             .set(Strict::name, "Leviathan")
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_parents", "UPDATE hr_ships"]);
@@ -294,27 +294,27 @@ async fn validate_with_asks_only_after_a_key_change() {
     for db in databases("hr_validate").await {
         let david = Parent::new()
             .set(Parent::name, "David")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let ship = Ship::new()
             .set(Ship::name, "Medusa")
             .set(Ship::parent_id, Some(david.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = listen(&db);
         ship.clone()
             .change()
             .set(Ship::name, "Leviathan")
-            .validate_with(&db)
+            .validate_with().on(&db)
             .await
             .unwrap();
         assert!(verbs(&seen).is_empty());
         let error = ship
             .change()
             .set(Ship::parent_id, Some(Id::new(99)))
-            .validate_with(&db)
+            .validate_with().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
@@ -332,7 +332,7 @@ async fn a_parent_attached_in_the_same_graph_exists_by_the_time_the_child_is_che
             .await
             .unwrap();
         assert!(ship.parent_id.is_some());
-        assert_eq!(Parent::query().count(&db).await.unwrap(), 1);
+        assert_eq!(Parent::query().count().on(&db).await.unwrap(), 1);
     }
 }
 
@@ -342,7 +342,7 @@ async fn a_composite_foreign_key_is_looked_up_by_every_column() {
         Order::new()
             .set(Order::shop_id, 1)
             .set(Order::id, 2)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = listen(&db);
@@ -350,7 +350,7 @@ async fn a_composite_foreign_key_is_looked_up_by_every_column() {
             .set(Line::shop_id, Some(1))
             .set(Line::order_id, Some(2))
             .set(Line::title, "a")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_orders", "INSERT hr_lines"]);
@@ -358,7 +358,7 @@ async fn a_composite_foreign_key_is_looked_up_by_every_column() {
         let line = line
             .change()
             .set(Line::title, "b")
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["UPDATE hr_lines"]);
@@ -367,7 +367,7 @@ async fn a_composite_foreign_key_is_looked_up_by_every_column() {
             .clone()
             .change()
             .set(Line::order_id, Some(999_999))
-            .validate_with(&db)
+            .validate_with().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Order must exist"]);
@@ -376,7 +376,7 @@ async fn a_composite_foreign_key_is_looked_up_by_every_column() {
         let error = line
             .change()
             .set(Line::order_id, None)
-            .validate_with(&db)
+            .validate_with().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Order must exist"]);
@@ -389,24 +389,24 @@ async fn the_relation_scope_narrows_the_parent() {
     for db in databases("hr_scope").await {
         let open = Parent::new()
             .set(Parent::name, "Open")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let shut = Parent::new()
             .set(Parent::name, "Shut")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         Scoped::new()
             .set(Scoped::name, "a")
             .set(Scoped::parent_id, Some(open.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let error = Scoped::new()
             .set(Scoped::name, "b")
             .set(Scoped::parent_id, Some(shut.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Parent must exist"]);
@@ -416,29 +416,29 @@ async fn the_relation_scope_narrows_the_parent() {
 #[tokio::test]
 async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
     for db in databases("hr_morph").await {
-        let cat = Cat::new().create(&db).await.unwrap();
+        let cat = Cat::new().create().on(&db).await.unwrap();
         let seen = listen(&db);
         // A missing target: nothing is written.
         let error = Tag::new()
             .set(Tag::label, "a")
             .set(Tag::subject, TagSubject::from(Id::<Cat>::new(99)))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Subject must exist"]);
         assert_eq!(verbs(&seen), ["SELECT hr_cats"]);
-        assert_eq!(Tag::query().count(&db).await.unwrap(), 0);
+        assert_eq!(Tag::query().count().on(&db).await.unwrap(), 0);
         verbs(&seen);
         // An existing target: the lookup, then the row.
         let tag = Tag::new()
             .set(Tag::label, "a")
             .set(Tag::subject, TagSubject::from(cat.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_cats", "INSERT hr_tags"]);
         // An unrelated change sends no lookup.
-        let tag = tag.change().set(Tag::label, "b").update(&db).await.unwrap();
+        let tag = tag.change().set(Tag::label, "b").update().on(&db).await.unwrap();
         assert_eq!(verbs(&seen), ["UPDATE hr_tags"]);
         // The type changes to a table that has no row of that id: the target is looked up in
         // the table the new type names.
@@ -448,7 +448,7 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
                 Tag::subject,
                 TagSubject::from(Id::<Dog>::new(*cat.id.get())),
             )
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap_err();
         assert_eq!(messages(&error), ["Subject must exist"]);
@@ -461,13 +461,13 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
 #[tokio::test]
 async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_same() {
     for db in databases("hr_morph_same").await {
-        let cat = Cat::new().create(&db).await.unwrap();
-        let dog = Dog::new().create(&db).await.unwrap();
+        let cat = Cat::new().create().on(&db).await.unwrap();
+        let dog = Dog::new().create().on(&db).await.unwrap();
         assert_eq!(*cat.id.get(), *dog.id.get());
         let tag = Tag::new()
             .set(Tag::label, "a")
             .set(Tag::subject, TagSubject::from(cat.id))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = listen(&db);
@@ -475,7 +475,7 @@ async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_sa
         let tag = tag
             .change()
             .set(Tag::subject, TagSubject::from(cat.id))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), Vec::<String>::new());
@@ -483,7 +483,7 @@ async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_sa
         let tag = tag
             .change()
             .set(Tag::subject, TagSubject::from(dog.id))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["SELECT hr_dogs", "UPDATE hr_tags"]);
@@ -501,7 +501,7 @@ async fn a_polymorphic_target_attached_in_the_same_graph_exists_when_the_tag_is_
             .save(&db)
             .await
             .unwrap();
-        assert_eq!(Cat::query().count(&db).await.unwrap(), 1);
+        assert_eq!(Cat::query().count().on(&db).await.unwrap(), 1);
         assert_eq!(tag.label.as_deref(), Some("g"));
     }
 }
@@ -512,7 +512,7 @@ async fn morph_to_required_false_checks_nothing() {
         let seen = listen(&db);
         let tag = OptTag::new()
             .set(OptTag::subject, OptTagSubject::from(Id::<Cat>::new(404)))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(verbs(&seen), ["INSERT hr_opt_tags"]);

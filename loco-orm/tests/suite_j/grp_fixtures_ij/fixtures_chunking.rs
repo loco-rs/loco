@@ -47,16 +47,16 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxn_users", "fxn_tags"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxn_users (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     raw::execute(&format!("CREATE TABLE fxn_tags (id {pk}, label text)"))
-        .run(db)
+        .run().on(db)
         .await?;
 
     let plain = Fixtures::new().table::<User>(&users_yaml(10))?;
@@ -72,7 +72,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         inserts(db, plain.clone().chunk_rows(4).load(&tx)).await?,
         (10, 3)
     );
-    assert_eq!(User::query().all(&tx).await?.len(), 10);
+    assert_eq!(User::query().all().on(&tx).await?.len(), 10);
     drop(tx);
 
     // Byte limit: a small cap splits further than a huge one.
@@ -93,7 +93,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let tx = db.begin().await?;
     // users: 1 statement; tags: [t1,t2] share, t3 (no label) is its own.
     assert_eq!(inserts(db, mixed.load(&tx)).await?, (5, 3));
-    assert_eq!(Tag::query().all(&tx).await?.len(), 3);
+    assert_eq!(Tag::query().all().on(&tx).await?.len(), 3);
     Ok(())
 }
 

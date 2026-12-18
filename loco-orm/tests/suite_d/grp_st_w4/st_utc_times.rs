@@ -17,10 +17,10 @@ pub struct UtcTime {
 
 async fn round_trip(db: &Db, ddl: &str) {
     raw::execute("DROP TABLE IF EXISTS st_utc_times")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
-    raw::execute(ddl).run(db).await.unwrap();
+    raw::execute(ddl).run().on(db).await.unwrap();
     let local: DateTime<FixedOffset> =
         DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00").unwrap();
     let other: DateTime<FixedOffset> =
@@ -31,10 +31,10 @@ async fn round_trip(db: &Db, ddl: &str) {
             UtcTime::ats,
             vec![local.with_timezone(&Utc), other.with_timezone(&Utc)],
         )
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
-    let row = UtcTime::find(row.id, db).await.unwrap();
+    let row = UtcTime::find(row.id).on(db).await.unwrap();
     assert_eq!(row.at, local);
     assert_eq!(row.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
     assert_eq!(
@@ -72,16 +72,16 @@ async fn offset_times_are_stored_as_utc_instants_on_sqlite() {
     raw::execute(
         "CREATE TABLE st_utc_one (id integer PRIMARY KEY AUTOINCREMENT, at datetime NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00").unwrap();
     let row = UtcOne::new()
         .set(UtcOne::at, local.with_timezone(&Utc))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let row = UtcOne::find(row.id, &db).await.unwrap();
+    let row = UtcOne::find(row.id).on(&db).await.unwrap();
     assert_eq!(row.at, local);
     assert_eq!(row.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
     assert!(!row.change().has_changes_to_save());

@@ -97,16 +97,16 @@ async fn the_renamed_methods_run_and_revert_on_both_dialects() {
         let m = Migrator::new(&db, migrations());
         m.up_to(1).await.unwrap();
         raw::execute("INSERT INTO authors (name) VALUES ('a')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         raw::execute("INSERT INTO posts (author_id) VALUES (1)")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         assert!(
             raw::execute("INSERT INTO posts (author_id, votes) VALUES (1, -1)")
-                .run(&db)
+                .run().on(&db)
                 .await
                 .is_err(),
             "t.check_constraint is enforced"
@@ -115,28 +115,28 @@ async fn the_renamed_methods_run_and_revert_on_both_dialects() {
             raw::execute(
                 "INSERT INTO posts (author_id, slug) VALUES (1, NULL), (1, 'x'), (1, 'x')"
             )
-            .run(&db)
+            .run().on(&db)
             .await
             .is_err(),
             "t.index(..).unique() is enforced"
         );
 
         m.up().await.unwrap();
-        let (slug,): (String,) = raw::query("SELECT slug FROM posts").one(&db).await.unwrap();
+        let (slug,): (String,) = raw::query("SELECT slug FROM posts").one().on(&db).await.unwrap();
         assert_eq!(slug, "none", "change_column_null backfills");
         raw::execute("INSERT INTO posts (author_id, slug) VALUES (1, 'b')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let (votes,): (i64,) = raw::query("SELECT votes FROM posts WHERE slug = 'b'")
-            .one(&db)
+            .one().on(&db)
             .await
             .unwrap();
         assert_eq!(votes, 1, "change_column_default");
 
         m.down(1).await.unwrap();
         raw::execute("INSERT INTO posts (author_id) VALUES (1)")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }

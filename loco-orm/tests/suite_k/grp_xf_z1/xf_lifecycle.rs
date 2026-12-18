@@ -49,13 +49,13 @@ async fn schema(db: &Db) {
         _ => ("bigserial PRIMARY KEY", "timestamptz"),
     };
     raw::execute("DROP TABLE IF EXISTS xfl_items")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE xfl_items (id {pk}, title text NOT NULL, views integer NOT NULL, updated_at {ts} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
@@ -68,7 +68,7 @@ async fn update_columns_writes_only_the_assigned_columns() {
         let item = Item::new()
             .set(Item::title, "a")
             .set(Item::views, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         LOG.lock().unwrap().clear();
@@ -81,7 +81,7 @@ async fn update_columns_writes_only_the_assigned_columns() {
             .change()
             .set(Item::title, "")
             .set(Item::views, 5)
-            .update_columns(&db)
+            .update_columns().on(&db)
             .await
             .unwrap();
         assert_eq!((stored.title.as_str(), stored.views), ("", 5));
@@ -111,7 +111,7 @@ async fn update_columns_writes_only_the_assigned_columns() {
         // An unchanged value is still written (Rails sends the assigned attributes as given).
         item.change()
             .set(Item::views, 1)
-            .update_columns(&db)
+            .update_columns().on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -138,11 +138,11 @@ async fn frozen(name: &str) -> Vec<Db> {
     if let Ok(url) = crate::common::pg_server_url() {
         let admin = Db::connect(&url).await.unwrap();
         raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {name}"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         admin.close().await;
@@ -169,7 +169,7 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
         let item = Item::new()
             .set(Item::title, "a")
             .set(Item::views, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -177,7 +177,7 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
         // The clock has not moved since the create: the stamp equals the stored `updated_at`, which
         // Rails does not see as a change.
-        item.change().set(Item::views, 2).update(&db).await.unwrap();
+        item.change().set(Item::views, 2).update().on(&db).await.unwrap();
         let updates: Vec<String> = seen
             .lock()
             .unwrap()
@@ -209,7 +209,7 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
                 let made = Item::new()
                     .set(Item::title, "ghost")
                     .set(Item::views, 1)
-                    .create(tx)
+                    .create().on(tx)
                     .await?;
                 escaped = Some(made.clone());
                 // The closure ends in an error after producing an `Item`: the commit never happens.
@@ -223,26 +223,26 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
         );
         let ghost = escaped.expect("captured inside the closure");
         assert!(
-            Item::find(ghost.id, &db).await.is_err(),
+            Item::find(ghost.id).on(&db).await.is_err(),
             "no row after the rollback"
         );
         assert!(
-            ghost.reload(&db).await.is_err(),
+            ghost.reload().on(&db).await.is_err(),
             "the escaped value reloads to NotFound"
         );
-        assert_eq!(Item::query().count(&db).await.unwrap(), 0);
+        assert_eq!(Item::query().count().on(&db).await.unwrap(), 0);
 
         // A delete inside a rolled-back transaction: the row is back.
         let stays = Item::new()
             .set(Item::title, "stays")
             .set(Item::views, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let tx = db.begin().await.unwrap();
         let key = stays.id;
-        stays.destroy(&tx).await.unwrap();
+        stays.destroy().on(&tx).await.unwrap();
         tx.rollback().await.unwrap();
-        assert!(Item::find(key, &db).await.is_ok());
+        assert!(Item::find(key).on(&db).await.is_ok());
     }
 }

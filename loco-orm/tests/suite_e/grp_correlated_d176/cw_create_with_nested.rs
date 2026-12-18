@@ -43,13 +43,13 @@ async fn guide_create_with_nested(db: &Db) -> Result<()> {
         .create(Crew::new(), db)
         .await?;
     assert_eq!(crew.name.as_deref(), Some("Red"));
-    assert_eq!(Sailor::query().count(db).await?, 1);
+    assert_eq!(Sailor::query().count().on(db).await?, 1);
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_create_with_nested(db).await?;
     // `find_or_create_by`: a miss creates the parent and its children, a hit creates nothing.
@@ -62,7 +62,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 db,
             )
             .await?;
-        assert_eq!(Sailor::query().count(db).await?, expected);
+        assert_eq!(Sailor::query().count().on(db).await?, expected);
     }
     Ok(())
 }
@@ -81,7 +81,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE cwn_sailors").run(&db).await?;
-    raw::execute("DROP TABLE cwn_crews").run(&db).await?;
+    raw::execute("DROP TABLE cwn_sailors").run().on(&db).await?;
+    raw::execute("DROP TABLE cwn_crews").run().on(&db).await?;
     Ok(())
 }

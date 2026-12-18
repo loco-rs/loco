@@ -172,7 +172,7 @@ async fn connection_pool__test_connection_pool_stat() {
 /// `max_lifetime` retires a connection: session state (a temp table) does not survive it.
 async fn marker(db: &Db) -> bool {
     raw::query::<(i64,)>("SELECT count(*) FROM sqlite_temp_master WHERE name = 'qr_marker'")
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -190,7 +190,7 @@ async fn connection_pool__test_max_age() {
         .await;
     let conn = db.acquire().await.unwrap();
     raw::execute("CREATE TEMP TABLE qr_marker (n INTEGER)")
-        .run(&conn)
+        .run().on(&conn)
         .await
         .unwrap();
     drop(conn);
@@ -214,7 +214,7 @@ async fn connection_pool__test_explicit_retirement() {
     let db = fx.pool(|o| o.max_connections(1).max_lifetime(None)).await;
     let conn = db.acquire().await.unwrap();
     raw::execute("CREATE TEMP TABLE qr_marker (n INTEGER)")
-        .run(&conn)
+        .run().on(&conn)
         .await
         .unwrap();
     conn.retire().await;

@@ -65,11 +65,11 @@ async fn infinity_and_endless_values() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea17_ranges")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE IF EXISTS ea17_floatrange")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let plan = Migrator::new(&db, Migrations::new().add(1, "ea17", Create))
@@ -77,7 +77,7 @@ async fn infinity_and_endless_values() {
         .unwrap()
         .join(";");
     for stmt in plan.split(';').filter(|q| !q.trim().is_empty()) {
-        raw::execute(stmt).run(&db).await.unwrap();
+        raw::execute(stmt).run().on(&db).await.unwrap();
     }
 
     // test_infinity_values: infinite bounds. An int range's infinite bound is no bound at all
@@ -87,10 +87,10 @@ async fn infinity_and_endless_values() {
         .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
         .set(Rng::int8_range, PgRange::new(Unbounded, Excluded(1)))
         .set(Rng::float_range, both.clone())
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let got = Rng::find(row.id, &db).await.unwrap();
+    let got = Rng::find(row.id).on(&db).await.unwrap();
     assert_eq!(got.int4_range, Some(PgRange::new(Included(1), Unbounded)));
     assert_eq!(got.int8_range, Some(PgRange::new(Unbounded, Excluded(1))));
     assert_eq!(got.float_range, Some(both));
@@ -100,10 +100,10 @@ async fn infinity_and_endless_values() {
         .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
         .set(Rng::int8_range, PgRange::new(Included(10), Unbounded))
         .set(Rng::float_range, PgRange::new(Included(f(0.5)), Unbounded))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let got = Rng::find(row.id, &db).await.unwrap();
+    let got = Rng::find(row.id).on(&db).await.unwrap();
     assert_eq!(got.int4_range, Some(PgRange::new(Included(1), Unbounded)));
     assert_eq!(got.int8_range, Some(PgRange::new(Included(10), Unbounded)));
     assert_eq!(
@@ -115,12 +115,12 @@ async fn infinity_and_endless_values() {
     raw::execute(
         "INSERT INTO ea17_ranges (int4_range, float_range) VALUES ('[1,)', '[-infinity,infinity)')",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let last = Rng::query()
         .order(Rng::id.desc())
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -133,11 +133,11 @@ async fn infinity_and_endless_values() {
         ))
     );
     raw::execute("DROP TABLE ea17_ranges")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE ea17_floatrange")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

@@ -180,27 +180,26 @@ macro_rules! counts {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let open = Shelf::unscoped()
-        .create(Shelf::new().set(Shelf::open, true), db)
+        .create(Shelf::new().set(Shelf::open, true)).on(db)
         .await?;
     let closed = Shelf::unscoped()
-        .create(Shelf::new().set(Shelf::open, false), db)
+        .create(Shelf::new().set(Shelf::open, false)).on(db)
         .await?;
     for (shelf, lent) in [(open.id, false), (open.id, true), (closed.id, false)] {
         Book::unscoped()
             .create(
                 Book::new().set(Book::shelf_id, shelf).set(Book::lent, lent),
-                db,
-            )
+            ).on(db)
             .await?;
     }
     let mut tags = Vec::new();
     for shown in [true, false, true] {
         tags.push(
             Tag::unscoped()
-                .create(Tag::new().set(Tag::shown, shown), db)
+                .create(Tag::new().set(Tag::shown, shown)).on(db)
                 .await?
                 .id,
         );
@@ -212,57 +211,56 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                     .set(Shelving::shelf_id, open.id)
                     .set(Shelving::tag_id, tag)
                     .set(Shelving::live, live),
-                db,
-            )
+            ).on(db)
             .await?;
     }
 
-    assert_eq!(open.related(Shelf::books).all(db).await?.len(), 1);
-    assert_eq!(open.related_unscoped(Shelf::books).all(db).await?.len(), 2);
+    assert_eq!(open.related(Shelf::books).all().on(db).await?.len(), 1);
+    assert_eq!(open.related_unscoped(Shelf::books).all().on(db).await?.len(), 2);
     // The join model's default scope holds under `Tag.unscoped { shelf.tagged }`.
-    assert_eq!(open.related(Shelf::tagged).all(db).await?.len(), 1);
-    assert_eq!(open.related_unscoped(Shelf::tagged).all(db).await?.len(), 2);
+    assert_eq!(open.related(Shelf::tagged).all().on(db).await?.len(), 1);
+    assert_eq!(open.related_unscoped(Shelf::tagged).all().on(db).await?.len(), 2);
 
     let by_id = |q: Query<Shelf>| q.order(Shelf::id.asc());
-    let included = by_id(Shelf::query()).includes(Shelf::books).all(db).await?;
+    let included = by_id(Shelf::query()).includes(Shelf::books).all().on(db).await?;
     assert_eq!(counts!(included), vec![1]);
     // `Shelf.unscoped.includes(:books)`: every shelf, each with its on-hand books.
     let all = by_id(Shelf::unscoped())
         .includes(Shelf::books)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counts!(all), vec![1, 1]);
     let preloaded = by_id(Shelf::unscoped())
         .preload(Shelf::books)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counts!(preloaded), vec![1, 1]);
     let joined = by_id(Shelf::unscoped())
         .eager_load(Shelf::books)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counts!(joined), vec![1, 1]);
     // `Book.unscoped { Shelf.unscoped.includes(:books).to_a }`.
     let every = by_id(Shelf::unscoped())
         .includes(Shelf::books.unscoped())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counts!(every), vec![2, 1]);
     let every = by_id(Shelf::unscoped())
         .eager_load(Shelf::books.unscoped())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counts!(every), vec![2, 1]);
 
-    assert_eq!(Shelf::unscoped().joins(Shelf::books).count(db).await?, 2);
+    assert_eq!(Shelf::unscoped().joins(Shelf::books).count().on(db).await?, 2);
     assert_eq!(
         Shelf::unscoped()
             .join_unscoped(Shelf::books)
-            .count(db)
+            .count().on(db)
             .await?,
         3
     );
-    assert_eq!(Shelf::query().joins(Shelf::tagged).count(db).await?, 1);
+    assert_eq!(Shelf::query().joins(Shelf::tagged).count().on(db).await?, 1);
     Ok(())
 }
 

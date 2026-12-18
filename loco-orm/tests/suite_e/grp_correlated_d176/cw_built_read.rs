@@ -39,14 +39,14 @@ fn guide_built_read() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_built_read();
     // What the row reads is what it holds once inserted.
     let saved = Tag::query()
         .filter(Tag::name.eq("a"))
         .build(Tag::new())
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(saved.uses, 0);
     Ok(())
@@ -66,6 +66,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE cw_tags").run(&db).await?;
+    raw::execute("DROP TABLE cw_tags").run().on(&db).await?;
     Ok(())
 }

@@ -81,47 +81,47 @@ where
 }
 
 async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order(Item::id).select(Item::name).all(db).await
+    query.order(Item::id).select(Item::name).all().on(db).await
 }
 
 /// Tea (40) > Green tea (55) > Sencha (70); Coffee (90); Mug (60) in the other shop.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     let tea = Item::new()
         .set(Item::shop_id, north.id)
         .set(Item::name, "Tea")
         .set(Item::price, 40)
-        .create(db)
+        .create().on(db)
         .await?;
     let green = Item::new()
         .set(Item::shop_id, north.id)
         .set(Item::parent_id, tea.id)
         .set(Item::name, "Green tea")
         .set(Item::price, 55)
-        .create(db)
+        .create().on(db)
         .await?;
     Item::new()
         .set(Item::shop_id, north.id)
         .set(Item::parent_id, green.id)
         .set(Item::name, "Sencha")
         .set(Item::price, 70)
-        .create(db)
+        .create().on(db)
         .await?;
     Item::new()
         .set(Item::shop_id, north.id)
         .set(Item::name, "Coffee")
         .set(Item::price, 90)
-        .create(db)
+        .create().on(db)
         .await?;
     Item::new()
         .set(Item::shop_id, south.id)
         .set(Item::name, "Mug")
         .set(Item::price, 60)
-        .create(db)
+        .create().on(db)
         .await?;
     Ok((north, south))
 }
@@ -182,13 +182,13 @@ async fn between_checks(db: &Db) -> Result<()> {
         .group(Item::shop_id)
         .having(Cond::<Item>::never())
         .select(Item::shop_id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert!(none.is_empty());
     let all = Item::query()
         .order(Item::id)
         .select(case().when(Cond::<Item>::always(), Item::price).end())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(all, [Some(40), Some(55), Some(70), Some(90), Some(60)]);
     Ok(())
@@ -239,7 +239,7 @@ async fn case_of_checks(db: &Db) -> Result<()> {
                 .when("Mug", 2)
                 .otherwise(0),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(codes, [1, 0, 0, 0, 2]);
 
@@ -252,7 +252,7 @@ async fn case_of_checks(db: &Db) -> Result<()> {
                 .when(90, "ninety")
                 .end(),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     let labels: Vec<Option<&str>> = labels.iter().map(Option::as_deref).collect();
     assert_eq!(labels, [Some("forty"), None, None, Some("ninety"), None]);
@@ -279,7 +279,7 @@ async fn case_of_checks(db: &Db) -> Result<()> {
                 .when(Id::<Item>::new(1), "child of tea")
                 .otherwise("other"),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(roots, ["other", "child of tea", "other", "other", "other"]);
     Ok(())
@@ -294,12 +294,12 @@ async fn guide_case_of(db: &Db) -> Result<()> {
                 .when("Mug", 2)
                 .otherwise(0),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     // Without `otherwise` the value is NULL when no candidate matches.
     let labels: Vec<Option<String>> = Item::query()
         .select(case_of(Item::price).when(40, "forty").end())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!((codes.len(), labels.len()), (5, 5));
     Ok(())
@@ -325,9 +325,9 @@ fn avg_math_snapshots() {
 
 async fn avg_math_checks(db: &Db) -> Result<()> {
     // (40 + 55 + 70 + 90 + 60) / 5 = 63.
-    let doubled = Item::query().select(avg(Item::price) * 2.0).one(db).await?;
-    let halved = Item::query().select(avg(Item::price) / 2.0).one(db).await?;
-    let less = Item::query().select(avg(Item::price) - 1.0).one(db).await?;
+    let doubled = Item::query().select(avg(Item::price) * 2.0).one().on(db).await?;
+    let halved = Item::query().select(avg(Item::price) / 2.0).one().on(db).await?;
+    let less = Item::query().select(avg(Item::price) - 1.0).one().on(db).await?;
     assert_eq!(
         (doubled, halved, less),
         (Some(126.0), Some(31.5), Some(62.0))
@@ -379,7 +379,7 @@ async fn bare_union_checks(db: &Db) -> Result<()> {
     let mut ends: Vec<String> = cheap
         .clone()
         .union(dear.clone())
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|item| item.name)
@@ -387,14 +387,14 @@ async fn bare_union_checks(db: &Db) -> Result<()> {
     ends.sort();
     assert_eq!(ends, ["Coffee", "Tea"]);
     // The same compound as a subquery, counted, and under an intersect.
-    assert_eq!(cheap.clone().union(dear.clone()).count(db).await?, 2);
+    assert_eq!(cheap.clone().union(dear.clone()).count().on(db).await?, 2);
     let within =
         Item::filter(Item::id.in_query(cheap.clone().union(dear.clone()).select(Item::id)));
     assert_eq!(names(within, db).await?, ["Tea", "Coffee"]);
     let both = cheap
         .union(dear)
         .intersect(Item::filter(Item::price.gt(60)))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(both.len(), 1);
     assert_eq!(both[0].name, "Coffee");
@@ -474,19 +474,19 @@ fn common_table_snapshots() {
 async fn common_table_checks(db: &Db) -> Result<()> {
     let cheap =
         Query::<Cheap>::cte(Item::filter(Item::price.lt(60)).select((Item::id, Item::name)));
-    let mut found: Vec<String> = cheap.all(db).await?.into_iter().map(|c| c.name).collect();
+    let mut found: Vec<String> = cheap.all().on(db).await?.into_iter().map(|c| c.name).collect();
     found.sort();
     assert_eq!(found, ["Green tea", "Tea"]);
     let priced =
         Query::<Priced>::cte(Item::query().select((Item::id, Item::price.as_(Priced::cost))));
-    assert_eq!(priced.filter(Priced::cost.gt(60)).count(db).await?, 2);
+    assert_eq!(priced.filter(Priced::cost.gt(60)).count().on(db).await?, 2);
     // Sencha, its parent and its grandparent.
     let line = lineage_of("Sencha");
-    assert_eq!(line.clone().count(db).await?, 3);
+    assert_eq!(line.clone().count().on(db).await?, 3);
     let above = Item::query()
         .with_cte(&line)
         .join_on::<Lineage, _, _>(Lineage::id.eq(Item::id));
-    let above: Vec<String> = above.order(Item::id).select(Item::name).all(db).await?;
+    let above: Vec<String> = above.order(Item::id).select(Item::name).all().on(db).await?;
     assert_eq!(above, ["Tea", "Green tea", "Sencha"]);
     // The common table read by name inside a subquery, defined on the statement.
     let within = Item::query()
@@ -536,7 +536,7 @@ async fn alias_checks(db: &Db) -> Result<()> {
         .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
         .order(Item::id)
         .select((Item::name, Parent::col(Item::name)))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         pairs,
@@ -550,7 +550,7 @@ async fn alias_checks(db: &Db) -> Result<()> {
         .left_join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
         .order(Item::id)
         .select((Item::name, Parent::col(Item::name)))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(with_parent.len(), 5);
     assert_eq!(with_parent[0], ("Tea".to_string(), None));
@@ -562,7 +562,7 @@ async fn alias_checks(db: &Db) -> Result<()> {
     let under_cheap = Item::query()
         .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
         .filter(Parent::col(Item::price).lt(50))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(under_cheap.len(), 1);
     assert_eq!(under_cheap[0].name, "Green tea");
@@ -571,7 +571,7 @@ async fn alias_checks(db: &Db) -> Result<()> {
         .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
         .join_as::<Grand, _, _>(Parent::col(Item::parent_id).eq(Grand::col(Item::id)))
         .select((Item::name, Grand::col(Item::name)))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(grand, [("Sencha".to_string(), "Tea".to_string())]);
     guide_alias(db).await
@@ -586,13 +586,13 @@ async fn guide_alias(db: &Db) -> Result<()> {
         .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
         .order(Item::name)
         .select((Item::name, Above::col(Item::name)))
-        .all(db)
+        .all().on(db)
         .await?;
     // Items that cost more than the item above them.
     let dearer = Item::query()
         .join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
         .filter(Item::price.gt(Above::col(Item::price)))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(rows.len(), 5);
     assert_eq!(dearer, 2);
@@ -648,13 +648,13 @@ fn tableless_and_scalar_snapshots() {
 async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
     // A condition is nullable as a value, so it reads as `Option<bool>`.
     let over = |n: i32| select(exists(Item::filter(Item::price.gt(n))));
-    assert_eq!(over(80).one(db).await?, Some(true));
-    assert_eq!(over(100).one(db).await?, Some(false));
+    assert_eq!(over(80).one().on(db).await?, Some(true));
+    assert_eq!(over(100).one().on(db).await?, Some(false));
     let (any, none) = select((
         exists(Item::query()),
         exists(Item::filter(Item::name.eq("Cocoa"))),
     ))
-    .one(db)
+    .one().on(db)
     .await?;
     assert_eq!((any, none), (Some(true), Some(false)));
 
@@ -674,10 +674,10 @@ async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
         .order(Item::id)
         .limit(1)
         .select((Item::name, dearest.scalar()))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(beside, [("Tea".to_string(), Some(90))]);
-    let absent: Option<i32> = select(nothing.scalar()).one(db).await?;
+    let absent: Option<i32> = select(nothing.scalar()).one().on(db).await?;
     assert_eq!(absent, None);
     guide_scalar(db).await
 }
@@ -686,11 +686,11 @@ async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
 async fn guide_scalar(db: &Db) -> Result<()> {
     // Is there anything over 80? One statement, no table of its own.
     let any: Option<bool> = select(exists(Item::filter(Item::price.gt(80))))
-        .one(db)
+        .one().on(db)
         .await?;
     // Items that cost more than the Mug does.
     let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
-    let dearer = Item::filter(Item::price.gt(mug.scalar())).count(db).await?;
+    let dearer = Item::filter(Item::price.gt(mug.scalar())).count().on(db).await?;
     assert_eq!(any, Some(true));
     assert_eq!(dearer, 2);
     Ok(())
@@ -726,7 +726,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE q2_items", "DROP TABLE q2_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

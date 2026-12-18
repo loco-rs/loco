@@ -22,21 +22,21 @@ async fn unsaved_belongs_to_reads_nothing() -> Result<()> {
     loco_orm::raw::execute(
         "CREATE TABLE sx_ur_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     loco_orm::raw::execute("CREATE TABLE sx_ur_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, title TEXT NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     // A post that is not stored has no key: both reads are empty.
     assert!(Post::new()
         .related(Post::author)
-        .first(&db)
+        .first().on(&db)
         .await?
         .is_none());
     assert!(Post::new()
         .set(Post::title, "t")
         .related(Post::author)
-        .first(&db)
+        .first().on(&db)
         .await?
         .is_none());
     Ok(())

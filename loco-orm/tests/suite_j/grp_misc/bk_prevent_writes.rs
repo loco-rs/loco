@@ -15,7 +15,7 @@ pub struct Item {
 
 async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let guard = db.preventing_writes();
     assert!(guard.is_preventing_writes() && !db.is_preventing_writes());
@@ -26,11 +26,11 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
         .chain(reads)
     {
         raw::execute(sql)
-            .run(&guard)
+            .run().on(&guard)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }
-    assert_eq!(Item::query().count(&guard).await.unwrap(), 0);
+    assert_eq!(Item::query().count().on(&guard).await.unwrap(), 0);
 
     // REPLACE, DDL and DELETE are writes.
     for sql in [
@@ -40,7 +40,7 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
         "CREATE TABLE bk_other (id integer)",
         "TRUNCATE bk_pw_items",
     ] {
-        let out = raw::execute(sql).run(&guard).await;
+        let out = raw::execute(sql).run().on(&guard).await;
         assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     assert_eq!(
@@ -63,17 +63,17 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
             let g = tx.preventing_writes();
             Item::new()
                 .set(Item::name, "a")
-                .create(&g)
+                .create().on(&g)
                 .await
                 .map(|_| ())
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
-    assert_eq!(Item::query().count(db).await.unwrap(), 0);
+    assert_eq!(Item::query().count().on(db).await.unwrap(), 0);
 
     // The same connection writes again once the guard is out of the picture.
-    Item::new().set(Item::name, "b").create(db).await.unwrap();
-    assert_eq!(Item::query().count(&guard).await.unwrap(), 1);
+    Item::new().set(Item::name, "b").create().on(db).await.unwrap();
+    assert_eq!(Item::query().count().on(&guard).await.unwrap(), 1);
 }
 
 #[tokio::test]
@@ -104,7 +104,7 @@ async fn postgres_prevent_writes_verbs() {
     )
     .await;
     raw::execute("DROP TABLE bk_pw_items")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

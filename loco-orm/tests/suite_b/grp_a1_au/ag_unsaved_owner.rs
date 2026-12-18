@@ -64,7 +64,7 @@ fn take(n: &Count) -> usize {
 
 async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let sent = count(db);
     take(&sent);
@@ -72,13 +72,13 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     // A shape with no key reads nothing: the null relation.
     let shape = UoCompany::new();
     assert_eq!(
-        shape.clone().related(UoCompany::clients).count(db).await?,
+        shape.clone().related(UoCompany::clients).count().on(db).await?,
         0
     );
-    assert!(shape.related(UoCompany::clients).all(db).await?.is_empty());
+    assert!(shape.related(UoCompany::clients).all().on(db).await?.is_empty());
     assert!(UoCompany::new()
         .related(UoCompany::contracts)
-        .first(db)
+        .first().on(db)
         .await?
         .is_none());
     assert_eq!(take(&sent), 0, "an unset key sends nothing");
@@ -86,7 +86,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     // A `belongs_to` of a shape whose foreign key is unset is nil, and sends nothing.
     assert!(UoClient::new()
         .related(UoClient::company)
-        .first(db)
+        .first().on(db)
         .await?
         .is_none());
     assert_eq!(take(&sent), 0);
@@ -112,9 +112,9 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `ids` answers `[]` before `set_ids`, and the keys given after it, in order.
     assert!(graph.ids(UoCompany::contracts).is_empty());
-    let a = UoContract::new().create(db).await?;
-    let b = UoContract::new().create(db).await?;
-    let c = UoContract::new().create(db).await?;
+    let a = UoContract::new().create().on(db).await?;
+    let b = UoContract::new().create().on(db).await?;
+    let c = UoContract::new().create().on(db).await?;
     take(&sent);
     let graph = Graph::create(UoCompany::new().set(UoCompany::name, "Some Company"))
         .set_ids(UoCompany::contracts, [b.id, a.id]);
@@ -130,15 +130,15 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     let linked = company
         .related(UoCompany::contracts)
         .order(UoContract::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         linked.iter().map(|r| r.id).collect::<Vec<_>>(),
         vec![a.id, b.id]
     );
-    assert_eq!(UoContract::find(c.id, db).await?.company_id, None);
+    assert_eq!(UoContract::find(c.id).on(db).await?.company_id, None);
     assert_eq!(
-        UoContract::find(a.id, db).await?.company_id,
+        UoContract::find(a.id).on(db).await?.company_id,
         Some(company.id)
     );
 
@@ -147,7 +147,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     let held = UoContract::new()
         .set(UoContract::company_id, company.id)
         .related(UoContract::company)
-        .first(db)
+        .first().on(db)
         .await?;
     assert_eq!(held.map(|c| c.id), Some(company.id));
     assert_eq!(take(&sent), 1);

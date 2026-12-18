@@ -98,41 +98,41 @@ impl Callbacks for HookedKid {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let ok = Owner::new()
         .set(Owner::name, "ok")
         .set(Owner::qty, 5)
-        .create(db)
+        .create().on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, ok.id)
         .set(Kid::label, "k1")
-        .create(db)
+        .create().on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, ok.id)
         .set(Kid::label, "k2")
-        .create(db)
+        .create().on(db)
         .await?;
     let locked = Owner::new()
         .set(Owner::name, "locked")
         .set(Owner::qty, 1)
-        .create(db)
+        .create().on(db)
         .await?;
     Kid::new()
         .set(Kid::owner_id, locked.id)
         .set(Kid::label, "k3")
-        .create(db)
+        .create().on(db)
         .await?;
     take();
 
     // Dependents first, then the owner's hook.
-    ok.destroy(db).await?;
+    ok.destroy().on(db).await?;
     assert_eq!(take(), ["kid.bd:k1", "kid.bd:k2", "owner.bd:ok"]);
 
     // The halt of the owner's hook takes the children back (they were destroyed first).
-    let refused = locked.clone().destroy(db).await;
+    let refused = locked.clone().destroy().on(db).await;
     assert!(
         matches!(
             refused,
@@ -141,31 +141,31 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         "{refused:?}"
     );
     assert_eq!(take(), ["kid.bd:k3", "owner.bd:locked"]);
-    assert_eq!(Kid::query().count(db).await?, 1);
+    assert_eq!(Kid::query().count().on(db).await?, 1);
 
     // `Draft::current` reads set-or-stored, `get` only what is set.
     locked
         .change()
         .set(Owner::name, "renamed")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(take(), ["owner.bs:current=1:set=None"]);
-    Owner::find(locked.id, db)
+    Owner::find(locked.id).on(db)
         .await?
         .change()
         .set(Owner::qty, 9)
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(take(), ["owner.bs:current=9:set=Some(9)"]);
 
     // `destroy_hooks_before_dependents`: the old order, hooks first.
-    let h = Hooked::new().set(Hooked::name, "h").create(db).await?;
+    let h = Hooked::new().set(Hooked::name, "h").create().on(db).await?;
     HookedKid::new()
         .set(HookedKid::hooked_id, h.id)
-        .create(db)
+        .create().on(db)
         .await?;
     take();
-    h.destroy(db).await?;
+    h.destroy().on(db).await?;
     assert_eq!(take(), ["hooked.bd", "hookedkid.bd"]);
 
     // first_or_initialize_with builds only when nothing matched.
@@ -176,8 +176,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 *built.lock().unwrap() += 1;
                 Owner::new().set(Owner::name, "x").set(Owner::qty, 0)
             },
-            db,
-        )
+        ).on(db)
         .await?;
     assert!(matches!(found, OrNew::Found(_)));
     assert_eq!(*built.lock().unwrap(), 0);
@@ -187,8 +186,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 *built.lock().unwrap() += 1;
                 Owner::new().set(Owner::name, "absent").set(Owner::qty, 0)
             },
-            db,
-        )
+        ).on(db)
         .await?;
     assert!(matches!(none, OrNew::New(_)));
     assert_eq!(*built.lock().unwrap(), 1);
@@ -234,7 +232,7 @@ async fn both_dialects() -> Result<()> {
         "xi_co_owners",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

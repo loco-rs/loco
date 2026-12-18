@@ -23,21 +23,21 @@ pub struct Book {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create().on(db)
         .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Two")
-        .create(db)
+        .create().on(db)
         .await?;
 
-    let loaded = Author::query().includes(Author::books).all(db).await?;
+    let loaded = Author::query().includes(Author::books).all().on(db).await?;
     let first = loaded.into_iter().next().expect("one author");
     let (author, (books, ())) = first.into_parts();
     assert_eq!(author.name, "Ann");
@@ -48,7 +48,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let loaded = Book::query()
         .includes(Book::author)
         .order(Book::id)
-        .all(db)
+        .all().on(db)
         .await?;
     let (book, (owner, ())) = loaded.into_iter().next().expect("a book").into_parts();
     assert_eq!(book.title, "One");
@@ -86,7 +86,7 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE arp_books").run(&db).await?;
-    raw::execute("DROP TABLE arp_authors").run(&db).await?;
+    raw::execute("DROP TABLE arp_books").run().on(&db).await?;
+    raw::execute("DROP TABLE arp_authors").run().on(&db).await?;
     Ok(())
 }

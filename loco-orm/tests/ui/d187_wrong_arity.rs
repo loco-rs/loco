@@ -9,7 +9,7 @@ pub struct Book {
 
 // A composite key is given whole, with every component: a one-tuple is not a key.
 async fn run(db: &Db) -> Result<()> {
-    let _ = Book::find((1,), db).await?;
+    let _ = Book::find((1,)).on(db).await?;
     Ok(())
 }
 

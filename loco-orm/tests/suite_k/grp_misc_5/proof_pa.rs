@@ -54,53 +54,53 @@ async fn setup() -> Result<Db> {
     raw::execute(
         "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     raw::execute(
         "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT, \
          votes INTEGER NOT NULL DEFAULT 0)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     let alice = User::new()
         .set(User::email, "alice@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     let bob = User::new()
         .set(User::email, "bob@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     User::new()
         .set(User::email, "carol@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A1")
         .set(Post::body, "b")
         .set(Post::votes, 5)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A2")
         .set(Post::votes, 20)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A3")
         .set(Post::body, "b")
         .set(Post::votes, 30)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, bob.id)
         .set(Post::title, "B1")
         .set(Post::body, None)
         .set(Post::votes, 15)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Ok(db)
 }
@@ -117,28 +117,28 @@ fn emails(users: &[User]) -> Vec<&str> {
 async fn condition_on_its_own_model() -> Result<()> {
     let db = setup().await?;
 
-    let posts = Post::filter(popular()).order(Post::id).all(&db).await?;
+    let posts = Post::filter(popular()).order(Post::id).all().on(&db).await?;
     assert_eq!(titles(&posts), ["A2", "A3", "B1"]);
 
     // The three ways to combine conditions of one scope.
-    let posts = Post::filter(popular() & has_body()).all(&db).await?;
+    let posts = Post::filter(popular() & has_body()).all().on(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
-    let posts = Post::filter(popular() & has_body()).all(&db).await?;
+    let posts = Post::filter(popular() & has_body()).all().on(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
-    let posts = Post::filter(popular()).filter(has_body()).all(&db).await?;
+    let posts = Post::filter(popular()).filter(has_body()).all().on(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
 
     let posts = Post::filter(!popular() | has_body())
         .order(Post::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A1", "A3"]);
 
     // An optional condition: `None` filters nothing.
     let only_popular: Option<Cond<Post>> = None;
-    assert_eq!(Post::query().filter(only_popular).count(&db).await?, 4);
+    assert_eq!(Post::query().filter(only_popular).count().on(&db).await?, 4);
     let only_popular = Some(popular());
-    assert_eq!(Post::query().filter(only_popular).count(&db).await?, 3);
+    assert_eq!(Post::query().filter(only_popular).count().on(&db).await?, 3);
     Ok(())
 }
 
@@ -152,7 +152,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
         .filter(popular())
         .filter(alice())
         .order(Post::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
@@ -160,7 +160,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
         .joins(Post::user)
         .filter(popular() & alice())
         .order(Post::votes.desc())
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A3", "A2"]);
 
@@ -168,7 +168,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
         .joins(Post::user)
         .filter(has_body() | !alice())
         .order((User::email, Post::id))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A1", "A3", "B1"]);
 
@@ -178,7 +178,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
         .filter(popular())
         .distinct()
         .order(User::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test", "bob@x.test"]);
 
@@ -186,7 +186,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
         .joins(User::posts)
         .filter(alice() & has_body())
         .distinct()
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test"]);
     Ok(())
@@ -203,7 +203,7 @@ async fn condition_in_an_explicit_join() -> Result<()> {
         .filter(alice())
         .filter(popular())
         .order(Post::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
@@ -211,7 +211,7 @@ async fn condition_in_an_explicit_join() -> Result<()> {
     let users = User::query()
         .left_joins(User::posts)
         .filter(Post::id.is_null())
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["carol@x.test"]);
     Ok(())
@@ -224,32 +224,32 @@ async fn condition_through_a_relation() -> Result<()> {
     // No join: the condition moves into an EXISTS over the relation.
     let users = User::filter(User::posts.any(popular()))
         .order(User::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test", "bob@x.test"]);
 
     let users = User::filter(User::posts.any(popular() & has_body()))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test"]);
 
-    let users = User::filter(User::posts.missing()).all(&db).await?;
+    let users = User::filter(User::posts.missing()).all().on(&db).await?;
     assert_eq!(emails(&users), ["carol@x.test"]);
 
     let users = User::filter(User::posts.exists() & !alice())
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(emails(&users), ["bob@x.test"]);
 
     // The record-level form of the same scope.
-    let alice_row = User::find_by(alice(), &db)
+    let alice_row = User::find_by(alice()).on(&db)
         .await?
         .ok_or(Error::not_found("User"))?;
     let posts = alice_row
         .related(User::posts)
         .filter(popular())
         .order(Post::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
@@ -257,7 +257,7 @@ async fn condition_through_a_relation() -> Result<()> {
     let users = User::query()
         .includes(User::posts.filter(popular()).order(Post::id))
         .order(User::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     let loaded: Vec<Vec<&str>> = users
         .iter()

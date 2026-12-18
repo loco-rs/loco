@@ -357,6 +357,7 @@ impl<M: Model> KeyedRows<M> {
     }
 }
 
+#[crate::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`).
     ///
@@ -368,7 +369,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let digest = hexdigest(&self.to_sql_inline(db.dialect())?);
         Ok(KeyedRows {
-            rows: self.all(db).await?,
+            rows: self.__in_all(db).await?,
             digest,
         })
     }

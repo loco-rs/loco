@@ -60,7 +60,7 @@ fn full(m: &Messages, e: &loco_orm::error::ValidationErrors) -> Vec<String> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
 
     // `%{value}`, `%{model}` and `%{attribute}` of a record-wide message.
@@ -184,13 +184,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Post::title, "")
         .set(Post::qty, 0)
         .set(Post::status, "x")
-        .create(db)
+        .create().on(db)
         .await
     else {
         panic!("invalid");
     };
     assert_eq!(e.len(), 4);
-    assert!(raw::execute("SELECT 1").run(db).await.is_ok());
+    assert!(raw::execute("SELECT 1").run().on(db).await.is_ok());
     Ok(())
 }
 
@@ -224,7 +224,7 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_i18n_posts").run(&db).await?;
-    raw::execute("DROP TABLE xi_i18n_memos").run(&db).await?;
+    raw::execute("DROP TABLE xi_i18n_posts").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_i18n_memos").run().on(&db).await?;
     Ok(())
 }

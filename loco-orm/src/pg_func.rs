@@ -1292,7 +1292,7 @@ impl crate::exec::Connection {
             });
         }
         crate::raw::execute(&format!("SELECT pg_advisory_lock({key})"))
-            .run(self)
+            .__in_run(self)
             .await?;
         Ok(())
     }
@@ -1314,11 +1314,11 @@ impl crate::exec::Connection {
         }
         let (held,) = if unlock {
             crate::query::select((advisory_unlock(val(key)),))
-                .one(self)
+                .__in_one(self)
                 .await?
         } else {
             crate::query::select((try_advisory_lock(val(key)),))
-                .one(self)
+                .__in_one(self)
                 .await?
         };
         Ok(held)

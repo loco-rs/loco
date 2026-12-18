@@ -867,6 +867,7 @@ pub struct Locked<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }
 
+#[crate::terminals]
 impl<M: Model, S, L> Locked<M, S, L> {
     const fn wait(mut self, wait: LockWait) -> Self {
         if let Some(lock) = self.query.ast.lock.as_mut() {
@@ -923,7 +924,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
         E: Lockable,
         L: LoadSet<M>,
     {
-        self.query.all(db).await
+        self.query.__in_all(db).await
     }
 
     /// The first row, locked; primary-key order when the query has none.
@@ -933,7 +934,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
         L: LoadSet<M>,
         M: crate::model::Ordered,
     {
-        self.query.first(db).await
+        self.query.__in_first(db).await
     }
 
     /// Exactly one row, locked.
@@ -942,10 +943,11 @@ impl<M: Model, S, L> Locked<M, S, L> {
         E: Lockable,
         L: LoadSet<M>,
     {
-        self.query.sole(db).await
+        self.query.__in_sole(db).await
     }
 }
 
+#[crate::terminals]
 impl<M: Keyed, S, L> Locked<M, S, L> {
     /// The row with this key, locked, or `Error::NotFound`.
     pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
@@ -953,7 +955,7 @@ impl<M: Keyed, S, L> Locked<M, S, L> {
         E: Lockable,
         L: LoadSet<M>,
     {
-        self.query.find(key, db).await
+        self.query.__in_find(key, db).await
     }
 }
 

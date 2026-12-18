@@ -16,30 +16,30 @@ pub struct Item {
 
 async fn round_trip(db: &Db, element: &str) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS in_ja_items")
-        .run(db)
+        .run().on(db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE in_ja_items (id bigserial PRIMARY KEY, objects {element}[])"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     let docs = vec![Json(json!({"foo": "bar"})), Json(json!([1, "two", null]))];
     let item = Item::new()
         .set(Item::objects, Some(docs.clone()))
-        .create(db)
+        .create().on(db)
         .await?;
-    let found = Item::find(item.id, db).await?;
+    let found = Item::find(item.id).on(db).await?;
     assert_eq!(found.objects, Some(docs.clone()));
     // A document with quotes and backslashes survives; NULL stays `None`.
     let tricky = vec![Json(json!({"q": "a \"b\" \\ c"}))];
     let updated = found
         .change()
         .set(Item::objects, Some(tricky.clone()))
-        .update(db)
+        .update().on(db)
         .await?;
-    assert_eq!(Item::find(updated.id, db).await?.objects, Some(tricky));
-    let empty = Item::new().create(db).await?;
-    assert!(Item::find(empty.id, db).await?.objects.is_none());
+    assert_eq!(Item::find(updated.id).on(db).await?.objects, Some(tricky));
+    let empty = Item::new().create().on(db).await?;
+    assert!(Item::find(empty.id).on(db).await?.objects.is_none());
     Ok(())
 }
 

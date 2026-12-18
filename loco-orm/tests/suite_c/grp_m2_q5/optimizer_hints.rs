@@ -93,7 +93,7 @@ async fn count_over_a_limited_hinted_query() {
         loco_orm::raw::execute(
             "CREATE TABLE oh_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL)",
         )
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_or_default();
         for i in 0..8 {
@@ -102,7 +102,7 @@ async fn count_over_a_limited_hinted_query() {
                 i + 1,
                 i % 2
             ))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap_or_default();
         }
@@ -110,7 +110,7 @@ async fn count_over_a_limited_hinted_query() {
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let sink = seen.clone();
         db.on_statement(move |e| sink.lock().unwrap().push(e.sql().trim().to_owned()));
-        assert_eq!(q.clone().count(&db).await.unwrap(), 5);
+        assert_eq!(q.clone().count().on(&db).await.unwrap(), 5);
         // Rails: the counting statement starts with the hint too (`\ASELECT /\*\+ ..`).
         let counted = seen.lock().unwrap().last().cloned().unwrap();
         assert!(
@@ -119,7 +119,7 @@ async fn count_over_a_limited_hinted_query() {
         );
         assert_eq!(counted.matches("SeqScan").count(), 1, "{counted}");
         // The hinted statement runs, and EXPLAIN shows a plan.
-        let plan = q.explain(&db).await.unwrap();
+        let plan = q.explain().on(&db).await.unwrap();
         assert!(!plan.is_empty(), "{plan}");
     }
 }

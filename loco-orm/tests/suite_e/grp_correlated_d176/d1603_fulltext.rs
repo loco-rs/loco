@@ -66,7 +66,7 @@ fn sql_snapshots() {
 }
 
 async fn names(q: Query<Article>, db: &Db) -> Result<Vec<String>> {
-    Ok(q.all(db).await?.into_iter().map(|a| a.title).collect())
+    Ok(q.all().on(db).await?.into_iter().map(|a| a.title).collect())
 }
 
 #[tokio::test]
@@ -77,13 +77,13 @@ async fn full_text_search() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1603_articles")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d1603_articles (id bigserial PRIMARY KEY, title text NOT NULL, \
          body text NOT NULL, doc tsvector, saved tsquery)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     for (title, body) in [
         ("cats", "The cat sat with the dog on the mat"),
@@ -93,7 +93,7 @@ async fn full_text_search() -> Result<()> {
         Article::new()
             .set(Article::title, title)
             .set(Article::body, body)
-            .create(&db)
+            .create().on(&db)
             .await?;
     }
 
@@ -171,14 +171,14 @@ async fn full_text_search() -> Result<()> {
                 .rank(to_tsquery("english", "dog"))
                 .desc(),
         )
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(ranked.len(), 2);
     assert!(ranked[0].1 >= ranked[1].1);
 
     // A stored document column, built by the database and read back as text.
     raw::execute("UPDATE d1603_articles SET doc = to_tsvector('english', body)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let stored = names(
         Article::query()
@@ -190,7 +190,7 @@ async fn full_text_search() -> Result<()> {
     assert_eq!(stored, ["birds"]);
     let birds = Article::query()
         .filter(Article::title.eq("birds"))
-        .first(&db)
+        .first().on(&db)
         .await?
         .unwrap();
     assert_eq!(birds.doc, Some(Tsvector::new("'bird':1 'dawn':4 'sing':2")));
@@ -198,26 +198,26 @@ async fn full_text_search() -> Result<()> {
     let weighted: Vec<(Option<Tsvector>,)> = Article::query()
         .filter(Article::title.eq("birds"))
         .select((Article::doc.set_weight(Weight::A).strip(),))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(weighted[0].0, Some(Tsvector::new("'bird' 'dawn' 'sing'")));
     let w = Article::query()
         .filter(Article::title.eq("birds"))
         .select((Article::doc.set_weight(Weight::A),))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(w[0].0, Some(Tsvector::new("'bird':1A 'dawn':4A 'sing':2A")));
     let count = Article::query()
         .filter(Article::title.eq("birds"))
         .select((Article::doc.lexeme_count(),))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(count[0].0, Some(3));
 
     // A tsquery column round trips (binary read back as text) and combines.
     let cat = Article::query()
         .filter(Article::title.eq("cats"))
-        .first(&db)
+        .first().on(&db)
         .await?
         .unwrap();
     for text in [
@@ -233,26 +233,26 @@ async fn full_text_search() -> Result<()> {
             .clone()
             .change()
             .set(Article::saved, TsQuery::new(text))
-            .update(&db)
+            .update().on(&db)
             .await?;
-        let back = Article::find(saved.id, &db).await?.saved.unwrap();
+        let back = Article::find(saved.id).on(&db).await?.saved.unwrap();
         let server: (String,) =
             raw::query::<(String,)>("SELECT saved::text FROM d1603_articles WHERE id = $1")
                 .bind(saved.id)
-                .one(&db)
+                .one().on(&db)
                 .await?;
         assert_eq!(back.as_str(), server.0, "round trip of {text}");
     }
     let combined: Vec<(Option<TsQuery>,)> = Article::query()
         .filter(Article::title.eq("cats"))
         .select((Article::saved.and(to_tsquery("simple", "z")),))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert!(combined[0].0.as_ref().unwrap().as_str().contains("'z'"));
     let negated: Vec<(Option<TsQuery>,)> = Article::query()
         .filter(Article::title.eq("cats"))
         .select((Article::saved.negate(),))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert!(negated[0].0.as_ref().unwrap().as_str().starts_with('!'));
     Ok(())

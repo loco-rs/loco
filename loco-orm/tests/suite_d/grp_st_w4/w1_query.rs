@@ -342,7 +342,7 @@ async fn seed(db: &Db) -> Result<(Vec<Author>, Vec<Book>)> {
             Author::new()
                 .set(Author::name, name)
                 .set(Author::country, country.map(str::to_string))
-                .create(db)
+                .create().on(db)
                 .await?,
         );
     }
@@ -361,28 +361,28 @@ async fn seed(db: &Db) -> Result<(Vec<Author>, Vec<Book>)> {
                 .set(Book::title, title)
                 .set(Book::year, year)
                 .set(Book::views, views)
-                .create(db)
+                .create().on(db)
                 .await?,
         );
     }
     let root = TreeNode::new()
         .set(TreeNode::name, "root")
-        .create(db)
+        .create().on(db)
         .await?;
     let a = TreeNode::new()
         .set(TreeNode::name, "a")
         .set(TreeNode::parent_id, Some(root.id))
-        .create(db)
+        .create().on(db)
         .await?;
     TreeNode::new()
         .set(TreeNode::name, "a1")
         .set(TreeNode::parent_id, Some(a.id))
-        .create(db)
+        .create().on(db)
         .await?;
     TreeNode::new()
         .set(TreeNode::name, "b")
         .set(TreeNode::parent_id, Some(root.id))
-        .create(db)
+        .create().on(db)
         .await?;
     Ok((authors, books))
 }
@@ -393,19 +393,19 @@ fn titles(books: &[Book]) -> Vec<&str> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let (authors, _books) = seed(db).await?;
 
     // Same-scope conditions and folds.
-    let recent_books = Book::filter(recent()).order(Book::id).all(db).await?;
+    let recent_books = Book::filter(recent()).order(Book::id).all().on(db).await?;
     assert_eq!(titles(&recent_books), ["Lavinia"]);
     let none = Book::filter(Cond::any_of(Vec::<Cond<Book>>::new()))
-        .all(db)
+        .all().on(db)
         .await?;
     assert!(none.is_empty());
     let all = Book::filter(Cond::all_of(Vec::<Cond<Book>>::new()))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(all, 5);
 
@@ -415,12 +415,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .having(count().gt(2_i64))
         .select(Book::author_id);
     let found = Author::filter(Author::id.in_query(prolific.clone()))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(found, vec![authors[0].clone()]);
     let others = Author::filter(Author::id.not_in_query(prolific))
         .order(Author::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(others, vec![authors[1].clone(), authors[2].clone()]);
 
@@ -430,7 +430,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .correlate::<Author>()
             .filter(Book::author_id.eq(Author::id) & Book::year.ge(2000)),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
     assert_eq!(with_recent, vec![authors[0].clone()]);
     let without_books = Author::filter(not_exists(
@@ -438,13 +438,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .correlate::<Author>()
             .filter(Book::author_id.eq(Author::id)),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
     assert_eq!(without_books, vec![authors[2].clone()]);
     // An uncorrelated subquery that matches nothing folds to a constant.
     assert_eq!(
         Author::filter(exists(Book::query().none()))
-            .count(db)
+            .count().on(db)
             .await?,
         0
     );
@@ -453,7 +453,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let lonely = Author::query()
         .left_joins(Author::books)
         .filter(Book::id.is_null())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(lonely, vec![authors[2].clone()]);
 
@@ -464,49 +464,49 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .union(oldest.clone())
         .order(Book::year)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(titles(&ends), ["Solaris", "Earthsea", "Fiasco", "Lavinia"]);
-    let doubled = newest.clone().union_all(newest.clone()).count(db).await?;
+    let doubled = newest.clone().union_all(newest.clone()).count().on(db).await?;
     assert_eq!(doubled, 4);
-    let deduped = newest.clone().union(newest.clone()).count(db).await?;
+    let deduped = newest.clone().union(newest.clone()).count().on(db).await?;
     assert_eq!(deduped, 2);
     let both = Book::filter(Book::year.lt(1980))
         .intersect(Book::filter(Book::views.ge(50)))
         .order(Book::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(titles(&both), ["Earthsea", "Solaris"]);
     let rest = Book::query()
         .except(Book::filter(Book::views.ge(40)))
         .order(Book::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(titles(&rest), ["Lavinia", "Fiasco"]);
     let first_of_union = Book::filter(Book::year.lt(1965))
         .union(Book::filter(Book::year.gt(2000)))
         .order(Book::year.desc())
-        .first(db)
+        .first().on(db)
         .await?;
     assert_eq!(first_of_union.map(|b| b.title), Some("Lavinia".to_string()));
     let ids: Vec<Id<Author>> = Book::filter(Book::year.ge(1970))
         .select(Book::author_id)
         .except(Book::filter(Book::views.eq(0)).select(Book::author_id))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(ids, vec![authors[0].id]);
     // (a ∪ b) ∩ c keeps its left-to-right meaning on both dialects.
     let a = Book::filter(Book::year.lt(1970)).select(Book::title);
     let b = Book::filter(Book::year.gt(2000)).select(Book::title);
     let c = Book::filter(Book::views.ge(50)).select(Book::title);
-    let mut kept = a.union(b).intersect(c).all(db).await?;
+    let mut kept = a.union(b).intersect(c).all().on(db).await?;
     kept.sort();
     assert_eq!(kept, ["Earthsea", "Solaris"]);
     // A bulk write over a set operation is refused, not narrowed to the outer filter.
     let refused = Book::filter(Book::year.lt(1965))
         .union(Book::filter(Book::year.gt(2000)))
         .filter(Book::id.gt(Id::new(0)))
-        .delete_all(db)
+        .delete_all().on(db)
         .await;
     assert!(matches!(refused, Err(Error::Unsupported { .. })));
 
@@ -520,7 +520,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .filter(Tally::books.ge(2_i64))
         .order(Tally::books.desc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         busy.iter()
@@ -532,7 +532,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .with_cte(&tally)
         .join_on::<Tally, _, _>(Tally::author_id.eq(Author::id))
         .filter(Tally::books.gt(2_i64))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(joined, vec![authors[0].clone()]);
     let subtree = Query::<Subtree>::recursive_cte(
@@ -543,7 +543,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         },
     )
     .order((Subtree::depth, Subtree::id))
-    .all(db)
+    .all().on(db)
     .await?;
     assert_eq!(
         subtree.iter().map(|s| s.depth).collect::<Vec<_>>(),
@@ -551,21 +551,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // reverse_order.
-    let forward = Book::query().order(Book::year).all(db).await?;
+    let forward = Book::query().order(Book::year).all().on(db).await?;
     let mut backward = Book::query()
         .order(Book::year)
         .reverse_order()
-        .all(db)
+        .all().on(db)
         .await?;
     backward.reverse();
     assert_eq!(forward, backward);
-    let by_key = Book::query().reverse_order().first(db).await?;
+    let by_key = Book::query().reverse_order().first().on(db).await?;
     assert_eq!(by_key.map(|b| b.title), Some("Fiasco".to_string()));
     // Rails reverses the key for a select with no order too.
     let titles = Book::query()
         .select(Book::title)
         .reverse_order()
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(titles.first().map(String::as_str), Some("Fiasco"));
 
@@ -609,7 +609,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE w1_authors",
         "DROP TABLE w1_nodes",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

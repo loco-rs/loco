@@ -34,11 +34,11 @@ impl Callbacks for Post {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
-    let post = Post::new().set(Post::title, "a").create(db).await.unwrap();
+    let post = Post::new().set(Post::title, "a").create().on(db).await.unwrap();
     LOG.lock().unwrap().clear();
-    post.touch(db).await.unwrap();
+    post.touch().on(db).await.unwrap();
     assert_eq!(
         std::mem::take(&mut *LOG.lock().unwrap()),
         ["after_touch", "before_commit", "after_commit"]
@@ -73,7 +73,7 @@ async fn postgres_touch_commit_order() {
     )
     .await;
     raw::execute("DROP TABLE xc_ct_posts")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

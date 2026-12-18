@@ -69,14 +69,14 @@ update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)
 #     };
 # }
 # async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
-let ann = user!("ann@example.com").create(db).await?;
+let ann = user!("ann@example.com").create().on(db).await?;
 // A second row with the same email is `taken`, and nothing is inserted.
-let dup = user!("ann@example.com").create(db).await.unwrap_err();
+let dup = user!("ann@example.com").create().on(db).await.unwrap_err();
 assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
 // Updating the record itself does not count its own row.
-ann.clone().change().set(User::email, "ann@example.com").update(db).await?;
+ann.clone().change().set(User::email, "ann@example.com").update().on(db).await?;
 // `on = update` runs only on an update.
-let no_note = ann.clone().change().set(User::note, " ").update(db).await;
+let no_note = ann.clone().change().set(User::note, " ").update().on(db).await;
 assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
@@ -200,8 +200,8 @@ its owner (`tags_count`). The join row is deleted by key and counted down, as `h
 # }
 # async fn run(db: &Db, post: &Post) -> Result<()> {
 // Tagging: #[polymorphic(Post, counter_cache = tags_count)] taggable   (or belongs_to(.., counter_cache))
-let tag = post.assoc(Post::tags).create(Tag::new().set(Tag::name, "doomed"), db).await?;   // posts.tags_count + 1
-post.assoc(Post::tags).delete(&tag, db).await?;                                  // DELETE taggings; posts.tags_count - 1
+let tag = post.assoc(Post::tags).create(Tag::new().set(Tag::name, "doomed")).on(db).await?;   // posts.tags_count + 1
+post.assoc(Post::tags).delete(&tag).on(db).await?;                                  // DELETE taggings; posts.tags_count - 1
 # Ok(()) }
 ```
 
@@ -358,9 +358,9 @@ Rails finds these mistakes when the line runs; here the compiler finds them. Eac
 pub struct Edge { pub source_id: i64, pub sink_id: i64 }
 
 # async fn run(db: &Db) -> Result<()> {
-Edge::query().first_in_order(Edge::source_id, db).await?;            // Edge.order(:source_id).first
-Edge::query().last_in_order(Edge::source_id, db).await?;             // Edge.order(:source_id).last
-Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).await?;
+Edge::query().first_in_order(Edge::source_id).on(db).await?;            // Edge.order(:source_id).first
+Edge::query().last_in_order(Edge::source_id).on(db).await?;             // Edge.order(:source_id).last
+Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc()).on(db).await?;
 // Edge::query().first(db)                                           // does not compile: `Edge` is not `Ordered`
 # Ok(()) }
 ```
@@ -386,8 +386,8 @@ Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).awa
 # async fn run(db: &Db) -> Result<()> {
 # let owner: Owner = any();
 # let red: Tag = any();
-owner.assoc(Owner::tags).push(&red, db).await?;                      // tags through links, source `Link::tag` is a belongs_to
-owner.assoc(Owner::tags).delete(&red, db).await?;
+owner.assoc(Owner::tags).push(&red).on(db).await?;                      // tags through links, source `Link::tag` is a belongs_to
+owner.assoc(Owner::tags).delete(&red).on(db).await?;
 // author.assoc(Author::comments).push(&comment, db)                 // does not compile: `Post::comments` is a has_many
 # Ok(()) }
 ```
@@ -403,8 +403,8 @@ owner.assoc(Owner::tags).delete(&red, db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run().on(db).await?;
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run().on(db).await?;
 // Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
 # Ok(()) }
 ```
@@ -431,7 +431,7 @@ Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hit
 // #[model(table_name = "shops")]
 // #[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
 // pub struct Shop { pub id: Id<Shop>, pub name: String }
-let shop = Shop::query().includes(Shop::items).sole(db).await?;
+let shop = Shop::query().includes(Shop::items).sole().on(db).await?;
 # Ok(()) }
 ```
 
@@ -448,8 +448,8 @@ let shop = Shop::query().includes(Shop::items).sole(db).await?;
 # #[model(table_name = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
-Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::name).update(Book::hits).run().on(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(Book::new().set(Book::isbn, "a").set(Book::name, "n").set(Book::hits, 1)).on_conflict(Book::isbn).update(Book::name).run().on(db).await?;   // `isbn` is UNIQUE
 # Ok(()) }
 ```
 
@@ -611,12 +611,12 @@ updates it as a record, so `before_update`, validations and `after_write` run pe
 # async fn run(tx: Db, a: Topic, b: Topic) -> Result<()> {
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
-    .update(&tx, |c| c.set(Topic::title, "adequaterecord"))
+    .update(|c| c.set(Topic::title, "adequaterecord")).on(&tx)
     .await?;
 # Ok(()) }
 ```
 
-The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
+The ids form is `Query::update_ids([id1, id2], |i, c| c.title(..)).on(&tx)` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
 
 The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
@@ -971,7 +971,7 @@ Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true
 #[validate(presence, strict)]                    pub code: Option<String>,
 # }
 # async fn run(db: Db) {
-match Member::new().create(&db).await { Err(Error::StrictValidation { message, .. }) => { /* "Code can't be blank" */ } _ => {} }
+match Member::new().create().on(&db).await { Err(Error::StrictValidation { message, .. }) => { /* "Code can't be blank" */ } _ => {} }
 # }
 ```
 

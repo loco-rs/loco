@@ -115,9 +115,9 @@ const POSTGRES_DDL: [&str; 8] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let shop = Shop::new().set(Shop::name, "North").create(db).await?;
+    let shop = Shop::new().set(Shop::name, "North").create().on(db).await?;
     take();
 
     // build_added: both add callbacks, as a new record, and no row.
@@ -125,7 +125,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .assoc(Shop::items)
         .build_added(Item::new().set(Item::name, "Tea"))?;
     assert_eq!(take(), ["before_add:new", "after_add:new"]);
-    assert_eq!(Item::query().count(db).await?, 0);
+    assert_eq!(Item::query().count().on(db).await?, 0);
 
     drop(built);
 
@@ -135,16 +135,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .build_added(Good::new().set(Good::name, "Cup"))?;
     shop.assoc(Shop::goods).discard_built(&built)?;
     assert_eq!(take(), ["good:new", "good:new"]);
-    assert_eq!(Good::query().count(db).await?, 0);
+    assert_eq!(Good::query().count().on(db).await?, 0);
 
     // A through create fires the join relation's after_add (the join row, new) around its insert.
     let good = shop
         .assoc(Shop::goods)
-        .create(Good::new().set(Good::name, "Mug"), db)
+        .create(Good::new().set(Good::name, "Mug")).on(db)
         .await?;
     assert_eq!(good.name, "Mug");
     assert_eq!(take(), ["good:new", "join_after_add:new"]);
-    assert_eq!(Stocking::query().count(db).await?, 1);
+    assert_eq!(Stocking::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -166,7 +166,7 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["cb_stockings", "cb_goods", "cb_items", "cb_shops"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

@@ -54,13 +54,13 @@ async fn setup() -> Db {
         raw::execute(&format!(
             "CREATE TABLE {t} (id INTEGER PRIMARY KEY, body TEXT)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         raw::execute(&format!(
             "INSERT INTO {t} (id, body) VALUES (1, 'written before encryption')"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     }
@@ -72,13 +72,13 @@ async fn setup() -> Db {
 #[tokio::test]
 async fn off_refuses_unencrypted_data_and_reads_encrypted_data_normally() {
     let db = setup().await;
-    assert!(StrictRow::find(Id::new(1), &db).await.is_err());
+    assert!(StrictRow::find(Id::new(1)).on(&db).await.is_err());
     let made = StrictRow::new()
         .set(StrictRow::body, Some(Encrypted::new("secret")))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let again = StrictRow::find(Id::new(*made.id.get()), &db).await.unwrap();
+    let again = StrictRow::find(Id::new(*made.id.get())).on(&db).await.unwrap();
     assert_eq!(again.body.unwrap().0, "secret");
 }
 
@@ -87,14 +87,14 @@ async fn off_refuses_unencrypted_data_and_reads_encrypted_data_normally() {
 #[tokio::test]
 async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
     let db = setup().await;
-    let row = LenientRow::find(Id::new(1), &db).await.unwrap();
+    let row = LenientRow::find(Id::new(1)).on(&db).await.unwrap();
     assert_eq!(row.body.as_ref().unwrap().0, "written before encryption");
     row.change()
         .set(LenientRow::body, Some(Encrypted::new("now encrypted")))
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
-    let disk = LenientDisk::find(Id::new(1), &db)
+    let disk = LenientDisk::find(Id::new(1)).on(&db)
         .await
         .unwrap()
         .body
@@ -102,6 +102,6 @@ async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
     let disk = [disk];
     assert!(Encrypted::<Lenient>::encrypted(&disk[0]));
     assert!(!disk[0].contains("now encrypted"));
-    let row = LenientRow::find(Id::new(1), &db).await.unwrap();
+    let row = LenientRow::find(Id::new(1)).on(&db).await.unwrap();
     assert_eq!(row.body.unwrap().0, "now encrypted");
 }

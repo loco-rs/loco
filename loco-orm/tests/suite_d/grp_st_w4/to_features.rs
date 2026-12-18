@@ -39,7 +39,7 @@ fn take(log: &Log) -> Vec<String> {
 
 async fn setup(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Ok(())
 }
@@ -50,7 +50,7 @@ fn starts(log: &[String], prefix: &str) -> usize {
 
 async fn show(tx: &impl Executor, what: &str) -> Result<String> {
     Ok(raw::query::<(String,)>(&format!("SHOW {what}"))
-        .one(tx)
+        .one().on(tx)
         .await?
         .0)
 }
@@ -79,7 +79,7 @@ async fn lazy(db: &Db) -> Result<()> {
 
     // The first statement carries the BEGIN, and the commit ends it.
     db.transaction::<_, _, Error>(async |tx| {
-        Item::query().all(tx).await?;
+        Item::query().all().on(tx).await?;
         Ok(())
     })
     .await?;
@@ -92,10 +92,10 @@ async fn lazy(db: &Db) -> Result<()> {
     // (`test_nested_transactions_skip_excess_savepoints`).
     db.transaction::<_, _, Error>(async |tx| {
         tx.transaction::<_, _, Error>(async |a| {
-            Item::new().set(Item::name, "a").create(a).await?;
+            Item::new().set(Item::name, "a").create().on(a).await?;
             a.transaction::<_, _, Error>(async |b| {
                 b.transaction::<_, _, Error>(async |c| {
-                    Item::new().set(Item::name, "b").create(c).await?;
+                    Item::new().set(Item::name, "b").create().on(c).await?;
                     Ok(())
                 })
                 .await
@@ -103,7 +103,7 @@ async fn lazy(db: &Db) -> Result<()> {
             .await
         })
         .await?;
-        Item::new().set(Item::name, "c").create(tx).await?;
+        Item::new().set(Item::name, "c").create().on(tx).await?;
         Ok(())
     })
     .await?;
@@ -131,19 +131,19 @@ async fn lazy(db: &Db) -> Result<()> {
         .transaction(async |tx| {
             let inner: Result<(), Error> = tx
                 .transaction(async |a| {
-                    Item::new().set(Item::name, "lost").create(a).await?;
+                    Item::new().set(Item::name, "lost").create().on(a).await?;
                     Err(Error::Configuration("expected".into()))
                 })
                 .await;
             assert!(inner.is_err());
-            Item::new().set(Item::name, "kept").create(tx).await?;
+            Item::new().set(Item::name, "kept").create().on(tx).await?;
             Ok(())
         })
         .await;
     outcome?;
     let names: Vec<String> = Item::query()
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|i| i.name)
@@ -156,14 +156,14 @@ async fn lazy(db: &Db) -> Result<()> {
     // sends its SAVEPOINT even with nothing in it, a restart block still sends none.
     db.transaction_with(TxOptions::new().eager(), async |tx| {
         tx.transaction::<_, _, Error>(async |a| {
-            Item::new().set(Item::name, "e1").create(a).await?;
+            Item::new().set(Item::name, "e1").create().on(a).await?;
             a.transaction::<_, _, Error>(async |b| {
                 b.transaction::<_, _, Error>(async |_| Ok(())).await
             })
             .await
         })
         .await?;
-        Item::new().set(Item::name, "e2").create(tx).await?;
+        Item::new().set(Item::name, "e2").create().on(tx).await?;
         Ok::<_, Error>(())
     })
     .await?;
@@ -192,12 +192,12 @@ async fn lazy(db: &Db) -> Result<()> {
         tx.transaction::<_, _, Error>(async |outer| {
             Item::new()
                 .set(Item::name, "joined-a")
-                .create(outer)
+                .create().on(outer)
                 .await?;
             let inner: Result<(), Error> = async {
                 Item::new()
                     .set(Item::name, "joined-b")
-                    .create(outer)
+                    .create().on(outer)
                     .await?;
                 Err(Error::Configuration("expected".into()))
             }
@@ -212,7 +212,7 @@ async fn lazy(db: &Db) -> Result<()> {
     assert_eq!(starts(&sent, "SAVEPOINT"), 0, "{sent:?}");
     let kept = Item::query()
         .filter(Item::name.eq("joined-b"))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(kept.len(), 1);
     take(&log);
@@ -238,7 +238,7 @@ async fn retry(db: &Db) -> Result<()> {
             TxOptions::new()
                 .retry(Retry::times(3).backoff(Duration::from_millis(1), Duration::from_millis(2))),
             async |tx| {
-                Item::new().set(Item::name, "r").create(tx).await?;
+                Item::new().set(Item::name, "r").create().on(tx).await?;
                 let n = calls.fetch_add(1, Ordering::SeqCst) + 1;
                 if n < 3 {
                     return Err(Error::SerializationFailure);
@@ -249,7 +249,7 @@ async fn retry(db: &Db) -> Result<()> {
         .await;
     assert_eq!(done?, 3);
     // The two failed attempts rolled back: one row, not three.
-    let rows = Item::query().filter(Item::name.eq("r")).all(db).await?;
+    let rows = Item::query().filter(Item::name.eq("r")).all().on(db).await?;
     assert_eq!(rows.len(), 1);
 
     // Out of attempts: the error comes back.
@@ -390,7 +390,7 @@ async fn postgres() -> Result<()> {
     ] {
         db.transaction_with(TxOptions::new().isolation(level), async |tx| {
             assert_eq!(tx.isolation(), Some(level));
-            Item::query().all(tx).await?;
+            Item::query().all().on(tx).await?;
             Ok::<_, Error>(())
         })
         .await?;
@@ -418,7 +418,7 @@ async fn postgres() -> Result<()> {
     // A write in a read-only transaction.
     let refused: Result<(), Error> = db
         .transaction_with(TxOptions::new().read_only(), async |tx| {
-            Item::new().set(Item::name, "ro").create(tx).await?;
+            Item::new().set(Item::name, "ro").create().on(tx).await?;
             Ok(())
         })
         .await;
@@ -435,7 +435,7 @@ async fn postgres() -> Result<()> {
                 TxOptions::new().isolation(Isolation::ReadCommitted),
                 async |sp| {
                     assert_eq!(sp.isolation(), Some(Isolation::ReadCommitted));
-                    Item::new().set(Item::name, "same").create(sp).await?;
+                    Item::new().set(Item::name, "same").create().on(sp).await?;
                     Ok(())
                 },
             )
@@ -478,7 +478,7 @@ async fn postgres() -> Result<()> {
     scoped
         .transaction::<_, _, Error>(async |tx| {
             assert_eq!(tx.isolation(), Some(Isolation::ReadCommitted));
-            Item::query().all(tx).await?;
+            Item::query().all().on(tx).await?;
             Ok(())
         })
         .await?;
@@ -486,13 +486,13 @@ async fn postgres() -> Result<()> {
         .transaction_with(
             TxOptions::new().isolation(Isolation::RepeatableRead),
             async |tx| {
-                Item::query().all(tx).await?;
+                Item::query().all().on(tx).await?;
                 Ok::<_, Error>(())
             },
         )
         .await?;
     db.transaction::<_, _, Error>(async |tx| {
-        Item::query().all(tx).await?;
+        Item::query().all().on(tx).await?;
         Ok(())
     })
     .await?;
@@ -513,9 +513,9 @@ async fn postgres() -> Result<()> {
     take(&log);
     let made = Item::new()
         .set(Item::name, "implicit")
-        .create(&scoped)
+        .create().on(&scoped)
         .await?;
-    Item::find(made.id, &scoped).await?;
+    Item::find(made.id).on(&scoped).await?;
     let sent = take(&log);
     assert_eq!(
         sent.iter()
@@ -525,7 +525,7 @@ async fn postgres() -> Result<()> {
         "{sent:?}"
     );
     assert_eq!(starts(&sent, "COMMIT"), 1, "{sent:?}");
-    Item::new().set(Item::name, "plain").create(&db).await?;
+    Item::new().set(Item::name, "plain").create().on(&db).await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // The classifier sees a write behind a comment, in a CTE and as a MERGE-less statement
     // alike; a read behind a comment is not wrapped.
@@ -535,7 +535,7 @@ async fn postgres() -> Result<()> {
         "/* hint */ INSERT INTO to_items (name) VALUES ('block')",
         "WITH n AS (SELECT 'cte' AS name) INSERT INTO to_items (name) SELECT name FROM n",
     ] {
-        raw::execute(sql).run(&scoped).await?;
+        raw::execute(sql).run().on(&scoped).await?;
         let sent = take(&log);
         assert!(
             sent[0].starts_with("BEGIN ISOLATION LEVEL READ COMMITTED"),
@@ -544,7 +544,7 @@ async fn postgres() -> Result<()> {
         assert_eq!(starts(&sent, "COMMIT"), 1, "{sql}: {sent:?}");
     }
     raw::query::<(i64,)>("-- read\nSELECT count(*) FROM to_items")
-        .one(&scoped)
+        .one().on(&scoped)
         .await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // `with_lock(isolation:)`: the row is re-read FOR UPDATE inside the transaction.
@@ -605,7 +605,7 @@ async fn postgres() -> Result<()> {
     .await?;
 
     // A lock wait that runs out is `LockTimeout`; the statement timeout is `StatementTimeout`.
-    let held = Item::new().set(Item::name, "held").create(&db).await?;
+    let held = Item::new().set(Item::name, "held").create().on(&db).await?;
     let blocker = db.begin().await?;
     Item::query()
         .filter(Item::id.eq(held.id))
@@ -633,7 +633,7 @@ async fn postgres() -> Result<()> {
         .transaction_with(
             TxOptions::new().statement_timeout(Duration::from_millis(200)),
             async |tx| {
-                raw::execute("SELECT pg_sleep(5)").run(tx).await?;
+                raw::execute("SELECT pg_sleep(5)").run().on(tx).await?;
                 Ok(())
             },
         )
@@ -646,7 +646,7 @@ async fn postgres() -> Result<()> {
     assert_eq!(
         Item::query()
             .filter(Item::id.eq(held.id))
-            .all(&db)
+            .all().on(&db)
             .await?
             .len(),
         1
@@ -659,7 +659,7 @@ async fn postgres() -> Result<()> {
             .statement_timeout(Some(Duration::from_millis(200))),
     )
     .await?;
-    let slow = raw::execute("SELECT pg_sleep(5)").run(&tight).await;
+    let slow = raw::execute("SELECT pg_sleep(5)").run().on(&tight).await;
     assert!(
         matches!(slow, Err(Error::StatementTimeout { .. })),
         "{slow:?}"
