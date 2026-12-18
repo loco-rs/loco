@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# round.sh N [--calibrate] [--novelty new-app|review|none] [--out DIR]
+# round.sh N [--calibrate] [--novelty new-app|review|none] [--verify-run K] [--out DIR]
 #
 # One maturity round (PLAN §5A.8), sized by loco-orm-corpus/maturity/round.toml.
 # Writes state/maturity/rounds/<N>/: seeds.json, steps.jsonl (one line per step:
@@ -14,6 +14,12 @@
 # measured throughput of each step that ran (units per second), for setting the
 # `calibrate` numbers in round.toml. It never edits round.toml or sets frozen.
 #
+# Step 6 (traces, D3827): the loco-orm test logs of a verify run at this HEAD (the newest
+# state/verify/<K> whose HEAD file matches, or --verify-run K) are joined with maturity/tags.toml by
+# loco-orm-corpus/maturity/tools/report.py; its traces.jsonl goes to traces/, which step 7's
+# coverage.py reads. No matching run, a missing dialect log, a tag error or a failing tagged test
+# fails the step.
+#
 # Exit: 0 every step ran and passed; 1 a step failed; 2 usage/setup error;
 # 3 no failure, but a step's instrument is missing.
 set -uo pipefail
@@ -25,13 +31,14 @@ PY="python3 -I"
 CARGO="$HERE/cargo.sh"
 
 N="${1:-}"; shift || true
-case "$N" in ''|*[!0-9]*) echo "usage: round.sh N [--calibrate] [--novelty new-app|review|none] [--out DIR]" >&2; exit 2;; esac
-CAL=0; NOV=none; OUT="$E/state/maturity/rounds/$N"
+case "$N" in ''|*[!0-9]*) echo "usage: round.sh N [--calibrate] [--novelty new-app|review|none] [--verify-run K] [--out DIR]" >&2; exit 2;; esac
+CAL=0; NOV=none; VRUN=""; OUT="$E/state/maturity/rounds/$N"
 while [ $# -gt 0 ]; do
   case "$1" in
     --calibrate) CAL=1;;
     --novelty) NOV="${2:-}"; shift;;
     --out) OUT="${2:-}"; shift;;
+    --verify-run) VRUN="${2:-}"; shift;;
     *) echo "round.sh: unknown argument $1" >&2; exit 2;;
   esac; shift
 done
@@ -96,10 +103,42 @@ done
 # Step 5: novelty item, as declared by the caller (the item itself is agent work, not this script).
 rec 5 "novelty-$NOV" all "$([ "$NOV" = none ] && echo missing || echo declared)" 0 0 0
 
+# Step 6: execution traces from the tagged tests (see the header).
+echo "== step 6 traces"
+t=$(now); mkdir -p "$OUT/traces" "$OUT/report"
+head=$(git -C "$L" rev-parse HEAD)
+vdir=""
+if [ -n "$VRUN" ]; then vdir="$E/state/verify/$VRUN"
+else
+  for k in $(ls "$E/state/verify" | grep -E '^[0-9]+$' | sort -rn); do
+    h=$(cat "$E/state/verify/$k/HEAD" 2>/dev/null) || continue
+    [ -n "$h" ] && case "$head" in "$h"*) vdir="$E/state/verify/$k"; break;; esac
+  done
+fi
+vh=$(cat "$vdir/HEAD" 2>/dev/null || true)
+if [ -z "$vdir" ] || [ -z "$vh" ] || case "$head" in "$vh"*) false;; *) true;; esac; then
+  echo "  no verify run at HEAD $head (run verify.sh V3 V4 first, or pass --verify-run K)" | tee "$OUT/logs/traces.log"
+  rec 6 traces all fail 2 $(( $(now) - t )) 0
+elif [ ! -s "$vdir/tests-loco-orm-sqlite.txt" ] || [ ! -s "$vdir/tests-loco-orm-postgres.txt" ]; then
+  echo "  $vdir lacks tests-loco-orm-{sqlite,postgres}.txt" | tee "$OUT/logs/traces.log"
+  rec 6 traces all fail 2 $(( $(now) - t )) 0
+else
+  echo "$vdir" >"$OUT/traces/source.txt"
+  cat "$vdir/tests-loco-orm-sqlite.txt" "$vdir/tests-loco-orm-postgres.txt" >"$OUT/logs/traces-tests.log"
+  $PY "$M/tools/report.py" --log "$OUT/logs/traces-tests.log" --out-dir "$OUT/report" --run "round-$N" \
+    --sha "$head" >"$OUT/logs/traces.log" 2>&1; rrc=$?
+  cp "$OUT/report/traces.jsonl" "$OUT/traces/tests.jsonl" 2>/dev/null || rrc=1
+  nfail=$($PY -c 'import json,sys; print(sum(v["failing"] for v in json.load(open(sys.argv[1]))["levels"].values()))' \
+    "$OUT/report/report.json" 2>/dev/null || echo 1)
+  units=$(wc -l <"$OUT/traces/tests.jsonl" 2>/dev/null || echo 0)
+  st=pass; rc=0; { [ $rrc -ne 0 ] || [ "$nfail" != 0 ]; } && { st=fail; rc=1; }
+  rec 6 traces all $st $rc $(( $(now) - t )) "$units"
+fi
+
 # Step 7: coverage and curve.
 echo "== step 7 curve"
 t=$(now)
-$PY "$HERE/coverage.py" --out "$OUT/coverage.json" >"$OUT/logs/coverage.log" 2>&1; crc=$?
+$PY "$HERE/coverage.py" --traces "$OUT/traces" --out "$OUT/coverage.json" >"$OUT/logs/coverage.log" 2>&1; crc=$?
 $PY "$HERE/curve.py" append --round "$N" --novelty "$NOV" --curve "$OUT/curve-line.jsonl" >"$OUT/logs/curve.log" 2>&1; vrc=$?
 st=pass; rc=0; [ $crc -ne 0 ] || [ $vrc -ne 0 ] && { st=fail; rc=1; }
 rec 7 curve all $st $rc $(( $(now) - t )) 0
