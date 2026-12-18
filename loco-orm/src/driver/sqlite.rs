@@ -538,12 +538,10 @@ pub(super) async fn stream_into<'c, X>(
         }
     };
     let mut rows = query.fetch(executor);
-    loop {
-        let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
+    while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
-            None => return,
-            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Some(Err(e)) => Err(super::attach(
+            Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
+            Err(e) => Err(super::attach(
                 super::translate_for(e, Dialect::Sqlite, read),
                 &sql,
             )),

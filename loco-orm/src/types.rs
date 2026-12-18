@@ -1075,8 +1075,7 @@ macro_rules! composite_key_sql_type {
                 // a nullable one (`Option<T>`) is a value.
                 let Some(first) = A::part_decode(row, index)? else { return Ok(None) };
                 Ok(Some(Self((first, $(match $t::part_decode(row, index + $i)? {
-                    Some(v) => v,
-                    None => return Ok(None),
+                    Some(v) => v, None => return Ok(None),
                 }),+))))
             }
             fn from_bind(bind: &Bind) -> Option<Self> {
@@ -1089,8 +1088,7 @@ macro_rules! composite_key_sql_type {
             fn decode_at(row: &Row, at: &[usize]) -> Result<Option<Self>> {
                 let Some(first) = A::part_decode(row, at[0])? else { return Ok(None) };
                 Ok(Some(Self((first, $(match $t::part_decode(row, at[$i])? {
-                    Some(v) => v,
-                    None => return Ok(None),
+                    Some(v) => v, None => return Ok(None),
                 }),+))))
             }
         }
