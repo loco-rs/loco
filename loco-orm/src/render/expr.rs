@@ -1075,6 +1075,7 @@ fn cast_node<D: SqlDialect, S: Sink>(inner: &Node, to: &LogicalType, out: &mut S
         // significant digits), and the decode reads it back as its shortest decimal form.
         LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
         LogicalType::Decimal => "NUMERIC",
+        LogicalType::Json if dialect == Dialect::Postgres => "jsonb",
         _ => return Err(unsupported("cast to this type", dialect)),
     };
     call(out, "CAST", |o| {
@@ -1170,15 +1171,17 @@ fn inline_arithmetic<D: SqlDialect, S: Sink>(
     )
 }
 
-/// `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so the
-/// column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
-fn text_array_operator<D: SqlDialect, S: Sink>(
+/// The left side cast to meet the right. `varchar[] @> text[]` has no operator, so a column
+/// (a `varchar[]` from `e.string()` or a `text[]`) is compared as `text[]`; `json @> jsonb`
+/// has none either, so a `json` (or `jsonb`) document is compared as `jsonb`.
+fn cast_left<D: SqlDialect, S: Sink>(
     left: &Node,
     op: BinOp,
+    to: LogicalType,
     right: &Node,
     out: &mut S,
 ) -> R {
-    let cast = Node::Cast(Box::new(left.clone()), LogicalType::Array(Element::Text));
+    let cast = Node::Cast(Box::new(left.clone()), to);
     binary(
         out,
         bin_op(op),
@@ -1211,8 +1214,9 @@ fn binary_node<D: SqlDialect, S: Sink>(left: &Node, op: BinOp, right: &Node, out
         BinOp::ArrayContains | BinOp::ArrayOverlaps
             if matches!(right, Node::Bind(Bind::Array(Element::Text, _))) =>
         {
-            text_array_operator::<D, S>(left, op, right, out)
+            cast_left::<D, S>(left, op, LogicalType::Array(Element::Text), right, out)
         }
+        BinOp::JsonContains => cast_left::<D, S>(left, op, LogicalType::Json, right, out),
         BinOp::Or if matches!(left, Node::NoRows) || matches!(right, Node::NoRows) => {
             or_with_none::<D, S>(left, right, out)
         }
@@ -1596,7 +1600,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
 /// A JSON number or string at a key path, NULL when the value there is of another type, so
 /// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
 /// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
-/// `jsonb_typeof`.
+/// `jsonb_typeof`, the document cast to `jsonb` so a `json` column reads the same.
 fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R {
     let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
     let (doc, keys) = args.split_first().ok_or_else(bad)?;
@@ -1661,7 +1665,7 @@ fn json_at_postgres<D: SqlDialect, S: Sink>(
         s
     });
     out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
-    expr::<D, S>(doc, out)?;
+    cast_node::<D, S>(doc, &LogicalType::Json, out)?;
     out.push(&format!(
         "{keys})) = '{}' THEN jsonb_extract_path_text(",
         match kind {
@@ -1670,7 +1674,7 @@ fn json_at_postgres<D: SqlDialect, S: Sink>(
             _ => "string",
         }
     ));
-    expr::<D, S>(doc, out)?;
+    cast_node::<D, S>(doc, &LogicalType::Json, out)?;
     out.push(&format!(
         "{keys}){} END",
         match kind {

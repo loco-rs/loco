@@ -5,7 +5,7 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-use loco_orm::expr::JsonPath;
+use loco_orm::expr::{JsonDoc, JsonPath};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
@@ -37,7 +37,7 @@ fn snapshots() {
     let sql = q.to_sql(Dialect::Postgres).unwrap();
     assert!(
         sql.contains(
-            "jsonb_typeof(jsonb_extract_path(\"d643_jobs\".\"args\", 'tenant', 'id')) = 'number'"
+            "jsonb_typeof(jsonb_extract_path(CAST(\"d643_jobs\".\"args\" AS jsonb), 'tenant', 'id')) = 'number'"
         ),
         "{sql}"
     );
@@ -104,6 +104,15 @@ async fn postgres() -> Result<()> {
         raw::execute(ddl).run(&db).await?;
     }
     checks(&db).await?;
+    // A `json` (not `jsonb`) column, which `t.json` creates: the path reads and `@>` cast the
+    // document to `jsonb`, so neither is a missing-function error (42883).
+    raw::execute("DROP TABLE d643_jobs").run(&db).await?;
+    raw::execute(&POSTGRES_DDL[1].replace("jsonb", "json"))
+        .run(&db)
+        .await?;
+    checks(&db).await?;
+    let held = Job::filter(Job::args.contains(Json(json!({"name": "42"}))));
+    assert_eq!(held.select(Job::label).all(&db).await?, ["other"]);
     raw::execute("DROP TABLE d643_jobs").run(&db).await?;
     Ok(())
 }
