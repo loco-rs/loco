@@ -60,6 +60,15 @@ def gen_tree(r):
         if paged:
             t["limit"] = r.randint(0, 12)
             if r.random() < .5: t["offset"] = r.randint(0, 30)
+    rels = sorted(SCHEMA["assocs"][table])
+    if r.random() < .12 and t["op"] in ("rows", "ids"):
+        t["op"] = "preload"; t["rel"] = r.choice(rels)
+    elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
+    if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
+    if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
+        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id")]
+        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
+        if r.random() < .5: t["having"] = r.randint(1, 6)
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -74,8 +83,10 @@ def run_side(cmd, target, trees, env=None):
 
 def loco_cmd(): return [os.environ.get("QGEN_LOCO", "/var/tmp/uit/debug/qgen-loco")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
-def ar_env():
-    e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile"); e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
+def ar_env(target=""):
+    e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
+    if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
+    else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
 
 def canon(v, seq):
@@ -93,6 +104,12 @@ def metamorphic(t):
     """(role, derived-tree) list for a base tree; check() below says what must hold."""
     d = []
     full = {k: v for k, v in t.items() if k not in ("limit", "offset", "order")}
+    if t["op"] == "preload":
+        d.append(("joincount", {"table": t["table"], **({"where": t["where"]} if "where" in t else {}), "op": "count", "join": {"rel": t["rel"], "kind": "inner"}}))
+    if t["op"] == "group" and "having" in t:
+        d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
+    if t["op"] == "group" and "having" not in t:
+        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -109,14 +126,44 @@ def check_meta(t, res):
     """Returns a failure string or None. `res` maps role -> result of the Loco side."""
     out = []
     base = res["base"]
+    if "rowcount" in res and "ok" in base and "ok" in res["rowcount"]:
+        if sum(n for _, n in base["ok"]) != res["rowcount"]["ok"]: out.append("group counts do not add up to the row count")
+    if "nohaving" in res and "ok" in base and "ok" in res["nohaving"]:
+        want = [x for x in res["nohaving"]["ok"] if x[1] >= t["having"]]
+        if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having != filtered groups")
     if "count" in res and "ok" in base and "ok" in res["count"]:
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
         if res["exists"]["ok"] != (res["count"]["ok"] > 0): out.append("exists != count>0")
+    if "joincount" in res and "ok" in base and "ok" in res["joincount"] and not (t.get("limit") is not None or t.get("offset")):
+        n = sum(len(x["ids"]) for x in base["ok"])
+        if n != res["joincount"]["ok"]: out.append(f"preload children {n} != inner-join count {res['joincount']['ok']}")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
     return "; ".join(out) or None
+
+def likes(f):
+    k, v = next(iter(f.items()))
+    if k in ("and", "or"): return [p for x in v for p in likes(x)]
+    if k == "not": return likes(v)
+    return [v["pat"]] if k == "like" else []
+
+def cross_rule(t):
+    """Closed list of known native differences between sqlite and postgres (qgen/NORMALISE.md).
+    Returns (rule, compare_as_sequence): rule None when the tree is compared as is; compare_as_sequence
+    False means rows compare as a set; rule with sequence None means the tree is not compared."""
+    pats = likes(t["where"]) if t.get("where") else []
+    if any("\\" in p or any(c.isascii() and c.isalpha() for c in p) for p in pats):
+        return "N3", None  # LIKE: case-sensitive on postgres, ASCII-insensitive on sqlite; backslash escapes on postgres only
+    cols = [COLS[t["table"]][o["col"]] for o in t.get("order", [])]
+    if any(nullable(k) for k in cols):
+        return "N1", None if ("limit" in t or "offset" in t) else False  # NULLs sort first on sqlite, last on postgres
+    if any(kind(k) == "text" for k in cols):
+        return "N2", None if ("limit" in t or "offset" in t) else False  # text collation: binary on sqlite, locale on postgres
+    return None, total(t)
+
+XDB = None  # set to a sqlite path to add the cross-dialect oracle on a postgres run
 
 def evaluate(trees, db):
     """Run trees through both sides; return the failures [{kind, tree, detail}]."""
@@ -125,7 +172,7 @@ def evaluate(trees, db):
         expanded.append(t); index.append((i, "base"))
         for role, d in metamorphic(t): expanded.append(d); index.append((i, role))
     lo = run_side(loco_cmd(), db, expanded)
-    ar = run_side(ar_cmd(), db, expanded, ar_env())
+    ar = run_side(ar_cmd(), db, expanded, ar_env(db))
     fails, per = [], {}
     for (i, role), tr, a, b in zip(index, expanded, lo, ar):
         per.setdefault(i, {})[role] = a
@@ -133,6 +180,14 @@ def evaluate(trees, db):
             seq = total(tr) if role == "base" else False
             if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-ar", "tree": tr, "loco": a, "ar": b})
+    if XDB:  # cross-dialect: the same trees through Loco on the other dialect's copy of the data
+        other = run_side(loco_cmd(), XDB, list(trees))
+        for t, (i, role) in zip(trees, [(k, "base") for k in range(len(trees))]):
+            a, b = per[i]["base"], other[i]
+            rule, seq = cross_rule(t)
+            if rule and seq is None: continue
+            if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
+                fails.append({"kind": "qgen-dialect", "tree": t, "loco": a, "other": b})
     for i, res in per.items():
         m = check_meta(trees[i], res)
         if m: fails.append({"kind": "qgen-meta", "tree": trees[i], "detail": m})
@@ -141,10 +196,12 @@ def evaluate(trees, db):
 # ---- shrinker ----
 def shrinks(t):
     """Smaller candidates of a tree, simplest first."""
-    for k in ("offset", "limit", "order"):
+    for k in ("offset", "limit", "order", "join", "distinct"):
         if k in t: u = copy.deepcopy(t); del u[k]; yield u
+    if t["op"] == "group" and "having" in t:
+        u = copy.deepcopy(t); del u["having"]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u
@@ -164,7 +221,8 @@ def filter_shrinks(f):
     elif k == "in":
         for i in range(len(v["vals"])): yield {"in": {**v, "vals": v["vals"][:i] + v["vals"][i + 1:]}}
 
-def shrink(fail, db, evaluate_fn=evaluate):
+def shrink(fail, db, evaluate_fn=evaluate, candidates=None):
+    candidates = candidates or shrinks
     kind_, t = fail["kind"], fail["tree"]
     def still(c):
         try: return any(f["kind"] == kind_ for f in evaluate_fn([c], db))
@@ -172,7 +230,7 @@ def shrink(fail, db, evaluate_fn=evaluate):
     changed = True
     while changed:
         changed = False
-        for c in shrinks(t):
+        for c in candidates(t):
             if still(c): t, changed = c, True; break
     return {**fail, "tree": t}
 

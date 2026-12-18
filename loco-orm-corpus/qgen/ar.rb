@@ -4,9 +4,9 @@ require "json"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
-class Author < ActiveRecord::Base; self.table_name = "authors"; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; end
-class Comment < ActiveRecord::Base; self.table_name = "comments"; end
+class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
+class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
 COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status],
          "comments" => %w[id post_id body likes flagged] }.freeze
@@ -41,7 +41,18 @@ def run(tree)
   (tree["order"] || []).each { |o| rel = rel.order(t.arel_table[o["col"]].send(o["dir"] == "desc" ? :desc : :asc)) }
   rel = rel.limit(tree["limit"]) if tree["limit"]
   rel = rel.offset(tree["offset"]) if tree["offset"]
+  rel = rel.distinct if tree["distinct"]
+  if (j = tree["join"])
+    rel = j["kind"] == "left" ? rel.left_joins(j["rel"].to_sym) : rel.joins(j["rel"].to_sym)
+  end
   case tree["op"] || "rows"
+  when "group"
+    g = rel.group(t.arel_table[tree["group"]])
+    g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
+    return g.count.map { |k, n| [k, n] }
+  when "preload"
+    reflection = t.reflect_on_association(tree["rel"].to_sym)
+    return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
   when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }
@@ -50,10 +61,76 @@ def run(tree)
   end
 end
 
+def row_json(table, r)
+  COLS[table].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] }
+end
+
+def refv(v, made)
+  return v unless v.is_a?(Hash) && v.key?("ref")
+  made[v["ref"]] or raise "ref #{v["ref"]} has no row"
+end
+
+# One write step. `made` maps a create step's `as` label to the id it got.
+def step(s, made)
+  t = MODELS.fetch(s["table"])
+  case s["w"]
+  when "create"
+    attrs = (s["vals"] || {}).to_h { |c, v| [c, refv(v, made)] }
+    r = t.create!(attrs)
+    made[s["as"]] = r.id if s["as"]
+    "created"
+  when "update"
+    sets, binds = [], []
+    s["set"].each do |c, v|
+      if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
+      else sets << "#{c} = ?"; binds << v end
+    end
+    t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+  when "delete" then t.where(node(t, s["where"])).delete_all
+  when "count" then t.where(node(t, s["where"])).count
+  else raise "step #{s["w"]}"
+  end
+end
+
+# A sequence runs inside one transaction that is rolled back at the end. Every top-level step is
+# its own savepoint: a failing step undoes itself and the sequence goes on; a tx block ends in
+# commit or rollback, and a failing sub-step rolls it back.
+def run_seq(tree)
+  made, out, dump = {}, [], nil
+  ActiveRecord::Base.transaction do
+    tree["seq"].each do |s|
+      if s["w"] == "tx"
+        res, failed = [], false
+        ActiveRecord::Base.transaction(requires_new: true) do
+          s["steps"].each do |sub|
+            begin
+              res << step(sub, made)
+            rescue => e
+              res << { "err" => e.message }; failed = true; break
+            end
+          end
+          raise ActiveRecord::Rollback if failed || s["end"] == "rollback"
+        end
+        out << { "tx" => res, "failed" => failed }
+      else
+        begin
+          out << ActiveRecord::Base.transaction(requires_new: true) { step(s, made) }
+        rescue => e
+          out << { "err" => e.message }
+        end
+      end
+    end
+    dump = MODELS.to_h { |name, m| [name, m.order(:id).map { |r| row_json(name, r) }] }
+    raise ActiveRecord::Rollback
+  end
+  { "steps" => out, "dump" => dump }
+end
+
 $stdin.each_line do |line|
   next if line.strip.empty?
   begin
-    puts JSON.generate({ "ok" => run(JSON.parse(line)) })
+    tree = JSON.parse(line)
+    puts JSON.generate({ "ok" => tree.key?("seq") ? run_seq(tree) : run(tree) })
   rescue => e
     puts JSON.generate({ "err" => e.message })
   end

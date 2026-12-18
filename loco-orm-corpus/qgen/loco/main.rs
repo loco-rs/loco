@@ -7,9 +7,11 @@
 
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::BufRead;
 
 #[model(table_name = "authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -19,9 +21,11 @@ pub struct Author {
 }
 
 #[model(table_name = "posts")]
+#[belongs_to(author: Author, foreign_key = author_id)]
+#[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
-    pub author_id: i64,
+    pub author_id: Id<Author>,
     pub title: String,
     pub views: i64,
     pub rating: Option<i64>,
@@ -30,9 +34,10 @@ pub struct Post {
 }
 
 #[model(table_name = "comments")]
+#[belongs_to(post: Post, foreign_key = post_id)]
 pub struct Comment {
     pub id: Id<Comment>,
-    pub post_id: i64,
+    pub post_id: Id<Post>,
     pub body: String,
     pub likes: i64,
     pub flagged: bool,
@@ -54,7 +59,7 @@ fn as_bool(v: &Value) -> Res<bool> {
 
 /// Per column: how to turn a JSON value into the column's Rust value, plus the row field.
 macro_rules! tables {
-    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } )*) => {
+    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] )*) => {
         $(
         #[allow(non_snake_case)]
         mod $modname {
@@ -117,13 +122,58 @@ macro_rules! tables {
                 }
                 if let Some(n) = t["limit"].as_u64() { q = q.limit(n); }
                 if let Some(n) = t["offset"].as_u64() { q = q.offset(n); }
-                match t["op"].as_str().unwrap_or("rows") {
-                    "rows" => Ok(Value::Array(q.all(db).await.map_err(|e| e.to_string())?.iter().map(row).collect())),
-                    "ids" => Ok(Value::Array(q.all(db).await.map_err(|e| e.to_string())?.iter().map(|r| json!(r.id.into_inner())).collect())),
-                    "count" => Ok(json!(q.count(db).await.map_err(|e| e.to_string())?)),
-                    "exists" => Ok(json!(q.exists(db).await.map_err(|e| e.to_string())?)),
-                    other => Err(format!("op {other}")),
+                if t["distinct"] == true { q = q.distinct(); }
+                let op = t["op"].as_str().unwrap_or("rows");
+                if op == "preload" {
+                    let rel = t["rel"].as_str().ok_or("preload needs rel")?;
+                    return match rel {
+                        $( $rname => preload_arm!(q, db, super::$model, $rel, $rkind), )*
+                        other => Err(format!("{}: no relation {other}", $tname)),
+                    };
                 }
+                if op == "group" {
+                    let col = t["group"].as_str().ok_or("group needs col")?;
+                    let min = t["having"].as_i64();
+                    return match col {
+                        $( stringify!($col) => group_arm!(q, db, super::$model::$col, $kind, min), )*
+                        other => Err(format!("{}: no column {other}", $tname)),
+                    };
+                }
+                if let Some(j) = t.get("join") {
+                    let rel = j["rel"].as_str().ok_or("join needs rel")?;
+                    let left = j["kind"] == "left";
+                    return match (rel, left) {
+                        $(
+                        ($rname, false) => exec!(q.joins(super::$model::$rel), op, db),
+                        ($rname, true) => exec!(q.left_joins(super::$model::$rel), op, db),
+                        )*
+                        (other, _) => Err(format!("{}: no relation {other}", $tname)),
+                    };
+                }
+                exec!(q, op, db)
+            }
+            pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
+            where E: loco_orm::exec::Transact {
+                let n = super::$model::new();
+                $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
+                Ok(n.create(db).await.map_err(|e| e.to_string())?.id.into_inner())
+            }
+            pub async fn update<E>(w: &Value, db: &E) -> Res<u64>
+            where E: loco_orm::exec::Transact {
+                let c = super::$model::filter(filter_of(&w["where"])?).all_rows().change();
+                $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
+                c.update_all(db).await.map_err(|e| e.to_string())
+            }
+            pub async fn delete<E>(w: &Value, db: &E) -> Res<u64>
+            where E: loco_orm::exec::Transact {
+                super::$model::filter(filter_of(&w["where"])?).all_rows().delete_all(db).await.map_err(|e| e.to_string())
+            }
+            pub async fn count<E: Executor>(w: &Value, db: &E) -> Res<i64> {
+                super::$model::filter(filter_of(&w["where"])?).count(db).await.map_err(|e| e.to_string())
+            }
+            pub async fn dump<E: Executor>(db: &E) -> Res<Value> {
+                let rows = super::$model::query().order(super::$model::id.asc()).all(db).await.map_err(|e| e.to_string())?;
+                Ok(Value::Array(rows.iter().map(row).collect()))
             }
             pub fn row(r: &super::$model) -> Value {
                 let mut m = serde_json::Map::new();
@@ -135,8 +185,132 @@ macro_rules! tables {
     };
 }
 
+fn idv(v: &Value, made: &HashMap<u64, i64>) -> Res<i64> {
+    match v.get("ref").and_then(Value::as_u64) {
+        Some(k) => made
+            .get(&k)
+            .copied()
+            .ok_or_else(|| format!("ref {k} has no row")),
+        None => as_i64(v),
+    }
+}
+macro_rules! set_arm {
+    ($n:expr, $m:ident, $c:ident, pk, $v:expr, $made:expr) => {
+        Ok::<_, String>($n)
+    };
+    ($n:expr, $m:ident, $c:ident, fk, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, Id::from(idv($v, $made)?)))
+    };
+    ($n:expr, $m:ident, $c:ident, text, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_str($v)?))
+    };
+    ($n:expr, $m:ident, $c:ident, int, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_i64($v)?))
+    };
+    ($n:expr, $m:ident, $c:ident, bool, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_bool($v)?))
+    };
+    ($n:expr, $m:ident, $c:ident, intn, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(
+            super::$m::$c,
+            if $v.is_null() {
+                None
+            } else {
+                Some(as_i64($v)?)
+            },
+        ))
+    };
+    ($n:expr, $m:ident, $c:ident, textn, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(
+            super::$m::$c,
+            if $v.is_null() {
+                None
+            } else {
+                Some(as_str($v)?)
+            },
+        ))
+    };
+}
+macro_rules! upd_arm {
+    ($n:expr, $m:ident, $c:ident, pk, $v:expr) => {
+        Err::<_, String>(format!("cannot set key {}", stringify!($c)))
+    };
+    ($n:expr, $m:ident, $c:ident, fk, $v:expr) => {
+        Err::<_, String>(format!("cannot set key {}", stringify!($c)))
+    };
+    ($n:expr, $m:ident, $c:ident, int, $v:expr) => {
+        match $v.get("inc") {
+            Some(k) => Ok::<_, String>($n.set(super::$m::$c, super::$m::$c + as_i64(k)?)),
+            None => Ok($n.set(super::$m::$c, as_i64($v)?)),
+        }
+    };
+    ($n:expr, $m:ident, $c:ident, intn, $v:expr) => {
+        match $v.get("inc") {
+            Some(k) => Ok::<_, String>($n.set(super::$m::$c, super::$m::$c + as_i64(k)?)),
+            None => Ok($n.set(
+                super::$m::$c,
+                if $v.is_null() {
+                    None
+                } else {
+                    Some(as_i64($v)?)
+                },
+            )),
+        }
+    };
+    ($n:expr, $m:ident, $c:ident, $k:ident, $v:expr) => {
+        set_arm!($n, $m, $c, $k, $v, &HashMap::new())
+    };
+}
+macro_rules! exec {
+    ($q:expr, $op:expr, $db:expr) => {{
+        let q = $q;
+        match $op {
+            "rows" => Ok(Value::Array(
+                q.all($db)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .map(row)
+                    .collect(),
+            )),
+            "ids" => Ok(Value::Array(
+                q.all($db)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .map(|r| json!(r.id.into_inner()))
+                    .collect(),
+            )),
+            "count" => Ok(json!(q.count($db).await.map_err(|e| e.to_string())?)),
+            "exists" => Ok(json!(q.exists($db).await.map_err(|e| e.to_string())?)),
+            other => Err(format!("op {other}")),
+        }
+    }};
+}
+
+macro_rules! preload_arm {
+    ($q:expr, $db:expr, $m:ty, $rel:ident, many) => {{
+        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        Ok(Value::Array(rows.iter().map(|r| {
+            let mut ids: Vec<i64> = r.$rel().iter().map(|c| c.id.into_inner()).collect();
+            ids.sort_unstable();
+            json!({"id": r.id.into_inner(), "ids": ids})
+        }).collect()))
+    }};
+    ($q:expr, $db:expr, $m:ty, $rel:ident, one) => {{
+        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        Ok(Value::Array(rows.iter().map(|r| {
+            let ids: Vec<i64> = vec![r.$rel().id.into_inner()];
+            json!({"id": r.id.into_inner(), "ids": ids})
+        }).collect()))
+    }};
+}
+
 macro_rules! conv {
     (pk, $v:expr) => {
+        Id::from(as_i64($v)?)
+    };
+    (fk, $v:expr) => {
         Id::from(as_i64($v)?)
     };
     (int, $v:expr) => {
@@ -214,15 +388,129 @@ macro_rules! row_arm {
     ($e:expr, pk) => {
         json!($e.into_inner())
     };
+    ($e:expr, fk) => {
+        json!($e.into_inner())
+    };
     ($e:expr, $k:ident) => {
         json!($e)
     };
 }
 
+macro_rules! group_arm {
+    ($q:expr, $db:expr, $c:expr, pk, $m:expr) => {
+        Err("group by key".to_owned())
+    };
+    ($q:expr, $db:expr, $c:expr, fk, $m:expr) => {
+        Err("group by key".to_owned())
+    };
+    ($q:expr, $db:expr, $c:expr, $k:ident, $m:expr) => {{
+        let g = $q.group($c);
+        let counts = match $m {
+            Some(n) => g.having(loco_orm::expr::count().ge(n)).count($db).await,
+            None => g.count($db).await,
+        }
+        .map_err(|e| e.to_string())?;
+        let mut v: Vec<Value> = counts.into_iter().map(|(k, n)| json!([k, n])).collect();
+        v.sort_by_key(|x| x.to_string());
+        Ok(Value::Array(v))
+    }};
+}
+
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn }
-    Post => posts["posts"] { id: pk, author_id: int, title: text, views: int, rating: intn, status: text }
-    Comment => comments["comments"] { id: pk, post_id: int, body: text, likes: int, flagged: bool }
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text } rels ["author": author / one, "comments": comments / many]
+    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one]
+}
+
+/// One step of a write sequence. `made` maps a create step's `as` label to the id it got.
+async fn do_step<E>(s: &Value, made: &mut HashMap<u64, i64>, db: &E) -> Res<Value>
+where
+    E: loco_orm::exec::Transact,
+{
+    let table = s["table"].as_str().unwrap_or("");
+    match s["w"].as_str().unwrap_or("") {
+        "create" => {
+            let r = match table {
+                "authors" => authors::create(&s["vals"], made, db).await,
+                "posts" => posts::create(&s["vals"], made, db).await,
+                "comments" => comments::create(&s["vals"], made, db).await,
+                other => Err(format!("table {other}")),
+            };
+            if let (Ok(id), Some(k)) = (&r, s["as"].as_u64()) {
+                made.insert(k, *id);
+            }
+            r.map(|_| json!("created"))
+        }
+        "update" => Ok(json!(match table {
+            "authors" => authors::update(s, db).await?,
+            "posts" => posts::update(s, db).await?,
+            "comments" => comments::update(s, db).await?,
+            other => return Err(format!("table {other}")),
+        })),
+        "delete" => Ok(json!(match table {
+            "authors" => authors::delete(s, db).await?,
+            "posts" => posts::delete(s, db).await?,
+            "comments" => comments::delete(s, db).await?,
+            other => return Err(format!("table {other}")),
+        })),
+        "count" => Ok(json!(match table {
+            "authors" => authors::count(s, db).await?,
+            "posts" => posts::count(s, db).await?,
+            "comments" => comments::count(s, db).await?,
+            other => return Err(format!("table {other}")),
+        })),
+        other => Err(format!("step {other}")),
+    }
+}
+
+/// A write sequence runs inside one transaction that is rolled back at the end. Every top-level
+/// step is its own savepoint: a step that fails undoes itself and the sequence goes on. A `tx`
+/// block is a savepoint that ends in commit or rollback; a failing sub-step rolls it back.
+async fn run_seq(t: &Value, db: &Db) -> Res<Value> {
+    let tx = db.begin().await.map_err(|e| e.to_string())?;
+    let mut made = HashMap::new();
+    let mut out = Vec::new();
+    for s in t["seq"].as_array().ok_or("seq must be a list")? {
+        let sp = tx.begin_savepoint().await.map_err(|e| e.to_string())?;
+        if s["w"] == "tx" {
+            let mut res = Vec::new();
+            let mut failed = false;
+            for sub in s["steps"].as_array().into_iter().flatten() {
+                match do_step(sub, &mut made, &sp).await {
+                    Ok(v) => res.push(v),
+                    Err(e) => {
+                        res.push(json!({"err": e}));
+                        failed = true;
+                        break;
+                    }
+                }
+            }
+            if failed || s["end"] == "rollback" {
+                sp.rollback().await.map_err(|e| e.to_string())?;
+            } else {
+                sp.commit().await.map_err(|e| e.to_string())?;
+            }
+            out.push(json!({"tx": res, "failed": failed}));
+        } else {
+            match do_step(s, &mut made, &sp).await {
+                Ok(v) => {
+                    sp.commit().await.map_err(|e| e.to_string())?;
+                    out.push(v);
+                }
+                Err(e) => {
+                    sp.rollback().await.map_err(|e| e.to_string())?;
+                    out.push(json!({"err": e}));
+                }
+            }
+        }
+    }
+    let dump = json!({
+        "authors": authors::dump(&tx).await?,
+        "posts": posts::dump(&tx).await?,
+        "comments": comments::dump(&tx).await?,
+    });
+    tx.rollback().await.map_err(|e| e.to_string())?;
+    Ok(json!({"steps": out, "dump": dump}))
 }
 
 #[tokio::main]
@@ -243,6 +531,7 @@ async fn main() {
         }
         let t: Value = serde_json::from_str(&line).expect("tree json");
         let r = match t["table"].as_str().unwrap_or("") {
+            _ if t.get("seq").is_some() => run_seq(&t, &db).await,
             "authors" => authors::run(&t, &db).await,
             "posts" => posts::run(&t, &db).await,
             "comments" => comments::run(&t, &db).await,
