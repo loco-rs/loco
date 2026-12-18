@@ -212,7 +212,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         })?;
         options =
             options.thread_name(|id| format!("{}{id}", loco_orm_sqlite_ffi::STRICT_THREAD_PREFIX));
+    } else {
+        options = options
+            .thread_name(|id| format!("{}{id}", loco_orm_sqlite_ffi::interrupt::THREAD_PREFIX));
     }
+    loco_orm_sqlite_ffi::interrupt::install_interrupt_hook()
+        .map_err(|code| Error::Configuration(format!("sqlite3_auto_extension failed: {code}")))?;
     let configure = config.configure_connection.clone();
     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
         let options = options.clone();
@@ -853,30 +858,7 @@ macro_rules! no_arrays {
     };
 }
 
-no_arrays! {
-    get_array_bool -> Vec<bool>;
-    get_array_i16 -> Vec<i16>;
-    get_array_i32 -> Vec<i32>;
-    get_array_i64 -> Vec<i64>;
-    get_array_f64 -> Vec<f64>;
-    get_array_string -> Vec<String>;
-    get_array_uuid -> Vec<Uuid>;
-    get_array_naive_datetime -> Vec<NaiveDateTime>;
-    get_array_timestamp -> Vec<Timestamp>;
-    get_array_decimal -> Vec<Decimal>;
-    get_array_json -> Vec<serde_json::Value>;
-    get_array_opt_bool -> Vec<Option<bool>>;
-    get_array_opt_i16 -> Vec<Option<i16>>;
-    get_array_opt_i32 -> Vec<Option<i32>>;
-    get_array_opt_i64 -> Vec<Option<i64>>;
-    get_array_opt_f64 -> Vec<Option<f64>>;
-    get_array_opt_string -> Vec<Option<String>>;
-    get_array_opt_uuid -> Vec<Option<Uuid>>;
-    get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
-    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
-    get_array_opt_decimal -> Vec<Option<Decimal>>;
-    get_array_opt_json -> Vec<Option<serde_json::Value>>;
-}
+arrays!(no_arrays);
 
 pub(super) const fn get_array_dims(
     _row: &SRow,

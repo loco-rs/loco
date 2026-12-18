@@ -243,16 +243,18 @@ struct Session {
     released: bool,
     /// PostgreSQL: the advisory lock the session holds ([`advisory_lock_id`]).
     lock_id: i64,
+    /// What stops a statement left running by a dropped run (D3832).
+    cancel: Option<i64>,
 }
 
 impl Drop for Session {
     /// A runner future dropped between two statements leaves its connection inside the
     /// migration's transaction, holding the advisory lock (PostgreSQL) or the write lock
-    /// (SQLite). Retire the connection so the pool closes it instead of reusing it: the lock
-    /// ends with the connection.
+    /// (SQLite), and the statement it was running still runs. Stop that statement and retire
+    /// the connection so the pool closes it instead of reusing it: the lock ends with it.
     fn drop(&mut self) {
         if !self.released {
-            self.conn.retire_now();
+            self.conn.cancel_now(self.cancel);
         }
     }
 }
@@ -707,6 +709,7 @@ impl<'a> Migrator<'a> {
     async fn open(&self) -> Result<Session> {
         let conn = self.db.acquire().await?;
         let dialect = conn.dialect();
+        let cancel = conn.cancel_key().await;
         let mut session = Session {
             conn,
             dialect,
@@ -714,6 +717,7 @@ impl<'a> Migrator<'a> {
             table: self.ledger.clone(),
             released: false,
             lock_id: 0,
+            cancel,
         };
         let (dirty_default, applied_type) = match dialect {
             Dialect::Postgres => ("false", "timestamp(6)"),
