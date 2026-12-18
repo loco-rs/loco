@@ -1,7 +1,7 @@
 //! Migrations (SPEC §10): a schema DSL that records operations, a list of
 //! migrations, and the runner that applies them.
 //!
-//! ```ignore
+//! ```
 //! use loco_orm::migrate::prelude::*;
 //!
 //! pub struct Migration;
@@ -137,8 +137,7 @@ pub trait Change: Send + Sync + 'static {
 struct Entry {
     version: i64,
     name: String,
-    /// A migration that only runs when its scope is asked for (Rails
-    /// `20240101_name.mysql.rb`).
+    /// A migration that only runs when its scope is asked for (Rails `20240101_name.mysql.rb`).
     scope: Option<String>,
     migration: Arc<dyn Change>,
     /// Put around every table name (D229).
@@ -177,8 +176,7 @@ impl Entry {
         }
     }
 
-    /// The operations for `dialect`, failing with `Irreversible` when one has no
-    /// inverse.
+    /// The operations for `dialect`, failing with `Irreversible` when one has no inverse.
     fn ops(&self, direction: Direction, dialect: Option<Dialect>) -> Result<Vec<Op>> {
         self.ops_with(direction, dialect, Probe::default())
     }
@@ -276,9 +274,8 @@ impl Migrations {
         Self::default()
     }
 
-    /// Add a migration. The list is sorted by version when it runs; a repeated
-    /// version is `Error::Configuration` there (`migrations!` rejects it at compile
-    /// time).
+    /// Add a migration. The list is sorted by version when it runs; a repeated version is
+    /// `Error::Configuration` there (`migrations!` rejects it at compile time).
     pub fn add(mut self, version: i64, name: &str, migration: impl Change) -> Self {
         self.entries.push(Entry {
             version,
@@ -430,17 +427,15 @@ impl Migrations {
         Ok(catalog)
     }
 
-    /// The catalog one run of `entry` resolves `ops` against: SQLite rebuilds,
-    /// derived index names and `if_exists` / `if_not_exists` read it. It is built
-    /// only when an operation has steps; otherwise it is empty and no other
-    /// migration is recorded.
+    /// The catalog one run of `entry` resolves `ops` against: SQLite rebuilds, derived index names
+    /// and `if_exists` / `if_not_exists` read it. It is built only when an operation has steps;
+    /// otherwise it is empty and no other migration is recorded.
     ///
-    /// `Up` starts from the `up` of every earlier migration. `Down` does not record
-    /// this migration's `up` (Rails runs only `down`): it starts from the catalog
-    /// before this migration and applies the inverse of each `down` operation in
-    /// reverse order, which rebuilds the state `up` left. A `down` written by hand
-    /// with an operation that has no inverse (raw `execute`, `drop_table`) falls
-    /// back to recording `up`.
+    /// `Up` starts from the `up` of every earlier migration. `Down` does not record this
+    /// migration's `up` (Rails runs only `down`): it starts from the catalog before this migration
+    /// and applies the inverse of each `down` operation in reverse order, which rebuilds the state
+    /// `up` left. A `down` written by hand with an operation that has no inverse (raw `execute`,
+    /// `drop_table`) falls back to recording `up`.
     fn catalog_for(
         &self,
         entry: &Entry,

@@ -4,7 +4,8 @@
 //! A [`Codec`] names the Rust value and how it becomes the column text and back. The model field
 //! is `Option<Coded<MyCodec>>`: [`Coded`] is only the column marker, the value is `.0`.
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*;
 //! struct Upper;
 //! impl Codec for Upper {
 //!     type Value = String;

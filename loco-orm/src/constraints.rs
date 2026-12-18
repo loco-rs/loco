@@ -1,12 +1,14 @@
 //! `SET CONSTRAINTS` (PostgreSQL): move deferrable constraints between `DEFERRED` and
 //! `IMMEDIATE` for the rest of the transaction (Rails `set_constraints`).
 //!
-//! ```ignore
-//! db.transaction(|tx| async move {
-//!     set_constraints(&tx, ConstraintMode::Deferred, &[]).await?;       // ALL
-//!     set_constraints(&tx, ConstraintMode::Immediate, &["authors_fk"]).await?;
-//!     Ok(())
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::constraints::*; async fn run(db: &Db) -> Result<()> {
+//! db.transaction(async |tx| {
+//!     set_constraints(tx, ConstraintMode::Deferred, &[]).await?;       // ALL
+//!     set_constraints(tx, ConstraintMode::Immediate, &["authors_fk"]).await?;
+//!     Ok::<_, Error>(())
 //! }).await?;
+//! # Ok(()) }
 //! ```
 
 use crate::error::{Dialect, Error, Result};

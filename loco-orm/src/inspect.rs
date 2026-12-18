@@ -338,9 +338,10 @@ inspect_tuples!(
 /// What a model changes in its `inspect` text. `#[model(inspect)]` says the application writes
 /// `impl Inspect for Model`; every other model uses the defaults.
 ///
-/// ```ignore
+/// ```
+/// # use loco_orm::prelude::*; use loco_orm::ColumnRef; fn main() {}
 /// #[model(table_name = "topics", inspect)]
-/// pub struct Topic { /* .. */ }
+/// pub struct Topic { pub id: Id<Topic>, pub title: Option<String> }
 ///
 /// impl Inspect for Topic {
 ///     // Rails: `def attribute_for_inspect(name) = name == "title" ? title.upcase.inspect : super`
@@ -368,9 +369,8 @@ pub trait Inspect: Model {
     }
 }
 
-/// One `name: value` pair per attribute listed (`only`, else every column then every
-/// `#[transient]` attribute in `extra`), skipping a name the record does not hold (Rails
-/// `_has_attribute?`).
+/// One `name: value` pair per attribute listed (`only`, else every column then every `#[transient]`
+/// attribute in `extra`), skipping a name the record does not hold (Rails `_has_attribute?`).
 #[doc(hidden)]
 pub fn lines<M: Model>(
     binds: &[Bind],
@@ -515,8 +515,7 @@ pub fn relation<M: Model>(records: &[M]) -> String {
     relation_text(records.iter().take(11).map(Model::inspect).collect())
 }
 
-/// The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no
-/// query).
+/// The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no query).
 #[must_use]
 pub fn relation_pretty_print<M: Model>(records: &[M]) -> String {
     relation_pretty(

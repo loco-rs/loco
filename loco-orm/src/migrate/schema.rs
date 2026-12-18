@@ -847,8 +847,7 @@ impl IndexBuilder {
         self
     }
 
-    /// An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`;
-    /// PostgreSQL).
+    /// An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`; PostgreSQL).
     pub fn opclass(&mut self, column: &str, class: &str) -> &mut Self {
         self.def.opclass.retain(|(c, _)| c != column);
         self.def.opclass.push((column.to_owned(), class.to_owned()));
@@ -1131,8 +1130,7 @@ impl UniqueBuilder {
         self
     }
 
-    /// The definition and what Rails' recorder would show. `named` is whether the name
-    /// was given.
+    /// The definition and what Rails' recorder would show. `named` is whether the name was given.
     fn finish(&self) -> (UniqueDef, bool) {
         let by_index = self.using_index.iter().cloned().collect::<Vec<_>>();
         let key = if self.using_index.is_some() {
@@ -1382,8 +1380,7 @@ impl ReferenceBuilder {
         self
     }
 
-    /// `remove_reference(.., if_exists: true)`: every part is skipped when it is
-    /// not there.
+    /// `remove_reference(.., if_exists: true)`: every part is skipped when it is not there.
     pub const fn if_exists(&mut self) -> &mut Self {
         self.if_exists = true;
         self
@@ -1744,8 +1741,7 @@ pub fn create_unlogged_tables() -> bool {
     CREATE_UNLOGGED_TABLES.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The block of `create_table`, `create_join_table`, `drop_table_with` and
-/// `change_table` (`t`).
+/// The block of `create_table`, `create_join_table`, `drop_table_with` and `change_table` (`t`).
 #[derive(Clone, Debug)]
 pub struct TableBuilder {
     name: String,
@@ -2337,8 +2333,7 @@ impl TableBuilder {
         self.items.push(TableItem::Exclusion(at, false, true));
     }
 
-    /// `change_table` only: remove a named check (give its SQL, so the removal can
-    /// be reverted).
+    /// `change_table` only: remove a named check (give its SQL, so the removal can be reverted).
     pub fn remove_check_constraint(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::RemoveCheck(name.to_owned(), sql.into()));
@@ -2380,8 +2375,7 @@ impl TableBuilder {
         self.push_index(columns.__columns(), true)
     }
 
-    /// `change_table` only: rename an index (Rails `t.rename_index`), as
-    /// `Schema::rename_index`.
+    /// `change_table` only: rename an index (Rails `t.rename_index`), as `Schema::rename_index`.
     pub fn rename_index(&mut self, from: &str, to: &str) {
         self.items
             .push(TableItem::RenameIndex(from.to_owned(), to.to_owned()));
@@ -2778,9 +2772,8 @@ fn remove_column_op(table: &str, name: &str, skip: bool) -> Op {
     )
 }
 
-/// An operation built as an `if_not_exists` add, run the other way as an `if_exists`
-/// removal: what was "skip when there" becomes "undo only what was done", and the
-/// other way round.
+/// An operation built as an `if_not_exists` add, run the other way as an `if_exists` removal: what
+/// was "skip when there" becomes "undo only what was done", and the other way round.
 pub(super) fn modes_swapped(mut op: Op) -> Op {
     fn swap(steps: &mut [DdlOp]) {
         for step in steps {
@@ -3339,8 +3332,7 @@ fn change_default_op(
 // ---------------------------------------------------------------------------
 // change_column / change_null
 
-/// `change_column`'s result: `.from(|c| …)` gives the old definition and makes it
-/// reversible.
+/// `change_column`'s result: `.from(|c| …)` gives the old definition and makes it reversible.
 #[derive(Clone, Debug)]
 pub struct ChangeColumnBuilder {
     table: String,
@@ -3711,9 +3703,8 @@ impl Schema {
             .is_some_and(|state| state.indexes.contains(&wanted))
     }
 
-    /// The table as the live schema has it, with what this migration recorded so far done
-    /// to it (D2013): tables made, dropped or renamed, columns and indexes added, removed
-    /// or renamed.
+    /// The table as the live schema has it, with what this migration recorded so far done to it
+    /// (D2013): tables made, dropped or renamed, columns and indexes added, removed or renamed.
     fn table_state(&self, table: &str) -> Option<super::probe::TableState> {
         let (ops, _) = self.finish();
         let probe = &self.probe;
@@ -3803,11 +3794,10 @@ impl Schema {
         self.create_table_cond(name, f, false, Force::Drop);
     }
 
-    /// `create_table(name, force: :cascade)`: `DROP TABLE IF EXISTS .. CASCADE`, then create
-    /// it; what depends on the old table (another table's foreign key) goes with it.
-    /// Plain `create_table_force` fails while a foreign key points at the table
-    /// (PostgreSQL). SQLite has no `CASCADE` and drops the table alone; inverse
-    /// `drop_table`.
+    /// `create_table(name, force: :cascade)`: `DROP TABLE IF EXISTS .. CASCADE`, then create it;
+    /// what depends on the old table (another table's foreign key) goes with it. Plain
+    /// `create_table_force` fails while a foreign key points at the table (PostgreSQL). SQLite has
+    /// no `CASCADE` and drops the table alone; inverse `drop_table`.
     pub fn create_table_force_cascade(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         self.create_table_cond(name, f, false, Force::Cascade);
     }
@@ -4024,9 +4014,8 @@ impl Schema {
 
     /// `change_table(name, bulk: true)`: the calls of the block run as one `ALTER TABLE` on
     /// PostgreSQL where they can (column additions, removals and changes, changes of null and
-    /// default); an index, rename or other statement ends the group. SQLite has no bulk
-    /// alter and runs them one by one. One operation, whose inverse is the block's inverses
-    /// in reverse order.
+    /// default); an index, rename or other statement ends the group. SQLite has no bulk alter and
+    /// runs them one by one. One operation, whose inverse is the block's inverses in reverse order.
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
         t.compat = self.compat;
@@ -4060,8 +4049,7 @@ impl Schema {
         self.push(Op::new(recorded, name, steps, inverse));
     }
 
-    /// `add_column(table, name, |c| { c.integer().default(0); })`; inverse
-    /// `remove_column`.
+    /// `add_column(table, name, |c| { c.integer().default(0); })`; inverse `remove_column`.
     pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
@@ -4167,10 +4155,9 @@ impl Schema {
         ));
     }
 
-    /// Set a column's default without saying what it was (Rails'
-    /// `change_column_default(table, column, value)`): irreversible, so reverting it
-    /// fails with `Error::Irreversible`. Give the old default to
-    /// [`change_column_default`](Self::change_column_default) to be able to revert.
+    /// Set a column's default without saying what it was (Rails' `change_column_default(table,
+    /// column, value)`): irreversible, so reverting it fails with `Error::Irreversible`. Give the
+    /// old default to [`change_column_default`](Self::change_column_default) to be able to revert.
     pub fn change_column_default_to(
         &mut self,
         table: &str,
@@ -4208,12 +4195,11 @@ impl Schema {
         self.push_foreign_key(fk, true)
     }
 
-    /// Remove the foreign key to `ref_table`, columns inferred as in
-    /// `add_foreign_key` (or given with `column(..)`); inverse `add_foreign_key`. When
-    /// the columns are inferred and the migrations gave the table no key on them, its
-    /// first key to `ref_table` is removed (Rails `remove_foreign_key :astronauts,
-    /// :rockets`). One the table does not have is `Error::Configuration` unless
-    /// `if_exists()`.
+    /// Remove the foreign key to `ref_table`, columns inferred as in `add_foreign_key` (or given
+    /// with `column(..)`); inverse `add_foreign_key`. When the columns are inferred and the
+    /// migrations gave the table no key on them, its first key to `ref_table` is removed (Rails
+    /// `remove_foreign_key :astronauts, :rockets`). One the table does not have is
+    /// `Error::Configuration` unless `if_exists()`.
     pub fn remove_foreign_key(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
         let mut fk = ForeignKeyBuilder::inferred(table, ref_table);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
@@ -4251,8 +4237,7 @@ impl Schema {
         ));
     }
 
-    /// `change_column_comment(table, column, from: .., to: ..)`; see
-    /// `change_table_comment`.
+    /// `change_column_comment(table, column, from: .., to: ..)`; see `change_table_comment`.
     pub fn change_column_comment(
         &mut self,
         table: &str,
@@ -4419,8 +4404,7 @@ impl Schema {
         self.reference_item(table, name, ref_table, true)
     }
 
-    /// Foreign key + index + column (give the same definition); inverse
-    /// `add_reference`.
+    /// Foreign key + index + column (give the same definition); inverse `add_reference`.
     pub fn remove_reference(
         &mut self,
         table: &str,
@@ -4462,9 +4446,8 @@ impl Schema {
         self.push(check_op(table, name, sql, true, false, false));
     }
 
-    /// Rails' `validate_check_constraint`: validate a check added `NOT VALID`
-    /// (PostgreSQL). A check the table does not have is `Error::Configuration`; it has no
-    /// inverse.
+    /// Rails' `validate_check_constraint`: validate a check added `NOT VALID` (PostgreSQL). A check
+    /// the table does not have is `Error::Configuration`; it has no inverse.
     pub fn validate_check_constraint(&mut self, table: &str, name: &str) {
         self.push(validate_check_op(table, name));
     }
@@ -4507,9 +4490,8 @@ impl Schema {
         self.push(enum_op(name, values, false));
     }
 
-    /// A PostgreSQL composite type, `CREATE TYPE name AS (field type, ..)`
-    /// (`Error::Unsupported` on SQLite); inverse `drop_type`. Use it as a column with
-    /// `t.composite(col, name)`.
+    /// A PostgreSQL composite type, `CREATE TYPE name AS (field type, ..)` (`Error::Unsupported` on
+    /// SQLite); inverse `drop_type`. Use it as a column with `t.composite(col, name)`.
     pub fn create_type<'a, I>(&mut self, name: &str, fields: I)
     where
         I: IntoIterator<Item = (&'a str, ColType)>,
@@ -4582,9 +4564,8 @@ impl Schema {
         self.push(extension_op(name, true, false));
     }
 
-    /// `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An
-    /// extension a column or function depends on is an error; see
-    /// [`Schema::disable_extension_cascade`].
+    /// `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An extension a
+    /// column or function depends on is an error; see [`Schema::disable_extension_cascade`].
     pub fn disable_extension(&mut self, name: &str) {
         self.push(extension_op(name, false, false));
     }
@@ -4611,9 +4592,8 @@ impl Schema {
         self.push(create_schema_op(name, false, true, true));
     }
 
-    /// `create_schema` with both Rails options. `force` and `if_not_exists` are
-    /// exclusive: both set is a validation error when the migration is applied
-    /// (Rails raises `ArgumentError`).
+    /// `create_schema` with both Rails options. `force` and `if_not_exists` are exclusive: both set
+    /// is a validation error when the migration is applied (Rails raises `ArgumentError`).
     pub fn create_schema_with(&mut self, name: &str, force: bool, if_not_exists: bool) {
         self.push(create_schema_op(name, if_not_exists, force, true));
     }
@@ -4634,11 +4614,10 @@ impl Schema {
         self.push(create_schema_op(name, true, false, false));
     }
 
-    /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
-    /// the values are raw SQL text, as in Rails;
-    /// `Error::Unsupported` on PostgreSQL). `values` are the module's arguments as SQLite
-    /// reads them (`"content"`, `"meta UNINDEXED"`, `"tokenize='porter ascii'"`). The inverse
-    /// is `drop_virtual_table_with` of the same definition.
+    /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and the
+    /// values are raw SQL text, as in Rails; `Error::Unsupported` on PostgreSQL). `values` are the
+    /// module's arguments as SQLite reads them (`"content"`, `"meta UNINDEXED"`, `"tokenize='porter
+    /// ascii'"`). The inverse is `drop_virtual_table_with` of the same definition.
     pub fn create_virtual_table<I>(&mut self, name: &str, module: &str, values: I)
     where
         I: IntoIterator,
@@ -4659,9 +4638,8 @@ impl Schema {
         self.push(virtual_table_op(name, None, false));
     }
 
-    /// Drop a virtual table, giving the definition `create_virtual_table` took; the
-    /// inverse creates it again. Rails' module-without-values form has no counterpart:
-    /// both are required.
+    /// Drop a virtual table, giving the definition `create_virtual_table` took; the inverse creates
+    /// it again. Rails' module-without-values form has no counterpart: both are required.
     pub fn drop_virtual_table_with<I>(&mut self, name: &str, module: &str, values: I)
     where
         I: IntoIterator,
@@ -4774,11 +4752,13 @@ impl Schema {
     /// `reversible`-less data migration; going down it fails with `Error::Irreversible`
     /// before anything runs, as `execute` does. `run_with_down` is reversible.
     ///
-    /// ```ignore
+    /// ```
+    /// # use loco_orm::{migrate::prelude::*, prelude::*}; #[model] struct Post { id: Id<Post>, title: String } fn main() {} fn run(s: &mut Schema) {
     /// s.run(|db| Box::pin(async move {
-    ///     for post in Post::all(db).await? { post.update(.., db).await?; }
+    ///     for post in Post::all(db).await? { post.change().set(Post::title, post.title.trim()).update(db).await?; }
     ///     Ok(())
     /// }));
+    /// # }
     /// ```
     pub fn run<F>(&mut self, up: F)
     where
