@@ -26,3 +26,6 @@ summary: {"V0": "pass", "V1": "pass", "V2": "pass", "V3": "pass", "V4": "pass", 
 2026-12-18T00:47:03Z part bench end
 2026-12-18T00:47:11Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
 2026-12-18T00:48:16Z part kpi12 interrupted: a container restart killed the task; partial kpi12-apps.txt discarded, part rerun as a new tracked task
+2026-12-18T00:48:20Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:49:09Z   - kpi12 apps rc=101 
+2026-12-18T00:49:09Z part kpi12 end
