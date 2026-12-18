@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""edge: every applicable F×D×S cell against every member of the shape (maturity/INSTRUMENTS.md).
+
+  run --round N --dialect sqlite|postgres --seed HEX16 --out DIR --round-toml PATH
+      [--pg-url ADMIN_URL] [--budget-seconds S] [--calibrate]
+  run --replay FILE --dialect D [--pg-url U]
+  run --self-test
+
+The cases live in the workspace binary `edge` (src/main.rs, src/suites.rs), which prints one JSON
+line per (cell, member) case. This driver turns those lines into result.json, findings.jsonl and
+traces.jsonl. It never invokes cargo.
+"""
+import argparse, json, os, subprocess, sys, tempfile, time, tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+MAT = os.path.join(ROOT, "loco-orm-corpus", "maturity")
+VERSION = "edge 0.1.0"
+REL = "loco-orm-corpus/maturity/instruments/edge/run"
+sys.path.insert(0, os.path.join(ROOT, "scripts", "orm"))
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def binary():
+    dirs = [os.environ.get("CARGO_TARGET_DIR"), os.path.join(ROOT, "target")]
+    for d in filter(None, dirs):
+        for prof in ("debug", "release"):
+            p = os.path.join(d, prof, "edge")
+            if os.access(p, os.X_OK):
+                return p
+    die(f"edge: binary not found under {' or '.join(filter(None, dirs))}/{{debug,release}}/edge; "
+             "build it with: cargo build -p loco-orm-corpus --bin edge")
+
+
+def space():
+    import coverage as C
+    T = tomllib.load(open(os.path.join(MAT, "taxonomy.toml"), "rb"))
+    A = tomllib.load(open(os.path.join(MAT, "applicability.toml"), "rb"))
+    _, app = C.build_space(T, A)
+    return lambda pair, x, y: app(pair, x, y)[0] is not False
+
+
+def cells(line, dialect, ok):
+    """Full ids for one case line, dropping values whose cell applicability.toml excludes."""
+    d, s = f"D.{dialect}", "S." + line["s"]
+    fs = line["f"] if isinstance(line["f"], list) else [line["f"]]
+    F = [f for f in ("F." + x for x in fs) if ok("FD", f, d) and ok("FS", f, s)]
+    S = [s] if ok("DS", d, s) else []
+    return F, [d], S
+
+
+def severity(detail):
+    # A call the API accepts that the database then refuses is S3; a wrong answer is S1.
+    return "S3" if detail.startswith("orm:") and "!=" not in detail else "S1"
+
+
+def execute(dialect, seed, pg_url, budget):
+    exe = binary()
+    with tempfile.TemporaryDirectory(prefix="edge-") as tmp:
+        url = pg_url if dialect == "postgres" else "sqlite:" + os.path.join(tmp, "edge.db")
+        cmd = [exe, "run", url, dialect, seed] + ([str(budget)] if budget else [])
+        p = subprocess.run(cmd, capture_output=True, text=True)
+    lines = [json.loads(x) for x in p.stdout.splitlines() if x.strip()]
+    return p, [x for x in lines if "outcome" in x], any(x.get("truncated") for x in lines)
+
+
+def run(a):
+    if a.dialect == "postgres" and not a.pg_url:
+        die("edge: --pg-url is required for postgres")
+    vol = tomllib.load(open(a.round_toml, "rb")).get("edge", {})
+    os.makedirs(os.path.join(a.out, "cases"), exist_ok=True)
+    t0 = time.time()
+    p, cases, truncated = execute(a.dialect, a.seed, a.pg_url, a.budget_seconds)
+    secs = round(time.time() - t0, 3)
+    if p.returncode != 0 or not cases:
+        sys.stderr.write(p.stderr[-4000:])
+        die(f"edge: binary exited {p.returncode} after {len(cases)} cases")
+    ok = space()
+    findings, traces = [], []
+    for i, c in enumerate(cases):
+        step = f"edge-{a.dialect}-{i:05d}"
+        F, D, S = cells(c, a.dialect, ok)
+        traces.append({"run": f"round-{a.round}", "step": step, "F": F, "D": D, "S": S, "C": [], "E": ["E.none"],
+                       "A": [], "outcome": c["outcome"]})
+        if c["outcome"] != "fail":
+            continue
+        cf = f"cases/{i:05d}.json"
+        json.dump({"seed": a.seed, "dialect": a.dialect, "s": c["s"], "m": c["m"], "op": c["op"], "f": c["f"],
+                   "detail": c.get("detail", "")}, open(os.path.join(a.out, cf), "w"), indent=1)
+        findings.append({"id": step, "instrument": "edge", "dialect": a.dialect, "seed": a.seed, "case": i,
+                         "cells": {"F": F, "D": D, "S": S} if S else {"F": F, "D": D},
+                         "severity_hint": severity(c.get("detail", "")),
+                         "summary": f"{c['s']} member {c['m']} {c['op']}: {c.get('detail', '')}"[:500],
+                         "replay": f"{REL} --replay {cf} --dialect {a.dialect}", "case_file": cf})
+    w = lambda n, rows: open(os.path.join(a.out, n), "w").write("".join(json.dumps(r) + "\n" for r in rows))
+    w("traces.jsonl", traces)
+    w("findings.jsonl", findings)
+    json.dump({"instrument": "edge", "dialect": a.dialect, "round": a.round, "seed": a.seed, "version": VERSION,
+               "volume": vol, "units": len(cases), "cases_run": len(cases), "cases_failed": len(findings),
+               "seconds": secs, "truncated": truncated}, open(os.path.join(a.out, "result.json"), "w"), indent=1)
+    print(f"edge {a.dialect}: {len(cases)} cases, {len(findings)} failed, {secs}s" + (" (truncated)" if truncated else ""))
+    return 1 if findings or truncated else 0
+
+
+def replay(a):
+    case = json.load(open(a.replay))
+    if a.dialect == "postgres" and not a.pg_url:
+        die("edge: --pg-url is required for postgres")
+    p, cases, _ = execute(a.dialect, case["seed"], a.pg_url, None)
+    hit = [c for c in cases if (c["s"], c["m"], c["op"]) == (case["s"], case["m"], case["op"])]
+    if p.returncode != 0 or not hit:
+        sys.stderr.write(p.stderr[-4000:])
+        die(f"edge: case {case['s']}/{case['m']}/{case['op']} did not run")
+    print(json.dumps(hit[0]))
+    return 1 if hit[0]["outcome"] == "fail" else 0
+
+
+def self_test():
+    exe = binary()
+    p = subprocess.run([exe, "list"], capture_output=True, text=True, timeout=55)
+    assert p.returncode == 0, p.stderr[-2000:]
+    cases = [json.loads(x) for x in p.stdout.splitlines() if x.strip()]
+    assert len(cases) > 500, len(cases)
+    ok = space()
+    import coverage as C
+    T = tomllib.load(open(os.path.join(MAT, "taxonomy.toml"), "rb"))
+    known = {f"F.{k}" for k in T["F"]["values"]} | {"S." + s["id"] for s in T["S"]}
+    for c in cases:
+        for d in ("sqlite", "postgres"):
+            F, _, S = cells(c, d, ok)
+            assert set(F + S) <= known, (c, F, S)
+    assert severity("orm: database error: x") == "S3" and severity("orm [] != oracle [1]") == "S1"
+    print(f"ok ({len(cases)} cases listed)")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--replay")
+    ap.add_argument("--round", type=int)
+    ap.add_argument("--dialect", choices=["sqlite", "postgres"])
+    ap.add_argument("--seed")
+    ap.add_argument("--out")
+    ap.add_argument("--round-toml")
+    ap.add_argument("--pg-url")
+    ap.add_argument("--budget-seconds", type=float)
+    ap.add_argument("--calibrate", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if a.replay:
+        if not a.dialect:
+            ap.error("--replay needs --dialect")
+        return replay(a)
+    if None in (a.round, a.dialect, a.seed, a.out, a.round_toml):
+        ap.error("run needs --round, --dialect, --seed, --out and --round-toml")
+    if len(a.seed) != 16 or any(ch not in "0123456789abcdefABCDEF" for ch in a.seed):
+        ap.error("--seed must be 16 hex digits")
+    return run(a)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception as e:  # the instrument itself broke: exit 2 per the contract
+        print(f"edge: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(2)
