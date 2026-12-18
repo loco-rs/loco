@@ -5078,7 +5078,7 @@ impl TxRef<'_> {
     fn core(&self) -> &TxCore {
         match self {
             Self::Tx(t) => &t.core,
-            Self::Savepoint(s) => &s.core,
+            Self::Savepoint(s) => s.core,
         }
     }
 }
