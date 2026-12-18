@@ -43,3 +43,13 @@ The `rowcount` role (group counts add up to the row count) carries the join.
 ordering, `group` keys and aggregates by status are compared as they come. The generator draws only
 declared values: Loco's typed API cannot name an undeclared one, while Rails would accept it in a `where`
 (and match nothing), so that difference is outside what the two sides can be asked.
+
+## Write sequences through associations
+
+Nothing is normalised. Sequences add two step kinds: `destroy` (record-by-record delete, callbacks
+and `dependent` relations included: Loco `destroy_all` against Rails `destroy_all`) and `assoc`
+(for every row matching the filter, ordered by id, the size of a `has_many` or `has_many :through`
+association read through the association itself: `related(..)` against `record.assoc.count`).
+`authors -> posts -> comments` are `dependent = delete` in Loco and `dependent: :destroy` in Rails;
+`delete` (`delete_all`) must not cascade on either side. `destroy` is treated like `delete` for the
+cross-dialect id-reuse exclusion and joins the count-then-write identity.
