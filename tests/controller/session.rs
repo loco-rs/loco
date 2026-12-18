@@ -534,27 +534,9 @@ async fn the_remember_cookie_does_not_slide_when_it_rotates() {
 #[cfg(feature = "redis")]
 mod on_redis {
     use bb8_redis::redis;
-    use testcontainers::{
-        core::{ContainerPort, WaitFor},
-        runners::AsyncRunner,
-        ContainerAsync, GenericImage,
-    };
 
     use super::*;
-
-    async fn container() -> (String, ContainerAsync<GenericImage>) {
-        let container = GenericImage::new("redis", "7-alpine")
-            .with_exposed_port(ContainerPort::Tcp(6379))
-            .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"))
-            .start()
-            .await
-            .expect("start redis");
-        let port = container
-            .get_host_port_ipv4(6379)
-            .await
-            .expect("redis port");
-        (format!("redis://127.0.0.1:{port}"), container)
-    }
+    use crate::infra_cfg::redis::start as container;
 
     async fn redis_app(url: &str) -> App {
         let url = url.to_string();

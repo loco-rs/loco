@@ -66,12 +66,21 @@ def cells(qgen, t):
     return sorted("F." + f for f in F), sorted("S." + s for s in S)
 
 FOPS = {"eq": "filter.eq", "ne": "filter.ne", "lt": "filter.lt", "le": "filter.lte", "gt": "filter.gt", "ge": "filter.gte"}
-def walk(qgen, table, f, F):
+TARGET = {("authors", "posts"): "posts", ("posts", "author"): "authors", ("posts", "comments"): "comments", ("comments", "post"): "posts"}
+INSUB_T = {("authors", None): "posts", ("posts", "author_id"): "authors", ("posts", None): "comments", ("comments", None): "posts"}
+def walk(qgen, table, f, F, spine=True):
     S = set()
     k, v = next(iter(f.items()))
     if k in ("and", "or", "not"):
         F.add("filter." + k)
-        for x in (v if isinstance(v, list) else [v]): S |= walk(qgen, table, x, F)
+        for x in (v if isinstance(v, list) else [v]): S |= walk(qgen, table, x, F, spine and k == "and")
+    elif k == "rel":
+        if v["kind"] == "any": F.add("filter.exists_subquery")
+        else: F.add("join.relation" if spine else "filter.exists_subquery")  # on the `and` spine Loco joins, elsewhere EXISTS
+        if "where" in v: S |= walk(qgen, TARGET[(table, v["rel"])], v["where"], F, False)
+    elif k == "insub":
+        F.add("filter.in_subquery")
+        S |= walk(qgen, INSUB_T[(table, v.get("via"))], v["where"], F, False)
     elif k == "cmp":
         F.add(FOPS[v["op"]])
         if v["val"] == "" : S.add("str.empty_ws")
@@ -262,7 +271,7 @@ def cmd_selftest():
                 else: os.environ[k] = v
     if count({}): print("FAIL clean run found findings"); rc = 1
     else: print("ok   clean run")
-    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored"]
+    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped"]
     for m in modes:
         c = count({"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")})
         print(("ok   " if c else "FAIL ") + f"fault {m}: {c} findings"); found += bool(c)

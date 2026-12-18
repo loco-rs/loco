@@ -40,16 +40,17 @@ If **any** check comes back `NotOk`, the process exits with a non-zero status �
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
 | Routes | always | Lists route conflicts (which would stop the boot) and suspicious routes. |
 
-...and, **only when the resolved environment is not `production`**, two more:
+...and, **only when the resolved environment is not `production`**, these:
 
 | Check | What it does |
 |---|---|
 | Deps | Reads `Cargo.lock` and flags any "blessed" dependency below its minimum version. |
 | PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
+| Spawn | With a database: scans `src/` for a bare `tokio::spawn` whose future reaches the ORM (it names `ctx`, `db`, `Current`, a transaction or a model). The spawned task loses the request's database scope, so it warns (⚠️) with each `file:line` and suggests `loco_rs::spawn`. A future that reaches the ORM only through a helper function is not found. |
 
 Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
-In `production` those two are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
+In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
 
 ## 3. Check a production environment
 
