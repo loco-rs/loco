@@ -121,7 +121,7 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 | `Entity::find().filter(c).one(db)` | `Post::find_by(c, db)` |
 | `Entity::find_by_id(id).one(db)` + `ok_or(EntityNotFound)` | `Post::find(id, db)` (`orm::Error::NotFound` when missing) |
 | `.all(db)` | `.all(db)` |
-| `.order_by_desc(Column::CreatedAt)` | `.order_by(Post::created_at.desc())` |
+| `.order_by_desc(Column::CreatedAt)` | `.order(Post::created_at.desc())` |
 | `.count(db)` (`PaginatorTrait`) | `.count(db)` |
 | `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page, db)` → `orm::Page<T>` |
 | `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
