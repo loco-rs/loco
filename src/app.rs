@@ -406,6 +406,22 @@ where
 }
 
 impl AppContext {
+    /// Runs `fut` with this app's database as the one loco-orm statements use
+    /// when none is named (`loco_orm::Current`). Every request, task and
+    /// worker job runs inside it.
+    pub(crate) async fn db_scope<F: std::future::Future>(&self, fut: F) -> F::Output {
+        #[cfg(loco_db)]
+        {
+            self.db.scope(fut).await
+        }
+        #[cfg(not(loco_db))]
+        {
+            fut.await
+        }
+    }
+}
+
+impl AppContext {
     /// The config's `settings:` block as `T`, parsed once per process and
     /// shared after that.
     ///
