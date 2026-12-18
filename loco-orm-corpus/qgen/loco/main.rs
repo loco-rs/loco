@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 
 #[model(table_name = "authors")]
-#[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(posts: Post, foreign_key = author_id, dependent = delete)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 pub struct Author {
     pub id: Id<Author>,
@@ -36,7 +36,7 @@ pub enum Status {
 
 #[model(table_name = "posts")]
 #[belongs_to(author: Author, foreign_key = author_id)]
-#[has_many(comments: Comment, foreign_key = post_id)]
+#[has_many(comments: Comment, foreign_key = post_id, dependent = delete)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
@@ -251,6 +251,22 @@ macro_rules! tables {
             pub async fn delete<E>(w: &Value, db: &E) -> Res<u64>
             where E: loco_orm::exec::Transact {
                 super::$model::filter(filter_of(&w["where"])?).all_rows().delete_all(db).await.map_err(|e| e.to_string())
+            }
+            pub async fn destroy<E>(w: &Value, db: &E) -> Res<u64>
+            where E: loco_orm::exec::Transact {
+                super::$model::filter(filter_of(&w["where"])?).all_rows().destroy_all(db).await.map(|v| v.len() as u64).map_err(|e| e.to_string())
+            }
+            /// For every row matching `where` (by id): how many records its association holds, read
+            /// through the association itself so cascades and through paths are observed.
+            pub async fn assoc<E: Executor>(w: &Value, db: &E) -> Res<Value> {
+                let rel = w["rel"].as_str().unwrap_or("");
+                let rows = super::$model::filter(filter_of(&w["where"])?).order(super::$model::id.asc()).all(db).await.map_err(|e| e.to_string())?;
+                let mut out = Vec::new();
+                match rel {
+                    $( $rname => { for r in &rows { out.push(r.related(super::$model::$rel).all(db).await.map_err(|e| e.to_string())?.len()); } } )*
+                    other => return Err(format!("{}: no relation {other}", $tname)),
+                }
+                Ok(json!(out))
             }
             pub async fn count<E: Executor>(w: &Value, db: &E) -> Res<i64> {
                 super::$model::filter(filter_of(&w["where"])?).count(db).await.map_err(|e| e.to_string())
@@ -774,6 +790,18 @@ where
             "comments" => comments::delete(s, db).await?,
             other => return Err(format!("table {other}")),
         })),
+        "destroy" => Ok(json!(match table {
+            "authors" => authors::destroy(s, db).await?,
+            "posts" => posts::destroy(s, db).await?,
+            "comments" => comments::destroy(s, db).await?,
+            other => return Err(format!("table {other}")),
+        })),
+        "assoc" => match table {
+            "authors" => authors::assoc(s, db).await,
+            "posts" => posts::assoc(s, db).await,
+            "comments" => comments::assoc(s, db).await,
+            other => Err(format!("table {other}")),
+        },
         "count" => Ok(json!(match table {
             "authors" => authors::count(s, db).await?,
             "posts" => posts::count(s, db).await?,

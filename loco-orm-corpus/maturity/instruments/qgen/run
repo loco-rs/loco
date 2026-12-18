@@ -36,7 +36,9 @@ def cells_seq(qgen, t):
             F.add("F.tx.rollback" if x["end"] == "rollback" else "F.tx.transaction"); F.add("F.tx.savepoint")
             for y in x["steps"]: step(y, True)
             return
-        F.add({"create": "F.write.create", "update": "F.write.update_all", "delete": "F.write.delete_all", "count": "F.agg.count"}[w])
+        F.add({"create": "F.write.create", "update": "F.write.update_all", "delete": "F.write.delete_all", "count": "F.agg.count", "destroy": "F.write.delete", "assoc": "F.agg.count"}[w])
+        if w == "destroy": F.add("F.rel.dependent_delete")
+        if w == "assoc" and (x["table"], x["rel"]) == ("authors", "comments"): F.add("F.rel.has_many_through")
         if w == "update" and any(isinstance(v, dict) for v in x["set"].values()): F.add("F.write.increment")
         if x.get("where"):
             f2 = set(); S.update("S." + z for z in walk(qgen, x["table"], x["where"], f2)); F.update("F." + z for z in f2)
@@ -328,7 +330,7 @@ def cmd_selftest():
         print(("ok   " if c else "FAIL ") + f"fault {m}: {c} findings"); found += bool(c)
     if count_classified({}): print("FAIL clean write run found findings"); rc = 1
     else: print("ok   clean write run")
-    wmodes = ["rollback_commits", "update_drops_set", "inc_off_by_one"]
+    wmodes = ["rollback_commits", "update_drops_set", "inc_off_by_one", "destroy_as_delete"]
     for m in wmodes:
         c = count({"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")}, True)
         print(("ok   " if c else "FAIL ") + f"write fault {m}: {c} findings"); found += bool(c)
