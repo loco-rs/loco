@@ -6,7 +6,7 @@ mod seedvary;
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
-const AT: &str = "2026-02-01 09:00:00.000000";
+const AT: &str = "2026-02-01 09:00:00";
 
 pub fn id(base: u32, n: u32) -> String {
     format!("00000000-0000-4000-8000-{:012}", base + n)

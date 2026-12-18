@@ -22,18 +22,6 @@ connect
 DIALECT = $db_path.start_with?("postgres") ? :postgres : :sqlite
 ActiveRecord.default_timezone = :utc
 
-# AR drops a zero fraction when it quotes a Time ("2026-03-01 12:00:00"); Loco and gen.rs always
-# write six digits. Every write here happens at NOW (zero fraction), so the AR side pads to the
-# stored form. Harness normalisation, not a Loco defect (D676).
-module PadFraction
-  def quoted_date(value)
-    result = super
-    result.match?(/\.\d{6}\z/) ? result : "#{result}.000000"
-  end
-end
-ActiveRecord::ConnectionAdapters::Quoting.prepend(PadFraction)
-ActiveRecord::ConnectionAdapters::SQLite3::Quoting.prepend(PadFraction) rescue nil
-
 def a(n) = format("00000000-0000-4000-8000-%012x", 0x1_0000_0000 + n)
 def u(k) = format("00000000-0000-4000-8000-%012x", k)
 

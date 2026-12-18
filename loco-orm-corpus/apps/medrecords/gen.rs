@@ -7,7 +7,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2025-01-01 00:30:00.000000";
+pub const NOW: &str = "2025-01-01 00:30:00";
 
 const PATIENTS: [&str; 12] = [
     "Ada Moore",

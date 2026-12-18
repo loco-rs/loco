@@ -7,7 +7,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-const TS: &str = "2025-01-01 00:00:00.000000";
+const TS: &str = "2025-01-01 00:00:00";
 const DEPTS: &[&str] = &["Media", "Electronics", "Clearance"];
 /// (department, name, kind, price, stock)
 const PRODUCTS: &[(i64, &str, Option<&str>, i32, i32)] = &[

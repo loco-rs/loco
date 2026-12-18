@@ -3,7 +3,6 @@
 use std::str::FromStr;
 use std::time::Duration;
 
-use chrono::Timelike as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::Row as _;
 use std::borrow::Cow;
@@ -13,9 +12,10 @@ use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
+use crate::types::{
+    quoted_date, quoted_time, Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid,
+};
 
-const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
 
 /// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
@@ -439,16 +439,11 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::F64(v) => query.bind(v),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(format_naive(&v.naive_utc())),
-            Bind::NaiveDateTime(v) => query.bind(format_naive(&v)),
+            Bind::Timestamp(v) => query.bind(quoted_date(&v.naive_utc())),
+            Bind::NaiveDateTime(v) => query.bind(quoted_date(&v)),
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
-            // Rails stores a time of day as a datetime on 2000-01-01, with the fraction only when
-            // the microseconds are not zero (`quoted_time`, `quoted_date`).
-            Bind::Time(v) => query.bind(if v.nanosecond() / 1000 > 0 {
-                format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
-            } else {
-                format!("2000-01-01 {}", v.format("%H:%M:%S"))
-            }),
+            // Rails stores a time of day as a datetime on 2000-01-01 (`quoted_time`).
+            Bind::Time(v) => query.bind(quoted_time(v)),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             // A whole decimal is an integer (Rails binds an Integer `BigDecimal` as one: `2**62` reads back exact).
             Bind::Decimal(v) => match (
@@ -636,42 +631,6 @@ pub(super) fn get_string(row: &SRow, index: usize) -> Result<Option<String>> {
 
 pub(super) fn get_bytes(row: &SRow, index: usize) -> Result<Option<Vec<u8>>> {
     row.bytes_at(index)
-}
-
-/// `YYYY-MM-DD HH:MM:SS.ffffff`, byte-identical to chrono's `TIMESTAMP_FORMAT` and without its
-/// per-call format-string parse (~4.3 M instructions per 1000-row insert). Anything outside the
-/// plain shape (year outside 0..=9999, leap-second nanos) goes through chrono so the output
-/// never differs.
-fn format_naive(v: &NaiveDateTime) -> String {
-    use chrono::{Datelike, Timelike};
-    let (year, nanos) = (v.year(), v.nanosecond());
-    if !(0..=9999).contains(&year) || nanos >= 1_000_000_000 {
-        return v.format(TIMESTAMP_FORMAT).to_string();
-    }
-    let mut out = [b'0'; 26];
-    let mut put = |at: usize, width: usize, mut n: u32| {
-        for i in (0..width).rev() {
-            out[at + i] = b'0' + (n % 10) as u8;
-            n /= 10;
-        }
-    };
-    put(0, 4, year as u32);
-    put(5, 2, v.month());
-    put(8, 2, v.day());
-    put(11, 2, v.hour());
-    put(14, 2, v.minute());
-    put(17, 2, v.second());
-    put(20, 6, nanos / 1000);
-    out[4] = b'-';
-    out[7] = b'-';
-    out[10] = b' ';
-    out[13] = b':';
-    out[16] = b':';
-    out[19] = b'.';
-    // Every byte is ASCII: one bulk copy, not a push per char.
-    std::str::from_utf8(&out)
-        .map(str::to_owned)
-        .unwrap_or_default()
 }
 
 /// The text of a cell, borrowed from the row (no allocation).
@@ -1029,7 +988,7 @@ mod fast_timestamp_tests {
     }
 
     #[test]
-    fn format_naive_matches_chrono() {
+    fn quoted_date_matches_chrono() {
         use chrono::NaiveDate;
         let mut cases = Vec::new();
         for (y, m, d) in [
@@ -1066,8 +1025,13 @@ mod fast_timestamp_tests {
         assert!(cases.len() > 50);
         for v in cases {
             assert_eq!(
-                super::format_naive(&v),
-                v.format(super::TIMESTAMP_FORMAT).to_string(),
+                super::quoted_date(&v),
+                v.format(if v.nanosecond() < 1000 {
+                    "%F %T"
+                } else {
+                    "%F %T%.6f"
+                })
+                .to_string(),
                 "{v:?}"
             );
         }
@@ -1502,14 +1466,10 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
             Bind::F64(v) => Param::Real(*v),
             Bind::Text(v) => Param::Text(Cow::Borrowed(v.as_str())),
             Bind::Bytes(v) => Param::Blob(v.as_slice()),
-            Bind::Timestamp(v) => Param::Text(Cow::Owned(format_naive(&v.naive_utc()))),
-            Bind::NaiveDateTime(v) => Param::Text(Cow::Owned(format_naive(v))),
+            Bind::Timestamp(v) => Param::Text(Cow::Owned(quoted_date(&v.naive_utc()))),
+            Bind::NaiveDateTime(v) => Param::Text(Cow::Owned(quoted_date(v))),
             Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
-            Bind::Time(v) => Param::Text(Cow::Owned(if v.nanosecond() / 1000 > 0 {
-                format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
-            } else {
-                format!("2000-01-01 {}", v.format("%H:%M:%S"))
-            })),
+            Bind::Time(v) => Param::Text(Cow::Owned(quoted_time(*v))),
             Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
             Bind::Decimal(v) => match (
                 v.fract()

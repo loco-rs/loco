@@ -7,7 +7,7 @@ mod seedvary;
 use chrono::{Datelike, Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 
 struct Rng(u64);
 impl Rng {
@@ -114,13 +114,8 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
                 while m + 30 <= b {
                     if r.next(2) == 0 {
                         aid += 1;
-                        let start = format!("{} {:02}:{:02}:00.000000", day, m / 60, m % 60);
-                        let end = format!(
-                            "{} {:02}:{:02}:00.000000",
-                            day,
-                            (m + 30) / 60,
-                            (m + 30) % 60
-                        );
+                        let start = format!("{} {:02}:{:02}:00", day, m / 60, m % 60);
+                        let end = format!("{} {:02}:{:02}:00", day, (m + 30) / 60, (m + 30) % 60);
                         let past = day < d(2026, 3, 1);
                         let roll = r.next(10);
                         let status = if past {
@@ -138,7 +133,7 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
                         let patient = (r.next(n_pat as u64) as i64) + 1;
                         let (cat, cr) = if status == "cancelled" {
                             (
-                                Some(format!("{} 08:00:00.000000", day - Duration::days(2))),
+                                Some(format!("{} 08:00:00", day - Duration::days(2))),
                                 Some("patient request"),
                             )
                         } else {
