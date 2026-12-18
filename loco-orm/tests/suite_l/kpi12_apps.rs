@@ -87,11 +87,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
     ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
-    ("geodata", "pg", "GD05-GD08: same as arrayjson (`jsonb_extract_path(json, unknown)`)"),
-    ("guild", "pg", "G05 on: SELECT DISTINCT with an ORDER BY column that is not selected (42P10)"),
-    ("scopesx2", "pg", "X05-X06: same as guild (42P10)"),
-    ("wherex", "sqlite", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
-    ("wherex", "pg", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
+    ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
     ("callbackscope", "sqlite", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
     ("callbackscope", "pg", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
     ("errorsapi", "sqlite", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
@@ -141,6 +137,13 @@ fn every_corpus_app() {
         "found only {} corpus apps with a SPEC.md; is loco-orm-corpus/apps missing?",
         apps.len()
     );
+    // Named explicitly: these two once failed to build (hidden framework items) and must stay in the gate.
+    for must in ["callbacksx3", "sqllog"] {
+        assert!(
+            apps.iter().any(|a| a == must),
+            "{must} is missing from the corpus apps with a SPEC.md"
+        );
+    }
     for (app, dialect, _) in KNOWN_FAILING {
         assert!(
             apps.iter().any(|a| a == app) && matches!(*dialect, "sqlite" | "pg"),

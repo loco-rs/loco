@@ -16,6 +16,8 @@ const REGIONS: &[(i64, &str, &str, i32, &str)] = &[
     (4, "Dunmere", "lake", 300, r#"{"tier":"bronze","rank":5}"#),
     (5, "Eagle Crag", "peak", 12, r#"{"tier":"silver","rank":4}"#),
     (6, "Fairhaven", "city", 8000, r#"{"rank":2}"#),
+    (7, "Gull Bay", "lake", 1, r#"{"n":1e2}"#),
+    (8, "Heron Bay", "lake", 2, r#"{"dup":"first","dup":"last"}"#),
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {

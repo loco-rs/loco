@@ -4,6 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
+use loco_orm::Clause;
 use serde_json::{json, Value};
 
 use crate::schema::*;
@@ -66,7 +67,12 @@ async fn x04(db: &Db) -> Value {
 async fn x05(db: &Db) -> Value {
     let names: Vec<String> = Author::query()
         .joins(Author::posts)
-        .merge_joined(Post::query().published().cheap(Some(9)))
+        .merge_joined(
+            Post::query()
+                .published()
+                .cheap(Some(9))
+                .unscope(Clause::Order),
+        )
         .distinct()
         .order(Author::name)
         .select(Author::name)

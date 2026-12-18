@@ -28,6 +28,7 @@ pub fn install(_db: &Db) {}
 macro_rules! ids {
     ($q:expr, $db:expr) => {{
         let v: Vec<i64> = $q
+            .distinct()
             .order(Book::id)
             .select(Book::id.raw())
             .all($db)

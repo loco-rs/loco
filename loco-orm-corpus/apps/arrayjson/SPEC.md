@@ -12,3 +12,6 @@ Rails wins.
 | A03 | `order(meta->>'rank')` as text (so "10" sorts before "9") | ids |
 | A04 | a key with a dot is one key | ids |
 | A05 | `where(kind IS NULL)` | ids |
+| A06 | scalars off a `json` (not jsonb) column: a number written `1e2` (doc 9) and a duplicate key (doc 10, last wins) | number, text |
+
+Reference script note: on PostgreSQL `meta` is a `json` column and `jsonb_typeof(json -> text)` does not exist, so the reference script was invalid there; run.rb casts it (`meta::jsonb`). The schema stays `t.json`, so the loco-orm json-column path is still exercised. Docs 9 and 10 were added to the seed for A06.
