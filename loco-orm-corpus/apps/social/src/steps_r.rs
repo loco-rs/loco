@@ -96,7 +96,7 @@ async fn home_page(db: &Db, v: i64, limit: u64, cursor: Cursor) -> (Vec<Value>, 
             TimelineEntry::post_id.desc(),
         ))
         .limit(limit + 1)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let more = rows.len() as u64 > limit;
@@ -105,7 +105,7 @@ async fn home_page(db: &Db, v: i64, limit: u64, cursor: Cursor) -> (Vec<Value>, 
     let liked: std::collections::HashSet<i64> =
         Like::filter(Like::user_id.eq(uid(v)) & Like::post_id.in_list(ids.iter().copied()))
             .select(Like::post_id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -117,7 +117,7 @@ async fn home_page(db: &Db, v: i64, limit: u64, cursor: Cursor) -> (Vec<Value>, 
             & Post::deleted_at.is_null(),
     )
     .select(Post::repost_of_id)
-    .all(db)
+    .all()
     .await
     .unwrap()
     .into_iter()
@@ -168,7 +168,7 @@ pub async fn s01(db: &Db) -> Value {
     let mut out = Vec::new();
     for input in ["bob_99", "BOB_99", "Bob_99", "bob_9", "nobody"] {
         let u = User::filter(lower(User::username).eq(input.to_ascii_lowercase()))
-            .first(db)
+            .first()
             .await
             .unwrap();
         match u {
@@ -179,7 +179,7 @@ pub async fn s01(db: &Db) -> Value {
                         & Follow::followee_id.eq(u.id)
                         & Follow::status.eq(accepted()),
                 )
-                .exists(db)
+                .exists()
                 .await
                 .unwrap();
                 out.push(json!({
@@ -250,7 +250,7 @@ pub async fn s04(db: &Db) -> Value {
             .limit(7)
             .offset(page * 7)
             .select(TimelineEntry::post_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         if rows.is_empty() {
@@ -276,7 +276,7 @@ pub async fn s05(db: &Db) -> Value {
     .includes(Post::author)
     .order((Post::created_at.desc(), Post::id.desc()))
     .limit(20)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!({"items": rows.iter().map(|p| post_json(p.id, &p.author().username, &p.body, &p.created_at)).collect::<Vec<_>>()})
@@ -287,7 +287,7 @@ pub async fn s06(db: &Db) -> Value {
     let page = Follow::filter(Follow::followee_id.eq(uid(1)) & Follow::status.eq(accepted()))
         .includes(Follow::follower)
         .order((Follow::accepted_at.desc(), Follow::id.desc()))
-        .paginate(1, 20, db)
+        .paginate(1, 20)
         .await
         .unwrap();
     let ids: Vec<Id<User>> = page.items.iter().map(|f| f.follower_id).collect();
@@ -297,7 +297,7 @@ pub async fn s06(db: &Db) -> Value {
             & Follow::status.eq(accepted()),
     )
     .select(Follow::followee_id)
-    .all(db)
+    .all()
     .await
     .unwrap()
     .into_iter()
@@ -324,7 +324,7 @@ pub async fn s07(db: &Db) -> Value {
             .joins(Follow::followee)
             .order(User::id)
             .select(User::username)
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(rows.into_iter().map(|r| json!(r)).collect())
@@ -350,7 +350,7 @@ pub async fn s08(db: &Db) -> Value {
             .select((User::username, count()))
             .order((count().desc(), User::id.asc()))
             .limit(10)
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -395,7 +395,7 @@ async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
     let posts = Post::filter(in_thread)
         .includes(Post::author)
         .order((Post::created_at.asc(), Post::id.asc()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     if !posts.iter().any(|p| *p.id.get() == root) {
@@ -404,7 +404,7 @@ async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
     let visible: std::collections::HashSet<i64> =
         Post::filter((Post::id.eq(pid(root)) | Post::root_id.eq(pid(root))) & vis(v))
             .select(Post::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -455,7 +455,7 @@ pub async fn s10(db: &Db) -> Value {
     let rows = Like::filter(Like::post_id.in_list([pid(1), pid(2), pid(6)]))
         .includes(Like::user)
         .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut m = serde_json::Map::new();
@@ -481,7 +481,7 @@ pub async fn s11(db: &Db) -> Value {
         .includes(Post::author)
         .order((Post::created_at.desc(), Post::id.desc()))
         .limit(20)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -506,7 +506,7 @@ pub async fn s12(db: &Db) -> Value {
         .select((Hashtag::name, count()))
         .order((count().desc(), Hashtag::name.asc()))
         .limit(10)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -526,7 +526,7 @@ pub async fn s13(db: &Db) -> Value {
     )
     .group(Notification::recipient_id)
     .select((Notification::recipient_id, count()))
-    .all(db)
+    .all()
     .await
     .unwrap();
     let mut m = serde_json::Map::new();
@@ -552,7 +552,7 @@ pub async fn s14(db: &Db) -> Value {
     .includes(Notification::actor)
     .order((Notification::created_at.desc(), Notification::id.desc()))
     .limit(20)
-    .all(db)
+    .all()
     .await
     .unwrap();
     Value::Array(
@@ -572,7 +572,7 @@ pub async fn s15(db: &Db) -> Value {
     let mut m = serde_json::Map::new();
     for id in [1i64, 6, 10, 4, 8, 7, 9] {
         let ok = Post::filter(Post::id.eq(pid(id)) & vis_full(2))
-            .exists(db)
+            .exists()
             .await
             .unwrap();
         m.insert(id.to_string(), json!(ok));
@@ -591,7 +591,7 @@ pub async fn s16(db: &Db) -> Value {
         )
         .order((lower(User::username).asc(), User::id.asc()))
         .select(User::username)
-        .all(db)
+        .all()
         .await
         .unwrap();
         m.push(json!(rows));
@@ -615,7 +615,7 @@ pub async fn s17(db: &Db) -> Value {
             & Post::created_at.lt(now),
     )
     .select(Post::created_at)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let mut days: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
@@ -664,7 +664,7 @@ pub async fn s18(db: &Db) -> Value {
     let rows = ranked
         .filter(LikeRank::rnk.le(3))
         .order((LikeRank::rnk.asc(), LikeRank::id.asc()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -681,13 +681,13 @@ pub async fn s19(db: &Db) -> Value {
     // The recount is the database's: the counter column against the live count of accepted
     // follows, per user (`related_count_where`, D1021).
     let popular = User::filter(User::followers_count.ge(100) & User::suspended_at.is_null());
-    let users = popular.clone().count(db).await.unwrap();
+    let users = popular.clone().count().await.unwrap();
     let mismatches = popular
         .filter(
             cast::<i64, _>(User::followers_count)
                 .ne(User::followers.related_count_where(Follow::status.eq(accepted()))),
         )
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"users": users, "mismatches": mismatches})
@@ -703,7 +703,7 @@ pub async fn s20(db: &Db) -> Value {
             .group(User::id)
             .select((User::username, count()))
             .order((count().desc(), User::id.asc()))
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -721,7 +721,7 @@ pub async fn s21(db: &Db) -> Value {
         let mut n = 0i64;
         for chunk in ids.chunks(30_000) {
             n += User::filter(User::id.in_list(chunk.iter().map(|&i| uid(i))))
-                .count(db)
+                .count()
                 .await
                 .unwrap();
         }

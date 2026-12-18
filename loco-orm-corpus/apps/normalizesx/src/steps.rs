@@ -30,12 +30,12 @@ fn row(u: &User) -> Value {
 }
 
 async fn find(id: i64, db: &Db) -> User {
-    User::find(Id::from(id), db).await.unwrap()
+    User::find(Id::from(id)).await.unwrap()
 }
 
 async fn raw_col(id: i64, col: &str, db: &Db) -> Option<String> {
     let r: (Option<String>,) = raw::query(&format!("SELECT {col} FROM users WHERE id = {id}"))
-        .one(db)
+        .one()
         .await
         .unwrap();
     r.0
@@ -43,7 +43,7 @@ async fn raw_col(id: i64, col: &str, db: &Db) -> Option<String> {
 
 async fn ids(q: Query<User>, db: &Db) -> Vec<i64> {
     q.order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap()
         .into_iter()
@@ -58,7 +58,7 @@ async fn n01(db: &Db) -> Value {
         .set(User::phone, Some("(555) 100-5".to_owned()))
         .set(User::nickname, Some("  Nick ".to_owned()))
         .set(User::code, "z9")
-        .create(db)
+        .create()
         .await
         .unwrap();
     row(&find(u.id.into_inner(), db).await)
@@ -96,7 +96,7 @@ async fn n04(db: &Db) -> Value {
         .set(User::phone, Some("---".to_owned()))
         .set(User::nickname, Some("n".to_owned()))
         .set(User::code, "c")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"phone": u.phone, "stored": raw_col(u.id.into_inner(), "phone", db).await})
@@ -109,7 +109,7 @@ async fn n05(db: &Db) -> Value {
         .set(User::phone, None::<String>)
         .set(User::nickname, Some("n".to_owned()))
         .set(User::code, "c")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"phone": u.phone, "stored": raw_col(u.id.into_inner(), "phone", db).await})
@@ -121,13 +121,13 @@ async fn n06(db: &Db) -> Value {
         .set(User::email, "n6@x")
         .set(User::nickname, None::<String>)
         .set(User::code, "c")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let omitted = User::new()
         .set(User::email, "n6b@x")
         .set(User::code, "c")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({
@@ -141,9 +141,9 @@ async fn n06(db: &Db) -> Value {
 async fn n07(db: &Db) -> Value {
     json!({
         "where": ids(User::filter(User::email.eq(" BOB@example.COM ")), db).await,
-        "find_by": User::filter(User::email.eq(" Ann@Example.com")).first(db).await.unwrap().map(|u| u.id.into_inner()),
-        "exists": User::filter(User::email.eq(" CLEO@example.com ")).exists(db).await.unwrap(),
-        "exists_miss": User::filter(User::email.eq("nobody@example.com")).exists(db).await.unwrap(),
+        "find_by": User::filter(User::email.eq(" Ann@Example.com")).first().await.unwrap().map(|u| u.id.into_inner()),
+        "exists": User::filter(User::email.eq(" CLEO@example.com ")).exists().await.unwrap(),
+        "exists_miss": User::filter(User::email.eq("nobody@example.com")).exists().await.unwrap(),
         "code": ids(User::filter(User::code.eq("b2")), db).await,
     })
 }
@@ -181,7 +181,7 @@ async fn n11(db: &Db) -> Value {
         .change()
         .set(User::email, "  NEW@X.Org ")
         .set(User::code, "zz")
-        .update(db)
+        .update()
         .await
         .unwrap();
     row(&find(2, db).await)
@@ -209,7 +209,7 @@ async fn n13(db: &Db) -> Value {
         .set(User::email, "ssn@x")
         .set(User::code, "s")
         .set(User::ssn, Some(Encrypted::<Ssn>::new("111-22-3333")))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let id = u.id.into_inner();
@@ -228,7 +228,7 @@ async fn n14(db: &Db) -> Value {
         .change()
         .set(User::code, "lower")
         .set(User::email, "  UP@X ")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     row(&find(3, db).await)

@@ -98,7 +98,7 @@ async fn v04(db: &Db) -> Value {
             .context(MemberContext::Ctx)
             .validate(),
     );
-    let update = show(Member::find(Id::new(1), db).await.unwrap().valid());
+    let update = show(Member::find(Id::new(1)).await.unwrap().valid());
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
 
@@ -152,10 +152,10 @@ async fn v06(db: &Db) -> Value {
     let save = write(
         Strict::new()
             .set(Strict::name, None::<String>)
-            .create(db)
+            .create()
             .await,
     );
-    let rows = Member::query().count(db).await.unwrap();
+    let rows = Member::query().count().await.unwrap();
     json!({"name_blank": name_blank, "name_ok": name_ok, "bio_long": bio_long, "bio_ok": bio_ok, "both": both, "save": save, "create_bang": save, "rows": rows})
 }
 
@@ -173,7 +173,7 @@ async fn v07(db: &Db) -> Value {
     let bad_child = show(team("green", "ab").map_err(|e| e));
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
-    let loaded = show(Team::find(Id::new(1), db).await.unwrap().valid());
+    let loaded = show(Team::find(Id::new(1)).await.unwrap().valid());
     let child = Member::new()
         .set(Member::name, s("ab"))
         .validate()
@@ -212,44 +212,44 @@ async fn v08(_: &Db) -> Value {
 }
 
 async fn v09(db: &Db) -> Value {
-    let first_try = Member::find(Id::new(1), db)
+    let first_try = Member::find(Id::new(1))
         .await
         .unwrap()
         .change()
         .set(Member::name, s("x"))
         .validate();
     let first = show(first_try);
-    let saved = Member::find(Id::new(1), db)
+    let saved = Member::find(Id::new(1))
         .await
         .unwrap()
         .change()
         .set(Member::name, s("x"))
-        .update(db)
+        .update()
         .await
         .is_ok();
     let second = show(
-        Member::find(Id::new(1), db)
+        Member::find(Id::new(1))
             .await
             .unwrap()
             .change()
             .set(Member::name, s("xyz"))
             .validate(),
     );
-    let stored = Member::find(Id::new(1), db).await.unwrap().name;
-    let update_false = Member::find(Id::new(2), db)
+    let stored = Member::find(Id::new(1)).await.unwrap().name;
+    let update_false = Member::find(Id::new(2))
         .await
         .unwrap()
         .change()
         .set(Member::age, -5)
-        .update(db)
+        .update()
         .await
         .is_ok();
-    let update_ok = Member::find(Id::new(2), db)
+    let update_ok = Member::find(Id::new(2))
         .await
         .unwrap()
         .change()
         .set(Member::age, 6)
-        .update(db)
+        .update()
         .await
         .is_ok();
     let _ = Map::<String, Value>::new();
@@ -265,10 +265,10 @@ async fn v10(db: &Db) -> Value {
         }
         Err(other) => json!({"ok": false, "error": other.label()}),
     };
-    json!({"dup": r(email(Some("a@x.io")).validate_with(db).await), "nil": r(email(None).validate_with(db).await),
-           "empty": r(email(Some("")).validate_with(db).await), "blank": r(email(Some(" ")).validate_with(db).await),
-           "fresh": r(email(Some("z@x.io")).validate_with(db).await),
-           "self": show(Unique::find(Id::new(1), db).await.unwrap().valid())})
+    json!({"dup": r(email(Some("a@x.io")).validate_with().await), "nil": r(email(None).validate_with().await),
+           "empty": r(email(Some("")).validate_with().await), "blank": r(email(Some(" ")).validate_with().await),
+           "fresh": r(email(Some("z@x.io")).validate_with().await),
+           "self": show(Unique::find(Id::new(1)).await.unwrap().valid())})
 }
 
 async fn v11(_: &Db) -> Value {

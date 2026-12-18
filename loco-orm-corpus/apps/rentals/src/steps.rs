@@ -85,7 +85,7 @@ async fn s01(db: &Db) -> Value {
             Listing::nightly_rate.desc(),
             Listing::id.asc(),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -99,22 +99,22 @@ async fn s01(db: &Db) -> Value {
 async fn s02(db: &Db) -> Value {
     let like = Listing::filter(Listing::title.like("%LOFT%"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let ilike = Listing::filter(Listing::title.ilike("%LOFT%"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let starts = Listing::filter(Listing::city.starts_with("San"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let ends = Listing::filter(Listing::title.ends_with("view"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"like": like_ids(&like), "ilike": like_ids(&ilike),
@@ -125,17 +125,17 @@ async fn s02(db: &Db) -> Value {
 async fn s03(db: &Db) -> Value {
     let pct = Listing::filter(Listing::title.contains("100%"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pct50 = Listing::filter(Listing::title.contains("50%"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let under = Listing::filter(Listing::title.contains("_"))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"pct100": like_ids(&pct), "pct50": like_ids(&pct50), "underscore": like_ids(&under)})
@@ -151,7 +151,7 @@ async fn s04(db: &Db) -> Value {
                 Listing::nightly_rate.asc(),
                 Listing::id.asc(),
             ))
-            .paginate(page, 4, db)
+            .paginate(page, 4)
             .await
             .unwrap();
         out.push(json!({
@@ -169,7 +169,7 @@ async fn s05(db: &Db) -> Value {
             & Listing::amenities.any(Amenity::id.eq(Id::new(2))),
     )
     .order(Listing::id)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let either = Listing::filter(
@@ -177,7 +177,7 @@ async fn s05(db: &Db) -> Value {
             | Listing::amenities.any(Amenity::id.eq(Id::new(6))),
     )
     .order(Listing::id)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!({"wifi_and_pool": like_ids(&both), "parking_or_hot_tub": like_ids(&either)})
@@ -187,7 +187,7 @@ async fn s05(db: &Db) -> Value {
 async fn s06(db: &Db) -> Value {
     let of4 = Amenity::filter(Amenity::listings.any(Listing::id.eq(Id::new(4))))
         .order(Amenity::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut counts: Vec<(Id<Amenity>, String, i64)> = Amenity::query()
@@ -198,7 +198,7 @@ async fn s06(db: &Db) -> Value {
             Amenity::name,
             count_of(ListingAmenity::listing_id),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     // The guide shows no ordering of a grouped query by an aggregate: sort in the app.
@@ -262,7 +262,7 @@ async fn s07(db: &Db) -> Value {
 async fn book(db: &Db, listing: i64, guest: i64, from: &str, to: &str) -> Result<Value, E> {
     db.transaction(async |tx| {
         let (ci, co) = (d(from), d(to));
-        let l = Listing::find(Id::new(listing), tx).await?;
+        let l = Listing::find(Id::new(listing)).await?;
         let (b, k) = unavailable(tx, listing, ci, co).await?;
         if !b.is_empty() || !k.is_empty() {
             return Err(E::Conflict);
@@ -280,7 +280,7 @@ async fn book(db: &Db, listing: i64, guest: i64, from: &str, to: &str) -> Result
             .set(Booking::nightly_rate, l.nightly_rate)
             .set(Booking::deposit, deposit)
             .set(Booking::status, BookingStatus::Confirmed)
-            .create(tx)
+            .create()
             .await?;
         Ok(json!({"nights": bk.nights, "deposit": dec(bk.deposit, 2), "rate": dec(bk.nightly_rate, 2),
                   "status": bk.status.as_db()}))
@@ -298,7 +298,7 @@ async fn s08(db: &Db) -> Value {
     ] {
         out.push(book(db, l, g, f, t).await.unwrap_or_else(|e| err_value(&e)));
     }
-    let n = Booking::count(db).await.unwrap();
+    let n = Booking::count().await.unwrap();
     json!({"results": out, "bookings": n})
 }
 
@@ -322,11 +322,11 @@ async fn s10(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let before = unavailable(tx, 4, d("2025-07-01"), d("2025-07-04")).await?;
-            let b = Booking::find(Id::new(6), tx).await?;
+            let b = Booking::find(Id::new(6)).await?;
             let b = b
                 .change()
                 .set(Booking::status, BookingStatus::Cancelled)
-                .update(tx)
+                .update()
                 .await?;
             let after = unavailable(tx, 4, d("2025-07-01"), d("2025-07-04")).await?;
             Ok(json!({"status": b.status.as_db(), "before": before.1, "after": after.1}))
@@ -345,21 +345,21 @@ async fn s11(db: &Db) -> Value {
                 .set(Review::guest_id, Id::new(3))
                 .set(Review::rating, 4)
                 .set(Review::body, Some("Solid".to_string()))
-                .create(tx)
+                .create()
                 .await?;
-            let l = Listing::find(Id::new(1), tx).await?;
+            let l = Listing::find(Id::new(1)).await?;
             let (cnt, tot) = (l.rating_count + 1, l.rating_sum + 4);
             l.change()
                 .set(Listing::rating_count, cnt)
                 .set(Listing::rating_sum, tot)
-                .update(tx)
+                .update()
                 .await?;
             let n = Review::filter(Review::listing_id.eq(Id::new(1)))
-                .count(tx)
+                .count()
                 .await?;
             let total = Review::filter(Review::listing_id.eq(Id::new(1)))
                 .select(sum(Review::rating))
-                .one(tx)
+                .one()
                 .await?;
             let avg = Decimal::from(sum_of(total)) / Decimal::from(n);
             Ok(json!({"count": n, "sum": sum_of(total), "avg": dec(avg, 2),
@@ -382,14 +382,14 @@ async fn s12(db: &Db) -> Value {
             .set(Review::listing_id, Id::new(l))
             .set(Review::guest_id, Id::new(g))
             .set(Review::rating, rating)
-            .create(db)
+            .create()
             .await;
         out.push(match r {
             Ok(_) => json!("ok"),
             Err(e) => json!(e.label()),
         });
     }
-    let n = Review::count(db).await.unwrap();
+    let n = Review::count().await.unwrap();
     json!({"results": out, "reviews": n})
 }
 
@@ -400,7 +400,7 @@ async fn s13(db: &Db) -> Value {
         .filter(Booking::status.in_list([BookingStatus::Confirmed, BookingStatus::Completed]))
         .group(Listing::city)
         .select((Listing::city, sum(Booking::deposit), count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     rows.sort_by(|a, b| a.0.cmp(&b.0));
@@ -415,7 +415,7 @@ async fn s13(db: &Db) -> Value {
 async fn s14(db: &Db) -> Value {
     let rows: Vec<(Date, Decimal)> = Booking::filter(Booking::status.ne(BookingStatus::Cancelled))
         .select((Booking::check_in, Booking::deposit))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut months: std::collections::BTreeMap<String, (i64, Decimal)> = Default::default();
@@ -426,19 +426,19 @@ async fn s14(db: &Db) -> Value {
         e.1 += dep;
     }
     let min = Listing::query()
-        .minimum(Listing::nightly_rate, db)
+        .minimum(Listing::nightly_rate)
         .await
         .unwrap();
     let max = Listing::query()
-        .maximum(Listing::nightly_rate, db)
+        .maximum(Listing::nightly_rate)
         .await
         .unwrap();
     let total = Listing::query()
-        .sum(Listing::cleaning_fee, db)
+        .sum(Listing::cleaning_fee)
         .await
         .unwrap();
     let n = Listing::filter(Listing::active.eq(true))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"months": months.iter().map(|(k, (n, s))| json!([k, n, dec(*s, 2)])).collect::<Vec<_>>(),
@@ -451,7 +451,7 @@ async fn s15(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, i64, Option<i64>)> = Review::query()
         .group(Review::listing_id)
         .select((Review::listing_id, count(), sum(Review::rating)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out: Vec<(i64, i64, i64, Decimal)> = rows

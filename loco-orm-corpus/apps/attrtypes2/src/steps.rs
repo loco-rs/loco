@@ -46,11 +46,11 @@ fn iso(d: Option<Date>) -> Value {
     json!(d.map(|d| d.to_string()))
 }
 async fn thing(db: &Db, id: i64) -> Thing {
-    Thing::find(Id::new(id), db).await.unwrap()
+    Thing::find(Id::new(id)).await.unwrap()
 }
 async fn ids(db: &Db, q: Query<Thing>) -> Vec<i64> {
     q.order(Thing::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap()
         .into_iter()
@@ -62,7 +62,7 @@ async fn raw_row(db: &Db, id: i64) -> Value {
     let a = raw::query::<(Option<String>, Option<i64>, Option<String>, Option<String>)>(&format!(
         "SELECT CAST(price AS TEXT), CAST(flag AS INTEGER), CAST(born AS TEXT), CAST(cfg AS TEXT) FROM things WHERE id = {id}"
     ))
-    .all(db)
+    .all()
     .await
     .unwrap();
     let r = &a[0];
@@ -99,7 +99,7 @@ async fn b01(_: &Db) -> Value {
 async fn b02(db: &Db) -> Value {
     let t = Thing::new()
         .set(Thing::price, cast::<D>("99.999"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let r = thing(db, t.id.into_inner()).await;
@@ -157,12 +157,12 @@ async fn b04(_: &Db) -> Value {
 async fn b05(db: &Db) -> Value {
     let a = Thing::new()
         .set(Thing::flag, cast::<BooleanAttr>("f"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = Thing::new()
         .set(Thing::flag, cast::<BooleanAttr>("1"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let last = |v: Vec<i64>| v.last().map(|x| vec![*x]).unwrap_or_default();
@@ -218,7 +218,7 @@ async fn b07(db: &Db) -> Value {
         .attribute_change(Thing::born)
         .map(|(x, y)| json!([iso(x.map(|v| v.0)), iso(y.map(|v| v.0))]));
     let b = json!([c.will_save_change_to(Thing::born), ch]);
-    c.update(db).await.unwrap();
+    c.update().await.unwrap();
     json!({"same": a, "other": b, "raw": raw_row(db, 1).await[2], "read": iso(thing(db, 1).await.born.map(|d| d.0))})
 }
 
@@ -245,7 +245,7 @@ async fn b08(_: &Db) -> Value {
 async fn b09(db: &Db) -> Value {
     let a = Thing::new()
         .set(Thing::cfg, cast::<JsonAttr>(json!({"k": [1, {"z": null}]})))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let cfg = |t: &Thing| t.cfg.as_ref().map(|c| c.0.clone());
@@ -293,7 +293,7 @@ async fn b12(db: &Db) -> Value {
         .set(Thing::flag, cast::<BooleanAttr>("t"))
         .set(Thing::born, cast::<DateAttr>("2026-06-07"))
         .set(Thing::cfg, cast::<JsonAttr>(json!([1, 2])))
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let mut names: Vec<String> = saved

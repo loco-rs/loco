@@ -96,7 +96,7 @@ async fn e01(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, i32, i64)> = Event::query()
         .select((Event::id, Event::seq, row_number().over(per_stream!())))
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let off: Vec<i64> = rows
@@ -108,7 +108,7 @@ async fn e01(db: &Db) -> Value {
         .group(Event::stream_id)
         .select((Event::stream_id, count(), max(Event::seq)))
         .order(Event::stream_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"events": rows.len(), "off": off,
@@ -122,7 +122,7 @@ async fn e02(db: &Db) -> Value {
         let rows: Vec<(i32, Option<f64>)> = Event::filter(Event::stream_id.eq(Id::new(s)))
             .select((Event::seq, sum(signed!()).over(per_stream!())))
             .order(Event::seq)
-            .all(db)
+            .all()
             .await
             .unwrap();
         out.insert(
@@ -143,7 +143,7 @@ async fn rebuild(db: &Db) -> Value {
         .group(Event::stream_id)
         .select((Event::stream_id, sum(signed!())))
         .order(Event::stream_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let newest: Vec<Ranked> = Query::<Ranked>::derived(
@@ -161,18 +161,18 @@ async fn rebuild(db: &Db) -> Value {
     )
     .filter(Ranked::rn.eq(1))
     .order(Ranked::stream)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let mut changed = Vec::new();
     for (stream, balance) in totals {
         let balance = whole(balance).unwrap_or(0);
-        let last = Event::find(newest.iter().find(|n| n.stream == stream).unwrap().id, db)
+        let last = Event::find(newest.iter().find(|n| n.stream == stream).unwrap().id)
             .await
             .unwrap();
         let existing = Snapshot::query()
             .filter(Snapshot::stream_id.eq(stream))
-            .first(db)
+            .first()
             .await
             .unwrap();
         match existing {
@@ -187,7 +187,7 @@ async fn rebuild(db: &Db) -> Value {
                     .set(Snapshot::balance, balance)
                     .set(Snapshot::version, last.seq)
                     .set(Snapshot::updated_at, now())
-                    .update(db)
+                    .update()
                     .await
                     .unwrap();
             }
@@ -198,7 +198,7 @@ async fn rebuild(db: &Db) -> Value {
                     .set(Snapshot::balance, balance)
                     .set(Snapshot::version, last.seq)
                     .set(Snapshot::updated_at, now())
-                    .create(db)
+                    .create()
                     .await
                     .unwrap();
             }
@@ -229,7 +229,7 @@ async fn e04(db: &Db) -> Value {
                 lead_or(Event::seq, 1, -1).over(per_stream!()),
             ))
             .order(Event::seq)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!(rows
@@ -260,7 +260,7 @@ async fn e05(db: &Db) -> Value {
             },
         )
         .order(Chain::depth)
-        .all(db)
+        .all()
         .await
         .unwrap();
         out.insert(
@@ -297,7 +297,7 @@ async fn e06(db: &Db) -> Value {
     .having(count().gt(1))
     .select((Chain::root, count(), max(Chain::depth)))
     .order(Chain::root)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!(rows
@@ -317,7 +317,7 @@ async fn e07(db: &Db) -> Value {
             sum(amount!()).filter(Event::kind.eq("withdrawn")),
         ))
         .order(date_trunc(TruncUnit::Day, Event::occurred_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let hours: Vec<(Timestamp, i64)> =
@@ -325,7 +325,7 @@ async fn e07(db: &Db) -> Value {
             .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
             .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
             .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!({"days": days.iter().map(|d| json!([ts(d.0), d.1, whole(d.2), whole(d.3)])).collect::<Vec<_>>(),
@@ -334,7 +334,7 @@ async fn e07(db: &Db) -> Value {
 
 async fn ids(q: Query<Event, Event, ()>, db: &Db) -> Vec<i64> {
     q.order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -357,7 +357,7 @@ async fn e08(db: &Db) -> Value {
     .await;
     let refund = Event::filter(Event::payload.contains(Json(json!({"reason": "refund"}))))
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .map(|v| v.iter().map(|e| json!(*e.id.get())).collect::<Vec<_>>())
         .map_err(|e| label(&e));
@@ -381,7 +381,7 @@ async fn e09(db: &Db) -> Value {
         ))
         .order(Event::stream_id)
         .order(Event::seq)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut by: BTreeMap<i64, (String, String)> = BTreeMap::new();
@@ -416,7 +416,7 @@ async fn append(
             if let Some(c) = caused_by {
                 ev = ev.set(Event::caused_by, Id::new(c));
             }
-            Ok(ev.create(tx).await?.id.get().to_owned())
+            Ok(ev.create().await?.id.get().to_owned())
         })
         .await;
     r.map_or_else(|e| json!({"error": label(&e)}), |id| json!(id))
@@ -447,7 +447,7 @@ async fn e10(db: &Db) -> Value {
     )
     .await;
     json!({"withdrawn": w, "fee": fee, "dup": dup,
-           "events": Event::query().count(db).await.unwrap()})
+           "events": Event::query().count().await.unwrap()})
 }
 
 /// E11 a correction caused by an earlier event, then the projection catches up.
@@ -473,7 +473,7 @@ async fn e12(db: &Db) -> Value {
             ntile(4).over(Window::new().order(amount!().desc()).order(Event::id)),
         ))
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -496,7 +496,7 @@ async fn e13(db: &Db) -> Value {
         ))
         .order(Event::actor)
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -507,27 +507,27 @@ async fn e13(db: &Db) -> Value {
 
 /// E14 the log is append-only: UPDATE and DELETE are refused, nothing changes.
 async fn e14(db: &Db) -> Value {
-    let before = Event::query().count(db).await.unwrap();
+    let before = Event::query().count().await.unwrap();
     let upd = Event::filter(Event::id.eq(Id::new(1)))
         .change()
         .set(Event::kind, "hacked")
-        .update_all(db)
+        .update_all()
         .await
         .err()
         .map(|e| label(&e));
     let del = Event::filter(Event::stream_id.eq(Id::new(3)))
-        .delete_all(db)
+        .delete_all()
         .await
         .err()
         .map(|e| label(&e));
-    let one = Event::find(Id::new(2), db)
+    let one = Event::find(Id::new(2))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .err()
         .map(|e| label(&e));
-    let kind = Event::find(Id::new(1), db).await.unwrap().kind;
+    let kind = Event::find(Id::new(1)).await.unwrap().kind;
     json!({"update": upd, "delete_stream": del, "delete_one": one,
-           "unchanged": before == Event::query().count(db).await.unwrap(), "kind": kind})
+           "unchanged": before == Event::query().count().await.unwrap(), "kind": kind})
 }

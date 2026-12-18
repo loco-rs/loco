@@ -276,19 +276,19 @@ async fn ql09(db: &Db) -> Value {
     take();
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("select note")
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::filter(Note::id.eq(Id::<Note>::new(99)))
         .annotate("update note")
         .change()
         .set(Note::body, "x")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     Note::filter(Note::id.eq(Id::<Note>::new(99)))
         .annotate("delete note")
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     take()
@@ -300,21 +300,21 @@ async fn ql10(db: &Db) -> Value {
     Note::query()
         .annotate("a */ b /* c")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .annotate("/* wrapped */")
         .annotate("second")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .annotate("same")
         .annotate("same")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     take()
@@ -326,14 +326,14 @@ async fn ql11(db: &Db) -> Value {
     Note::query()
         .optimizer_hints("SeqScan(notes)")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Note::query()
         .optimizer_hints("NoIndexScan(notes)")
         .annotate("both")
         .filter(Note::id.eq(Id::<Note>::new(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     take()
@@ -345,7 +345,7 @@ async fn ql12(db: &Db) -> Value {
     take();
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("anno")
-        .all(db)
+        .all()
         .await
         .unwrap();
     let a = take();
@@ -357,7 +357,7 @@ async fn ql12(db: &Db) -> Value {
     );
     Note::filter(Note::id.eq(Id::<Note>::new(1)))
         .annotate("anno")
-        .all(db)
+        .all()
         .await
         .unwrap();
     let b = take();
@@ -395,5 +395,5 @@ async fn ql16(db: &Db) -> Value {
 
 /// QL15: tallies.
 async fn ql15(db: &Db) -> Value {
-    json!({"notes": Note::query().count(db).await.unwrap()})
+    json!({"notes": Note::query().count().await.unwrap()})
 }

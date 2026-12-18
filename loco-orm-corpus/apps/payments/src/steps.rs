@@ -95,7 +95,7 @@ async fn p01(db: &Db) -> Value {
             avg_decimal(Payment::amount),
         ))
         .order(Payment::currency)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -128,7 +128,7 @@ async fn latest(db: &Db, date: &str) -> Vec<Latest> {
     )
     .filter(Latest::rn.eq(1))
     .order(Latest::currency)
-    .all(db)
+    .all()
     .await
     .unwrap()
 }
@@ -162,7 +162,7 @@ async fn p03(db: &Db) -> Value {
             round_mode(usd!(), 2, RoundMode::Floor),
         ))
         .order(Payment::reference)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -177,7 +177,7 @@ async fn p04(db: &Db) -> Value {
     let mut out = Vec::new();
     for c in Currency::query()
         .order(Currency::code)
-        .all(db)
+        .all()
         .await
         .unwrap()
     {
@@ -191,7 +191,7 @@ async fn p04(db: &Db) -> Value {
                     round_mode(Payment::amount, digits, RoundMode::TowardZero),
                 ))
                 .order(Payment::reference)
-                .all(db)
+                .all()
                 .await
                 .unwrap();
         let scale = u32::try_from(digits).unwrap();
@@ -214,7 +214,7 @@ async fn p05(db: &Db) -> Value {
                 round(sum(usd!()), 2),
                 sum(round_mode(usd!(), 2, RoundMode::HalfEven)),
             ))
-            .first(db)
+            .first()
             .await
             .unwrap()
             .unwrap();
@@ -226,7 +226,7 @@ async fn p05(db: &Db) -> Value {
 async fn payment(db: &Db, reference: &str) -> Payment {
     Payment::query()
         .filter(Payment::reference.eq(reference))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -255,7 +255,7 @@ async fn capture(db: &Db, reference: &str, key: &str, amount: Decimal) -> (Captu
     // settles a race, and its violation is answered with the winner's row.
     if let Some(c) = Capture::query()
         .filter(Capture::idem_key.eq(key))
-        .first(db)
+        .first()
         .await
         .unwrap()
     {
@@ -266,7 +266,7 @@ async fn capture(db: &Db, reference: &str, key: &str, amount: Decimal) -> (Captu
         .set(Capture::idem_key, key)
         .set(Capture::amount, amount)
         .set(Capture::created_at, now())
-        .create(db)
+        .create()
         .await;
     match made {
         Ok(c) => {
@@ -276,7 +276,7 @@ async fn capture(db: &Db, reference: &str, key: &str, amount: Decimal) -> (Captu
         Err(e) if e.label() == "unique_violation" => {
             let c = Capture::query()
                 .filter(Capture::idem_key.eq(key))
-                .first(db)
+                .first()
                 .await
                 .unwrap()
                 .unwrap();
@@ -295,7 +295,7 @@ async fn p06(db: &Db) -> Value {
     let p = payment(db, "p-001").await;
     json!({"first_created": first, "replay_created": replay, "second_created": second,
            "retry_created": retried, "same_row": a.id == b.id, "retry_amount": dec(c.amount, 4),
-           "captured": dec(p.captured, 4), "captures": Capture::filter(Capture::payment_id.eq(p.id)).count(db).await.unwrap()})
+           "captured": dec(p.captured, 4), "captures": Capture::filter(Capture::payment_id.eq(p.id)).count().await.unwrap()})
 }
 
 /// P07 an over-capture is refused and rolled back whole (the capture row does not survive).
@@ -308,7 +308,7 @@ async fn p07(db: &Db) -> Value {
                 .set(Capture::idem_key, "k-over")
                 .set(Capture::amount, d("100.00"))
                 .set(Capture::created_at, now())
-                .create(tx)
+                .create()
                 .await?;
             settle(tx, p.id).await
         })
@@ -316,8 +316,8 @@ async fn p07(db: &Db) -> Value {
     let p = payment(db, "p-001").await;
     json!({"error": attempt.err().map(|e| e.label().to_string()),
            "captured": dec(p.captured, 4),
-           "captures": Capture::filter(Capture::payment_id.eq(p.id)).count(db).await.unwrap(),
-           "over_key": Capture::filter(Capture::idem_key.eq("k-over")).count(db).await.unwrap()})
+           "captures": Capture::filter(Capture::payment_id.eq(p.id)).count().await.unwrap(),
+           "over_key": Capture::filter(Capture::idem_key.eq("k-over")).count().await.unwrap()})
 }
 
 /// P08 split 45.50 into three cent-exact captures: the floor share each, the remainder to the first.
@@ -343,27 +343,27 @@ async fn p09(db: &Db) -> Value {
     Payment::filter(Payment::captured.gt(Decimal::ZERO) & Payment::captured.lt(Payment::amount))
         .change()
         .set(Payment::status, "partial")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     Payment::filter(Payment::captured.eq(Payment::amount))
         .change()
         .set(Payment::status, "captured")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let voided =
         Payment::filter(Payment::reference.eq("p-009") & Payment::captured.eq(Decimal::ZERO))
             .change()
             .set(Payment::status, "void")
-            .update_all(db)
+            .update_all()
             .await
             .unwrap();
     let rows: Vec<(String, i64)> = Payment::query()
         .group(Payment::status)
         .select((Payment::status, count()))
         .order(Payment::status)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"voided": voided, "by_status": rows.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>()})
@@ -384,7 +384,7 @@ async fn p10(db: &Db) -> Value {
             ),
         ))
         .order(Capture::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -403,7 +403,7 @@ async fn p11(db: &Db) -> Value {
     Currency::new()
         .set(Currency::code, "CHF")
         .set(Currency::exponent, 2)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Payment::new()
@@ -414,7 +414,7 @@ async fn p11(db: &Db) -> Value {
         .set(Payment::captured, Decimal::ZERO)
         .set(Payment::status, "authorized")
         .set(Payment::placed_on, day("2026-02-27"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let rows: Vec<(String, Option<Decimal>)> = Payment::query()
@@ -424,7 +424,7 @@ async fn p11(db: &Db) -> Value {
         .filter(Payment::reference.in_list(["p-001", "p-013", "p-005"]))
         .select((Payment::reference, usd!()))
         .order(Payment::reference)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let unpriced = Payment::query()
@@ -432,7 +432,7 @@ async fn p11(db: &Db) -> Value {
             FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day("2026-02-27")),
         )
         .filter(FxRate::id.is_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rows": rows.iter().map(|r| json!([r.0, odec(r.1, 8)])).collect::<Vec<_>>(),
@@ -447,7 +447,7 @@ async fn p12(db: &Db) -> Value {
         .set(Capture::idem_key, "fk")
         .set(Capture::amount, d("1"))
         .set(Capture::created_at, now())
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -456,7 +456,7 @@ async fn p12(db: &Db) -> Value {
         .set(Capture::idem_key, "zero")
         .set(Capture::amount, d("0"))
         .set(Capture::created_at, now())
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -464,7 +464,7 @@ async fn p12(db: &Db) -> Value {
         .set(FxRate::currency, "EUR")
         .set(FxRate::as_of, day("2026-02-27"))
         .set(FxRate::usd_per_unit, d("1.5"))
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
@@ -472,14 +472,14 @@ async fn p12(db: &Db) -> Value {
         .set(FxRate::currency, "EUR")
         .set(FxRate::as_of, day("2026-03-02"))
         .set(FxRate::usd_per_unit, d("-1"))
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
     let over = Payment::filter(Payment::id.eq(p.id))
         .change()
         .set(Payment::captured, d("1000"))
-        .update_all(db)
+        .update_all()
         .await
         .err()
         .map(|e| e.label().to_string());

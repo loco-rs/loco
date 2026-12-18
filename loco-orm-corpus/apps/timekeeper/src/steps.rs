@@ -81,7 +81,7 @@ async fn tk01(db: &Db) -> Value {
         .set(Event::name, "launch")
         .set(Event::starts_at, at_s("2026-12-11T10:00:00.123456Z"))
         .set(Event::starts_at0, at_s("2026-12-11T10:00:00Z"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"created": ev(&e), "reloaded": ev(&event(db, e.id.into_inner()).await)})
@@ -173,7 +173,7 @@ async fn tk06(db: &Db) -> Value {
         .set(Event::name, "prec")
         .set(Event::starts_at, at_s("2026-12-12T10:00:00.987654Z"))
         .set(Event::starts_at0, at_s("2026-12-12T10:00:00.987654Z"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let r = event(db, e.id.into_inner()).await;
@@ -196,7 +196,7 @@ async fn tk07(db: &Db) -> Value {
             .set(Event::starts_at, at_s("2026-12-20T00:00:00Z"))
             .set(Event::starts_at0, at_s("2026-12-20T00:00:00Z"))
             .set(Event::on_date, Some(d(day)))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -204,18 +204,18 @@ async fn tk07(db: &Db) -> Value {
         Event::filter(Event::on_date.between(d("2026-12-05"), d("2026-12-07")))
             .order((Event::on_date.asc(), Event::id.asc()))
             .select((Event::id, Event::on_date))
-            .all(db)
+            .all()
             .await
             .unwrap();
     let grouped: Vec<(Option<Date>, i64)> = Event::filter(Event::on_date.is_not_null())
         .group(Event::on_date)
         .select((Event::on_date, count()))
         .order(Event::on_date)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let min = Event::query().minimum(Event::on_date, db).await.unwrap();
-    let max = Event::query().maximum(Event::on_date, db).await.unwrap();
+    let min = Event::query().minimum(Event::on_date).await.unwrap();
+    let max = Event::query().maximum(Event::on_date).await.unwrap();
     json!({"between": between.iter().map(|(i, d)| json!([i.into_inner(), d.map(|d| d.to_string())])).collect::<Vec<_>>(),
            "grouped": grouped.iter().map(|(d, n)| json!([d.map(|d| d.to_string()), n])).collect::<Vec<_>>(),
            "min": min.map(|d| d.to_string()), "max": max.map(|d| d.to_string())})
@@ -239,25 +239,25 @@ async fn tk08(db: &Db) -> Value {
             .set(Event::starts_at, at_s("2026-12-21T00:00:00Z"))
             .set(Event::starts_at0, at_s("2026-12-21T00:00:00Z"))
             .set(Event::at_time, Some(t(s)))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     let ordered: Vec<(Id<Event>, Option<Time>)> = Event::filter(Event::at_time.is_not_null())
         .order((Event::at_time.asc(), Event::id.asc()))
         .select((Event::id, Event::at_time))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let morning: Vec<Id<Event>> =
         Event::filter(Event::at_time.between(t("08:00:00"), t("12:00:00")))
             .order(Event::id)
             .select(Event::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
-    let min = Event::query().minimum(Event::at_time, db).await.unwrap();
-    let max = Event::query().maximum(Event::at_time, db).await.unwrap();
+    let min = Event::query().minimum(Event::at_time).await.unwrap();
+    let max = Event::query().maximum(Event::at_time).await.unwrap();
     json!({"ordered": ordered.iter().map(|(i, t)| json!([i.into_inner(), tm(t)])).collect::<Vec<_>>(),
            "morning": morning.iter().map(|i| i.into_inner()).collect::<Vec<_>>(), "min": tm(&min), "max": tm(&max)})
 }
@@ -266,7 +266,7 @@ async fn ids_in(db: &Db, c: Cond<Event>) -> Vec<i64> {
     let v: Vec<Id<Event>> = Event::filter(c)
         .order(Event::id)
         .select(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     v.iter().map(|i| i.into_inner()).collect()
@@ -291,10 +291,10 @@ async fn tk10(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, Timestamp)> = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .order((Event::starts_at.desc(), Event::id.asc()))
         .select((Event::id, Event::starts_at))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let newest = Event::query().maximum(Event::starts_at, db).await.unwrap();
+    let newest = Event::query().maximum(Event::starts_at).await.unwrap();
     json!({"desc": rows.iter().map(|(i, t)| json!([i.into_inner(), ts(t)])).collect::<Vec<_>>(), "max": newest.as_ref().map(ts)})
 }
 
@@ -308,7 +308,7 @@ async fn tk11(db: &Db) -> Value {
         .unwrap();
     let rows = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"touched": n, "updated": rows.iter().map(|e| ts(&e.updated_at)).collect::<Vec<_>>()})
@@ -316,9 +316,9 @@ async fn tk11(db: &Db) -> Value {
 
 /// TK12: record_timestamps = false.
 async fn tk12(db: &Db) -> Value {
-    let l = Log::new().set(Log::msg, "hello").create(db).await.unwrap();
-    let l = l.change().set(Log::msg, "again").update(db).await.unwrap();
-    let r = Log::find(l.id, db).await.unwrap();
+    let l = Log::new().set(Log::msg, "hello").create().await.unwrap();
+    let l = l.change().set(Log::msg, "again").update().await.unwrap();
+    let r = Log::find(l.id).await.unwrap();
     json!({"created_at": ots(&r.created_at), "updated_at": ots(&r.updated_at), "msg": r.msg})
 }
 
@@ -343,7 +343,7 @@ async fn tk14(db: &Db) -> Value {
         .set(Event::starts_at, at_s("2026-12-22T00:00:00Z"))
         .set(Event::starts_at0, at_s("2026-12-22T00:00:00Z"))
         .set(Event::created_at, at_s("2020-01-02T03:04:05.678901Z"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!(ev(&event(db, e.id.into_inner()).await))
@@ -358,7 +358,7 @@ async fn tk15(db: &Db) -> Value {
     .group(date(Event::starts_at))
     .select((date(Event::starts_at), count()))
     .order(date(Event::starts_at))
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!(rows
@@ -369,9 +369,9 @@ async fn tk15(db: &Db) -> Value {
 
 /// TK16: final tallies.
 async fn tk16(db: &Db) -> Value {
-    json!({"events": Event::query().count(db).await.unwrap(), "projects": Project::query().count(db).await.unwrap(),
-           "tasks": Task::query().count(db).await.unwrap(), "comments": Comment::query().count(db).await.unwrap(),
-           "logs": Log::query().count(db).await.unwrap()})
+    json!({"events": Event::query().count().await.unwrap(), "projects": Project::query().count().await.unwrap(),
+           "tasks": Task::query().count().await.unwrap(), "comments": Comment::query().count().await.unwrap(),
+           "logs": Log::query().count().await.unwrap()})
 }
 
 /// TK17 (D2500, runs with `TZ=America/New_York`): a winter and a summer instant, written and read back; on SQLite the
@@ -381,14 +381,14 @@ async fn tk17(db: &Db) -> Value {
         .set(Event::name, "tz-winter")
         .set(Event::starts_at, at_s("2026-01-15T12:00:00Z"))
         .set(Event::starts_at0, at_s("2026-01-15T12:00:00Z"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let summer = Event::new()
         .set(Event::name, "tz-summer")
         .set(Event::starts_at, at_s("2026-07-15T12:00:00.250000Z"))
         .set(Event::starts_at0, at_s("2026-07-15T12:00:00Z"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -399,7 +399,7 @@ async fn tk17(db: &Db) -> Value {
                 "SELECT starts_at FROM events WHERE id = {}",
                 e.id.into_inner()
             ))
-            .one(db)
+            .one()
             .await
             .unwrap();
             json!(t)
@@ -427,14 +427,14 @@ async fn tk18(db: &Db) -> Value {
             .set(Event::name, name)
             .set(Event::starts_at, at_s("2026-01-01T00:00:00Z"))
             .set(Event::starts_at0, at_s("2026-01-01T00:00:00Z"))
-            .create(db)
+            .create()
             .await
             .unwrap();
         loco_orm::raw::execute(&format!(
             "UPDATE events SET starts_at = '{text}' WHERE id = {}",
             e.id.into_inner()
         ))
-        .run(db)
+        .run()
         .await
         .unwrap();
         out.push(json!([

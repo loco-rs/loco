@@ -36,8 +36,8 @@ fn seed_stamp() -> Timestamp {
 /// per topic, `[photo id, comments]` per photo.
 async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
     let value = step.await;
-    let topics = Topic::query().order(Topic::id).all(db).await.unwrap();
-    let photos = Photo::query().order(Photo::id).all(db).await.unwrap();
+    let topics = Topic::query().order(Topic::id).all().await.unwrap();
+    let photos = Photo::query().order(Photo::id).all().await.unwrap();
     json!({"result": value,
            "topics": topics.iter().map(|t| json!([*t.id.get(), t.replies_count, t.notes_total, t.comments_count,
                                                   t.updated_at != seed_stamp()])).collect::<Vec<_>>(),
@@ -52,7 +52,7 @@ async fn reply(db: &Db, topic: i64, body: &str) -> Reply {
     Reply::new()
         .set(Reply::topic_id, t(topic))
         .set(Reply::body, body)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -68,24 +68,24 @@ async fn k01(db: &Db) -> Value {
 /// K02 `destroy` of a reply moves the counter down.
 async fn k02(db: &Db) -> Value {
     let r = Reply::filter(Reply::body.eq("r3"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    r.destroy(db).await.unwrap();
+    r.destroy().await.unwrap();
     json!(null)
 }
 
 /// K03 a reply moved to another topic: the old owner counts one less, the new one one more.
 async fn k03(db: &Db) -> Value {
     let r = Reply::filter(Reply::body.eq("r2"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     r.change()
         .set(Reply::topic_id, t(2))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(null)
@@ -95,7 +95,7 @@ async fn k03(db: &Db) -> Value {
 async fn k04(db: &Db) -> Value {
     reply(db, 2, "r4").await;
     let n = Reply::filter(Reply::body.eq("r4"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     json!({"deleted": n})
@@ -104,8 +104,8 @@ async fn k04(db: &Db) -> Value {
 /// K05 `topic.replies.destroy_all`: every reply is destroyed and counted down.
 async fn k05(db: &Db) -> Value {
     reply(db, 2, "r5").await;
-    let topic = Topic::find(t(2), db).await.unwrap();
-    let gone = topic.assoc(Topic::replies).destroy_all(db).await.unwrap();
+    let topic = Topic::find(t(2)).await.unwrap();
+    let gone = topic.assoc(Topic::replies).destroy_all().await.unwrap();
     json!({"destroyed": gone.len()})
 }
 
@@ -113,10 +113,10 @@ async fn k05(db: &Db) -> Value {
 async fn k06(db: &Db) -> Value {
     let a = reply(db, 1, "r6").await;
     let b = reply(db, 1, "r7").await;
-    let topic = Topic::find(t(1), db).await.unwrap();
+    let topic = Topic::find(t(1)).await.unwrap();
     let n = topic
         .assoc(Topic::replies)
-        .delete_many(&[a, b], db)
+        .delete_many(&[a, b])
         .await
         .unwrap();
     json!({"deleted": n})
@@ -127,13 +127,13 @@ async fn k07(db: &Db) -> Value {
     Note::new()
         .set(Note::topic_id, t(1))
         .set(Note::body, "n1")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Note::new()
         .set(Note::topic_id, t(1))
         .set(Note::body, "n2")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!(null)
@@ -142,11 +142,11 @@ async fn k07(db: &Db) -> Value {
 /// K08 a note destroyed: counted down, the owner touched.
 async fn k08(db: &Db) -> Value {
     let n = Note::filter(Note::body.eq("n2"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    n.destroy(db).await.unwrap();
+    n.destroy().await.unwrap();
     json!(null)
 }
 
@@ -155,19 +155,19 @@ async fn k09(db: &Db) -> Value {
     Comment::new()
         .set(Comment::commentable, t(1))
         .set(Comment::body, "c1")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Comment::new()
         .set(Comment::commentable, t(1))
         .set(Comment::body, "c2")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Comment::new()
         .set(Comment::commentable, Id::<Photo>::new(1))
         .set(Comment::body, "c3")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!(null)
@@ -176,13 +176,13 @@ async fn k09(db: &Db) -> Value {
 /// K10 a comment moved from a topic to a photo: the topic counts one less, the photo one more.
 async fn k10(db: &Db) -> Value {
     let c = Comment::filter(Comment::body.eq("c2"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     c.change()
         .set(Comment::commentable, Id::<Photo>::new(1))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(null)
@@ -191,11 +191,11 @@ async fn k10(db: &Db) -> Value {
 /// K11 a polymorphic comment destroyed.
 async fn k11(db: &Db) -> Value {
     let c = Comment::filter(Comment::body.eq("c3"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    c.destroy(db).await.unwrap();
+    c.destroy().await.unwrap();
     json!(null)
 }
 
@@ -205,17 +205,17 @@ async fn k12(db: &Db) -> Value {
     Topic::counters([t(1)])
         .add(Topic::replies_count, 40)
         .add(Topic::comments_count, 50)
-        .update(db)
+        .update()
         .await
         .unwrap();
     Topic::counters([t(1)])
         .reset(Topic::replies)
-        .update(db)
+        .update()
         .await
         .unwrap();
     Topic::counters([t(1)])
         .reset(Topic::comments)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(null)
@@ -226,13 +226,13 @@ async fn k13(db: &Db) -> Value {
     let a = Topic::counters([t(2)])
         .add(Topic::replies_count, 3)
         .add(Topic::notes_total, 2)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let b = Topic::counters([t(2)])
         .add(Topic::replies_count, -1)
         .touch()
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"first": a, "touched": b})
@@ -242,17 +242,17 @@ async fn k13(db: &Db) -> Value {
 async fn k14(db: &Db) -> Value {
     let up = Topic::counters([t(1)])
         .add(Topic::comments_count, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let down = Topic::counters([t(1)])
         .add(Topic::comments_count, -1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let missing = Topic::counters([t(99)])
         .add(Topic::comments_count, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"up": up, "down": down, "missing": missing})
@@ -262,7 +262,7 @@ async fn k14(db: &Db) -> Value {
 async fn k15(db: &Db) -> Value {
     Topic::counters([t(2)])
         .add(Topic::notes_total, -10)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(null)
@@ -273,7 +273,7 @@ async fn k16(db: &Db) -> Value {
     let r = Reply::new()
         .set(Reply::topic_id, t(999))
         .set(Reply::body, "orphan")
-        .create(db)
+        .create()
         .await;
     json!({"error": r.err().map(|e| e.label().to_string())})
 }
@@ -285,7 +285,7 @@ async fn k17(db: &Db) -> Value {
             Reply::new()
                 .set(Reply::topic_id, t(1))
                 .set(Reply::body, "rolled")
-                .create(tx)
+                .create()
                 .await?;
             Err(Error::Configuration("rollback".into()))
         })
@@ -297,7 +297,7 @@ async fn k17(db: &Db) -> Value {
 async fn k18(db: &Db) -> Value {
     Topic::counters([t(1), t(2)])
         .reset((Topic::replies, Topic::notes, Topic::comments))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(null)

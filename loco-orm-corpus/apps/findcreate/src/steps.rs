@@ -106,9 +106,9 @@ fn raised(e: &Error) -> Value {
 
 async fn counts(db: &Db) -> Value {
     json!([
-        User::query().count(db).await.unwrap(),
-        Tag::query().count(db).await.unwrap(),
-        Note::query().count(db).await.unwrap()
+        User::query().count().await.unwrap(),
+        Tag::query().count().await.unwrap(),
+        Note::query().count().await.unwrap()
     ])
 }
 
@@ -121,9 +121,7 @@ async fn foc(db: &Db, email: &str, name: &str, role: &str) -> Value {
         db,
         User::query().find_or_create_by(
             User::email.eq(email),
-            User::new().set(User::name, name).set(User::role, role),
-            db,
-        ),
+            User::new().set(User::name, name).set(User::role, role)),
     )
     .await;
     let (u, created) = r.unwrap();
@@ -144,9 +142,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Bo") & User::role.eq("member"),
-            User::new().set(User::email, "unused@x.io"),
-            db,
-        ),
+            User::new().set(User::email, "unused@x.io")),
     )
     .await;
     let (u, c) = two.unwrap();
@@ -155,9 +151,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::name.eq("Zed") & User::role.eq("guest"),
-            User::new().set(User::email, "zed@x.io"),
-            db,
-        ),
+            User::new().set(User::email, "zed@x.io")),
     )
     .await;
     let (u, c) = none.unwrap();
@@ -168,9 +162,7 @@ async fn f02(db: &Db) -> Value {
             User::name.eq("Cy") & User::age.is_null(),
             User::new()
                 .set(User::email, "unused@x.io")
-                .set(User::role, "x"),
-            db,
-        ),
+                .set(User::role, "x")),
     )
     .await;
     let (u, c) = r.unwrap();
@@ -181,9 +173,7 @@ async fn f02(db: &Db) -> Value {
             User::name.eq("Nil") & User::age.is_null(),
             User::new()
                 .set(User::email, "nil@x.io")
-                .set(User::role, "guest"),
-            db,
-        ),
+                .set(User::role, "guest")),
     )
     .await;
     let (u, c) = r.unwrap();
@@ -192,9 +182,7 @@ async fn f02(db: &Db) -> Value {
         db,
         User::query().find_or_create_by(
             User::email.eq("lg@x.io") & User::logins.eq(7),
-            User::new().set(User::name, "Lg").set(User::role, "member"),
-            db,
-        ),
+            User::new().set(User::name, "Lg").set(User::role, "member")),
     )
     .await;
     let (u, c) = r.unwrap();
@@ -209,7 +197,7 @@ async fn tag_foc(db: &Db, name: &str, kind: Option<&str>) -> (Result<(Tag, bool)
     };
     logged(
         db,
-        Tag::query().find_or_create_by(Tag::name.eq(name), new, db),
+        Tag::query().find_or_create_by(Tag::name.eq(name), new),
     )
     .await
 }
@@ -236,9 +224,7 @@ async fn cof(db: &Db, email: &str, name: &str, role: &str) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq(email),
-            User::new().set(User::name, name).set(User::role, role),
-            db,
-        ),
+            User::new().set(User::name, name).set(User::role, role)),
     )
     .await;
     let (u, created) = r.unwrap();
@@ -259,9 +245,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Dup"),
-            User::new().set(User::role, "x"),
-            db,
-        ),
+            User::new().set(User::role, "x")),
     )
     .await;
     let mismatch = pair(raised(&r.err().unwrap()), v);
@@ -269,9 +253,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Ed"),
-            User::new().set(User::role, "x"),
-            db,
-        ),
+            User::new().set(User::role, "x")),
     )
     .await;
     let (u, c) = r.unwrap();
@@ -280,9 +262,7 @@ async fn f05(db: &Db) -> Value {
         db,
         User::query().create_or_find_by(
             User::email.eq("ed@x.io") & User::name.eq("Nope"),
-            User::new().set(User::role, "x"),
-            db,
-        ),
+            User::new().set(User::role, "x")),
     )
     .await;
     let bang = pair(raised(&r.err().unwrap()), v);
@@ -294,7 +274,7 @@ async fn f06(db: &Db) -> Value {
     let one = |name: &'static str| async move {
         logged(
             db,
-            Tag::query().create_or_find_by(Tag::name.eq(name), Tag::new(), db),
+            Tag::query().create_or_find_by(Tag::name.eq(name), Tag::new()),
         )
         .await
     };
@@ -326,22 +306,18 @@ async fn f07(db: &Db) -> Value {
             let (a, ac) = User::query()
                 .create_or_find_by(
                     User::email.eq("cy@x.io"),
-                    User::new().set(User::name, "Dup").set(User::role, "x"),
-                    tx,
-                )
+                    User::new().set(User::name, "Dup").set(User::role, "x"))
                 .await?;
             let b = User::new()
                 .set(User::email, "tx@x.io")
                 .set(User::name, "Tx")
                 .set(User::role, "member")
-                .create(tx)
+                .create()
                 .await?;
             let (c, cc) = User::query()
                 .create_or_find_by(
                     User::email.eq("tx@x.io"),
-                    User::new().set(User::name, "Dup").set(User::role, "x"),
-                    tx,
-                )
+                    User::new().set(User::name, "Dup").set(User::role, "x"))
                 .await?;
             Ok::<_, Error>(json!([user(&a, ac), user(&b, true), user(&c, cc)]))
         }),
@@ -354,23 +330,19 @@ async fn f07(db: &Db) -> Value {
             User::query()
                 .create_or_find_by(
                     User::email.eq("rb@x.io"),
-                    User::new().set(User::name, "Rb").set(User::role, "member"),
-                    tx,
-                )
+                    User::new().set(User::name, "Rb").set(User::role, "member"))
                 .await?;
             User::query()
                 .create_or_find_by(
                     User::email.eq("di@x.io"),
-                    User::new().set(User::name, "Dup").set(User::role, "x"),
-                    tx,
-                )
+                    User::new().set(User::name, "Dup").set(User::role, "x"))
                 .await?;
             Err::<(), _>(Error::not_found("rollback"))
         }),
     )
     .await;
     let rb = User::filter(User::email.eq("rb@x.io"))
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     json!({"inside": inside, "rolled": v, "counts": counts(db).await, "rb": rb})
@@ -393,9 +365,7 @@ async fn f08(db: &Db) -> Value {
         db,
         User::query().find_or_initialize_by(
             User::email.eq("flo@x.io"),
-            User::new().set(User::name, "Dup"),
-            db,
-        ),
+            User::new().set(User::name, "Dup")),
     )
     .await;
     let found = match r.unwrap() {
@@ -408,9 +378,7 @@ async fn f08(db: &Db) -> Value {
             User::email.eq("init@x.io"),
             User::new()
                 .set(User::name, "Init")
-                .set(User::role, "member"),
-            db,
-        ),
+                .set(User::role, "member")),
     )
     .await;
     let new = r.unwrap();
@@ -418,12 +386,12 @@ async fn f08(db: &Db) -> Value {
     let OrNew::New(b) = new else {
         return json!("unexpected");
     };
-    let (saved, v) = logged(db, b.create(db)).await;
+    let (saved, v) = logged(db, b.create()).await;
     let saved = saved.unwrap();
     let saved = json!([true, v, saved.id.into_inner(), ts(&saved.created_at)]);
     let (r, v) = logged(
         db,
-        User::query().find_or_initialize_by(User::email.eq("init@x.io"), User::new(), db),
+        User::query().find_or_initialize_by(User::email.eq("init@x.io"), User::new()),
     )
     .await;
     let again = match r.unwrap() {
@@ -445,9 +413,7 @@ async fn f09(db: &Db) -> Value {
         User::filter(User::role.eq("admin")).first_or_create(
             User::new()
                 .set(User::email, "unused@x.io")
-                .set(User::name, "Unused"),
-            db,
-        ),
+                .set(User::name, "Unused")),
     )
     .await;
     let admin = created(r, v);
@@ -456,9 +422,7 @@ async fn f09(db: &Db) -> Value {
         User::filter(User::role.eq("boss")).first_or_create(
             User::new()
                 .set(User::email, "boss@x.io")
-                .set(User::name, "Boss"),
-            db,
-        ),
+                .set(User::name, "Boss")),
     )
     .await;
     let boss = created(r, v);
@@ -467,9 +431,7 @@ async fn f09(db: &Db) -> Value {
         User::filter(User::role.eq("boss")).first_or_create(
             User::new()
                 .set(User::email, "other@x.io")
-                .set(User::name, "Other"),
-            db,
-        ),
+                .set(User::name, "Other")),
     )
     .await;
     let boss_again = created(r, v);
@@ -479,9 +441,7 @@ async fn f09(db: &Db) -> Value {
             User::new()
                 .set(User::email, "unused2@x.io")
                 .set(User::name, "Unused")
-                .set(User::role, "x"),
-            db,
-        ),
+                .set(User::role, "x")),
     )
     .await;
     let oldest = created(r, v);
@@ -490,9 +450,7 @@ async fn f09(db: &Db) -> Value {
         User::filter(User::role.eq("ghost")).first_or_initialize(
             User::new()
                 .set(User::email, "ghost@x.io")
-                .set(User::name, "Ghost"),
-            db,
-        ),
+                .set(User::name, "Ghost")),
     )
     .await;
     let init = match r.unwrap() {
@@ -533,18 +491,14 @@ async fn f10(db: &Db) -> Value {
             User::new()
                 .set(User::email, "r@x.io")
                 .set(User::name, "R")
-                .set(User::role, "m"),
-            db,
-        ),
+                .set(User::role, "m")),
     )
     .await;
     let range = pair(shape(&r.unwrap()), v);
     let (r, v) = logged(
         db,
         User::filter(User::role.in_list(["a", "b"])).first_or_initialize(
-            User::new().set(User::email, "a@x.io").set(User::name, "A"),
-            db,
-        ),
+            User::new().set(User::email, "a@x.io").set(User::name, "A")),
     )
     .await;
     let array = pair(shape(&r.unwrap()), v);
@@ -554,9 +508,7 @@ async fn f10(db: &Db) -> Value {
             User::new()
                 .set(User::email, "s@x.io")
                 .set(User::name, "S")
-                .set(User::role, "m"),
-            db,
-        ),
+                .set(User::role, "m")),
     )
     .await;
     let sql = pair(shape(&r.unwrap()), v);
@@ -566,9 +518,7 @@ async fn f10(db: &Db) -> Value {
             User::new()
                 .set(User::email, "n@x.io")
                 .set(User::name, "N")
-                .set(User::role, "m"),
-            db,
-        ),
+                .set(User::role, "m")),
     )
     .await;
     let negated = pair(shape(&r.unwrap()), v);
@@ -577,9 +527,7 @@ async fn f10(db: &Db) -> Value {
         User::filter(User::role.eq("vip") & User::age.eq(99)).first_or_create(
             User::new()
                 .set(User::email, "vip@x.io")
-                .set(User::name, "Vip"),
-            db,
-        ),
+                .set(User::name, "Vip")),
     )
     .await;
     let (u, _) = r.unwrap();
@@ -592,7 +540,7 @@ async fn f10(db: &Db) -> Value {
 
 macro_rules! check {
     ($db:expr, $q:expr) => {{
-        let (r, v) = logged($db, $q.exists($db)).await;
+        let (r, v) = logged($db, $q.exists()).await;
         pair(json!(r.unwrap()), v)
     }};
 }
@@ -625,11 +573,11 @@ async fn f11(db: &Db) -> Value {
 
 macro_rules! five {
     ($db:expr, $q:expr) => {{
-        let any = { let (r, v) = logged($db, $q.exists($db)).await; pair(json!(r.unwrap()), v) };
-        let none = { let (r, v) = logged($db, $q.has_none($db)).await; pair(json!(r.unwrap()), v) };
-        let one = { let (r, v) = logged($db, $q.exactly_one($db)).await; pair(json!(r.unwrap()), v) };
-        let many = { let (r, v) = logged($db, $q.many($db)).await; pair(json!(r.unwrap()), v) };
-        let empty = { let (r, v) = logged($db, $q.is_empty($db)).await; pair(json!(r.unwrap()), v) };
+        let any = { let (r, v) = logged($db, $q.exists()).await; pair(json!(r.unwrap()), v) };
+        let none = { let (r, v) = logged($db, $q.has_none()).await; pair(json!(r.unwrap()), v) };
+        let one = { let (r, v) = logged($db, $q.exactly_one()).await; pair(json!(r.unwrap()), v) };
+        let many = { let (r, v) = logged($db, $q.many()).await; pair(json!(r.unwrap()), v) };
+        let empty = { let (r, v) = logged($db, $q.is_empty()).await; pair(json!(r.unwrap()), v) };
         json!({"any": any, "none": none, "one": one, "many": many, "empty": empty})
     }};
 }
@@ -678,7 +626,7 @@ async fn f13(db: &Db) -> Value {
 /// findcreate.14 loaded relations answer without a statement; the block forms load.
 async fn f14(db: &Db) -> Value {
     let members = || User::filter(User::role.eq("member"));
-    let (loaded, v) = logged(db, members().load(db)).await;
+    let (loaded, v) = logged(db, members().load()).await;
     let loaded = loaded.unwrap();
     let load = pair(json!(loaded.size()), v);
     let (r, v) = logged(db, async {
@@ -694,12 +642,12 @@ async fn f14(db: &Db) -> Value {
     })
     .await;
     let predicates = pair(r, v);
-    let (r, v) = logged(db, members().exists(db)).await;
+    let (r, v) = logged(db, members().exists()).await;
     let exists = pair(json!(r.unwrap()), v);
-    let (r, v) = logged(db, members().count(db)).await;
+    let (r, v) = logged(db, members().count()).await;
     let count = pair(json!(r.unwrap()), v);
     let age = |u: &User| u.age;
-    let (rows, v) = logged(db, members().all(db)).await;
+    let (rows, v) = logged(db, members().all()).await;
     let rows = rows.unwrap();
     let block_any = pair(json!(rows.iter().any(|u| age(u) == Some(28))), v.clone());
     let block_none = pair(json!(!rows.iter().any(|u| age(u) == Some(28))), v.clone());
@@ -713,11 +661,11 @@ async fn f14(db: &Db) -> Value {
     );
     let (r, v) = logged(db, async {
         let a = User::filter(User::role.eq("guest"))
-            .exists(db)
+            .exists()
             .await
             .unwrap();
         let n = User::filter(User::role.eq("guest"))
-            .has_none(db)
+            .has_none()
             .await
             .unwrap();
         json!([a, n])
@@ -729,7 +677,7 @@ async fn f14(db: &Db) -> Value {
 
 macro_rules! sole {
     ($db:expr, $q:expr, $f:expr) => {{
-        let (r, v) = logged($db, $q.sole($db)).await;
+        let (r, v) = logged($db, $q.sole()).await;
         let value = match r {
             Ok(row) => json!($f(&row)),
             Err(e) => raised(&e),
@@ -765,7 +713,7 @@ async fn f16(db: &Db) -> Value {
         .change()
         .set(User::logins, 1)
         .no_touch()
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let again = cof(db, "ada@x.io", "Dup", "x").await;
@@ -776,16 +724,14 @@ async fn f16(db: &Db) -> Value {
             User::new()
                 .set(User::name, "Last")
                 .set(User::role, "guest")
-                .set(User::age, 1),
-            db,
-        ),
+                .set(User::age, 1)),
     )
     .await;
     let (u, c) = r.unwrap();
     let made = pair(user(&u, c), v);
     let (r, v) = logged(
         db,
-        User::query().find_or_create_by(User::email.eq("last@x.io"), User::new(), db),
+        User::query().find_or_create_by(User::email.eq("last@x.io"), User::new()),
     )
     .await;
     let (u, c) = r.unwrap();
@@ -797,7 +743,7 @@ async fn f16(db: &Db) -> Value {
         .group(User::role)
         .order(User::role)
         .select((User::role, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"again": again, "made": made, "find": find, "sole": sole, "roles": roles, "counts": counts(db).await})

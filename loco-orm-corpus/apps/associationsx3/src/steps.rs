@@ -45,7 +45,7 @@ async fn counted<T>(db: &Db, run: impl Future<Output = T>) -> (T, usize) {
 
 async fn writer(db: &Db, uid: &str) -> Writer {
     Writer::filter(Writer::uid.eq(uid))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -53,7 +53,7 @@ async fn writer(db: &Db, uid: &str) -> Writer {
 
 async fn article(db: &Db, title: &str) -> Article {
     Article::filter(Article::title.eq(title))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -70,7 +70,7 @@ macro_rules! titles {
 
 macro_rules! titles_of {
     ($q:expr, $db:expr) => {{
-        let rows = $q.all($db).await.unwrap();
+        let rows = $q.all().await.unwrap();
         titles!(rows)
     }};
 }
@@ -86,7 +86,7 @@ async fn k01(db: &Db) -> Value {
         .joins(Writer::articles)
         .distinct()
         .order(Writer::name)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -95,7 +95,7 @@ async fn k01(db: &Db) -> Value {
     let with = Writer::query()
         .includes(Writer::articles)
         .order(Writer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let preloaded: Vec<Value> = with
@@ -104,10 +104,10 @@ async fn k01(db: &Db) -> Value {
         .collect();
     json!({"ann": titles_of!(ann.related(Writer::articles), db), "bob": titles_of!(bob.related(Writer::articles), db),
            "cy": titles_of!(cy.related(Writer::articles), db),
-           "size": [ann.assoc(Writer::articles).collection().size(db).await.unwrap(), cy.assoc(Writer::articles).collection().size(db).await.unwrap()],
+           "size": [ann.assoc(Writer::articles).collection().size().await.unwrap(), cy.assoc(Writer::articles).collection().size().await.unwrap()],
            "joined": joined, "preloaded": preloaded,
            "where": titles_of!(Article::filter(Article::writer.is(&ann).unwrap()), db),
-           "exists": Article::filter(Article::title.eq("a2")).filter(Article::writer.is(&ann).unwrap()).exists(db).await.unwrap()})
+           "exists": Article::filter(Article::title.eq("a2")).filter(Article::writer.is(&ann).unwrap()).exists().await.unwrap()})
 }
 
 /// K02 writers store the owner's uid, not its id.
@@ -119,9 +119,7 @@ async fn k02(db: &Db) -> Value {
             Article::new()
                 .set(Article::title, "c1")
                 .set(Article::position, 1)
-                .set(Article::published, true),
-            db,
-        )
+                .set(Article::published, true))
         .await
         .unwrap();
     let built = articles.build(
@@ -135,11 +133,11 @@ async fn k02(db: &Db) -> Value {
         .set(Article::title, "c3")
         .set(Article::position, 3)
         .set(Article::published, true)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    articles.push(&pushed, db).await.unwrap();
-    let stored = Article::find(pushed.id, db).await.unwrap();
+    articles.push(&pushed).await.unwrap();
+    let stored = Article::find(pushed.id).await.unwrap();
     json!({"made": made.writer_uid, "built": built.get(Article::writer_uid), "built_new": true,
            "pushed": stored.writer_uid, "titles": titles_of!(cy.related(Writer::articles), db)})
 }
@@ -148,7 +146,7 @@ async fn k02(db: &Db) -> Value {
 async fn k03(db: &Db) -> Value {
     async fn name_of(a: &Article, db: &Db) -> Option<String> {
         a.related(Article::writer)
-            .first(db)
+            .first()
             .await
             .unwrap()
             .map(|w| w.name)
@@ -161,7 +159,7 @@ async fn k03(db: &Db) -> Value {
     let with = Article::query()
         .includes(Article::writer)
         .order(Article::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let preloaded: Vec<Value> = with
@@ -171,26 +169,26 @@ async fn k03(db: &Db) -> Value {
     let moved = article(db, "b1").await;
     moved
         .assoc(Article::writer)
-        .set(&writer(db, "w3").await, db)
+        .set(&writer(db, "w3").await)
         .await
         .unwrap();
     let cleared = article(db, "a3").await;
-    cleared.assoc(Article::writer).clear(db).await.unwrap();
+    cleared.assoc(Article::writer).clear().await.unwrap();
     json!({"linked": name_of(&linked, db).await, "orphan": name_of(&orphan, db).await, "dangling": name_of(&dangling, db).await,
-           "preloaded": preloaded, "moved_uid": Article::find(moved.id, db).await.unwrap().writer_uid,
-           "cleared_uid": Article::find(cleared.id, db).await.unwrap().writer_uid})
+           "preloaded": preloaded, "moved_uid": Article::find(moved.id).await.unwrap().writer_uid,
+           "cleared_uid": Article::find(cleared.id).await.unwrap().writer_uid})
 }
 
 /// K04 inverse_of: the child already knows its owner.
 async fn k04(db: &Db) -> Value {
     let ann = writer(db, "w1").await;
-    let loaded = ann.related(Writer::articles).all(db).await.unwrap();
+    let loaded = ann.related(Writer::articles).all().await.unwrap();
     let first = &loaded[0];
     let (_owner, n) = counted(db, async { first.writer().map(|w| w.name.clone()) }).await;
     let (fresh, m) = counted(db, async {
-        let a = Article::find(first.id, db).await.unwrap();
+        let a = Article::find(first.id).await.unwrap();
         a.related(Article::writer)
-            .first(db)
+            .first()
             .await
             .unwrap()
             .map(|w| w.name)
@@ -205,7 +203,7 @@ async fn k05(db: &Db) -> Value {
     macro_rules! one {
         ($w:expr, $rel:expr, $db:expr) => {
             $w.related($rel)
-                .first($db)
+                .first()
                 .await
                 .unwrap()
                 .map(|a| a.title.clone())
@@ -227,7 +225,7 @@ async fn k05(db: &Db) -> Value {
         .set(Article::title, "a9")
         .set(Article::position, 9)
         .set(Article::published, false)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let ann = writer(db, "w1").await;
@@ -239,7 +237,7 @@ async fn k05(db: &Db) -> Value {
         .includes(Writer::latest)
         .includes(Writer::top_published)
         .order(Writer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let preloaded: Vec<Value> = with
@@ -260,7 +258,7 @@ async fn k06(db: &Db) -> Value {
     let ann = writer(db, "w1").await;
     let articles = ann.assoc(Writer::articles);
     let mut c = articles.collection();
-    c.load(db).await.unwrap();
+    c.load().await.unwrap();
     let stale = titles!(c
         .iter()
         .collect::<Vec<_>>()
@@ -272,7 +270,7 @@ async fn k06(db: &Db) -> Value {
         .set(Article::title, "a10")
         .set(Article::position, 10)
         .set(Article::published, true)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let still = titles!(c
@@ -284,22 +282,22 @@ async fn k06(db: &Db) -> Value {
     let was_loaded = c.loaded();
     c.reset();
     let after_reset_loaded = c.loaded();
-    c.load(db).await.unwrap();
+    c.load().await.unwrap();
     let after_reset = titles!(c.iter().cloned().collect::<Vec<Article>>());
     Article::new()
         .set(Article::writer_uid, Some("w1".to_owned()))
         .set(Article::title, "a11")
         .set(Article::position, 11)
         .set(Article::published, true)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    c.reload(db).await.unwrap();
+    c.reload().await.unwrap();
     let reloaded = titles!(c.iter().cloned().collect::<Vec<Article>>());
-    let (size_loaded, loaded_statements) = counted(db, async { c.size(db).await.unwrap() }).await;
+    let (size_loaded, loaded_statements) = counted(db, async { c.size().await.unwrap() }).await;
     c.reset();
     let (size_unloaded, unloaded_statements) =
-        counted(db, async { c.size(db).await.unwrap() }).await;
+        counted(db, async { c.size().await.unwrap() }).await;
     json!({"stale": stale, "still": still, "was_loaded": was_loaded, "after_reset_loaded": after_reset_loaded, "after_reset": after_reset,
            "reloaded": reloaded, "size": [size_loaded, loaded_statements, size_unloaded, unloaded_statements]})
 }

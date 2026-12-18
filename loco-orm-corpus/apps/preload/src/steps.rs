@@ -83,7 +83,7 @@ async fn p01(db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(Author::posts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.iter().map(author_posts).collect::<Vec<_>>())
@@ -95,7 +95,7 @@ async fn p02(db: &Db) -> Value {
         .eager_load(Author::posts)
         .filter(Post::published.eq(true))
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -112,7 +112,7 @@ async fn p03(db: &Db) -> Value {
     let rows = Author::query()
         .eager_load(Author::posts)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -130,7 +130,7 @@ async fn p04(db: &Db) -> Value {
         .filter(Author::active.eq(true))
         .order(Author::id)
         .includes(Author::posts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.iter().map(author_posts).collect::<Vec<_>>())
@@ -150,7 +150,7 @@ async fn p06(db: &Db) -> Value {
                 .order(Post::id)
                 .includes(Post::comments.order(Comment::id).includes(Comment::author)),
         )
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -178,7 +178,7 @@ async fn p07(db: &Db) -> Value {
         .includes(Author::posts)
         .includes(Author::pictures)
         .includes(Author::comments)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -197,7 +197,7 @@ async fn p08(db: &Db) -> Value {
     let rows = Picture::query()
         .order(Picture::id)
         .includes(Picture::imageable)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -214,7 +214,7 @@ async fn p09(db: &Db) -> Value {
     let rows = Post::query()
         .order(Post::id)
         .includes(Post::tags)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -231,7 +231,7 @@ async fn p10(db: &Db) -> Value {
     let rows = Author::query()
         .order(Author::id)
         .includes(Author::posts.order(Post::id).includes(Post::tags))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -251,13 +251,13 @@ async fn p11(db: &Db) -> Value {
     let posts = Post::query()
         .order(Post::id)
         .includes(Post::good_comments)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let tags = Tag::query()
         .order(Tag::id)
         .includes(Tag::posts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -273,7 +273,7 @@ async fn p12(db: &Db) -> Value {
         .includes(Post::pictures)
         .includes(Post::category)
         .includes(Post::author)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let _ = Category::query();
@@ -293,7 +293,7 @@ async fn p12(db: &Db) -> Value {
 
 /// P13 Preloader over rows in hand.
 async fn p13(db: &Db) -> Value {
-    let authors = Author::query().order(Author::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all().await.unwrap();
     let rows = Author::query()
         .includes(Author::posts)
         .preload_onto(authors, db)
@@ -308,15 +308,15 @@ async fn p14(db: &Db) -> Value {
         .strict_loading()
         .includes(Author::posts.includes(Post::comments))
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let p1 = &authors[0].posts()[0];
     json!({
         "posts": authors[0].posts().len(),
         "comments": p1.comments().len(),
-        "lazy_category": refusal(p1.related(Post::category).sole(db).await),
-        "lazy_author_comments": refusal(authors[0].related(Author::comments).all(db).await),
+        "lazy_category": refusal(p1.related(Post::category).sole().await),
+        "lazy_author_comments": refusal(authors[0].related(Author::comments).all().await),
         "marked": p1.is_strict_loading(),
     })
 }
@@ -325,21 +325,21 @@ async fn p14(db: &Db) -> Value {
 async fn p15(db: &Db) -> Value {
     let sp = StrictPost::query()
         .order(StrictPost::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let loaded = StrictPost::query()
         .includes(StrictPost::author)
         .order(StrictPost::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     json!({
-        "lazy": refusal(sp.related(StrictPost::author).sole(db).await),
+        "lazy": refusal(sp.related(StrictPost::author).sole().await),
         "preloaded": loaded.author().name,
-        "lazy_has_many": refusal(sp.related(StrictPost::comments).all(db).await),
+        "lazy_has_many": refusal(sp.related(StrictPost::comments).all().await),
         "flag": sp.is_strict_loading(),
     })
 }
@@ -348,19 +348,19 @@ async fn p15(db: &Db) -> Value {
 async fn p16(db: &Db) -> Value {
     let a = StrictAuthor::query()
         .order(StrictAuthor::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let pre = StrictAuthor::query()
         .includes(StrictAuthor::posts)
         .order(StrictAuthor::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     json!({
-        "lazy": refusal(a.related(StrictAuthor::posts).all(db).await),
+        "lazy": refusal(a.related(StrictAuthor::posts).all().await),
         "preload": pre.posts().len(),
         "marked": pre.posts()[0].is_strict_loading(),
     })

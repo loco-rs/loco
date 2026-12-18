@@ -43,7 +43,7 @@ async fn k01(db: &Db) -> Value {
 /// K02 a column added behind the cache's back: the names stay the old list.
 async fn k02(db: &Db) -> Value {
     raw::execute("ALTER TABLE items ADD COLUMN rating integer")
-        .run(db)
+        .run()
         .await
         .unwrap();
     json!({"names": db.column_names("items").await.unwrap()})
@@ -131,7 +131,7 @@ async fn k07(db: &Db) -> Value {
     });
     let made = Legacy::new()
         .set(Legacy::name, "fresh")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let insert = log.lock().unwrap().first().cloned().unwrap_or_default();
@@ -144,7 +144,7 @@ async fn k07(db: &Db) -> Value {
         "SELECT secret FROM legacies WHERE id = {}",
         made.id.get()
     ))
-    .one(db)
+    .one()
     .await
     .unwrap();
     json!({"names": names, "ignored": Legacy::IGNORED_COLUMN_NAMES, "sql": sql,
@@ -158,7 +158,7 @@ async fn k08(db: &Db) -> Value {
     let narrowed = Item::query()
         .order(Item::id)
         .select_partial((Item::id, Item::name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();

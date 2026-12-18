@@ -22,7 +22,7 @@ pub const ALL: &[(&str, Step)] = &[
 async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
     q.order(Category::id)
         .select(Category::name)
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
@@ -31,7 +31,7 @@ async fn counts(db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Category>, i32)> = Category::query()
         .order(Category::id)
         .select((Category::id, Category::children_count))
-        .all(db)
+        .all()
         .await
         .unwrap();
     rows.into_iter()
@@ -41,12 +41,12 @@ async fn counts(db: &Db) -> Vec<Value> {
 
 /// Z01 roots, children, parent, siblings.
 async fn z01(db: &Db) -> Value {
-    let a1 = Category::find(2, db).await.unwrap();
-    let a1a = Category::find(4, db).await.unwrap();
+    let a1 = Category::find(2).await.unwrap();
+    let a1a = Category::find(4).await.unwrap();
     let parent: Vec<String> = a1a
         .related(Category::parent)
         .select(Category::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let siblings = names(
@@ -68,18 +68,18 @@ async fn z02(db: &Db) -> Value {
     let kid = Category::new()
         .set(Category::name, "Bx")
         .set(Category::parent_id, Some(Id::new(8)))
-        .create(db)
+        .create()
         .await
         .unwrap();
     out.insert("after_create".into(), json!(counts(db).await));
-    let a1a1 = Category::find(7, db).await.unwrap();
+    let a1a1 = Category::find(7).await.unwrap();
     a1a1.change()
         .set(Category::parent_id, Some(Id::new(5)))
-        .update(db)
+        .update()
         .await
         .unwrap();
     out.insert("after_reparent".into(), json!(counts(db).await));
-    kid.destroy(db).await.unwrap();
+    kid.destroy().await.unwrap();
     out.insert("after_delete".into(), json!(counts(db).await));
     Value::Object(out)
 }
@@ -100,18 +100,18 @@ async fn z03(db: &Db) -> Value {
 }
 
 async fn user_names(q: Query<User>, db: &Db) -> Vec<String> {
-    q.order(User::id).select(User::name).all(db).await.unwrap()
+    q.order(User::id).select(User::name).all().await.unwrap()
 }
 
 /// Z04 followers and following through the join table.
 async fn z04(db: &Db) -> Value {
-    let u1 = User::find(1, db).await.unwrap();
+    let u1 = User::find(1).await.unwrap();
     let following = user_names(u1.related(User::following), db).await;
     let followers = user_names(u1.related(User::followers), db).await;
     let loaded = User::query()
         .includes(User::following)
         .order(User::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_user: Vec<Value> = loaded
@@ -132,10 +132,10 @@ async fn z04(db: &Db) -> Value {
 /// Z05 `dependent` down a tree.
 async fn z05(db: &Db) -> Value {
     let before = counts(db).await;
-    Category::find(2, db)
+    Category::find(2)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let left = names(Category::query(), db).await;

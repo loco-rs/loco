@@ -135,7 +135,7 @@ async fn close_period(db: &Db, pid: i64) -> Value {
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(pid)))
                 .lock()
-                .first(tx)
+                .first().on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -146,7 +146,7 @@ async fn close_period(db: &Db, pid: i64) -> Value {
             let (mut n, mut gross, mut net) = (0i64, Decimal::ZERO, Decimal::ZERO);
             for e in Employee::filter(Employee::active.eq(true))
                 .order(Employee::id)
-                .all(tx)
+                .all().on(tx)
                 .await?
             {
                 let Some(c) = compute(tx, &e, pid).await? else {
@@ -159,7 +159,7 @@ async fn close_period(db: &Db, pid: i64) -> Value {
                     .set(Payslip::deducted, c.deducted)
                     .set(Payslip::net, c.net)
                     .set(Payslip::created_at, now())
-                    .create(tx)
+                    .create().on(tx)
                     .await?;
                 n += 1;
                 gross += c.gross;
@@ -168,7 +168,7 @@ async fn close_period(db: &Db, pid: i64) -> Value {
             p.change()
                 .set(PayPeriod::status, "closed".to_string())
                 .set(PayPeriod::closed_at, Some(now()))
-                .update(tx)
+                .update().on(tx)
                 .await?;
             Ok(Ok((n, gross, net)))
         })
@@ -190,13 +190,13 @@ async fn p01(db: &Db) -> Value {
         .order(Employee::dept)
         .group(Employee::dept)
         .select((Employee::dept, count_of(Employee::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let inactive: Vec<String> = Employee::filter(Employee::active.eq(false))
         .select(Employee::code)
         .order(Employee::code)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -209,7 +209,7 @@ async fn p01(db: &Db) -> Value {
 async fn p02(db: &Db) -> Value {
     let emps = Employee::filter(Employee::id.le(Id::new(8)))
         .order(Employee::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = vec![];
@@ -232,12 +232,12 @@ async fn p03(db: &Db) -> Value {
             round(Employee::hourly_rate * Decimal::new(115, 2), 2),
         ))
         .order(Employee::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let total: Option<Decimal> = Employee::query()
         .select(sum(Employee::hourly_rate))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .flatten();
@@ -251,12 +251,12 @@ async fn p03(db: &Db) -> Value {
 async fn p04(db: &Db) -> Value {
     let first = close_period(db, 3).await;
     let again = close_period(db, 3).await;
-    let p = PayPeriod::find(Id::new(3), db).await.unwrap();
+    let p = PayPeriod::find(Id::new(3)).await.unwrap();
     let retro: Vec<(i64, Decimal)> =
         Payslip::filter(Payslip::period_id.eq(3) & Payslip::employee_id.in_list([2_i64, 3, 5]))
             .select((Payslip::employee_id, Payslip::gross))
             .order(Payslip::employee_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!({
@@ -281,7 +281,7 @@ async fn p05(db: &Db) -> Value {
         .collect();
     losers.sort();
     let slips = Payslip::filter(Payslip::period_id.eq(4))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"winners": winners.len(), "losers": losers, "payslips": slips, "result": winners.first()})
@@ -293,7 +293,7 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(period)))
                 .lock()
-                .first(tx)
+                .first().on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -307,7 +307,7 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
                 .set(Timesheet::worked_on, day(worked_on))
                 .set(Timesheet::hours, hours)
                 .set(Timesheet::approved, true)
-                .create(tx)
+                .create().on(tx)
                 .await?;
             Ok(Ok(*t.id.get()))
         })
@@ -336,7 +336,7 @@ async fn p07(db: &Db) -> Value {
     async fn retro(db: &Db, emp: i64, source: i64, delta: Decimal) -> Value {
         let r = db
             .transaction_with(imm(), async |tx| {
-                let src = PayPeriod::find(Id::new(source), tx).await?;
+                let src = PayPeriod::find(Id::new(source)).on(tx).await?;
                 if src.status != "closed" {
                     return Ok::<_, loco_orm::Error>(Err("not_closed"));
                 }
@@ -344,7 +344,7 @@ async fn p07(db: &Db) -> Value {
                     PayPeriod::status.eq("open") & PayPeriod::starts_on.gt(src.ends_on),
                 )
                 .order(PayPeriod::starts_on)
-                .first(tx)
+                .first().on(tx)
                 .await?
                 else {
                     return Ok(Err("no_open_period"));
@@ -355,9 +355,9 @@ async fn p07(db: &Db) -> Value {
                     .set(Adjustment::apply_period_id, *target.id.get())
                     .set(Adjustment::hours_delta, delta)
                     .set(Adjustment::note, "correction".to_string())
-                    .create(tx)
+                    .create().on(tx)
                     .await?;
-                let e = Employee::find(Id::new(emp), tx).await?;
+                let e = Employee::find(Id::new(emp)).on(tx).await?;
                 let c = compute(tx, &e, *target.id.get()).await?.unwrap();
                 Ok(Ok((target.label, c.gross, c.net)))
             })
@@ -368,14 +368,14 @@ async fn p07(db: &Db) -> Value {
             Err(e) => err(&e),
         }
     }
-    let e1 = Employee::find(Id::new(1), db).await.unwrap();
+    let e1 = Employee::find(Id::new(1)).await.unwrap();
     let before = compute(db, &e1, 3).await.unwrap().unwrap();
     json!({
         "before": dec(before.gross, 2),
         "closed_source": retro(db, 1, 1, Decimal::new(225, 2)).await,
         "negative": retro(db, 1, 2, Decimal::new(-175, 2)).await,
         "open_source": retro(db, 1, 6, Decimal::ONE).await,
-        "adjustments": Adjustment::query().count(db).await.unwrap(),
+        "adjustments": Adjustment::query().count().await.unwrap(),
     })
 }
 
@@ -397,14 +397,14 @@ async fn p08(db: &Db) -> Value {
         .order(OrgNode::depth)
         .group(OrgNode::depth)
         .select((OrgNode::depth, count_of(Payslip::id), sum(Payslip::net)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let heads: Vec<(i32, i64)> = tree()
         .order(OrgNode::depth)
         .group(OrgNode::depth)
         .select((OrgNode::depth, count_of(OrgNode::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -430,7 +430,7 @@ async fn p09(db: &Db) -> Value {
             count_of(Timesheet::id),
             sum(Timesheet::hours),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -469,7 +469,7 @@ async fn p10(db: &Db) -> Value {
             sum(Payslip::net).over(w()),
             lag(Payslip::net).over(w()),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -487,14 +487,14 @@ async fn p10(db: &Db) -> Value {
 async fn p11(db: &Db) -> Value {
     let slips = Payslip::query()
         .order((Payslip::period_id, Payslip::employee_id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let (mut checked, mut bad) = (0i64, 0i64);
     let mut by_code: std::collections::BTreeMap<String, Decimal> = Default::default();
     for s in &slips {
         let deds: Vec<Deduction> = Deduction::filter(Deduction::employee_id.eq(s.employee_id))
-            .all(db)
+            .all()
             .await
             .unwrap();
         let mut total = Decimal::ZERO;
@@ -538,7 +538,7 @@ async fn p12(db: &Db) -> Value {
             sum(Payslip::net).over(Window::named("w")),
             lag(Payslip::net).over(Window::named("w")),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -560,14 +560,14 @@ async fn p13(db: &Db) -> Value {
         .set(Payslip::deducted, Decimal::ZERO)
         .set(Payslip::net, Decimal::ONE)
         .set(Payslip::created_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let result = close_period(db, 5).await;
-    let p = PayPeriod::find(Id::new(5), db).await.unwrap();
+    let p = PayPeriod::find(Id::new(5)).await.unwrap();
     json!({
         "result": result, "status": p.status,
-        "payslips": Payslip::filter(Payslip::period_id.eq(5)).count(db).await.unwrap(),
+        "payslips": Payslip::filter(Payslip::period_id.eq(5)).count().await.unwrap(),
     })
 }
 
@@ -577,19 +577,19 @@ async fn p14(db: &Db) -> Value {
     Deduction::filter(Deduction::employee_id.eq(3) & Deduction::code.eq("health"))
         .change()
         .set(Deduction::amount, Decimal::new(999990000, 4))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let r = db
         .transaction_with(imm(), async |tx| {
             let p = PayPeriod::filter(PayPeriod::id.eq(Id::new(6)))
                 .lock()
-                .one(tx)
+                .one().on(tx)
                 .await?;
             let (mut paid, mut skipped) = (0i64, vec![]);
             for e in Employee::filter(Employee::active.eq(true))
                 .order(Employee::id)
-                .all(tx)
+                .all().on(tx)
                 .await?
             {
                 let Some(c) = compute(tx, &e, 6).await? else {
@@ -605,7 +605,7 @@ async fn p14(db: &Db) -> Value {
                             .set(Payslip::deducted, c.deducted)
                             .set(Payslip::net, c.net)
                             .set(Payslip::created_at, now())
-                            .create(sp)
+                            .create()
                             .await
                     })
                     .await;
@@ -617,7 +617,7 @@ async fn p14(db: &Db) -> Value {
             p.change()
                 .set(PayPeriod::status, "closed".to_string())
                 .set(PayPeriod::closed_at, Some(now()))
-                .update(tx)
+                .update().on(tx)
                 .await?;
             Ok::<_, loco_orm::Error>((paid, skipped))
         })
@@ -625,8 +625,8 @@ async fn p14(db: &Db) -> Value {
     match r {
         Ok((paid, skipped)) => json!({
             "paid": paid, "skipped": skipped,
-            "status": PayPeriod::find(Id::new(6), db).await.unwrap().status,
-            "payslips": Payslip::filter(Payslip::period_id.eq(6)).count(db).await.unwrap(),
+            "status": PayPeriod::find(Id::new(6)).await.unwrap().status,
+            "payslips": Payslip::filter(Payslip::period_id.eq(6)).count().await.unwrap(),
         }),
         Err(e) => err(&e),
     }
@@ -657,7 +657,7 @@ async fn p15(db: &Db) -> Value {
         )
         .order(DeptPeak::dept)
         .select((DeptPeak::dept, Employee::code, Payslip::net))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(

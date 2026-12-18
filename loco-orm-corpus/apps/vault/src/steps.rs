@@ -67,7 +67,7 @@ async fn seen(db: &Db, m: &Member) -> Value {
 
 async fn by_handle(db: &Db, handle: &str) -> Member {
     Member::filter(Member::handle.eq(handle))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -75,7 +75,7 @@ async fn by_handle(db: &Db, handle: &str) -> Member {
 
 async fn stored(db: &Db, handle: &str) -> Stored {
     Stored::filter(Stored::handle.eq(handle))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -98,7 +98,7 @@ async fn add(
         .set(Member::notes, notes.map(Encrypted::new))
         .set(Member::plan, plan)
         .set(Member::created_at, now())
-        .create(db)
+        .create()
         .await
 }
 
@@ -110,14 +110,14 @@ fn handles(rows: &[Member]) -> Vec<String> {
 
 async fn by_ssn(db: &Db, ssn: &str) -> Vec<Member> {
     Member::filter(Member::ssn.in_list(Encrypted::<Ssn>::candidates(ssn)))
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
 
 async fn by_email(db: &Db, email: &str) -> Vec<Member> {
     Member::filter(Member::email.in_list(Email::queries(email)))
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
@@ -160,12 +160,12 @@ async fn v02(db: &Db) -> Value {
         .flat_map(|s| Encrypted::<Ssn>::candidates(s))
         .collect();
     let list = Member::filter(Member::ssn.in_list(wanted))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let legacy = by_ssn(db, "100-00-0002").await;
     json!({"one": handles(&one), "miss": handles(&miss), "list": handles(&list), "legacy": handles(&legacy),
-           "count": Member::filter(Member::ssn.eq(Encrypted::<Ssn>::new("900-00-0001"))).count(db).await.unwrap()})
+           "count": Member::filter(Member::ssn.eq(Encrypted::<Ssn>::new("900-00-0001"))).count().await.unwrap()})
 }
 
 /// V03 `ignore_case`: any casing finds the row, the original casing comes back.
@@ -196,7 +196,7 @@ async fn v03(db: &Db) -> Value {
 /// V04 uniqueness on encrypted columns: the unique index sees the ciphertext, which is the same
 /// for equal values (and, for `email`, for values that differ only by case).
 async fn v04(db: &Db) -> Value {
-    let before = Member::query().count(db).await.unwrap();
+    let before = Member::query().count().await.unwrap();
     let dup_ssn = add(
         db,
         "dup-ssn",
@@ -234,7 +234,7 @@ async fn v04(db: &Db) -> Value {
     .await
     .unwrap();
     json!({"dup_ssn": dup_ssn, "dup_email": dup_email, "dup_handle": dup_handle,
-           "created": ok.handle, "delta": Member::query().count(db).await.unwrap() - before})
+           "created": ok.handle, "delta": Member::query().count().await.unwrap() - before})
 }
 
 /// V05 what is stored: deterministic columns repeat, random ones do not, nothing is clear text.
@@ -260,33 +260,33 @@ async fn v06(db: &Db) -> Value {
     let zoe = zoe
         .change()
         .set(Member::notes, Some(Encrypted::new("second note")))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let after = stored(db, "zoe").await.notes;
     let cleared = zoe
         .change()
         .set(Member::notes, None)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let yan = by_handle(db, "yan")
         .await
         .change()
         .set(Member::notes, Some(Encrypted::new("added")))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let xia = by_handle(db, "xia")
         .await
         .change()
         .set(Member::notes, Some(Encrypted::new("")))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"rewritten": before != after, "second": after.as_deref().map(|n| Encrypted::<Notes>::decrypt_text(n).unwrap()),
            "cleared": seen(db, &cleared).await, "yan": seen(db, &yan).await, "xia": seen(db, &xia).await,
-           "null_notes": Member::filter(Member::notes.is_null()).count(db).await.unwrap()})
+           "null_notes": Member::filter(Member::notes.is_null()).count().await.unwrap()})
 }
 
 /// V07 clear-text rows written before encryption existed read back and can be queried.
@@ -305,7 +305,7 @@ async fn v08(db: &Db) -> Value {
     let mut out = Vec::new();
     for h in ["legacy-ann", "legacy-ben"] {
         let m = by_handle(db, h).await;
-        let m = m.encrypt(db).await.unwrap();
+        let m = m.encrypt().await.unwrap();
         let s = stored(db, h).await;
         let enc = |v: &Option<String>| v.as_deref().is_some_and(Encrypted::<Ssn>::encrypted);
         out.push(json!({"handle": h, "view": seen(db, &m).await, "ssn_encrypted": enc(&s.ssn),
@@ -330,7 +330,7 @@ async fn v09(db: &Db) -> Value {
             .set(OldKeyMember::notes, notes.map(Encrypted::<OldNotes>::new))
             .set(OldKeyMember::plan, "free")
             .set(OldKeyMember::created_at, now())
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -340,7 +340,7 @@ async fn v09(db: &Db) -> Value {
     ];
     let found = by_ssn(db, "700-00-0001").await;
     let old_raw = stored(db, "rot-1").await;
-    let rekeyed = by_handle(db, "rot-1").await.encrypt(db).await.unwrap();
+    let rekeyed = by_handle(db, "rot-1").await.encrypt().await.unwrap();
     let new_raw = stored(db, "rot-1").await;
     json!({"read": read, "found": handles(&found), 
            "rekeyed": seen(db, &rekeyed).await,
@@ -359,7 +359,7 @@ async fn v10(db: &Db) -> Value {
             .set(Member::notes, Some(Encrypted::new("clear text")))
             .set(Member::plan, "free")
             .set(Member::created_at, now())
-            .create(db)
+            .create()
             .await
             .unwrap()
     })
@@ -375,11 +375,11 @@ async fn v10(db: &Db) -> Value {
 async fn v11(db: &Db) -> Value {
     let all = Member::query()
         .order(Member::id.asc())
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pro = Member::filter(Member::plan.eq("pro"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let mut members = Vec::new();

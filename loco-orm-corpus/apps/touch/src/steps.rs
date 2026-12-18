@@ -131,7 +131,7 @@ async fn post(db: &Db, id: i64) -> Post {
 async fn state(db: &Db) -> Value {
     let authors: Vec<Value> = Author::query()
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -139,7 +139,7 @@ async fn state(db: &Db) -> Value {
         .collect();
     let editors: Vec<Value> = Editor::query()
         .order(Editor::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -147,7 +147,7 @@ async fn state(db: &Db) -> Value {
         .collect();
     let posts: Vec<Value> = Post::query()
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -163,7 +163,7 @@ async fn state(db: &Db) -> Value {
         .collect();
     let comments: Vec<Value> = Comment::query()
         .order(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -242,9 +242,9 @@ async fn tc05(db: &Db) -> Value {
     let mut inside = Value::Null;
     later
         .transaction(async |tx| {
-            p.touch_later(tx).await?;
-            p.touch_columns_later(Post::seen_at, tx).await?;
-            p.touch_later(tx).await?;
+            p.touch_later().await?;
+            p.touch_columns_later(Post::seen_at).await?;
+            p.touch_later().await?;
             inside = json!({"sql": take(), "post": ots(&Some(Post::find(Id::<Post>::new(2), tx).await?.updated_at))});
             Ok::<_, loco_orm::Error>(())
         })
@@ -258,7 +258,7 @@ async fn tc06(db: &Db) -> Value {
     let later = at(70).await;
     let p = post(db, 1).await;
     let tx = later.begin().await.unwrap();
-    p.touch_later(&tx).await.unwrap();
+    p.touch_later().on(&tx).await.unwrap();
     let queued = take();
     tx.rollback().await.unwrap();
     json!({"queued": queued, "after": take(), "state": state(db).await})
@@ -328,8 +328,8 @@ async fn tc08(db: &Db) -> Value {
     .await
     .unwrap();
     let upsert = json!({"sql": take()});
-    let authors = Author::query().order(Author::id).all(db).await.unwrap();
-    let stamps = Stamp::query().order(Stamp::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all().await.unwrap();
+    let stamps = Stamp::query().order(Stamp::id).all().await.unwrap();
     let seen = json!({
         "authors": authors.iter().map(|a| json!([a.id.into_inner(), a.name, a.created_at != at_s("2026-12-01T09:00:00Z"), a.updated_at != at_s("2026-12-01T09:00:00Z")])).collect::<Vec<_>>(),
         "stamps": stamps.iter().map(|s| json!([s.id.into_inner(), s.label, s.created_at != old, s.updated_at != old])).collect::<Vec<_>>()});
@@ -339,20 +339,20 @@ async fn tc08(db: &Db) -> Value {
         .change()
         .set(Author::created_at, fixed)
         .set(Author::updated_at, fixed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     Author::filter(Author::id.eq(Id::<Author>::new(2)))
         .change()
         .set(Author::updated_at, fixed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     Stamp::filter(Stamp::id.eq(Id::<Stamp>::new(2)))
         .change()
         .set(Stamp::created_at, fixed)
         .set(Stamp::updated_at, fixed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let _ = take();

@@ -21,7 +21,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
-    q.select(Post::title).all(db).await.unwrap()
+    q.select(Post::title).all().await.unwrap()
 }
 
 /// X01 the default order.
@@ -54,8 +54,8 @@ async fn x03(db: &Db) -> Value {
 
 /// X04 chaining through an association.
 async fn x04(db: &Db) -> Value {
-    let ann = Author::find(1, db).await.unwrap();
-    let bob = Author::find(2, db).await.unwrap();
+    let ann = Author::find(1).await.unwrap();
+    let bob = Author::find(2).await.unwrap();
     json!({
         "ann": titles(ann.related(Author::posts).published().cheap(None), db).await,
         "bob": titles(bob.related(Author::posts).published().recent(None), db).await,
@@ -76,7 +76,7 @@ async fn x05(db: &Db) -> Value {
         .distinct()
         .order(Author::name)
         .select(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let inner: Vec<String> = Author::query()
@@ -90,7 +90,7 @@ async fn x05(db: &Db) -> Value {
         )
         .order(Author::name)
         .select(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"joined": names, "subquery": inner})
@@ -101,7 +101,7 @@ async fn x06(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::posts)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = serde_json::Map::new();

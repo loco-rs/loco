@@ -31,7 +31,7 @@ async fn raw_rows(db: &Db) -> Vec<(i64, Option<String>, String)> {
     loco_orm::raw::query::<(i64, Option<String>, String)>(
         "SELECT id, type, name FROM staff ORDER BY id",
     )
-    .all(db)
+    .all()
     .await
     .unwrap()
 }
@@ -49,7 +49,7 @@ fn kind_name(k: &Option<Kind>) -> Value {
 async fn i01(db: &Db) -> Value {
     let rows = Employee::query()
         .order(Employee::id.asc())
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -61,9 +61,9 @@ async fn i01(db: &Db) -> Value {
 /// I02 counts through the base and each subclass (a subclass query includes its own subclasses).
 async fn i02(db: &Db) -> Value {
     json!({
-        "employees": Employee::query().count(db).await.unwrap(),
-        "bosses": Boss::query().count(db).await.unwrap(),
-        "workers": Worker::query().count(db).await.unwrap(),
+        "employees": Employee::query().count().await.unwrap(),
+        "bosses": Boss::query().count().await.unwrap(),
+        "workers": Worker::query().count().await.unwrap(),
     })
 }
 
@@ -72,7 +72,7 @@ async fn i03(db: &Db) -> Value {
     Boss::new()
         .set(Boss::name, "barb")
         .set(Boss::level, 6)
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!(stored(db).await)
@@ -83,13 +83,13 @@ async fn i04(db: &Db) -> Value {
     let exact: Vec<String> = Employee::filter(Employee::r#type.eq(Kind::Boss))
         .order(Employee::id.asc())
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let via_subclass: Vec<String> = Boss::query()
         .order(Boss::id.asc())
         .select(Boss::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"where_type_boss": exact, "boss_query": via_subclass})
@@ -102,7 +102,7 @@ async fn i05(db: &Db) -> Value {
         .becomes_as_changes::<Boss>()
         .unwrap()
         .set(Boss::level, 7)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!(stored(db)
@@ -117,10 +117,10 @@ async fn i06(db: &Db) -> Value {
     Note::new()
         .set(Note::r#type, "Other::Thing")
         .set(Note::body, "made")
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let rows = Note::query().order(Note::id.asc()).all(db).await.unwrap();
+    let rows = Note::query().order(Note::id.asc()).all().await.unwrap();
     json!(rows
         .iter()
         .map(|n| json!([n.id.into_inner(), n.r#type, n.body]))

@@ -93,7 +93,7 @@ fn eff_price(v: &Variant, p: &Product) -> Decimal {
 /// 01 catalog_page: active products by published_at desc nulls last, id desc; variants preloaded.
 async fn s01(db: &Db) -> Value {
     let total = Product::filter(Product::status.eq("active"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let products = Product::filter(Product::status.eq("active"))
@@ -102,13 +102,13 @@ async fn s01(db: &Db) -> Value {
             Product::id.desc(),
         ))
         .limit(24)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let ids: Vec<Id<Product>> = products.iter().map(|p| p.id).collect();
     let variants = Variant::filter(Variant::product_id.in_list(ids))
         .order((Variant::position, Variant::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let items: Vec<Value> = products
@@ -142,7 +142,7 @@ async fn s02(db: &Db) -> Value {
         .filter(Product::handle.eq("classic-tee"))
         .order((Variant::position.asc(), Variant::id.asc()))
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -162,7 +162,7 @@ async fn s03(db: &Db) -> Value {
         )
         .order(Product::id.asc())
         .select(Product::handle)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"count": handles.len(), "handles": handles.iter().take(10).collect::<Vec<_>>()})
@@ -172,18 +172,18 @@ async fn s03(db: &Db) -> Value {
 async fn s04(db: &Db) -> Value {
     let orders = Order::filter(Order::customer_id.eq(Id::<Customer>::new(1)))
         .order((Order::placed_at.desc().nulls_last(), Order::id.desc()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let ids: Vec<Id<Order>> = orders.iter().map(|o| o.id).collect();
     let lines = LineItem::filter(LineItem::order_id.in_list(ids.clone()))
         .order(LineItem::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pays = Payment::filter(Payment::order_id.in_list(ids))
         .order(Payment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -216,7 +216,7 @@ async fn s04(db: &Db) -> Value {
 async fn s05(db: &Db) -> Value {
     let mut out = Vec::new();
     for n in ["#1001", "#1001 ", "IMP-000042", "#9999999", "imp-000042"] {
-        let o = Order::filter(Order::number.eq(n)).first(db).await.unwrap();
+        let o = Order::filter(Order::number.eq(n)).first().await.unwrap();
         out.push(match o {
             Some(o) => json!({"number": o.number, "status": o.status}),
             None => json!({"error": "not_found"}),
@@ -239,7 +239,7 @@ async fn s06(db: &Db) -> Value {
             sum(Order::refunded_total),
         ))
         .order(date(Order::placed_at).asc())
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -271,7 +271,7 @@ async fn s07(db: &Db) -> Value {
         ))
         .order((sum(LineItem::quantity).desc(), Product::id))
         .limit(10)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -296,7 +296,7 @@ async fn s08(db: &Db) -> Value {
             rank().over(Window::new().order(Customer::total_spent.desc())),
         ))
         .limit(20)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -313,9 +313,9 @@ async fn s09(db: &Db) -> Value {
             .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
             .filter(Order::placed_at.lt(now_ts()))
     };
-    let n = q().count(db).await.unwrap();
+    let n = q().count().await.unwrap();
     let sum = q()
-        .sum(Order::total, db)
+        .sum(Order::total)
         .await
         .unwrap()
         .unwrap_or(Decimal::ZERO);
@@ -344,7 +344,7 @@ async fn s10(db: &Db) -> Value {
             Warehouse::code,
             InventoryLevel::on_hand - InventoryLevel::reserved,
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -375,7 +375,7 @@ async fn s11(db: &Db) -> Value {
                 DiscountCode::starts_at,
                 DiscountCode::ends_at,
             ))
-            .first(db)
+            .first()
             .await
             .unwrap();
         out.push(match row {
@@ -412,7 +412,7 @@ async fn s12(db: &Db) -> Value {
         .filter(exists(auth) & not_exists(captured))
         .order(Order::id)
         .select(Order::number)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(rows.into_iter().map(|r| json!(r)).collect())
@@ -421,11 +421,11 @@ async fn s12(db: &Db) -> Value {
 /// 13 guest_vs_registered.
 async fn s13(db: &Db) -> Value {
     let guest = Order::filter(Order::customer_id.is_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     let registered = Order::filter(Order::customer_id.is_not_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"guest": guest, "registered": registered})
@@ -434,16 +434,16 @@ async fn s13(db: &Db) -> Value {
 /// 14 in_list_skus: empty, single and 40,000-element IN lists.
 async fn s14(db: &Db) -> Value {
     let empty = Variant::filter(Variant::sku.in_list(Vec::<String>::new()))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let one = Variant::filter(Variant::sku.in_list(vec!["TEE-S".to_string()]))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let huge: Vec<String> = (0..40_000).map(|i| format!("BULK-{i:06}")).collect();
     let huge = Variant::filter(Variant::sku.in_list(huge))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"empty": empty, "one": one, "huge": huge})
@@ -455,7 +455,7 @@ async fn s15(db: &Db) -> Value {
         .join_on::<Order, _, _>(Order::id.eq(Payment::order_id))
         .group((Order::status, Payment::kind))
         .select((Order::status, Payment::kind, sum(Payment::amount)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut by: BTreeMap<(String, String), Decimal> = BTreeMap::new();
@@ -502,7 +502,7 @@ async fn s16(db: &Db) -> Value {
         let page = q
             .order((Order::placed_at.desc(), Order::id.desc()))
             .limit(100)
-            .all(db)
+            .all()
             .await
             .unwrap();
         let Some(last) = page.last() else { break };

@@ -82,7 +82,7 @@ async fn pg_count(db: &Db) -> Value {
         // `VALUES (..)`, not `SELECT`: a read is cached, and the count must not take a slot of the statement cache.
         "VALUES ((SELECT count(*) FROM pg_prepared_statements WHERE statement LIKE '%\"widgets\"%' AND statement NOT LIKE '%pg_prepared%'))",
     )
-    .one(db)
+    .one()
     .await
     .unwrap();
     json!(n)
@@ -95,7 +95,7 @@ fn registry(db: &Db) -> Value {
 
 async fn by_name(db: &Db, name: &str) -> usize {
     Widget::filter(Widget::name.eq(name))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .len()
@@ -120,7 +120,7 @@ async fn st02(_db: &Db) -> Value {
         found += by_name(&db, name).await;
     }
     found += Widget::filter(Widget::qty.ge(2))
-        .all(&db)
+        .all()
         .await
         .unwrap()
         .len();
@@ -131,18 +131,18 @@ async fn st02(_db: &Db) -> Value {
 async fn st03(_db: &Db) -> Value {
     let (db, seen) = session(true, Some(3)).await;
     let _ = by_name(&db, "w1").await;
-    let _ = Widget::filter(Widget::qty.eq(2)).all(&db).await.unwrap();
+    let _ = Widget::filter(Widget::qty.eq(2)).all().await.unwrap();
     let _ = Widget::filter(Widget::name.eq("w3"))
         .filter(Widget::qty.eq(3))
-        .all(&db)
+        .all()
         .await
         .unwrap();
     let after_three = registry(&db);
-    let _ = Widget::filter(Widget::qty.ge(3)).all(&db).await.unwrap();
+    let _ = Widget::filter(Widget::qty.ge(3)).all().await.unwrap();
     let _ = Widget::query()
         .order(Widget::id)
         .limit(1)
-        .all(&db)
+        .all()
         .await
         .unwrap();
     let after_five = registry(&db);
@@ -163,9 +163,9 @@ async fn st04(_db: &Db) -> Value {
         tail(&q2.to_sql_inline(d).unwrap()),
         tail(&q3.to_sql_inline(d).unwrap())
     ]);
-    let _ = q1.all(&db).await.unwrap();
-    let _ = q2.all(&db).await.unwrap();
-    let _ = q3.all(&db).await.unwrap();
+    let _ = q1.all().await.unwrap();
+    let _ = q2.all().await.unwrap();
+    let _ = q3.all().await.unwrap();
     json!({"to_sql": inline, "executed": taken(&seen)})
 }
 
@@ -175,10 +175,10 @@ async fn st05(_db: &Db) -> Value {
     let w = Widget::new()
         .set(Widget::name, "p1")
         .set(Widget::qty, 7)
-        .create(&db)
+        .create()
         .await
         .unwrap();
-    w.change().set(Widget::qty, 8).update(&db).await.unwrap();
+    w.change().set(Widget::qty, 8).update().await.unwrap();
     let prepared = json!({"executed": taken(&seen).iter().map(|s| scrub(s)).collect::<Vec<_>>(), "registry": registry(&db).get("len")});
     let (db2, seen2) = session(false, None).await;
     let w2 = Widget::new()
@@ -217,7 +217,7 @@ fn scrub(sql: &str) -> String {
 async fn st06(_db: &Db) -> Value {
     let (db, seen) = session(true, None).await;
     let _ = by_name(&db, "w1").await;
-    let _ = Widget::filter(Widget::qty.eq(2)).all(&db).await.unwrap();
+    let _ = Widget::filter(Widget::qty.eq(2)).all().await.unwrap();
     let before = registry(&db);
     db.clear_statement_cache().await;
     let cleared = registry(&db);
@@ -227,7 +227,7 @@ async fn st06(_db: &Db) -> Value {
 
 /// ST07: the table.
 async fn st07(db: &Db) -> Value {
-    let rows = Widget::query().order(Widget::id).all(db).await.unwrap();
+    let rows = Widget::query().order(Widget::id).all().await.unwrap();
     json!(rows
         .iter()
         .map(|w| json!([w.id.into_inner(), w.name, w.qty]))

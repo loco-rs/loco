@@ -78,7 +78,7 @@ async fn t01(db: &Db) -> Value {
     let rows: Vec<_> = (0..500)
         .map(|n| reading!(1, "temp", n, 20_000 + n * 3))
         .collect();
-    Reading::insert_all(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run().await.unwrap();
     let (n, sum, min, max): (i64, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
         Reading::filter(Reading::recorded_at.gt(now()))
             .select((
@@ -87,7 +87,7 @@ async fn t01(db: &Db) -> Value {
                 min(Reading::value),
                 max(Reading::value),
             ))
-            .one(db)
+            .one()
             .await
             .unwrap();
     json!({"rows": n, "sum": odec(sum, 3), "min": odec(min, 3), "max": odec(max, 3)})
@@ -110,15 +110,15 @@ async fn t02(db: &Db) -> Value {
             }
         })
         .collect();
-    Reading::insert_all(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run().await.unwrap();
     let with = Reading::filter(Reading::recorded_at.gt(now()))
         .filter(Reading::payload.is_not_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     let without = Reading::filter(Reading::recorded_at.gt(now()))
         .filter(Reading::payload.is_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"with_payload": with, "without_payload": without})
@@ -148,14 +148,14 @@ async fn t03(db: &Db) -> Value {
                 DeviceState::last_seen_at,
                 greatest(DeviceState::last_seen_at, now() + Duration::minutes(round)),
             )
-            .run(db)
+            .run()
             .await
             .unwrap();
         }
     }
     let rows: Vec<DeviceState> = DeviceState::query()
         .order(DeviceState::device_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -183,10 +183,10 @@ async fn t04(db: &Db) -> Value {
     ])
     .on_conflict(Device::serial)
     .update_all_columns()
-    .run(db)
+    .run()
     .await
     .unwrap();
-    let rows: Vec<Device> = Device::query().order(Device::serial).all(db).await.unwrap();
+    let rows: Vec<Device> = Device::query().order(Device::serial).all().await.unwrap();
     Value::Array(
         rows.iter()
             .map(|d| json!({"serial": d.serial, "name": d.name, "fw": d.firmware, "online": d.online, "created": ts(&d.created_at), "updated": ts(&d.updated_at)}))
@@ -216,7 +216,7 @@ async fn t05(db: &Db) -> Value {
             sum(Reading::value),
         ))
         .order((hour(), Reading::metric))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -234,7 +234,7 @@ async fn t06(db: &Db) -> Value {
         .having(count().gt(70))
         .select((date(Reading::recorded_at), Reading::device_id, count()))
         .order((date(Reading::recorded_at), Reading::device_id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -247,14 +247,14 @@ async fn t06(db: &Db) -> Value {
 /// telemetry.07 payload_filter: rows by a JSON key, grouped by that key.
 async fn t07(db: &Db) -> Value {
     let celsius = Reading::filter(json_text(Reading::payload, "unit").eq("C"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let per_unit: Vec<(Option<String>, i64)> = Reading::query()
         .group(json_text(Reading::payload, "unit"))
         .select((json_text(Reading::payload, "unit"), count()))
         .order(json_text(Reading::payload, "unit"))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"celsius": celsius, "per_unit": per_unit.iter().map(|(u, n)| json!({"unit": u, "n": n})).collect::<Vec<_>>()})
@@ -264,13 +264,13 @@ async fn t07(db: &Db) -> Value {
 async fn t08(db: &Db) -> Value {
     let cutoff = now() - Duration::hours(12);
     let deleted = Reading::filter(Reading::recorded_at.lt(cutoff))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let left = Reading::count(db).await.unwrap();
+    let left = Reading::count().await.unwrap();
     let oldest: Option<Timestamp> = Reading::query()
         .select(min(Reading::recorded_at))
-        .one(db)
+        .one()
         .await
         .unwrap();
     json!({"deleted": deleted, "left": left, "oldest": oldest.as_ref().map(ts)})
@@ -286,20 +286,20 @@ async fn t09(db: &Db) -> Value {
     )
     .on_conflict(DeviceState::device_id)
     .update_all_columns()
-    .run(db)
+    .run()
     .await
     .unwrap();
-    let dev = Device::find(2, db).await.unwrap();
-    dev.destroy(db).await.unwrap();
+    let dev = Device::find(2).await.unwrap();
+    dev.destroy().await.unwrap();
     let readings = Reading::filter(Reading::device_id.eq(dev_id(2)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let states = DeviceState::filter(DeviceState::device_id.eq(dev_id(2)))
-        .count(db)
+        .count()
         .await
         .unwrap();
-    json!({"readings": readings, "states": states, "devices": Device::count(db).await.unwrap()})
+    json!({"readings": readings, "states": states, "devices": Device::count().await.unwrap()})
 }
 
 /// telemetry.10 chunked_insert: more rows than one statement binds (7 columns each).
@@ -307,9 +307,9 @@ async fn t10(db: &Db) -> Value {
     let rows: Vec<_> = (0..6000)
         .map(|n| reading!(3, "power", n, 100_000 + n))
         .collect();
-    Reading::insert_all(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run().await.unwrap();
     let n = Reading::filter(Reading::metric.eq("power"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rows": n})
@@ -317,7 +317,7 @@ async fn t10(db: &Db) -> Value {
 
 /// telemetry.11 insert_conflict_rolls_back: one duplicate key anywhere in a list loses the list.
 async fn t11(db: &Db) -> Value {
-    let before = Reading::count(db).await.unwrap();
+    let before = Reading::count().await.unwrap();
     let mut rows: Vec<_> = (0..50)
         .map(|n| reading!(1, "temp", n, 20_000 + n))
         .collect();
@@ -330,8 +330,8 @@ async fn t11(db: &Db) -> Value {
             .set(Reading::recorded_at, now())
             .set(Reading::payload, None),
     );
-    let r = Reading::insert_all(rows).run(db).await;
-    let after = Reading::count(db).await.unwrap();
+    let r = Reading::insert_all(rows).run().await;
+    let after = Reading::count().await.unwrap();
     json!({"error": r.err().map(|e| label(&e)), "before": before, "after": after})
 }
 
@@ -346,7 +346,7 @@ async fn t12(db: &Db) -> Value {
     )
     .on_conflict((Reading::device_id, Reading::metric, Reading::recorded_at))
     .ignore()
-    .returning(db)
+    .returning()
     .await
     .unwrap();
     let b = Reading::upsert(
@@ -358,13 +358,13 @@ async fn t12(db: &Db) -> Value {
     )
     .on_conflict((Reading::device_id, Reading::metric, Reading::recorded_at))
     .ignore()
-    .returning(db)
+    .returning()
     .await
     .unwrap();
     let stored = Reading::filter(Reading::device_id.eq(dev_id(1)))
         .filter(Reading::metric.eq("temp"))
         .filter(Reading::recorded_at.eq(now()))
-        .first(db)
+        .first()
         .await
         .unwrap();
     json!({"conflict_returned": a.is_some(), "fresh_returned": b.map(|r| ts(&r.recorded_at)), "stored_value": stored.map(|r| dec(r.value, 3))})
@@ -387,7 +387,7 @@ async fn t13(db: &Db) -> Value {
         ))
         .order(Reading::recorded_at)
         .limit(6)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -406,7 +406,7 @@ async fn t14(db: &Db) -> Value {
         .group(Device::serial)
         .select((Device::serial, count_of(Reading::id)))
         .order(Device::serial)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(

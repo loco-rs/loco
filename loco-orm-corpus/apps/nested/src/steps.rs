@@ -33,7 +33,7 @@ steps! {
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
     let rows = Bird::filter(Bird::captain_id.eq(captain))
         .order(Bird::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -64,7 +64,7 @@ fn bird(name: &str, color: &str) -> BirdParams {
 async fn captain(db: &Db, name: &str) -> Captain {
     Captain::new()
         .set(Captain::name, name)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -85,13 +85,13 @@ async fn n01(db: &Db) -> Value {
 /// N02 an update: one bird renamed by `id`, one destroyed with `_destroy` (`allow_destroy`), one new.
 async fn n02(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let all = Bird::filter(Bird::captain_id.eq(c.id))
         .order(Bird::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let params = vec![
@@ -110,7 +110,7 @@ async fn n02(db: &Db) -> Value {
 /// N03 `reject_if: :all_blank`: a blank record is skipped, the next one is saved.
 async fn n03(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -126,22 +126,22 @@ async fn n03(db: &Db) -> Value {
 /// N04 `limit: 3`: four records are refused before anything is written.
 async fn n04(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    let before = Bird::query().count(db).await.unwrap();
+    let before = Bird::query().count().await.unwrap();
     let params = (0..4)
         .map(|n| bird(&format!("lim{n}"), "red"))
         .collect::<Vec<_>>();
     let r = Graph::of(&c).nested(Captain::birds, params).save(db).await;
-    json!({"error": r.err().map(|e| label(&e)), "added": Bird::query().count(db).await.unwrap() - before})
+    json!({"error": r.err().map(|e| label(&e)), "added": Bird::query().count().await.unwrap() - before})
 }
 
 /// N05 an `id` the owner does not have: not found, nothing written.
 async fn n05(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -150,7 +150,7 @@ async fn n05(db: &Db) -> Value {
         .set(Bird::name, "Theirs")
         .set(Bird::color, "red")
         .set(Bird::captain_id, other.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let r = Graph::of(&c)
@@ -160,21 +160,21 @@ async fn n05(db: &Db) -> Value {
         )
         .save(db)
         .await;
-    let name = Bird::find(theirs.id, db).await.unwrap().name;
+    let name = Bird::find(theirs.id).await.unwrap().name;
     json!({"error": r.err().map(|e| label(&e)), "name": name})
 }
 
 /// N06 a nested record that fails validation: errors on the owner with the record's position
 /// (`index_errors`), nothing saved.
 async fn n06(db: &Db) -> Value {
-    let before = Bird::query().count(db).await.unwrap();
+    let before = Bird::query().count().await.unwrap();
     let r = Graph::create(Captain::new().set(Captain::name, "Bad"))
         .nested(Captain::birds, vec![bird("ok", "red"), bird("", "red")])
         .save(db)
         .await;
     json!({"errors": r.err().map(|e| errors(&e)),
-           "added": Bird::query().count(db).await.unwrap() - before,
-           "captain": Captain::filter(Captain::name.eq("Bad")).exists(db).await.unwrap()})
+           "added": Bird::query().count().await.unwrap() - before,
+           "captain": Captain::filter(Captain::name.eq("Bad")).exists().await.unwrap()})
 }
 
 /// N07 the same without `index_errors` (`toys`): the attribute is `toys.name`.
@@ -198,7 +198,7 @@ async fn n08(db: &Db) -> Value {
         .await
         .unwrap();
     let first = Ship::filter(Ship::captain_id.eq(c.id))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -212,7 +212,7 @@ async fn n08(db: &Db) -> Value {
         .unwrap();
     let ships = Ship::filter(Ship::captain_id.eq(c.id))
         .order(Ship::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"count": ships.len(), "name": ships[0].name, "same_row": ships[0].id == first.id})
@@ -229,7 +229,7 @@ async fn n09(db: &Db) -> Value {
         .save(db)
         .await
         .unwrap();
-    let toys = Toy::filter(Toy::captain_id.eq(c.id)).all(db).await.unwrap();
+    let toys = Toy::filter(Toy::captain_id.eq(c.id)).all().await.unwrap();
     json!(toys.iter().map(|t| t.name.clone()).collect::<Vec<_>>())
 }
 
@@ -237,12 +237,12 @@ async fn n09(db: &Db) -> Value {
 /// kept and updated.
 async fn n10(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Toyman"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let keep = Toy::filter(Toy::captain_id.eq(c.id))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -259,21 +259,21 @@ async fn n10(db: &Db) -> Value {
         .unwrap();
     let toys = Toy::filter(Toy::captain_id.eq(c.id))
         .order(Toy::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(toys.iter().map(|t| t.name.clone()).collect::<Vec<_>>())
 }
 
 async fn counts(db: &Db) -> Value {
-    json!({"sheds": Shed::query().count(db).await.unwrap(), "bins": Bin::query().count(db).await.unwrap(),
-           "tags": Tag::query().count(db).await.unwrap(),
-           "tags_orphaned": Tag::filter(Tag::yard_id.is_null()).count(db).await.unwrap()})
+    json!({"sheds": Shed::query().count().await.unwrap(), "bins": Bin::query().count().await.unwrap(),
+           "tags": Tag::query().count().await.unwrap(),
+           "tags_orphaned": Tag::filter(Tag::yard_id.is_null()).count().await.unwrap()})
 }
 
 async fn yard(db: &Db, name: &str) -> Yard {
     Yard::filter(Yard::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -283,52 +283,52 @@ async fn yard(db: &Db, name: &str) -> Yard {
 /// with no owner.
 async fn n11(db: &Db) -> Value {
     let before = counts(db).await;
-    yard(db, "plain").await.destroy(db).await.unwrap();
+    yard(db, "plain").await.destroy().await.unwrap();
     json!({"before": before, "after": counts(db).await,
-           "yard": Yard::filter(Yard::name.eq("plain")).exists(db).await.unwrap()})
+           "yard": Yard::filter(Yard::name.eq("plain")).exists().await.unwrap()})
 }
 
 /// N12 `dependent: :restrict_with_error`: `destroy` is false, a base error names the relation, the
 /// owner stays.
 async fn n12(db: &Db) -> Value {
     let y = yard(db, "locked").await;
-    let ok = y.try_destroy(db).await.unwrap();
-    let why = match y.destroy(db).await {
+    let ok = y.try_destroy().await.unwrap();
+    let why = match y.destroy().await {
         Err(Error::Validation(v)) => v
             .iter()
             .map(|(a, m)| format!("{a}: {m}"))
             .collect::<Vec<_>>(),
         _ => vec![],
     };
-    json!({"destroyed": ok, "errors": why, "yard": Yard::filter(Yard::name.eq("locked")).exists(db).await.unwrap(),
-           "locks": Lock::query().count(db).await.unwrap()})
+    json!({"destroyed": ok, "errors": why, "yard": Yard::filter(Yard::name.eq("locked")).exists().await.unwrap(),
+           "locks": Lock::query().count().await.unwrap()})
 }
 
 /// N13 `dependent: :restrict_with_exception`: raises `DeleteRestrictionError`, the owner stays.
 async fn n13(db: &Db) -> Value {
-    let r = yard(db, "docked").await.destroy(db).await;
+    let r = yard(db, "docked").await.destroy().await;
     let (refused, message) = match &r {
         Err(e @ Error::DeleteRestricted { .. }) => (true, e.to_string()),
         _ => (false, String::new()),
     };
     json!({"refused": refused, "message": message,
-           "yard": Yard::filter(Yard::name.eq("docked")).exists(db).await.unwrap(),
-           "docks": Dock::query().count(db).await.unwrap()})
+           "yard": Yard::filter(Yard::name.eq("docked")).exists().await.unwrap(),
+           "docks": Dock::query().count().await.unwrap()})
 }
 
 /// N14 an owner whose restricted relations are empty is destroyed.
 async fn n14(db: &Db) -> Value {
-    let r = yard(db, "empty").await.destroy(db).await;
-    json!({"destroyed": r.is_ok(), "yard": Yard::filter(Yard::name.eq("empty")).exists(db).await.unwrap()})
+    let r = yard(db, "empty").await.destroy().await;
+    json!({"destroyed": r.is_ok(), "yard": Yard::filter(Yard::name.eq("empty")).exists().await.unwrap()})
 }
 
 /// N15 take the restricting children away, then the owner goes.
 async fn n15(db: &Db) -> Value {
     Lock::filter(Lock::id.gt(Id::new(0)))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let r = yard(db, "locked").await.destroy(db).await;
+    let r = yard(db, "locked").await.destroy().await;
     json!({"destroyed": r.is_ok()})
 }
 
@@ -339,7 +339,7 @@ async fn n16(db: &Db) -> Value {
         .save(db)
         .await
         .unwrap();
-    let c = Captain::find(ship.captain_id.unwrap(), db).await.unwrap();
+    let c = Captain::find(ship.captain_id.unwrap()).await.unwrap();
     json!({"captain": c.name})
 }
 
@@ -356,13 +356,13 @@ async fn n17(db: &Db) -> Value {
 /// N18 `_destroy` as a form sends it: "0" and "false" keep the record, "1" and "true" destroy it.
 async fn n18(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Limit"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let all = Bird::filter(Bird::captain_id.eq(c.id))
         .order(Bird::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let params: Vec<BirdParams> = serde_json::from_value(json!([
@@ -382,14 +382,14 @@ async fn n18(db: &Db) -> Value {
 async fn parts(db: &Db, captain: Id<Captain>) -> Value {
     let owned = Bird::filter(Bird::captain_id.eq(captain))
         .order(Bird::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = Vec::new();
     for b in owned {
         let ps = Part::filter(Part::bird_id.eq(b.id))
             .order(Part::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         out.push(json!([
@@ -423,18 +423,18 @@ async fn n19(db: &Db) -> Value {
 /// N20 update at both levels: a grandchild renamed by `id`, one destroyed (`_destroy`), one added.
 async fn n20(db: &Db) -> Value {
     let c = Captain::filter(Captain::name.eq("Deep"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let rio = Bird::filter(Bird::name.eq("Rio"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let ps = Part::filter(Part::bird_id.eq(rio.id))
         .order(Part::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let params = vec![BirdParams::new().id(rio.id).parts_attributes(vec![
@@ -454,9 +454,9 @@ async fn n20(db: &Db) -> Value {
 /// written, the new owner and bird included.
 async fn n21(db: &Db) -> Value {
     let before = (
-        Captain::query().count(db).await.unwrap(),
-        Bird::query().count(db).await.unwrap(),
-        Part::query().count(db).await.unwrap(),
+        Captain::query().count().await.unwrap(),
+        Bird::query().count().await.unwrap(),
+        Part::query().count().await.unwrap(),
     );
     let r = Graph::create(Captain::new().set(Captain::name, "DeepBad"))
         .nested(
@@ -466,9 +466,9 @@ async fn n21(db: &Db) -> Value {
         .save(db)
         .await;
     let after = (
-        Captain::query().count(db).await.unwrap(),
-        Bird::query().count(db).await.unwrap(),
-        Part::query().count(db).await.unwrap(),
+        Captain::query().count().await.unwrap(),
+        Bird::query().count().await.unwrap(),
+        Part::query().count().await.unwrap(),
     );
     json!({"errors": r.err().map(|e| errors(&e)), "unchanged": before == after})
 }
@@ -487,13 +487,13 @@ async fn n22(db: &Db) -> Value {
         .save(db)
         .await;
     json!({"tight": a.err().map(|e| label(&e)), "roomy": b.err().map(|e| label(&e)),
-           "charms": Charm::query().count(db).await.unwrap()})
+           "charms": Charm::query().count().await.unwrap()})
 }
 
 /// N23 `reject_if: :reject_charm`, a method on the owner: a charm named like the owner is skipped.
 async fn n23(db: &Db) -> Value {
     let roomy = Captain::filter(Captain::name.eq("Roomy"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -510,7 +510,7 @@ async fn n23(db: &Db) -> Value {
         .unwrap();
     let names = Charm::filter(Charm::captain_id.eq(roomy.id))
         .order(Charm::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names.iter().map(|c| c.name.clone()).collect::<Vec<_>>())
@@ -528,7 +528,7 @@ async fn n24(db: &Db) -> Value {
         .collect();
     let b = Graph::of(&c).nested(Captain::amulets, two).save(db).await;
     json!({"three": a.err().map(|e| label(&e)), "two": b.err().map(|e| label(&e)),
-           "amulets": Amulet::query().count(db).await.unwrap()})
+           "amulets": Amulet::query().count().await.unwrap()})
 }
 
 /// N25 `dependent: :destroy_async` (Rails with the `:inline` queue): the children are destroyed once the
@@ -536,52 +536,52 @@ async fn n24(db: &Db) -> Value {
 async fn n25(db: &Db) -> Value {
     let y = Yard::new()
         .set(Yard::name, "async")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Peg::new()
         .set(Peg::name, "a1")
         .set(Peg::yard_id, y.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Peg::new()
         .set(Peg::name, "a2")
         .set(Peg::yard_id, y.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let before = Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap();
-    y.clone().destroy(db).await.unwrap();
-    json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
-           "yard": Yard::filter(Yard::name.eq("async")).exists(db).await.unwrap()})
+    let before = Peg::filter(Peg::yard_id.eq(y.id)).count().await.unwrap();
+    y.clone().destroy().await.unwrap();
+    json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count().await.unwrap(),
+           "yard": Yard::filter(Yard::name.eq("async")).exists().await.unwrap()})
 }
 
 /// N26 an owner whose destroy is rolled back enqueues nothing: its children stay.
 async fn n26(db: &Db) -> Value {
     let y = Yard::new()
         .set(Yard::name, "rolled")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Peg::new()
         .set(Peg::name, "keep-1")
         .set(Peg::yard_id, y.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Peg::new()
         .set(Peg::name, "keep-2")
         .set(Peg::yard_id, y.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let r: Result<()> = db
         .transaction(async |tx| {
-            y.clone().destroy(tx).await?;
+            y.clone().destroy().await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;
-    json!({"failed": r.is_err(), "pegs": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
-           "yard": Yard::filter(Yard::name.eq("rolled")).exists(db).await.unwrap()})
+    json!({"failed": r.is_err(), "pegs": Peg::filter(Peg::yard_id.eq(y.id)).count().await.unwrap(),
+           "yard": Yard::filter(Yard::name.eq("rolled")).exists().await.unwrap()})
 }

@@ -30,7 +30,7 @@ const COLOR: Key<Profile, Settings, Option<String>> =
 
 async fn named(db: &Db, name: &str) -> Profile {
     Profile::filter(Profile::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -38,7 +38,7 @@ async fn named(db: &Db, name: &str) -> Profile {
 
 async fn raw(db: &Db, id: Id<Profile>) -> Raw {
     Raw::query()
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -60,7 +60,7 @@ async fn v01(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v01")
         .set(Profile::prefs, AsText(Serialized(doc)))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let again = named(db, "v01").await;
@@ -74,7 +74,7 @@ async fn v02(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v02")
         .set(Profile::notes, Coded(doc))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let again = named(db, "v02").await;
@@ -90,17 +90,17 @@ async fn v02(db: &Db) -> Value {
 async fn v03(db: &Db) -> Value {
     let p = Profile::new()
         .set(Profile::name, "v03")
-        .create(db)
+        .create()
         .await
         .unwrap();
     raw::execute(&format!(
         "UPDATE profiles SET prefs = '[1,2]' WHERE id = {}",
         p.id.get()
     ))
-    .run(db)
+    .run()
     .await
     .unwrap();
-    let read = Profile::find(p.id, db).await;
+    let read = Profile::find(p.id).await;
     json!({"mismatch": read.is_err()})
 }
 
@@ -108,20 +108,20 @@ async fn v03(db: &Db) -> Value {
 async fn v04(db: &Db) -> Value {
     let a = Profile::new()
         .set(Profile::name, "v04a")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = Profile::new()
         .set(Profile::name, "v04b")
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let mut first = Profile::find(a.id, db).await.unwrap();
-    let second = Profile::find(b.id, db).await.unwrap();
+    let mut first = Profile::find(a.id).await.unwrap();
+    let second = Profile::find(b.id).await.unwrap();
     let mut tags = first.tags.take().map(|t| t.0 .0).unwrap_or_default();
     tags.push("x".to_owned());
     json!({"first": tags, "second": second.tags.map(|t| t.0 .0).unwrap_or_default(),
-           "again": Profile::find(b.id, db).await.unwrap().tags.map(|t| t.0 .0).unwrap_or_default()})
+           "again": Profile::find(b.id).await.unwrap().tags.map(|t| t.0 .0).unwrap_or_default()})
 }
 
 /// V05 changes inside a serialized value: any other document is a change; putting it back is none.
@@ -162,13 +162,13 @@ async fn v07(db: &Db) -> Value {
     let n = Profile::filter(Profile::name.eq("blank"))
         .change()
         .set(Profile::prefs, AsText(Serialized(doc)))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let blank = named(db, "blank").await;
     let plucked: Vec<Option<Map>> = Profile::filter(Profile::name.eq("blank"))
         .select(Profile::prefs)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -183,13 +183,13 @@ async fn v08(db: &Db) -> Value {
     let empty = Profile::new()
         .set(Profile::name, "v08e")
         .set(Profile::csv, Coded(Vec::new()))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let many = Profile::new()
         .set(Profile::name, "v08m")
         .set(Profile::csv, Coded(vec!["a".to_owned(), "b c".to_owned()]))
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"empty_loaded": named(db, "v08e").await.csv.map(|c| c.0), "empty_stored": raw(db, empty.id).await.csv,

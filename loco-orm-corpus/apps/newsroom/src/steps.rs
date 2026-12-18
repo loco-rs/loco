@@ -56,10 +56,10 @@ async fn n01(db: &Db) -> Value {
         .filter(Article::status.eq("published") & Article::published_at.le(now()))
         .group(Section::name)
         .select((Section::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let sections = Section::query().order(Section::name).all(db).await.unwrap();
+    let sections = Section::query().order(Section::name).all().await.unwrap();
     json!(sections
         .iter()
         .map(|s| {
@@ -74,12 +74,12 @@ async fn n02(db: &Db) -> Value {
     let due = Article::filter(Article::status.eq("scheduled") & Article::publish_at.le(now()))
         .order(Article::publish_at)
         .order(Article::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let later = Article::filter(Article::status.eq("scheduled") & Article::publish_at.gt(now()))
         .order(Article::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"due": due.iter().map(|a| json!([a.id.get(), a.publish_at.map(ts)])).collect::<Vec<_>>(),
@@ -104,7 +104,7 @@ async fn front_page(db: &Db) -> Value {
         .order(Article::published_at.desc().nulls_last())
         .order(Article::id)
         .limit(5)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -128,7 +128,7 @@ async fn cloud(db: &Db, section: Option<i64>) -> Value {
         .select((Tag::name, count()))
         .order(count().desc())
         .order(Tag::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     // Weight 1..=5 by linear bucket between the smallest and largest count (display-only, app side).
@@ -166,7 +166,7 @@ async fn n06(db: &Db) -> Value {
         .filter(Article::status.eq("published"))
         .group(Author::name)
         .select((Author::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let busy: Vec<(String, i64)> = Article::query()
@@ -177,10 +177,10 @@ async fn n06(db: &Db) -> Value {
         .select((Author::name, count()))
         .order(count().desc())
         .order(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let authors = Author::query().order(Author::name).all(db).await.unwrap();
+    let authors = Author::query().order(Author::name).all().await.unwrap();
     json!({"all": authors.iter().map(|a| json!([a.name, rows.iter().find(|r| r.0 == a.name).map_or(0, |r| r.1)])).collect::<Vec<_>>(),
            "busy": busy})
 }
@@ -192,8 +192,8 @@ async fn n07(db: &Db) -> Value {
             .order(Article::published_at.desc().nulls_last())
             .order(Article::id)
     };
-    let p2 = q().paginate(2, 3, db).await.unwrap();
-    let p9 = q().paginate(9, 3, db).await.unwrap();
+    let p2 = q().paginate(2, 3).await.unwrap();
+    let p9 = q().paginate(9, 3).await.unwrap();
     json!({"page2": p2.items.iter().map(|a| a.id.get()).collect::<Vec<_>>(),
            "total_items": p2.total_items, "total_pages": p2.total_pages,
            "past_end": p9.items.len(), "past_end_total": p9.total_items})
@@ -213,7 +213,7 @@ async fn search(db: &Db, q: &str) -> Value {
             .select((Article::id, doc.clone().rank(query.clone())))
             .order(doc.rank(query).desc())
             .order(Article::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         let rows: Vec<(i64, String)> = rows
@@ -244,7 +244,7 @@ async fn search(db: &Db, q: &str) -> Value {
         }
         let rows = Article::filter(cond)
             .order(Article::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         json!(rows.iter().map(|a| json!([a.id.get()])).collect::<Vec<_>>())
@@ -271,7 +271,7 @@ async fn n10(db: &Db) -> Value {
 async fn n11(db: &Db) -> Value {
     let revs = Revision::filter(Revision::article_id.eq(Id::new(1)))
         .order(Revision::number)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(revs
@@ -285,13 +285,13 @@ async fn n11(db: &Db) -> Value {
 async fn n12(db: &Db) -> Value {
     let with_status = Revision::filter(Revision::diff.text_at(&["status", "to"]).is_not_null())
         .order(Revision::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let published =
         Revision::filter(Revision::diff.contains(Json(json!({"status": {"to": "published"}}))))
             .order(Revision::id)
-            .all(db)
+            .all()
             .await
             .map(|v| v.iter().map(|r| json!(r.id.get())).collect::<Vec<_>>())
             .map_err(|e| label(&e));
@@ -310,7 +310,7 @@ async fn n13(db: &Db) -> Value {
         .set(Article::status, "draft")
         .set(Article::views, 0)
         .set(Article::revision_no, 0)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| label(&e));
@@ -323,19 +323,19 @@ async fn n13(db: &Db) -> Value {
         .set(Article::status, "live")
         .set(Article::views, 0)
         .set(Article::revision_no, 0)
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| label(&e));
-    let fk = Section::find(Id::new(1), db)
+    let fk = Section::find(Id::new(1))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .err()
         .map(|e| label(&e));
     json!({"dup_slug": dup, "bad_status": bad, "delete_section": fk,
-           "articles": Article::query().count(db).await.unwrap()})
+           "articles": Article::query().count().await.unwrap()})
 }
 
 /// JSON diff of two field sets: `{field: {"from": old, "to": new}}` for each field that differs.
@@ -356,7 +356,7 @@ fn diff(old: &[(&str, Value)], new: &[(&str, Value)]) -> Value {
 async fn edit(db: &Db, id: i64, title: &str, body: &str) -> Value {
     let r: Result<Value, Error> = db
         .transaction(async |tx| {
-            let a = Article::find(Id::new(id), tx).await?;
+            let a = Article::find(Id::new(id)).await?;
             let d = diff(
                 &[("title", json!(a.title)), ("body", json!(a.body))],
                 &[("title", json!(title)), ("body", json!(body))],
@@ -370,13 +370,13 @@ async fn edit(db: &Db, id: i64, title: &str, body: &str) -> Value {
                 .set(Revision::number, n)
                 .set(Revision::diff, Json(d.clone()))
                 .set(Revision::created_at, now())
-                .create(tx)
+                .create()
                 .await?;
             a.change()
                 .set(Article::title, title)
                 .set(Article::body, body)
                 .set(Article::revision_no, n)
-                .update(tx)
+                .update()
                 .await?;
             Ok(json!({"revision": n, "diff": d}))
         })
@@ -402,7 +402,7 @@ async fn n14(db: &Db) -> Value {
     .await;
     let revs = Revision::filter(Revision::article_id.eq(Id::new(4)))
         .order(Revision::number)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"first": first, "again": again, "revisions": revs.len()})
@@ -422,7 +422,7 @@ async fn n16(db: &Db) -> Value {
                 .change()
                 .set(Article::status, "published")
                 .set(Article::published_at, Article::publish_at)
-                .update_all(tx)
+                .update_all()
                 .await
         })
         .await
@@ -432,7 +432,7 @@ async fn n16(db: &Db) -> Value {
     let second = run().await.unwrap();
     let rows = Article::filter(Article::id.in_list([Id::new(9), Id::new(10), Id::new(11)]))
         .order(Article::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"first": first, "second": second,

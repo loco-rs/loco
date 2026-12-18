@@ -125,7 +125,7 @@ async fn q04(db: &Db) -> Value {
     Item::upsert(Item::new().set(Item::code, "q4a").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
-        .run(db)
+        .run()
         .await
         .unwrap();
     let cold = ALL_STATEMENTS.load(Ordering::SeqCst);
@@ -136,7 +136,7 @@ async fn q04(db: &Db) -> Value {
     Item::upsert(Item::new().set(Item::code, "q4b").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
-        .run(db)
+        .run()
         .await
         .unwrap();
     let loaded = ALL_STATEMENTS.load(Ordering::SeqCst);
@@ -147,7 +147,7 @@ async fn q04(db: &Db) -> Value {
 async fn q05(db: &Db) -> Value {
     watch(db);
     reset();
-    Item::query().first(db).await.unwrap();
+    Item::query().first().await.unwrap();
     let selected = SELECT_SQL
         .lock()
         .unwrap()
@@ -160,9 +160,9 @@ async fn q05(db: &Db) -> Value {
 /// Q06 `attr_readonly`: an update leaves the column. (The typed changeset has no setter for
 /// `code`: Rails' silently ignored assignment is a compile error here.)
 async fn q06(db: &Db) -> Value {
-    let item = Item::filter(Item::code.eq("b")).sole(db).await.unwrap();
-    item.change().set(Item::qty, 7).update(db).await.unwrap();
-    let after = Item::find(item.id, db).await.unwrap();
+    let item = Item::filter(Item::code.eq("b")).sole().await.unwrap();
+    item.change().set(Item::qty, 7).update().await.unwrap();
+    let after = Item::find(item.id).await.unwrap();
     json!({"code": after.code, "qty": after.qty})
 }
 
@@ -171,7 +171,7 @@ async fn q07(db: &Db) -> Value {
     let rows = Item::query()
         .order(Item::code)
         .readonly()
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"count": rows.len(), "readonly": true,
@@ -183,7 +183,7 @@ async fn q08(db: &Db) -> Value {
     let rows: Vec<(String, i32)> = Item::query()
         .order(Item::code)
         .select((Item::code, Item::qty))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)

@@ -27,7 +27,7 @@ steps! {
 
 async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
     q.order(Item::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap()
         .into_iter()

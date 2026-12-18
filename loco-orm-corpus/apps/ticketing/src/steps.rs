@@ -49,7 +49,7 @@ async fn t01(db: &Db) -> Value {
         .select((Seat::event_id, Seat::status, count()))
         .order(Seat::event_id)
         .order(Seat::status)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -76,7 +76,7 @@ async fn t02(db: &Db) -> Value {
         .order(Seat::section_id)
         .order(Seat::price.desc())
         .order(Seat::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -97,7 +97,7 @@ async fn t03(db: &Db) -> Value {
             lag(Order::total).over(w),
         ))
         .order(Order::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -119,12 +119,12 @@ async fn t04(db: &Db) -> Value {
         .having(count().ge(1))
         .select((Customer::name, sum(Order::total), count()))
         .order(Customer::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let avg: Option<Decimal> = Order::query()
         .select(avg_decimal(Order::total))
-        .one(db)
+        .one()
         .await
         .unwrap();
     json!({"by_customer": rows.into_iter().map(|(n, s, c)| json!([n, s.map(|d| dec(d, 2)), c])).collect::<Vec<_>>(),
@@ -144,27 +144,27 @@ async fn t05(db: &Db) -> Value {
     Note::new()
         .set(Note::noteable, Id::<Event>::new(2))
         .set(Note::body, "Sound check at 5")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Note::new()
         .set(Note::noteable, Noteable::Customer(Id::new(1)))
         .set(Note::body, "VIP")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let of_events = Note::filter(Note::noteable.is_a::<Event>())
-        .count(db)
+        .count()
         .await
         .unwrap();
     let of_cust = Note::filter(Note::noteable.eq(Noteable::Customer(Id::new(2))))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = Note::query()
         .includes(Note::noteable)
         .order(Note::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names: Vec<Value> = loaded
@@ -184,35 +184,35 @@ async fn t05(db: &Db) -> Value {
 
 /// T06 the owning side of `as =`: related notes of an event, a customer and an order.
 async fn t06(db: &Db) -> Value {
-    let ev = Event::find(Id::new(1), db).await.unwrap();
-    let cu = Customer::find(Id::new(1), db).await.unwrap();
-    let or = Order::find(Id::new(1), db).await.unwrap();
+    let ev = Event::find(Id::new(1)).await.unwrap();
+    let cu = Customer::find(Id::new(1)).await.unwrap();
+    let or = Order::find(Id::new(1)).await.unwrap();
     let a: Vec<String> = ev
         .related(Event::notes)
         .order(Note::id)
         .select(Note::body)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let b: Vec<String> = cu
         .related(Customer::notes)
         .order(Note::id)
         .select(Note::body)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let c: Vec<String> = or
         .related(Order::notes)
         .order(Note::id)
         .select(Note::body)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let busy: Vec<String> = Customer::query()
         .filter(Customer::notes.any(Note::body.eq("VIP")))
         .select(Customer::name)
         .order(Customer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"event": a, "customer": b, "order": c, "with_vip_note": busy})
@@ -220,23 +220,23 @@ async fn t06(db: &Db) -> Value {
 
 /// T07 through associations: tickets of a customer and of an event, and a join over the through.
 async fn t07(db: &Db) -> Value {
-    let ann = Customer::find(Id::new(1), db).await.unwrap();
+    let ann = Customer::find(Id::new(1)).await.unwrap();
     let t: Vec<i64> = ann
         .related(Customer::tickets)
         .order(Ticket::id)
         .select(Ticket::seat_id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
         .map(|i| *i.get())
         .collect();
-    let ev = Event::find(Id::new(1), db).await.unwrap();
+    let ev = Event::find(Id::new(1)).await.unwrap();
     let et: Vec<i64> = ev
         .related(Event::tickets)
         .order(Ticket::id)
         .select(Ticket::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -247,20 +247,20 @@ async fn t07(db: &Db) -> Value {
         .group(Customer::name)
         .select((Customer::name, count()))
         .order(Customer::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = Event::query()
         .includes(Event::tickets)
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_event: Vec<usize> = loaded.iter().map(|e| e.tickets().len()).collect();
     let with_sales = Event::filter(Event::orders.any(Order::total.gt(Decimal::new(100, 0))))
         .select(Event::title)
         .order(Event::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ann_seats": t, "event1_tickets": et, "buyers": buyers, "per_event": per_event, "big_orders": with_sales})
@@ -268,7 +268,7 @@ async fn t07(db: &Db) -> Value {
 
 /// T08 JSON columns: typed read, replace the document, optional JSON set and cleared.
 async fn t08(db: &Db) -> Value {
-    let ev = Event::find(Id::new(3), db).await.unwrap();
+    let ev = Event::find(Id::new(3)).await.unwrap();
     let before = ev.meta.0.clone();
     let ev = ev
         .change()
@@ -280,11 +280,11 @@ async fn t08(db: &Db) -> Value {
                 tags: vec!["club".into(), "late".into()],
             }),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let again = Event::find(Id::new(3), db).await.unwrap();
-    let bob = Customer::find(Id::new(2), db).await.unwrap();
+    let again = Event::find(Id::new(3)).await.unwrap();
+    let bob = Customer::find(Id::new(2)).await.unwrap();
     let was_none = bob.prefs.is_none();
     let bob = bob
         .change()
@@ -295,14 +295,14 @@ async fn t08(db: &Db) -> Value {
                 seat: "back".into(),
             })),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let ann = Customer::find(Id::new(1), db).await.unwrap();
+    let ann = Customer::find(Id::new(1)).await.unwrap();
     let ann = ann
         .change()
         .set(Customer::prefs, None::<Json<Prefs>>)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"before": [before.age, before.doors, before.tags], "after": again.meta.0.tags, "lock": [ev.lock_version, again.lock_version],
@@ -323,7 +323,7 @@ async fn t09(db: &Db) -> Value {
             SectionStat::views,
             SectionStat::views + excluded(SectionStat::views),
         )
-        .run(db)
+        .run()
         .await
         .unwrap();
     SectionStat::upsert(mk(1, 1, 2))
@@ -332,19 +332,19 @@ async fn t09(db: &Db) -> Value {
             SectionStat::views,
             SectionStat::views + excluded(SectionStat::views),
         )
-        .run(db)
+        .run()
         .await
         .unwrap();
     SectionStat::upsert(mk(1, 1, 99))
         .on_conflict((SectionStat::event_id, SectionStat::section_id))
         .ignore()
-        .run(db)
+        .run()
         .await
         .unwrap();
     SectionStat::upsert_all([mk(1, 2, 1), mk(1, 3, 1), mk(1, 2, 7)])
         .on_conflict((SectionStat::event_id, SectionStat::section_id))
         .update(SectionStat::views)
-        .run(db)
+        .run()
         .await
         .unwrap();
     let c = Customer::new()
@@ -354,18 +354,18 @@ async fn t09(db: &Db) -> Value {
     Customer::upsert(c)
         .on_conflict(Customer::email)
         .update(Customer::name)
-        .run(db)
+        .run()
         .await
         .unwrap();
     let rows = SectionStat::query()
         .order(SectionStat::event_id)
         .order(SectionStat::section_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let ann = Customer::find(Id::new(1), db).await.unwrap();
+    let ann = Customer::find(Id::new(1)).await.unwrap();
     json!({"stats": rows.iter().map(|s| json!([s.event_id.get(), s.section_id.get(), s.views])).collect::<Vec<_>>(), "ann": ann.name,
-           "customers": Customer::query().count(db).await.unwrap()})
+           "customers": Customer::query().count().await.unwrap()})
 }
 
 /// Claim `seat` for the open order `order`: the guarded UPDATE decides, then the ticket row.
@@ -377,17 +377,17 @@ async fn claim<E: Writes<Seat> + Writes<Ticket> + Writes<Event>>(
     let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
         .change()
         .set(Seat::status, "sold")
-        .update_all(tx)
+        .update_all().on(tx)
         .await?;
     if n == 0 {
         return Err(loco_orm::Error::not_found("Seat"));
     }
-    let s = Seat::find(Id::new(seat), tx).await?;
+    let s = Seat::find(Id::new(seat)).on(tx).await?;
     Ticket::new()
         .set(Ticket::order_id, order)
         .set(Ticket::seat_id, s.id)
         .set(Ticket::price, s.price)
-        .create(tx)
+        .create().on(tx)
         .await?;
     Ok(s.price)
 }
@@ -402,7 +402,7 @@ async fn t10(db: &Db) -> Value {
                 .set(Order::event_id, Id::<Event>::new(1))
                 .set(Order::placed_at, now)
                 .set(Order::total, Decimal::ZERO)
-                .create(tx)
+                .create()
                 .await?;
             let mut got = vec![];
             let mut total = Decimal::ZERO;
@@ -425,7 +425,7 @@ async fn t10(db: &Db) -> Value {
                         .set(Ticket::order_id, order.id)
                         .set(Ticket::seat_id, Id::<Seat>::new(2))
                         .set(Ticket::price, Decimal::ONE)
-                        .create(sp)
+                        .create()
                         .await?;
                     Ok(())
                 })
@@ -434,12 +434,12 @@ async fn t10(db: &Db) -> Value {
             Order::filter(Order::id.eq(order.id))
                 .change()
                 .set(Order::total, total)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Event::filter(Event::id.eq(Id::<Event>::new(1)))
                 .change()
                 .set(Event::sold_count, Event::sold_count + 2)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok(json!({"steps": got, "total": dec(total, 2)}))
         })
@@ -447,10 +447,10 @@ async fn t10(db: &Db) -> Value {
     let seats = Seat::filter(Seat::id.in_list([1, 3, 4].map(Id::<Seat>::new)))
         .order(Seat::id)
         .select(Seat::status)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    json!({"result": out.unwrap(), "seats": seats, "tickets": Ticket::query().count(db).await.unwrap()})
+    json!({"result": out.unwrap(), "seats": seats, "tickets": Ticket::query().count().await.unwrap()})
 }
 
 fn retry_label(e: &loco_orm::Error) -> bool {
@@ -468,29 +468,29 @@ async fn buyer(db: Db, gate: Arc<Barrier>, event: i64, seat: i64) -> String {
                 let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
                     .change()
                     .set(Seat::status, "sold")
-                    .update_all(tx)
+                    .update_all()
                     .await?;
                 if n == 0 {
                     return Err(loco_orm::Error::not_found("Seat"));
                 }
-                let s = Seat::find(Id::new(seat), tx).await?;
+                let s = Seat::find(Id::new(seat)).await?;
                 let o = Order::new()
                     .set(Order::customer_id, Id::<Customer>::new(5))
                     .set(Order::event_id, Id::<Event>::new(event))
                     .set(Order::placed_at, now)
                     .set(Order::total, s.price)
-                    .create(tx)
+                    .create()
                     .await?;
                 Ticket::new()
                     .set(Ticket::order_id, o.id)
                     .set(Ticket::seat_id, s.id)
                     .set(Ticket::price, s.price)
-                    .create(tx)
+                    .create()
                     .await?;
                 Event::filter(Event::id.eq(Id::<Event>::new(event)))
                     .change()
                     .set(Event::sold_count, Event::sold_count + 1)
-                    .update_all(tx)
+                    .update_all()
                     .await?;
                 Ok(())
             })
@@ -525,7 +525,7 @@ async fn t11(db: &Db) -> Value {
         .await;
     out.sort();
     let sold = Ticket::filter(Ticket::seat_id.eq(Id::<Seat>::new(35)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"outcomes": out, "tickets": sold})
@@ -536,7 +536,7 @@ async fn t12(db: &Db) -> Value {
     let gate = Arc::new(Barrier::new(2));
     let local = tokio::task::LocalSet::new();
     let edit = |db: Db, gate: Arc<Barrier>| async move {
-        let ev = Event::find(Id::new(2), &db).await.unwrap();
+        let ev = Event::find(Id::new(2)).await.unwrap();
         gate.wait().await;
         let mut tries = 0;
         loop {
@@ -544,7 +544,7 @@ async fn t12(db: &Db) -> Value {
                 .clone()
                 .change()
                 .set(Event::title, "Jazz Evening (moved)")
-                .update(&db)
+                .update()
                 .await
             {
                 Ok(_) => return "ok".to_string(),
@@ -564,7 +564,7 @@ async fn t12(db: &Db) -> Value {
         .run_until(async { vec![a.await.unwrap(), b.await.unwrap()] })
         .await;
     out.sort();
-    let ev = Event::find(Id::new(2), db).await.unwrap();
+    let ev = Event::find(Id::new(2)).await.unwrap();
     json!({"outcomes": out, "title": ev.title, "lock": ev.lock_version})
 }
 
@@ -589,7 +589,7 @@ async fn t13(db: &Db) -> Value {
                             SectionStat::views,
                             SectionStat::views + excluded(SectionStat::views),
                         )
-                        .run(&db)
+                        .run()
                         .await
                     {
                         Ok(_) => return "ok".to_string(),
@@ -614,7 +614,7 @@ async fn t13(db: &Db) -> Value {
         .await;
     out.sort();
     let row = SectionStat::filter(SectionStat::event_id.eq(Id::<Event>::new(3)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"outcomes": out, "views": row.iter().map(|r| r.views).collect::<Vec<_>>()})
@@ -622,12 +622,12 @@ async fn t13(db: &Db) -> Value {
 
 /// T14 reconciliation: sold_count against tickets, per event.
 async fn t14(db: &Db) -> Value {
-    let evs = Event::query().order(Event::id).all(db).await.unwrap();
+    let evs = Event::query().order(Event::id).all().await.unwrap();
     let mut out = vec![];
     for e in evs {
-        let tickets = e.related(Event::tickets).count(db).await.unwrap();
+        let tickets = e.related(Event::tickets).count().await.unwrap();
         let sold = Seat::filter(Seat::event_id.eq(e.id) & Seat::status.eq("sold"))
-            .count(db)
+            .count()
             .await
             .unwrap();
         out.push(json!([e.id.get(), e.sold_count, tickets, sold]));

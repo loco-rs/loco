@@ -34,13 +34,13 @@ async fn d01(db: &Db) -> Value {
     let q = || Order::query().filter_keys([(1, 2), (2, 1), (3, 1), (9, 9)]);
     let hit = q()
         .order((Order::shop_id, Order::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let not = q().invert_where().count(db).await.unwrap();
+    let not = q().invert_where().count().await.unwrap();
     json!({"hit": hit.iter().map(okey).collect::<Vec<_>>(), "not": not,
-           "yes": Order::query().contains((1, 2), db).await.unwrap(),
-           "no": Order::query().contains((9, 9), db).await.unwrap()})
+           "yes": Order::query().contains((1, 2)).await.unwrap(),
+           "no": Order::query().contains((9, 9)).await.unwrap()})
 }
 
 /// D02 `find_each` and `in_batches` walk the composite key in order.
@@ -69,47 +69,45 @@ async fn d02(db: &Db) -> Value {
 
 /// D03 writes through a composite foreign key: `order.books.create` sets both columns.
 async fn d03(db: &Db) -> Value {
-    let o = Order::find((3, 1), db).await.unwrap();
+    let o = Order::find((3, 1)).await.unwrap();
     let made = o
         .assoc(Order::books)
         .create(
             Book::new()
                 .set(Book::author_id, 20)
                 .set(Book::id, 1)
-                .set(Book::title, "N"),
-            db,
-        )
+                .set(Book::title, "N"))
         .await
         .unwrap();
-    let again = Book::find((20, 1), db).await.unwrap();
+    let again = Book::find((20, 1)).await.unwrap();
     json!({"made": [made.shop_id, made.order_id], "stored": [again.shop_id, again.order_id],
-           "books": o.related(Order::books).count(db).await.unwrap()})
+           "books": o.related(Order::books).count().await.unwrap()})
 }
 
 /// D04 a three-column key: find, update, `ids`, destroy.
 async fn d04(db: &Db) -> Value {
-    let t = Ticket::find((1, 1, 2), db).await.unwrap();
+    let t = Ticket::find((1, 1, 2)).await.unwrap();
     t.change()
         .set(Ticket::status, "done")
         .set(Ticket::qty, 9)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let after = Ticket::find((1, 1, 2), db).await.unwrap();
+    let after = Ticket::find((1, 1, 2)).await.unwrap();
     let ids = Ticket::query()
         .order((Ticket::region_id, Ticket::shop_id, Ticket::id))
-        .ids(db)
+        .ids()
         .await
         .unwrap();
-    Ticket::find((2, 2, 5), db)
+    Ticket::find((2, 2, 5))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let left = Ticket::query()
         .order((Ticket::region_id, Ticket::shop_id, Ticket::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"after": [after.status, after.qty], "ids": ids.len(), "left": left.iter().map(tkey).collect::<Vec<_>>()})
@@ -117,36 +115,36 @@ async fn d04(db: &Db) -> Value {
 
 /// D05 has_many through over composite foreign keys: reads, counts, a preload.
 async fn d05(db: &Db) -> Value {
-    let o = Order::find((1, 1), db).await.unwrap();
+    let o = Order::find((1, 1)).await.unwrap();
     let stars: Vec<i32> = o
         .related(Order::reviews)
         .order(Review::id)
         .select(Review::stars)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let count = o.related(Order::reviews).count(db).await.unwrap();
+    let count = o.related(Order::reviews).count().await.unwrap();
     let loaded = Order::query()
         .includes(Order::books)
         .order((Order::shop_id, Order::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per: Vec<usize> = loaded.iter().map(|o| o.books().len()).collect();
-    let b = Book::find((10, 1), db).await.unwrap();
-    json!({"stars": stars, "count": count, "books_per_order": per, "reviews_of_10_1": b.related(Book::reviews).count(db).await.unwrap()})
+    let b = Book::find((10, 1)).await.unwrap();
+    json!({"stars": stars, "count": count, "books_per_order": per, "reviews_of_10_1": b.related(Book::reviews).count().await.unwrap()})
 }
 
 /// D06 `delete_by` / `destroy_by` with a tuple condition.
 async fn d06(db: &Db) -> Value {
     let n = Order::query()
         .filter_keys([(2, 1), (2, 2)])
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let left: Vec<Value> = Order::query()
         .order((Order::shop_id, Order::id))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -157,16 +155,16 @@ async fn d06(db: &Db) -> Value {
 
 /// D07 `update_columns` style writes by key, then a reload.
 async fn d07(db: &Db) -> Value {
-    let o = Order::find((1, 3), db).await.unwrap();
+    let o = Order::find((1, 3)).await.unwrap();
     Order::query()
         .filter_keys([(1, 3)])
         .change()
         .set(Order::total, 77)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let stale = o.total;
-    let fresh = Order::find((1, 3), db).await.unwrap();
+    let fresh = Order::find((1, 3)).await.unwrap();
     json!({"stale": stale, "fresh": fresh.total})
 }
 
@@ -179,9 +177,7 @@ async fn d08(db: &Db) -> Value {
                 .set(Order::shop_id, 1)
                 .set(Order::id, 1)
                 .set(Order::status, "x")
-                .set(Order::total, 0),
-            db,
-        )
+                .set(Order::total, 0))
         .await
         .unwrap();
     let (created, made_created) = Order::query()
@@ -191,9 +187,7 @@ async fn d08(db: &Db) -> Value {
                 .set(Order::shop_id, 7)
                 .set(Order::id, 7)
                 .set(Order::status, "fresh")
-                .set(Order::total, 7),
-            db,
-        )
+                .set(Order::total, 7))
         .await
         .unwrap();
     json!({"found": [okey(&found), made_found], "created": [okey(&created), created.status, made_created]})
@@ -204,22 +198,22 @@ async fn d09(db: &Db) -> Value {
     let rows: Vec<(i64, i64)> = Order::query()
         .order((Order::shop_id.desc(), Order::id.desc()))
         .select((Order::shop_id, Order::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let max = Order::query().maximum(Order::id, db).await.unwrap();
+    let max = Order::query().maximum(Order::id).await.unwrap();
     let by_shop: Vec<(i64, i64)> = Order::query()
         .group(Order::shop_id)
         .order(Order::shop_id)
         .select((Order::shop_id, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let tickets: Vec<(i64, i64)> = Ticket::query()
         .group(Ticket::region_id)
         .order(Ticket::region_id)
         .select((Ticket::region_id, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows, "max": max, "by_shop": by_shop, "tickets": tickets})
@@ -227,14 +221,14 @@ async fn d09(db: &Db) -> Value {
 
 /// D10 `book.order = order` writes both foreign-key columns; a missing key is not found.
 async fn d10(db: &Db) -> Value {
-    let book = Book::find((10, 1), db).await.unwrap();
-    let order = Order::find((3, 1), db).await.unwrap();
-    book.assoc(Book::order).set(&order, db).await.unwrap();
-    let moved = Book::find((10, 1), db).await.unwrap();
-    let missing = match Order::find((9, 9), db).await {
+    let book = Book::find((10, 1)).await.unwrap();
+    let order = Order::find((3, 1)).await.unwrap();
+    book.assoc(Book::order).set(&order).await.unwrap();
+    let moved = Book::find((10, 1)).await.unwrap();
+    let missing = match Order::find((9, 9)).await {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
     };
     json!({"moved": [moved.shop_id, moved.order_id], "missing": missing,
-           "of_3_1": Book::query().filter(Book::shop_id.eq(3) & Book::order_id.eq(1)).count(db).await.unwrap()})
+           "of_3_1": Book::query().filter(Book::shop_id.eq(3) & Book::order_id.eq(1)).count().await.unwrap()})
 }

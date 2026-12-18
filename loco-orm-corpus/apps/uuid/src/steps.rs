@@ -49,24 +49,24 @@ async fn u01(db: &Db) -> Value {
         .set(Account::name, "gen-a")
         .set(Account::created_at, now())
         .set(Account::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = Account::new()
         .set(Account::name, "gen-b")
         .set(Account::created_at, now())
         .set(Account::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let shape = |u: &Uuid| {
         let s = u.to_string();
         s == s.to_lowercase() && s.len() == 36 && s.as_bytes()[14] == b'4'
     };
-    let n = Account::query().count(db).await.unwrap();
+    let n = Account::query().count().await.unwrap();
     // The ids are random: remove the rows so the table dump stays comparable.
     Account::filter(Account::name.in_list(["gen-a", "gen-b"]))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     json!({"shape": [shape(&a.id), shape(&b.id)], "distinct": a.id != b.id, "accounts": n})
@@ -75,15 +75,15 @@ async fn u01(db: &Db) -> Value {
 /// U02 `first` / `last` with a uuid key: key order, then `implicit_order_column = created_at`.
 async fn u02(db: &Db) -> Value {
     let low = |id: Uuid| id.to_string();
-    let first = Post::query().first(db).await.unwrap().map(|p| low(p.id));
-    let last = Post::query().last(db).await.unwrap().map(|p| low(p.id));
+    let first = Post::query().first().await.unwrap().map(|p| low(p.id));
+    let last = Post::query().last().await.unwrap().map(|p| low(p.id));
     let d_first = DatedAccount::query()
-        .first(db)
+        .first()
         .await
         .unwrap()
         .map(|a| a.name);
     let d_last = DatedAccount::query()
-        .last(db)
+        .last()
         .await
         .unwrap()
         .map(|a| a.name);
@@ -92,12 +92,12 @@ async fn u02(db: &Db) -> Value {
 
 /// U03 uuid foreign keys: the owner of a post, a collection per account, an eager load.
 async fn u03(db: &Db) -> Value {
-    let post = Post::find(uuid_of(&post_id(3)), db).await.unwrap();
-    let owner = post.related(Post::account).sole(db).await.unwrap();
-    let ann = Account::find(uuid_of(&account_id(1)), db).await.unwrap();
+    let post = Post::find(uuid_of(&post_id(3))).await.unwrap();
+    let owner = post.related(Post::account).sole().await.unwrap();
+    let ann = Account::find(uuid_of(&account_id(1))).await.unwrap();
     let mut titles: Vec<String> = ann
         .related(Account::posts)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -108,7 +108,7 @@ async fn u03(db: &Db) -> Value {
         .filter(Account::id.in_list([uuid_of(&account_id(1)), uuid_of(&account_id(2))]))
         .order(Account::name)
         .includes(Account::posts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let counts: Vec<Value> = loaded
@@ -121,19 +121,17 @@ async fn u03(db: &Db) -> Value {
 /// U04 a uuid that is not there: `find` is `not_found`, `find_by` is null. A string that is not a
 /// uuid at all cannot reach the typed `find`; Rails casts it to nil and raises `RecordNotFound`.
 async fn u04(db: &Db) -> Value {
-    let missing = Account::find(uuid_of("00000000-0000-4000-8000-0000000fffff"), db)
+    let missing = Account::find(uuid_of("00000000-0000-4000-8000-0000000fffff"))
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
     let by = Account::find_by(
-        Account::id.eq(uuid_of("00000000-0000-4000-8000-0000000fffff")),
-        db,
-    )
+        Account::id.eq(uuid_of("00000000-0000-4000-8000-0000000fffff")))
     .await
     .unwrap()
     .map(|a| a.name);
     let malformed = match Uuid::parse_str("not-a-uuid") {
-        Ok(u) => Account::find(u, db)
+        Ok(u) => Account::find(u)
             .await
             .map(|_| "ok".to_string())
             .unwrap_or_else(label),
@@ -168,18 +166,18 @@ async fn u05(db: &Db) -> Value {
     // Rails `insert_all` skips the duplicate; `insert_all!` raises (`insert_all` without the flag).
     let raising: Vec<_> = rows.iter().take(1).cloned().collect();
     let strict = Post::insert_all(raising)
-        .run(db)
+        .run()
         .await
         .map(|n| n.to_string())
         .unwrap_or_else(label);
     let inserted = Post::insert_all(rows)
         .on_conflict_ignore()
-        .run(db)
+        .run()
         .await
         .unwrap();
     let ids: Vec<String> = Post::query()
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -193,7 +191,7 @@ async fn u06(db: &Db) -> Value {
     let wanted = [post_id(8), post_id(2), post_id(5)].map(|s| uuid_of(&s));
     let titles: Vec<String> = Post::filter(Post::id.in_list(wanted))
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -202,7 +200,7 @@ async fn u06(db: &Db) -> Value {
     let mut per: Vec<(String, i64)> = Post::query()
         .group(Post::account_id)
         .select((Post::account_id, loco_orm::sql::count()))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -215,12 +213,12 @@ async fn u06(db: &Db) -> Value {
 /// U07 update and delete by uuid key, a duplicate key and an orphan key.
 async fn u07(db: &Db) -> Value {
     let dee = uuid_of(&account_id(4));
-    let renamed = Account::find(dee, db)
+    let renamed = Account::find(dee)
         .await
         .unwrap()
         .change()
         .set(Account::name, "dee2")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let dup = Account::new()
@@ -228,7 +226,7 @@ async fn u07(db: &Db) -> Value {
         .set(Account::name, "clash")
         .set(Account::created_at, now())
         .set(Account::updated_at, now())
-        .create(db)
+        .create()
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
@@ -241,20 +239,20 @@ async fn u07(db: &Db) -> Value {
         .set(Post::title, "orphan")
         .set(Post::created_at, now())
         .set(Post::updated_at, now())
-        .create(db)
+        .create()
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
-    Account::find(dee, db)
+    Account::find(dee)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
-    let gone = Account::find_by(Account::id.eq(dee), db)
+    let gone = Account::find_by(Account::id.eq(dee))
         .await
         .unwrap()
         .is_none();
     json!({"renamed": renamed.name, "dup": dup, "orphan": orphan, "gone": gone,
-           "accounts": Account::query().count(db).await.unwrap()})
+           "accounts": Account::query().count().await.unwrap()})
 }

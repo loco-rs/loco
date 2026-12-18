@@ -30,7 +30,7 @@ async fn k01(db: &Db) -> Value {
         .join_alias::<Manager, _, _>(Employee::manager)
         .order(Employee::id)
         .select((Employee::name, Manager::col(Employee::name)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -43,7 +43,7 @@ async fn k02(db: &Db) -> Value {
         .filter(Manager::col(Employee::id).is_null())
         .order(Employee::id)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -56,7 +56,7 @@ async fn k03(db: &Db) -> Value {
         .filter(Employee::dept_id.ne(Manager::col(Employee::dept_id)))
         .order(Employee::id)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -69,7 +69,7 @@ async fn k04(db: &Db) -> Value {
         .filter(Project::name.eq("alpha"))
         .order(Employee::id)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names)
@@ -82,7 +82,7 @@ async fn k05(db: &Db) -> Value {
         .filter(Assignment::role.eq("lead"))
         .order(Employee::id)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names)
@@ -95,12 +95,12 @@ async fn k06(db: &Db) -> Value {
         .distinct()
         .order(Employee::name)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let rows = Employee::query()
         .joins(Employee::projects)
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"names": names, "rows": rows})
@@ -114,7 +114,7 @@ async fn k07(db: &Db) -> Value {
         .distinct()
         .order(Employee::name)
         .select(Employee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names)
@@ -127,7 +127,7 @@ async fn k08(db: &Db) -> Value {
         .group(Project::name)
         .order(Project::name)
         .select((Project::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)

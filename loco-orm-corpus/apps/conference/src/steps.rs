@@ -28,26 +28,26 @@ pub const ALL: &[(&str, Step)] = &[
 
 async fn table_counts(db: &Db) -> Value {
     json!({
-        "conferences": Conference::query().count(db).await.unwrap(),
-        "tracks": Track::query().count(db).await.unwrap(),
-        "talks": Talk::query().count(db).await.unwrap(),
-        "speakers": Speaker::query().count(db).await.unwrap(),
-        "appearances": Appearance::query().count(db).await.unwrap(),
-        "attendees": Attendee::query().count(db).await.unwrap(),
-        "registrations": Registration::query().count(db).await.unwrap(),
-        "ratings": Rating::query().count(db).await.unwrap(),
+        "conferences": Conference::query().count().await.unwrap(),
+        "tracks": Track::query().count().await.unwrap(),
+        "talks": Talk::query().count().await.unwrap(),
+        "speakers": Speaker::query().count().await.unwrap(),
+        "appearances": Appearance::query().count().await.unwrap(),
+        "attendees": Attendee::query().count().await.unwrap(),
+        "registrations": Registration::query().count().await.unwrap(),
+        "ratings": Rating::query().count().await.unwrap(),
     })
 }
 
 /// conference.01 has_many through, three links deep: talks, appearances, speakers.
 async fn c01(db: &Db) -> Value {
-    let rust = Conference::find(1, db).await.unwrap();
-    let ruby = Conference::find(2, db).await.unwrap();
+    let rust = Conference::find(1).await.unwrap();
+    let ruby = Conference::find(2).await.unwrap();
     let talks: Vec<i64> = rust
         .related(Conference::talks)
         .order(Talk::id)
         .select(Talk::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -55,14 +55,14 @@ async fn c01(db: &Db) -> Value {
         .collect();
     let appearances = rust
         .related(Conference::appearances)
-        .count(db)
+        .count()
         .await
         .unwrap();
     let speakers: Vec<String> = rust
         .related(Conference::speakers)
         .order(Speaker::id)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let distinct_speakers: Vec<String> = rust
@@ -70,29 +70,29 @@ async fn c01(db: &Db) -> Value {
         .distinct()
         .order(Speaker::name)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let distinct_count = rust
         .related(Conference::speakers)
         .distinct()
-        .count(db)
+        .count()
         .await
         .unwrap();
-    let web = Track::find(2, db).await.unwrap();
+    let web = Track::find(2).await.unwrap();
     let web_speakers: Vec<String> = web
         .related(Track::speakers)
         .order(Speaker::id)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let bo = Speaker::find(2, db).await.unwrap();
+    let bo = Speaker::find(2).await.unwrap();
     let bo_talks: Vec<String> = bo
         .related(Speaker::talks)
         .order(Talk::id)
         .select(Talk::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let ruby_speakers: Vec<String> = ruby
@@ -100,7 +100,7 @@ async fn c01(db: &Db) -> Value {
         .distinct()
         .order(Speaker::name)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"talks": talks, "appearances": appearances, "speakers": speakers, "distinct": distinct_speakers,
@@ -114,7 +114,7 @@ async fn c02(db: &Db) -> Value {
         .filter(Conference::tracks.any(Track::level.eq(1)))
         .order(Conference::id)
         .includes(Conference::tracks)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let whole: Vec<Value> = whole
@@ -131,7 +131,7 @@ async fn c02(db: &Db) -> Value {
         .filter(Track::level.eq(1))
         .order(Conference::id)
         .includes(Conference::tracks.filter(Track::level.eq(1)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let cut: Vec<Value> = cut
@@ -145,7 +145,7 @@ async fn c02(db: &Db) -> Value {
     let nested = Conference::query()
         .order(Conference::id)
         .includes(Conference::tracks.includes(Track::talks.includes(Talk::speakers)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut shape = Vec::new();
@@ -166,7 +166,7 @@ async fn c02(db: &Db) -> Value {
     let talks = Talk::query()
         .order(Talk::id)
         .includes(Talk::speakers)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_talk: Vec<usize> = talks.iter().map(|t| t.speakers().len()).collect();
@@ -177,7 +177,7 @@ async fn c02(db: &Db) -> Value {
 async fn c03(db: &Db) -> Value {
     async fn ids(q: Query<Talk>, db: &Db) -> Vec<i64> {
         q.select(Talk::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -227,7 +227,7 @@ async fn c03(db: &Db) -> Value {
         .filter(Talk::at_least(45))
         .order(Talk::id)
         .select(Talk::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -250,7 +250,7 @@ async fn c04(db: &Db) -> Value {
     async fn ids(q: Query<Talk>, db: &Db) -> Vec<i64> {
         q.order(Talk::id)
             .select(Talk::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -299,7 +299,7 @@ async fn c04(db: &Db) -> Value {
     )
     .order(Speaker::id)
     .select(Speaker::name)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let double_not = ids(Talk::filter(!!Talk::kind_is("keynote")), db).await;
@@ -314,7 +314,7 @@ async fn c05(db: &Db) -> Value {
         .order(Conference::name)
         .group(Conference::name)
         .select((Conference::name, sum(Talk::minutes)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_track: Vec<(String, i64)> = Track::query()
@@ -322,7 +322,7 @@ async fn c05(db: &Db) -> Value {
         .order(Track::id)
         .group((Track::id, Track::name))
         .select((Track::name, count_of(Talk::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let busy: Vec<(String, Option<i64>)> = Track::query()
@@ -331,7 +331,7 @@ async fn c05(db: &Db) -> Value {
         .group((Track::id, Track::name))
         .having(sum(Talk::minutes).gt(100))
         .select((Track::name, sum(Talk::minutes)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let distinct_speakers: Vec<(String, i64)> = Conference::query()
@@ -339,7 +339,7 @@ async fn c05(db: &Db) -> Value {
         .order(Conference::name)
         .group(Conference::name)
         .select((Conference::name, count_distinct(Speaker::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let lead_appearances: Vec<(String, i64)> = Speaker::query()
@@ -349,19 +349,19 @@ async fn c05(db: &Db) -> Value {
         .order(Speaker::name)
         .group(Speaker::name)
         .select((Speaker::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let longest: Option<i32> = Speaker::filter(Speaker::name.eq("Bo"))
         .joins(Speaker::talks)
-        .maximum(Talk::minutes, db)
+        .maximum(Talk::minutes)
         .await
         .unwrap();
     let scores: Vec<(Id<Talk>, i64, Option<i64>)> = Rating::query()
         .order(Rating::talk_id)
         .group(Rating::talk_id)
         .select((Rating::talk_id, count(), sum(Rating::score)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let scores: Vec<(i64, i64, Option<i64>)> = scores
@@ -370,7 +370,7 @@ async fn c05(db: &Db) -> Value {
         .collect();
     let paid: Option<i64> = Conference::filter(Conference::name.eq("RustConf"))
         .joins(Conference::registrations)
-        .sum(Registration::paid, db)
+        .sum(Registration::paid)
         .await
         .unwrap();
     json!({"minutes": minutes, "per_track": per_track, "busy": busy, "distinct_speakers": distinct_speakers,
@@ -379,14 +379,14 @@ async fn c05(db: &Db) -> Value {
 
 /// conference.06 writing through a join model: `<<`, delete, replace, and the dependent rows left behind.
 async fn c06(db: &Db) -> Value {
-    let talk = Talk::find(3, db).await.unwrap();
-    let ed = Speaker::find(5, db).await.unwrap();
-    let before = Appearance::query().count(db).await.unwrap();
-    talk.assoc(Talk::speakers).push(&ed, db).await.unwrap();
+    let talk = Talk::find(3).await.unwrap();
+    let ed = Speaker::find(5).await.unwrap();
+    let before = Appearance::query().count().await.unwrap();
+    talk.assoc(Talk::speakers).push(&ed).await.unwrap();
     let added = Appearance::filter(Appearance::talk_id.eq(Id::<Talk>::new(3)))
         .filter(Appearance::speaker_id.eq(Id::<Speaker>::new(5)))
         .select(Appearance::role)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names = |q: Vec<String>| q;
@@ -394,35 +394,35 @@ async fn c06(db: &Db) -> Value {
         talk.related(Talk::speakers)
             .order(Speaker::id)
             .select(Speaker::name)
-            .all(db)
+            .all()
             .await
             .unwrap(),
     );
-    let cy = Speaker::find(3, db).await.unwrap();
-    talk.assoc(Talk::speakers).delete(&cy, db).await.unwrap();
+    let cy = Speaker::find(3).await.unwrap();
+    talk.assoc(Talk::speakers).delete(&cy).await.unwrap();
     let after_delete = talk
         .related(Talk::speakers)
         .order(Speaker::id)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let keep: Vec<Speaker> =
         Speaker::filter(Speaker::id.in_list([Id::<Speaker>::new(1), Id::new(7)]))
             .order(Speaker::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
-    talk.assoc(Talk::speakers).replace(&keep, db).await.unwrap();
+    talk.assoc(Talk::speakers).replace(&keep).await.unwrap();
     let after_replace = talk
         .related(Talk::speakers)
         .order(Speaker::id)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let cy_still = Speaker::find(3, db).await.is_ok();
-    let appearances = Appearance::query().count(db).await.unwrap();
+    let cy_still = Speaker::find(3).await.is_ok();
+    let appearances = Appearance::query().count().await.unwrap();
     json!({"before": before, "added_role": added, "after_push": after_push, "after_delete": after_delete,
            "after_replace": after_replace, "cy_still": cy_still, "appearances": appearances})
 }
@@ -434,25 +434,25 @@ async fn c07(db: &Db) -> Value {
         Speaker::filter(Speaker::talks.missing())
             .order(Speaker::id)
             .select(Speaker::name)
-            .all(db)
+            .all()
             .await
             .unwrap(),
     );
     let some_talks = Speaker::filter(Speaker::talks.exists())
         .distinct()
-        .count(db)
+        .count()
         .await
         .unwrap();
     let empty_tracks: Vec<String> = Track::filter(Track::talks.missing())
         .order(Track::id)
         .select(Track::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let unrated: Vec<i64> = Talk::filter(Talk::ratings.missing())
         .order(Talk::id)
         .select(Talk::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -461,7 +461,7 @@ async fn c07(db: &Db) -> Value {
     let leads: Vec<String> = Speaker::filter(Speaker::appearances.any(Appearance::role.eq("lead")))
         .order(Speaker::id)
         .select(Speaker::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let left: Vec<(String, Option<String>)> = Track::query()
@@ -470,7 +470,7 @@ async fn c07(db: &Db) -> Value {
         .order(Track::id)
         .order(Talk::id)
         .select((Track::name, Talk::title))
-        .all(db)
+        .all()
         .await
         .unwrap();
     // `missing()` over a `through` chain is Rails' `where.missing`: a LEFT JOIN along the whole chain, so a
@@ -478,25 +478,25 @@ async fn c07(db: &Db) -> Value {
     let conf_no_talks: Vec<String> = Conference::filter(Conference::talks.missing())
         .order(Conference::name)
         .select(Conference::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let track_no_speakers: Vec<String> = Track::filter(Track::speakers.missing())
         .order(Track::name)
         .select(Track::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let conf_no_speakers: Vec<String> = Conference::filter(Conference::speakers.missing())
         .order(Conference::name)
         .select(Conference::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     // The NOT EXISTS answer: a conference with no talk at all.
     let conf_none: Vec<String> = Conference::filter(!Conference::talks.exists())
         .select(Conference::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"no_talks": no_talks, "some_talks": some_talks, "empty_tracks": empty_tracks, "unrated": unrated,
@@ -511,7 +511,7 @@ async fn c08(db: &Db) -> Value {
     )
     .order(Talk::id)
     .select(Talk::id)
-    .all(db)
+    .all()
     .await
     .unwrap()
     .into_iter()
@@ -519,14 +519,14 @@ async fn c08(db: &Db) -> Value {
     .collect();
     let speaking =
         Speaker::filter(Speaker::id.in_query(Appearance::query().select(Appearance::speaker_id)))
-            .count(db)
+            .count()
             .await
             .unwrap();
     let silent: Vec<String> = Speaker::filter(
         Speaker::id.not_in_query(Appearance::query().select(Appearance::speaker_id)),
     )
     .select(Speaker::name)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let big_spenders: Vec<String> = Attendee::filter(Attendee::id.in_query(
@@ -534,13 +534,13 @@ async fn c08(db: &Db) -> Value {
     ))
     .order(Attendee::id)
     .select(Attendee::name)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let rated_high = Talk::filter(
         Talk::id.in_query(Rating::filter(Rating::score.ge(5)).select(Rating::talk_id)),
     )
-    .exists(db)
+    .exists()
     .await
     .unwrap();
     let both: Vec<String> = Attendee::filter(
@@ -554,7 +554,7 @@ async fn c08(db: &Db) -> Value {
     )
     .order(Attendee::id)
     .select(Attendee::name)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!({"lead_talks": lead_talks, "speaking": speaking, "silent": silent, "big_spenders": big_spenders,
@@ -567,15 +567,15 @@ async fn c09(db: &Db) -> Value {
         .order(Registration::ticket)
         .group(Registration::ticket)
         .select((Registration::ticket, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let rust = Conference::find(1, db).await.unwrap();
+    let rust = Conference::find(1).await.unwrap();
     let attendees: Vec<String> = rust
         .related(Conference::attendees)
         .order(Attendee::name)
         .select(Attendee::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let top: Vec<String> = Talk::query()
@@ -584,7 +584,7 @@ async fn c09(db: &Db) -> Value {
         .order(Talk::id)
         .limit(3)
         .select(Talk::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let page: Vec<String> = Talk::query()
@@ -595,7 +595,7 @@ async fn c09(db: &Db) -> Value {
         .limit(3)
         .offset(2)
         .select(Talk::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let countries: Vec<String> = Conference::query()
@@ -603,7 +603,7 @@ async fn c09(db: &Db) -> Value {
         .select(Speaker::country)
         .distinct()
         .order(Speaker::country)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let us_in_both: Vec<(String, i64)> = Attendee::query()
@@ -613,14 +613,14 @@ async fn c09(db: &Db) -> Value {
         .group(Attendee::name)
         .having(count().gt(1))
         .select((Attendee::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let conf_names: Vec<String> = Conference::query()
         .joins(Conference::attendees)
         .filter(Attendee::country.eq("EG"))
         .select(Conference::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"by_ticket": by_ticket, "attendees": attendees, "top": top, "page": page, "countries": countries,
@@ -630,12 +630,12 @@ async fn c09(db: &Db) -> Value {
 /// conference.10 dependent destroy across three levels, counted before and after.
 async fn c10(db: &Db) -> Value {
     let before = table_counts(db).await;
-    let ruby = Conference::find(2, db).await.unwrap();
-    ruby.destroy(db).await.unwrap();
+    let ruby = Conference::find(2).await.unwrap();
+    ruby.destroy().await.unwrap();
     let after = table_counts(db).await;
-    let kept_speakers = Speaker::query().count(db).await.unwrap();
-    let track = Track::find(1, db).await.unwrap();
-    track.destroy(db).await.unwrap();
+    let kept_speakers = Speaker::query().count().await.unwrap();
+    let track = Track::find(1).await.unwrap();
+    track.destroy().await.unwrap();
     let after_track = table_counts(db).await;
     json!({"before": before, "after_conference": after, "speakers": kept_speakers, "after_track": after_track})
 }

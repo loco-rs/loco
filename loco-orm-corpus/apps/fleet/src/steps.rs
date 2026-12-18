@@ -99,7 +99,7 @@ async fn f01(db: &Db) -> Value {
             max(Vehicle::daily_cents),
         ))
         .order(Vehicle::category)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -114,7 +114,7 @@ async fn f02(db: &Db) -> Value {
         let v: Vec<Id<Vehicle>> = Vehicle::filter(c)
             .order(Vehicle::id)
             .select(Vehicle::id)
-            .all(db)
+            .all()
             .await?;
         Ok(ids(&v))
     }
@@ -147,8 +147,8 @@ async fn f03(db: &Db) -> Value {
     ) -> Result<Value, loco_orm::Error> {
         let (from, to) = (t(from), t(to));
         db.transaction(async |tx| {
-            let v = Vehicle::find(vid(vehicle), tx).await?;
-            let c = Customer::find(Id::new(customer), tx).await?;
+            let v = Vehicle::find(vid(vehicle)).await?;
+            let c = Customer::find(Id::new(customer)).await?;
             if v.status != "active" {
                 return Ok(json!({"error": "conflict"}));
             }
@@ -158,7 +158,7 @@ async fn f03(db: &Db) -> Value {
                     & Reservation::starts_at.lt(to)
                     & Reservation::ends_at.gt(from),
             )
-            .count(tx)
+            .count()
             .await?;
             if clashes > 0 {
                 return Ok(json!({"error": "conflict"}));
@@ -175,7 +175,7 @@ async fn f03(db: &Db) -> Value {
                 .set(Reservation::ends_at, to)
                 .set(Reservation::status, "confirmed")
                 .set(Reservation::total_cents, total)
-                .create(tx)
+                .create()
                 .await?;
             Ok({
                 let _ = r;
@@ -204,7 +204,7 @@ async fn f04(db: &Db) -> Value {
                 sum(Reservation::total_cents),
             ))
             .order(Reservation::customer_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!(rows
@@ -236,13 +236,13 @@ async fn f05(db: &Db) -> Value {
         VehicleWindows::new()
             .set(VehicleWindows::vehicle_id, vid(v))
             .set(VehicleWindows::open, open)
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     let rows: Vec<VehicleWindows> = VehicleWindows::query()
         .order(VehicleWindows::vehicle_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -261,7 +261,7 @@ async fn f06(db: &Db) -> Value {
         let v: Vec<Id<Vehicle>> = VehicleWindows::filter(c)
             .order(VehicleWindows::vehicle_id)
             .select(VehicleWindows::vehicle_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -303,7 +303,7 @@ async fn f07(db: &Db) -> Value {
             VehicleWindows::open.upper_bound(),
         ))
         .order(VehicleWindows::vehicle_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -329,7 +329,7 @@ async fn f08(db: &Db) -> Value {
             .set(Booking::vehicle_id, vid(v))
             .set(Booking::customer_id, Id::new(c))
             .set(Booking::period, span(a, b))
-            .create(db)
+            .create()
             .await
         {
             Ok(_) => json!("booked"),
@@ -361,7 +361,7 @@ async fn f08(db: &Db) -> Value {
             Booking::period.upper_bound(),
         ))
         .order((Booking::vehicle_id, Booking::period.lower_bound()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -380,7 +380,7 @@ async fn f09(db: &Db) -> Value {
         let v: Vec<(Id<Vehicle>, Id<Customer>)> = Booking::filter(c)
             .order((Booking::vehicle_id, Booking::customer_id))
             .select((Booking::vehicle_id, Booking::customer_id))
-            .all(db)
+            .all()
             .await
             .unwrap();
         v.iter()
@@ -392,14 +392,14 @@ async fn f09(db: &Db) -> Value {
         .order(Booking::vehicle_id)
         .select(Booking::vehicle_id)
         .distinct()
-        .all(db)
+        .all()
         .await
         .unwrap();
     let open: Vec<Id<Vehicle>> =
         VehicleWindows::filter(VehicleWindows::open.contains_range(stay()))
             .order(VehicleWindows::vehicle_id)
             .select(VehicleWindows::vehicle_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     let busy = ids(&busy);
@@ -486,13 +486,13 @@ async fn f10(db: &Db) -> Value {
             )
             .set(VehicleProfile::km_band, km)
             .set(VehicleProfile::attrs, Json(attrs))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
     let rows: Vec<VehicleProfile> = VehicleProfile::query()
         .order(VehicleProfile::vehicle_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -519,7 +519,7 @@ async fn f11(db: &Db) -> Value {
         let v: Vec<Id<Vehicle>> = VehicleProfile::filter(c)
             .order(VehicleProfile::vehicle_id)
             .select(VehicleProfile::vehicle_id)
-            .all(db)
+            .all()
             .await
             .unwrap();
         ids(&v)
@@ -543,14 +543,14 @@ async fn f12(db: &Db) -> Value {
         .group(Reservation::status)
         .select((Reservation::status, count()))
         .order(Reservation::status)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pg = is_pg(db);
     json!({
         "reservations": by_status.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
-        "windows": if pg { json!(VehicleWindows::query().count(db).await.unwrap()) } else { n_a() },
-        "bookings": if pg { json!(Booking::query().count(db).await.unwrap()) } else { n_a() },
-        "profiles": if pg { json!(VehicleProfile::query().count(db).await.unwrap()) } else { n_a() },
+        "windows": if pg { json!(VehicleWindows::query().count().await.unwrap()) } else { n_a() },
+        "bookings": if pg { json!(Booking::query().count().await.unwrap()) } else { n_a() },
+        "profiles": if pg { json!(VehicleProfile::query().count().await.unwrap()) } else { n_a() },
     })
 }

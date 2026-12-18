@@ -29,11 +29,11 @@ steps! {
 }
 
 async fn state(db: &Db) -> Value {
-    let captains = Captain::query().order(Captain::id).all(db).await.unwrap();
-    let birds = Bird::query().order(Bird::id).all(db).await.unwrap();
-    let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
-    let boats = Boat::query().order(Boat::id).all(db).await.unwrap();
-    let ships = Ship::query().order(Ship::id).all(db).await.unwrap();
+    let captains = Captain::query().order(Captain::id).all().await.unwrap();
+    let birds = Bird::query().order(Bird::id).all().await.unwrap();
+    let toys = Toy::query().order(Toy::id).all().await.unwrap();
+    let boats = Boat::query().order(Boat::id).all().await.unwrap();
+    let ships = Ship::query().order(Ship::id).all().await.unwrap();
     json!({
         "captains": captains.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
         "birds": birds.iter().map(|b| json!([b.name, b.color, b.captain_id.map(|i| *i.get())])).collect::<Vec<_>>(),
@@ -45,7 +45,7 @@ async fn state(db: &Db) -> Value {
 
 async fn hook(db: &Db) -> Captain {
     Captain::filter(Captain::name.eq("Hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -77,7 +77,7 @@ async fn y01(db: &Db) -> Value {
 async fn y02(db: &Db) -> Value {
     let c = hook(db).await;
     let boat = Boat::filter(Boat::captain_id.eq(c.id))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -99,7 +99,7 @@ async fn y02(db: &Db) -> Value {
 async fn y03(db: &Db) -> Value {
     let c = hook(db).await;
     let polly = Bird::filter(Bird::name.eq("Polly"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -174,7 +174,7 @@ async fn y05(db: &Db) -> Value {
 async fn y06(db: &Db) -> Value {
     let c = Captain::new()
         .set(Captain::name, "Smee")
-        .create(db)
+        .create()
         .await
         .unwrap();
     Graph::of(&c)
@@ -183,7 +183,7 @@ async fn y06(db: &Db) -> Value {
         .await
         .unwrap();
     let ships = Ship::filter(Ship::captain_id.eq(c.id))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"ships": ships, "state": state(db).await})
@@ -216,7 +216,7 @@ async fn y08(db: &Db) -> Value {
         .unwrap();
     tx.rollback().await.unwrap();
     let n = Captain::filter(Captain::name.eq("Tootles"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rolled_back": n, "state": state(db).await})

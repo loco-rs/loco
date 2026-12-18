@@ -36,7 +36,7 @@ macro_rules! part {
 }
 
 async fn rows(db: &Db) -> Value {
-    let all = Part::query().order(Part::id.asc()).all(db).await.unwrap();
+    let all = Part::query().order(Part::id.asc()).all().await.unwrap();
     json!(all
         .iter()
         .map(|p| json!([p.id.into_inner(), p.sku, p.code, p.name, p.qty, p.price]))
@@ -50,7 +50,7 @@ async fn x01(db: &Db) -> Value {
         part!("p4", "c4", "new4", 4, 40),
     ])
     .on_conflict_ignore()
-    .run(db)
+    .run()
     .await
     .unwrap();
     json!({"inserted": n, "rows": rows(db).await})
@@ -64,7 +64,7 @@ async fn x02(db: &Db) -> Value {
     ])
     .on_conflict(Part::sku)
     .update_all_columns()
-    .run(db)
+    .run()
     .await
     .unwrap();
     rows(db).await
@@ -78,7 +78,7 @@ async fn x03(db: &Db) -> Value {
     ])
     .on_conflict(Part::sku)
     .update((Part::qty,))
-    .run(db)
+    .run()
     .await
     .unwrap();
     rows(db).await
@@ -89,7 +89,7 @@ async fn x04(db: &Db) -> Value {
     Part::upsert_all([part!("zz", "c3", "viacode", 33, 330)])
         .on_conflict(Part::code)
         .update_all_columns()
-        .run(db)
+        .run()
         .await
         .unwrap();
     rows(db).await
@@ -103,7 +103,7 @@ async fn x05(db: &Db) -> Value {
     ])
     .on_conflict(Part::sku)
     .update_all_columns()
-    .returning(db)
+    .returning()
     .await
     .unwrap();
     let mut ids: Vec<Value> = back
@@ -114,7 +114,7 @@ async fn x05(db: &Db) -> Value {
     let none = Part::upsert_all([part!("p8", "c8", "new8", 8, 80)])
         .on_conflict(Part::sku)
         .update_all_columns()
-        .run(db)
+        .run()
         .await
         .is_ok();
     json!({"returning": ids, "no_returning_ok": none})
@@ -125,7 +125,7 @@ async fn x06(db: &Db) -> Value {
     Part::upsert_all([part!("p1", "c1", "x", 5, 0), part!("p3", "zz", "x", 7, 0)])
         .on_conflict(Part::sku)
         .set(Part::qty, Part::qty + excluded(Part::qty))
-        .run(db)
+        .run()
         .await
         .unwrap();
     rows(db).await

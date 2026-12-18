@@ -80,7 +80,7 @@ async fn rollback(db: &Db) {
 
 macro_rules! q {
     ($db:expr, $sql:expr, $($t:ty),+) => {{
-        let rows: Vec<($($t,)+)> = raw::query($sql).all($db).await.unwrap();
+        let rows: Vec<($($t,)+)> = raw::query($sql).all().await.unwrap();
         rows
     }};
 }

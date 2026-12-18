@@ -48,7 +48,7 @@ async fn names(db: &Db, cond: Cond<Event>) -> Value {
     json!(Event::filter(cond)
         .order(Event::id)
         .select(Event::name)
-        .all(db)
+        .all()
         .await
         .unwrap())
 }
@@ -62,7 +62,7 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
     match cols.len() {
         1 => vec![
             raw::query::<(Option<String>,)>(&format!("select {list} from events where id = {id}"))
-                .one(db)
+                .one()
                 .await
                 .unwrap()
                 .0,
@@ -71,7 +71,7 @@ async fn raw_cols(db: &Db, id: i64, cols: &[&str]) -> Vec<Option<String>> {
             let r = raw::query::<(Option<String>, Option<String>, Option<String>)>(&format!(
                 "select {list} from events where id = {id}"
             ))
-            .one(db)
+            .one()
             .await
             .unwrap();
             vec![r.0, r.1, r.2]
@@ -91,8 +91,8 @@ async fn y01(db: &Db) -> Value {
         iso(&draft.attribute(Event::at3)),
         iso(&draft.attribute(Event::at0))
     ]);
-    let e = draft.create(db).await.unwrap();
-    let r = Event::find(e.id, db).await.unwrap();
+    let e = draft.create().await.unwrap();
+    let r = Event::find(e.id).await.unwrap();
     json!({"assigned": assigned, "read": [iso(&r.at), iso(&r.at3), iso(&r.at0)]})
 }
 
@@ -103,10 +103,10 @@ async fn y02(db: &Db) -> Value {
         .set(Event::at, Some(at(2026, 3, 1, 12, 0, 59, 999_999_900)))
         .set(Event::at3, Some(at(2026, 3, 1, 12, 0, 59, 999_900_000)))
         .set(Event::at0, Some(at(2026, 3, 1, 12, 0, 59, 999_999_000)))
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let r = Event::find(e.id, db).await.unwrap();
+    let r = Event::find(e.id).await.unwrap();
     json!({"read": [iso(&r.at), iso(&r.at3), iso(&r.at0)]})
 }
 
@@ -130,7 +130,7 @@ async fn y03(db: &Db) -> Value {
             Event::clock,
             Some(at(2026, 3, 3, 12, 34, 56, 789_000_000).time()),
         )
-        .create(db)
+        .create()
         .await
         .unwrap();
     // strings, read the way Rails casts them: a date column keeps the date part, a datetime column
@@ -155,7 +155,7 @@ async fn y03(db: &Db) -> Value {
             Event::clock,
             Some(NaiveTime::parse_from_str("12:34:56.789", "%H:%M:%S%.f").unwrap()),
         )
-        .create(db)
+        .create()
         .await
         .unwrap();
     let t = at(2026, 3, 6, 8, 9, 10, 111_111_000);
@@ -163,12 +163,12 @@ async fn y03(db: &Db) -> Value {
         .set(Event::name, "datetime_to_time")
         .set(Event::at, Some(t))
         .set(Event::clock, Some(t.time()))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let mut out = Vec::new();
     for e in [a, b, c] {
-        let r = Event::find(e.id, db).await.unwrap();
+        let r = Event::find(e.id).await.unwrap();
         out.push(json!([e.name, day(&r.day), iso(&r.at), tod(&r.clock)]));
     }
     json!(out)
@@ -194,10 +194,10 @@ async fn y04(db: &Db) -> Value {
         let e = Event::new()
             .set(Event::name, format!("clock-{k}"))
             .set(Event::clock, Some(t))
-            .create(db)
+            .create()
             .await
             .unwrap();
-        let r = Event::find(e.id, db).await.unwrap();
+        let r = Event::find(e.id).await.unwrap();
         out.insert(
             k.into(),
             json!([
@@ -226,10 +226,10 @@ async fn y05(db: &Db) -> Value {
             Event::day,
             Some(NaiveDate::from_ymd_opt(2026, 3, 10).unwrap()),
         )
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let r = Event::find(e.id, db).await.unwrap();
+    let r = Event::find(e.id).await.unwrap();
     let read = r.at.unwrap();
     out.insert("tokyo".into(), json!({
         "assigned_text": iso(&Some(assigned)), "stored": raw_cols(db, *e.id.get(), &["at"]).await[0].as_ref().map(|s| if s.contains('.') && !s.contains('+') { s.trim_end_matches('0').trim_end_matches('.').to_owned() } else { s.clone() }),
@@ -250,7 +250,7 @@ async fn y05(db: &Db) -> Value {
     out.insert("where".into(), names(db, Event::at.eq(where_at)).await);
     out.insert(
         "unaware".into(),
-        iso(&Event::find(e.id, db).await.unwrap().at),
+        iso(&Event::find(e.id).await.unwrap().at),
     );
     Value::Object(out)
 }
@@ -269,7 +269,7 @@ async fn y06(db: &Db) -> Value {
             .set(Event::name, n)
             .set(Event::at, Some(t))
             .set(Event::day, Some(t.date_naive()))
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -309,19 +309,19 @@ async fn y07(db: &Db) -> Value {
         .filter(Event::name.like("dst_%"))
         .order(Event::id)
         .select(add_days(Event::day, 7))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let diff = Event::query()
         .filter(Event::name.like("dst_%"))
         .order(Event::id)
         .select(days_between(date(Event::at), Event::day))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let max_day = Event::query()
         .select(max(Event::day))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .flatten()
@@ -330,7 +330,7 @@ async fn y07(db: &Db) -> Value {
         .filter(Event::day.is_not_null())
         .group(Event::day)
         .select((Event::day, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut groups: Vec<(String, i64)> = groups

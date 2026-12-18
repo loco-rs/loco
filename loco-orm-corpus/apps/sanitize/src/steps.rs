@@ -31,7 +31,7 @@ async fn run(query: Query<Item>, db: &Db) -> Value {
     let ids: Vec<Id<Item>> = query
         .order(Item::id)
         .select(Item::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"sql": sql, "ids": ids.iter().map(|i| i64::from(*i.get())).collect::<Vec<_>>()})

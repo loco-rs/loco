@@ -58,7 +58,7 @@ async fn y01(db: &Db) -> Value {
         };
         let stored = match cast::integer_for_write(s, bytes) {
             Ok(v) => {
-                let row = Item::new().set(Item::qty, v).create(db).await.unwrap();
+                let row = Item::new().set(Item::qty, v).create().await.unwrap();
                 json!(row.qty)
             }
             Err(_) => json!("range_error"),
@@ -76,7 +76,7 @@ async fn y02(db: &Db) -> Value {
         "on", " ", "x", "False",
     ] {
         let v = cast::boolean(s);
-        let row = Item::new().set(Item::flag, v).create(db).await.unwrap();
+        let row = Item::new().set(Item::flag, v).create().await.unwrap();
         out.push(json!([s, v, row.flag]));
     }
     Value::Array(out)
@@ -113,7 +113,7 @@ async fn y03(db: &Db) -> Value {
             Some(f) if f.is_finite() => {
                 let row = Item::new()
                     .set(Item::ratio, Some(f))
-                    .create(db)
+                    .create()
                     .await
                     .unwrap();
                 json!(row.ratio)
@@ -122,7 +122,7 @@ async fn y03(db: &Db) -> Value {
             None => {
                 let row = Item::new()
                     .set(Item::ratio, None::<f64>)
-                    .create(db)
+                    .create()
                     .await
                     .unwrap();
                 json!(row.ratio)
@@ -141,7 +141,7 @@ async fn y04(db: &Db) -> Value {
     ] {
         let v = cast::decimal(s)
             .map(|d| d.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero));
-        let row = Item::new().set(Item::price, v).create(db).await.unwrap();
+        let row = Item::new().set(Item::price, v).create().await.unwrap();
         out.push(json!([s, v.map(dec), row.price.map(dec)]));
     }
     Value::Array(out)
@@ -163,7 +163,7 @@ async fn y05(db: &Db) -> Value {
         "2023-02-29",
     ] {
         let v = cast::date(s);
-        let row = Item::new().set(Item::born, v).create(db).await.unwrap();
+        let row = Item::new().set(Item::born, v).create().await.unwrap();
         out.push(json!([
             s,
             v.map(|d| d.to_string()),
@@ -193,7 +193,7 @@ async fn y06(db: &Db) -> Value {
         "2020-01-02",
     ] {
         let v = cast::datetime(s);
-        let row = Item::new().set(Item::at, v).create(db).await.unwrap();
+        let row = Item::new().set(Item::at, v).create().await.unwrap();
         let show = |t: chrono::DateTime<chrono::Utc>| t.format("%Y-%m-%dT%H:%M:%S%.6f").to_string();
         out.push(json!([s, v.map(show), row.at.map(show)]));
     }
@@ -207,10 +207,10 @@ async fn y07(db: &Db) -> Value {
     let row = Item::new()
         .set(Item::qty, typed.value().clone())
         .set(Item::flag, *flag.value())
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let loaded = Item::find(row.id, db).await.unwrap();
+    let loaded = Item::find(row.id).await.unwrap();
     let from_db = Casted::from_database(
         loaded.qty.map_or(String::new(), |n| n.to_string()),
         loaded.qty,
@@ -224,6 +224,6 @@ async fn y07(db: &Db) -> Value {
 
 /// Y08 `read_attribute` and the reader agree.
 async fn y08(db: &Db) -> Value {
-    let row = Item::find(1, db).await.unwrap();
+    let row = Item::find(1).await.unwrap();
     json!({"reader": row.qty, "read_attribute": row.qty})
 }

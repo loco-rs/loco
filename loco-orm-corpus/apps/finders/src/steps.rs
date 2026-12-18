@@ -68,26 +68,26 @@ async fn f01(db: &Db) -> Value {
 /// F02 `find` with one id, on a relation.
 async fn f02(db: &Db) -> Value {
     json!({
-        "one": out(Book::find(Id::new(2), db).await.map(id_of)),
-        "missing": out(Book::find(Id::new(99), db).await.map(id_of)),
-        "relation": out(Book::filter(Book::pages.between(10, 30)).find(Id::new(4), db).await.map(id_of)),
-        "relation_miss": out(Book::filter(Book::pages.between(10, 30)).find(Id::new(1), db).await.map(id_of)),
+        "one": out(Book::find(Id::new(2)).await.map(id_of)),
+        "missing": out(Book::find(Id::new(99)).await.map(id_of)),
+        "relation": out(Book::filter(Book::pages.between(10, 30)).find(Id::new(4)).await.map(id_of)),
+        "relation_miss": out(Book::filter(Book::pages.between(10, 30)).find(Id::new(1)).await.map(id_of)),
     })
 }
 
 /// F03 the bang finders.
 async fn f03(db: &Db) -> Value {
     json!({
-        "find_by": out(Book::filter(Book::title.eq("alpha")).take_or_fail(db).await.map(id_of)),
-        "find_by_miss": out(Book::filter(Book::title.eq("none")).take_or_fail(db).await.map(id_of)),
-        "take": out(Book::filter(Book::title.eq("none")).take_or_fail(db).await.map(id_of)),
-        "first": out(Shelf::query().first_or_fail(db).await.map(|s| s.id.into_inner())),
-        "last": out(Shelf::query().last_or_fail(db).await.map(|s| s.id.into_inner())),
-        "first_where": out(Book::filter(Book::pages.eq(999)).first_or_fail(db).await.map(id_of)),
-        "last_where": out(Book::filter(Book::pages.eq(999)).last_or_fail(db).await.map(id_of)),
-        "take_ok": out(Book::query().order(Book::id).take_or_fail(db).await.map(id_of)),
-        "first_ok": out(Book::query().first_or_fail(db).await.map(id_of)),
-        "last_ok": out(Book::query().last_or_fail(db).await.map(id_of)),
+        "find_by": out(Book::filter(Book::title.eq("alpha")).take_or_fail().await.map(id_of)),
+        "find_by_miss": out(Book::filter(Book::title.eq("none")).take_or_fail().await.map(id_of)),
+        "take": out(Book::filter(Book::title.eq("none")).take_or_fail().await.map(id_of)),
+        "first": out(Shelf::query().first_or_fail().await.map(|s| s.id.into_inner())),
+        "last": out(Shelf::query().last_or_fail().await.map(|s| s.id.into_inner())),
+        "first_where": out(Book::filter(Book::pages.eq(999)).first_or_fail().await.map(id_of)),
+        "last_where": out(Book::filter(Book::pages.eq(999)).last_or_fail().await.map(id_of)),
+        "take_ok": out(Book::query().order(Book::id).take_or_fail().await.map(id_of)),
+        "first_ok": out(Book::query().first_or_fail().await.map(id_of)),
+        "last_ok": out(Book::query().last_or_fail().await.map(id_of)),
     })
 }
 
@@ -95,7 +95,7 @@ async fn f03(db: &Db) -> Value {
 async fn f04(db: &Db) -> Value {
     let sole = |title: &'static str| async move {
         Book::filter(Book::title.eq(title))
-            .sole(db)
+            .sole()
             .await
             .map(id_of)
     };
@@ -103,37 +103,37 @@ async fn f04(db: &Db) -> Value {
         "sole": out(sole("charlie").await),
         "none": out(sole("none").await),
         "many": out(sole("alpha").await),
-        "find_sole_by": out(Book::query().find_sole_by(Book::title.eq("delta"), db).await.map(id_of)),
-        "find_sole_by_none": out(Book::query().find_sole_by(Book::title.eq("none"), db).await.map(id_of)),
-        "find_sole_by_many": out(Book::query().find_sole_by(Book::title.eq("alpha"), db).await.map(id_of)),
+        "find_sole_by": out(Book::query().find_sole_by(Book::title.eq("delta")).await.map(id_of)),
+        "find_sole_by_none": out(Book::query().find_sole_by(Book::title.eq("none")).await.map(id_of)),
+        "find_sole_by_many": out(Book::query().find_sole_by(Book::title.eq("alpha")).await.map(id_of)),
     })
 }
 
 /// F05 `first(n)` / `last(n)`, with and without an order.
 async fn f05(db: &Db) -> Value {
     json!({
-        "first2": ids(&Book::query().first_n(2, db).await.unwrap()),
-        "last2": ids(&Book::query().last_n(2, db).await.unwrap()),
-        "first_ordered": ids(&Book::query().order(Book::title).first_n(2, db).await.unwrap()),
-        "last_ordered": ids(&Book::query().order(Book::pages).last_n(2, db).await.unwrap()),
-        "last_title_pages": ids(&Book::query().order(Book::title).order(Book::pages).last_n(3, db).await.unwrap()),
-        "first0": ids(&Book::query().first_n(0, db).await.unwrap()),
-        "first_many": ids(&Book::query().first_n(99, db).await.unwrap()),
-        "last_many": ids(&Book::query().last_n(99, db).await.unwrap()),
-        "limited_first": ids(&Book::query().limit(3).first_n(2, db).await.unwrap()),
-        "limited_last": ids(&Book::query().limit(3).last_n(2, db).await.unwrap()),
-        "where_first": ids(&Book::filter(Book::pages.gt(15)).first_n(2, db).await.unwrap()),
-        "where_last": ids(&Book::filter(Book::pages.gt(15)).last_n(2, db).await.unwrap()),
+        "first2": ids(&Book::query().first_n(2).await.unwrap()),
+        "last2": ids(&Book::query().last_n(2).await.unwrap()),
+        "first_ordered": ids(&Book::query().order(Book::title).first_n(2).await.unwrap()),
+        "last_ordered": ids(&Book::query().order(Book::pages).last_n(2).await.unwrap()),
+        "last_title_pages": ids(&Book::query().order(Book::title).order(Book::pages).last_n(3).await.unwrap()),
+        "first0": ids(&Book::query().first_n(0).await.unwrap()),
+        "first_many": ids(&Book::query().first_n(99).await.unwrap()),
+        "last_many": ids(&Book::query().last_n(99).await.unwrap()),
+        "limited_first": ids(&Book::query().limit(3).first_n(2).await.unwrap()),
+        "limited_last": ids(&Book::query().limit(3).last_n(2).await.unwrap()),
+        "where_first": ids(&Book::filter(Book::pages.gt(15)).first_n(2).await.unwrap()),
+        "where_last": ids(&Book::filter(Book::pages.gt(15)).last_n(2).await.unwrap()),
     })
 }
 
 /// F06 `find` on a relation with `limit`, `offset` and an order.
 async fn f06(db: &Db) -> Value {
     json!({
-        "limit_find": out(Book::query().limit(2).find(Id::new(4), db).await.map(id_of)),
-        "limit_find_array": out(Book::query().limit(2).find_many([1, 2, 3].map(Id::new), db).await.map(|r| ids(&r))),
-        "limit_find_some": out(Book::query().limit(5).find_many([1, 2].map(Id::new), db).await.map(|r| ids(&r))),
-        "offset_find": out(Book::query().offset(1).find(Id::new(1), db).await.map(id_of)),
-        "order_find": out(Book::query().order(Book::pages.desc()).find(Id::new(3), db).await.map(id_of)),
+        "limit_find": out(Book::query().limit(2).find(Id::new(4)).await.map(id_of)),
+        "limit_find_array": out(Book::query().limit(2).find_many([1, 2, 3].map(Id::new)).await.map(|r| ids(&r))),
+        "limit_find_some": out(Book::query().limit(5).find_many([1, 2].map(Id::new)).await.map(|r| ids(&r))),
+        "offset_find": out(Book::query().offset(1).find(Id::new(1)).await.map(id_of)),
+        "order_find": out(Book::query().order(Book::pages.desc()).find(Id::new(3)).await.map(id_of)),
     })
 }

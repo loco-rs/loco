@@ -94,8 +94,8 @@ impl S {
             .set(Item::reason, self.reason)
             .set(Item::note, self.note);
         match self.ctx {
-            Some(c) => b.context(c).validate_with(db).await,
-            None => b.validate_with(db).await,
+            Some(c) => b.context(c).validate_with().await,
+            None => b.validate_with().await,
         }
     }
 }
@@ -208,7 +208,7 @@ async fn v09(db: &Db) -> Value {
             .clone()
             .change()
             .set(Item::title, "updated")
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
@@ -216,7 +216,7 @@ async fn v09(db: &Db) -> Value {
         &stored
             .change()
             .set(Item::note, None::<String>)
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );

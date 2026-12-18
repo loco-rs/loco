@@ -65,7 +65,7 @@ async fn word(db: &Db, name: &str, alt: Option<&str>, body: Option<&str>) -> Id<
         .set(Word::name, name)
         .set(Word::alt, alt.map(str::to_string))
         .set(Word::body, body.map(str::to_string))
-        .create(db)
+        .create()
         .await
         .unwrap()
         .id
@@ -95,16 +95,16 @@ async fn h01(db: &Db) -> Value {
     }
     let rows = Word::filter(Word::id.in_list(ids.clone()))
         .order(Word::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let back: Vec<_> = rows
         .iter()
         .map(|w| json!([w.name, w.name.chars().count(), w.name.len()]))
         .collect();
-    let pre = Word::filter(Word::name.eq("é")).count(db).await.unwrap();
+    let pre = Word::filter(Word::name.eq("é")).count().await.unwrap();
     let dec_ = Word::filter(Word::name.eq("e\u{301}"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"rows": back, "precomposed": pre, "decomposed": dec_})
@@ -130,14 +130,14 @@ async fn h02(db: &Db) -> Value {
     let base = || Word::filter(Word::id.in_list(ids.clone()));
     let il = |pat: &'static str| {
         let q = base().filter(Word::name.ilike(pat));
-        async move { q.order(Word::id).all(db).await.unwrap() }
+        async move { q.order(Word::id).all().await.unwrap() }
     };
     let apple: Vec<_> = il("apple").await.iter().map(|w| w.name.clone()).collect();
     let apfel: Vec<_> = il("äpfel").await.iter().map(|w| w.name.clone()).collect();
     let low: Vec<String> = base()
         .order(Word::id)
         .select(lower(Word::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ilike_apple": apple, "ilike_apfel": apfel, "lower": low})
@@ -157,7 +157,7 @@ async fn h03(db: &Db) -> Value {
     let asc: Vec<String> = base()
         .order(Word::name)
         .order(Word::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -166,7 +166,7 @@ async fn h03(db: &Db) -> Value {
     let desc: Vec<String> = base()
         .order(Word::name.desc())
         .order(Word::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -175,14 +175,14 @@ async fn h03(db: &Db) -> Value {
     let ci: Vec<String> = base()
         .order(lower(Word::name))
         .order(Word::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
         .map(|w| w.name)
         .collect();
-    let min = base().minimum(Word::name, db).await.unwrap();
-    let max = base().maximum(Word::name, db).await.unwrap();
+    let min = base().minimum(Word::name).await.unwrap();
+    let max = base().maximum(Word::name).await.unwrap();
     json!({"asc": asc, "desc": desc, "ci": ci, "min": min, "max": max})
 }
 
@@ -201,25 +201,25 @@ async fn h04(db: &Db) -> Value {
         ids.push(word(db, n, a, None).await);
     }
     let base = || Word::filter(Word::id.in_list(ids.clone()));
-    let nulls = base().filter(Word::alt.is_null()).count(db).await.unwrap();
-    let empty = base().filter(Word::alt.eq("")).count(db).await.unwrap();
-    let not_empty = base().filter(Word::alt.ne("")).count(db).await.unwrap();
+    let nulls = base().filter(Word::alt.is_null()).count().await.unwrap();
+    let empty = base().filter(Word::alt.eq("")).count().await.unwrap();
+    let not_empty = base().filter(Word::alt.ne("")).count().await.unwrap();
     let not_null = base()
         .filter(Word::alt.is_not_null())
-        .count(db)
+        .count()
         .await
         .unwrap();
     let groups: Vec<(Option<String>, i64)> = base()
         .group(Word::alt)
         .select((Word::alt, count()))
         .order(Word::alt.asc().nulls_first())
-        .all(db)
+        .all()
         .await
         .unwrap();
     let filled: Vec<String> = base()
         .order(Word::id)
         .select(coalesce(Word::alt, "∅"))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"nulls": nulls, "empty": empty, "not_empty": not_empty, "not_null": not_null,
@@ -230,11 +230,11 @@ async fn h04(db: &Db) -> Value {
 async fn h05(db: &Db) -> Value {
     let long = "ab😀".repeat(300_000);
     let id = word(db, "long", None, Some(&long)).await;
-    let w = Word::find(id, db).await.unwrap();
+    let w = Word::find(id).await.unwrap();
     let body = w.body.unwrap();
     let sql_len: Vec<Option<i64>> = Word::filter(Word::id.eq(id))
         .select(length(Word::body))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let head: String = body.chars().take(6).collect();
@@ -248,13 +248,13 @@ async fn h05(db: &Db) -> Value {
         .collect();
     let too_long = Word::new()
         .set(Word::name, "x".repeat(256))
-        .create(db)
+        .create()
         .await
         .map(|_| "created".to_string())
         .unwrap_or_else(err);
     let exact = Word::new()
         .set(Word::name, "y".repeat(255))
-        .create(db)
+        .create()
         .await
         .map(|w| w.name.len())
         .map_err(err);
@@ -273,13 +273,13 @@ async fn h06(db: &Db) -> Value {
     let bigs = [i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX - 1, i64::MAX];
     let mut ids = vec![];
     for b in bigs {
-        ids.push(num!("big").set(Num::big, b).create(db).await.unwrap().id);
+        ids.push(num!("big").set(Num::big, b).create().await.unwrap().id);
     }
     let a = Num::new()
         .set(Num::tag, "mid")
         .set(Num::mid, i32::MIN)
         .set(Num::tiny, i16::MIN)
-        .create(db)
+        .create()
         .await
         .unwrap()
         .id;
@@ -287,7 +287,7 @@ async fn h06(db: &Db) -> Value {
         .set(Num::tag, "mid")
         .set(Num::mid, i32::MAX)
         .set(Num::tiny, i16::MAX)
-        .create(db)
+        .create()
         .await
         .unwrap()
         .id;
@@ -298,41 +298,41 @@ async fn h06(db: &Db) -> Value {
         .filter(Num::tag.eq("big"))
         .order(Num::big.desc())
         .select(Num::big)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let around = base()
         .filter(Num::big.between(i64::MAX - 1, i64::MAX))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let pair = base()
         .filter(Num::big.in_list(vec![i64::MIN, i64::MAX]))
-        .sum(Num::big, db)
+        .sum(Num::big)
         .await
         .unwrap();
     let over = Num::filter(Num::id.eq(ids[6]))
         .change()
         .set(Num::big, Num::big + 1)
-        .update_all(db)
+        .update_all()
         .await
         .map_err(err);
     let under = Num::filter(Num::id.eq(ids[0]))
         .change()
         .set(Num::big, Num::big - 1)
-        .update_all(db)
+        .update_all()
         .await
         .map_err(err);
     let tiny_over = Num::filter(Num::id.eq(b))
         .change()
         .set(Num::tiny, Num::tiny + 1)
-        .update_all(db)
+        .update_all()
         .await
         .map_err(err);
     let mid_over = Num::filter(Num::id.eq(b))
         .change()
         .set(Num::mid, Num::mid + 1)
-        .update_all(db)
+        .update_all()
         .await
         .map_err(err);
     // SQLite keeps `tiny + 1` = 32768 in a smallint column (Rails reads it back): read the three columns at 64 bits, as a
@@ -348,7 +348,7 @@ async fn h06(db: &Db) -> Value {
         let rows: Vec<(Option<i64>, i64, Option<i64>, String, Option<f64>)> = raw::query(&format!(
             "SELECT big, tiny, mid, typeof(big), CAST(big AS REAL) FROM nums WHERE id IN ({id_list}) ORDER BY id"
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
         rows.into_iter()
@@ -364,7 +364,7 @@ async fn h06(db: &Db) -> Value {
         let rows: Vec<(Option<i64>, i64, Option<i64>)> = raw::query(&format!(
             "SELECT big, tiny, mid FROM nums WHERE id IN ({id_list}) ORDER BY id"
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
         rows.into_iter().map(|(a, b, c)| json!([a, b, c])).collect()
@@ -379,12 +379,12 @@ async fn h06(db: &Db) -> Value {
         (
             json!(base()
                 .filter(Num::tag.eq("big"))
-                .maximum(Num::big, db)
+                .maximum(Num::big)
                 .await
                 .unwrap()),
             json!(base()
                 .filter(Num::tag.eq("big"))
-                .minimum(Num::big, db)
+                .minimum(Num::big)
                 .await
                 .unwrap()),
         )
@@ -392,7 +392,7 @@ async fn h06(db: &Db) -> Value {
         let rows: Vec<(Option<i64>, Option<String>, Option<f64>)> = raw::query(&format!(
             "SELECT MAX(big), typeof(MAX(big)), CAST(MAX(big) AS REAL) FROM nums WHERE tag = 'big' AND id IN ({big_ids})"
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
         let (v, kind, real) = &rows[0];
@@ -402,7 +402,7 @@ async fn h06(db: &Db) -> Value {
         };
         let min = base()
             .filter(Num::tag.eq("big"))
-            .minimum(Num::big, db)
+            .minimum(Num::big)
             .await
             .unwrap();
         (max, json!(min))
@@ -432,7 +432,7 @@ async fn h07(db: &Db) -> Value {
     ];
     let mut ids = vec![];
     for a in amts {
-        ids.push(num!("amt").set(Num::amt, d(a)).create(db).await.unwrap().id);
+        ids.push(num!("amt").set(Num::amt, d(a)).create().await.unwrap().id);
     }
     let wides = [
         "123456789012345678.1234567891",
@@ -444,7 +444,7 @@ async fn h07(db: &Db) -> Value {
         ids.push(
             num!("wide")
                 .set(Num::wide, d(w))
-                .create(db)
+                .create()
                 .await
                 .unwrap()
                 .id,
@@ -454,7 +454,7 @@ async fn h07(db: &Db) -> Value {
     let back: Vec<_> = base()
         .filter(Num::tag.eq("amt"))
         .order(Num::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -463,7 +463,7 @@ async fn h07(db: &Db) -> Value {
     let wide_back: Vec<_> = base()
         .filter(Num::tag.eq("wide"))
         .order(Num::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -472,27 +472,27 @@ async fn h07(db: &Db) -> Value {
     let small = base()
         .filter(Num::tag.eq("amt"))
         .filter(Num::amt.between(d("0.1"), d("0.3")));
-    let in_range = small.clone().count(db).await.unwrap();
+    let in_range = small.clone().count().await.unwrap();
     let tenth_sum: Option<Decimal> = base()
         .filter(Num::amt.in_list(vec![d("0.1"), d("0.2")]))
         .select(sum(Num::amt))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let eq_third = base()
         .filter(Num::amt.eq(d("0.3")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let avg: Option<Decimal> = base()
         .filter(Num::tag.eq("amt"))
         .filter(Num::amt.between(d("0"), d("1")))
         .select(avg_decimal(Num::amt))
-        .one(db)
+        .one()
         .await
         .unwrap();
-    let max = base().maximum(Num::amt, db).await.unwrap();
-    let min = base().minimum(Num::amt, db).await.unwrap();
+    let max = base().maximum(Num::amt).await.unwrap();
+    let min = base().minimum(Num::amt).await.unwrap();
     json!({"amt": back, "wide": wide_back, "in_range": in_range,
            "tenth_sum": tenth_sum.map(|v| dec(v, 6)), "eq_third": eq_third,
            "avg": avg.map(|v| dec(v, 6)), "max": max.map(|v| dec(v, 6)), "min": min.map(|v| dec(v, 6))})
@@ -513,17 +513,17 @@ async fn h08(db: &Db) -> Value {
     ];
     let mut ids = vec![];
     for x in ds {
-        ids.push(num!("d").set(Num::d, x).create(db).await.unwrap().id);
+        ids.push(num!("d").set(Num::d, x).create().await.unwrap().id);
     }
     let fs = [0.1_f32, 16777217.0, 3.4e38, 1e-45, -2.5];
     for x in fs {
-        ids.push(num!("r").set(Num::r, x).create(db).await.unwrap().id);
+        ids.push(num!("r").set(Num::r, x).create().await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let dd: Vec<String> = base()
         .filter(Num::tag.eq("d"))
         .order(Num::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -532,15 +532,15 @@ async fn h08(db: &Db) -> Value {
     let rr: Vec<String> = base()
         .filter(Num::tag.eq("r"))
         .order(Num::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
         .map(|n| bits(f64::from(n.r.unwrap())))
         .collect();
-    let eq = base().filter(Num::d.eq(0.1 + 0.2)).count(db).await.unwrap();
-    let eq3 = base().filter(Num::d.eq(0.3)).count(db).await.unwrap();
-    let neg_zero = base().filter(Num::d.eq(0.0)).count(db).await.unwrap();
+    let eq = base().filter(Num::d.eq(0.1 + 0.2)).count().await.unwrap();
+    let eq3 = base().filter(Num::d.eq(0.3)).count().await.unwrap();
+    let neg_zero = base().filter(Num::d.eq(0.0)).count().await.unwrap();
     json!({"d": dd, "r": rr, "eq_sum": eq, "eq_third": eq3, "eq_zero": neg_zero})
 }
 
@@ -568,7 +568,7 @@ async fn h09(db: &Db) -> Value {
             Moment::new()
                 .set(Moment::tag, "at")
                 .set(Moment::at, ts(s))
-                .create(db)
+                .create()
                 .await
                 .unwrap()
                 .id,
@@ -577,7 +577,7 @@ async fn h09(db: &Db) -> Value {
     let base = || Moment::filter(Moment::id.in_list(ids.clone()));
     let back: Vec<String> = base()
         .order(Moment::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -586,7 +586,7 @@ async fn h09(db: &Db) -> Value {
     let sorted: Vec<String> = base()
         .order(Moment::at)
         .order(Moment::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -594,17 +594,17 @@ async fn h09(db: &Db) -> Value {
         .collect();
     let epoch = base()
         .filter(Moment::at.lt(ts("1970-01-01T00:00:00Z")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let window = base()
         .filter(Moment::at.between(ts("2026-03-08T06:00:00Z"), ts("2026-11-01T06:00:00Z")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let hit = base()
         .filter(Moment::at.eq(ts("2026-01-01T00:00:00.123456Z")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"back": back, "sorted": sorted, "before_epoch": epoch, "dst_window": window, "micro_hit": hit})
@@ -635,7 +635,7 @@ async fn h10(db: &Db) -> Value {
             Moment::new()
                 .set(Moment::tag, "local")
                 .set(Moment::local, v)
-                .create(db)
+                .create()
                 .await
                 .unwrap()
                 .id,
@@ -646,7 +646,7 @@ async fn h10(db: &Db) -> Value {
             Moment::new()
                 .set(Moment::tag, "day")
                 .set(Moment::on_date, day(dd))
-                .create(db)
+                .create()
                 .await
                 .unwrap()
                 .id,
@@ -658,7 +658,7 @@ async fn h10(db: &Db) -> Value {
             Moment::new()
                 .set(Moment::tag, "tod")
                 .set(Moment::tod, v)
-                .create(db)
+                .create()
                 .await
                 .unwrap()
                 .id,
@@ -668,7 +668,7 @@ async fn h10(db: &Db) -> Value {
     let l: Vec<String> = base()
         .filter(Moment::tag.eq("local"))
         .order(Moment::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -677,7 +677,7 @@ async fn h10(db: &Db) -> Value {
     let dys: Vec<String> = base()
         .filter(Moment::tag.eq("day"))
         .order(Moment::on_date)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -686,7 +686,7 @@ async fn h10(db: &Db) -> Value {
     let t: Vec<String> = base()
         .filter(Moment::tag.eq("tod"))
         .order(Moment::tod)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -694,12 +694,12 @@ async fn h10(db: &Db) -> Value {
         .collect();
     let leap = base()
         .filter(Moment::on_date.between(day("2024-02-28"), day("2024-03-01")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let nonleap = base()
         .filter(Moment::on_date.eq(day("2100-03-01")))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"local": l, "days": dys, "tods": t, "leap_window": leap, "nonleap": nonleap})
@@ -730,7 +730,7 @@ async fn h11(db: &Db) -> Value {
     let base = || Word::filter(Word::id.in_list(ids.clone()));
     let back: Vec<String> = base()
         .order(Word::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -738,26 +738,26 @@ async fn h11(db: &Db) -> Value {
         .collect();
     let exact = |s: &'static str| {
         let q = base().filter(Word::name.eq(s));
-        async move { q.count(db).await.unwrap() }
+        async move { q.count().await.unwrap() }
     };
     let pct = base()
         .filter(Word::name.contains("%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let under = base()
         .filter(Word::name.contains("_"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let bs = base()
         .filter(Word::name.starts_with("\\"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let lit = base()
         .filter(Word::name.like(LikePattern::new("a\\_b").escape('\\')))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"back": back, "obrien": exact("O'Brien").await, "crlf": exact("line1\r\nline2").await,
@@ -773,46 +773,46 @@ async fn h12(db: &Db) -> Value {
         if let Some(v) = m {
             n = n.set(Num::mid, v);
         }
-        ids.push(n.create(db).await.unwrap().id);
+        ids.push(n.create().await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone()));
-    let total = base().count(db).await.unwrap();
-    let non_null: Vec<i64> = base().select(count()).all(db).await.unwrap();
-    let sum_: Option<i64> = base().select(sum(Num::mid)).one(db).await.unwrap();
-    let max = base().maximum(Num::mid, db).await.unwrap();
+    let total = base().count().await.unwrap();
+    let non_null: Vec<i64> = base().select(count()).all().await.unwrap();
+    let sum_: Option<i64> = base().select(sum(Num::mid)).one().await.unwrap();
+    let max = base().maximum(Num::mid).await.unwrap();
     // Raw `SUM(mid)` as the Ruby side plucks it: NULL over only NULLs (Rails `sum` would be 0).
     let only_null: Option<i64> = base()
         .filter(Num::mid.is_null())
         .select(sum(Num::mid))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let plus: Vec<Option<i32>> = base()
         .order(Num::id)
         .select(Num::mid + 1)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let in_ = base()
         .filter(Num::mid.in_list(vec![1, 3]))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let in_empty = base()
         .filter(Num::mid.in_list(Vec::<i32>::new()))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let not_in = base()
         .filter(Num::mid.not_in_list(vec![1]))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let ordered: Vec<Option<i32>> = base()
         .order(Num::mid.desc().nulls_last())
         .order(Num::id)
         .select(Num::mid)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"total": total, "count_star": non_null, "sum": sum_.map(|v| v.to_string()),
@@ -824,56 +824,56 @@ async fn h12(db: &Db) -> Value {
 async fn h13(db: &Db) -> Value {
     let mut ids = vec![];
     for i in 0..5 {
-        ids.push(num!("page").set(Num::mid, i).create(db).await.unwrap().id);
+        ids.push(num!("page").set(Num::mid, i).create().await.unwrap().id);
     }
     let base = || Num::filter(Num::id.in_list(ids.clone())).order(Num::mid);
     let pick = |q: Vec<Num>| q.into_iter().map(|n| n.mid).collect::<Vec<_>>();
-    let zero = pick(base().limit(0).all(db).await.unwrap());
-    let past = pick(base().offset(10).all(db).await.unwrap());
-    let tail = pick(base().limit(10).offset(3).all(db).await.unwrap());
+    let zero = pick(base().limit(0).all().await.unwrap());
+    let past = pick(base().offset(10).all().await.unwrap());
+    let tail = pick(base().limit(10).offset(3).all().await.unwrap());
     let huge = pick(
         base()
             .limit(i64::MAX as u64)
             .offset(4)
-            .all(db)
+            .all()
             .await
             .unwrap(),
     );
-    let first = base().first(db).await.unwrap().map(|n| n.mid);
+    let first = base().first().await.unwrap().map(|n| n.mid);
     json!({"zero": zero, "past": past, "tail": tail, "huge": huge, "first": first})
 }
 
 /// H14 transitions: Some("") -> None -> Some("x") on one row, and set-to-NULL in bulk.
 async fn h14(db: &Db) -> Value {
     let id = word(db, "mover", Some(""), Some("b")).await;
-    let w = Word::find(id, db).await.unwrap();
-    let step1 = Word::find(id, db).await.unwrap().alt;
+    let w = Word::find(id).await.unwrap();
+    let step1 = Word::find(id).await.unwrap().alt;
     let w = w
         .change()
         .set(Word::alt, None::<String>)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let step2 = Word::find(id, db).await.unwrap().alt;
+    let step2 = Word::find(id).await.unwrap().alt;
     let w = w
         .change()
         .set(Word::alt, Some("x".to_string()))
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let step3 = Word::find(id, db).await.unwrap().alt;
+    let step3 = Word::find(id).await.unwrap().alt;
     let _ = w;
     let n = Word::filter(Word::id.eq(id))
         .change()
         .set(Word::body, None::<String>)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let body = Word::find(id, db).await.unwrap().body;
+    let body = Word::find(id).await.unwrap().body;
     let totals = (
-        Word::query().count(db).await.unwrap(),
-        Num::query().count(db).await.unwrap(),
-        Moment::query().count(db).await.unwrap(),
+        Word::query().count().await.unwrap(),
+        Num::query().count().await.unwrap(),
+        Moment::query().count().await.unwrap(),
     );
     json!({"s1": step1, "s2": step2, "s3": step3, "bulk": n, "body": body,
            "counts": [totals.0, totals.1, totals.2]})

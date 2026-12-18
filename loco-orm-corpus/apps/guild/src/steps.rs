@@ -48,31 +48,31 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
 async fn names(q: Query<Member>, db: &Db) -> Vec<String> {
     q.order(Member::id)
         .select(Member::name)
-        .all(db)
+        .all()
         .await
         .unwrap()
 }
 
 async fn skill_ids(m: &Member, db: &Db) -> Vec<i64> {
-    ids(m.related(Member::skills).ids(db).await.unwrap())
+    ids(m.related(Member::skills).ids().await.unwrap())
 }
 
 async fn join_rows(db: &Db) -> i64 {
     // The join table has no model: count the (member, skill) pairs by joining from the member side.
     Member::query()
         .joins(Member::skills)
-        .count(db)
+        .count()
         .await
         .unwrap()
 }
 
 /// G01 habtm reads: both directions, preload, ids, per-skill counts through a left join.
 async fn g01(db: &Db) -> Value {
-    let m1 = Member::find(1, db).await.unwrap();
+    let m1 = Member::find(1).await.unwrap();
     let all = Member::query()
         .order(Member::id)
         .includes(Member::skills)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let all: Vec<Value> = all
@@ -89,12 +89,12 @@ async fn g01(db: &Db) -> Value {
         .group(Skill::name)
         .order(Skill::name)
         .select((Skill::name, count_of(Member::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "m1": m1.related(Member::skills).order(Skill::name).select(Skill::name).all(db).await.unwrap(),
-        "alchemists": Skill::find(3, db).await.unwrap().related(Skill::members).order(Member::name).select(Member::name).all(db).await.unwrap(),
+        "m1": m1.related(Member::skills).order(Skill::name).select(Skill::name).all().await.unwrap(),
+        "alchemists": Skill::find(3).await.unwrap().related(Skill::members).order(Member::name).select(Member::name).all().await.unwrap(),
         "all": all,
         "ids": skill_ids(&m1, db).await,
         "per_skill": per.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>(),
@@ -107,7 +107,7 @@ async fn g02(db: &Db) -> Value {
         .order(Member::id)
         .includes(Member::badge)
         .includes(Member::crest)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let rows: Vec<Value> = rows
@@ -131,31 +131,31 @@ async fn g02(db: &Db) -> Value {
 /// G03 has_many through three hops.
 async fn g03(db: &Db) -> Value {
     let mut per = Vec::new();
-    for g in Guild::query().order(Guild::id).all(db).await.unwrap() {
+    for g in Guild::query().order(Guild::id).all().await.unwrap() {
         let worked: Vec<String> = g
             .related(Guild::quests_worked)
             .order(Quest::id)
             .select(Quest::title)
-            .all(db)
+            .all()
             .await
             .unwrap();
         per.push(json!([
             g.name,
-            g.related(Guild::assignments).count(db).await.unwrap(),
+            g.related(Guild::assignments).count().await.unwrap(),
             worked,
             g.related(Guild::quests_worked)
                 .distinct()
-                .count(db)
+                .count()
                 .await
                 .unwrap(),
-            g.related(Guild::quests).count(db).await.unwrap(),
+            g.related(Guild::quests).count().await.unwrap(),
         ]));
     }
-    let g1 = Guild::find(1, db).await.unwrap();
+    let g1 = Guild::find(1).await.unwrap();
     let hours: Option<i64> = g1
         .related(Guild::assignments)
         .select(sum(Assignment::hours))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .flatten();
@@ -167,7 +167,7 @@ async fn g04(db: &Db) -> Value {
     let gs = Guild::query()
         .order(Guild::id)
         .includes(Guild::quests_worked)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let gs: Vec<Value> = gs
@@ -182,7 +182,7 @@ async fn g04(db: &Db) -> Value {
     let nested = Guild::query()
         .order(Guild::id)
         .includes(Guild::members.order(Member::id).includes(Member::skills))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let nested: Vec<Value> = nested
@@ -200,7 +200,7 @@ async fn g04(db: &Db) -> Value {
     let qs = Quest::query()
         .order(Quest::id)
         .includes(Quest::members)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let qs: Vec<Value> = qs
@@ -217,25 +217,25 @@ async fn g04(db: &Db) -> Value {
 
 /// G05 self-referential belongs_to / has_many.
 async fn g05(db: &Db) -> Value {
-    let dara = Member::find(4, db).await.unwrap();
+    let dara = Member::find(4).await.unwrap();
     let mentor = dara
         .related(Member::mentor)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let grand = mentor
         .related(Member::mentor)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    let great = grand.related(Member::mentor).first(db).await.unwrap();
+    let great = grand.related(Member::mentor).first().await.unwrap();
     let tree = Member::query()
         .order(Member::id)
         .includes(Member::mentor)
         .includes(Member::apprentices)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let tree: Vec<Value> = tree
@@ -252,15 +252,15 @@ async fn g05(db: &Db) -> Value {
         "mentor": mentor.name,
         "grand": grand.name,
         "great": great.map(|g| g.name),
-        "apprentices_of_1": names(Member::find(1, db).await.unwrap().related(Member::apprentices), db).await,
-        "apprentices_of_2": names(Member::find(2, db).await.unwrap().related(Member::apprentices), db).await,
+        "apprentices_of_1": names(Member::find(1).await.unwrap().related(Member::apprentices), db).await,
+        "apprentices_of_2": names(Member::find(2).await.unwrap().related(Member::apprentices), db).await,
         "roots": names(Member::filter(Member::mentor_id.is_null()), db).await,
         "leaves": names(Member::filter(Member::apprentices.missing()), db).await,
         "mentors": Member::filter(Member::apprentices.exists())
             .distinct()
             .order(Member::name)
             .select(Member::name)
-            .all(db)
+            .all()
             .await
             .unwrap(),
         "tree": tree,
@@ -269,12 +269,12 @@ async fn g05(db: &Db) -> Value {
 
 /// G06 through a habtm and through a self-reference.
 async fn g06(db: &Db) -> Value {
-    let m1 = Member::find(1, db).await.unwrap();
-    let e = Member::find(5, db).await.unwrap();
+    let m1 = Member::find(1).await.unwrap();
+    let e = Member::find(5).await.unwrap();
     let pre = Member::query()
         .order(Member::id)
         .includes(Member::apprentice_skills)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pre: Vec<Value> = pre
@@ -292,23 +292,23 @@ async fn g06(db: &Db) -> Value {
         })
         .collect();
     json!({
-        "apprentice_skills": m1.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
-        "distinct": m1.related(Member::apprentice_skills).distinct().order(Skill::name).select(Skill::name).all(db).await.unwrap(),
-        "elio": e.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
-        "guild_skills": Guild::find(2, db).await.unwrap().related(Guild::skills).distinct().order(Skill::name).select(Skill::name).all(db).await.unwrap(),
-        "guild1_count": Guild::find(1, db).await.unwrap().related(Guild::skills).count(db).await.unwrap(),
+        "apprentice_skills": m1.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all().await.unwrap(),
+        "distinct": m1.related(Member::apprentice_skills).distinct().order(Skill::name).select(Skill::name).all().await.unwrap(),
+        "elio": e.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all().await.unwrap(),
+        "guild_skills": Guild::find(2).await.unwrap().related(Guild::skills).distinct().order(Skill::name).select(Skill::name).all().await.unwrap(),
+        "guild1_count": Guild::find(1).await.unwrap().related(Guild::skills).count().await.unwrap(),
         "preload": pre,
     })
 }
 
 /// G07 scoped associations.
 async fn g07(db: &Db) -> Value {
-    let g = Guild::find(1, db).await.unwrap();
+    let g = Guild::find(1).await.unwrap();
     let pre = Guild::query()
         .order(Guild::id)
         .includes(Guild::veterans)
         .includes(Guild::open_quests)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pre: Vec<Value> = pre
@@ -332,17 +332,17 @@ async fn g07(db: &Db) -> Value {
         .group(Guild::name)
         .order(Guild::name)
         .select((Guild::name, loco_orm::expr::count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "veterans": g.related(Guild::veterans).select(Member::name).all(db).await.unwrap(),
-        "open": g.related(Guild::open_quests).select(Quest::title).all(db).await.unwrap(),
-        "vcount": g.related(Guild::veterans).count(db).await.unwrap(),
-        "narrowed": g.related(Guild::veterans).filter(Member::rank.le(3)).select(Member::name).all(db).await.unwrap(),
+        "veterans": g.related(Guild::veterans).select(Member::name).all().await.unwrap(),
+        "open": g.related(Guild::open_quests).select(Quest::title).all().await.unwrap(),
+        "vcount": g.related(Guild::veterans).count().await.unwrap(),
+        "narrowed": g.related(Guild::veterans).filter(Member::rank.le(3)).select(Member::name).all().await.unwrap(),
         "preload": pre,
         "joined": joined.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>(),
-        "open_joined": Guild::query().joins(Guild::open_quests).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "open_joined": Guild::query().joins(Guild::open_quests).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
     })
 }
 
@@ -351,7 +351,7 @@ async fn g08(db: &Db) -> Value {
     let gs = Guild::query()
         .order(Guild::id)
         .includes(Guild::members)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names: Vec<Vec<String>> = gs
@@ -367,20 +367,20 @@ async fn g08(db: &Db) -> Value {
 
 /// G09 exists, empty and size over associations; missing.
 async fn g09(db: &Db) -> Value {
-    let m = Member::find(9, db).await.unwrap();
-    let e = Member::find(1, db).await.unwrap();
-    let g1 = Guild::find(1, db).await.unwrap();
+    let m = Member::find(9).await.unwrap();
+    let e = Member::find(1).await.unwrap();
+    let g1 = Guild::find(1).await.unwrap();
     json!({
-        "empty": !m.related(Member::skills).exists(db).await.unwrap(),
-        "size": e.related(Member::skills).count(db).await.unwrap(),
-        "exists": e.related(Member::skills).filter(Skill::name.eq("runes")).exists(db).await.unwrap(),
-        "none": m.related(Member::skills).exists(db).await.unwrap(),
-        "no_members": Guild::filter(Guild::members.missing()).order(Guild::id).select(Guild::name).all(db).await.unwrap(),
-        "no_assignments": Quest::filter(Quest::assignments.missing()).order(Quest::id).select(Quest::title).all(db).await.unwrap(),
-        "unused": Skill::filter(Skill::members.missing()).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
-        "g1_members": g1.related(Guild::members).count(db).await.unwrap(),
-        "rank5": g1.related(Guild::members).filter(Member::rank.eq(5)).exists(db).await.unwrap(),
-        "rank6": g1.related(Guild::members).filter(Member::rank.eq(6)).exists(db).await.unwrap(),
+        "empty": !m.related(Member::skills).exists().await.unwrap(),
+        "size": e.related(Member::skills).count().await.unwrap(),
+        "exists": e.related(Member::skills).filter(Skill::name.eq("runes")).exists().await.unwrap(),
+        "none": m.related(Member::skills).exists().await.unwrap(),
+        "no_members": Guild::filter(Guild::members.missing()).order(Guild::id).select(Guild::name).all().await.unwrap(),
+        "no_assignments": Quest::filter(Quest::assignments.missing()).order(Quest::id).select(Quest::title).all().await.unwrap(),
+        "unused": Skill::filter(Skill::members.missing()).order(Skill::id).select(Skill::name).all().await.unwrap(),
+        "g1_members": g1.related(Guild::members).count().await.unwrap(),
+        "rank5": g1.related(Guild::members).filter(Member::rank.eq(5)).exists().await.unwrap(),
+        "rank6": g1.related(Guild::members).filter(Member::rank.eq(6)).exists().await.unwrap(),
     })
 }
 
@@ -391,7 +391,7 @@ async fn g10(db: &Db) -> Value {
         .group(Quest::title)
         .order(Quest::title)
         .select((Quest::title, sum(Assignment::hours)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let workers: Vec<(String, i64)> = Quest::query()
@@ -399,7 +399,7 @@ async fn g10(db: &Db) -> Value {
         .group(Quest::title)
         .order(Quest::title)
         .select((Quest::title, count_distinct(Member::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let avg: Vec<(String, Option<Decimal>)> = Guild::query()
@@ -407,63 +407,63 @@ async fn g10(db: &Db) -> Value {
         .group(Guild::name)
         .order(Guild::name)
         .select((Guild::name, avg_decimal(Member::rank)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "hours": hours.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>(),
         "workers": workers.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>(),
         "avg_rank": avg.iter().map(|(n, a)| json!([n, format!("{:.2}", a.unwrap().round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))])).collect::<Vec<_>>(),
-        "cross": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "cross": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
     })
 }
 
 /// G11 filter through a join chain.
 async fn g11(db: &Db) -> Value {
     json!({
-        "open_work": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
-        "smith_guilds": Guild::query().joins(Guild::skills).filter(Skill::name.eq("smithing")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
-        "crest_members": Member::query().joins(Member::crest).order(Member::id).select(Member::name).all(db).await.unwrap(),
-        "left_crest": Member::query().left_joins(Member::crest).filter(Crest::id.is_null()).order(Member::id).select(Member::name).all(db).await.unwrap(),
-        "dragon_slayers": Member::query().joins(Member::quests).filter(Quest::title.eq("Dragon")).order(Member::id).select(Member::name).all(db).await.unwrap(),
+        "open_work": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
+        "smith_guilds": Guild::query().joins(Guild::skills).filter(Skill::name.eq("smithing")).distinct().order(Guild::name).select(Guild::name).all().await.unwrap(),
+        "crest_members": Member::query().joins(Member::crest).order(Member::id).select(Member::name).all().await.unwrap(),
+        "left_crest": Member::query().left_joins(Member::crest).filter(Crest::id.is_null()).order(Member::id).select(Member::name).all().await.unwrap(),
+        "dragon_slayers": Member::query().joins(Member::quests).filter(Quest::title.eq("Dragon")).order(Member::id).select(Member::name).all().await.unwrap(),
     })
 }
 
 /// G12 find through an association; not_found outside it.
 async fn g12(db: &Db) -> Value {
-    let g = Guild::find(1, db).await.unwrap();
-    let other = match g.related(Guild::members).find(5, db).await {
+    let g = Guild::find(1).await.unwrap();
+    let other = match g.related(Guild::members).find(5).await {
         Ok(m) => json!(m.name),
         Err(Error::NotFound { .. }) => json!("not_found"),
         Err(e) => json!(format!("{e:?}")),
     };
-    let m1 = Member::find(1, db).await.unwrap();
-    let outside = match m1.related(Member::quests).find(3, db).await {
+    let m1 = Member::find(1).await.unwrap();
+    let outside = match m1.related(Member::quests).find(3).await {
         Ok(q) => json!(q.title),
         Err(Error::NotFound { .. }) => json!("not_found"),
         Err(e) => json!(format!("{e:?}")),
     };
     json!({
-        "own": g.related(Guild::members).find(2, db).await.unwrap().name,
+        "own": g.related(Guild::members).find(2).await.unwrap().name,
         "other": other,
-        "via_quest": m1.related(Member::quests).find(1, db).await.unwrap().title,
+        "via_quest": m1.related(Member::quests).find(1).await.unwrap().title,
         "outside": outside,
     })
 }
 
 /// G13 habtm writers: push, delete, replace, set_ids, push_all, delete_all_of.
 async fn g13(db: &Db) -> Value {
-    let m = Member::find(9, db).await.unwrap();
-    let s = |n: i64| Skill::find(n, db);
+    let m = Member::find(9).await.unwrap();
+    let s = |n: i64| Skill::find(n);
     let skills = m.assoc(Member::skills);
     let mut out = serde_json::Map::new();
-    skills.push(&s(1).await.unwrap(), db).await.unwrap();
-    skills.push(&s(2).await.unwrap(), db).await.unwrap();
+    skills.push(&s(1).await.unwrap()).await.unwrap();
+    skills.push(&s(2).await.unwrap()).await.unwrap();
     out.insert("pushed".into(), json!(skill_ids(&m, db).await));
-    skills.delete(&s(2).await.unwrap(), db).await.unwrap();
+    skills.delete(&s(2).await.unwrap()).await.unwrap();
     out.insert("deleted".into(), json!(skill_ids(&m, db).await));
     skills
-        .replace(&[s(3).await.unwrap(), s(5).await.unwrap()], db)
+        .replace(&[s(3).await.unwrap(), s(5).await.unwrap()])
         .await
         .unwrap();
     out.insert("replaced".into(), json!(skill_ids(&m, db).await));
@@ -473,12 +473,12 @@ async fn g13(db: &Db) -> Value {
         .unwrap();
     out.insert("set_ids".into(), json!(skill_ids(&m, db).await));
     skills
-        .push_all(&[s(6).await.unwrap(), s(2).await.unwrap()], db)
+        .push_all(&[s(6).await.unwrap(), s(2).await.unwrap()])
         .await
         .unwrap();
     out.insert("concat".into(), json!(skill_ids(&m, db).await));
     skills
-        .delete_all_of(&[s(6).await.unwrap(), s(2).await.unwrap()], db)
+        .delete_all_of(&[s(6).await.unwrap(), s(2).await.unwrap()])
         .await
         .unwrap();
     out.insert("delete_two".into(), json!(skill_ids(&m, db).await));
@@ -489,7 +489,7 @@ async fn g13(db: &Db) -> Value {
             .await
             .unwrap()
             .related(Skill::members)
-            .ids(db)
+            .ids()
             .await
             .unwrap())),
     );
@@ -502,24 +502,24 @@ async fn g14(db: &Db) -> Value {
         .set(Member::guild_id, Id::<Guild>::new(3))
         .set(Member::name, "Temp")
         .set(Member::rank, 1)
-        .create(db)
+        .create()
         .await
         .unwrap();
     t.assoc(Member::skills)
-        .push(&Skill::find(1, db).await.unwrap(), db)
+        .push(&Skill::find(1, db).await.unwrap())
         .await
         .unwrap();
     t.assoc(Member::skills)
-        .push(&Skill::find(6, db).await.unwrap(), db)
+        .push(&Skill::find(6, db).await.unwrap())
         .await
         .unwrap();
     let before = join_rows(db).await;
-    t.destroy(db).await.unwrap();
+    t.destroy().await.unwrap();
     json!({
         "before": before,
         "after": join_rows(db).await,
-        "gone": Member::filter(Member::name.eq("Temp")).exists(db).await.unwrap(),
-        "falconry": Skill::find(6, db).await.unwrap().related(Skill::members).count(db).await.unwrap(),
+        "gone": Member::filter(Member::name.eq("Temp")).exists().await.unwrap(),
+        "falconry": Skill::find(6).await.unwrap().related(Skill::members).count().await.unwrap(),
     })
 }
 
@@ -529,43 +529,43 @@ async fn g15(db: &Db) -> Value {
         .set(Member::guild_id, Id::<Guild>::new(3))
         .set(Member::name, "Nova")
         .set(Member::rank, 2)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = m
         .assoc(Member::badge)
-        .create(Badge::new().set(Badge::title, "Tin"), db)
+        .create(Badge::new().set(Badge::title, "Tin"))
         .await
         .unwrap();
     b.assoc(Badge::crest)
-        .create(Crest::new().set(Crest::motto, "Dust"), db)
+        .create(Crest::new().set(Crest::motto, "Dust"))
         .await
         .unwrap();
     let before = json!([
-        Badge::query().count(db).await.unwrap(),
-        Crest::query().count(db).await.unwrap()
+        Badge::query().count().await.unwrap(),
+        Crest::query().count().await.unwrap()
     ]);
     m.assoc(Member::badge)
-        .set_new(Badge::new().set(Badge::title, "Tungsten"), db)
+        .set_new(Badge::new().set(Badge::title, "Tungsten"))
         .await
         .unwrap();
-    let badge = m.related(Member::badge).first(db).await.unwrap().unwrap();
+    let badge = m.related(Member::badge).first().await.unwrap().unwrap();
     let mid = json!([
-        Badge::query().count(db).await.unwrap(),
-        Crest::query().count(db).await.unwrap(),
+        Badge::query().count().await.unwrap(),
+        Crest::query().count().await.unwrap(),
         badge.title,
         m.related(Member::crest)
-            .first(db)
+            .first()
             .await
             .unwrap()
             .map(|c| c.motto)
     ]);
-    m.destroy(db).await.unwrap();
+    m.destroy().await.unwrap();
     json!({
         "before": before,
         "mid": mid,
-        "after": [Badge::query().count(db).await.unwrap(), Crest::query().count(db).await.unwrap()],
-        "gone": Member::filter(Member::name.eq("Nova")).exists(db).await.unwrap(),
+        "after": [Badge::query().count().await.unwrap(), Crest::query().count().await.unwrap()],
+        "gone": Member::filter(Member::name.eq("Nova")).exists().await.unwrap(),
     })
 }
 
@@ -574,7 +574,7 @@ async fn assignment_rows(db: &Db) -> Vec<(i64, i32)> {
         Assignment::filter(Assignment::member_id.eq(Id::<Member>::new(9)))
             .order(Assignment::quest_id)
             .select((Assignment::quest_id, Assignment::hours))
-            .all(db)
+            .all()
             .await
             .unwrap();
     rows.into_iter().map(|(q, h)| (q.into_inner(), h)).collect()
@@ -582,16 +582,16 @@ async fn assignment_rows(db: &Db) -> Vec<(i64, i32)> {
 
 /// G16 has_many through writers.
 async fn g16(db: &Db) -> Value {
-    let m = Member::find(9, db).await.unwrap();
-    let q5 = Quest::find(5, db).await.unwrap();
+    let m = Member::find(9).await.unwrap();
+    let q5 = Quest::find(5).await.unwrap();
     let quests = m.assoc(Member::quests);
-    quests.push(&q5, db).await.unwrap();
+    quests.push(&q5).await.unwrap();
     quests
-        .push(&Quest::find(6, db).await.unwrap(), db)
+        .push(&Quest::find(6, db).await.unwrap())
         .await
         .unwrap();
     let rows = assignment_rows(db).await;
-    quests.delete(&q5, db).await.unwrap();
+    quests.delete(&q5).await.unwrap();
     let after: Vec<i64> = assignment_rows(db).await.into_iter().map(|r| r.0).collect();
     quests
         .set_ids([Id::<Quest>::new(1), Id::<Quest>::new(2)], db)
@@ -602,21 +602,21 @@ async fn g16(db: &Db) -> Value {
         "rows": rows,
         "after_delete": after,
         "set_ids": set,
-        "quest_ids": ids(m.related(Member::quests).ids(db).await.unwrap()),
+        "quest_ids": ids(m.related(Member::quests).ids().await.unwrap()),
     })
 }
 
 /// G17 a rolled-back transaction leaves habtm and through rows alone.
 async fn g17(db: &Db) -> Value {
-    let m = Member::find(9, db).await.unwrap();
+    let m = Member::find(9).await.unwrap();
     let before = json!([
         skill_ids(&m, db).await,
-        ids(m.related(Member::quests).ids(db).await.unwrap())
+        ids(m.related(Member::quests).ids().await.unwrap())
     ]);
     let r: Result<()> = db
         .transaction(async |tx| {
             m.assoc(Member::skills)
-                .replace(&[Skill::find(5, tx).await?], tx)
+                .replace(&[Skill::find(5, tx).await?])
                 .await?;
             m.assoc(Member::quests)
                 .set_ids([Id::<Quest>::new(3)], tx)
@@ -625,10 +625,10 @@ async fn g17(db: &Db) -> Value {
         })
         .await;
     assert!(r.is_err());
-    let m = Member::find(9, db).await.unwrap();
+    let m = Member::find(9).await.unwrap();
     json!({
         "before": before,
-        "after": [skill_ids(&m, db).await, ids(m.related(Member::quests).ids(db).await.unwrap())],
+        "after": [skill_ids(&m, db).await, ids(m.related(Member::quests).ids().await.unwrap())],
     })
 }
 
@@ -637,14 +637,14 @@ async fn g18(db: &Db) -> Value {
     let ms = Member::query()
         .order(Member::id)
         .includes(Member::skills.order(Skill::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "members": Member::query().count(db).await.unwrap(),
-        "badges": Badge::query().count(db).await.unwrap(),
-        "crests": Crest::query().count(db).await.unwrap(),
-        "assignments": Assignment::query().count(db).await.unwrap(),
+        "members": Member::query().count().await.unwrap(),
+        "badges": Badge::query().count().await.unwrap(),
+        "crests": Crest::query().count().await.unwrap(),
+        "assignments": Assignment::query().count().await.unwrap(),
         "joins": join_rows(db).await,
         "skills_of": ms.iter().map(|m| json!([m.name, m.skills().iter().map(|s| s.id.into_inner()).collect::<Vec<_>>()])).collect::<Vec<_>>(),
     })

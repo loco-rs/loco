@@ -39,7 +39,7 @@ async fn k01(db: &Db) -> Value {
     let rows: Vec<(String, Option<i32>, bool)> = Item::query()
         .order(Item::id.asc())
         .select((Item::name, Item::qty, Item::active))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -57,7 +57,7 @@ async fn k02(db: &Db) -> Value {
             Item::stocked_at,
             Item::active,
         ))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -82,21 +82,21 @@ async fn k03(db: &Db) -> Value {
         .order(Item::id.asc())
         .limit(4)
         .select(Item::level * 2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let shout: Vec<(String, i32)> = Item::query()
         .order(Item::id.asc())
         .limit(3)
         .select((upper(Item::name), Item::level * 10))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let grouped: Vec<(String, i64)> = Item::query()
         .group(Item::kind)
         .select((Item::kind, count()))
         .order(Item::kind.asc())
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"doubled": doubled, "shout": shout, "grouped": grouped})
@@ -109,7 +109,7 @@ async fn k04(db: &Db) -> Value {
         .filter(Item::active.eq(true))
         .order(Item::id.asc())
         .select((Category::name, Item::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let plain: Vec<String> = Item::query()
@@ -117,7 +117,7 @@ async fn k04(db: &Db) -> Value {
         .filter(Category::name.eq("toys"))
         .order(Item::id.asc())
         .select(Item::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"qualified": qualified, "plain": plain})
@@ -130,7 +130,7 @@ async fn k05(db: &Db) -> Value {
         .order(Item::id.asc())
         .select(Item::name)
         .limit(4)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -142,7 +142,7 @@ async fn k06(db: &Db) -> Value {
         .distinct()
         .order(Item::kind.asc())
         .select(Item::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let page: Vec<String> = Item::query()
@@ -151,14 +151,14 @@ async fn k06(db: &Db) -> Value {
         .limit(2)
         .offset(1)
         .select(Item::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let levels: Vec<i32> = Item::query()
         .distinct()
         .order(Item::level.desc())
         .select(Item::level)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"kinds": kinds, "page": page, "levels": levels})
@@ -169,34 +169,34 @@ async fn k07(db: &Db) -> Value {
     let top: Option<String> = Item::query()
         .order(Item::level.desc())
         .select(Item::name)
-        .first(db)
+        .first()
         .await
         .unwrap();
     let null_qty: Option<Option<i32>> = Item::filter(Item::name.eq("saw"))
         .select(Item::qty)
-        .first(db)
+        .first()
         .await
         .unwrap();
     let none: Option<String> = Item::filter(Item::name.eq("nothing"))
         .select(Item::name)
-        .first(db)
+        .first()
         .await
         .unwrap();
     let active = ids(Item::filter(Item::active.eq(false))
         .order(Item::id.asc())
-        .ids(db)
+        .ids()
         .await
         .unwrap());
     let limited = ids(Item::query()
         .order(Item::id.desc())
         .limit(3)
-        .ids(db)
+        .ids()
         .await
         .unwrap());
-    let empty_ids = ids(Item::filter(Item::kind.eq("wood")).ids(db).await.unwrap());
+    let empty_ids = ids(Item::filter(Item::kind.eq("wood")).ids().await.unwrap());
     let empty_pluck: Vec<String> = Item::filter(Item::kind.eq("wood"))
         .select(Item::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"top": top, "null_qty": null_qty, "none": none, "inactive": active,
@@ -205,7 +205,7 @@ async fn k07(db: &Db) -> Value {
 
 /// K08 through an association.
 async fn k08(db: &Db) -> Value {
-    let toys = Category::find_by(Category::name.eq("toys"), db)
+    let toys = Category::find_by(Category::name.eq("toys"))
         .await
         .unwrap()
         .unwrap();
@@ -213,7 +213,7 @@ async fn k08(db: &Db) -> Value {
         .related(Category::items)
         .order(Item::id.asc())
         .select(Item::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let kinds: Vec<String> = toys
@@ -221,19 +221,19 @@ async fn k08(db: &Db) -> Value {
         .distinct()
         .order(Item::kind.asc())
         .select(Item::kind)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let empty = Category::find_by(Category::name.eq("empty"), db)
+    let empty = Category::find_by(Category::name.eq("empty"))
         .await
         .unwrap()
         .unwrap();
     let none: Vec<String> = empty
         .related(Category::items)
         .select(Item::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let empty_ids = ids(empty.related(Category::items).ids(db).await.unwrap());
+    let empty_ids = ids(empty.related(Category::items).ids().await.unwrap());
     json!({"names": names, "kinds": kinds, "none": none, "empty_ids": empty_ids})
 }

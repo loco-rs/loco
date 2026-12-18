@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
 async fn titles(db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -37,7 +37,7 @@ async fn titles(db: &Db) -> Vec<String> {
 async fn make(db: &impl Transact, title: &str) -> Note {
     Note::new()
         .set(Note::title, title)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -47,9 +47,9 @@ async fn t01(db: &Db) -> Value {
     take_log();
     let n = make(db, "a").await;
     let created = take_log();
-    let n = n.change().set(Note::title, "a2").update(db).await.unwrap();
+    let n = n.change().set(Note::title, "a2").update().await.unwrap();
     let updated = take_log();
-    n.destroy(db).await.unwrap();
+    n.destroy().await.unwrap();
     let destroyed = take_log();
     json!({"create": created, "update": updated, "destroy": destroyed, "titles": titles(db).await})
 }
@@ -109,7 +109,7 @@ async fn t05(db: &Db) -> Value {
         let n = make(tx, "twice").await;
         n.change()
             .set(Note::title, "twice2")
-            .update(tx)
+            .update()
             .await
             .unwrap();
         Ok::<_, Error>(())
@@ -117,17 +117,17 @@ async fn t05(db: &Db) -> Value {
     .await
     .unwrap();
     let created_then_updated = take_log();
-    let existing = Note::find(Id::new(1), db).await.unwrap();
+    let existing = Note::find(Id::new(1)).await.unwrap();
     db.transaction(async |tx| {
         let n = existing
             .change()
             .set(Note::title, "seed one b")
-            .update(tx)
+            .update()
             .await
             .unwrap();
         n.change()
             .set(Note::title, "seed one c")
-            .update(tx)
+            .update()
             .await
             .unwrap();
         Ok::<_, Error>(())
@@ -137,7 +137,7 @@ async fn t05(db: &Db) -> Value {
     let updated_twice = take_log();
     db.transaction(async |tx| {
         let n = make(tx, "gone").await;
-        n.destroy(tx).await.unwrap();
+        n.destroy().await.unwrap();
         Ok::<_, Error>(())
     })
     .await

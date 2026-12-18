@@ -207,7 +207,7 @@ async fn h09() -> Value {
     let two = reg().route(APP, &Scope::new().shard(TWO)).expect("route");
     two.db()
         .transaction::<_, _, Error>(async |tx| {
-            Item::new().set(Item::name, "tx-two").create(tx).await?;
+            Item::new().set(Item::name, "tx-two").create().on(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })

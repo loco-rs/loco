@@ -175,21 +175,21 @@ async fn e08(db: &Db) -> Value {
     let not_null = raw::execute(
         "INSERT INTO posts (title, code, qty, owner_id, tag, small) VALUES (NULL, 'n1', 1, 1, 'tag', 1)",
     )
-    .run(db)
+    .run()
     .await;
     let unique = Post::new()
         .set(Post::title, "t")
         .set(Post::code, "c1")
         .set(Post::owner_id, Id::new(1))
         .set(Post::tag, "tag")
-        .create(db)
+        .create()
         .await;
     let foreign = Post::new()
         .set(Post::title, "t")
         .set(Post::code, "c2")
         .set(Post::owner_id, Id::new(999))
         .set(Post::tag, "tag")
-        .create(db)
+        .create()
         .await;
     let check = Post::new()
         .set(Post::title, "t")
@@ -197,19 +197,19 @@ async fn e08(db: &Db) -> Value {
         .set(Post::qty, -1)
         .set(Post::owner_id, Id::new(1))
         .set(Post::tag, "tag")
-        .create(db)
+        .create()
         .await;
     let too_long = Post::new()
         .set(Post::title, "t")
         .set(Post::code, "c4")
         .set(Post::owner_id, Id::new(1))
         .set(Post::tag, "toolong")
-        .create(db)
+        .create()
         .await;
     let range = raw::execute(
         "INSERT INTO posts (title, code, owner_id, tag, small) VALUES ('t', 'c5', 1, 'tag', 4294967296)",
     )
-    .run(db)
+    .run()
     .await;
     json!({"not_null": label(not_null), "unique": label(unique), "foreign_key": label(foreign),
            "check": label(check), "too_long": label(too_long), "out_of_range": label(range)})
@@ -232,7 +232,7 @@ async fn e09(db: &Db) -> Value {
                     .transaction_with::<_, (), Error>(
                         TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
                         async |tx| {
-                            Post::filter(Post::id.eq(Id::new(1))).lock().one(tx).await?;
+                            Post::filter(Post::id.eq(Id::new(1))).lock().one().on(tx).await?;
                             Ok(())
                         },
                     )

@@ -27,7 +27,7 @@ steps! {
 async fn titles(db: &Db) -> Vec<String> {
     Note::query()
         .order(Note::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -38,7 +38,7 @@ async fn titles(db: &Db) -> Vec<String> {
 async fn make(db: &impl Transact, title: &str) -> Note {
     Note::new()
         .set(Note::title, title)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -57,9 +57,9 @@ async fn z01(db: &Db) -> Value {
     take_log();
     let n = make(db, "a").await;
     let created = take_log();
-    let n = n.change().set(Note::title, "a2").update(db).await.unwrap();
+    let n = n.change().set(Note::title, "a2").update().await.unwrap();
     let updated = take_log();
-    n.destroy(db).await.unwrap();
+    n.destroy().await.unwrap();
     let destroyed = take_log();
     json!({"create": created, "update": updated, "destroy": destroyed})
 }
@@ -70,21 +70,21 @@ async fn z02(db: &Db) -> Value {
     take_log();
     db.transaction(async |tx| {
         let n = make(tx, "b").await;
-        n.change().set(Note::title, "b2").update(tx).await.unwrap();
+        n.change().set(Note::title, "b2").update().await.unwrap();
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
     let created_updated = take_log();
-    let existing = Note::find(Id::new(1), db).await.unwrap();
+    let existing = Note::find(Id::new(1)).await.unwrap();
     db.transaction(async |tx| {
         let n = existing
             .change()
             .set(Note::title, "seed one b")
-            .update(tx)
+            .update()
             .await
             .unwrap();
-        n.destroy(tx).await.unwrap();
+        n.destroy().await.unwrap();
         Ok::<_, Error>(())
     })
     .await
@@ -102,13 +102,13 @@ async fn z03(db: &Db) -> Value {
         })
         .await;
     let create = take_log();
-    let existing = Note::find(Id::new(2), db).await.unwrap();
+    let existing = Note::find(Id::new(2)).await.unwrap();
     let updated: Result<(), Error> = db
         .transaction(async |tx| {
             existing
                 .change()
                 .set(Note::title, "seed two b")
-                .update(tx)
+                .update()
                 .await
                 .unwrap();
             Err(Error::RolledBack)
@@ -117,7 +117,7 @@ async fn z03(db: &Db) -> Value {
     let update = take_log();
     let destroyed: Result<(), Error> = db
         .transaction(async |tx| {
-            existing.destroy(tx).await.unwrap();
+            existing.destroy().await.unwrap();
             Err(Error::RolledBack)
         })
         .await;
@@ -210,8 +210,8 @@ async fn z07(db: &Db) -> Value {
         .transaction(async |tx| {
             let a = make(tx, "d1").await;
             let b = make(tx, "d2").await;
-            b.change().set(Note::title, "d2b").update(tx).await.unwrap();
-            a.destroy(tx).await.unwrap();
+            b.change().set(Note::title, "d2b").update().await.unwrap();
+            a.destroy().await.unwrap();
             Err(Error::RolledBack)
         })
         .await;

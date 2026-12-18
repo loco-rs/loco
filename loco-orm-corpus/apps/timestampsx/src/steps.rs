@@ -72,7 +72,7 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
 
 async fn by_title(db: &Db, title: &str) -> Entry {
     Entry::filter(Entry::title.eq(title))
-        .sole(db)
+        .sole()
         .await
         .unwrap()
 }
@@ -82,7 +82,7 @@ async fn s01(db: &Db) -> Value {
     let e = Entry::new()
         .set(Entry::title, "third")
         .set(Entry::hits, 0)
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"created": row(&e), "reloaded": row(&by_title(db, "third").await)})
@@ -179,7 +179,7 @@ async fn s06(_: &Db) -> Value {
 
 /// S07 every row, in id order.
 async fn s07(db: &Db) -> Value {
-    let rows = Entry::query().order(Entry::id.asc()).all(db).await.unwrap();
+    let rows = Entry::query().order(Entry::id.asc()).all().await.unwrap();
     json!(rows
         .iter()
         .map(|e| match e.title.as_str() {

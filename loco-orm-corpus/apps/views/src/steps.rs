@@ -37,7 +37,7 @@ fn label(e: &Error) -> String {
 async fn v01(db: &Db) -> Value {
     let rows = PublishedBook::query()
         .order(PublishedBook::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -50,7 +50,7 @@ async fn v01(db: &Db) -> Value {
 async fn v02(db: &Db) -> Value {
     let rows = AuthorStat::query()
         .order(AuthorStat::author_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -61,12 +61,12 @@ async fn v02(db: &Db) -> Value {
 
 /// V03 find on a keyed view.
 async fn v03(db: &Db) -> Value {
-    let hit = BookSale::find(Id::new(4), db).await.unwrap();
-    let miss = BookSale::find(Id::new(999), db)
+    let hit = BookSale::find(Id::new(4)).await.unwrap();
+    let miss = BookSale::find(Id::new(999))
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
-    let hidden = PublishedBook::find(Id::new(3), db)
+    let hidden = PublishedBook::find(Id::new(3))
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -79,12 +79,12 @@ async fn v04(db: &Db) -> Value {
         .order(BookSale::copies.desc())
         .order(BookSale::book_id)
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let page = BookSale::query()
         .order(BookSale::book_id)
-        .paginate(2, 2, db)
+        .paginate(2, 2)
         .await
         .unwrap();
     json!({"top": top.iter().map(|b| json!([b.book_id.get(), b.copies])).collect::<Vec<_>>(),
@@ -95,35 +95,35 @@ async fn v04(db: &Db) -> Value {
 /// V05 a view follows its tables: writes to books and sales show in the views at once.
 async fn v05(db: &Db) -> Value {
     let before = (
-        PublishedBook::query().count(db).await.unwrap(),
-        AuthorStat::find(Id::new(3), db).await.unwrap().books,
+        PublishedBook::query().count().await.unwrap(),
+        AuthorStat::find(Id::new(3)).await.unwrap().books,
     );
     let book = Book::new()
         .set(Book::author_id, Id::new(3))
         .set(Book::title, "Eta")
         .set(Book::price_cents, 900)
         .set(Book::published, true)
-        .create(db)
+        .create()
         .await
         .unwrap();
     Sale::new()
         .set(Sale::book_id, book.id)
         .set(Sale::qty, 5)
         .set(Sale::sold_on, Date::from_ymd_opt(2026, 3, 1).unwrap())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let during = (
-        PublishedBook::query().count(db).await.unwrap(),
-        AuthorStat::find(Id::new(3), db).await.unwrap().books,
-        BookSale::find(book.id, db).await.unwrap().copies,
+        PublishedBook::query().count().await.unwrap(),
+        AuthorStat::find(Id::new(3)).await.unwrap().books,
+        BookSale::find(book.id).await.unwrap().copies,
     );
     book.change()
         .set(Book::published, false)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let after = PublishedBook::query().count(db).await.unwrap();
+    let after = PublishedBook::query().count().await.unwrap();
     json!({"before": [before.0, before.1], "during": [during.0, during.1, during.2], "after": after})
 }
 
@@ -131,19 +131,19 @@ async fn v05(db: &Db) -> Value {
 async fn v06(db: &Db) -> Value {
     let total: Option<i64> = BookSale::query()
         .select(sum(BookSale::copies))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let per_copies: Vec<(i64, i64)> = BookSale::query()
         .group(BookSale::copies)
         .order(BookSale::copies)
         .select((BookSale::copies, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let max: Option<i64> = AuthorStat::query()
         .select(max(AuthorStat::copies))
-        .one(db)
+        .one()
         .await
         .unwrap();
     json!({"total": total, "per_copies": per_copies, "max": max})
@@ -154,20 +154,20 @@ async fn v07(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::published_books)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let sales = BookSale::query()
         .includes(BookSale::book)
         .order(BookSale::book_id)
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let published = PublishedBook::query()
         .includes(PublishedBook::author)
         .order(PublishedBook::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"authors": authors.iter().map(|a| json!([a.id.get(), a.published_books().iter().map(|b| *b.id.get()).collect::<Vec<_>>()])).collect::<Vec<_>>(),
@@ -180,12 +180,12 @@ async fn v08(db: &Db) -> Value {
     let with_published: Vec<Id<Author>> =
         Author::filter(Author::published_books.any(PublishedBook::price_cents.ge(2000)))
             .order(Author::id)
-            .ids(db)
+            .ids()
             .await
             .unwrap();
     let without: Vec<Id<Author>> = Author::filter(Author::published_books.missing())
         .order(Author::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let joined: Vec<(String, i64)> = Author::query()
@@ -193,7 +193,7 @@ async fn v08(db: &Db) -> Value {
         .group(Author::name)
         .order(Author::name)
         .select((Author::name, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"expensive": with_published.iter().map(|i| *i.get()).collect::<Vec<_>>(),
@@ -214,11 +214,11 @@ async fn v09(db: &Db) -> Value {
 /// V10 an empty view result is an empty list, not an error.
 async fn v10(db: &Db) -> Value {
     let none = PublishedBook::filter(PublishedBook::price_cents.gt(100_000))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let first = PublishedBook::filter(PublishedBook::price_cents.gt(100_000))
-        .first(db)
+        .first()
         .await
         .unwrap();
     json!({"none": none.len(), "first": first.map(|b| b.title)})
@@ -237,7 +237,7 @@ async fn v11(db: &Db) -> Value {
         // Rails' `sum` answers 0 for no rows; here the sum of no rows is NULL (`Option`).
         BookRevenue::query()
             .select(sum(BookRevenue::revenue))
-            .one(db)
+            .one()
             .await
             .unwrap()
             .unwrap_or(0)
@@ -247,7 +247,7 @@ async fn v11(db: &Db) -> Value {
         .set(Sale::book_id, Id::new(4))
         .set(Sale::qty, 1)
         .set(Sale::sold_on, Date::from_ymd_opt(2026, 3, 2).unwrap())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let stale = total(db).await;
@@ -258,7 +258,7 @@ async fn v11(db: &Db) -> Value {
     let top = BookRevenue::query()
         .order(BookRevenue::revenue.desc())
         .order(BookRevenue::book_id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .map(|r| (*r.book_id.get(), r.revenue));

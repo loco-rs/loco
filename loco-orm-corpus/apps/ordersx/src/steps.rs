@@ -28,7 +28,7 @@ pub fn install(_db: &Db) {}
 /// The ids a query reads, in the order the query gives.
 macro_rules! ids {
     ($q:expr, $db:expr) => {{
-        let v: Vec<i64> = $q.select(Book::id.raw()).all($db).await.unwrap();
+        let v: Vec<i64> = $q.select(Book::id.raw()).all().await.unwrap();
         v
     }};
 }
@@ -78,14 +78,14 @@ async fn or05(db: &Db) -> Value {
     let keyless = Log::query()
         .reverse_order()
         .select(Log::name)
-        .all(db)
+        .all()
         .await
         .map_err(|e| matches!(e, loco_orm::Error::IrreversibleOrder { .. }));
     let ordered_keyless: Vec<String> = Log::query()
         .order(Log::name)
         .reverse_order()
         .select(Log::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({

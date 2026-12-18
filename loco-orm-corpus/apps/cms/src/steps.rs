@@ -128,7 +128,7 @@ async fn s01(db: &Db) -> Value {
                 & Page::path_digest.eq(digest(&p))
                 & Page::status.eq("published"),
         )
-        .first(db)
+        .first()
         .await
         .unwrap();
         out.push(match row {
@@ -142,7 +142,7 @@ async fn s01(db: &Db) -> Value {
 async fn breadcrumb(db: &Db, id: i64) -> Vec<Value> {
     Query::<Page>::ancestors_of(Page::id, Page::parent_id, Id::<Page>::new(id))
         .order((Page::depth, Page::id))
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -169,7 +169,7 @@ async fn s03(db: &Db) -> Value {
         Page::site_id.eq(page.site_id) & Page::path.starts_with(format!("{}/", page.path)),
     )
     .order((Page::path, Page::id))
-    .all(db)
+    .all()
     .await
     .unwrap();
     Value::Array(
@@ -186,7 +186,7 @@ async fn s04(db: &Db) -> Value {
     let mut levels: Vec<Vec<Page>> = Vec::new();
     let roots = Page::filter(live() & Page::parent_id.is_null())
         .order((Page::position, Page::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     levels.push(roots.into_iter().filter(nav).collect());
@@ -198,7 +198,7 @@ async fn s04(db: &Db) -> Value {
         }
         let rows = Page::filter(live() & Page::parent_id.in_list(ids))
             .order((Page::position, Page::id))
-            .all(db)
+            .all()
             .await
             .unwrap();
         levels.push(rows.into_iter().filter(nav).collect());
@@ -223,12 +223,12 @@ async fn s04(db: &Db) -> Value {
 /// cms.05 post_index_with_tags.
 async fn s05(db: &Db) -> Value {
     let live = || Post::site_id.eq(1i64) & Post::status.eq("published");
-    let total = Post::filter(live()).count(db).await.unwrap();
+    let total = Post::filter(live()).count().await.unwrap();
     let posts = Post::filter(live())
         .order((Post::published_at.desc(), Post::id.desc()))
         .limit(10)
         .offset(0)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let authors = Author::filter(
@@ -239,7 +239,7 @@ async fn s05(db: &Db) -> Value {
                 .map(Id::<Author>::new),
         ),
     )
-    .all(db)
+    .all()
     .await
     .unwrap();
     let names: BTreeMap<i64, String> = authors
@@ -251,12 +251,12 @@ async fn s05(db: &Db) -> Value {
             & Tagging::context.eq("tags")
             & Tagging::taggable_id.in_list(posts.iter().map(|p| *p.id.get())),
     )
-    .all(db)
+    .all()
     .await
     .unwrap();
     let tag_rows = Tag::filter(Tag::id.in_list(links.iter().map(|l| Id::<Tag>::new(l.tag_id))))
         .order((Tag::slug, Tag::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut tags: BTreeMap<i64, Vec<String>> = BTreeMap::new();
@@ -287,7 +287,7 @@ async fn s06(db: &Db) -> Value {
             & Comment::status.eq(1i16),
     )
     .order((Comment::created_at, Comment::id))
-    .all(db)
+    .all()
     .await
     .unwrap();
     fn build(rows: &[Comment], parent: Option<Id<Comment>>) -> Vec<Value> {
@@ -304,7 +304,7 @@ async fn s06(db: &Db) -> Value {
 async fn tagged_ids<M: 'static>(db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
     Tagging::filter(Tagging::tag_id.eq(tag) & Tagging::taggable_type.eq(ty))
         .select(Tagging::taggable_id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -315,7 +315,7 @@ async fn tagged_ids<M: 'static>(db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
 /// cms.07 tagged_items: one query per taggable type.
 async fn s07(db: &Db) -> Value {
     let tag = Tag::filter(Tag::site_id.eq(1i64) & Tag::slug.eq("rust"))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
     let tag_id = *tag.id.get();
@@ -324,7 +324,7 @@ async fn s07(db: &Db) -> Value {
         "posts",
         Post::filter(Post::id.in_list(tagged_ids(db, tag_id, "Post").await))
             .order(Post::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -335,7 +335,7 @@ async fn s07(db: &Db) -> Value {
         "pages",
         Page::filter(Page::id.in_list(tagged_ids(db, tag_id, "Page").await))
             .order(Page::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -346,7 +346,7 @@ async fn s07(db: &Db) -> Value {
         "attachments",
         Attachment::filter(Attachment::id.in_list(tagged_ids(db, tag_id, "Attachment").await))
             .order(Attachment::id)
-            .all(db)
+            .all()
             .await
             .unwrap()
             .into_iter()
@@ -360,7 +360,7 @@ async fn s07(db: &Db) -> Value {
 async fn s08(db: &Db) -> Value {
     let rows = Tag::filter(Tag::site_id.eq(1i64) & Tag::taggings_count.gt(0))
         .order((Tag::taggings_count.desc(), Tag::slug, Tag::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -374,7 +374,7 @@ async fn s08(db: &Db) -> Value {
 async fn s09(db: &Db) -> Value {
     let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(rows.into_iter().map(|p| Value::String(p.slug)).collect())
@@ -382,7 +382,7 @@ async fn s09(db: &Db) -> Value {
 
 /// cms.10 json_null_vs_sql_null.
 async fn s10(db: &Db) -> Value {
-    let posts = Post::all(db).await.unwrap();
+    let posts = Post::all().await.unwrap();
     let sql_null = posts.iter().filter(|p| p.metadata.is_none()).count();
     let json_null = posts
         .iter()
@@ -396,7 +396,7 @@ async fn s10(db: &Db) -> Value {
 async fn s11(db: &Db) -> Value {
     let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
         .order(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -416,7 +416,7 @@ async fn s11(db: &Db) -> Value {
 async fn s12(db: &Db) -> Value {
     let rows = PageVersion::filter(PageVersion::page_id.eq(12i64))
         .order(PageVersion::version_number)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -448,7 +448,7 @@ async fn s13(db: &Db) -> Value {
             coalesce_of(Post::title, Page::title),
             Comment::author_name,
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -463,7 +463,7 @@ async fn s14(db: &Db) -> Value {
     let rows =
         Attachment::filter(Attachment::site_id.eq(1i64) & Attachment::filename.contains("100%_"))
             .order(Attachment::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     Value::Array(
@@ -477,7 +477,7 @@ async fn s14(db: &Db) -> Value {
 async fn s15(db: &Db) -> Value {
     let rows = Attachment::filter(Attachment::id.in_list([1i64, 2, 3, 4, 5].map(Id::new)))
         .order(Attachment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -494,11 +494,11 @@ async fn s16(db: &Db) -> Value {
         .order(Attachment::site_id)
         .group(Attachment::site_id)
         .select((Attachment::site_id, count(), sum(Attachment::byte_size)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let total = orphans()
-        .sum(Attachment::byte_size, db)
+        .sum(Attachment::byte_size)
         .await
         .unwrap()
         .unwrap_or(0);
@@ -520,7 +520,7 @@ async fn s17(db: &Db) -> Value {
             let hit = Redirect::filter(
                 Redirect::site_id.eq(1i64) & Redirect::from_path_digest.eq(digest(&path)),
             )
-            .first(db)
+            .first()
             .await
             .unwrap();
             let Some(hit) = hit else {
@@ -566,7 +566,7 @@ async fn s18(db: &Db) -> Value {
     let rows = ranked
         .filter(RankedPost::rn.le(2i64))
         .order((RankedPost::author_id, RankedPost::rn))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -580,12 +580,12 @@ async fn s18(db: &Db) -> Value {
 async fn s19(db: &Db) -> Value {
     let pages = Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
         .order((Page::publish_at, Page::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let posts = Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
         .order((Post::publish_at, Post::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -603,7 +603,7 @@ async fn s20(db: &Db) -> Value {
         .group((Page::id, Page::path))
         .having(children.clone().gt(0i64))
         .select((Page::path, children))
-        .all(db)
+        .all()
         .await
         .unwrap();
     Value::Array(
@@ -658,7 +658,7 @@ async fn create_page(
         }
         None => Page::filter(Page::site_id.eq(site) & Page::parent_id.is_null()),
     };
-    let position = siblings.maximum(Page::position, tx).await?.unwrap_or(0) + 1;
+    let position = siblings.maximum(Page::position).on(tx).await?.unwrap_or(0) + 1;
     let page = Page::new()
         .set(Page::site_id, site)
         .set(Page::parent_id, parent.map(Id::<Page>::new))
@@ -672,7 +672,7 @@ async fn create_page(
         .set(Page::author_id, Some(author))
         .set(Page::template, "default")
         .set(Page::metadata, loco_orm::Json(json!({})))
-        .create(tx)
+        .create().on(tx)
         .await?;
     let version = PageVersion::new()
         .set(PageVersion::page_id, *page.id.get())
@@ -682,7 +682,7 @@ async fn create_page(
         .set(PageVersion::body_format, "markdown")
         .set(PageVersion::author_id, Some(author))
         .set(PageVersion::change_note, None)
-        .create(tx)
+        .create().on(tx)
         .await?;
     let vid = *version.id.get();
     let page_id = *page.id.get();
@@ -691,7 +691,7 @@ async fn create_page(
         .change()
         .set(Page::current_version_id, Some(vid))
         .keep_version()
-        .update_all(tx)
+        .update_all().on(tx)
         .await?;
     Ok((page_id, path, i64::from(depth), i64::from(position), vid))
 }
@@ -728,7 +728,7 @@ async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) ->
         .transaction(async |tx| {
             let pid = *page.id.get();
             let n = PageVersion::filter(PageVersion::page_id.eq(pid))
-                .maximum(PageVersion::version_number, tx)
+                .maximum(PageVersion::version_number)
                 .await?
                 .unwrap_or(0);
             let v = PageVersion::new()
@@ -739,13 +739,13 @@ async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) ->
                 .set(PageVersion::body_format, "markdown")
                 .set(PageVersion::author_id, Some(author))
                 .set(PageVersion::change_note, None)
-                .create(tx)
+                .create()
                 .await?;
             let page = page
                 .change()
                 .set(Page::title, title)
                 .set(Page::current_version_id, Some(*v.id.get()))
-                .update(tx)
+                .update()
                 .await?;
             Ok(json!({"version_number": n + 1, "lock_version": page.lock_version}))
         })
@@ -785,7 +785,7 @@ async fn relocate(
     new_position: Option<i64>,
 ) -> Result<Vec<Moved>, E> {
     let root_id = Id::<Page>::new(root);
-    let page = Page::find(root_id, tx).await?;
+    let page = Page::find(root_id).on(tx).await?;
     let tree = Query::<PageSubtree>::recursive_cte(
         Page::filter(Page::id.eq(root_id)).select((Page::id, Page::path, Page::depth)),
         |t| {
@@ -794,7 +794,7 @@ async fn relocate(
         },
     )
     .order((PageSubtree::depth, PageSubtree::id))
-    .all(tx)
+    .all().on(tx)
     .await?;
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
     let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
@@ -806,7 +806,7 @@ async fn relocate(
     let slug = nfc(new_slug.unwrap_or(&page.slug));
     let (new_root, new_depth) = match parent {
         Some(pid) => {
-            let up = Page::find(pid, tx).await?;
+            let up = Page::find(pid).on(tx).await?;
             (format!("{}/{slug}", up.path), up.depth + 1)
         }
         None => (format!("/{slug}"), 0),
@@ -829,10 +829,10 @@ async fn relocate(
                     Page::position,
                     new_position.map_or(page.position, |p| p as i32),
                 )
-                .update_all(tx)
+                .update_all().on(tx)
                 .await?;
         } else {
-            changes.update_all(tx).await?;
+            changes.update_all().on(tx).await?;
         }
         moved.push(Moved {
             id: *t.id.get(),
@@ -853,7 +853,7 @@ async fn add_redirect(tx: &Transaction<'_>, from: &str, to: &str) -> Result<(), 
         .set(Redirect::status_code, 301)
         .set(Redirect::hits, 0)
         .set(Redirect::last_hit_at, None)
-        .create(tx)
+        .create().on(tx)
         .await?;
     Ok(())
 }
@@ -891,7 +891,7 @@ async fn s27(db: &Db) -> Value {
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
     match Page::filter(Page::id.eq(Id::<Page>::new(2)))
-        .delete_all(db)
+        .delete_all()
         .await
     {
         Ok(_) => json!({"deleted": true}),
@@ -912,29 +912,29 @@ async fn s29(db: &Db) -> Value {
                 Attachment::attachable_type.eq("Page") & Attachment::attachable_id.eq(4),
             );
             let out = json!({
-                "taggings": taggings.clone().count(tx).await?,
-                "comments": comments.clone().count(tx).await?,
-                "attachments_detached": attachments.clone().count(tx).await?,
-                "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count(tx).await?,
+                "taggings": taggings.clone().count().await?,
+                "comments": comments.clone().count().await?,
+                "attachments_detached": attachments.clone().count().await?,
+                "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count().await?,
             });
-            let tags = taggings.clone().order(Tagging::id).all(tx).await?;
+            let tags = taggings.clone().order(Tagging::id).all().await?;
             for t in tags {
                 Tag::counters([Id::<Tag>::new(t.tag_id)])
                     .add(Tag::taggings_count, -1)
-                    .update(tx)
+                    .update()
                     .await?;
             }
-            taggings.delete_all(tx).await?;
-            comments.delete_all(tx).await?;
+            taggings.delete_all().await?;
+            comments.delete_all().await?;
             attachments
                 .change()
                 .set(Attachment::attachable_type, None::<String>)
                 .set(Attachment::attachable_id, None::<i64>)
                 .set(Attachment::updated_at, now())
-                .update_all(tx)
+                .update_all()
                 .await?;
             Page::filter(Page::id.eq(Id::<Page>::new(4)))
-                .delete_all(tx)
+                .delete_all()
                 .await?;
             Ok(out)
         })
@@ -948,7 +948,7 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
         let pages: Vec<i64> =
             Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
                 .order(Page::id)
-                .all(tx)
+                .all()
                 .await?
                 .into_iter()
                 .map(|p| *p.id.get())
@@ -961,13 +961,13 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
                 .set(Page::publish_at, None::<Timestamp>)
                 .set(Page::updated_at, now())
                 .keep_version()
-                .update_all(tx)
+                .update_all()
                 .await?;
         }
         let posts: Vec<i64> =
             Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
                 .order(Post::id)
-                .all(tx)
+                .all()
                 .await?
                 .into_iter()
                 .map(|p| *p.id.get())
@@ -979,7 +979,7 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
                 .set(Post::published_at, Post::publish_at)
                 .set(Post::publish_at, None::<Timestamp>)
                 .set(Post::updated_at, now())
-                .update_all(tx)
+                .update_all()
                 .await?;
         }
         Ok::<_, E>((pages, posts))
@@ -1006,7 +1006,7 @@ async fn s43(db: &Db) -> Value {
                     .change()
                     .set(Redirect::to_path, m.new.clone())
                     .set(Redirect::updated_at, now())
-                    .update_all(tx)
+                    .update_all()
                     .await?;
             }
             for m in &moved {
@@ -1042,7 +1042,7 @@ async fn s32(db: &Db) -> Value {
             .set(Post::status, "scheduled")
             .set(Post::publish_at, Some(utc))
             .set(Post::updated_at, now())
-            .update_all(db)
+            .update_all()
             .await;
         if let Err(e) = r {
             return err(&e);
@@ -1066,15 +1066,15 @@ async fn s33(db: &Db) -> Value {
                 .change()
                 .set(Comment::status, 1)
                 .set(Comment::updated_at, now())
-                .update_all(tx)
+                .update_all()
                 .await?;
             if c.commentable_type == "Post" {
                 Post::counters([Id::<Post>::new(c.commentable_id)])
                     .add(Post::comments_count, 1)
-                    .update(tx)
+                    .update()
                     .await?;
             }
-            let status = Comment::find(c.id, tx).await?.status;
+            let status = Comment::find(c.id).await?.status;
             let count = Post::find(Id::<Post>::new(c.commentable_id), tx)
                 .await?
                 .comments_count;
@@ -1094,19 +1094,19 @@ async fn s34(db: &Db) -> Value {
                 .order(Comment::commentable_id)
                 .group(Comment::commentable_id)
                 .select((Comment::commentable_id, count()))
-                .all(tx)
+                .all()
                 .await?;
             let updated = spam()
                 .filter(Comment::status.in_list([0i16, 1]))
                 .change()
                 .set(Comment::status, 2)
                 .set(Comment::updated_at, now())
-                .update_all(tx)
+                .update_all()
                 .await?;
             for (post, n) in &per_post {
                 Post::counters([Id::<Post>::new(*post)])
                     .add(Post::comments_count, -*n)
-                    .update(tx)
+                    .update()
                     .await?;
             }
             Ok(json!({"updated": updated, "posts_touched": per_post.len()}))
@@ -1120,7 +1120,7 @@ async fn s35(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let root = Id::<Comment>::new(1);
-            let post = Comment::find(root, tx).await?.commentable_id;
+            let post = Comment::find(root).await?.commentable_id;
             let n = Query::<CommentThread>::recursive_cte(
                 Comment::filter(Comment::id.eq(root)).select(Comment::id),
                 |t| {
@@ -1128,20 +1128,20 @@ async fn s35(db: &Db) -> Value {
                         .select(Comment::id)
                 },
             )
-            .count(tx)
+            .count()
             .await?;
-            Comment::filter(Comment::id.eq(root)).delete_all(tx).await?;
+            Comment::filter(Comment::id.eq(root)).delete_all().await?;
             let cnt = Comment::filter(
                 Comment::commentable_type.eq("Post")
                     & Comment::commentable_id.eq(post)
                     & Comment::status.eq(1i16),
             )
-            .count(tx)
+            .count()
             .await?;
             Post::filter(Post::id.eq(Id::<Post>::new(post)))
                 .change()
                 .set(Post::comments_count, cnt as i32)
-                .update_all(tx)
+                .update_all()
                 .await?;
             let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
             Ok(json!({"deleted": n, "comments_count": cc}))
@@ -1166,7 +1166,7 @@ async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<()
             & Tagging::taggable_id.eq(id)
             & Tagging::context.eq("tags"),
     )
-    .exists(tx)
+    .exists().on(tx)
     .await?;
     if !have {
         Tagging::new()
@@ -1174,11 +1174,11 @@ async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<()
             .set(Tagging::taggable_type, ty)
             .set(Tagging::taggable_id, id)
             .set(Tagging::context, "tags")
-            .create(tx)
+            .create().on(tx)
             .await?;
         Tag::counters([Id::<Tag>::new(tag)])
             .add(Tag::taggings_count, 1)
-            .update(tx)
+            .update().on(tx)
             .await?;
     }
     Ok(())
@@ -1200,7 +1200,7 @@ async fn s36(db: &Db) -> Value {
                 let slug = tag_slug(name);
                 let (tag, created) =
                     match Tag::filter(Tag::site_id.eq(1) & Tag::slug.eq(slug.as_str()))
-                        .first(tx)
+                        .first()
                         .await?
                     {
                         Some(tag) => (tag, false),
@@ -1210,7 +1210,7 @@ async fn s36(db: &Db) -> Value {
                                 .set(Tag::name, nfc(name))
                                 .set(Tag::slug, slug.as_str())
                                 .set(Tag::taggings_count, 0)
-                                .create(tx)
+                                .create()
                                 .await?,
                             true,
                         ),
@@ -1252,10 +1252,10 @@ async fn s38(db: &Db) -> Value {
                     .set(Attachment::checksum, empty_sum.as_str())
                     .set(Attachment::thumbnail, thumb.clone())
                     .set(Attachment::alt_text, None)
-                    .create(tx)
+                    .create()
                     .await?;
                 let id = *made.id.get();
-                let back = Attachment::find(made.id, tx).await?;
+                let back = Attachment::find(made.id).await?;
                 out.push(json!({"id": id, "thumbnail": back.thumbnail.map(|b| hex(&b))}));
             }
             Ok(Value::Array(out))
@@ -1269,7 +1269,7 @@ async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let page_id = Id::<Page>::new(1);
-            let mut doc: Value = Page::find(page_id, tx).await?.metadata.0;
+            let mut doc: Value = Page::find(page_id).await?.metadata.0;
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
@@ -1287,9 +1287,9 @@ async fn s39(db: &Db) -> Value {
                 .set(Page::metadata, loco_orm::Json(doc))
                 .set(Page::updated_at, now())
                 .keep_version()
-                .update_all(tx)
+                .update_all()
                 .await?;
-            let back = Page::find(page_id, tx).await?;
+            let back = Page::find(page_id).await?;
             Ok(json!({"metadata": back.metadata.0}))
         })
         .await;
@@ -1371,7 +1371,7 @@ async fn s41(db: &Db) -> Value {
             let tags = Tag::filter(Tag::slug.starts_with("sp-"))
                 .order(Tag::slug)
                 .select(Tag::slug)
-                .all(tx)
+                .all()
                 .await?;
             Ok(json!({"tags": tags}))
         })
@@ -1388,7 +1388,7 @@ async fn s44(db: &Db) -> Value {
         let ids = Page::filter(Page::id.gt(Id::<Page>::new(lo)))
             .order(Page::id)
             .limit(500)
-            .ids(db)
+            .ids()
             .await
             .unwrap();
         let Some(hi) = ids.last().map(|k| *k.get()) else {
@@ -1399,7 +1399,7 @@ async fn s44(db: &Db) -> Value {
                 // Versions kept: the two newest of a page and any page's current one.
                 let current = Page::filter(Page::current_version_id.is_not_null())
                     .select(Page::current_version_id)
-                    .all(tx)
+                    .all()
                     .await?;
                 let current: Vec<Id<PageVersion>> =
                     current.into_iter().flatten().map(Id::new).collect();
@@ -1407,13 +1407,13 @@ async fn s44(db: &Db) -> Value {
                 for page in Page::filter(
                     Page::id.gt(Id::<Page>::new(lo)) & Page::id.le(Id::<Page>::new(hi)),
                 )
-                .ids(tx)
+                .ids()
                 .await?
                 {
                     let of_page = PageVersion::filter(PageVersion::page_id.eq(*page.get()));
                     let Some(newest) = of_page
                         .clone()
-                        .maximum(PageVersion::version_number, tx)
+                        .maximum(PageVersion::version_number)
                         .await?
                     else {
                         continue;
@@ -1421,7 +1421,7 @@ async fn s44(db: &Db) -> Value {
                     n += of_page
                         .filter(PageVersion::version_number.le(newest - 2))
                         .filter(PageVersion::id.not_in_list(current.clone()))
-                        .delete_all(tx)
+                        .delete_all()
                         .await?;
                 }
                 Ok(n)
@@ -1526,7 +1526,7 @@ async fn s37(db: &Db) -> Value {
         let (ty, id) = targets[i];
         retrying(async || {
             db.transaction(async |tx| {
-                let tag = match by_slug().first(tx).await? {
+                let tag = match by_slug().first().await? {
                     Some(tag) => *tag.id.get(),
                     None => {
                         let ins: Result<Tag, E> = tx
@@ -1536,14 +1536,14 @@ async fn s37(db: &Db) -> Value {
                                     .set(Tag::name, "Concurrency")
                                     .set(Tag::slug, "concurrency")
                                     .set(Tag::taggings_count, 0)
-                                    .create(sp)
+                                    .create()
                                     .await?)
                             })
                             .await;
                         match ins {
                             Ok(tag) => *tag.id.get(),
                             Err(E::Db(e)) if e.label() == "unique_violation" => *by_slug()
-                                .first(tx)
+                                .first()
                                 .await?
                                 .ok_or(E::App("conflict"))?
                                 .id
@@ -1565,10 +1565,10 @@ async fn s37(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let tags = by_slug().count(db).await.unwrap();
-    let tag = by_slug().first(db).await.unwrap().unwrap();
+    let tags = by_slug().count().await.unwrap();
+    let tag = by_slug().first().await.unwrap().unwrap();
     let taggings = Tagging::filter(Tagging::tag_id.eq(*tag.id.get()))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": tag.taggings_count})
@@ -1583,12 +1583,12 @@ async fn s42(db: &Db) -> Value {
                 // Rails `update_all("hits = hits + 1, last_hit_at = ?")`: one delta, no stamp.
                 Redirect::counters([id])
                     .add(Redirect::hits, 1)
-                    .update(db)
+                    .update()
                     .await?;
                 Redirect::filter(Redirect::id.eq(id))
                     .change()
                     .set(Redirect::last_hit_at, Some(now()))
-                    .update_all(db)
+                    .update_all()
                     .await?;
                 Ok(())
             })
@@ -1602,5 +1602,5 @@ async fn s42(db: &Db) -> Value {
             return eval(e);
         }
     }
-    json!({"hits": Redirect::find(id, db).await.unwrap().hits})
+    json!({"hits": Redirect::find(id).await.unwrap().hits})
 }

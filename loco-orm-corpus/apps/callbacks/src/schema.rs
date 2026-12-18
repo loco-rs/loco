@@ -185,7 +185,7 @@ impl Callbacks for Post {
         let msg = format!("{:?} {}", op, self.title);
         async move {
             if op != Op::Delete {
-                Entry::new().set(Entry::msg, msg).create(db).await?;
+                Entry::new().set(Entry::msg, msg).create().await?;
             }
             Ok(())
         }

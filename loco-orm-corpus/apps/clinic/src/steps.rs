@@ -70,7 +70,7 @@ async fn free_slots(db: &Db, provider: i64, day: &str) -> Vec<String> {
         Slot::filter(Slot::provider_id.eq(provider) & Slot::weekday.eq(wd))
             .select((Slot::start_min, Slot::end_min))
             .order(Slot::start_min)
-            .all(db)
+            .all()
             .await
             .unwrap();
     let taken: Vec<Timestamp> = Appointment::filter(
@@ -80,7 +80,7 @@ async fn free_slots(db: &Db, provider: i64, day: &str) -> Vec<String> {
             & Appointment::starts_at.lt(start + Duration::days(1)),
     )
     .select(Appointment::starts_at)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let mut out = vec![];
@@ -103,7 +103,7 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
     let r = db
         .transaction(async |tx| {
             let Some(p) = Provider::filter(Provider::id.eq(Id::new(provider)))
-                .first(tx)
+                .first()
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("provider_missing"));
@@ -111,7 +111,7 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
             if !p.active {
                 return Ok(Err("provider_inactive"));
             }
-            let Some(pt) = Patient::filter(Patient::mrn.eq(mrn)).first(tx).await? else {
+            let Some(pt) = Patient::filter(Patient::mrn.eq(mrn)).first().await? else {
                 return Ok(Err("patient_missing"));
             };
             let wd = start.weekday().num_days_from_sunday() as i16;
@@ -123,13 +123,13 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
                     & Slot::start_min.le(from)
                     & Slot::end_min.ge(to),
             )
-            .count(tx)
+            .count()
             .await?;
             if inside == 0 {
                 return Ok(Err("outside_hours"));
             }
             if overlapping!(provider, start, end, None::<i64>)
-                .count(tx)
+                .count()
                 .await?
                 > 0
             {
@@ -145,7 +145,7 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
                 .set(Appointment::cancelled_at, None)
                 .set(Appointment::cancel_reason, None)
                 .set(Appointment::created_at, now())
-                .create(tx)
+                .create()
                 .await?;
             Ok(Ok(*a.id.get()))
         })
@@ -168,7 +168,7 @@ async fn c01(db: &Db) -> Value {
         )
         .select((Appointment::starts_at, Patient::mrn, Appointment::status))
         .order(Appointment::starts_at)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -187,7 +187,7 @@ async fn c02(db: &Db) -> Value {
         ("09:30", "10:00"),
     ] {
         let n = overlapping!(1_i64, at("2026-03-04", a), at("2026-03-04", b), None::<i64>)
-            .count(db)
+            .count()
             .await
             .unwrap();
         out.push(json!({"from": a, "to": b, "overlaps": n}));
@@ -212,7 +212,7 @@ async fn c03(db: &Db) -> Value {
         "sunday": book(db, 1, "M0001", at("2026-03-01", "09:00"), 30).await,
         "after_hours": book(db, 1, "M0001", at("2026-03-04", "11:45"), 30).await,
         "no_patient": book(db, 1, "M9999", t, 30).await,
-        "live_after": Appointment::filter(Appointment::provider_id.eq(1) & Appointment::status.ne("cancelled")).count(db).await.unwrap(),
+        "live_after": Appointment::filter(Appointment::provider_id.eq(1) & Appointment::status.ne("cancelled")).count().await.unwrap(),
     })
 }
 
@@ -220,7 +220,7 @@ async fn cancel(db: &Db, id: i64) -> Value {
     let r = db
         .transaction(async |tx| {
             let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
-                .first(tx)
+                .first()
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("not_found"));
@@ -235,7 +235,7 @@ async fn cancel(db: &Db, id: i64) -> Value {
                     Appointment::cancel_reason,
                     Some("patient request".to_string()),
                 )
-                .update(tx)
+                .update()
                 .await?;
             Ok(Ok(()))
         })
@@ -255,7 +255,7 @@ async fn c04(db: &Db) -> Value {
             & Appointment::starts_at.ge(now()),
     )
     .order((Appointment::starts_at, Appointment::id))
-    .first(db)
+    .first()
     .await
     .unwrap()
     .unwrap();
@@ -271,7 +271,7 @@ async fn c05(db: &Db) -> Value {
     let live =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.ge(now()))
             .order(Appointment::id)
-            .first(db)
+            .first()
             .await
             .unwrap()
             .unwrap();
@@ -298,11 +298,11 @@ async fn c05(db: &Db) -> Value {
         }
     };
     json!({
-        "same_start": label(mk(live.provider_id, 1, live.starts_at, live.ends_at, "booked", false).create(db).await.map(|_| ())),
-        "cancelled_twin": label(mk(live.provider_id, 1, live.starts_at, live.ends_at, "cancelled", true).create(db).await.map(|_| ())),
-        "bad_span": label(mk(2, 1, live.ends_at, live.starts_at, "booked", false).create(db).await.map(|_| ())),
-        "bad_status": label(mk(2, 1, at("2026-03-02", "09:00"), at("2026-03-02", "09:30"), "bogus", false).create(db).await.map(|_| ())),
-        "orphan": label(mk(2, 9999, at("2026-03-02", "09:00"), at("2026-03-02", "09:30"), "booked", false).create(db).await.map(|_| ())),
+        "same_start": label(mk(live.provider_id, 1, live.starts_at, live.ends_at, "booked", false).create().await.map(|_| ())),
+        "cancelled_twin": label(mk(live.provider_id, 1, live.starts_at, live.ends_at, "cancelled", true).create().await.map(|_| ())),
+        "bad_span": label(mk(2, 1, live.ends_at, live.starts_at, "booked", false).create().await.map(|_| ())),
+        "bad_status": label(mk(2, 1, at("2026-03-02", "09:00"), at("2026-03-02", "09:30"), "bogus", false).create().await.map(|_| ())),
+        "orphan": label(mk(2, 9999, at("2026-03-02", "09:00"), at("2026-03-02", "09:30"), "booked", false).create().await.map(|_| ())),
     })
 }
 
@@ -312,7 +312,7 @@ async fn c06(db: &Db) -> Value {
         .group(Appointment::status)
         .select((Appointment::status, count_of(Appointment::id)))
         .order(Appointment::status)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -330,7 +330,7 @@ async fn c07(db: &Db) -> Value {
         .having(count_of(Appointment::id).ge(10_i64))
         .select((Provider::name, count_of(Appointment::id)))
         .order(Provider::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut rows = rows;
@@ -350,7 +350,7 @@ async fn c08(db: &Db) -> Value {
     )
     .select(Patient::mrn)
     .order(Patient::mrn)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!(rows)
@@ -362,16 +362,16 @@ async fn c09(db: &Db) -> Value {
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
             .change()
             .set(Appointment::status, "no_show".to_string())
-            .update_all(db)
+            .update_all()
             .await
             .unwrap();
     let left =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
-            .count(db)
+            .count()
             .await
             .unwrap();
     let no_show = Appointment::filter(Appointment::status.eq("no_show"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"swept": swept, "left": left, "no_show": no_show})
@@ -399,7 +399,7 @@ async fn c11(db: &Db) -> Value {
         .group(month())
         .select((month(), count_of(Appointment::id)))
         .order(month())
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -426,17 +426,17 @@ async fn c12(db: &Db) -> Value {
         .on_conflict(Patient::mrn)
         .set(Patient::name, name.to_string())
         .set(Patient::updated_at, now())
-        .run(db)
+        .run()
         .await
         .unwrap();
     }
     let names: Vec<String> = Patient::filter(Patient::mrn.in_list(["M0005", "M0500"]))
         .select(Patient::name)
         .order(Patient::mrn)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    json!({"names": names, "patients": Patient::query().count(db).await.unwrap()})
+    json!({"names": names, "patients": Patient::query().count().await.unwrap()})
 }
 
 /// C13 the next five live appointments of provider 1 with a running position.
@@ -453,7 +453,7 @@ async fn c13(db: &Db) -> Value {
     ))
     .order((Appointment::starts_at, Appointment::id))
     .limit(5)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!(rows
@@ -466,14 +466,14 @@ async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
     let r = db
         .transaction(async |tx| {
             let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
-                .first(tx)
+                .first()
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("not_found"));
             };
             let end = start + (a.ends_at - a.starts_at);
             if overlapping!(a.provider_id, start, end, Some(id))
-                .count(tx)
+                .count()
                 .await?
                 > 0
             {
@@ -482,7 +482,7 @@ async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
             a.change()
                 .set(Appointment::starts_at, start)
                 .set(Appointment::ends_at, end)
-                .update(tx)
+                .update()
                 .await?;
             Ok(Ok(()))
         })
@@ -503,7 +503,7 @@ async fn c14(db: &Db) -> Value {
     )
     .order((Appointment::starts_at, Appointment::id))
     .limit(2)
-    .all(db)
+    .all()
     .await
     .unwrap();
     let (a, b) = (&mine[0], &mine[1]);
@@ -540,8 +540,8 @@ async fn c15(db: &Db) -> Value {
 
 /// C16 deleting rows other rows still point at.
 async fn c16(db: &Db) -> Value {
-    let busy = Patient::find(Id::new(1), db).await.unwrap();
-    let blocked = match busy.destroy(db).await {
+    let busy = Patient::find(Id::new(1)).await.unwrap();
+    let blocked = match busy.destroy().await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };
@@ -555,18 +555,18 @@ async fn c16(db: &Db) -> Value {
         )
         .set(Patient::created_at, now())
         .set(Patient::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let gone = match idle.destroy(db).await {
+    let gone = match idle.destroy().await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };
-    let provider = Provider::find(Id::new(1), db).await.unwrap();
-    let provider_blocked = match provider.destroy(db).await {
+    let provider = Provider::find(Id::new(1)).await.unwrap();
+    let provider_blocked = match provider.destroy().await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };
     json!({"patient_with_visits": blocked, "idle_patient": gone, "provider_with_slots": provider_blocked,
-           "patients": Patient::query().count(db).await.unwrap()})
+           "patients": Patient::query().count().await.unwrap()})
 }

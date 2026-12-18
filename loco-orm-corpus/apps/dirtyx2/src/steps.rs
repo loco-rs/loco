@@ -123,7 +123,7 @@ fn in_db(changes: &[AttributeChange<Note>]) -> Value {
 }
 
 async fn note(db: &Db, id: i64) -> Note {
-    Note::find(Id::new(id), db).await.unwrap()
+    Note::find(Id::new(id)).await.unwrap()
 }
 fn opt(v: &Option<String>) -> Value {
     v.as_ref().map_or(Value::Null, |s| json!(s))
@@ -197,7 +197,7 @@ async fn d05(db: &Db) -> Value {
         names(&c.changes()),
         c.will_save_change_to(Note::title)
     ]);
-    let saved = c.update_saved(db).await.unwrap();
+    let saved = c.update_saved().await.unwrap();
     json!({"state": state, "saved": names(saved.saved_changes()), "raw": raw(db, 1).await})
 }
 
@@ -205,13 +205,13 @@ async fn raw(db: &Db, id: i64) -> Value {
     let a = raw::query::<(Option<String>, String, i64, f64, String)>(&format!(
         "SELECT title, body, score, ratio, CAST(price AS TEXT) FROM notes WHERE id = {id}"
     ))
-    .all(db)
+    .all()
     .await
     .unwrap();
     let b = raw::query::<(Option<String>, Option<String>, Option<i64>, Option<String>, Option<String>)>(&format!(
         "SELECT CAST(meta AS TEXT), CAST(list AS TEXT), CAST(done AS INTEGER), CAST(due AS TEXT), NULL FROM notes WHERE id = {id}"
     ))
-    .all(db)
+    .all()
     .await
     .unwrap();
     let (r, q) = (&a[0], &b[0]);
@@ -321,7 +321,7 @@ async fn d09(db: &Db) -> Value {
         .change()
         .set(Note::title, "delta")
         .set(Note::score, 4)
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let st = saved
@@ -343,7 +343,7 @@ async fn d10(db: &Db) -> Value {
     let saved = n
         .change()
         .set(Note::score, 11)
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let (a, b) = saved.saved_change_to(Note::score).unwrap_or((None, None));
@@ -478,7 +478,7 @@ async fn d15(db: &Db) -> Value {
             .find(|c| c.column().is(Note::title))
             .map(|c| json!([c.was(Note::title), c.now(Note::title)]))
     ]);
-    let saved = shape.create_saved(db).await.unwrap();
+    let saved = shape.create_saved().await.unwrap();
     let id_change = saved
         .saved_changes()
         .iter()
@@ -492,11 +492,11 @@ async fn d16(db: &Db) -> Value {
     let saved = n
         .change()
         .set(Note::score, 12)
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let first = names(saved.saved_changes());
-    let again = saved.into_record().change().update_saved(db).await.unwrap();
+    let again = saved.into_record().change().update_saved().await.unwrap();
     let second = json!([
         json!({}),
         again.saved_change_to_attribute(Note::score),
@@ -527,7 +527,7 @@ async fn d17(db: &Db) -> Value {
         json!({}),
         json!({})
     ]);
-    let saved = c.update_saved(db).await.unwrap();
+    let saved = c.update_saved().await.unwrap();
     json!({"state": state, "saved": names(saved.saved_changes()), "raw": raw(db, 1).await})
 }
 
@@ -540,6 +540,6 @@ async fn d18(db: &Db) -> Value {
         dump(&c.changes()),
         c.will_save_change_to(Note::title)
     ]);
-    let saved = c.update_saved(db).await.unwrap();
+    let saved = c.update_saved().await.unwrap();
     json!({"state": state, "saved": dump(saved.saved_changes()), "after": [json!([]), saved.saved_change_to_attribute(Note::title)]})
 }

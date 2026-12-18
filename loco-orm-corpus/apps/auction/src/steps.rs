@@ -43,7 +43,7 @@ async fn a01(db: &Db) -> Value {
         .filter(Auction::ends_at.gt(now()))
         .order(Auction::ends_at)
         .order(Auction::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ids": ids(&v)})
@@ -54,7 +54,7 @@ async fn a02(db: &Db) -> Value {
     let v = Auction::filter(Auction::status.eq("open".to_string()))
         .filter(Auction::ends_at.le(now()))
         .order(Auction::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ids": ids(&v)})
@@ -69,7 +69,7 @@ async fn close_one(tx: &impl loco_orm::Primary, a: Auction) -> loco_orm::Result<
     let status = if met { "sold" } else { "unsold" };
     a.change()
         .set(Auction::status, status.to_string())
-        .update(tx)
+        .update().on(tx)
         .await?;
     Ok(status)
 }
@@ -81,7 +81,7 @@ async fn a03(db: &Db) -> Value {
             let due = Auction::filter(Auction::status.eq("open".to_string()))
                 .filter(Auction::ends_at.le(now()))
                 .order(Auction::id)
-                .all(tx)
+                .all()
                 .await?;
             let mut out = Vec::new();
             for a in due {
@@ -95,7 +95,7 @@ async fn a03(db: &Db) -> Value {
     let mut counts = serde_json::Map::new();
     for s in ["open", "sold", "unsold"] {
         let n = Auction::filter(Auction::status.eq(s.to_string()))
-            .count(db)
+            .count()
             .await
             .unwrap();
         counts.insert(s.into(), json!(n));
@@ -118,7 +118,7 @@ async fn place_optimistic(
     amount: i64,
 ) -> loco_orm::Result<Placed> {
     db.transaction(async |tx| -> loco_orm::Result<Placed> {
-        let a = Auction::find(Id::new(auction), tx).await?;
+        let a = Auction::find(Id::new(auction)).await?;
         if a.status != "open" || a.ends_at <= now() {
             return Ok(Placed::Closed);
         }
@@ -128,13 +128,13 @@ async fn place_optimistic(
         a.change()
             .set(Auction::current_price_cents, amount)
             .set(Auction::high_bidder_id, Some(Id::new(bidder)))
-            .update(tx)
+            .update()
             .await?;
         Bid::new()
             .set(Bid::auction_id, Id::new(auction))
             .set(Bid::bidder_id, Id::new(bidder))
             .set(Bid::amount_cents, amount)
-            .create(tx)
+            .create()
             .await?;
         Ok(Placed::Ok)
     })
@@ -146,7 +146,7 @@ async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_o
     db.transaction(async |tx| -> loco_orm::Result<Placed> {
         let a = Auction::filter(Auction::id.eq(Id::new(auction)))
             .lock()
-            .one(tx)
+            .one()
             .await?;
         if a.status != "open" || a.ends_at <= now() {
             return Ok(Placed::Closed);
@@ -157,13 +157,13 @@ async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_o
         a.change()
             .set(Auction::current_price_cents, amount)
             .set(Auction::high_bidder_id, Some(Id::new(bidder)))
-            .update(tx)
+            .update()
             .await?;
         Bid::new()
             .set(Bid::auction_id, Id::new(auction))
             .set(Bid::bidder_id, Id::new(bidder))
             .set(Bid::amount_cents, amount)
-            .create(tx)
+            .create()
             .await?;
         Ok(Placed::Ok)
     })
@@ -180,7 +180,7 @@ fn label(r: &loco_orm::Result<Placed>) -> Value {
 }
 
 async fn state(db: &Db, id: i64) -> Value {
-    let a = Auction::find(Id::new(id), db).await.unwrap();
+    let a = Auction::find(Id::new(id)).await.unwrap();
     json!({"price": a.current_price_cents, "high_bidder": a.high_bidder_id.as_ref().map(|b| *b.get()),
         "bids_count": a.bids_count, "lock_version": a.lock_version, "status": a.status})
 }
@@ -198,17 +198,17 @@ async fn a04(db: &Db) -> Value {
 
 /// A05 stale bid: two readers of the same auction, the second writer loses.
 async fn a05(db: &Db) -> Value {
-    let a1 = Auction::find(Id::new(8), db).await.unwrap();
-    let a2 = Auction::find(Id::new(8), db).await.unwrap();
+    let a1 = Auction::find(Id::new(8)).await.unwrap();
+    let a2 = Auction::find(Id::new(8)).await.unwrap();
     let r1 = a1
         .change()
         .set(Auction::title, "lot 8 (relisted)".to_string())
-        .update(db)
+        .update()
         .await;
     let r2 = a2
         .change()
         .set(Auction::title, "lot 8 (other)".to_string())
-        .update(db)
+        .update()
         .await;
     let l = |r: &loco_orm::Result<Auction>| match r {
         Ok(_) => json!("ok"),
@@ -221,7 +221,7 @@ async fn a05(db: &Db) -> Value {
 async fn a06(db: &Db) -> Value {
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
         .includes(Auction::watchers.order(User::id))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
     let before = (
@@ -231,19 +231,19 @@ async fn a06(db: &Db) -> Value {
     Watching::new()
         .set(Watching::auction_id, Id::new(9))
         .set(Watching::user_id, Id::new(1))
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let mid = Auction::find(Id::new(9), db).await.unwrap().watchers_count;
-    Watching::find((Id::new(9), Id::new(1)), db)
+    let mid = Auction::find(Id::new(9)).await.unwrap().watchers_count;
+    Watching::find((Id::new(9), Id::new(1)))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
         .includes(Auction::watchers.order(User::id))
-        .sole(db)
+        .sole()
         .await
         .unwrap();
     json!({"before": before, "after_add": mid, "after_remove": (a.watchers().iter().map(|u| *u.id.get()).collect::<Vec<_>>(), a.watchers_count)})
@@ -253,18 +253,18 @@ async fn a06(db: &Db) -> Value {
 async fn a07(db: &Db) -> Value {
     Auction::counters([Id::new(10)])
         .add(Auction::bids_count, 40)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let drifted = Auction::find(Id::new(10), db).await.unwrap().bids_count;
+    let drifted = Auction::find(Id::new(10)).await.unwrap().bids_count;
     Auction::counters([Id::new(10)])
         .reset(Auction::bids)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let a = Auction::find(Id::new(10), db).await.unwrap();
+    let a = Auction::find(Id::new(10)).await.unwrap();
     let real = Bid::filter(Bid::auction_id.eq(Id::new(10)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"drifted": drifted, "reset": a.bids_count, "real": real})
@@ -276,7 +276,7 @@ async fn a08(db: &Db) -> Value {
     for id in 1..=4 {
         let top = Bid::filter(Bid::auction_id.eq(Id::new(id)))
             .order(Bid::amount_cents.desc())
-            .first(db)
+            .first()
             .await
             .unwrap();
         out.push(
@@ -291,10 +291,10 @@ async fn a09(db: &Db) -> Value {
     let mut out = Vec::new();
     for u in 4..=8 {
         let n = Bid::filter(Bid::bidder_id.eq(Id::new(u)))
-            .count(db)
+            .count()
             .await
             .unwrap();
-        let col = User::find(Id::new(u), db).await.unwrap().bids_count;
+        let col = User::find(Id::new(u)).await.unwrap().bids_count;
         out.push(json!({"user": u, "bids": n, "cached": col}));
     }
     Value::Array(out)
@@ -304,13 +304,13 @@ async fn a09(db: &Db) -> Value {
 async fn a10(db: &Db) -> Value {
     let b = Bid::filter(Bid::auction_id.eq(Id::new(11)))
         .order(Bid::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    let before = Auction::find(Id::new(11), db).await.unwrap().bids_count;
-    b.destroy(db).await.unwrap();
-    let after = Auction::find(Id::new(11), db).await.unwrap().bids_count;
+    let before = Auction::find(Id::new(11)).await.unwrap().bids_count;
+    b.destroy().await.unwrap();
+    let after = Auction::find(Id::new(11)).await.unwrap().bids_count;
     json!({"before": before, "after": after})
 }
 
@@ -354,14 +354,14 @@ async fn retry_bid(db: &Db, locked: bool, auction: i64, bidder: i64, amount: i64
 
 /// Shared assertions of the racers: the winner is the highest amount, every counter agrees.
 async fn settle(db: &Db, auction: i64, results: &[&'static str], top: i64) -> Value {
-    let a = Auction::find(Id::new(auction), db).await.unwrap();
+    let a = Auction::find(Id::new(auction)).await.unwrap();
     let rows = Bid::filter(Bid::auction_id.eq(Id::new(auction)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let max = Bid::filter(Bid::auction_id.eq(Id::new(auction)))
         .order(Bid::amount_cents.desc())
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -421,7 +421,7 @@ async fn r03(db: &Db) -> Value {
                         Watching::new()
                             .set(Watching::auction_id, Id::new(5))
                             .set(Watching::user_id, Id::new(k as i64 + 1))
-                            .create(tx)
+                            .create()
                             .await?;
                         Ok(())
                     })
@@ -437,9 +437,9 @@ async fn r03(db: &Db) -> Value {
         }
     })
     .await;
-    let a = Auction::find(Id::new(5), db).await.unwrap();
+    let a = Auction::find(Id::new(5)).await.unwrap();
     let rows = Watching::filter(Watching::auction_id.eq(Id::new(5)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"watching": res.iter().filter(|r| **r == "watching").count(),

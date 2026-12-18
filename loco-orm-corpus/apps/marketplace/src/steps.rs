@@ -61,7 +61,7 @@ fn ids<T: AsRef<[i64]>>(v: T) -> Value {
 }
 
 async fn listing_ids(db: &Db, q: Query<Listing>) -> Value {
-    let rows = q.order(Listing::id).all(db).await.unwrap();
+    let rows = q.order(Listing::id).all().await.unwrap();
     ids(rows.iter().map(|l| *l.id.get()).collect::<Vec<i64>>())
 }
 
@@ -86,7 +86,7 @@ async fn m01(db: &Db) -> Value {
             avg_decimal(Listing::price),
         ))
         .order(Listing::seller_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -130,7 +130,7 @@ async fn m05(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::weight.ge(d("1.5")))
         .select((Listing::id, Listing::weight))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -158,7 +158,7 @@ async fn m06(db: &Db) -> Value {
             sum(Order::unit_price),
         ))
         .order(Order::listing_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -174,7 +174,7 @@ async fn m07(db: &Db) -> Value {
         .group(Listing::seller_id)
         .select((Listing::seller_id, sum(Order::total)))
         .order(Listing::seller_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -191,7 +191,7 @@ async fn new_listing(db: &Db, title: &str, price: &str, weight: &str) -> Listing
         .set(Listing::weight, d(weight))
         .set(Listing::tax_rate, d("0.0000"))
         .set(Listing::stock, 1)
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
@@ -209,7 +209,7 @@ async fn m08(db: &Db) -> Value {
     let mut out = Vec::new();
     for (title, price, weight) in cases {
         let made = new_listing(db, title, price, weight).await;
-        let back = Listing::find(made.id, db).await.unwrap();
+        let back = Listing::find(made.id).await.unwrap();
         out.push(json!([title, dec(back.price, 4), dec(back.weight, 4)]));
     }
     json!(out)
@@ -217,13 +217,13 @@ async fn m08(db: &Db) -> Value {
 
 /// M09 rounding on update through a record.
 async fn m09(db: &Db) -> Value {
-    let l = Listing::find(Id::new(1), db).await.unwrap();
+    let l = Listing::find(Id::new(1)).await.unwrap();
     l.change()
         .set(Listing::price, d("3.455"))
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let back = Listing::find(Id::new(1), db).await.unwrap();
+    let back = Listing::find(Id::new(1)).await.unwrap();
     json!(dec(back.price, 4))
 }
 
@@ -233,12 +233,12 @@ async fn m10(db: &Db) -> Value {
     let n = Listing::filter(Listing::seller_id.eq(Id::new(3)))
         .change()
         .set(Listing::price, Listing::price * d("1.1"))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let rows = Listing::filter(Listing::seller_id.eq(Id::new(3)))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"updated": n, "prices": rows.iter().map(|l| dec(l.price, 4)).collect::<Vec<_>>()})
@@ -247,7 +247,7 @@ async fn m10(db: &Db) -> Value {
 /// M11 recompute every order total in the application (`qty * unit * (1 - discount)`, cents half
 /// away) and write it back; the SQL sum equals the sum of the written totals.
 async fn m11(db: &Db) -> Value {
-    let orders = Order::query().order(Order::id).all(db).await.unwrap();
+    let orders = Order::query().order(Order::id).all().await.unwrap();
     let mut written = Decimal::ZERO;
     let mut out = Vec::new();
     for o in orders {
@@ -257,12 +257,12 @@ async fn m11(db: &Db) -> Value {
         let id = *o.id.get();
         o.change()
             .set(Order::total, total)
-            .update(db)
+            .update()
             .await
             .unwrap();
         out.push(json!([id, dec(total, 2)]));
     }
-    let sql_sum: Option<Decimal> = Order::query().sum(Order::total, db).await.unwrap();
+    let sql_sum: Option<Decimal> = Order::query().sum(Order::total).await.unwrap();
     json!({"totals": out, "app_sum": dec(written, 2), "sql_sum": odec(sql_sum, 2)})
 }
 
@@ -270,7 +270,7 @@ async fn m11(db: &Db) -> Value {
 async fn m12(db: &Db) -> Value {
     let (s, a): (Option<i64>, Option<Decimal>) = Listing::query()
         .select((sum(Listing::stock), avg_decimal(Listing::stock)))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -294,7 +294,7 @@ async fn m13(db: &Db) -> Value {
             min(Listing::price),
             max(Listing::price),
         ))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -305,13 +305,13 @@ async fn m13(db: &Db) -> Value {
 /// M14 payout per seller: fee = gross x fee_rate rounded to cents half away from zero and half to
 /// even, net = gross - fee.
 async fn m14(db: &Db) -> Value {
-    let sellers = Seller::query().order(Seller::id).all(db).await.unwrap();
+    let sellers = Seller::query().order(Seller::id).all().await.unwrap();
     let mut out = Vec::new();
     for s in sellers {
         let gross: Option<Decimal> = Order::query()
             .join_on::<Listing, _, _>(Listing::id.eq(Order::listing_id))
             .filter(Listing::seller_id.eq(s.id))
-            .sum(Order::total, db)
+            .sum(Order::total)
             .await
             .unwrap();
         let gross = gross.unwrap_or(Decimal::ZERO);
@@ -336,7 +336,7 @@ async fn m15(db: &Db) -> Value {
         .select((Listing::id, Listing::price))
         .order((Listing::price.desc(), Listing::id.asc()))
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -354,10 +354,10 @@ async fn m16(db: &Db) -> Value {
         .set(Listing::weight, d("1"))
         .set(Listing::tax_rate, d("0"))
         .set(Listing::stock, 1)
-        .create(db)
+        .create()
         .await;
     match made {
-        Ok(l) => json!({"stored": dec(Listing::find(l.id, db).await.unwrap().price, 2)}),
+        Ok(l) => json!({"stored": dec(Listing::find(l.id).await.unwrap().price, 2)}),
         // The corpus label is `out_of_range`; Loco names the variant `value_out_of_range`.
         Err(e) => json!({"error": e.label().replace("value_out_of_range", "out_of_range")}),
     }
@@ -372,7 +372,7 @@ async fn m17(db: &Db) -> Value {
         .set(Listing::weight, d("1"))
         .set(Listing::tax_rate, d("0"))
         .set(Listing::stock, 1)
-        .create(db)
+        .create()
         .await;
     json!({"error": made.err().map(|e| e.label().to_string())})
 }
@@ -382,12 +382,12 @@ async fn m18(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::id.le(Id::new(9)))
         .select((Listing::id, round(Listing::price * Listing::tax_rate, 2)))
         .order(Listing::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let (a, s): (Option<Decimal>, Option<Decimal>) = Listing::filter(Listing::id.le(Id::new(9)))
         .select((avg_decimal(Listing::tax_rate), sum(Listing::tax_rate)))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -401,7 +401,7 @@ async fn m19(db: &Db) -> Value {
     let rows = Listing::query()
         .order((Listing::price.asc(), Listing::id.asc()))
         .limit(40)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -413,11 +413,11 @@ async fn m19(db: &Db) -> Value {
 /// M20 delete the orders under one currency unit and read what is left.
 async fn m20(db: &Db) -> Value {
     let gone = Order::filter(Order::total.lt(d("1")))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let left = Order::query().count(db).await.unwrap();
-    let total: Option<Decimal> = Order::query().sum(Order::total, db).await.unwrap();
+    let left = Order::query().count().await.unwrap();
+    let total: Option<Decimal> = Order::query().sum(Order::total).await.unwrap();
     json!({"deleted": gone, "left": left, "sum": odec(total, 2)})
 }
 
@@ -427,7 +427,7 @@ async fn m21(db: &Db) -> Value {
         Order::filter((Order::unit_price * Order::discount).lt(Order::total))
             .select((Order::id, round(Order::unit_price * Order::discount, 4)))
             .order(Order::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!(rows
@@ -440,7 +440,7 @@ async fn m21(db: &Db) -> Value {
 async fn m22(db: &Db) -> Value {
     let (a,): (Option<Decimal>,) = Listing::filter(Listing::id.le(Id::new(9)))
         .select((avg_decimal(Listing::weight),))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();

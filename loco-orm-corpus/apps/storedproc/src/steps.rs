@@ -40,7 +40,7 @@ fn pg(db: &Db) -> bool {
 async fn s01(db: &Db) -> Value {
     let rows = PublishedPost::query()
         .order(PublishedPost::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -55,21 +55,21 @@ async fn s02(db: &Db) -> Value {
         .order(PublishedPost::views.desc())
         .limit(3)
         .select((PublishedPost::title, PublishedPost::views))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "top": top,
-        "count": PublishedPost::query().count(db).await.unwrap(),
-        "exists": PublishedPost::filter(PublishedPost::views.gt(1000)).exists(db).await.unwrap(),
-        "sum": PublishedPost::query().sum(PublishedPost::views, db).await.unwrap(),
+        "count": PublishedPost::query().count().await.unwrap(),
+        "exists": PublishedPost::filter(PublishedPost::views.gt(1000)).exists().await.unwrap(),
+        "sum": PublishedPost::query().sum(PublishedPost::views).await.unwrap(),
     })
 }
 
 /// S03 `find` on a view with a key, and the miss.
 async fn s03(db: &Db) -> Value {
-    let hit = PublishedPost::find(Id::from(4), db).await.unwrap();
-    let miss = PublishedPost::find(Id::from(2), db)
+    let hit = PublishedPost::find(Id::from(4)).await.unwrap();
+    let miss = PublishedPost::find(Id::from(2))
         .await
         .err()
         .map(|e| e.label());
@@ -80,7 +80,7 @@ async fn s03(db: &Db) -> Value {
 async fn s04(db: &Db) -> Value {
     let rows = AuthorStat::query()
         .order(AuthorStat::author_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -91,23 +91,23 @@ async fn s04(db: &Db) -> Value {
 
 /// S05 a view follows its base tables.
 async fn s05(db: &Db) -> Value {
-    let before = PublishedPost::query().count(db).await.unwrap();
+    let before = PublishedPost::query().count().await.unwrap();
     let post = Post::new()
         .set(Post::author_id, Id::<Author>::from(3))
         .set(Post::title, "tmp")
         .set(Post::status, "published")
         .set(Post::views, 5)
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let during = PublishedPost::query().count(db).await.unwrap();
+    let during = PublishedPost::query().count().await.unwrap();
     let stats: Vec<(i64, i64)> = AuthorStat::filter(AuthorStat::author_id.eq(3))
         .select((AuthorStat::posts_count, AuthorStat::total_views))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    post.destroy(db).await.unwrap();
-    let after = PublishedPost::query().count(db).await.unwrap();
+    post.destroy().await.unwrap();
+    let after = PublishedPost::query().count().await.unwrap();
     json!({"before": before, "during": during, "stats": stats, "after": after})
 }
 
@@ -116,16 +116,16 @@ async fn s06(db: &Db) -> Value {
     if !pg(db) {
         return Value::Null;
     }
-    let stale = PopularPost::query().count(db).await.unwrap();
+    let stale = PopularPost::query().count().await.unwrap();
     raw::execute("REFRESH MATERIALIZED VIEW reports.popular_posts")
-        .run(db)
+        .run()
         .await
         .unwrap();
-    let fresh = PopularPost::query().count(db).await.unwrap();
+    let fresh = PopularPost::query().count().await.unwrap();
     let titles: Vec<String> = PopularPost::query()
         .order(PopularPost::id)
         .select(PopularPost::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"stale": stale, "fresh": fresh, "titles": titles})
@@ -138,7 +138,7 @@ async fn s07(db: &Db) -> Value {
     }
     let rows = AuthorTotal::query()
         .order(AuthorTotal::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -155,7 +155,7 @@ async fn s08(db: &Db) -> Value {
         .filter(Post::views.gt(50))
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(ids.into_iter().map(n).collect::<Vec<_>>())
@@ -169,7 +169,7 @@ async fn s09(db: &Db) -> Value {
         .join_on::<Hot, _, _>(Hot::id.eq(Post::id))
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(ids.into_iter().map(n).collect::<Vec<_>>())
@@ -189,7 +189,7 @@ async fn s10(db: &Db) -> Value {
     let rows: Vec<(Id<Category>, i32)> = walk(anchor)
         .order((Tree::depth, Tree::id))
         .select((Tree::id, Tree::depth))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -205,7 +205,7 @@ async fn s11(db: &Db) -> Value {
         .joins(Post::author)
         .order(Post::id)
         .select((Author::name, Post::title))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)

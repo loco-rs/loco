@@ -43,7 +43,7 @@ pub struct Posted {
 pub async fn held<E: Executor>(db: &E, account: i64) -> Result<Decimal> {
     Ok(
         Hold::filter(Hold::account_id.eq(account) & Hold::status.eq("active"))
-            .sum(Hold::amount, db)
+            .sum(Hold::amount)
             .await?
             .unwrap_or(Decimal::ZERO),
     )
@@ -70,7 +70,7 @@ pub async fn post<E: Primary + InTransaction>(
 ) -> std::result::Result<Posted, PostError> {
     if let Some(r) = external_ref
         && let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
-            .first(tx)
+            .first().on(tx)
             .await?
     {
         return Ok(Posted {
@@ -89,7 +89,7 @@ pub async fn post<E: Primary + InTransaction>(
         Account::book_id.eq(book)
             & Account::code.in_list(codes.iter().map(String::as_str).collect::<Vec<_>>()),
     )
-    .all(tx)
+    .all().on(tx)
     .await?
     .into_iter()
     .map(|a| (a.code.clone(), a))
@@ -109,7 +109,7 @@ pub async fn post<E: Primary + InTransaction>(
     let period = Period::filter(
         Period::book_id.eq(book) & Period::starts_on.le(effective) & Period::ends_on.ge(effective),
     )
-    .first(tx)
+    .first().on(tx)
     .await?
     .ok_or(PostError::Validation("period_closed"))?;
     if period.status == "closed" {
@@ -128,7 +128,7 @@ pub async fn post<E: Primary + InTransaction>(
     // precision
     for (code, amt) in legs {
         let minor = Currency::filter(Currency::code.eq(accts[*code].currency.as_str()))
-            .first(tx)
+            .first().on(tx)
             .await?
             .map_or(2, |c| c.minor_units as u32);
         if amt.normalize().scale() > minor {
@@ -156,7 +156,7 @@ pub async fn post<E: Primary + InTransaction>(
             let members = Account::filter(
                 Account::book_id.eq(book) & Account::overdraft_group.eq(g.as_str()),
             )
-            .all(tx)
+            .all().on(tx)
             .await?;
             let mut total = Decimal::ZERO;
             for m in members {
@@ -178,7 +178,7 @@ pub async fn post<E: Primary + InTransaction>(
         .set(Journal::status, "posted".to_string())
         .set(Journal::posted_at, Some(now()))
         .set(Journal::reverses_id, reverses)
-        .create(tx)
+        .create().on(tx)
         .await?;
     for (i, (code, amt)) in legs.iter().enumerate() {
         let a = &accts[*code];
@@ -188,7 +188,7 @@ pub async fn post<E: Primary + InTransaction>(
             .set(Entry::account_id, *a.id.get())
             .set(Entry::amount, *amt)
             .set(Entry::currency, a.currency.clone())
-            .create(tx)
+            .create().on(tx)
             .await?;
     }
     for a in accts.into_values() {
@@ -197,7 +197,7 @@ pub async fn post<E: Primary + InTransaction>(
         a.change()
             .set(Account::balance, balance)
             .set(Account::entries_count, n)
-            .update(tx)
+            .update().on(tx)
             .await?;
     }
     Ok(Posted {

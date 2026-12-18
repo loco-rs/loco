@@ -35,16 +35,16 @@ async fn names(db: &Db, q: Query<Gadget>) -> Value {
     json!(q
         .order(Gadget::id)
         .select(Gadget::name)
-        .all(db)
+        .all()
         .await
         .unwrap())
 }
 async fn by_id(db: &Db, id: i64) -> Gadget {
-    Gadget::find(Id::new(id), db).await.unwrap()
+    Gadget::find(Id::new(id)).await.unwrap()
 }
 async fn raw2(db: &Db, sql: &str) -> Value {
     let rows = raw::query::<(String, Option<String>)>(sql)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>())
@@ -58,7 +58,7 @@ async fn raw_ints(db: &Db, sql: &str, n: usize) -> Value {
         Option<String>,
         Option<String>,
     )>(sql)
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!(rows
@@ -93,7 +93,7 @@ async fn p01(db: &Db) -> Value {
         "preds": [is(&g, Level::High), is(&g, Level::Low)],
         "eps": [is(&e, Level::High), is(&e, Level::Low)],
         "chain": names(db, Gadget::filter(Gadget::level.eq(Level::High) & Gadget::lane.eq(Lane::Low))).await,
-        "count": Gadget::filter(Gadget::level.eq(Level::High)).count(db).await.unwrap(),
+        "count": Gadget::filter(Gadget::level.eq(Level::High)).count().await.unwrap(),
     })
 }
 
@@ -131,7 +131,7 @@ async fn p04(db: &Db) -> Value {
         .set(Gadget::stage, Some(Stage::Late))
         .set(Gadget::grade, Some(Grade::Silver))
         .set(Gadget::tag, Some(Tag::Blue))
-        .update(db)
+        .update()
         .await
         .is_ok();
     let g = by_id(db, 1).await;
@@ -150,7 +150,7 @@ async fn p05(db: &Db) -> Value {
     let before = json!([lab(&g.level), lab(&g.lane)]);
     g.change()
         .set(Gadget::lane, Some(Lane::Low))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let g = by_id(db, 3).await;
@@ -190,7 +190,7 @@ async fn p06(db: &Db) -> Value {
     Gadget::filter(Gadget::tag.eq(Tag::Red))
         .change()
         .set(Gadget::tag, Some(Tag::Blue))
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let mut out = out;
@@ -201,7 +201,7 @@ async fn p06(db: &Db) -> Value {
 async fn p07(db: &Db) -> Value {
     let n = Gadget::new()
         .set(Gadget::name, "p07")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({
@@ -217,14 +217,14 @@ async fn p07(db: &Db) -> Value {
 async fn p08(db: &Db) -> Value {
     let a = Gadget::new()
         .set(Gadget::name, "p08a")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = Gadget::new()
         .set(Gadget::name, "p08b")
         .set(Gadget::strictv, Strictv::Y)
         .set(Gadget::level, Some(Level::High))
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({
@@ -255,14 +255,14 @@ async fn p09(db: &Db) -> Value {
         Gadget::new()
             .set(Gadget::name, "p09a")
             .set(Gadget::strictv, Strictv::X)
-            .create(db)
+            .create()
             .await
             .is_ok()
     } else {
         false
     };
     let count = Gadget::filter(Gadget::name.like("p09%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"a": [a.0, a.1, a.2, saved], "b": [b.0, b.1], "c": [c.0, "z"], "saved": count})
@@ -303,7 +303,7 @@ async fn p12(db: &Db) -> Value {
     let grouped: Vec<(Option<Level>, i64)> = Gadget::query()
         .group(Gadget::level)
         .select((Gadget::level, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut g: Vec<(String, i64)> = grouped.into_iter().map(|(k, n)| (s(&k), n)).collect();
@@ -311,7 +311,7 @@ async fn p12(db: &Db) -> Value {
     let two: Vec<(Option<Level>, Option<Tier>, i64)> = Gadget::query()
         .group((Gadget::level, Gadget::tier))
         .select((Gadget::level, Gadget::tier, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut two: Vec<Value> = two
@@ -322,7 +322,7 @@ async fn p12(db: &Db) -> Value {
     let pairs: Vec<(Option<Level>, Option<Stage>)> = Gadget::query()
         .order(Gadget::id)
         .select((Gadget::level, Gadget::stage))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -332,8 +332,8 @@ async fn p12(db: &Db) -> Value {
         "group_two": two,
         "not_chain": names(db, Gadget::filter(Gadget::level.ne(Level::Low) & Gadget::lane.ne(Lane::Low))).await,
         "pluck": pairs.iter().map(|(a, b)| json!([lab(a), lab(b)])).collect::<Vec<_>>(),
-        "exists": [Gadget::filter(Gadget::level.eq(Level::High)).exists(db).await.unwrap(),
-                   Gadget::filter(Gadget::level.eq(Level::High) & Gadget::lane.eq(Lane::Low)).exists(db).await.unwrap()],
+        "exists": [Gadget::filter(Gadget::level.eq(Level::High)).exists().await.unwrap(),
+                   Gadget::filter(Gadget::level.eq(Level::High) & Gadget::lane.eq(Lane::Low)).exists().await.unwrap()],
     })
 }
 
@@ -381,7 +381,7 @@ async fn p15(db: &Db) -> Value {
     let high = || Gadget::filter(Gadget::level.eq(Level::High));
     let a = high().build(Gadget::new().set(Gadget::name, "p15a"));
     let b = Gadget::filter(Gadget::level.eq(Level::High) & Gadget::tier.eq(Tier::Paid))
-        .create(Gadget::new().set(Gadget::name, "p15b"), db)
+        .create(Gadget::new().set(Gadget::name, "p15b"))
         .await
         .unwrap();
     let c = Gadget::filter(Gadget::level.ne(Level::High))
@@ -400,21 +400,21 @@ async fn p16(db: &Db) -> Value {
     let g = g
         .change()
         .set(Gadget::level, Level::from_label("low"))
-        .update(db)
+        .update()
         .await
         .unwrap();
     out.insert("sym".into(), lab(&g.level));
     let g = g
         .change()
         .set(Gadget::level, Level::from_label("high"))
-        .update(db)
+        .update()
         .await
         .unwrap();
     out.insert("str".into(), lab(&g.level));
     let g = g
         .change()
         .set(Gadget::level, Level::from_int(0))
-        .update(db)
+        .update()
         .await
         .unwrap();
     out.insert("int".into(), lab(&g.level));

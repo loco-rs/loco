@@ -45,7 +45,7 @@ fn label<T>(r: &Result<T>) -> Value {
 }
 
 async fn find(id: i64, db: &Db) -> Account {
-    Account::find(id, db).await.unwrap()
+    Account::find(id).await.unwrap()
 }
 
 async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
@@ -54,7 +54,7 @@ async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
         .set(Entry::delta, 1)
         .set(Entry::note, note)
         .set(Entry::created_at, now())
-        .create(tx)
+        .create().on(tx)
         .await
         .map(|_| ())
 }
@@ -62,7 +62,7 @@ async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
 async fn notes(prefix: &str, db: &Db) -> Value {
     let rows: Vec<Entry> = Entry::filter(Entry::note.starts_with(prefix))
         .order(Entry::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.iter().map(|e| e.note.clone()).collect::<Vec<_>>())
@@ -76,7 +76,7 @@ async fn k01(db: &Db) -> Value {
         locked
             .change()
             .set(Account::balance, balance)
-            .update(tx)
+            .update().on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -111,12 +111,12 @@ async fn k03(db: &Db) -> Value {
     Account::filter(Account::id.eq(aid(2)))
         .change()
         .set(Account::balance, 250)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let before = a.balance;
     let locked = db
-        .transaction(async |tx| Query::<Account>::new().lock().find(a.id, tx).await)
+        .transaction(async |tx| Query::<Account>::new().lock().find(a.id).await)
         .await
         .unwrap();
     json!({"before": before, "locked": acct(&locked)})
@@ -129,10 +129,10 @@ async fn k04(db: &Db) -> Value {
     let first = h1
         .change()
         .set(Account::balance, 310)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let lost = h2.change().set(Account::balance, 320).update(db).await;
+    let lost = h2.change().set(Account::balance, 320).update().await;
     json!({"first": acct(&first), "lost": label(&lost), "now": acct(&find(3, db).await)})
 }
 
@@ -147,14 +147,14 @@ async fn k05(db: &Db) -> Value {
                 .await
                 .change()
                 .set(Account::balance, 410)
-                .update(db)
+                .update()
                 .await
                 .unwrap();
         }
         match a
             .change()
             .set(Account::balance, a.balance + 5)
-            .update(db)
+            .update()
             .await
         {
             Ok(_) => break,
@@ -170,13 +170,13 @@ async fn k06(db: &Db) -> Value {
     Account::filter(Account::id.eq(aid(5)))
         .change()
         .set(Account::balance, 501)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let after_update_all = find(5, db).await.lock_version;
     Account::counters([Id::<Account>::from(5)])
         .add(Account::balance, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"update_all": after_update_all, "counters": acct(&find(5, db).await)})
@@ -185,7 +185,7 @@ async fn k06(db: &Db) -> Value {
 /// K07 touch moves the lock version.
 async fn k07(db: &Db) -> Value {
     let a = find(1, db).await;
-    let touched = a.touch(db).await.unwrap();
+    let touched = a.touch().await.unwrap();
     json!({"before": a.lock_version, "after": touched.lock_version, "stored": find(1, db).await.lock_version})
 }
 
@@ -195,12 +195,12 @@ async fn k08(db: &Db) -> Value {
     let h2 = find(2, db).await;
     h1.change()
         .set(Account::balance, 1)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let lost = h2.destroy(db).await;
+    let lost = h2.destroy().await;
     let exists = Account::filter(Account::id.eq(aid(2)))
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     json!({"lost": label(&lost), "exists": exists, "now": acct(&find(2, db).await)})
@@ -212,7 +212,7 @@ async fn k09(db: &Db) -> Value {
     let before = a.balance;
     let r = db
         .with_lock(&a, TxOptions::new(), async |tx, locked: Account| {
-            locked.change().set(Account::balance, 0).update(tx).await?;
+            locked.change().set(Account::balance, 0).update().on(tx).await?;
             Err::<(), Error>(Error::Configuration("boom".into()))
         })
         .await;
@@ -293,7 +293,7 @@ async fn k13(db: &Db) -> Value {
 async fn isolation_step(level: Isolation, db: &Db) -> Value {
     let r = db
         .transaction_with(TxOptions::new().isolation(level), async |tx| {
-            let level: (String,) = raw::query("SHOW transaction_isolation").one(tx).await?;
+            let level: (String,) = raw::query("SHOW transaction_isolation").one().on(tx).await?;
             Ok::<_, Error>(level.0)
         })
         .await;
@@ -336,21 +336,21 @@ async fn k17(db: &Db) -> Value {
         .set(Account::balance, 1)
         .set(Account::created_at, now())
         .set(Account::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap();
     let created = a.lock_version;
     let a = a
         .change()
         .set(Account::balance, 2)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let updated = a.lock_version;
     let a = a
         .change()
         .set(Account::balance, 2)
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"created": created, "updated": updated, "noop": a.lock_version, "stored": find(a.id.into_inner(), db).await.lock_version})

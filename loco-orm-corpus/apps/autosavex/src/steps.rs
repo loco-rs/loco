@@ -39,15 +39,15 @@ fn outcome<T>(r: &Result<T>) -> Value {
 
 async fn counts(db: &Db) -> Value {
     json!([
-        Captain::query().count(db).await.unwrap(),
-        Ship::query().count(db).await.unwrap(),
-        Bird::query().count(db).await.unwrap()
+        Captain::query().count().await.unwrap(),
+        Ship::query().count().await.unwrap(),
+        Bird::query().count().await.unwrap()
     ])
 }
 
 async fn hook(db: &Db) -> Captain {
     Captain::filter(Captain::name.eq("hook"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -55,7 +55,7 @@ async fn hook(db: &Db) -> Captain {
 
 async fn bird(db: &Db, name: &str) -> Bird {
     Bird::filter(Bird::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -64,7 +64,7 @@ async fn bird(db: &Db, name: &str) -> Bird {
 async fn birds(db: &Db) -> Vec<String> {
     Bird::query()
         .order(Bird::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -84,7 +84,7 @@ async fn a01(db: &Db) -> Value {
         .await;
     let c = r.as_ref().ok().map(|c| *c.id.get());
     let ship_owner = Ship::filter(Ship::name.eq("Revenge"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .and_then(|s| s.captain_id.map(|i| *i.get()));
@@ -195,7 +195,7 @@ async fn a09(db: &Db) -> Value {
         .save(db)
         .await;
     let linked = match &r {
-        Ok(s) => Captain::find(s.captain_id.unwrap(), db).await.unwrap().name,
+        Ok(s) => Captain::find(s.captain_id.unwrap()).await.unwrap().name,
         Err(_) => None,
     };
     json!({"result": outcome(&r), "captain": linked, "counts": counts(db).await})

@@ -21,7 +21,7 @@ pub const ALL: &[(&str, Step)] = &[
 
 async fn count(table: &str, db: &Db) -> i64 {
     let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM {table}"))
-        .one(db)
+        .one()
         .await
         .unwrap();
     n
@@ -52,15 +52,15 @@ async fn left(db: &Db) -> Value {
 /// D01 destroy a company with every kind of dependent.
 async fn d01(db: &Db) -> Value {
     take_history();
-    Company::find(1, db)
+    Company::find(1)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let log = take_history();
     let nullified: Vec<(i64,)> = raw::query("SELECT COUNT(*) FROM memos WHERE company_id IS NULL")
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"log": log, "left": left(db).await, "memos_nullified": nullified[0].0})
@@ -69,7 +69,7 @@ async fn d01(db: &Db) -> Value {
 /// D02 `restrict_with_exception`.
 async fn d02(db: &Db) -> Value {
     take_history();
-    let result = Company::find(2, db).await.unwrap().destroy(db).await;
+    let result = Company::find(2).await.unwrap().destroy().await;
     let message = match result {
         Ok(_) => "deleted".to_owned(),
         Err(Error::ForeignKeyViolation(v)) => v.message,
@@ -81,7 +81,7 @@ async fn d02(db: &Db) -> Value {
 /// D03 `restrict_with_error`.
 async fn d03(db: &Db) -> Value {
     take_history();
-    let result = Company::find(3, db).await.unwrap().destroy(db).await;
+    let result = Company::find(3).await.unwrap().destroy().await;
     let message = match result {
         Ok(_) => json!("deleted"),
         Err(Error::Validation(errors)) => json!(errors.full_messages().first().cloned()),
@@ -93,9 +93,9 @@ async fn d03(db: &Db) -> Value {
 /// D04 destroying through a `has_many through` removes the join row only.
 async fn d04(db: &Db) -> Value {
     take_history();
-    let e3 = Employee::find(3, db).await.unwrap();
-    let rust = Skill::find(1, db).await.unwrap();
-    e3.assoc(Employee::skills).destroy(&rust, db).await.unwrap();
+    let e3 = Employee::find(3).await.unwrap();
+    let rust = Skill::find(1).await.unwrap();
+    e3.assoc(Employee::skills).destroy(&rust).await.unwrap();
     let assignments = count("assignments", db).await;
     let skills = count("skills", db).await;
     json!({"assignments": assignments, "skills": skills, "log": take_history()})
@@ -104,24 +104,24 @@ async fn d04(db: &Db) -> Value {
 /// D05 `belongs_to :holder, dependent: :destroy`.
 async fn d05(db: &Db) -> Value {
     take_history();
-    Badge::find(1, db).await.unwrap().destroy(db).await.unwrap();
+    Badge::find(1).await.unwrap().destroy().await.unwrap();
     json!({"log": take_history(), "companies": count("companies", db).await, "badges": count("badges", db).await})
 }
 
 /// D06 destroying a record directly, then a tree through its owner.
 async fn d06(db: &Db) -> Value {
     take_history();
-    Employee::find(3, db)
+    Employee::find(3)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let direct = take_history();
-    Company::find(5, db)
+    Company::find(5)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     json!({"direct": direct, "by_company": take_history(), "left": left(db).await})

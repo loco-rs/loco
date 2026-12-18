@@ -31,7 +31,7 @@ async fn a01(db: &Db) -> Value {
         .filter(json_text(Doc::meta, "kind").eq("pro"))
         .order(Doc::id)
         .select(Doc::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ids": ids(rows)})
@@ -43,7 +43,7 @@ async fn a02(db: &Db) -> Value {
         .filter(json_text(Doc::meta, "kind").ne("pro"))
         .order(Doc::id)
         .select(Doc::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"not_pro": ids(ne)})
@@ -54,7 +54,7 @@ async fn a03(db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .order((json_text(Doc::meta, "rank").asc(), Doc::id.asc()))
         .select(Doc::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"by_rank": ids(rows)})
@@ -66,7 +66,7 @@ async fn a04(db: &Db) -> Value {
         .filter(json_text(Doc::meta, "a.b").eq("dot"))
         .order(Doc::id)
         .select(Doc::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"dot": ids(rows)})
@@ -78,7 +78,7 @@ async fn a05(db: &Db) -> Value {
         .filter(json_text(Doc::meta, "kind").is_null())
         .order(Doc::id)
         .select(Doc::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"null_kind": ids(rows)})
@@ -88,12 +88,12 @@ async fn a05(db: &Db) -> Value {
 async fn a06(db: &Db) -> Value {
     let number: Vec<Option<f64>> = Doc::filter(Doc::meta.number_at(&["n"]).is_not_null())
         .select(Doc::meta.number_at(&["n"]))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let dup: Vec<Option<String>> = Doc::filter(Doc::meta.text_at(&["dup"]).is_not_null())
         .select(Doc::meta.text_at(&["dup"]))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"number": number.first().copied().flatten(), "dup": dup.into_iter().next().flatten()})

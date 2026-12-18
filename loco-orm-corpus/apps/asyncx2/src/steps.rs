@@ -49,7 +49,7 @@ async fn b01(db: &Db) -> Value {
         Post::query()
             .includes(Post::author)
             .order(Post::id)
-            .load_async(db)
+            .load_async()
             .wait()
             .await
             .unwrap()
@@ -64,7 +64,7 @@ async fn b01(db: &Db) -> Value {
     let nested = Author::query()
         .includes(Author::posts)
         .order(Author::id)
-        .load_async(db)
+        .load_async()
         .wait()
         .await
         .unwrap();
@@ -81,16 +81,16 @@ async fn b01(db: &Db) -> Value {
 
 /// B02 several background queries, read in the opposite order.
 async fn b02(db: &Db) -> Value {
-    let count = Post::query().count_async(db).unwrap();
-    let sum = Post::query().sum_async(Post::views, db).unwrap();
+    let count = Post::query().count_async().unwrap();
+    let sum = Post::query().sum_async(Post::views).unwrap();
     let pluck = Post::filter(Post::published.eq(true))
         .order(Post::id)
         .select(Post::title)
-        .load_async(db)
+        .load_async()
         .unwrap();
     let rows = Post::filter(Post::author_id.eq(Id::new(1)))
         .order(Post::id)
-        .load_async(db);
+        .load_async();
     let rows: Vec<String> = rows
         .wait()
         .await
@@ -103,14 +103,14 @@ async fn b02(db: &Db) -> Value {
 
 /// B03 promises chained with `then`.
 async fn b03(db: &Db) -> Value {
-    let count = Post::query().count_async(db).unwrap();
+    let count = Post::query().count_async().unwrap();
     let pending = count.is_scheduled();
     let doubled = count.then(|n| n * 2).then(|n| n + 1);
-    let plain = Post::query().count_async(db).unwrap().wait().await.unwrap();
+    let plain = Post::query().count_async().unwrap().wait().await.unwrap();
     let pluck = Post::filter(Post::author_id.eq(Id::new(2)))
         .order(Post::id)
         .select(Post::title)
-        .load_async(db)
+        .load_async()
         .unwrap()
         .then(|t| t.into_iter().map(|s| s.to_uppercase()).collect::<Vec<_>>());
     json!({"doubled": doubled.wait().await.unwrap(), "count": plain, "pending_before": pending, "pluck": pluck.wait().await.unwrap()})
@@ -119,7 +119,7 @@ async fn b03(db: &Db) -> Value {
 /// B04 a failed promise: the error shows at the read, the `then` never runs.
 async fn b04(db: &Db) -> Value {
     static RAN: AtomicBool = AtomicBool::new(false);
-    let promise = Ghost::query().count_async(db).unwrap().then(|n| {
+    let promise = Ghost::query().count_async().unwrap().then(|n| {
         RAN.store(true, Ordering::SeqCst);
         n
     });
@@ -127,7 +127,7 @@ async fn b04(db: &Db) -> Value {
         Ok(_) => Value::Null,
         Err(_) => json!("statement_invalid"),
     };
-    json!({"error": error, "then_ran": RAN.load(Ordering::SeqCst), "after": Post::query().count_async(db).unwrap().wait().await.unwrap()})
+    json!({"error": error, "then_ran": RAN.load(Ordering::SeqCst), "after": Post::query().count_async().unwrap().wait().await.unwrap()})
 }
 
 /// B05 empty results and multi-column forms.
@@ -137,7 +137,7 @@ async fn b05(db: &Db) -> Value {
         .order(Post::id)
         .select((Post::id, Post::title))
         .limit(3)
-        .load_async(db)
+        .load_async()
         .unwrap()
         .wait()
         .await
@@ -148,22 +148,22 @@ async fn b05(db: &Db) -> Value {
     let pick: Option<(String, i32)> = Post::query()
         .order(Post::views.desc())
         .select((Post::title, Post::views))
-        .first_async(db)
+        .first_async()
         .unwrap()
         .wait()
         .await
         .unwrap();
     let pick_none: Option<String> = none()
         .select(Post::title)
-        .first_async(db)
+        .first_async()
         .unwrap()
         .wait()
         .await
         .unwrap();
-    json!({"count": none().count_async(db).unwrap().wait().await.unwrap(),
-           "sum": none().sum_async(Post::views, db).unwrap().wait().await.unwrap().unwrap_or(0),
-           "min": none().minimum_async(Post::views, db).unwrap().wait().await.unwrap(),
-           "avg": none().average_async(Post::views, db).unwrap().wait().await.unwrap(),
+    json!({"count": none().count_async().unwrap().wait().await.unwrap(),
+           "sum": none().sum_async(Post::views).unwrap().wait().await.unwrap().unwrap_or(0),
+           "min": none().minimum_async(Post::views).unwrap().wait().await.unwrap(),
+           "avg": none().average_async(Post::views).unwrap().wait().await.unwrap(),
            "pluck_pairs": pairs, "pick": pick, "pick_none": pick_none})
 }
 
@@ -172,7 +172,7 @@ async fn b06(db: &Db) -> Value {
     let joined = Post::query()
         .joins(Post::author)
         .filter(Author::name.eq("bob"))
-        .count_async(db)
+        .count_async()
         .unwrap()
         .wait()
         .await
@@ -180,11 +180,11 @@ async fn b06(db: &Db) -> Value {
     let distinct = Post::query()
         .select(Post::author_id)
         .distinct()
-        .count(db)
+        .count()
         .await
         .unwrap();
     let ids = Post::filter(Post::published.eq(false))
-        .ids_async(db)
+        .ids_async()
         .unwrap()
         .wait()
         .await

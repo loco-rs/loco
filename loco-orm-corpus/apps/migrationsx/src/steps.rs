@@ -53,7 +53,7 @@ async fn apply(db: &Db, f: fn(&mut Schema)) {
 
 macro_rules! q {
     ($db:expr, $sql:expr, $($t:ty),+) => {{
-        let rows: Vec<($($t,)+)> = raw::query($sql).all($db).await.unwrap();
+        let rows: Vec<($($t,)+)> = raw::query($sql).all().await.unwrap();
         rows
     }};
 }

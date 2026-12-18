@@ -51,11 +51,11 @@ fn selects() -> u64 {
 /// P01 stored type values: default, `polymorphic_name` override, custom `foreign_type`.
 async fn p01(db: &Db) -> Value {
     let comments: Vec<(String,)> = raw::query("SELECT subject_type FROM comments ORDER BY id")
-        .all(db)
+        .all()
         .await
         .unwrap();
     let badges: Vec<(String,)> = raw::query("SELECT holder_kind FROM badges ORDER BY id")
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"comments": comments.into_iter().map(|r| r.0).collect::<Vec<_>>(),
@@ -76,7 +76,7 @@ async fn p02(db: &Db) -> Value {
     let comments = Comment::query()
         .includes(Comment::subject)
         .order(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded: Vec<Value> = comments
@@ -90,7 +90,7 @@ async fn ids(cond: Cond<Comment>, db: &Db) -> Vec<i64> {
     Comment::filter(cond)
         .order(Comment::id)
         .select(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -112,20 +112,20 @@ async fn p03(db: &Db) -> Value {
 
 /// P04 `has_many as:` read.
 async fn p04(db: &Db) -> Value {
-    let a1 = Article::find(1, db).await.unwrap();
+    let a1 = Article::find(1).await.unwrap();
     let bodies: Vec<String> = a1
         .related(Article::comments)
         .order(Comment::id)
         .select(Comment::body)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let v1 = Video::find(1, db).await.unwrap();
+    let v1 = Video::find(1).await.unwrap();
     let vb: Vec<String> = v1
         .related(Video::comments)
         .order(Comment::id)
         .select(Comment::body)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"article1": bodies, "video1": vb})
@@ -134,23 +134,23 @@ async fn p04(db: &Db) -> Value {
 /// P05 `has_one as:` and `has_many as:` with dependent delete.
 async fn p05(db: &Db) -> Value {
     let before = (
-        Comment::query().count(db).await.unwrap(),
-        Badge::query().count(db).await.unwrap(),
+        Comment::query().count().await.unwrap(),
+        Badge::query().count().await.unwrap(),
     );
-    Article::find(1, db)
+    Article::find(1)
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .unwrap();
     let after = (
-        Comment::query().count(db).await.unwrap(),
-        Badge::query().count(db).await.unwrap(),
+        Comment::query().count().await.unwrap(),
+        Badge::query().count().await.unwrap(),
     );
     let left: Vec<String> = Badge::query()
         .order(Badge::id)
         .select(Badge::label)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"before": [before.0, before.1], "after": [after.0, after.1], "badges_left": left})
@@ -165,7 +165,7 @@ async fn p06(_db: &Db) -> Value {
 
 /// P07 `delegated_type` queries.
 async fn p07(db: &Db) -> Value {
-    let entries = Entry::query().order(Entry::id).all(db).await.unwrap();
+    let entries = Entry::query().order(Entry::id).all().await.unwrap();
     let rows: Vec<Value> = entries
         .iter()
         .map(|e| {
@@ -180,7 +180,7 @@ async fn p07(db: &Db) -> Value {
     let messages = Entry::messages()
         .order(Entry::id)
         .select(Entry::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows,
@@ -190,21 +190,21 @@ async fn p07(db: &Db) -> Value {
 
 /// P08 counts per type.
 async fn p08(db: &Db) -> Value {
-    json!({"comments": Comment::query().count(db).await.unwrap(),
-           "articles": Article::query().count(db).await.unwrap(),
-           "badges": Badge::query().count(db).await.unwrap(),
-           "entries": Entry::query().count(db).await.unwrap()})
+    json!({"comments": Comment::query().count().await.unwrap(),
+           "articles": Article::query().count().await.unwrap(),
+           "badges": Badge::query().count().await.unwrap(),
+           "entries": Entry::query().count().await.unwrap()})
 }
 
 /// P09 `inverse_of`: the owner is set on the loaded children without a query.
 async fn p09(db: &Db) -> Value {
-    let a2 = Article::find(2, db).await.unwrap();
+    let a2 = Article::find(2).await.unwrap();
     watch(db);
     let comments = a2
         .related(Article::comments)
         .with_seeded(Comment::subject.seeded(SubjectRecord::Article(a2.clone())))
         .order(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let titles: Vec<String> = comments

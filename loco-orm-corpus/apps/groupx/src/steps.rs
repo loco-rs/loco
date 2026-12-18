@@ -41,7 +41,7 @@ async fn gx01(db: &Db) -> Value {
         .having(sum(Book::pages).gt(400))
         .select((Author::name, sum(Book::pages)))
         .order(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let sold: Vec<(String, Option<i64>)> = Author::query()
@@ -50,7 +50,7 @@ async fn gx01(db: &Db) -> Value {
         .group(Author::name)
         .select((Author::name, sum(Sale::qty)))
         .order(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"pages": pages, "sold": sold})
@@ -62,14 +62,14 @@ async fn gx02(db: &Db) -> Value {
         .group(Book::genre)
         .select((Book::genre, count()))
         .order(Book::genre)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let col: Vec<(String, i64)> = Book::query()
         .group(Book::genre)
         .select((Book::genre, count_of(Book::year)))
         .order(Book::genre)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let joined: Vec<(String, i64)> = Author::query()
@@ -77,7 +77,7 @@ async fn gx02(db: &Db) -> Value {
         .group(Author::name)
         .select((Author::name, count_of(Book::id)))
         .order(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"all": all, "col": col, "joined": joined})
@@ -103,7 +103,7 @@ async fn gx03(db: &Db) -> Value {
             max(Book::price),
         ))
         .order((Book::genre, Book::year))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -120,7 +120,7 @@ async fn gx04(db: &Db) -> Value {
         .having(sum(Book::pages).gt(min_pages) & count().ge(2))
         .select((Book::genre, count()))
         .order(Book::genre)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let priced: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
@@ -128,7 +128,7 @@ async fn gx04(db: &Db) -> Value {
         .having(!min(Book::price).lt(Decimal::new(500, 2)) & max(Book::price).ge(Decimal::from(12)))
         .select((Book::author_id, sum(Book::price)))
         .order(Book::author_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows, "priced": priced.into_iter().map(|(a, s)| json!([a.get(), d(s)])).collect::<Vec<_>>()})
@@ -140,14 +140,14 @@ async fn gx05(db: &Db) -> Value {
         .group(Book::year / 10)
         .select((Book::year / 10, count()))
         .order(Book::year / 10)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let genre: Vec<(String, i64, Option<i64>)> = Book::query()
         .group(lower(Book::genre))
         .select((lower(Book::genre), count(), sum(Book::pages)))
         .order(lower(Book::genre))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"decade": decade, "genre": genre})
@@ -159,14 +159,14 @@ async fn gx06(db: &Db) -> Value {
         .group(Book::genre)
         .select((Book::genre, count(), max(Book::pages)))
         .order(Book::genre)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let firsts: Vec<(Id<Author>, Option<i32>)> = Book::query()
         .group(Book::author_id)
         .select((Book::author_id, min(Book::year)))
         .order(Book::author_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows, "firsts": firsts.into_iter().map(|(a, y)| json!([a.get(), y])).collect::<Vec<_>>()})

@@ -44,8 +44,8 @@ fn val(text: loco_orm::Result<String>) -> Value {
 
 /// J01 `as_json` of whole rows: every column, NULLs, decimal, timestamp, boolean, a JSON column.
 async fn j01(db: &Db) -> Value {
-    let posts = Post::query().order(Post::id).all(db).await.unwrap();
-    let authors = Author::query().order(Author::id).all(db).await.unwrap();
+    let posts = Post::query().order(Post::id).all().await.unwrap();
+    let authors = Author::query().order(Author::id).all().await.unwrap();
     json!({
         "posts": posts.iter().map(|p| val(Serializable::new(p).to_json())).collect::<Vec<_>>(),
         "authors": authors.iter().map(|a| val(Serializable::new(a).to_json())).collect::<Vec<_>>(),
@@ -54,7 +54,7 @@ async fn j01(db: &Db) -> Value {
 
 /// J02 `only:`, J03 `except:`, `only` beats `except`.
 async fn j02(db: &Db) -> Value {
-    let post = Post::find(Id::new(1), db).await.unwrap();
+    let post = Post::find(Id::new(1)).await.unwrap();
     json!({
         "only": val(Serializable::new(&post).only(Post::id).only(Post::title).to_json()),
         "except": val(Serializable::new(&post).except(Post::body).except(Post::meta).to_json()),
@@ -64,7 +64,7 @@ async fn j02(db: &Db) -> Value {
 
 /// J03 `methods:` computed keys, with `only`.
 async fn j03(db: &Db) -> Value {
-    let post = Post::find(Id::new(1), db).await.unwrap();
+    let post = Post::find(Id::new(1)).await.unwrap();
     let words = |p: &Post| {
         p.body
             .as_deref()
@@ -77,7 +77,7 @@ async fn j03(db: &Db) -> Value {
         .unwrap()
         .method("shout", shout)
         .unwrap();
-    let nil = Post::find(Id::new(4), db).await.unwrap();
+    let nil = Post::find(Id::new(4)).await.unwrap();
     let n = Serializable::new(&nil)
         .only(Post::id)
         .method("word_count", words)
@@ -90,7 +90,7 @@ async fn j04(db: &Db) -> Value {
     let post = Post::query()
         .includes(Post::author)
         .includes(Post::comments)
-        .find(Id::new(1), db)
+        .find(Id::new(1))
         .await
         .unwrap();
     let s = Serializable::<_, Post>::of(&post)
@@ -108,7 +108,7 @@ async fn j04(db: &Db) -> Value {
 async fn j05(db: &Db) -> Value {
     let author = Author::query()
         .includes(Author::posts.includes(Post::comments))
-        .find(Id::new(1), db)
+        .find(Id::new(1))
         .await
         .unwrap();
     let s = Serializable::<_, Author>::of(&author)
@@ -130,7 +130,7 @@ async fn j06(db: &Db) -> Value {
     let orphan = Post::query()
         .includes(Post::author)
         .includes(Post::comments)
-        .find(Id::new(4), db)
+        .find(Id::new(4))
         .await
         .unwrap();
     let a = Serializable::<_, Post>::of(&orphan)
@@ -141,15 +141,15 @@ async fn j06(db: &Db) -> Value {
         .include(Post::comments, Spec::new().only(Comment::id));
     let quiet = Author::query()
         .includes(Author::posts)
-        .find(Id::new(4), db)
+        .find(Id::new(4))
         .await
         .unwrap();
     let b = Serializable::<_, Author>::of(&quiet)
         .only(Author::email)
         .only(Author::bio)
         .include(Author::posts, Spec::new().only(Post::id));
-    let bo = Author::find(Id::new(2), db).await.unwrap();
-    let c = Comment::find(Id::new(2), db).await.unwrap();
+    let bo = Author::find(Id::new(2)).await.unwrap();
+    let c = Comment::find(Id::new(2)).await.unwrap();
     json!({
         "orphan": val(a.to_json()),
         "no_posts": val(b.to_json()),
@@ -175,18 +175,18 @@ async fn j07(db: &Db) -> Value {
             .set(Post::published, false)
             .set(Post::meta, Json(d.clone()))
             .set(Post::created_at, db.now())
-            .create(db)
+            .create()
             .await
             .unwrap();
-        let back = Post::find(created.id, db).await.unwrap();
+        let back = Post::find(created.id).await.unwrap();
         out.push(json!({"in": d, "out": val(Serializable::new(&back).only(Post::meta).to_json())}));
     }
     // Update a column in place and read it again.
-    let mut p = Post::find(Id::new(2), db).await.unwrap();
+    let mut p = Post::find(Id::new(2)).await.unwrap();
     p = p
         .change()
         .set(Post::meta, Json(json!({"replaced": true})))
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"round_trip": out, "updated": val(Serializable::new(&p).only(Post::meta).to_json())})
@@ -197,7 +197,7 @@ async fn j08(db: &Db) -> Value {
     let posts = Post::query()
         .order(Post::id)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let spec = Spec::<Post>::new().only(Post::id).only(Post::title);
@@ -213,7 +213,7 @@ async fn j09(db: &Db) -> Value {
     let authors = Author::query()
         .order(Author::id)
         .includes(Author::posts)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let spec = Spec::<Author>::new().only(Author::name).include(
@@ -228,7 +228,7 @@ async fn j09(db: &Db) -> Value {
 async fn j10(db: &Db) -> Value {
     let p = Post::query()
         .includes(Post::comments)
-        .find(Id::new(1), db)
+        .find(Id::new(1))
         .await
         .unwrap();
     let s = Serializable::<_, Post>::of(&p)
@@ -251,10 +251,10 @@ async fn j11(db: &Db) -> Value {
     PostDoc::new()
         .set(PostDoc::post_id, Id::new(1))
         .set(PostDoc::doc, Json(doc.clone()))
-        .create(db)
+        .create()
         .await
         .unwrap();
-    let back = PostDoc::find(Id::new(1), db).await.unwrap();
+    let back = PostDoc::find(Id::new(1)).await.unwrap();
     json!({"in": doc, "out": val(Serializable::new(&back).to_json())})
 }
 
@@ -263,7 +263,7 @@ async fn j12(db: &Db) -> Value {
     let post = Post::query()
         .includes(Post::author)
         .includes(Post::comments)
-        .find(Id::new(1), db)
+        .find(Id::new(1))
         .await
         .unwrap();
     let s = Serializable::<_, Post>::of(&post)

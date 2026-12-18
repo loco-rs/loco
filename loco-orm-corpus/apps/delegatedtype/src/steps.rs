@@ -23,7 +23,7 @@ macro_rules! steps {
 steps! { "T01" => t01, "T02" => t02, "T03" => t03, "T04" => t04, "T05" => t05, "T06" => t06, "T07" => t07, "T08" => t08 }
 
 async fn entries(db: &Db) -> Vec<Entry> {
-    Entry::query().order(Entry::id).all(db).await.unwrap()
+    Entry::query().order(Entry::id).all().await.unwrap()
 }
 
 /// T01 `entryable_class`, `entryable_name`, and the predicates, for every stored entry.
@@ -42,9 +42,9 @@ async fn t01(db: &Db) -> Value {
 /// T02 the scopes `Entry.messages`, `Entry.comments` (and `posts` of the second declaration).
 async fn t02(db: &Db) -> Value {
     let ids = |v: Vec<Entry>| v.into_iter().map(|e| *e.id.get()).collect::<Vec<_>>();
-    json!({"messages": ids(Entry::messages().order(Entry::id).all(db).await.unwrap()),
-           "comments": ids(Entry::comments().order(Entry::id).all(db).await.unwrap()),
-           "posts": ids(Entry::posts().order(Entry::id).all(db).await.unwrap())})
+    json!({"messages": ids(Entry::messages().order(Entry::id).all().await.unwrap()),
+           "comments": ids(Entry::comments().order(Entry::id).all().await.unwrap()),
+           "posts": ids(Entry::posts().order(Entry::id).all().await.unwrap())})
 }
 
 /// T03 `message_id`, `comment_id` and the loads: nil when the entry is of the other type.
@@ -81,49 +81,49 @@ async fn t05(_db: &Db) -> Value {
 async fn t06(db: &Db) -> Value {
     let m = Message::new()
         .set(Message::subject, "new msg")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let c = Comment::new()
         .set(Comment::body, "new comment")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let em = Entry::new()
         .set(Entry::entryable, m.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let ec = Entry::new()
         .set(Entry::entryable, c.id)
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"entry_message": [em.entryable_class().name(), em.message_id().map(|i| *i.get())],
            "entry_comment": [ec.entryable_class().name(), ec.comment_id().map(|i| *i.get())],
-           "counts": [Entry::query().count(db).await.unwrap(), Message::query().count(db).await.unwrap(), Comment::query().count(db).await.unwrap()]})
+           "counts": [Entry::query().count().await.unwrap(), Message::query().count().await.unwrap(), Comment::query().count().await.unwrap()]})
 }
 
 /// T07 deleting an entry leaves its delegate (no `dependent:`), and a delegate can be deleted under an entry.
 async fn t07(db: &Db) -> Value {
     let e = Entry::filter(Entry::id.eq(Id::<Entry>::new(1)))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    e.destroy(db).await.unwrap();
-    let _ = Post::query().count(db).await;
-    json!({"entries": Entry::query().count(db).await.unwrap(), "messages": Message::query().count(db).await.unwrap()})
+    e.destroy().await.unwrap();
+    let _ = Post::query().count().await;
+    json!({"entries": Entry::query().count().await.unwrap(), "messages": Message::query().count().await.unwrap()})
 }
 
 /// T08 `delegated_type .., dependent: :destroy`: destroying the receipt destroys its message, not the other one.
 async fn t08(db: &Db) -> Value {
     let r = Receipt::filter(Receipt::id.eq(Id::<Receipt>::new(1)))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
-    r.destroy(db).await.unwrap();
-    json!({"receipts": Receipt::query().count(db).await.unwrap(), "messages": Message::query().count(db).await.unwrap(),
-           "comments": Comment::query().count(db).await.unwrap()})
+    r.destroy().await.unwrap();
+    json!({"receipts": Receipt::query().count().await.unwrap(), "messages": Message::query().count().await.unwrap(),
+           "comments": Comment::query().count().await.unwrap()})
 }

@@ -34,7 +34,7 @@ async fn paged(db: &Db, limit: Option<u64>, offset: Option<u64>) -> Vec<i64> {
     if let Some(o) = offset {
         q = q.offset(o);
     }
-    nums(q.ids(db).await.unwrap())
+    nums(q.ids().await.unwrap())
 }
 
 /// P01 offset without limit.
@@ -47,10 +47,10 @@ async fn p01(db: &Db) -> Value {
 /// P02 limit(0).
 async fn p02(db: &Db) -> Value {
     let r = || Item::query().order(Item::id).limit(0);
-    json!({"rows": nums(r().ids(db).await.unwrap()), "load_size": r().all(db).await.unwrap().len(),
-           "count": r().count(db).await.unwrap(), "exists": r().exists(db).await.unwrap(),
-           "sum": Item::query().limit(0).sum(Item::grp, db).await.unwrap().unwrap_or(0),
-           "first": Item::query().order(Item::id).limit(0).first(db).await.unwrap().map(|i| *i.id.get())})
+    json!({"rows": nums(r().ids().await.unwrap()), "load_size": r().all().await.unwrap().len(),
+           "count": r().count().await.unwrap(), "exists": r().exists().await.unwrap(),
+           "sum": Item::query().limit(0).sum(Item::grp).await.unwrap().unwrap_or(0),
+           "first": Item::query().order(Item::id).limit(0).first().await.unwrap().map(|i| *i.id.get())})
 }
 
 /// P03 negative limit and offset.
@@ -74,7 +74,7 @@ async fn p05(db: &Db) -> Value {
             Item::filter(Item::id.gt(Id::new(last)))
                 .order(Item::id)
                 .limit(7)
-                .ids(db)
+                .ids()
                 .await
                 .unwrap(),
         );
@@ -89,7 +89,7 @@ async fn p05(db: &Db) -> Value {
             Item::filter(Item::id.lt(Id::new(last)))
                 .order(Item::id.desc())
                 .limit(10)
-                .ids(db)
+                .ids()
                 .await
                 .unwrap(),
         );
@@ -107,7 +107,7 @@ async fn p05(db: &Db) -> Value {
                 Cond::all_of([Item::grp.eq(g), Item::id.gt(Id::new(i))]),
             ]));
         }
-        let rows = q.all(db).await.unwrap();
+        let rows = q.all().await.unwrap();
         let Some(l) = rows.last() else { break };
         cursor = Some((l.grp, *l.id.get()));
         comp.push(
@@ -130,7 +130,7 @@ async fn p06(db: &Db) -> Value {
         let mut out = Vec::new();
         f(q.batch_size(of).in_batches())
             .each(db, async |b| {
-                out.push(nums(b.relation().ids(db).await?));
+                out.push(nums(b.relation().ids().await?));
                 Ok(())
             })
             .await
@@ -213,24 +213,24 @@ async fn p07(db: &Db) -> Value {
 /// P08 count on a limited relation.
 async fn p08(db: &Db) -> Value {
     json!({
-        "limit5": Item::query().limit(5).count(db).await.unwrap(),
-        "limit_offset": Item::query().limit(5).offset(22).count(db).await.unwrap(),
-        "limit0": Item::query().limit(0).count(db).await.unwrap(),
-        "offset20": Item::query().offset(20).count(db).await.unwrap(),
-        "offset25": Item::query().offset(25).count(db).await.unwrap(),
-        "name": Item::query().limit(5).select(Item::name).count_values(db).await.unwrap(),
-        "grp_distinct": Item::query().select(Item::grp).distinct().count(db).await.unwrap(),
-        "grp_distinct_limit": Item::query().select(Item::grp).distinct().limit(3).count(db).await.unwrap(),
-        "sum_limit": Item::query().limit(5).sum(Item::grp, db).await.unwrap().unwrap_or(0),
-        "sum_offset": Item::query().offset(1).sum(Item::grp, db).await.unwrap().unwrap_or(0),
-        "max_limit0": Item::query().limit(0).maximum(Item::grp, db).await.unwrap(),
-        "max_offset": Item::query().offset(2).maximum(Item::grp, db).await.unwrap(),
-        "avg_limit0": Item::query().limit(0).average(Item::grp, db).await.unwrap(),
-        "avg_limit": Item::query().limit(2).average(Item::grp, db).await.unwrap(),
-        "sum_all": Item::query().sum(Item::grp, db).await.unwrap().unwrap_or(0),
-        "exists_off24": Item::query().offset(24).exists(db).await.unwrap(),
-        "exists_off25": Item::query().offset(25).exists(db).await.unwrap(),
-        "ordered_limit": Item::query().order(Item::name).limit(4).count(db).await.unwrap(),
+        "limit5": Item::query().limit(5).count().await.unwrap(),
+        "limit_offset": Item::query().limit(5).offset(22).count().await.unwrap(),
+        "limit0": Item::query().limit(0).count().await.unwrap(),
+        "offset20": Item::query().offset(20).count().await.unwrap(),
+        "offset25": Item::query().offset(25).count().await.unwrap(),
+        "name": Item::query().limit(5).select(Item::name).count_values().await.unwrap(),
+        "grp_distinct": Item::query().select(Item::grp).distinct().count().await.unwrap(),
+        "grp_distinct_limit": Item::query().select(Item::grp).distinct().limit(3).count().await.unwrap(),
+        "sum_limit": Item::query().limit(5).sum(Item::grp).await.unwrap().unwrap_or(0),
+        "sum_offset": Item::query().offset(1).sum(Item::grp).await.unwrap().unwrap_or(0),
+        "max_limit0": Item::query().limit(0).maximum(Item::grp).await.unwrap(),
+        "max_offset": Item::query().offset(2).maximum(Item::grp).await.unwrap(),
+        "avg_limit0": Item::query().limit(0).average(Item::grp).await.unwrap(),
+        "avg_limit": Item::query().limit(2).average(Item::grp).await.unwrap(),
+        "sum_all": Item::query().sum(Item::grp).await.unwrap().unwrap_or(0),
+        "exists_off24": Item::query().offset(24).exists().await.unwrap(),
+        "exists_off25": Item::query().offset(25).exists().await.unwrap(),
+        "ordered_limit": Item::query().order(Item::name).limit(4).count().await.unwrap(),
     })
 }
 
@@ -239,14 +239,14 @@ async fn p09(db: &Db) -> Value {
     let a = Item::filter(Item::id.le(Id::new(10)))
         .batch_size(4)
         .in_batches()
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let b = Item::query()
         .batch_size(5)
         .in_batches()
         .start(Id::new(21))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let c = Item::query()
@@ -254,9 +254,9 @@ async fn p09(db: &Db) -> Value {
         .limit(2)
         .batch_size(1)
         .in_batches()
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    let left = nums(Item::query().order(Item::id).ids(db).await.unwrap());
+    let left = nums(Item::query().order(Item::id).ids().await.unwrap());
     json!({"first": a, "tail": b, "limited": c, "left": left})
 }

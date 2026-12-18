@@ -35,13 +35,13 @@ fn addr(a: Option<Address>) -> Value {
 
 async fn by_name(db: &Db, name: &str) -> Customer {
     Customer::filter(Customer::name.eq(name))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
 }
 async fn reread(db: &Db, c: &Customer) -> Customer {
-    Customer::find(Id::new(*c.id.get()), db).await.unwrap()
+    Customer::find(Id::new(*c.id.get())).await.unwrap()
 }
 
 /// The mapped columns as `select_rows` reads them.
@@ -49,7 +49,7 @@ async fn raw(db: &Db, id: i64) -> Vec<Value> {
     let r = raw::query::<(Option<i64>, Option<String>, Option<String>, Option<String>, Option<String>)>(&format!(
         "select balance_cents, balance_currency, address_street, address_city, location from customers where id = {id}"
     ))
-    .one(db)
+    .one()
     .await
     .unwrap();
     vec![json!(r.0), json!(r.1), json!(r.2), json!(r.3), json!(r.4)]
@@ -59,7 +59,7 @@ async fn names(db: &Db, cond: Cond<Customer>) -> Value {
     json!(Customer::filter(cond)
         .order(Customer::id)
         .select(Customer::name)
-        .all(db)
+        .all()
         .await
         .unwrap())
 }
@@ -69,7 +69,7 @@ async fn v01(db: &Db) -> Value {
     let rows = Customer::query()
         .order(Customer::id)
         .limit(4)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -123,7 +123,7 @@ async fn v03(db: &Db) -> Value {
     .filter_map(|(n, on)| on.then_some(n))
     .collect();
     changed.sort_unstable();
-    let saved = change.update(db).await.unwrap();
+    let saved = change.update().await.unwrap();
     let again = reread(db, &saved).await;
     json!({"changed": changed, "raw": raw(db, *saved.id.get()).await,
            "balance": money(Money::compose(&again)), "address": addr(Address::compose(&again))})
@@ -134,7 +134,7 @@ async fn v04(db: &Db) -> Value {
     let c = by_name(db, "bob").await;
     let change = c.change().compose_none::<Address>();
     let after_assign = addr(change.composed::<Address>());
-    let saved = change.update(db).await.unwrap();
+    let saved = change.update().await.unwrap();
     json!({"after_assign": after_assign, "raw": raw(db, *saved.id.get()).await,
            "reread": addr(Address::compose(&reread(db, &saved).await))})
 }
@@ -146,7 +146,7 @@ async fn v05(db: &Db) -> Value {
         .change()
         .compose_from::<Money, _>(12.5_f64)
         .compose_from::<Address, _>("oak street, lima")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let again = reread(db, &saved).await;
@@ -202,12 +202,12 @@ async fn v08(db: &Db) -> Value {
     Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from)))
         .change()
         .compose(&yen)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let rows = Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from)))
         .order(Customer::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut out = Vec::new();
@@ -230,14 +230,14 @@ async fn v09(db: &Db) -> Value {
             Customer::location,
             Attr::<GpsType>(Gps { lat: 1.5, lon: 2.5 }),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
     let cat = by_name(db, "cat").await;
     let cast = Attr::<GpsType>::cast("3,4").unwrap().unwrap();
     let change = cat.change().set(Customer::location, cast);
     let changed = change.has_changes_to_save();
-    let cat = change.update(db).await.unwrap();
+    let cat = change.update().await.unwrap();
     let again = reread(db, &cat).await;
     let same = again
         .clone()

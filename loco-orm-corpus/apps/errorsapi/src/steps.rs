@@ -80,7 +80,7 @@ fn errors_of(result: Result<()>) -> Option<ValidationErrors> {
 /// `{valid, details}` for a record.
 macro_rules! details {
     ($m:expr, $db:expr) => {
-        match errors_of($m.validate_with($db).await) {
+        match errors_of($m.validate_with().await) {
             None => json!({"valid": true, "details": {}}),
             Some(e) => json!({"valid": false, "details": details_of(&e)}),
         }
@@ -128,14 +128,14 @@ async fn e01(db: &Db) -> Value {
 
 /// E02 `errors.messages` and `full_messages`.
 async fn e02(db: &Db) -> Value {
-    let e = errors_of(all_bad!().validate_with(db).await).unwrap();
+    let e = errors_of(all_bad!().validate_with().await).unwrap();
     json!({"messages": messages_of(&e), "full_messages": e.full_messages(), "count": e.len(),
            "attributes": e.details().map(|(n, _, _)| n.to_string()).collect::<Vec<_>>()})
 }
 
 /// E03 custom attribute names.
 async fn e03(db: &Db) -> Value {
-    let e = errors_of(all_bad!().validate_with(db).await).unwrap();
+    let e = errors_of(all_bad!().validate_with().await).unwrap();
     let names = Messages::new()
         .attribute_name(Member::name, "Full name")
         .attribute_name(Member::email, "E-mail address")
@@ -146,7 +146,7 @@ async fn e03(db: &Db) -> Value {
 
 /// E04 catalog messages with `%{count}`, `%{value}`, `%{attribute}`.
 async fn e04(db: &Db) -> Value {
-    let e = errors_of(all_bad!().validate_with(db).await).unwrap();
+    let e = errors_of(all_bad!().validate_with().await).unwrap();
     let catalog = Messages::new()
         .message(
             &ErrorKind::TooShort { count: 0 },
@@ -172,18 +172,18 @@ async fn e05(db: &Db) -> Value {
         .set(Custom::name, "ab")
         .set(Custom::role, "boss")
         .set(Custom::handle, "x");
-    let e = errors_of(bad.validate_with(db).await).unwrap();
+    let e = errors_of(bad.validate_with().await).unwrap();
     let ok = Custom::new()
         .set(Custom::name, "carol")
         .set(Custom::role, "user")
         .set(Custom::handle, "xyz");
     json!({"details": details_of(&e), "messages": messages_of(&e), "full_messages": e.full_messages(),
-           "valid": errors_of(ok.validate_with(db).await).is_none()})
+           "valid": errors_of(ok.validate_with().await).is_none()})
 }
 
 /// E06 `of_kind?` / `where` / `added?` on errors a validation wrote.
 async fn e06(db: &Db) -> Value {
-    let e = errors_of(all_bad!().validate_with(db).await).unwrap();
+    let e = errors_of(all_bad!().validate_with().await).unwrap();
     json!({
         "of_kind_too_short": e.of_kind(Member::name, "too_short"),
         "of_kind_blank": e.of_kind(Member::name, "blank"),
@@ -200,12 +200,12 @@ async fn e06(db: &Db) -> Value {
 /// E07 an error on `base` from a model-level validator.
 async fn e07(db: &Db) -> Value {
     let spam = good!().set(Member::name, "spam");
-    let e = errors_of(spam.validate_with(db).await).unwrap();
+    let e = errors_of(spam.validate_with().await).unwrap();
     let both = errors_of(
         good!()
             .set(Member::name, "spam")
             .set(Member::age, Some(5))
-            .validate_with(db)
+            .validate_with()
             .await,
     )
     .unwrap();

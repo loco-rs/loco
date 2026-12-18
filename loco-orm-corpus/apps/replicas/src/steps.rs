@@ -230,19 +230,19 @@ async fn r10(_db: &Db) -> Value {
 async fn r11(db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
-    let before = Item::query().count(db).await.unwrap();
+    let before = Item::query().count().await.unwrap();
     let out = rd
         .transaction(async |tx| {
-            let n = Item::query().count(tx).await?;
+            let n = Item::query().count().await?;
             Item::new()
                 .set(Item::name, "tx")
                 .set(Item::qty, 1)
-                .create(tx)
+                .create()
                 .await?;
             Ok::<_, Error>(n)
         })
         .await;
-    json!({"error": failed(&out), "added": Item::query().count(db).await.unwrap() - before})
+    json!({"error": failed(&out), "added": Item::query().count().await.unwrap() - before})
 }
 
 /// R12 aggregates through the reading role: sum, max, exists.
@@ -270,7 +270,7 @@ async fn r13(db: &Db) -> Value {
         Item::new()
             .set(Item::name, "mango")
             .set(Item::qty, 2)
-            .create(tx)
+            .create()
             .await?;
         Ok::<_, Error>(())
     })

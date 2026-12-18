@@ -26,7 +26,7 @@ pub const ALL: &[(&str, Step)] = &[
 
 async fn exists(db: &Db, name: &str) -> bool {
     Account::filter(Account::name.eq(name))
-        .exists(db)
+        .exists()
         .await
         .unwrap()
 }
@@ -137,12 +137,12 @@ async fn t04(db: &Db) -> Value {
         let v = db
             .transaction_with::<_, _, Error>(TxOptions::new().isolation(level), async |tx| {
                 if db.dialect() == Dialect::Sqlite {
-                    Account::query().count(tx).await?;
+                    Account::query().count().on(tx).await?;
                     return Ok("ran".to_owned());
                 }
                 let (level,): (String,) =
                     raw::query("SELECT current_setting('transaction_isolation')")
-                        .one(tx)
+                        .one().on(tx)
                         .await?;
                 Ok(level)
             })
@@ -177,7 +177,7 @@ async fn ledger(e: &impl Transact, delta: i32, memo: &str) -> Result<()> {
 async fn ledger_rows(db: &Db, memos: &[&str]) -> usize {
     let mut n = 0;
     for m in memos {
-        n += Ledger::filter(Ledger::memo.eq(*m)).count(db).await.unwrap() as usize;
+        n += Ledger::filter(Ledger::memo.eq(*m)).count().await.unwrap() as usize;
     }
     n
 }
@@ -222,5 +222,5 @@ async fn t07(db: &Db) -> Value {
         .await
         .unwrap();
     db.flush_idle(0).await;
-    json!({"value": value, "a": exists(db, "t7a").await, "count": Account::query().count(db).await.unwrap()})
+    json!({"value": value, "a": exists(db, "t7a").await, "count": Account::query().count().await.unwrap()})
 }

@@ -53,7 +53,7 @@ async fn sx01(db: &Db) -> Value {
             (Book::price * Book::pages).as_(Line::total),
             upper(Book::title).as_(Line::shout),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let grouped: Vec<(Id<Author>, i64, Option<i64>)> = Book::query()
@@ -64,7 +64,7 @@ async fn sx01(db: &Db) -> Value {
             sum(Book::pages).as_(Line::pages_sum),
         ))
         .order(Book::author_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -79,7 +79,7 @@ async fn sx02(db: &Db) -> Value {
         .joins(Book::author)
         .order(Book::id)
         .select((Book::title, Author::name, Author::born))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let old: Vec<(String, String)> = Book::query()
@@ -87,7 +87,7 @@ async fn sx02(db: &Db) -> Value {
         .filter(Author::born.lt(1986))
         .order(Book::id)
         .select((Book::title, Author::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"rows": rows, "old": old})
@@ -105,13 +105,13 @@ async fn sx03(db: &Db) -> Value {
         .from_query(inner())
         .order(Book::id)
         .select((Book::id.raw(), Book::title))
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let n = Book::query().from_query(inner()).count(db).await.unwrap();
+    let n = Book::query().from_query(inner()).count().await.unwrap();
     let total = Book::query()
         .from_query(inner())
-        .sum(Book::pages, db)
+        .sum(Book::pages)
         .await
         .unwrap();
     json!({"titles": titles, "count": n, "pages": total})
@@ -128,7 +128,7 @@ async fn sx04(db: &Db) -> Value {
         .order(Book::price.desc())
         .order(Book::id)
         .select((Book::id.raw(), Book::author_id.raw(), Book::title))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -144,7 +144,7 @@ async fn sx05(db: &Db) -> Value {
         .filter(Book::pages.gt(60))
         .order(Book::id);
     let sql = q.clone().to_sql_inline(db.dialect()).unwrap();
-    let rows = q.count(db).await.unwrap();
+    let rows = q.count().await.unwrap();
     json!({"comments": comments(&sql), "hint_after_select": sql.contains("SELECT /*+ MAX_EXECUTION_TIME(1000) */"), "rows": rows})
 }
 
@@ -152,31 +152,31 @@ async fn sx05(db: &Db) -> Value {
 async fn sx06(db: &Db) -> Value {
     let label = Book::query()
         .select(Book::label)
-        .count_values(db)
+        .count_values()
         .await
         .unwrap();
-    let rows = Book::query().select(Book::label).count(db).await.unwrap();
+    let rows = Book::query().select(Book::label).count().await.unwrap();
     let distinct = Book::query()
         .distinct()
         .select(Book::author_id)
-        .count(db)
+        .count()
         .await
         .unwrap();
     let distinct_label = Book::query()
         .distinct()
         .select(Book::label)
-        .count_values(db)
+        .count_values()
         .await
         .unwrap();
     let size = Book::query()
         .select((Book::id, Book::title))
-        .size(db)
+        .size()
         .await
         .unwrap();
     let limited = Book::query()
         .select(Book::title)
         .limit(3)
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"size": size, "limited": limited, "label": label, "rows": rows, "distinct_author": distinct, "distinct_label": distinct_label})
@@ -187,14 +187,14 @@ async fn sx07(db: &Db) -> Value {
     let row = Book::query()
         .order(Book::id)
         .select_partial((Book::title, Book::price))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     let title_only = Book::query()
         .order(Book::id)
         .select_partial(Book::title)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -217,14 +217,14 @@ async fn sx08(db: &Db) -> Value {
         .order(Book::id)
         .select(Book::title)
         .reselect(Book::id.raw())
-        .all(db)
+        .all()
         .await
         .unwrap();
     let pairs: Vec<(i64, String)> = Book::query()
         .order(Book::id)
         .select(Book::title)
         .reselect((Book::id.raw(), Book::title))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"ids": ids, "pairs": pairs})
@@ -236,7 +236,7 @@ async fn sx09(db: &Db) -> Value {
         .distinct()
         .order(Book::price)
         .select(Book::label)
-        .all(db)
+        .all()
         .await;
     json!({"rows": rows.map(|r| r.len()).map_err(|_| "error")})
 }

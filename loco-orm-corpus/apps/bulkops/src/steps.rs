@@ -62,14 +62,14 @@ fn row(m: &Member) -> Value {
 async fn rows(db: &Db, filter: Cond<Member>) -> Value {
     let all = Member::filter(filter)
         .order(Member::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(all.iter().map(row).collect::<Vec<_>>())
 }
 
 async fn all_rows(db: &Db) -> Value {
-    let all = Member::query().order(Member::id).all(db).await.unwrap();
+    let all = Member::query().order(Member::id).all().await.unwrap();
     json!(all.iter().map(row).collect::<Vec<_>>())
 }
 
@@ -84,13 +84,13 @@ async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
 async fn settle(db: &Db) -> i64 {
     let seed = at("2026-02-01");
     let moved = Member::filter(Member::updated_at.ne(seed))
-        .count(db)
+        .count()
         .await
         .unwrap();
     Member::filter(Member::updated_at.ne(seed))
         .change()
         .set(Member::updated_at, seed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     i64::try_from(moved).unwrap()
@@ -116,13 +116,13 @@ async fn b01(db: &Db) -> Value {
         new_member!(1, "k@x.io", "kim", 2),
         new_member!(2, "l@x.io", "lee", 3),
     ])
-    .returning_keys(db)
+    .returning_keys()
     .await
     .unwrap();
     let ids: Vec<i64> = keys.iter().map(|k| *k.get()).collect();
     let made = Member::filter(Member::id.in_list(keys.clone()))
         .order(Member::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let seed = at("2026-02-01");
@@ -132,7 +132,7 @@ async fn b01(db: &Db) -> Value {
     Member::filter(Member::id.in_list(keys))
         .change()
         .set(Member::created_at, seed)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"ids": ids, "stamped": stamped})
@@ -144,11 +144,11 @@ async fn b02(db: &Db) -> Value {
         .set(Member::created_at, at("2026-01-15"))
         .set(Member::updated_at, at("2026-01-16"))])
     .record_timestamps(false)
-    .run(db)
+    .run()
     .await
     .unwrap();
     let m = Member::filter(Member::email.eq("m@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -158,18 +158,18 @@ async fn b02(db: &Db) -> Value {
 /// B03 `insert_all` skips a duplicate unique key (`ON CONFLICT DO NOTHING`) and answers only the
 /// rows it inserted.
 async fn b03(db: &Db) -> Value {
-    let before = Member::query().count(db).await.unwrap();
+    let before = Member::query().count().await.unwrap();
     let keys = Member::insert_all([
         new_member!(1, "a@x.io", "dup", 99),
         new_member!(1, "n@x.io", "nat", 5),
     ])
     .on_conflict_ignore()
-    .returning_keys(db)
+    .returning_keys()
     .await
     .unwrap();
-    let after = Member::query().count(db).await.unwrap();
+    let after = Member::query().count().await.unwrap();
     let a = Member::filter(Member::email.eq("a@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -178,14 +178,14 @@ async fn b03(db: &Db) -> Value {
 
 /// B04 `insert_all!` with a duplicate raises and writes nothing.
 async fn b04(db: &Db) -> Value {
-    let before = Member::query().count(db).await.unwrap();
+    let before = Member::query().count().await.unwrap();
     let r = Member::insert_all([
         new_member!(1, "o@x.io", "oz", 6),
         new_member!(1, "b@x.io", "dup", 99),
     ])
-    .run(db)
+    .run()
     .await;
-    let after = Member::query().count(db).await.unwrap();
+    let after = Member::query().count().await.unwrap();
     json!({"error": r.err().map(|e| e.label().to_string()), "added": after - before})
 }
 
@@ -197,7 +197,7 @@ async fn b05(db: &Db) -> Value {
     ])
     .on_conflict(Member::email)
     .update_all_columns()
-    .returning(db)
+    .returning()
     .await
     .unwrap();
     json!(rows_back
@@ -212,11 +212,11 @@ async fn b06(db: &Db) -> Value {
     Member::upsert_all([new_member!(1, "b@x.io", "bob2", 21)])
         .on_conflict(Member::email)
         .update((Member::score,))
-        .run(db)
+        .run()
         .await
         .unwrap();
     let b = Member::filter(Member::email.eq("b@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -231,7 +231,7 @@ async fn b07(db: &Db) -> Value {
     ])
     .on_conflict(Member::email)
     .set(Member::score, Member::score + excluded(Member::score))
-    .run(db)
+    .run()
     .await
     .unwrap();
     rows(db, Member::email.in_list(["d@x.io", "e@x.io"])).await
@@ -242,7 +242,7 @@ async fn b08(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(3)))
         .change()
         .set(Member::score, 1)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"updated": n, "rows": rows(db, Member::team_id.eq(team(3))).await})
@@ -253,11 +253,11 @@ async fn b09(db: &Db) -> Value {
     let u = Member::filter(Member::score.gt(10_000))
         .change()
         .set(Member::score, 0)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let d = Member::filter(Member::score.gt(10_000))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     json!({"updated": u, "deleted": d})
@@ -270,7 +270,7 @@ async fn b10(db: &Db) -> Value {
         .filter(Team::name.eq("red"))
         .change()
         .set(Member::score, 0)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!({"updated": n, "rows": rows(db, Member::team_id.eq(team(1))).await})
@@ -283,10 +283,10 @@ async fn b11(db: &Db) -> Value {
         .limit(2)
         .change()
         .set(Member::active, false)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    json!({"updated": n, "active": Member::filter(Member::active.eq(false)).count(db).await.unwrap()})
+    json!({"updated": n, "active": Member::filter(Member::active.eq(false)).count().await.unwrap()})
 }
 
 /// B12 `delete_all` over a join.
@@ -294,10 +294,10 @@ async fn b12(db: &Db) -> Value {
     let n = Member::query()
         .join_on::<Team, _, _>(Team::id.eq(Member::team_id))
         .filter(Team::name.eq("green"))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    json!({"deleted": n, "left": Member::query().count(db).await.unwrap()})
+    json!({"deleted": n, "left": Member::query().count().await.unwrap()})
 }
 
 /// B13 `delete_all` with `order` and `limit`: the newest two by id.
@@ -305,10 +305,10 @@ async fn b13(db: &Db) -> Value {
     let n = Member::query()
         .order(Member::id.desc())
         .limit(2)
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    json!({"deleted": n, "left": Member::query().count(db).await.unwrap()})
+    json!({"deleted": n, "left": Member::query().count().await.unwrap()})
 }
 
 /// B14 `update_counters(id, visits: 2, score: -1)`: one `col = col + n` statement; `touch: true`
@@ -316,7 +316,7 @@ async fn b13(db: &Db) -> Value {
 async fn b14(db: &Db) -> Value {
     use loco_orm::CounterCache;
     let id = *Member::filter(Member::email.eq("a@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -325,14 +325,14 @@ async fn b14(db: &Db) -> Value {
     let plain = Member::counters([Id::new(id)])
         .add(Member::visits, 2)
         .add(Member::score, -1)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let after_plain = rows(db, Member::id.eq(Id::new(id))).await;
     let touched = Member::counters([Id::new(id)])
         .add(Member::visits, 1)
         .touch()
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"plain": plain, "after_plain": after_plain, "touched": touched,
@@ -343,21 +343,21 @@ async fn b14(db: &Db) -> Value {
 async fn b15(db: &Db) -> Value {
     use loco_orm::CounterCache;
     let m = Member::filter(Member::email.eq("b@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     Member::counters([m.id])
         .add(Member::visits, 3)
-        .update(db)
+        .update()
         .await
         .unwrap();
     Member::counters([m.id])
         .add(Member::visits, -1)
-        .update(db)
+        .update()
         .await
         .unwrap();
-    let back = Member::find(m.id, db).await.unwrap();
+    let back = Member::find(m.id).await.unwrap();
     json!(back.visits)
 }
 
@@ -377,10 +377,10 @@ async fn b17(db: &Db) -> Value {
     let n = Member::filter(Member::score.eq(7))
         .batch_size(2)
         .in_batches()
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
-    json!({"deleted": n, "left": Member::query().count(db).await.unwrap()})
+    json!({"deleted": n, "left": Member::query().count().await.unwrap()})
 }
 
 /// B18 the table after the run, in id order.
@@ -392,7 +392,7 @@ async fn b18(db: &Db) -> Value {
 /// B19 `upsert_all` with the values the row already has: nothing changes, `updated_at` stays.
 async fn b19(db: &Db) -> Value {
     let same = Member::filter(Member::email.eq("a@x.io"))
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
@@ -405,7 +405,7 @@ async fn b19(db: &Db) -> Value {
         .set(Member::active, same.active)])
     .on_conflict(Member::email)
     .update_all_columns()
-    .run(db)
+    .run()
     .await
     .unwrap();
     json!([same.score])

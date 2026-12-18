@@ -42,7 +42,7 @@ async fn q01(db: &Db) -> Value {
         .join_on::<Rich, _, _>(Rich::id.eq(Employee::id))
         .order(Employee::id)
         .select(Employee::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(nums(ids))
@@ -55,7 +55,7 @@ async fn q02(db: &Db) -> Value {
         nums(
             q.order(Employee::id)
                 .select(Employee::id)
-                .all(db)
+                .all()
                 .await
                 .unwrap(),
         )
@@ -74,12 +74,12 @@ async fn q03(db: &Db) -> Value {
         .group(Employee::dept_id)
         .order(Employee::dept_id)
         .select((Employee::dept_id, sum(Employee::salary)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "sum": sums.into_iter().map(|(d, s)| json!([d.into_inner(), s])).collect::<Vec<_>>(),
-        "count": rel().count(db).await.unwrap(),
+        "count": rel().count().await.unwrap(),
     })
 }
 
@@ -94,7 +94,7 @@ async fn tree_rows(q: Query<Tree>, db: &Db) -> Value {
     let rows: Vec<(Id<Employee>, i32)> = q
         .order((Tree::depth, Tree::id))
         .select((Tree::id, Tree::depth))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -126,7 +126,7 @@ async fn q06(db: &Db) -> Value {
     let rows: Vec<(Id<Dept>, String, i64)> = Employee::query()
         .group((Employee::dept_id, Employee::role))
         .select((Employee::dept_id, Employee::role, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     pair_rows(
@@ -142,7 +142,7 @@ async fn q07(db: &Db) -> Value {
         .group((Employee::dept_id, Employee::role))
         .having(count().gt(1))
         .select((Employee::dept_id, Employee::role, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     pair_rows(
@@ -165,25 +165,25 @@ async fn q08(db: &Db) -> Value {
     let sums: Vec<(Id<Dept>, Option<i64>)> = Employee::query()
         .group(Employee::dept_id)
         .select((Employee::dept_id, sum(Employee::salary)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let maxes: Vec<(Id<Dept>, Option<i32>)> = Employee::query()
         .group(Employee::dept_id)
         .select((Employee::dept_id, max(Employee::salary)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mins: Vec<(Id<Dept>, Option<i32>)> = Employee::query()
         .group(Employee::dept_id)
         .select((Employee::dept_id, min(Employee::salary)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let by_active: Vec<(Id<Dept>, bool, i64)> = Employee::query()
         .group((Employee::dept_id, Employee::active))
         .select((Employee::dept_id, Employee::active, count()))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let mut by_active: Vec<Value> = by_active
@@ -205,7 +205,7 @@ async fn q09(db: &Db) -> Value {
         .order(Employee::id)
         .select((Employee::name, Employee::salary))
         .limit(5)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows)
@@ -216,23 +216,23 @@ async fn q10(db: &Db) -> Value {
     let pick = Employee::query()
         .order(Employee::id)
         .select(Employee::name)
-        .first(db)
+        .first()
         .await
         .unwrap();
     let pick2 = Employee::query()
         .order(Employee::salary.desc())
         .select((Employee::name, Employee::salary))
-        .first(db)
+        .first()
         .await
         .unwrap();
     let ids = Employee::filter(Employee::dept_id.eq(Id::from(1)))
         .order(Employee::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let none = Employee::filter(Employee::id.eq(eid(0)))
         .select(Employee::name)
-        .first(db)
+        .first()
         .await
         .unwrap();
     json!({"pick": pick, "pick2": pick2, "ids": nums(ids), "none": none})
@@ -244,7 +244,7 @@ async fn q11(db: &Db) -> Value {
         .select(Employee::role)
         .distinct()
         .order(Employee::role)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(roles)
@@ -289,7 +289,7 @@ async fn q13(db: &Db) -> Value {
         .load(true)
         .order(BatchOrder::Desc)
         .each(db, async |b| {
-            batches.push(b.all(db).await?);
+            batches.push(b.all().await?);
             Ok(())
         })
         .await
@@ -306,7 +306,7 @@ async fn q14(db: &Db) -> Value {
         .cursor((Employee::dept_id, Employee::id))
         .load(true)
         .each(db, async |b| {
-            batches.push(b.all(db).await?);
+            batches.push(b.all().await?);
             Ok(())
         })
         .await
@@ -339,7 +339,7 @@ async fn q16(db: &Db) -> Value {
         .batch_size(4)
         .in_batches()
         .each(db, async |b| {
-            let mut ids = nums(b.relation().ids(db).await?);
+            let mut ids = nums(b.relation().ids().await?);
             ids.sort_unstable();
             out.push(ids);
             Ok(())
@@ -352,7 +352,7 @@ async fn q16(db: &Db) -> Value {
 /// Q17 the shape of explain.
 async fn q17(db: &Db) -> Value {
     let ex = Employee::filter(Employee::id.eq(eid(1)))
-        .explain(db)
+        .explain()
         .await
         .unwrap();
     json!({
@@ -371,7 +371,7 @@ async fn q18(db: &Db) -> Value {
     let names: Vec<String> = Dept::filter(Dept::id.in_query(big))
         .order(Dept::id)
         .select(Dept::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names)

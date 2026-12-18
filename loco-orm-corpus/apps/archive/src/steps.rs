@@ -42,7 +42,7 @@ fn pairs(v: Vec<(String, i64)>) -> Vec<Value> {
 }
 
 async fn titles(q: Query<Document>, db: &Db) -> Vec<String> {
-    q.select(Document::title).all(db).await.unwrap()
+    q.select(Document::title).all().await.unwrap()
 }
 
 /// A01 includes without a condition on the association: a preload.
@@ -50,7 +50,7 @@ async fn a01(db: &Db) -> Value {
     let cs = Collection::query()
         .order(Collection::id)
         .includes(Collection::documents)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(cs
@@ -68,7 +68,7 @@ async fn a02(db: &Db) -> Value {
         .eager_load(Collection::documents)
         .filter(Document::published.eq(true))
         .order(Collection::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(cs
@@ -86,7 +86,7 @@ async fn a03(db: &Db) -> Value {
         .filter(Collection::tier.eq(1))
         .order(Collection::id)
         .includes(Collection::documents)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(cs
@@ -108,7 +108,7 @@ async fn a04(db: &Db) -> Value {
     let page = flagged()
         .order(Document::id)
         .limit(2)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -117,8 +117,8 @@ async fn a04(db: &Db) -> Value {
             scores.sort();
             json!([d.title, scores])
         }).collect::<Vec<_>>(),
-        "count": flagged().count(db).await.unwrap(),
-        "ids": flagged().order(Document::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "count": flagged().count().await.unwrap(),
+        "ids": flagged().order(Document::id).ids().await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
     })
 }
 
@@ -129,7 +129,7 @@ async fn a05(db: &Db) -> Value {
         .group(Document::title)
         .order(Document::title)
         .select((Document::title, count_of(Review::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let per_author: Vec<(String, i64)> = Author::query()
@@ -137,16 +137,16 @@ async fn a05(db: &Db) -> Value {
         .group(Author::name)
         .order(Author::name)
         .select((Author::name, count_of(Document::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "no_reviews": Document::query().left_joins(Document::reviews).filter(Review::id.is_null()).order(Document::id).select(Document::title).all(db).await.unwrap(),
+        "no_reviews": Document::query().left_joins(Document::reviews).filter(Review::id.is_null()).order(Document::id).select(Document::title).all().await.unwrap(),
         "per_doc": pairs(per_doc),
         "per_author": pairs(per_author),
-        "inner_rows": Document::query().joins(Document::reviews).count(db).await.unwrap(),
-        "left_rows": Document::query().left_joins(Document::reviews).count(db).await.unwrap(),
-        "left_distinct": Document::query().left_joins(Document::reviews).distinct().count(db).await.unwrap(),
+        "inner_rows": Document::query().joins(Document::reviews).count().await.unwrap(),
+        "left_rows": Document::query().left_joins(Document::reviews).count().await.unwrap(),
+        "left_distinct": Document::query().left_joins(Document::reviews).distinct().count().await.unwrap(),
     })
 }
 
@@ -158,16 +158,16 @@ async fn a06(db: &Db) -> Value {
         .having(count_of(Review::id).gt(1))
         .order(Document::title)
         .select((Document::title, count_of(Review::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
-        "rows": Document::query().joins(Document::reviews).count(db).await.unwrap(),
-        "distinct": Document::query().joins(Document::reviews).distinct().count(db).await.unwrap(),
-        "flagged": Document::query().joins(Document::reviews).filter(Review::flagged.eq(true)).distinct().order(Document::title).select(Document::title).all(db).await.unwrap(),
+        "rows": Document::query().joins(Document::reviews).count().await.unwrap(),
+        "distinct": Document::query().joins(Document::reviews).distinct().count().await.unwrap(),
+        "flagged": Document::query().joins(Document::reviews).filter(Review::flagged.eq(true)).distinct().order(Document::title).select(Document::title).all().await.unwrap(),
         "busy": pairs(busy),
-        "multi": Document::query().joins(Document::reviews).joins(Document::labels).count(db).await.unwrap(),
-        "multi_left": Document::query().left_joins(Document::reviews).left_joins(Document::labels).count(db).await.unwrap(),
+        "multi": Document::query().joins(Document::reviews).joins(Document::labels).count().await.unwrap(),
+        "multi_left": Document::query().left_joins(Document::reviews).left_joins(Document::labels).count().await.unwrap(),
     })
 }
 
@@ -175,12 +175,12 @@ async fn a06(db: &Db) -> Value {
 async fn a07(db: &Db) -> Value {
     let published = || Document::filter(Document::published.eq(true));
     json!({
-        "joined": Collection::query().joins(Collection::documents).merge_joined(published()).distinct().order(Collection::name).select(Collection::name).all(db).await.unwrap(),
+        "joined": Collection::query().joins(Collection::documents).merge_joined(published()).distinct().order(Collection::name).select(Collection::name).all().await.unwrap(),
         "review_scopes": Document::query()
             .joins(Document::reviews)
             .merge_joined(Review::filter(Review::flagged.eq(true)))
             .merge_joined(Review::filter(Review::score.ge(2)))
-            .distinct().order(Document::title).select(Document::title).all(db).await.unwrap(),
+            .distinct().order(Document::title).select(Document::title).all().await.unwrap(),
         "same_model": titles(Document::filter(Document::year.le(1990)).merge(published()).order(Document::id), db).await,
         "replaced": titles(Document::filter(Document::published.eq(false)).merge(published()).order(Document::id), db).await,
         "ordered": titles(Document::query().order(Document::year).merge(Document::query().order(Document::title)).limit(3), db).await,
@@ -189,11 +189,11 @@ async fn a07(db: &Db) -> Value {
 
 /// A08 merge into an association relation, and the scoped association itself.
 async fn a08(db: &Db) -> Value {
-    let c = Collection::find(1, db).await.unwrap();
+    let c = Collection::find(1).await.unwrap();
     let pre = Collection::query()
         .order(Collection::id)
         .includes(Collection::published_documents)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -209,12 +209,12 @@ async fn a09(db: &Db) -> Value {
     let good = Document::query()
         .order(Document::id)
         .includes(Document::good_reviews)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "good": good.iter().map(|d| json!([d.title, d.good_reviews().iter().map(|r| r.score).collect::<Vec<_>>()])).collect::<Vec<_>>(),
-        "joined": Document::query().joins(Document::good_reviews).distinct().order(Document::title).select(Document::title).all(db).await.unwrap(),
+        "joined": Document::query().joins(Document::good_reviews).distinct().order(Document::title).select(Document::title).all().await.unwrap(),
         "missing": titles(Document::filter(Document::good_reviews.missing()).order(Document::id), db).await,
     })
 }
@@ -230,7 +230,7 @@ async fn a10(db: &Db) -> Value {
                 .includes(Document::author)
                 .includes(Document::labels),
         )
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(cs
@@ -269,37 +269,37 @@ async fn a11(db: &Db) -> Value {
     let docs = Document::query()
         .strict_loading()
         .order(Document::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let loaded = Document::query()
         .strict_loading()
         .includes(Document::reviews)
         .order(Document::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let nested = Collection::query()
         .strict_loading()
         .includes(Collection::documents)
         .order(Collection::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let plain = Document::query()
         .order(Document::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap();
     json!({
         "marked": docs.iter().all(|d| d.is_strict_loading()),
-        "lazy": refusal(docs[0].related(Document::reviews).all(db).await),
-        "lazy_belongs": refusal(docs[0].related(Document::collection).sole(db).await),
+        "lazy": refusal(docs[0].related(Document::reviews).all().await),
+        "lazy_belongs": refusal(docs[0].related(Document::collection).sole().await),
         "preloaded": loaded[0].reviews().len(),
-        "nested": refusal(nested[0].documents()[0].related(Document::reviews).all(db).await),
+        "nested": refusal(nested[0].documents()[0].related(Document::reviews).all().await),
         "nested_mark": nested[0].documents().iter().all(|d| d.is_strict_loading()),
-        "plain": plain.related(Document::reviews).count(db).await.unwrap(),
+        "plain": plain.related(Document::reviews).count().await.unwrap(),
     })
 }
 
@@ -307,7 +307,7 @@ async fn a11(db: &Db) -> Value {
 async fn a12(db: &Db) -> Value {
     let d = Document::query()
         .order(Document::id)
-        .first(db)
+        .first()
         .await
         .unwrap()
         .unwrap()
@@ -315,24 +315,24 @@ async fn a12(db: &Db) -> Value {
     let authors = Author::query()
         .includes(Author::documents)
         .order(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let lazy = Author::find(1, db)
+    let lazy = Author::find(1)
         .await
         .unwrap()
         .related(Author::documents)
-        .all(db)
+        .all()
         .await;
     let mut child: Vec<i32> = authors[0].documents()[0]
         .related(Document::reviews)
         .select(Review::score)
-        .all(db)
+        .all()
         .await
         .unwrap_or_default();
     child.sort();
     json!({
-        "record": refusal(d.related(Document::reviews).all(db).await),
+        "record": refusal(d.related(Document::reviews).all().await),
         "flag": d.is_strict_loading(),
         "option_preload": authors[0].documents().iter().map(|x| x.title.clone()).collect::<Vec<_>>(),
         "option_marked": authors[0].documents().iter().all(|x| x.is_strict_loading()),
@@ -390,28 +390,28 @@ async fn a15(db: &Db) -> Value {
         "with_author": titles(Document::filter(Document::author.exists()).order(Document::id), db).await,
         "reviewed": titles(Document::filter(Document::reviews.exists()).distinct().order(Document::title), db).await,
         "unreviewed": titles(Document::filter(Document::reviews.missing()).order(Document::id), db).await,
-        "no_docs": Collection::filter(Collection::documents.missing()).select(Collection::name).all(db).await.unwrap(),
+        "no_docs": Collection::filter(Collection::documents.missing()).select(Collection::name).all().await.unwrap(),
     })
 }
 
 /// A16 counts: eager_load counts parents once, a left join counts rows.
 async fn a16(db: &Db) -> Value {
     json!({
-        "eager": Collection::query().eager_load(Collection::documents).count(db).await.unwrap(),
-        "left": Collection::query().left_joins(Collection::documents).count(db).await.unwrap(),
-        "eager_filtered": Collection::query().eager_load(Collection::documents).filter(Document::published.eq(true)).count(db).await.unwrap(),
-        "includes_ids": Collection::query().eager_load(Collection::documents).filter(Document::published.eq(false)).order(Collection::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
-        "distinct_names": Collection::query().left_joins(Collection::documents).distinct().order(Collection::name).select(Collection::name).all(db).await.unwrap(),
+        "eager": Collection::query().eager_load(Collection::documents).count().await.unwrap(),
+        "left": Collection::query().left_joins(Collection::documents).count().await.unwrap(),
+        "eager_filtered": Collection::query().eager_load(Collection::documents).filter(Document::published.eq(true)).count().await.unwrap(),
+        "includes_ids": Collection::query().eager_load(Collection::documents).filter(Document::published.eq(false)).order(Collection::id).ids().await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "distinct_names": Collection::query().left_joins(Collection::documents).distinct().order(Collection::name).select(Collection::name).all().await.unwrap(),
     })
 }
 
 /// A17 a has_many through, read in every way.
 async fn a17(db: &Db) -> Value {
-    let c = Collection::find(1, db).await.unwrap();
+    let c = Collection::find(1).await.unwrap();
     let pre = Collection::query()
         .order(Collection::id)
         .includes(Collection::reviews)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let left: Vec<(String, i64)> = Collection::query()
@@ -419,15 +419,15 @@ async fn a17(db: &Db) -> Value {
         .group(Collection::name)
         .order(Collection::name)
         .select((Collection::name, count_of(Review::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let _ = count();
     json!({
-        "count": c.related(Collection::reviews).count(db).await.unwrap(),
-        "scores": c.related(Collection::reviews).order(Review::id).select(Review::score).all(db).await.unwrap(),
+        "count": c.related(Collection::reviews).count().await.unwrap(),
+        "scores": c.related(Collection::reviews).order(Review::id).select(Review::score).all().await.unwrap(),
         "preload": pre.iter().map(|x| json!([x.name, x.reviews().len()])).collect::<Vec<_>>(),
-        "joined": Collection::query().joins(Collection::reviews).distinct().order(Collection::name).select(Collection::name).all(db).await.unwrap(),
+        "joined": Collection::query().joins(Collection::reviews).distinct().order(Collection::name).select(Collection::name).all().await.unwrap(),
         "left": pairs(left),
     })
 }

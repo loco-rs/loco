@@ -1,6 +1,6 @@
 //! Workload steps Q01..Q10: `save(validate: false)`, `update` vs `update!`, `update_attribute`,
 //! `toggle!`, `increment!`/`decrement!` (with and without touch), `reload`, unchanged saves.
-//! A record is a value: a save is `record.change()..update(db)`, `save(validate: false)` is
+//! A record is a value: a save is `record.change()..update()`, `save(validate: false)` is
 //! `.skip_validation()`, `increment!` is `update_counters`.
 
 use std::future::Future;
@@ -59,7 +59,7 @@ fn view(p: &Post) -> Value {
 }
 
 async fn find(db: &Db, id: i64) -> Post {
-    Post::find(id, db).await.unwrap()
+    Post::find(id).await.unwrap()
 }
 
 async fn row(db: &Db, id: i64) -> Value {
@@ -67,7 +67,7 @@ async fn row(db: &Db, id: i64) -> Value {
 }
 
 async fn external(db: &Db, sql: &str) {
-    raw::execute(sql).run(db).await.unwrap();
+    raw::execute(sql).run().await.unwrap();
 }
 
 fn errors(e: &Error) -> Value {
@@ -83,7 +83,7 @@ async fn q01(db: &Db) -> Value {
         .await
         .change()
         .set(Post::title, "x")
-        .update(db)
+        .update()
         .await
     {
         Ok(_) => json!({"saved": true}),
@@ -93,7 +93,7 @@ async fn q01(db: &Db) -> Value {
         .await
         .change()
         .set(Post::title, "x")
-        .update(db)
+        .update()
         .await
     {
         Ok(_) => json!("ok"),
@@ -105,7 +105,7 @@ async fn q01(db: &Db) -> Value {
         .change()
         .set(Post::title, "x")
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .is_ok();
     let skipped = json!({"saved": saved, "history": take_history(), "row": row(db, 1).await});
@@ -118,11 +118,11 @@ async fn q02(db: &Db) -> Value {
     let good = p
         .change()
         .set(Post::title, "ok title")
-        .update(db)
+        .update()
         .await
         .is_ok();
     let good = json!({"saved": good, "history": take_history(), "row": row(db, 1).await});
-    let blank = match p.change().set(Post::title, "").update(db).await {
+    let blank = match p.change().set(Post::title, "").update().await {
         Ok(_) => json!({"saved": true}),
         Err(e) => {
             json!({"saved": false, "errors": errors(&e), "history": take_history(), "row": row(db, 1).await})
@@ -132,7 +132,7 @@ async fn q02(db: &Db) -> Value {
         .await
         .change()
         .set(Post::title, "")
-        .update(db)
+        .update()
         .await
     {
         Ok(_) => json!("ok"),
@@ -142,7 +142,7 @@ async fn q02(db: &Db) -> Value {
         .await
         .change()
         .set(Post::title, "fine title")
-        .update(db)
+        .update()
         .await
         .is_ok();
     json!({"good": good, "blank": blank, "bang": bang, "history": take_history(), "fine": fine, "row": row(db, 1).await})
@@ -156,7 +156,7 @@ async fn q03(db: &Db) -> Value {
         .change()
         .set(Post::published, false)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .is_ok();
     let one = json!({"saved": one, "history": take_history(), "row": row(db, 2).await});
@@ -166,7 +166,7 @@ async fn q03(db: &Db) -> Value {
         .set(Post::title, "yy")
         .set(Post::score, 11)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .is_ok();
     let two = json!({"saved": two, "history": take_history(), "row": row(db, 2).await});
@@ -180,7 +180,7 @@ async fn q04(db: &Db) -> Value {
         .change()
         .set(Post::published, !p.published)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .unwrap();
     let a = json!({"published": on.published, "history": take_history(), "row": row(db, 3).await});
@@ -188,7 +188,7 @@ async fn q04(db: &Db) -> Value {
         .change()
         .set(Post::published, !on.published)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .unwrap();
     let b = json!({"published": off.published, "history": take_history()});
@@ -197,7 +197,7 @@ async fn q04(db: &Db) -> Value {
         .change()
         .set(Post::published, !q.published)
         .skip_validation()
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"on": a, "off": b,
@@ -210,14 +210,14 @@ async fn q05(db: &Db) -> Value {
     for (label, by) in [("inc", 1i64), ("inc5", 5), ("dec2", -2)] {
         Post::counters([Id::new(1)])
             .add(Post::views, by)
-            .update(db)
+            .update()
             .await
             .unwrap();
         steps.push(json!({"label": label, "history": take_history(), "row": row(db, 1).await}));
     }
     Post::counters([Id::new(1)])
         .add(Post::score, 3)
-        .update(db)
+        .update()
         .await
         .unwrap();
     steps.push(json!({"label": "score", "history": take_history(), "row": row(db, 1).await}));
@@ -229,14 +229,14 @@ async fn q06(db: &Db) -> Value {
     Post::counters([Id::new(3)])
         .add(Post::views, 1)
         .touch()
-        .update(db)
+        .update()
         .await
         .unwrap();
     let one = json!({"history": take_history(), "row": row(db, 3).await});
     Post::counters([Id::new(1)])
         .add(Post::score, -1)
         .touch_columns(Post::created_at)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let two = json!({"history": take_history(), "row": row(db, 1).await});
@@ -252,10 +252,10 @@ async fn q07(db: &Db) -> Value {
     )
     .await;
     let stale = p.title.clone();
-    let fresh = p.reload(db).await.unwrap();
+    let fresh = p.reload().await.unwrap();
     let tmp = Post::new()
         .set(Post::title, "temp row")
-        .create(db)
+        .create()
         .await
         .unwrap();
     take_history();
@@ -264,7 +264,7 @@ async fn q07(db: &Db) -> Value {
         &format!("delete from posts where id = {}", tmp.id.get()),
     )
     .await;
-    let gone = match tmp.reload(db).await {
+    let gone = match tmp.reload().await {
         Ok(_) => json!("ok"),
         Err(e) => json!(e.label()),
     };
@@ -278,14 +278,14 @@ async fn q08(db: &Db) -> Value {
     let p = find(db, 1).await;
     take_history();
     let n = counted(db, async || {
-        p.change().update(db).await.unwrap();
+        p.change().update().await.unwrap();
     })
     .await;
     let a = json!({"statements": n, "history": take_history(), "updated": iso(&p.updated_at)});
     let m = counted(db, async || {
         p.change()
             .set(Post::title, p.title.clone())
-            .update(db)
+            .update()
             .await
             .unwrap();
     })
@@ -295,7 +295,7 @@ async fn q08(db: &Db) -> Value {
         p.change()
             .set(Post::title, p.title.clone())
             .skip_validation()
-            .update(db)
+            .update()
             .await
             .unwrap();
     })
@@ -313,13 +313,13 @@ async fn q09(db: &Db) -> Value {
         .set(Post::title, p.title.clone());
     let changed = changes.has_changes_to_save();
     let n = counted(db, async || {
-        changes.update(db).await.unwrap();
+        changes.update().await.unwrap();
     })
     .await;
     let a = json!({"changed": changed, "statements": n, "history": take_history()});
     let t = find(db, 3).await;
     let m = counted(db, async || {
-        t.touch(db).await.unwrap();
+        t.touch().await.unwrap();
     })
     .await;
     let b = json!({"statements": m, "history": take_history(), "row": row(db, 3).await});

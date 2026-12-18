@@ -121,42 +121,42 @@ impl S {
     async fn create(self, db: &Db) -> Result<User, Error> {
         let c = self.ctx;
         let _ = c;
-        mk!(self).create(db).await
+        mk!(self).create().await
     }
     async fn validate_with(self, db: &Db) -> Result<(), Error> {
         match self.ctx {
-            Some(c) => mk!(self).context(c).validate_with(db).await,
-            None => mk!(self).validate_with(db).await,
+            Some(c) => mk!(self).context(c).validate_with().await,
+            None => mk!(self).validate_with().await,
         }
     }
 }
 
 async fn users(db: &Db) -> i64 {
-    User::query().count(db).await.unwrap()
+    User::query().count().await.unwrap()
 }
 
 /// VL01: a valid user; valid? then create.
 async fn vl01(db: &Db) -> Value {
-    let valid = outcome(&S::n(10).validate_with(db).await);
+    let valid = outcome(&S::n(10).validate_with().await);
     let n = users(db).await;
-    let created = outcome(&S::n(10).create(db).await);
+    let created = outcome(&S::n(10).create().await);
     json!({"valid": valid, "before": n, "created": created, "after": users(db).await})
 }
 
 /// VL02: presence.
 async fn vl02(db: &Db) -> Value {
-    json!({"email_blank": outcome(&S::n(11).email("").create(db).await),
-           "handle_blank": outcome(&S::n(11).handle("  ").create(db).await),
-           "both": outcome(&S::n(11).email(" ").handle("").create(db).await)})
+    json!({"email_blank": outcome(&S::n(11).email("").create().await),
+           "handle_blank": outcome(&S::n(11).handle("  ").create().await),
+           "both": outcome(&S::n(11).email(" ").handle("").create().await)})
 }
 
 /// VL03: length.
 async fn vl03(db: &Db) -> Value {
-    json!({"short": outcome(&S::n(12).handle("ab").create(db).await),
-           "long": outcome(&S::n(12).handle("abcdefghijklm").create(db).await),
-           "exact_min": outcome(&S::n(12).handle("abc").validate_with(db).await),
-           "bio": outcome(&S::n(12).bio(Some("x".repeat(21))).create(db).await),
-           "bio_ok": outcome(&S::n(12).bio(Some("x".repeat(20))).validate_with(db).await)})
+    json!({"short": outcome(&S::n(12).handle("ab").create().await),
+           "long": outcome(&S::n(12).handle("abcdefghijklm").create().await),
+           "exact_min": outcome(&S::n(12).handle("abc").validate_with().await),
+           "bio": outcome(&S::n(12).bio(Some("x".repeat(21))).create().await),
+           "bio_ok": outcome(&S::n(12).bio(Some("x".repeat(20))).validate_with().await)})
 }
 
 /// VL04: format.
@@ -165,7 +165,7 @@ async fn vl04(db: &Db) -> Value {
     for e in ["plain", "a@b", "@b.c", "a b@c.d", "a@b@c.d"] {
         out.push(json!([
             e,
-            outcome(&S::n(13).email(e).validate_with(db).await)
+            outcome(&S::n(13).email(e).validate_with().await)
         ]));
     }
     json!(out)
@@ -173,12 +173,12 @@ async fn vl04(db: &Db) -> Value {
 
 /// VL05: uniqueness of email; the record itself.
 async fn vl05(db: &Db) -> Value {
-    let dup = outcome(&S::n(14).email("ann@example.com").create(db).await);
+    let dup = outcome(&S::n(14).email("ann@example.com").create().await);
     let ann = User::find(Id::<User>::new(1), db).await.unwrap();
     let again = outcome(
         &ann.change()
             .set(User::email, "ann@example.com")
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
@@ -187,29 +187,29 @@ async fn vl05(db: &Db) -> Value {
 
 /// VL06: scope.
 async fn vl06(db: &Db) -> Value {
-    json!({"same_org": outcome(&S::n(15).handle("ann").create(db).await),
-           "other_org": outcome(&S::n(16).handle("ann").org_id(2).create(db).await)})
+    json!({"same_org": outcome(&S::n(15).handle("ann").create().await),
+           "other_org": outcome(&S::n(16).handle("ann").org_id(2).create().await)})
 }
 
 /// VL07: case sensitivity.
 async fn vl07(db: &Db) -> Value {
-    json!({"nick_other_case": outcome(&S::n(17).nick("ANNIE").create(db).await),
-           "nick_same": outcome(&S::n(17).nick("annie").validate_with(db).await),
-           "email_other_case": outcome(&S::n(18).email("ANN@example.com").validate_with(db).await)})
+    json!({"nick_other_case": outcome(&S::n(17).nick("ANNIE").create().await),
+           "nick_same": outcome(&S::n(17).nick("annie").validate_with().await),
+           "email_other_case": outcome(&S::n(18).email("ANN@example.com").validate_with().await)})
 }
 
 /// VL08: uniqueness on a nil value (Rails compares IS NULL, so a second nil is taken).
 async fn vl08(db: &Db) -> Value {
-    json!({"nil_when_nil_exists": outcome(&S::n(19).code(None::<String>).validate_with(db).await),
-           "set_value": outcome(&S::n(20).code(Some("Z9".to_owned())).validate_with(db).await),
-           "taken_value": outcome(&S::n(21).code(Some("A1".to_owned())).validate_with(db).await)})
+    json!({"nil_when_nil_exists": outcome(&S::n(19).code(None::<String>).validate_with().await),
+           "set_value": outcome(&S::n(20).code(Some("Z9".to_owned())).validate_with().await),
+           "taken_value": outcome(&S::n(21).code(Some("A1".to_owned())).validate_with().await)})
 }
 
 /// VL09: uniqueness with conditions (only active rows count).
 async fn vl09(db: &Db) -> Value {
-    json!({"vs_active": outcome(&S::n(22).slug(Some("beta".to_owned())).validate_with(db).await),
-           "vs_archived_only": outcome(&S::n(23).slug(Some("alpha".to_owned())).status("archived").validate_with(db).await),
-           "alpha_active": outcome(&S::n(24).slug(Some("alpha".to_owned())).validate_with(db).await)})
+    json!({"vs_active": outcome(&S::n(22).slug(Some("beta".to_owned())).validate_with().await),
+           "vs_archived_only": outcome(&S::n(23).slug(Some("alpha".to_owned())).status("archived").validate_with().await),
+           "alpha_active": outcome(&S::n(24).slug(Some("alpha".to_owned())).validate_with().await)})
 }
 
 /// VL10: numericality.
@@ -218,7 +218,7 @@ async fn vl10(db: &Db) -> Value {
     for age in [None, Some(17), Some(18), Some(119), Some(120), Some(0)] {
         out.push(json!([
             age,
-            outcome(&S::n(25).age(age).validate_with(db).await)
+            outcome(&S::n(25).age(age).validate_with().await)
         ]));
     }
     json!(out)
@@ -226,48 +226,48 @@ async fn vl10(db: &Db) -> Value {
 
 /// VL11: inclusion and exclusion.
 async fn vl11(db: &Db) -> Value {
-    json!({"kind_bad": outcome(&S::n(26).kind("boss").validate_with(db).await),
-           "kind_ok": outcome(&S::n(26).kind("guest").validate_with(db).await),
-           "role_root": outcome(&S::n(26).role("root").validate_with(db).await)})
+    json!({"kind_bad": outcome(&S::n(26).kind("boss").validate_with().await),
+           "kind_ok": outcome(&S::n(26).kind("guest").validate_with().await),
+           "role_root": outcome(&S::n(26).role("root").validate_with().await)})
 }
 
 /// VL12: custom validator.
 async fn vl12(db: &Db) -> Value {
-    json!({"admin": outcome(&S::n(27).handle("admin").validate_with(db).await),
-           "root": outcome(&S::n(27).handle("root").validate_with(db).await),
-           "fine": outcome(&S::n(27).handle("rooty").validate_with(db).await)})
+    json!({"admin": outcome(&S::n(27).handle("admin").validate_with().await),
+           "root": outcome(&S::n(27).handle("root").validate_with().await),
+           "fine": outcome(&S::n(27).handle("rooty").validate_with().await)})
 }
 
 /// VL13: contexts.
 async fn vl13(db: &Db) -> Value {
-    let no_password = outcome(&S::n(28).password(None).validate_with(db).await);
+    let no_password = outcome(&S::n(28).password(None).validate_with().await);
     let ann = User::find(Id::<User>::new(1), db).await.unwrap();
     let update_no_note = outcome(
         &ann.clone()
             .change()
             .set(User::bio, Some("hi".to_owned()))
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
     let update_note = outcome(
         &ann.change()
             .set(User::note, Some("n".to_owned()))
-            .update(db)
+            .update()
             .await
             .map(|_| ()),
     );
     let import_missing = outcome(
         &S::n(29)
             .context(UserContext::Import)
-            .validate_with(db)
+            .validate_with()
             .await,
     );
     let import_ok = outcome(
         &S::n(29)
             .source(Some("csv".to_owned()))
             .context(UserContext::Import)
-            .validate_with(db)
+            .validate_with()
             .await,
     );
     json!({"create_no_password": no_password, "update_no_note": update_no_note, "update_with_note": update_note,
@@ -280,24 +280,24 @@ async fn vl14(db: &Db) -> Value {
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, None)
-            .create(db)
+            .create()
             .await,
     );
     let bad_org = outcome(
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, Some(Id::<Org>::new(999)))
-            .create(db)
+            .create()
             .await,
     );
     let ok = outcome(
         &Member::new()
             .set(Member::name, "m")
             .set(Member::org_id, Some(Id::<Org>::new(1)))
-            .create(db)
+            .create()
             .await,
     );
-    let no_players = outcome(&Team::new().set(Team::name, "empty").validate_with(db).await);
+    let no_players = outcome(&Team::new().set(Team::name, "empty").validate_with().await);
     let _ = (Player::query(), Org::query());
     json!({"no_org": no_org, "missing_org": bad_org, "ok": ok, "team_without_players": no_players})
 }
@@ -311,12 +311,12 @@ async fn vl15(db: &Db) -> Value {
         .kind("x")
         .role("root")
         .bio(Some("y".repeat(30)))
-        .validate_with(db)
+        .validate_with()
         .await;
     json!({"many": outcome(&many), "rows_unchanged": users(db).await == before})
 }
 
 /// VL16: tallies.
 async fn vl16(db: &Db) -> Value {
-    json!({"users": users(db).await, "members": Member::query().count(db).await.unwrap()})
+    json!({"users": users(db).await, "members": Member::query().count().await.unwrap()})
 }

@@ -39,23 +39,23 @@ fn label<T>(r: &Result<T>) -> Value {
 
 /// F01 the partial unique index.
 async fn f01(db: &Db) -> Value {
-    let dup_active = Account::new().set(Account::email, "a@x").create(db).await;
+    let dup_active = Account::new().set(Account::email, "a@x").create().await;
     let dup_deleted = Account::new()
         .set(Account::email, "b@x")
         .set(Account::deleted, true)
-        .create(db)
+        .create()
         .await;
-    let revive = Account::find(3, db)
+    let revive = Account::find(3)
         .await
         .unwrap()
         .change()
         .set(Account::deleted, false)
-        .update(db)
+        .update()
         .await;
     let rows: Vec<(String, bool)> = Account::query()
         .order(Account::id)
         .select((Account::email, Account::deleted))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"dup_active": label(&dup_active), "dup_deleted": label(&dup_deleted), "revive": label(&revive),
@@ -64,8 +64,8 @@ async fn f01(db: &Db) -> Value {
 
 /// F02 the expression unique index.
 async fn f02(db: &Db) -> Value {
-    let lower = Person::new().set(Person::email, "ann@x").create(db).await;
-    let other = Person::new().set(Person::email, "Bob@x").create(db).await;
+    let lower = Person::new().set(Person::email, "ann@x").create().await;
+    let other = Person::new().set(Person::email, "Bob@x").create().await;
     json!({"lower": label(&lower), "other": label(&other)})
 }
 
@@ -112,22 +112,22 @@ async fn f04(db: &Db) -> Value {
     }
     let ordered = db
         .transaction(async |tx| {
-            Child::new().set(Child::parent_id, 7).create(tx).await?;
+            Child::new().set(Child::parent_id, 7).create().await?;
             Parent::new()
                 .set(Parent::name, "late")
                 .set(Parent::id, Id::new(7))
-                .create(tx)
+                .create()
                 .await?;
             Ok::<_, Error>(())
         })
         .await;
     let broken = db
         .transaction(async |tx| {
-            Child::new().set(Child::parent_id, 99).create(tx).await?;
+            Child::new().set(Child::parent_id, 99).create().await?;
             Ok::<_, Error>(())
         })
         .await;
-    let count = Child::query().count(db).await.unwrap();
+    let count = Child::query().count().await.unwrap();
     json!({"child_first": label(&ordered), "missing_parent": label(&broken), "children": count})
 }
 
@@ -138,15 +138,15 @@ async fn f05(db: &Db) -> Value {
     }
     Label::new()
         .set(Label::name, Citext::new("abc"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let dup = Label::new()
         .set(Label::name, Citext::new("ABC"))
-        .create(db)
+        .create()
         .await;
     let found = Label::filter(Label::name.eq(Citext::new("ABC")))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({"dup": label(&dup), "found": found.iter().map(|l| l.name.0.clone()).collect::<Vec<_>>()})
@@ -160,7 +160,7 @@ async fn f06(db: &Db) -> Value {
     for p in ["top", "top.science", "top.science.astronomy", "top.hobbies"] {
         Node::new()
             .set(Node::path, Ltree::parse(p).unwrap())
-            .create(db)
+            .create()
             .await
             .unwrap();
     }
@@ -171,13 +171,13 @@ async fn f06(db: &Db) -> Value {
     };
     let under = Node::filter(Node::path.descendant_of(Ltree::parse("top.science").unwrap()))
         .order(Node::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let above =
         Node::filter(Node::path.ancestor_of(Ltree::parse("top.science.astronomy").unwrap()))
             .order(Node::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     json!({"descendants": ids(under), "ancestors": ids(above)})

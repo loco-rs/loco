@@ -31,7 +31,7 @@ macro_rules! ids {
             .distinct()
             .order(Book::id)
             .select(Book::id.raw())
-            .all($db)
+            .all()
             .await
             .unwrap();
         v
@@ -73,7 +73,7 @@ async fn wh03(db: &Db) -> Value {
     json!({
         "both": ids!(both, db),
         "either": ids!(either, db),
-        "count": Book::query().joins(Book::author).filter(Author::name.eq("ann")).count(db).await.unwrap(),
+        "count": Book::query().joins(Book::author).filter(Author::name.eq("ann")).count().await.unwrap(),
     })
 }
 

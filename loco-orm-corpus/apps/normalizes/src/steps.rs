@@ -50,7 +50,7 @@ async fn n01(db: &Db) -> Value {
         .set(User::first_name, "  gRACE ")
         .set(User::last_name, "hopper")
         .set(User::country, " us ")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let blank = User::new()
@@ -60,7 +60,7 @@ async fn n01(db: &Db) -> Value {
         .set(User::first_name, "b")
         .set(User::last_name, "b")
         .set(User::country, "   ")
-        .create(db)
+        .create()
         .await
         .unwrap();
     json!({"messy": row(&u), "to_null": row(&blank)})
@@ -68,17 +68,17 @@ async fn n01(db: &Db) -> Value {
 
 /// N02 a changeset normalizes; writing a value that normalizes to the stored one changes nothing.
 async fn n02(db: &Db) -> Value {
-    let ada = User::find(Id::new(1), db).await.unwrap();
+    let ada = User::find(Id::new(1)).await.unwrap();
     let same = ada
         .change()
         .set(User::email, "  ADA@example.org ")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let moved = same
         .change()
         .set(User::name, " Ada   King ")
-        .update(db)
+        .update()
         .await
         .unwrap();
     json!({"same_updated_at": ts(same.updated_at), "same_email": same.email, "moved": row(&moved), "moved_updated_at": ts(moved.updated_at)})
@@ -86,26 +86,26 @@ async fn n02(db: &Db) -> Value {
 
 /// N03 finders compare with the normalized value.
 async fn n03(db: &Db) -> Value {
-    let by_find = User::find_by(User::email.eq("  LINUS@Example.org"), db)
+    let by_find = User::find_by(User::email.eq("  LINUS@Example.org"))
         .await
         .unwrap()
         .map(|u| *u.id.get());
     let by_filter = User::filter(User::email.eq(" Ada@Example.org "))
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let in_list = User::filter(User::email.in_list(["  ADA@example.org", "LINUS@example.org "]))
         .order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let ne = User::filter(User::email.ne(" ADA@example.org"))
         .order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let by_phone = User::filter(User::phone.eq("555-1234"))
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     json!({"find_by": by_find, "filter": by_filter.iter().map(|i| *i.get()).collect::<Vec<_>>(),
@@ -126,7 +126,7 @@ async fn n05(db: &Db) -> Value {
         .set(User::name, "x")
         .set(User::first_name, "x")
         .set(User::last_name, "x")
-        .create(db)
+        .create()
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
@@ -135,7 +135,7 @@ async fn n05(db: &Db) -> Value {
         .set(User::name, "x")
         .set(User::first_name, "x")
         .set(User::last_name, "x")
-        .create(db)
+        .create()
         .await
         .map(|u| *u.id.get())
         .map_err(|e| label(&e));
@@ -148,7 +148,7 @@ async fn n06(db: &Db) -> Value {
         .change()
         .set(User::country, "  de ")
         .no_touch()
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     let ins = User::insert_all([User::new()
@@ -156,21 +156,21 @@ async fn n06(db: &Db) -> Value {
         .set(User::name, " b  k ")
         .set(User::first_name, "bulk")
         .set(User::last_name, "k")])
-    .run(db)
+    .run()
     .await
     .unwrap();
-    let bulk = User::find_by(User::email.eq("bulk@example.org"), db)
+    let bulk = User::find_by(User::email.eq("bulk@example.org"))
         .await
         .unwrap()
         .map(|u| row(&u));
-    let three = User::find(Id::new(3), db).await.unwrap();
+    let three = User::find(Id::new(3)).await.unwrap();
     json!({"update_all": n, "insert_many": ins, "bulk": bulk, "country": three.country})
 }
 
 /// N07 rows read from the database are not normalized.
 async fn n07(db: &Db) -> Value {
-    let legacy = User::find(Id::new(2), db).await.unwrap();
-    let miss = User::find_by(User::email.eq(" Legacy@Example.org "), db)
+    let legacy = User::find(Id::new(2)).await.unwrap();
+    let miss = User::find_by(User::email.eq(" Legacy@Example.org "))
         .await
         .unwrap()
         .map(|u| *u.id.get());
@@ -186,7 +186,7 @@ async fn n09(db: &Db) -> Value {
         .set(User::first_name, "t")
         .set(User::last_name, "t")
         .set(User::tax_id, Encrypted::<Det>::new("12-34-56"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let b = User::new()
@@ -195,23 +195,23 @@ async fn n09(db: &Db) -> Value {
         .set(User::first_name, "t")
         .set(User::last_name, "t")
         .set(User::tax_id, Encrypted::<Det>::new("123456"))
-        .create(db)
+        .create()
         .await
         .unwrap();
     let dashed = User::filter(User::tax_id.eq(Encrypted::<Det>::new("12-34-56")))
         .order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let plain = User::filter(User::tax_id.eq(Encrypted::<Det>::new("123456")))
         .order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     let stored: Vec<(String,)> = loco_orm::raw::query::<(String,)>(
         "SELECT tax_id FROM users WHERE email LIKE 'tax%@example.org' ORDER BY id",
     )
-    .all(db)
+    .all()
     .await
     .unwrap();
     json!({"read": [a.tax_id.map(|t| t.0), b.tax_id.map(|t| t.0)],
@@ -229,30 +229,30 @@ async fn n08(db: &Db) -> Value {
     };
     let unset = base()
         .set(User::email, "n1@example.org")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let nil = base()
         .set(User::email, "n2@example.org")
         .set(User::nickname, None::<String>)
-        .create(db)
+        .create()
         .await
         .unwrap();
     let padded = base()
         .set(User::email, "n3@example.org")
         .set(User::nickname, "  x ")
-        .create(db)
+        .create()
         .await
         .unwrap();
     let cleared = padded
         .change()
         .set(User::nickname, None::<String>)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let null_rows = User::filter(User::nickname.is_null())
         .order(User::id)
-        .ids(db)
+        .ids()
         .await
         .unwrap();
     json!({"unset": unset.nickname, "nil": nil.nickname, "padded": padded.nickname,

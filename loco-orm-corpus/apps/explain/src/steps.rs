@@ -184,7 +184,7 @@ async fn x01(db: &Db) -> Value {
     shape(
         db.dialect(),
         &Author::filter(Author::id.eq(Id::new(1)))
-            .explain(db)
+            .explain()
             .await
             .unwrap(),
     )
@@ -196,14 +196,14 @@ async fn x02(db: &Db) -> Value {
         .filter(Post::title.eq("a"))
         .order(Author::name)
         .limit(2);
-    shape(db.dialect(), &q.explain(db).await.unwrap())
+    shape(db.dialect(), &q.explain().await.unwrap())
 }
 
 async fn x03(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
         Author::filter(Author::id.eq(Id::new(1)))
             .includes(Author::posts)
-            .all(db)
+            .all()
             .await
             .unwrap();
     })
@@ -215,7 +215,7 @@ async fn x04(db: &Db) -> Value {
         Author::query()
             .includes(Author::posts)
             .order(Author::id)
-            .all(db)
+            .all()
             .await
             .unwrap();
     })
@@ -226,7 +226,7 @@ async fn x05(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
         Author::filter(Author::id.eq(Id::new(1)))
             .eager_load(Author::posts)
-            .all(db)
+            .all()
             .await
             .unwrap();
     })
@@ -236,12 +236,12 @@ async fn x05(db: &Db) -> Value {
 async fn x06(db: &Db) -> Value {
     let none = ExplainOptions::new();
     json!({
-        "count": run_explained(db, &none, async || { Post::filter(Post::author_id.eq(Id::new(1))).count(db).await.unwrap(); }).await,
-        "pluck": run_explained(db, &none, async || { Post::query().order(Post::id).select(Post::title).all(db).await.unwrap(); }).await,
-        "first": run_explained(db, &none, async || { Author::query().first(db).await.unwrap(); }).await,
-        "sum": run_explained(db, &none, async || { Post::query().sum(Post::likes, db).await.unwrap(); }).await,
+        "count": run_explained(db, &none, async || { Post::filter(Post::author_id.eq(Id::new(1))).count().await.unwrap(); }).await,
+        "pluck": run_explained(db, &none, async || { Post::query().order(Post::id).select(Post::title).all().await.unwrap(); }).await,
+        "first": run_explained(db, &none, async || { Author::query().first().await.unwrap(); }).await,
+        "sum": run_explained(db, &none, async || { Post::query().sum(Post::likes).await.unwrap(); }).await,
         "maximum": run_explained(db, &none, async || {
-            Post::filter(Post::author_id.in_list([Id::new(1), Id::new(2)])).maximum(Post::id, db).await.unwrap();
+            Post::filter(Post::author_id.in_list([Id::new(1), Id::new(2)])).maximum(Post::id).await.unwrap();
         }).await,
     })
 }
@@ -268,7 +268,7 @@ async fn x08(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new().analyze(), async || {
         Author::filter(Author::id.eq(Id::new(1)))
             .includes(Author::posts)
-            .all(db)
+            .all()
             .await
             .unwrap();
     })
