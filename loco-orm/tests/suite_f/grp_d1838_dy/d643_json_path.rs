@@ -84,6 +84,57 @@ async fn checks(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Text that only a `json` column keeps (key order, whitespace, a duplicate key, `1e2`), read
+/// through the `jsonb` cast. The native `json_*` functions return the object as written; `jsonb`
+/// returns it normalized. The typed reads extract scalars only, so they give the same answer
+/// either way.
+async fn json_text_through_jsonb(db: &Db) -> Result<()> {
+    let doc = r#"{"tenant_id": 1e2, "name": {"z": 1,  "b": 2, "b": 3}, "k": "x", "k": "y"}"#;
+    raw::execute(&format!(
+        "INSERT INTO d643_jobs (label, args) VALUES ('raw', '{doc}')"
+    ))
+    .run(db)
+    .await?;
+    let (native, cast) = raw::query::<(String, String)>(
+        "SELECT json_extract_path_text(args, 'name'), \
+         jsonb_extract_path_text(CAST(args AS jsonb), 'name') FROM d643_jobs WHERE label = 'raw'",
+    )
+    .one(db)
+    .await?;
+    assert_eq!(native, r#"{"z": 1,  "b": 2, "b": 3}"#);
+    assert_eq!(cast, r#"{"b": 3, "z": 1}"#);
+    let (native, cast) = raw::query::<(String, String)>(
+        "SELECT json_extract_path_text(args, 'tenant_id'), \
+         jsonb_extract_path_text(CAST(args AS jsonb), 'tenant_id') FROM d643_jobs \
+         WHERE label = 'raw'",
+    )
+    .one(db)
+    .await?;
+    assert_eq!((native.as_str(), cast.as_str()), ("1e2", "100"));
+
+    let raw_row = |c: Cond<Job>| async move {
+        Job::filter(Job::label.eq("raw") & c)
+            .select(Job::label)
+            .all(db)
+            .await
+    };
+    // 1e2 reads as the number 100; the last of the duplicate keys wins, as `json_*` does.
+    assert_eq!(
+        raw_row(Job::args.number_at(&["tenant_id"]).eq(100.0)).await?,
+        ["raw"]
+    );
+    assert_eq!(raw_row(Job::args.text_at(&["k"]).eq("y")).await?, ["raw"]);
+    // An object is not text: `text_at` reads NULL rather than the normalized object.
+    assert_eq!(
+        raw_row(Job::args.text_at(&["name"]).is_null()).await?,
+        ["raw"]
+    );
+    raw::execute("DELETE FROM d643_jobs WHERE label = 'raw'")
+        .run(db)
+        .await?;
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -113,6 +164,7 @@ async fn postgres() -> Result<()> {
     checks(&db).await?;
     let held = Job::filter(Job::args.contains(Json(json!({"name": "42"}))));
     assert_eq!(held.select(Job::label).all(&db).await?, ["other"]);
+    json_text_through_jsonb(&db).await?;
     raw::execute("DROP TABLE d643_jobs").run(&db).await?;
     Ok(())
 }
