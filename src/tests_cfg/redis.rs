@@ -12,14 +12,14 @@ use testcontainers::{
 /// `LOCO_TEST_REDIS_SERVER` set — a private `redis-server` child process,
 /// which is killed on drop. Each call gets its own server, so tests that
 /// `FLUSHALL` cannot disturb each other.
-pub enum TestRedis {
-    Container(ContainerAsync<GenericImage>),
-    Process(std::process::Child),
+pub struct TestRedis {
+    _container: Option<ContainerAsync<GenericImage>>,
+    process: Option<std::process::Child>,
 }
 
 impl Drop for TestRedis {
     fn drop(&mut self) {
-        if let Self::Process(child) = self {
+        if let Some(child) = self.process.as_mut() {
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -51,15 +51,14 @@ pub async fn setup_redis_container() -> (String, TestRedis) {
     let client = Client::open(redis_url.clone()).expect("Failed to create Redis client");
     let mut connected = false;
     for _ in 0..50 {
-        if let Ok(mut conn) = client.get_multiplexed_async_connection().await {
-            if redis::cmd("PING")
+        if let Ok(mut conn) = client.get_multiplexed_async_connection().await
+            && redis::cmd("PING")
                 .query_async::<()>(&mut conn)
                 .await
                 .is_ok()
-            {
-                connected = true;
-                break;
-            }
+        {
+            connected = true;
+            break;
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
@@ -87,7 +86,10 @@ fn start_process(bin: &str) -> (String, TestRedis) {
         .expect("Failed to start redis-server (LOCO_TEST_REDIS_SERVER)");
     (
         format!("redis://127.0.0.1:{port}"),
-        TestRedis::Process(child),
+        TestRedis {
+            _container: None,
+            process: Some(child),
+        },
     )
 }
 
@@ -104,6 +106,9 @@ async fn start_container() -> (String, TestRedis) {
         .expect("Failed to get host port");
     (
         format!("redis://127.0.0.1:{host_port}"),
-        TestRedis::Container(container),
+        TestRedis {
+            _container: Some(container),
+            process: None,
+        },
     )
 }

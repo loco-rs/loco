@@ -10,14 +10,14 @@ use testcontainers::{
 };
 
 /// Keeps the server alive; stops it when dropped.
-pub enum TestRedis {
-    Container(ContainerAsync<GenericImage>),
-    Process(std::process::Child),
+pub struct TestRedis {
+    _container: Option<ContainerAsync<GenericImage>>,
+    process: Option<std::process::Child>,
 }
 
 impl Drop for TestRedis {
     fn drop(&mut self) {
-        if let Self::Process(child) = self {
+        if let Some(child) = self.process.as_mut() {
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -45,7 +45,10 @@ pub async fn start() -> (String, TestRedis) {
             .expect("start redis-server");
         (
             format!("redis://127.0.0.1:{port}"),
-            TestRedis::Process(child),
+            TestRedis {
+                _container: None,
+                process: Some(child),
+            },
         )
     } else {
         let container = GenericImage::new("redis", "7-alpine")
@@ -60,19 +63,21 @@ pub async fn start() -> (String, TestRedis) {
             .expect("redis port");
         (
             format!("redis://127.0.0.1:{port}"),
-            TestRedis::Container(container),
+            TestRedis {
+                _container: Some(container),
+                process: None,
+            },
         )
     };
     let client = bb8_redis::redis::Client::open(url.as_str()).expect("redis client");
     for _ in 0..50 {
-        if let Ok(mut conn) = client.get_multiplexed_async_connection().await {
-            if bb8_redis::redis::cmd("PING")
+        if let Ok(mut conn) = client.get_multiplexed_async_connection().await
+            && bb8_redis::redis::cmd("PING")
                 .query_async::<()>(&mut conn)
                 .await
                 .is_ok()
-            {
-                return (url, guard);
-            }
+        {
+            return (url, guard);
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
