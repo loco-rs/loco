@@ -1075,6 +1075,7 @@ fn cast_node<D: SqlDialect, S: Sink>(inner: &Node, to: &LogicalType, out: &mut S
         // significant digits), and the decode reads it back as its shortest decimal form.
         LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
         LogicalType::Decimal => "NUMERIC",
+        LogicalType::Json if dialect == Dialect::Postgres => "jsonb",
         _ => return Err(unsupported("cast to this type", dialect)),
     };
     call(out, "CAST", |o| {
@@ -1596,7 +1597,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
 /// A JSON number or string at a key path, NULL when the value there is of another type, so
 /// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
 /// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
-/// `jsonb_typeof`.
+/// `jsonb_typeof`, the document cast to `jsonb` so a `json` column reads the same.
 fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R {
     let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
     let (doc, keys) = args.split_first().ok_or_else(bad)?;
@@ -1661,7 +1662,7 @@ fn json_at_postgres<D: SqlDialect, S: Sink>(
         s
     });
     out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
-    expr::<D, S>(doc, out)?;
+    cast_node::<D, S>(doc, &LogicalType::Json, out)?;
     out.push(&format!(
         "{keys})) = '{}' THEN jsonb_extract_path_text(",
         match kind {
@@ -1670,7 +1671,7 @@ fn json_at_postgres<D: SqlDialect, S: Sink>(
             _ => "string",
         }
     ));
-    expr::<D, S>(doc, out)?;
+    cast_node::<D, S>(doc, &LogicalType::Json, out)?;
     out.push(&format!(
         "{keys}){} END",
         match kind {

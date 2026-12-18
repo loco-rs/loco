@@ -27,6 +27,14 @@ async fn rails_messages() {
         .connect(plain, ShardKey::DEFAULT, db.clone())
         .connect(named, ShardKey::DEFAULT, db);
     let nope = ShardKey("nope");
+    // The error prints as Rails' message alone, with no category in front.
+    assert_eq!(
+        reg.route(plain, &Scope::new().shard(nope))
+            .err()
+            .unwrap()
+            .to_string(),
+        "No database connection defined for 'nope' shard."
+    );
     assert_eq!(
         message(reg.route(plain, &Scope::new().shard(nope)).err().unwrap()),
         "No database connection defined for 'nope' shard."

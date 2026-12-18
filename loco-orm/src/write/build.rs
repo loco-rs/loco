@@ -197,7 +197,8 @@ impl<M: Model> Build<M> {
     }
 
     /// Whether the row passes the model's `#[validate]` rules, without writing (Rails `valid?`
-    /// on a new record). A column the row must be given and was not is `Blank`.
+    /// on a new record). Only the declared rules run: a NOT NULL column left unset fails at
+    /// `create`, as the insert would.
     ///
     /// # Errors
     /// The rules that failed.
@@ -210,11 +211,7 @@ impl<M: Model> Build<M> {
     /// # Errors
     /// The rules that failed, or the query's error.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
-        let values = self.generated();
-        if let Some(errors) = missing::<M>(&values) {
-            return Err(Error::Validation(errors));
-        }
-        crate::write::validate_new_with::<M, E>(&values, db).await
+        crate::write::validate_new_with::<M, E>(&self.generated(), db).await
     }
 
     /// `validate` and the children this record would be saved with, checked against their
@@ -381,22 +378,11 @@ impl<M: Model> Valid for Build<M> {
 
     fn check_in(&self, context: Option<ContextName>) -> std::result::Result<(), ValidationErrors> {
         let mut values = self.generated();
-        let missing = missing::<M>(&values);
         if let Some(name) = context {
             let mask = M::__context_mask(name);
             values.push((CONTEXT, Bind::I64(mask.cast_signed())));
         }
-        let mut errors = crate::write::validate_new::<M>(&values)
-            .err()
-            .unwrap_or_default();
-        if let Some(missing) = missing {
-            errors.merge(&missing);
-        }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+        crate::write::validate_new::<M>(&values)
     }
 }
 

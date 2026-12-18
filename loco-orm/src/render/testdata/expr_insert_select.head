@@ -43,7 +43,7 @@
 21 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 21 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 22 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-22 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+22 Postgres OK INSERT INTO "users" ("c""d", "title", "title") SELECT CASE (right("we""ird"."c""d", length($1)) = $2) WHEN ($3 BETWEEN $4 AND "t"."title") THEN ("users"."title" >> "s"."t"."c""d") WHEN CAST((*) AS jsonb) THEN (TRUE FILTER (WHERE "s"."t"."title")) ELSE ("a"."b.c"."title" OVER (PARTITION BY (COUNT(*)) ORDER BY $5 DESC NULLS FIRST)) END, ("t"."title" && $6) NOT ILIKE COALESCE($7, $8, COUNT(*)), ((TRUE) NOT IN ("s"."t"."title", *)) ILIKE (COUNT(*)) ESCAPE $9 FROM "s"."t" | [Text("it's"), Text("it's"), Timestamp(2001-12-23T12:31:25Z), Json(Object {"a": Array [Number(1), Number(2)]}), I16(-13034), I16(-13015), Uuid(00000000-0000-0000-f1e3-f0794483214d), Bytes([1, 2, 3]), Text("!")] | [] false
 23 Sqlite OK INSERT INTO "s.t" ("c""d") SELECT CAST(? AS BIGINT) FILTER (WHERE COUNT(DISTINCT "a"."b.c"."id")) FROM "s"."t" | [Decimal(-228.66)] | [] false
 23 Postgres OK INSERT INTO "s.t" ("c""d") SELECT CAST($1 AS BIGINT) FILTER (WHERE COUNT(DISTINCT "a"."b.c"."id")) FROM "s"."t" | [Decimal(-228.66)] | [] false
 24 Sqlite ERR configuration Configuration("function called without an argument")
@@ -143,7 +143,7 @@
 71 Sqlite ERR configuration Configuration("function called without an argument")
 71 Postgres ERR configuration Configuration("function called without an argument")
 72 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-72 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+72 Postgres OK INSERT INTO "a.b.c" ("id", "id", "title") SELECT CAST((~"s"."t"."n") AS jsonb), "we""ird"."id" FILTER (WHERE RANK()), CASE (right("t"."c""d", length($1)) = $2) WHEN ("s"."t"."title" BETWEEN (TRUE) AND $3) THEN (right("we""ird"."n", length($4)) = $5) ELSE ($6 NOT IN (FALSE)) END FROM "a"."b.c" WHERE ("s"."t"."title" IS NOT DISTINCT FROM length("we""ird"."id")) LIKE $7 | [Text("a"), Text("a"), I64(1), Text("a"), Text("a"), Date(2020-02-29), I64(9)] | [] false
 73 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 73 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 74 Sqlite OK INSERT INTO "posts" ("c""d") SELECT ? FROM "a"."b.c" | [I64(7)] | [] false
