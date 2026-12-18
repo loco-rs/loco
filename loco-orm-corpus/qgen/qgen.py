@@ -242,7 +242,15 @@ def likes(f):
 def _n7(t, dialect):
     # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
     return dialect == "sqlite" and '"published_at"' in json.dumps(t)
-KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7)]
+def _n7w(t, dialect):
+    # N7 reached through a write sequence: a step stores a whole-second published_at and a later step matches it by
+    # text (eq/in); Rails stored it without the fraction, loco-orm with ".000000", so the text never matches
+    if dialect != "sqlite" or "seq" not in t: return False
+    steps = t["seq"]
+    sets = any("published_at" in (x.get("set") or {}) for x in steps)
+    j = json.dumps([x.get("where") for x in steps])
+    return sets and '"published_at"' in j and ('"in"' in j or '"eq"' in j)
+KNOWN_DIVERGENCES = [("N7w", "CORE-2", _n7w), ("N7", "CORE-2", _n7)]
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
