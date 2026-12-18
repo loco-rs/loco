@@ -28,6 +28,8 @@ STEPS["01"] = lambda do
 end
 
 NOW = "2025-07-01 00:00:00.000000"
+# The '.000000' pad only normalises this harness's output text to match the
+# Loco side; the stored SQLite text of a whole-second time has no fraction.
 ISO = DIALECT == :postgres ? %q{to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')} : "replace(p.created_at, ' ', 'T') || CASE WHEN length(p.created_at) = 19 THEN '.000000' ELSE '' END || 'Z'"
 DAY = DIALECT == :postgres ? "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')" : "substr(created_at, 1, 10)"
 def norm(v) = v == true ? 1 : v == false ? 0 : v
