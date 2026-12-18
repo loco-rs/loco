@@ -332,7 +332,7 @@ def shrink(fail, db, evaluate_fn=evaluate, candidates=None):
     kind_, t = fail["kind"], fail["tree"]
     def still(c):
         try: return any(f["kind"] == kind_ for f in evaluate_fn([c], db))
-        except RuntimeError: return False
+        except (RuntimeError, KeyError): return False  # a candidate whose filter no longer fits its table is not a reproduction
     changed = True
     while changed:
         changed = False
