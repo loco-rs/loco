@@ -64,6 +64,19 @@ Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, 
 
 The reason this is a mode switch rather than a code difference is the same reason the backend is a config switch: `perform_later` and `perform` don't change, so a worker written and tested under `ForegroundBlocking` behaves identically once the app is switched to `BackgroundQueue` in production — the only thing that changes is *when* and *where* `perform` actually executes, not its logic.
 
+## Spawning a task yourself
+
+Each request, task and job runs with the app's database as the one ORM calls use when no executor is named (`loco_orm::Current`). That is task-local state, as is the request's clock, and `tokio::spawn` carries neither over: a future spawned from a handler runs its ORM calls on the process default, and reads the wall clock even in a test that has called `travel_to`. `loco_rs::spawn` has the same signature as `tokio::spawn` and runs the future on the caller's database and clock:
+
+```rust
+let handle = loco_rs::spawn(async move {
+    let db = Current::get()?; // the handler's database, not the process default
+    Post::find(id, &db).await
+});
+```
+
+Inside a `transaction(..)` block the spawned task gets the pool behind the transaction, not the transaction itself, like a new thread checking out its own connection in Rails. It does not see the block's uncommitted writes, and its own writes are not rolled back with the block. A spawned task is still not a job: it is not durable or retried, so work that must happen goes through a worker. `cargo loco doctor` warns about a bare `tokio::spawn` whose future reaches the ORM.
+
 ## Choosing a backend
 
 There's no universally correct choice — the three backends trade off along real infrastructure axes:

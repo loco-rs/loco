@@ -1,0 +1,73 @@
+//! [`spawn`]: `tokio::spawn` that keeps the caller's database and clock.
+
+use std::future::Future;
+
+/// Spawns a task that runs on the caller's database and clock.
+///
+/// Use it in app code in place of [`tokio::spawn`]. A tokio task does not
+/// inherit the caller's task-local state, so a future spawned with
+/// `tokio::spawn` from a request, job or task loses the app's database scope
+/// (its ORM calls fall back to the process default) and the request's clock
+/// (a test's `travel_to` does not reach it). `spawn` takes the database the
+/// caller's ORM calls run on ([`loco_orm::Current::db`]) and the clock
+/// [`crate::clock::now`] reads, and runs the future inside both.
+///
+/// Inside a `transaction(..)` block the task gets the pool behind the
+/// transaction, not the transaction itself: it runs on its own connection and
+/// does not see the block's uncommitted writes. Outside any scope, it is plain
+/// `tokio::spawn`.
+///
+/// ```rust,ignore
+/// loco_rs::spawn(async move {
+///     let db = Current::get()?; // the spawning handler's database, not the default
+///     let post = Post::find(id, &db).await?;
+///     notify(&post).await
+/// });
+/// ```
+pub fn spawn<F>(fut: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let clock = crate::clock::current();
+    #[cfg(loco_db)]
+    let db = loco_orm::Current::db();
+    tokio::spawn(async move {
+        #[cfg(loco_db)]
+        let run = async move {
+            match db {
+                Some(db) => db.scope(fut).await,
+                None => fut.await,
+            }
+        };
+        #[cfg(not(loco_db))]
+        let run = fut;
+        match clock {
+            Some(clock) => clock.scope(run).await,
+            None => run.await,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{TimeZone, Utc};
+
+    use crate::clock::{self, Clock};
+
+    #[tokio::test]
+    async fn spawn_runs_on_the_spawning_clock() {
+        let at = Utc.with_ymd_and_hms(2001, 2, 3, 4, 5, 6).unwrap();
+        let clock = Clock::default();
+        clock.travel_to(at);
+        let (spawned, bare) = clock
+            .scope(async {
+                let spawned = super::spawn(async { clock::now() }).await.expect("join");
+                let bare = tokio::spawn(async { clock::now() }).await.expect("join");
+                (spawned, bare)
+            })
+            .await;
+        assert_eq!(spawned, at, "loco_rs::spawn keeps the travelled clock");
+        assert_ne!(bare, at, "a bare tokio::spawn reads the wall clock");
+    }
+}

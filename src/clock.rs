@@ -57,6 +57,11 @@ pub fn now() -> DateTime<Utc> {
     CURRENT.try_with(Clock::now).unwrap_or_else(|_| Utc::now())
 }
 
+/// The clock of the request (or [`Clock::scope`]) being run, if any.
+pub(crate) fn current() -> Option<Clock> {
+    CURRENT.try_with(Clock::clone).ok()
+}
+
 /// A source of the current time that tests can stop and move.
 ///
 /// In production it is the system clock. With the `testing` feature it
