@@ -1,0 +1,10 @@
+XDIFF X01 (expected until D2701: a Loco model's attribute order is its struct's field order (Rails reads the table's column order); declare fields in table order, as `generate model` does)
+  loco: {"all":{"keys":["note","qty","id","name"],"value":{"id":1,"name":"bolt","note":"zinc","qty":12}},"attribute_names":["note","qty","id","name"],"except":{"keys":["note","id","name"],"value":{"id":1,"name":"bolt","note":"zinc"}},"null_note":{"keys":["note","qty","id","name"],"value":{"id":2,"name":"nut","note":null,"qty":0}},"only":{"keys":["note","id"],"value":{"id":1,"note":"zinc"}}}
+  ar:   {"all":{"keys":["id","name","qty","note"],"value":{"id":1,"name":"bolt","note":"zinc","qty":12}},"attribute_names":["id","name","qty","note"],"except":{"keys":["id","name","note"],"value":{"id":1,"name":"bolt","note":"zinc"}},"null_note":{"keys":["id","name","qty","note"],"value":{"id":2,"name":"nut","note":null,"qty":0}},"only":{"keys":["note","id"],"value":{"id":1,"note":"zinc"}}}
+ok   X02
+ok   X03
+ok   X04
+ok   X05
+ok   X06
+ok   X07
+jsonx2: 7 steps, 0 differences
