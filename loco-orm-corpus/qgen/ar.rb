@@ -8,9 +8,13 @@ class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts,
 class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
 class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
-COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status],
+COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
+
+def jv(x)
+  x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
+end
 
 # Arel node for a filter. Comparison nodes go through Arel so the quoting is AR's own.
 def node(t, f)
@@ -98,7 +102,7 @@ def run(tree)
   when "preload"
     reflection = t.reflect_on_association(tree["rel"].to_sym)
     return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
-  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] } }
+  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, jv(r[c])] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }
   when "exists" then rel.exists?
@@ -107,7 +111,7 @@ def run(tree)
 end
 
 def row_json(table, r)
-  COLS[table].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] }
+  COLS[table].to_h { |c| [c, jv(r[c])] }
 end
 
 def refv(v, made)
