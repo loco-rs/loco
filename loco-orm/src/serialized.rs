@@ -14,6 +14,7 @@ use serde::Serialize;
 use crate::ast::Node;
 use crate::driver::Row;
 use crate::error::{Error, Result};
+use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, JsonType, Operand, Present, Value};
 use crate::types::{Bind, Json, LogicalType, NotNull, SqlType};
 
@@ -98,25 +99,7 @@ where
 
 macro_rules! serialized_operands {
     ($($ty:ident),+) => {$(
-        impl<X, T> Operand<X, Self> for $ty<T>
-        where
-            Self: SqlType,
-            X: IntoExpr<Type = Self>,
-        {
-            type Out = X::Scope;
-            type Null = NotNull;
-            fn operand_node(self) -> Fragment {
-                Fragment(Node::Bind(self.to_bind()))
-            }
-        }
-        impl<X, T> Value<X, Self> for $ty<T>
-        where
-            Self: SqlType,
-        {
-            fn into_bind(self) -> Bind {
-                self.to_bind()
-            }
-        }
+        bind_operand!([T] $ty<T> [Self: SqlType,]);
         impl<X, T, U> Present<X, T> for $ty<U> {}
     )+};
 }
@@ -154,25 +137,7 @@ impl<T: SqlType> SqlType for AsText<T> {
     }
 }
 
-impl<X, T> Operand<X, Self> for AsText<T>
-where
-    Self: SqlType,
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-impl<X, T> Value<X, Self> for AsText<T>
-where
-    Self: SqlType,
-{
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([T] AsText<T> [Self: SqlType,]);
 impl<X, U> Present<X, AsText<U>> for AsText<U> {}
 
 /// Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`, D2115):
