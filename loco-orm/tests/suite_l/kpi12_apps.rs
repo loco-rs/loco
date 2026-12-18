@@ -1,6 +1,8 @@
-//! KPI 12 app axis (A): each corpus app's whole step set, run through `corpus_diff.py` (the
-//! Loco binary against the recorded ActiveRecord side), on SQLite and, when `ORM_PG_URL` is
-//! set, on PostgreSQL. The test passes only when the diff reports no differences.
+//! KPI 12 app axis (A): every corpus app that has a `SPEC.md`, its whole step set run through
+//! `corpus_diff.py` (the Loco binary against the recorded ActiveRecord side), on SQLite and, when
+//! the PostgreSQL server is reachable, on PostgreSQL. A run passes when the diff exits 0 and reports
+//! no differences. A run in `KNOWN_FAILING` must still differ; when it starts to pass the test fails
+//! (XPASS) so the entry is removed in the same change as the fix.
 //!
 //! The axis builds every corpus binary into the shared target directory, so it runs only when
 //! `LOCO_ORM_KPI_APPS=1` (the KPI step at the end of a full verify); otherwise each test returns at
@@ -11,6 +13,7 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -34,6 +37,14 @@ fn build() {
     assert!(ok, "cargo build -p loco-orm-corpus --bins failed");
 }
 
+/// Why a run did not pass.
+enum Failure {
+    /// The ActiveRecord side ran nothing: the Ruby environment, never an ORM difference.
+    Environment(String),
+    /// The diff reported differences (or crashed).
+    Differs(String),
+}
+
 /// Every DIFF line has `ar:   None`: the ActiveRecord side ran nothing, which is a Ruby environment
 /// problem (gems missing), not an ORM difference.
 fn ar_side_missing(text: &str) -> bool {
@@ -50,7 +61,7 @@ fn ar_side_missing(text: &str) -> bool {
     diffs > 0
 }
 
-fn diff(app: &str, pg: Option<&str>) {
+fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
     let mut cmd = Command::new("python3");
     cmd.arg("loco-orm-corpus/scripts/corpus_diff.py").arg(app);
     if let Some(url) = pg {
@@ -58,335 +69,144 @@ fn diff(app: &str, pg: Option<&str>) {
     }
     let out = cmd.current_dir(root()).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        !ar_side_missing(&text),
-        "{app} {pg:?}: the ActiveRecord side produced no output for any step (ar: None). This is the \
-         Ruby environment, not the ORM: install the gems with scripts/orm/bootstrap.sh.\n{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    assert!(
-        out.status.success() && text.contains(" 0 differences"),
-        "{app} {pg:?}: {text}{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
-/// The diffs are independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases per run), so up
-/// to `KPI12_APPS_JOBS` (default 2) run at once. This test was 1277 s serial in verify 123, the
-/// longest process of V3. `KPI12_APPS_JOBS=1` restores the serial order.
-static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
-static FREED: std::sync::Condvar = std::sync::Condvar::new();
-
-struct Slot;
-impl Slot {
-    fn take() -> Self {
-        let jobs = std::env::var("KPI12_APPS_JOBS")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .filter(|n| *n > 0)
-            .unwrap_or(2);
-        let mut n = RUNNING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        while *n >= jobs {
-            n = FREED
-                .wait(n)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-        }
-        *n += 1;
-        Self
+    let err = String::from_utf8_lossy(&out.stderr);
+    if ar_side_missing(&text) {
+        return Err(Failure::Environment(format!(
+            "the ActiveRecord side produced no output for any step (ar: None). This is the Ruby \
+             environment, not the ORM: install the gems with scripts/orm/bootstrap.sh.\n{err}"
+        )));
     }
-}
-impl Drop for Slot {
-    fn drop(&mut self) {
-        let mut n = RUNNING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *n -= 1;
-        FREED.notify_one();
+    if out.status.success() && text.contains(" 0 differences") {
+        Ok(())
+    } else {
+        Err(Failure::Differs(format!("{text}{err}")))
     }
 }
 
-fn app(name: &str, pg: bool) {
+/// Runs that differ from ActiveRecord today, each with the reason (verify 163). `dialect` is
+/// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
+const KNOWN_FAILING: &[(&str, &str, &str)] = &[
+    ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
+    ("geodata", "pg", "GD05-GD08: same as arrayjson (`jsonb_extract_path(json, unknown)`)"),
+    ("guild", "pg", "G05 on: SELECT DISTINCT with an ORDER BY column that is not selected (42P10)"),
+    ("scopesx2", "pg", "X05-X06: same as guild (42P10)"),
+    ("wherex", "sqlite", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
+    ("wherex", "pg", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
+    ("callbackscope", "sqlite", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
+    ("callbackscope", "pg", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
+    ("errorsapi", "sqlite", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
+    ("errorsapi", "pg", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
+    ("shards", "sqlite", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
+    ("shards", "pg", "H08 the error message has a `configuration: ` prefix ActiveRecord does not have"),
+];
+
+fn known_failing(app: &str, dialect: &str) -> Option<&'static str> {
+    KNOWN_FAILING
+        .iter()
+        .find(|(a, d, _)| *a == app && *d == dialect)
+        .map(|(_, _, why)| *why)
+}
+
+/// Every corpus app with a `SPEC.md`, sorted.
+fn corpus_apps() -> Vec<String> {
+    let dir = root().join("loco-orm-corpus/apps");
+    let mut apps: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().join("SPEC.md").is_file())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    apps.sort();
+    apps
+}
+
+/// The diffs are independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases
+/// per run), so up to `KPI12_APPS_JOBS` (default 2) run at once; `KPI12_APPS_JOBS=1` is serial.
+fn jobs() -> usize {
+    std::env::var("KPI12_APPS_JOBS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(2)
+}
+
+#[test]
+fn every_corpus_app() {
     if !enabled() {
         return;
     }
+    let apps = corpus_apps();
+    assert!(
+        apps.len() >= 100,
+        "found only {} corpus apps with a SPEC.md; is loco-orm-corpus/apps missing?",
+        apps.len()
+    );
+    for (app, dialect, _) in KNOWN_FAILING {
+        assert!(
+            apps.iter().any(|a| a == app) && matches!(*dialect, "sqlite" | "pg"),
+            "KNOWN_FAILING names {app}/{dialect}, which is not a corpus app with a SPEC.md and a dialect"
+        );
+    }
     build();
-    let _slot = Slot::take();
-    diff(name, None);
     // The bare server URL: corpus_diff.py makes pid-named databases of its own, and the
     // isolation schema of `pg_url()` would leak into the recorded registry keys.
-    if pg && let Ok(url) = crate::common::pg_server_url() {
-        diff(name, Some(&url));
+    let pg_url = crate::common::pg_server_url().ok();
+    let mut runs: Vec<(&str, &'static str, Option<&str>)> = Vec::new();
+    for app in &apps {
+        runs.push((app, "sqlite", None));
+        if let Some(url) = pg_url.as_deref() {
+            runs.push((app, "pg", Some(url)));
+        }
     }
-}
-
-#[test]
-fn app_analytics() {
-    app("analytics", true);
-}
-
-#[test]
-fn app_booking() {
-    app("booking", true);
-}
-
-#[test]
-fn app_cms() {
-    app("cms", true);
-}
-
-#[test]
-fn app_commerce() {
-    app("commerce", true);
-}
-
-#[test]
-fn app_jobs() {
-    app("jobs", true);
-}
-
-#[test]
-fn app_ledger() {
-    app("ledger", true);
-}
-
-#[test]
-fn app_legacy() {
-    app("legacy", true);
-}
-
-#[test]
-fn app_messaging() {
-    app("messaging", true);
-}
-
-#[test]
-fn app_saas() {
-    app("saas", true);
-}
-
-#[test]
-fn app_social() {
-    app("social", true);
-}
-
-#[test]
-fn app_auction() {
-    app("auction", true);
-}
-
-#[test]
-fn app_auditlog() {
-    app("auditlog", true);
-}
-
-#[test]
-fn app_billing() {
-    app("billing", true);
-}
-
-#[test]
-fn app_clinic() {
-    app("clinic", true);
-}
-
-#[test]
-fn app_conference() {
-    app("conference", true);
-}
-
-#[test]
-fn app_fleet() {
-    app("fleet", true);
-}
-
-#[test]
-fn app_inventory() {
-    app("inventory", true);
-}
-
-#[test]
-fn app_library() {
-    app("library", true);
-}
-
-#[test]
-fn app_listings() {
-    app("listings", true);
-}
-
-#[test]
-fn app_lms() {
-    app("lms", true);
-}
-
-#[test]
-fn app_logistics() {
-    app("logistics", true);
-}
-
-#[test]
-fn app_medrecords() {
-    app("medrecords", true);
-}
-
-#[test]
-fn app_franchise() {
-    app("franchise", true);
-}
-
-#[test]
-fn app_catalog() {
-    app("catalog", true);
-}
-
-#[test]
-fn app_workflow() {
-    app("workflow", true);
-}
-
-#[test]
-fn app_migrations() {
-    app("migrations", true);
-}
-
-#[test]
-fn app_whereassoc() {
-    app("whereassoc", true);
-}
-
-#[test]
-fn app_findcreate() {
-    app("findcreate", true);
-}
-
-#[test]
-fn app_attrassign() {
-    app("attrassign", true);
-}
-
-#[test]
-fn app_throughx() {
-    app("throughx", true);
-}
-
-#[test]
-fn app_newsdesk() {
-    app("newsdesk", true);
-}
-
-#[test]
-fn app_newsroom() {
-    app("newsroom", true);
-}
-
-#[test]
-fn app_nullrel() {
-    app("nullrel", true);
-}
-
-#[test]
-fn app_observatory() {
-    app("observatory", true);
-}
-
-#[test]
-fn app_payments() {
-    app("payments", true);
-}
-
-#[test]
-fn app_payroll() {
-    app("payroll", true);
-}
-
-#[test]
-fn app_querylogs() {
-    app("querylogs", true);
-}
-
-#[test]
-fn app_recruiting() {
-    app("recruiting", true);
-}
-
-#[test]
-fn app_rentals() {
-    app("rentals", true);
-}
-
-#[test]
-fn app_reporting() {
-    app("reporting", true);
-}
-
-#[test]
-fn app_school() {
-    app("school", true);
-}
-
-#[test]
-fn app_secrets() {
-    app("secrets", true);
-}
-
-#[test]
-fn app_shapes() {
-    app("shapes", true);
-}
-
-#[test]
-fn app_statements() {
-    app("statements", true);
-}
-
-#[test]
-fn app_sti() {
-    app("sti", true);
-}
-
-#[test]
-fn app_stockroom() {
-    app("stockroom", true);
-}
-
-#[test]
-fn app_telemetry() {
-    app("telemetry", true);
-}
-
-#[test]
-fn app_ticketing() {
-    app("ticketing", true);
-}
-
-#[test]
-fn app_timekeeper() {
-    app("timekeeper", true);
-}
-
-#[test]
-fn app_touch() {
-    app("touch", true);
-}
-
-#[test]
-fn app_validations() {
-    app("validations", true);
-}
-
-#[test]
-fn app_vault() {
-    app("vault", true);
-}
-
-#[test]
-fn app_warehouse() {
-    app("warehouse", true);
-}
-
-#[test]
-fn app_datetimex() {
-    app("datetimex", true);
+    let next = AtomicUsize::new(0);
+    let problems = std::sync::Mutex::new(Vec::<String>::new());
+    let known_still_failing = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..jobs() {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                let Some(&(app, dialect, url)) = runs.get(i) else {
+                    break;
+                };
+                let known = known_failing(app, dialect);
+                // A run that differs unexpectedly is repeated once: asyncx2 B03 reads `pending?` on a query
+                // running in the background, which a loaded machine can answer differently.
+                let mut result = diff(app, url);
+                if known.is_none() && matches!(result, Err(Failure::Differs(_))) {
+                    result = diff(app, url);
+                }
+                let note = match (result, known) {
+                    (Ok(()), None) => continue,
+                    (Ok(()), Some(why)) => format!(
+                        "XPASS {app} {dialect}: now matches ActiveRecord; remove it from KNOWN_FAILING ({why})"
+                    ),
+                    (Err(Failure::Differs(_)), Some(_)) => {
+                        known_still_failing.fetch_add(1, Ordering::SeqCst);
+                        continue;
+                    }
+                    (Err(Failure::Differs(text)), None) => format!("{app} {dialect}: {text}"),
+                    (Err(Failure::Environment(text)), _) => format!("{app} {dialect}: {text}"),
+                };
+                problems
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(note);
+            });
+        }
+    });
+    let mut problems = problems.into_inner().unwrap_or_default();
+    problems.sort();
+    eprintln!(
+        "kpi12_apps: {} apps, {} runs, {} known-failing still failing",
+        apps.len(),
+        runs.len(),
+        known_still_failing.load(Ordering::SeqCst)
+    );
+    assert!(
+        problems.is_empty(),
+        "{} of {} runs need attention:\n{}",
+        problems.len(),
+        runs.len(),
+        problems.join("\n")
+    );
 }

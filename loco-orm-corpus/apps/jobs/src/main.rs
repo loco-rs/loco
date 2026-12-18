@@ -48,9 +48,14 @@ async fn main() {
                         .collect()
                 })
                 .unwrap_or_default();
-            r#gen::seed_with(&url, 1, scale, &shapes)
-                .await
-                .expect("seed");
+            r#gen::seed_with(
+                &url,
+                std::env::var("CORPUS_SEED").map_or(1, |s| s.parse().expect("CORPUS_SEED")),
+                scale,
+                &shapes,
+            )
+            .await
+            .expect("seed");
         }
         "run" => {
             let db =
