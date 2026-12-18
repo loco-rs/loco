@@ -29,7 +29,7 @@
 //!
 //! The toolchain defaults to `nightly`; set `LOCO_RUSTDOC_TOOLCHAIN` to pin a
 //! dated one, e.g.
-//! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-01 cargo xtask agent-skill --check`.
+//! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-13 cargo xtask agent-skill --check`.
 
 use std::{
     // Writing into a `String` is infallible — the `Result` exists only to
