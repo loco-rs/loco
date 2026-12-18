@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
-"""Step B codemod (D3822): drop the executor argument from terminals.
+"""Step B codemod (D3822): terminals take no executor argument.
 
     Post::filter(..).first(&ctx.db)      ->  Post::filter(..).first()
     Post::create(new, &ctx.db)           ->  Post::create(new)
-    db.transaction(async |tx| { x.first(tx) })   ->  x.first()
-    x.first(&other_db)                   ->  x.on(&other_db).first()   (reported)
+    db.transaction(async |tx| { x.first(tx) })   ->  x.on(&tx).first()   (--tx-mode drop: x.first())
+    x.first(&other_db)                   ->  x.on(&other_db).first()
 
-A terminal is any method or associated fn whose last argument is an executor.
-The names come from `--names` (default: the `skills/loco/orm-index.md` entries
-whose last parameter is a `db`/`tx`), so the set follows the API.
+Resolution order of the new API: explicit `.on(..)` > `Db::scope` > process default >
+Error::Configuration. A terminal is any method or associated fn whose last argument is an
+executor. The names come from `--names` (default: the `skills/loco/orm-index.md` entries whose
+last parameter is a `db`/`tx`), so the set follows the API.
 
 Every site is classified by its last argument:
 
-  ambient   `&ctx.db`, `&app_context.db`, `&boot.app_context.db`, `&self.ctx.db`:
-            dropped. Handlers, workers, tasks, seeds and tests run inside the app's db scope.
-  tx        the closure parameter of the enclosing `transaction(async |tx| ..)`:
-            dropped, the transaction scopes itself.
+  ambient   `&ctx.db`, `&app_context.db`, `&boot.app_context.db`, `&self.ctx.db`: dropped.
+            Handlers, workers, tasks, seeds and tests run inside the app's db scope.
+  param     a bare `db` / `&db` that is not ctx.db: a function parameter or a local. Dropped:
+            the app opens a Db::scope around its steps.
+  tx        the closure parameter of the enclosing `transaction(async |tx| ..)`: `.on(&tx)`
+            (or dropped with `--tx-mode drop`).
   tx-escape the same name used after the closure ended, or the closure is not a
-            `transaction(..)` call: NEVER rewritten, listed for a human.
-  param     a bare `db` / `&db` that is not ctx.db: a function parameter or a local.
-            Rewritten to `.on(&db)` only with `--rewrite-param`; listed either way.
+            `transaction(..)` call: `.on(&tx)`; the site is listed for a human.
   other     any other executor expression (`&other_db`, `&pool`): `.on(&x)`, listed.
+  unhandled an explicit executor on a `Type::create(new, x)` form, which has no receiver for
+            `.on(..)`: listed, not rewritten.
 
 Default is a dry run that prints counts per area (`--area-depth` path parts);
 nothing is written without `--apply`. Handles `.rs`, `.t` templates and the
@@ -172,7 +175,7 @@ def find_sites(text, names):
         yield m.start(1), op, cl, args, m.group(1)
 
 
-def rewrite_text(text, names, rewrite_param, report, fname, line_of, drop_param=False):
+def rewrite_text(text, names, tx_mode, report, fname, line_of):
     spans = tx_spans(text)
     edits = []  # (start, end, replacement)
     for ns, op, cl, args, name in find_sites(text, names):
@@ -188,16 +191,15 @@ def rewrite_text(text, names, rewrite_param, report, fname, line_of, drop_param=
             before = before[:-1]
         had_other_args = bool(before.strip())
         report.append((cls, fname, line_of(ns), name, last.strip()))
-        if cls == 'tx-escape':
-            continue
-        if cls in ('ambient', 'tx') or (cls == 'param' and drop_param):
+        if cls in ('ambient', 'param') or (cls == 'tx' and tx_mode == 'drop'):
+            # the scope (Db::scope, or the transaction closure) supplies the executor
             new_inner = before.rstrip() if had_other_args else ''
-            # keep a trailing-newline layout tidy: `(\n a,\n)` -> `(\n a,\n)`
             if had_other_args and inner[li + len(last):].strip() == '' and '\n' in inner[li + len(last):]:
                 new_inner = before + ',' + inner[li + len(last):]
             edits.append((op + 1, cl, new_inner))
-        elif cls == 'other' or (cls == 'param' and rewrite_param):
-            # `.on(&x)` goes before the terminal: needs the receiver; only the method form qualifies.
+        else:
+            # explicit executor (tx, tx-escape, other): `.on(&x)` goes before the terminal, which
+            # needs the receiver; only the method form qualifies. `Type::create(new, x)` is reported.
             dot = text.rfind('.', 0, ns)
             if dot >= 0 and text[dot:ns].strip() == '.':
                 target = last.strip()
@@ -206,6 +208,8 @@ def rewrite_text(text, names, rewrite_param, report, fname, line_of, drop_param=
                 edits.append((dot, dot, f'.on({target})'))
                 new_inner = before.rstrip() if had_other_args else ''
                 edits.append((op + 1, cl, new_inner))
+            else:
+                report.append(('unhandled', fname, line_of(ns), name, last.strip()))
     return edits
 
 
@@ -230,7 +234,7 @@ def code_regions(path, text):
     return [(0, len(text))]
 
 
-def process_file(path, rel, names, apply, rewrite_param, report, drop_param=False):
+def process_file(path, rel, names, apply, tx_mode, report):
     try:
         text = open(path, encoding='utf-8').read()
     except (UnicodeDecodeError, OSError):
@@ -245,7 +249,7 @@ def process_file(path, rel, names, apply, rewrite_param, report, drop_param=Fals
     for a, b in code_regions(path, text):
         frag = text[a:b]
         fl = lambda off, a=a: line_of(a + off)
-        for s, e, r in rewrite_text(frag, names, rewrite_param, report, rel, fl, drop_param):
+        for s, e, r in rewrite_text(frag, names, tx_mode, report, rel, fl):
             all_edits.append((a + s, a + e, r))
     if apply and all_edits:
         open(path, 'w', encoding='utf-8').write(apply_edits(text, all_edits))
@@ -272,8 +276,7 @@ def main():
     ap.add_argument('--names', help='file with one terminal name per line (default: derived from --index)')
     ap.add_argument('--index', default='skills/loco/orm-index.md')
     ap.add_argument('--apply', action='store_true', help='write the rewrites (default: dry run)')
-    ap.add_argument('--rewrite-param', action='store_true', help='also rewrite bare `db`/`&db` params to `.on(&db)`')
-    ap.add_argument('--drop-param', action='store_true', help='drop a bare `db`/`&db` param argument too: the app opens a Db::scope around its steps')
+    ap.add_argument('--tx-mode', choices=['on', 'drop'], default='on', help="tx sites: `.on(&tx)` (default) or drop the arg (the transaction scopes itself)")
     ap.add_argument('--area-depth', type=int, default=2)
     ap.add_argument('--list', action='store_true', help='print every site, not only the counts')
     ap.add_argument('--exts', default='.rs,.t,.md,.mdx')
@@ -298,12 +301,12 @@ def main():
                 ds[:] = [x for x in ds if x not in skip]
                 files += [os.path.join(d, f) for f in fs if f.endswith(exts)]
         for f in sorted(files):
-            changed += process_file(f, os.path.relpath(f, a.root), names, a.apply, a.rewrite_param, report, a.drop_param)
+            changed += process_file(f, os.path.relpath(f, a.root), names, a.apply, a.tx_mode, report)
 
     counts = collections.defaultdict(lambda: collections.Counter())
     for cls, rel, line, name, arg in report:
         counts[area_of(rel, a.area_depth)][cls] += 1
-    classes = ['ambient', 'tx', 'param', 'other', 'tx-escape']
+    classes = ['ambient', 'tx', 'param', 'other', 'tx-escape', 'unhandled']
     print(f'{len(names)} terminal names; {len(report)} sites; mode={"APPLY" if a.apply else "dry-run"}')
     print(f'{"area":42}' + ''.join(f'{c:>10}' for c in classes) + f'{"total":>8}')
     tot = collections.Counter()
@@ -313,7 +316,7 @@ def main():
     print(f'{"TOTAL":42}' + ''.join(f'{tot[k]:>10}' for k in classes) + f'{sum(tot.values()):>8}')
     if a.list or True:
         for cls, rel, line, name, arg in report:
-            if cls in ('other', 'tx-escape') or (a.list and cls != 'ambient'):
+            if cls in ('other', 'tx-escape', 'unhandled') or (a.list and cls != 'ambient'):
                 print(f'{cls.upper():10} {rel}:{line} .{name}({arg.strip()})')
     for rel in MULTI_DB:
         print(f'MULTI-DB-SKIP {rel}')
