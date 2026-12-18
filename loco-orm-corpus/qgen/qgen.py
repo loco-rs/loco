@@ -81,7 +81,19 @@ def run_side(cmd, target, trees, env=None):
     if len(out) != len(trees): raise RuntimeError(f"{cmd[0]}: {len(out)} results for {len(trees)} trees\n{p.stderr[-2000:]}")
     return out
 
-def loco_cmd(): return [os.environ.get("QGEN_LOCO", "/var/tmp/uit/debug/qgen-loco")]
+def binary(*envs):
+    """The qgen-loco binary: the named env vars, then $CARGO_TARGET_DIR/debug, then <repo>/target/debug."""
+    for k in envs:
+        if os.environ.get(k): return os.environ[k]
+    roots = [os.environ["CARGO_TARGET_DIR"]] if os.environ.get("CARGO_TARGET_DIR") else []
+    roots.append(os.path.normpath(os.path.join(HERE, "..", "..", "target")))
+    for r in roots:
+        for prof in ("debug", "release"):
+            p = os.path.join(r, prof, "qgen-loco")
+            if os.path.exists(p): return p
+    return os.path.join(roots[0], "debug", "qgen-loco")
+
+def loco_cmd(): return [binary("QGEN_LOCO")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
 def ar_env(target=""):
     e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")

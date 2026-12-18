@@ -32,6 +32,8 @@ def mtree(t):
     if mode == "limit_off_by_one" and t.get("limit"): t["limit"] += 1
     if mode == "offset_ignored": t.pop("offset", None)
     return t
-real = os.environ.get("QGEN_REAL", "/var/tmp/uit/debug/qgen-loco")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qgen
+real = qgen.binary("QGEN_REAL")
 data = "".join(json.dumps(mtree(json.loads(l))) + "\n" for l in sys.stdin if l.strip())
 sys.stdout.write(subprocess.run([real, sys.argv[1]], input=data, capture_output=True, text=True).stdout)
