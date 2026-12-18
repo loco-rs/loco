@@ -17,6 +17,24 @@ def jv(x)
   x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
 end
 
+# N7 (applied only when QGEN_N7=1, to classify a finding): Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
+# stores and binds "2024-06-15 12:00:00.000000", so a string compare between the two misses. The oracle
+# binds loco's format; see NORMALISE.md.
+TS_COLS = %w[published_at].freeze
+def tsv(c, v)
+  return v unless ENV["QGEN_N7"] == "1" && TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  Arel::Nodes::Quoted.new(Time.iso8601(v).utc.strftime("%Y-%m-%d %H:%M:%S.%6N"))  # Quoted: skip AR's own cast
+end
+
+# AR writes whole-second SQLite timestamps without the fraction; widen them to loco's text format so both
+# sides hold and compare the same bytes (N7).
+def ts_fixup
+  return unless ENV["QGEN_N7"] == "1" && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  TS_COLS.each do |c|
+    ActiveRecord::Base.connection.execute("UPDATE posts SET #{c} = #{c} || '.000000' WHERE #{c} IS NOT NULL AND #{c} NOT LIKE '%.%'")
+  end
+end
+
 # Arel node for a filter. Comparison nodes go through Arel so the quoting is AR's own.
 def node(t, f)
   k, v = f.first
@@ -27,12 +45,12 @@ def node(t, f)
   when "not" then Arel::Nodes::Not.new(node(t, v))
   when "cmp"
     c = at[v["col"]]
-    val = v["val"]
+    val = tsv(v["col"], v["val"])
     case v["op"]
     when "eq" then c.eq(val) when "ne" then c.not_eq(val) when "lt" then c.lt(val)
     when "le" then c.lteq(val) when "gt" then c.gt(val) when "ge" then c.gteq(val)
     end
-  when "in" then at[v["col"]].in(v["vals"])
+  when "in" then at[v["col"]].in(v["vals"].map { |x| tsv(v["col"], x) })
   when "like" then Arel::Nodes::Matches.new(at[v["col"]], Arel::Nodes.build_quoted(v["pat"]), nil, true)
   when "null" then v["is"] ? at[v["col"]].eq(nil) : at[v["col"]].not_eq(nil)
   when "rel" then rel_node(t, v)
@@ -139,6 +157,7 @@ def step(s, made)
     attrs = (s["vals"] || {}).to_h { |c, v| [c, refv(v, made)] }
     r = t.create!(attrs)
     made[s["as"]] = r.id if s["as"]
+    ts_fixup
     "created"
   when "update"
     sets, binds = [], []
@@ -146,7 +165,9 @@ def step(s, made)
       if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
       else sets << "#{c} = ?"; binds << v end
     end
-    t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    n = t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    ts_fixup
+    n
   when "delete" then t.where(node(t, s["where"])).delete_all
   when "count" then t.where(node(t, s["where"])).count
   else raise "step #{s["w"]}"

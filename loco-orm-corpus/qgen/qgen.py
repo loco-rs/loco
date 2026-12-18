@@ -124,8 +124,10 @@ def binary(*envs):
 
 def loco_cmd(): return [binary("QGEN_LOCO")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
+N7_NORM = False  # set while re-running a case to classify it as N7
 def ar_env(target=""):
     e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
+    if N7_NORM: e["QGEN_N7"] = "1"
     if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
@@ -227,9 +229,9 @@ def likes(f):
     if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
 
-# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case that matches one
-# is not a finding; it is counted as an xfail in result.json ("known_divergences") so it stays visible. Delete the
-# entry when the fix lands. A matching tree that fails for another reason is hidden too, so keep predicates narrow.
+# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case matching one is only a
+# candidate: the run classifies it as an xfail ("known_divergences" in result.json) only if it passes when rerun with the
+# divergence normalised away (QGEN_N7=1); otherwise it stays a finding. Delete the entry when the fix lands.
 def _n7(t, dialect):
     # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
     return dialect == "sqlite" and '"published_at"' in json.dumps(t)
