@@ -26,3 +26,11 @@ generated over non-null key columns. The preload/join-count identity is skipped 
 whose joins repeat the parent rows.
 - N6: `sum` over no rows (or over a group whose column is all NULL) is `0` in Rails and `None` in loco-orm (`Query::sum -> Option<Sum>`). The Loco adapter maps `None` to `0` before comparing, so the rest of the aggregate shape is still checked. Remove this rule if loco-orm should return `0` itself.
 - N7 (known divergence, not normalised; owner CORE-2, delete when fixed): SQLite timestamps compare as text. Rails writes a whole-second value as `2024-06-15 12:00:00` and loco-orm as `2024-06-15 12:00:00.000000`, so an equality or boundary filter written by one and read by the other can miss. A failing SQLite case that touches `published_at` is counted as an xfail in `result.json` (`known_divergences`) instead of a finding only if the same case passes when the AR side is rerun with the divergence normalised away (`QGEN_N7=1`: AR binds and stores loco-orm's format); any case that still fails is a finding; see `KNOWN_DIVERGENCES` in `qgen.py`. PostgreSQL is not affected.
+
+## Enum columns
+
+`posts.status` is a `#[db_enum]` on the Loco side (stored text, `CHECK` in both DDLs) and a string-backed
+`enum :status` in ActiveRecord. Nothing is normalised: filters (`eq`, `ne`, `in`), creates, `update_all`,
+ordering, `group` keys and aggregates by status are compared as they come. The generator draws only
+declared values: Loco's typed API cannot name an undeclared one, while Rails would accept it in a `where`
+(and match nothing), so that difference is outside what the two sides can be asked.

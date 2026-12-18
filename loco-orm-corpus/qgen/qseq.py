@@ -12,6 +12,7 @@ NEWTEXT = ["new", "", "o'brien", "100%", "naïve", "日本", "  ", "Z"]
 def val(r, table, c):
     k = qgen.COLS[table][c]; b = qgen.kind(k)
     if qgen.nullable(k) and r.random() < .25: return None
+    if b == "enum": return r.choice(qgen.enum_vals(table, c))
     if b == "text": return r.choice(NEWTEXT + qgen.POOL["text"])
     return r.choice(qgen.POOL[b])
 

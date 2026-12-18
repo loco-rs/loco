@@ -20,6 +20,19 @@ pub struct Author {
     pub city: Option<String>,
 }
 
+/// The values `posts.status` holds: a closed enum stored as text (qgen/schema.json `enums`).
+#[db_enum]
+pub enum Status {
+    #[stored("draft")]
+    Draft,
+    #[stored("review")]
+    Review,
+    #[stored("published")]
+    Published,
+    #[stored("archived")]
+    Archived,
+}
+
 #[model(table_name = "posts")]
 #[belongs_to(author: Author, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = post_id)]
@@ -29,7 +42,7 @@ pub struct Post {
     pub title: String,
     pub views: i64,
     pub rating: Option<i64>,
-    pub status: String,
+    pub status: Status,
     pub published_at: Option<loco_orm::types::Timestamp>,
 }
 
@@ -47,6 +60,10 @@ type Res<T> = Result<T, String>;
 
 fn as_i64(v: &Value) -> Res<i64> {
     v.as_i64().ok_or_else(|| format!("expected int, got {v}"))
+}
+fn as_status(v: &Value) -> Res<Status> {
+    let s = as_str(v)?;
+    Status::from_db(&s).ok_or_else(|| format!("no status {s:?}"))
 }
 fn as_str(v: &Value) -> Res<String> {
     v.as_str()
@@ -244,6 +261,9 @@ macro_rules! set_arm {
     ($n:expr, $m:ident, $c:ident, text, $v:expr, $made:expr) => {
         Ok::<_, String>($n.set(super::$m::$c, as_str($v)?))
     };
+    ($n:expr, $m:ident, $c:ident, enm, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_status($v)?))
+    };
     ($n:expr, $m:ident, $c:ident, int, $v:expr, $made:expr) => {
         Ok::<_, String>($n.set(super::$m::$c, as_i64($v)?))
     };
@@ -371,6 +391,9 @@ macro_rules! conv {
     (text, $v:expr) => {
         as_str($v)?
     };
+    (enm, $v:expr) => {
+        as_status($v)?
+    };
     (textn, $v:expr) => {
         as_str($v)?
     };
@@ -459,6 +482,9 @@ macro_rules! row_arm {
     ($e:expr, tsn) => {
         $e.as_ref().map_or(Value::Null, ts_json)
     };
+    ($e:expr, enm) => {
+        json!($e.as_db())
+    };
     ($e:expr, $k:ident) => {
         json!($e)
     };
@@ -467,6 +493,32 @@ macro_rules! row_arm {
 /// Rounds an average to six places: sqlite and postgres agree to far more than that.
 fn r6(x: f64) -> Value {
     json!((x * 1e6).round() / 1e6)
+}
+/// A group key on the wire: stored text for an enum, the plain value otherwise.
+trait KeyJ {
+    fn kj(&self) -> Value;
+}
+macro_rules! keyj_plain {
+    ($($t:ty),*) => { $( impl KeyJ for $t { fn kj(&self) -> Value { json!(self) } } )* };
+}
+keyj_plain!(i64, bool, String);
+impl KeyJ for loco_orm::types::Timestamp {
+    fn kj(&self) -> Value {
+        ts_json(self)
+    }
+}
+impl KeyJ for Status {
+    fn kj(&self) -> Value {
+        json!(self.as_db())
+    }
+}
+impl<T: KeyJ> KeyJ for Option<T> {
+    fn kj(&self) -> Value {
+        self.as_ref().map_or(Value::Null, KeyJ::kj)
+    }
+}
+fn kj<T: KeyJ>(k: &T) -> Value {
+    k.kj()
 }
 trait Flat {
     fn flat(self) -> Option<i64>;
@@ -508,28 +560,28 @@ macro_rules! agg_grouped {
                 .await
                 .map_err(e)?
                 .into_iter()
-                .map(|(k, n)| json!([k, n.unwrap_or(0)]))
+                .map(|(k, n)| json!([kj(&k), n.unwrap_or(0)]))
                 .collect(), // N6
             "min" => $g
                 .minimum($c, $db)
                 .await
                 .map_err(e)?
                 .into_iter()
-                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "max" => $g
                 .maximum($c, $db)
                 .await
                 .map_err(e)?
                 .into_iter()
-                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .map(|(k, n)| json!([kj(&k), Flat::flat(n)]))
                 .collect(),
             "avg" => $g
                 .average($c, $db)
                 .await
                 .map_err(e)?
                 .into_iter()
-                .map(|(k, n)| json!([k, n.map_or(Value::Null, r6)]))
+                .map(|(k, n)| json!([kj(&k), n.map_or(Value::Null, r6)]))
                 .collect(),
             other => return Err(format!("agg fn {other}")),
         };
@@ -584,7 +636,10 @@ macro_rules! group_arm {
             None => g.count($db).await,
         }
         .map_err(|e| e.to_string())?;
-        let mut v: Vec<Value> = counts.into_iter().map(|(k, n)| json!([k, n])).collect();
+        let mut v: Vec<Value> = counts
+            .into_iter()
+            .map(|(k, n)| json!([kj(&k), n]))
+            .collect();
         v.sort_by_key(|x| x.to_string());
         Ok(Value::Array(v))
     }};
@@ -657,7 +712,7 @@ impl SubFilter for Comment {
 
 tables! {
     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many] agg [age: intn] grp [name, age, active, city]
-    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
 }
 

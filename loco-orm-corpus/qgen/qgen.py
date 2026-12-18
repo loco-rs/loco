@@ -20,7 +20,9 @@ POOL = {"int": [0, 1, 2, 3, 5, 17, 18, 30, 100, 2**31 - 1], "text": ["Ada", "Bo"
         "ts": ["2024-01-01T00:00:00.000000Z", "2024-03-05T07:00:00.000000Z", "2024-06-15T12:00:00.000000Z", "2024-06-15T12:00:00.000001Z", "2024-12-28T23:00:00.000000Z", "2025-01-01T00:00:00.000000Z", "1999-12-31T23:59:59.999999Z"]}
 LIKE_PATS = ["%a%", "A%", "%o", "_o", "%", "", "a_b", "%\\%%", "x y", "%ï%"]
 
+ENUMS = SCHEMA.get("enums", {})
 def kind(k): return k.rstrip("?")
+def enum_vals(table, c): return ENUMS[f"{table}.{c}"]
 def nullable(k): return k.endswith("?")
 
 def gen_pred(r, table):
@@ -31,11 +33,12 @@ def gen_pred(r, table):
     if b == "pk": b = "int"
     def val():
         if c == "id" or c.endswith("_id"): return r.randint(0, 30)
+        if b == "enum": return r.choice(enum_vals(table, c))
         return r.choice(POOL[b])
     if w == "null": return {"null": {"col": c, "is": r.random() < .5}}
     if w == "like": return {"like": {"col": c, "pat": r.choice(LIKE_PATS)}}
     if w == "in": return {"in": {"col": c, "vals": [val() for _ in range(r.randint(0, 4))]}}
-    ops = ["eq", "ne"] if b in ("bool", "text") and r.random() < .6 else ["eq", "ne", "lt", "le", "gt", "ge"]
+    ops = ["eq", "ne"] if b == "enum" or (b in ("bool", "text") and r.random() < .6) else ["eq", "ne", "lt", "le", "gt", "ge"]
     return {"cmp": {"col": c, "op": r.choice(ops), "val": val()}}
 
 # insub: (table, via) -> (own column, target table, target column)

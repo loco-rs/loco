@@ -14,6 +14,7 @@ def mut(f):
         if mode == "missing_as_exists" and k == "rel" and isinstance(v, dict) and v.get("kind") == "missing": v = {**v, "kind": "exists"}
         if mode == "insub_neg_dropped" and k == "insub" and isinstance(v, dict) and v.get("neg"): v = {**v, "neg": False}
         if mode == "ts_cmp_negated" and k == "cmp" and v["col"] == "published_at": return {"not": {"cmp": v}}
+        if mode == "enum_eq_swapped" and k == "cmp" and v["col"] == "status" and v["op"] in ("eq", "ne"): v = {**v, "op": "ne" if v["op"] == "eq" else "eq"}
         if mode == "in_first_dropped" and k == "in" and v["vals"]: v = {**v, "vals": v["vals"][1:]}
         out[k] = mut(v) if isinstance(v, (dict, list)) else v
     return out
