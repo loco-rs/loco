@@ -14,12 +14,26 @@ def mut(f):
         if mode == "in_first_dropped" and k == "in" and v["vals"]: v = {**v, "vals": v["vals"][1:]}
         out[k] = mut(v) if isinstance(v, (dict, list)) else v
     return out
+def mstep(x):
+    x = dict(x)
+    if x["w"] == "tx":
+        x["steps"] = [mstep(y) for y in x["steps"]]
+        if mode == "rollback_commits" and x["end"] == "rollback": x["end"] = "commit"
+        return x
+    if "where" in x: x["where"] = mut(x["where"])
+    if mode == "update_drops_set" and x["w"] == "update" and len(x["set"]) > 1: x["set"] = dict(list(x["set"].items())[:-1])
+    if mode == "inc_off_by_one" and x["w"] == "update":
+        x["set"] = {c: ({"inc": v["inc"] + 1} if isinstance(v, dict) else v) for c, v in x["set"].items()}
+    return x
 def mtree(t):
     t = dict(t)
+    if "seq" in t: t["seq"] = [mstep(x) for x in t["seq"]]
     if "where" in t: t["where"] = mut(t["where"])
     if mode == "limit_off_by_one" and t.get("limit"): t["limit"] += 1
     if mode == "offset_ignored": t.pop("offset", None)
     return t
-real = os.environ.get("QGEN_REAL", "/var/tmp/uit/debug/qgen-loco")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qgen
+real = qgen.binary("QGEN_REAL")
 data = "".join(json.dumps(mtree(json.loads(l))) + "\n" for l in sys.stdin if l.strip())
 sys.stdout.write(subprocess.run([real, sys.argv[1]], input=data, capture_output=True, text=True).stdout)

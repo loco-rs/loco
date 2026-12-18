@@ -24,6 +24,9 @@
 # coverage.py reads. No matching run, a missing dialect log, a tag error or a failing tagged test
 # fails the step.
 #
+# Step 7 (D3831) first writes traces/corpus-<dialect>.jsonl from the step-1 logs and the SPEC `Cov:`
+# ids (loco-orm-corpus/maturity/tools/corpus_traces.py); a failure there fails step 7.
+#
 # Exit: 0 every step ran and passed; 1 a step failed; 2 usage/setup error;
 # 3 no failure, but a step's instrument is missing.
 set -uo pipefail
@@ -195,9 +198,11 @@ fi
 # Step 7: coverage and curve.
 echo "== step 7 curve"
 t=$(now)
+$PY "$M/tools/corpus_traces.py" --logs "$OUT/logs" --run "round-$N" --out-dir "$OUT/traces" \
+  >"$OUT/logs/corpus-traces.log" 2>&1; trc=$?
 $PY "$HERE/coverage.py" --traces "$OUT/traces" --out "$OUT/coverage.json" >"$OUT/logs/coverage.log" 2>&1; crc=$?
 $PY "$HERE/curve.py" append --round "$N" --novelty "$NOV" --curve "$OUT/curve-line.jsonl" >"$OUT/logs/curve.log" 2>&1; vrc=$?
-st=pass; rc=0; [ $crc -ne 0 ] || [ $vrc -ne 0 ] && { st=fail; rc=1; }
+st=pass; rc=0; [ $trc -ne 0 ] || [ $crc -ne 0 ] || [ $vrc -ne 0 ] && { st=fail; rc=1; }
 rec 7 curve all $st $rc $(( $(now) - t )) 0
 
 $PY - "$S" "$OUT" "$CAL" <<'EOF'

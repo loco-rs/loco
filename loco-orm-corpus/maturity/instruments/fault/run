@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fault instrument entry point (INSTRUMENTS.md). Never invokes cargo: the `fault` binary of the
+# workspace must already be built. Run from the repository root.
+for d in "${CARGO_TARGET_DIR:-}" target; do
+  [ -n "$d" ] || continue
+  for p in release debug; do
+    if [ -x "$d/$p/fault" ]; then exec "$d/$p/fault" "$@"; fi
+  done
+done
+echo "fault: binary not found (looked for target/{release,debug}/fault); build the workspace first" >&2
+exit 2
