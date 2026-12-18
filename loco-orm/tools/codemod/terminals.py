@@ -51,6 +51,8 @@ IDENT_ROLE_TX = {'tx', 'txn', 'trx', 'transaction'}
 
 
 NOT_TERMINALS = {'connect', 'get'}
+# Until CORE converts them (Graph::save/save_ref/save_saved, with_lock); `.save` cannot be told from a model's by name.
+DEFERRED = {'save', 'save_ref', 'save_saved', 'with_lock'}
 
 
 def names_from_index(path):
@@ -69,7 +71,7 @@ def names_from_index(path):
     # closure/callback tails (`each(db, f)`, `assert_*(db, fut)`) keep the executor first: not terminals here.
     # Not terminals: `Registry::connect(app, shard, db: Db)` takes the handle by value, and fixture
     # `Fixtures::get(label, db)` is a fixture API (unchanged by e9).
-    return out - NOT_TERMINALS
+    return out - NOT_TERMINALS - DEFERRED
 
 
 def split_top(s):
