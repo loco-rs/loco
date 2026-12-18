@@ -2134,8 +2134,23 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     #[inline(always)]
     pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        SCOPED.scope(self.slot(), fut)
+    }
+
+    /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
+    /// future is not moved in (D3838): `db.scope_with(|| handler(req))`.
+    #[inline(always)]
+    pub fn scope_with<F: Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> impl Future<Output = F::Output> {
+        SCOPED.scope(self.slot(), async move { make().await })
+    }
+
+    /// The scope slot: the one `connect` built (D3837), or a fresh one for a derived handle.
+    fn slot(&self) -> Arc<dyn DynExec> {
         let slot = self.scoped.clone();
-        SCOPED.scope(slot.unwrap_or_else(|| Arc::new(self.clone())), fut)
+        slot.unwrap_or_else(|| Arc::new(self.clone()))
     }
 
     fn downgrade(&self) -> WeakDb {
