@@ -55,6 +55,11 @@ pub struct Expr<S, T, N = NotNull> {
     _marker: PhantomData<fn() -> (S, T, N)>,
 }
 
+/// `func(args)` as a typed expression.
+pub(crate) fn func_expr<S, T, N>(func: Func, args: Vec<Node>) -> Expr<S, T, N> {
+    Expr::from_node(Node::Func(func, args))
+}
+
 impl<S, T, N> Expr<S, T, N> {
     #[must_use]
     pub(crate) fn from_node(node: Node) -> Self {
@@ -2122,10 +2127,10 @@ where
             <Self::Type as ArrayType>::Item,
         >,
     {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::Pg("array_append"),
             vec![self.into_node(), value.operand_node().0],
-        ))
+        )
     }
 
     /// `array_prepend(value, self)`.
@@ -2137,10 +2142,10 @@ where
             <Self::Type as ArrayType>::Item,
         >,
     {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::Pg("array_prepend"),
             vec![value.operand_node().0, self.into_node()],
-        ))
+        )
     }
 
     /// `array_remove(self, value)`: every element equal to the value goes.
@@ -2152,10 +2157,10 @@ where
             <Self::Type as ArrayType>::Item,
         >,
     {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::Pg("array_remove"),
             vec![self.into_node(), value.operand_node().0],
-        ))
+        )
     }
 
     /// `array_cat(self, other)`.
@@ -2163,15 +2168,15 @@ where
         self,
         other: V,
     ) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::Pg("array_cat"),
             vec![self.into_node(), other.operand_node().0],
-        ))
+        )
     }
 
     /// `cardinality(self)`: the number of elements (0 for an empty array).
     fn cardinality(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![self.into_node()]))
+        func_expr(Func::Pg("cardinality"), vec![self.into_node()])
     }
 }
 
@@ -2668,12 +2673,12 @@ impl<A, T, N> Expr<Agg<A>, T, N> {
 
 /// `COUNT(expr)`: the rows where `expr` is not NULL.
 pub fn count_of<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull> {
-    Expr::from_node(Node::Func(Func::Count, vec![expr.into_node()]))
+    func_expr(Func::Count, vec![expr.into_node()])
 }
 
 /// `COUNT(DISTINCT expr)`.
 pub fn count_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull> {
-    Expr::from_node(Node::Func(Func::CountDistinct, vec![expr.into_node()]))
+    func_expr(Func::CountDistinct, vec![expr.into_node()])
 }
 
 /// A type `SUM` is defined for, and the type of the sum.
@@ -2771,7 +2776,7 @@ where
     X: IntoExpr,
     X::Type: DecimalAverage,
 {
-    Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
+    func_expr(Func::Avg, vec![expr.into_node()])
 }
 
 /// `AVG(DISTINCT expr)` as a [`Decimal`], sent as written: Rails' `distinct.average(:col)` of an
@@ -2781,7 +2786,7 @@ where
     X: IntoExpr,
     X::Type: DecimalAverage,
 {
-    Expr::from_node(Node::Func(Func::AvgDistinct, vec![expr.into_node()]))
+    func_expr(Func::AvgDistinct, vec![expr.into_node()])
 }
 
 /// `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a
@@ -2790,17 +2795,17 @@ pub fn avg_interval<X>(expr: X) -> Expr<Agg<X::Scope>, crate::pg_value::PgInterv
 where
     X: IntoExpr<Type = crate::pg_value::PgInterval>,
 {
-    Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
+    func_expr(Func::Avg, vec![expr.into_node()])
 }
 
 /// `MIN(expr)`; NULL over no rows.
 pub fn min<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
-    Expr::from_node(Node::Func(Func::Min, vec![expr.into_node()]))
+    func_expr(Func::Min, vec![expr.into_node()])
 }
 
 /// `MAX(expr)`; NULL over no rows.
 pub fn max<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
-    Expr::from_node(Node::Func(Func::Max, vec![expr.into_node()]))
+    func_expr(Func::Max, vec![expr.into_node()])
 }
 
 /// A function the caller names (Rails `Arel::Nodes::NamedFunction`): `function::<i64>("omg", [raw_expr::<i64>("*")])` is
@@ -2818,12 +2823,12 @@ pub fn function<T: SqlType>(
 
 /// `MIN(DISTINCT expr)`; NULL over no rows.
 pub fn min_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
-    Expr::from_node(Node::Func(Func::MinDistinct, vec![expr.into_node()]))
+    func_expr(Func::MinDistinct, vec![expr.into_node()])
 }
 
 /// `MAX(DISTINCT expr)`; NULL over no rows.
 pub fn max_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
-    Expr::from_node(Node::Func(Func::MaxDistinct, vec![expr.into_node()]))
+    func_expr(Func::MaxDistinct, vec![expr.into_node()])
 }
 
 /// `COALESCE(expr, fallback)`: never NULL.
@@ -2832,10 +2837,10 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Coalesce,
         vec![expr.into_node(), Node::Bind(fallback.into_bind())],
-    ))
+    )
 }
 
 /// `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
@@ -2847,10 +2852,10 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Coalesce,
         vec![expr.into_node(), Node::Bind(fallback.into_bind())],
-    ))
+    )
 }
 
 /// The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
@@ -2860,10 +2865,10 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Greatest,
         vec![expr.into_node(), Node::Bind(other.into_bind())],
-    ))
+    )
 }
 
 /// The smaller of an expression and a value, row by row (`LEAST(x, v)`; SQLite's scalar
@@ -2873,10 +2878,10 @@ where
     X: IntoExpr,
     V: Value<X, X::Type>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Least,
         vec![expr.into_node(), Node::Bind(other.into_bind())],
-    ))
+    )
 }
 
 /// The expression `coalesce_of(X, Y)` builds.
@@ -2893,10 +2898,10 @@ where
     X: IntoExpr,
     Y: IntoExpr<Type = X::Type>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Coalesce,
         vec![first.into_node(), fallback.into_node()],
-    ))
+    )
 }
 
 /// A value read from a table the query joins, written as a value of the table being updated
@@ -2909,7 +2914,7 @@ pub fn joined<M, X: IntoExpr>(expr: X) -> Expr<M, X::Type, X::Null> {
 
 /// `lower(expr)`.
 pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
-    Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))
+    func_expr(Func::Lower, vec![expr.into_node()])
 }
 
 /// `expr COLLATE collation`: compare, sort or group text under a collation for one statement
@@ -2932,36 +2937,36 @@ pub fn collate<X: IntoExpr<Type = String>>(
 
 /// `upper(expr)`.
 pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
-    Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
+    func_expr(Func::Upper, vec![expr.into_node()])
 }
 
 /// `rtrim(expr)`: the text without its trailing spaces. A `char(n)` column is blank-padded to
 /// `n`, so `rtrim(city).eq("SPRINGFIELD")` is the comparison that ignores the padding.
 pub fn rtrim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
-    Expr::from_node(Node::Func(Func::RTrim, vec![expr.into_node()]))
+    func_expr(Func::RTrim, vec![expr.into_node()])
 }
 
 /// `ltrim(expr)`: the text without its leading spaces.
 pub fn ltrim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
-    Expr::from_node(Node::Func(Func::LTrim, vec![expr.into_node()]))
+    func_expr(Func::LTrim, vec![expr.into_node()])
 }
 
 /// `trim(expr)`: the text without leading or trailing spaces.
 pub fn trim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
-    Expr::from_node(Node::Func(Func::Trim, vec![expr.into_node()]))
+    func_expr(Func::Trim, vec![expr.into_node()])
 }
 
 /// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
 /// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
 /// argument.
 pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable> {
-    Expr::from_node(Node::Func(Func::Extract(part), vec![expr.into_node()]))
+    func_expr(Func::Extract(part), vec![expr.into_node()])
 }
 
 /// The calendar date of a timestamp or date expression: `date(x)` on SQLite, `CAST(x AS DATE)`
 /// on PostgreSQL. Group by it for per-day buckets. NULL for a NULL argument.
 pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null> {
-    Expr::from_node(Node::Func(Func::Date, vec![expr.into_node()]))
+    func_expr(Func::Date, vec![expr.into_node()])
 }
 
 /// A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
@@ -2970,14 +2975,14 @@ pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
     unit: TruncUnit,
     expr: X,
 ) -> Expr<X::Scope, Timestamp, X::Null> {
-    Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
+    func_expr(Func::DateTrunc(unit), vec![expr.into_node()])
 }
 
 /// A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on
 /// SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. NULL for a NULL argument. The
 /// step of a recursive day series (`Query::recursive_cte`).
 pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null> {
-    Expr::from_node(Node::Func(Func::AddDays(days), vec![expr.into_node()]))
+    func_expr(Func::AddDays(days), vec![expr.into_node()])
 }
 
 /// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
@@ -2988,10 +2993,10 @@ where
     A: IntoExpr<Type = Timestamp>,
     B: IntoExpr<Type = Timestamp>,
 {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::SecondsBetween,
         vec![later.into_node(), earlier.into_node()],
-    ))
+    )
 }
 
 /// The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`.
@@ -3013,16 +3018,16 @@ pub fn days_between<A: IntoExpr, B: IntoExpr>(
     later: A,
     earlier: B,
 ) -> Expr<A::Scope, i64, Nullable> {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::DaysBetween,
         vec![later.into_node(), earlier.into_node()],
-    ))
+    )
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
 /// argument's.
 pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
-    Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
+    func_expr(Func::Abs, vec![expr.into_node()])
 }
 
 /// `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as
@@ -3030,10 +3035,10 @@ pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
 /// argument's. `digits` is bound as a 32-bit integer, the width PostgreSQL's `round(numeric, int)`
 /// takes.
 pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null> {
-    Expr::from_node(Node::Func(
+    func_expr(
         Func::Round,
         vec![expr.into_node(), Node::Bind(Bind::I32(digits))],
-    ))
+    )
 }
 
 /// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
@@ -3045,10 +3050,7 @@ pub fn round_mode<X: IntoExpr>(
     digits: i32,
     mode: crate::ast::RoundMode,
 ) -> Expr<X::Scope, X::Type, X::Null> {
-    Expr::from_node(Node::Func(
-        Func::RoundMode(mode, digits),
-        vec![expr.into_node()],
-    ))
+    func_expr(Func::RoundMode(mode, digits), vec![expr.into_node()])
 }
 
 /// `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the

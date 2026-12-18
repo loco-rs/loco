@@ -2254,7 +2254,7 @@ Naming a model no link of the relation reaches panics the first time the relatio
 
 ## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
 
-**`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
+**`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
 (`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
 records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
 kept out of statement hooks and logs; a migration clears the cache.
@@ -2984,7 +2984,7 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 
 - `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
 - `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
-- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().set(Firm::name, "David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
 
 ## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
 
@@ -3519,7 +3519,7 @@ SQLite and PostgreSQL. What they added:
   `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
   the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
   (`tests/xi_self_exists.rs`).
-- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().set(Badge::title, "x"), db)` is
   `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
   on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
   as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).

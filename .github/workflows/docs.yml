@@ -61,8 +61,12 @@ jobs:
     steps:
       - name: Checkout the code
         uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-13
       - name: Check the agent skill is in sync with the crate
+        env:
+          LOCO_RUSTDOC_TOOLCHAIN: nightly-2026-12-13
         run: cargo run -p xtask -- agent-skill --check
 
   # Builds the deployed site (Astro/Starlight in website/). The `check` job

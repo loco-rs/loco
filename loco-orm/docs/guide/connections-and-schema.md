@@ -728,7 +728,7 @@ let retried = dirty.update_saved(&db).await?;          // topic.save; topic.save
 # Ok(()) }
 ```
 
-**A new record's changes.** `Topic::new().title("x")` answers `changes()`, `will_save_change_to(col)` and
+**A new record's changes.** `Topic::new().set(Topic::title, "x")` answers `changes()`, `will_save_change_to(col)` and
 `attribute_change(col)` (`(None, Some("x"))`: a new record's `was` is NULL).
 
 **A belongs_to's changes.** `change.association_changed(Book::order)` is `book.order_changed?` (its foreign key
@@ -1035,7 +1035,7 @@ assert_eq!(Line::find(1, db).await?.total, 30);
 ```
 
 A generated column is read, never written. `#[column(generated)]` gives the field no setter on the create shape
-or the changeset (so `Line::new().total(..)` does not compile), leaves it out of every INSERT and UPDATE, and
+or the changeset (so `Line::new().set(Line::total, ..)` does not compile), leaves it out of every INSERT and UPDATE, and
 `new_from` does not copy it; a create does not ask for it, and the row that comes back carries the computed value.
 `generated` is a stored column on both databases; `generated_virtual` is computed on read and exists on SQLite only,
 so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
