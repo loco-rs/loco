@@ -1440,6 +1440,7 @@ impl WeakDb {
             default_isolation: self.default_isolation,
             query_context: self.query_context.clone(),
             guards: self.guards.clone(),
+            scoped: None,
         })
     }
 }
@@ -1521,6 +1522,7 @@ pub struct Db {
     /// transaction on the pool keeps them (Rails' `no_touching` is class state, so it holds
     /// inside every transaction the save opens).
     guards: Option<Arc<Guards>>,
+    scoped: Option<Arc<dyn DynExec>>, // this handle as a `Db::scope` slot (D3837); None if derived
 }
 
 /// The tables a guard covers.
@@ -2083,10 +2085,11 @@ impl Db {
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
         hooks.set_commit_first(options.commit_first);
-        let db = Self {
+        let mut db = Self {
             default_isolation: options.default_isolation,
             query_context: None,
             guards: None,
+            scoped: None,
             inner: Arc::new(DbInner {
                 tx_faults: TxFaults::default(),
                 pool,
@@ -2111,6 +2114,7 @@ impl Db {
             }),
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
+        db.scoped = Some(Arc::new(db.clone()));
         let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
         if default.as_ref().is_none_or(|d| d.upgrade().is_none()) {
             *default = Some(db.downgrade());
@@ -2130,7 +2134,8 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     #[inline(always)]
     pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
-        SCOPED.scope(Arc::new(self.clone()), fut)
+        let slot = self.scoped.clone();
+        SCOPED.scope(slot.unwrap_or_else(|| Arc::new(self.clone())), fut)
     }
 
     fn downgrade(&self) -> WeakDb {
@@ -2542,6 +2547,7 @@ impl Db {
         )?;
         Ok(Db {
             default_isolation: Some(level),
+            scoped: None,
             ..self.clone()
         })
     }
@@ -2568,6 +2574,7 @@ impl Db {
     pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
         Db {
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
+            scoped: None,
             ..self.clone()
         }
     }
@@ -2583,6 +2590,7 @@ impl Db {
         guards.routes = Routes(Some(registry));
         Db {
             guards: Some(Arc::new(guards)),
+            scoped: None,
             ..self.clone()
         }
     }
@@ -2607,6 +2615,7 @@ impl Db {
         set.tables.extend(tables.iter().copied());
         Db {
             guards: Some(Arc::new(guards)),
+            scoped: None,
             ..self.clone()
         }
     }

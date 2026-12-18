@@ -2636,12 +2636,9 @@ impl TableBuilder {
                 if !add {
                     added = added.iter().rev().map(Op::invert).collect();
                 }
-                let last = added.pop();
+                let Some(last) = added.pop() else { return true };
                 ops.extend(added);
-                match last {
-                    Some(op) => op,
-                    None => return true,
-                }
+                last
             }
             _ => return false,
         };
