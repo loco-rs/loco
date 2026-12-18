@@ -30,6 +30,7 @@ const PROBE: &str = "scope_probe";
 #[derive(Clone, Copy, Debug)]
 enum Backend {
     Sqlite,
+    #[cfg_attr(not(feature = "postgres"), allow(dead_code))]
     Postgres,
 }
 

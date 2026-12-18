@@ -2139,6 +2139,25 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     }
 }
 
+/// The items of an inverse that seeds nothing: the loads pass through untouched.
+macro_rules! unseeded_inverse {
+    ($info:expr) => {
+        type Set<N: LoadSet<R::Target>> = N;
+        fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+            nested
+        }
+        type Lazy<L: LoadSet<R::Target>> = L;
+        fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
+            loads
+        }
+        type Eager = ();
+        fn eager() -> Self::Eager {}
+        fn info() -> Option<RelationInfo> {
+            $info
+        }
+    };
+}
+
 /// The inverse of an `as =` relation (Rails finds it automatically: the target's
 /// `belongs_to ..., polymorphic: true` field). It has no single relation to hand back, so it
 /// seeds nothing and only answers `has_inverse`.
@@ -2147,19 +2166,7 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
 pub struct PolymorphicInverse;
 
 impl<R: Relation> Inverse<R> for PolymorphicInverse {
-    type Set<N: LoadSet<R::Target>> = N;
-    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
-        nested
-    }
-    type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
-        loads
-    }
-    type Eager = ();
-    fn eager() -> Self::Eager {}
-    fn info() -> Option<RelationInfo> {
-        None
-    }
+    unseeded_inverse!(None);
     fn declared() -> bool {
         true
     }
@@ -2249,19 +2256,7 @@ where
 pub struct NoInverse;
 
 impl<R: Relation> Inverse<R> for NoInverse {
-    type Set<N: LoadSet<R::Target>> = N;
-    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
-        nested
-    }
-    type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
-        loads
-    }
-    type Eager = ();
-    fn eager() -> Self::Eager {}
-    fn info() -> Option<RelationInfo> {
-        None
-    }
+    unseeded_inverse!(None);
 }
 
 /// `inverse_of = I`: `I` is a relation from the target back to the source.
@@ -2304,19 +2299,7 @@ where
     R: Relation,
     I: Relation<Source = R::Target, Target = R::Source>,
 {
-    type Set<N: LoadSet<R::Target>> = N;
-    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
-        nested
-    }
-    type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
-        loads
-    }
-    type Eager = ();
-    fn eager() -> Self::Eager {}
-    fn info() -> Option<RelationInfo> {
-        Some(RelationInfo::of::<I>())
-    }
+    unseeded_inverse!(Some(RelationInfo::of::<I>()));
 }
 
 /// An inverse as `#[model]` writes it for every relation: what the target model marks its rows

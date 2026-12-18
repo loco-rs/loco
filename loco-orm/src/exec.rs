@@ -45,8 +45,8 @@ pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub use erased::Current;
-use erased::DynExec;
 pub(crate) use erased::Erased;
+use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
@@ -819,18 +819,10 @@ pub(crate) fn session_of(db: &impl Executor) -> Option<Arc<AtomicBool>> {
 /// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
 /// `async_enabled?` (the pool runs statements concurrently) and `current_transaction.joinable?`.
 pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
-    let (joinable, enabled) = match db.__tx_ref() {
-        Some(TxRef::Tx(t)) => (
-            t.is_joinable(),
-            t.core.pool.supports_concurrent_connections(),
-        ),
-        Some(TxRef::Savepoint(s)) => (
-            s.is_joinable(),
-            s.core.pool.supports_concurrent_connections(),
-        ),
-        None => return Ok(()),
+    let Some(tx) = db.__tx_ref() else {
+        return Ok(());
     };
-    if joinable && enabled {
+    if tx.is_joinable() && tx.core().pool.supports_concurrent_connections() {
         return Err(Error::AsynchronousQueryInsideTransaction);
     }
     Ok(())
@@ -993,6 +985,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// own transaction (SPEC §6.9).
     #[doc(hidden)]
     fn __pool(&self) -> Option<&Db> {
+        None
+    }
+    /// This executor when it is a bare [`Db`], never a wrapper around one (D3835).
+    #[doc(hidden)]
+    fn __as_db(&self) -> Option<&Db> {
         None
     }
     /// The pool a bulk write opens its own transaction on when it needs several statements
@@ -1454,18 +1451,28 @@ impl Current {
     /// # Errors
     /// `Error::Configuration` when there is neither.
     pub fn get() -> Result<Self> {
-        if let Ok(scoped) = SCOPED.try_with(Arc::clone) {
-            return Ok(Self::new(scoped));
+        if let Ok(scoped) = SCOPED.try_with(|s| Self(Slot::Shared(Arc::clone(s)))) {
+            return Ok(scoped);
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
         match default.as_ref().and_then(WeakDb::upgrade) {
-            Some(db) => Ok(Self::new(Arc::new(db))),
+            Some(db) => Ok(Self(Slot::Db(db))),
             None => Err(Error::Configuration(
                 "no database to run on: pass one (`&db`), run inside `db.scope(..)`, or open one \
                  with `Db::connect` (or name it with `db.set_default()`)"
                     .into(),
             )),
         }
+    }
+
+    /// The database [`Current::get`] resolves to; in a transaction scope, the pool behind it.
+    #[must_use]
+    pub fn db() -> Option<Db> {
+        let current = Self::get().ok()?;
+        current
+            .__pool()
+            .cloned()
+            .or_else(|| Some(current.__tx_ref()?.core().pool.clone()))
     }
 }
 
@@ -1498,7 +1505,7 @@ where
         Error::Configuration("the current executor has no pool to open a transaction on".into())
     })?;
     drop(current);
-    db.transaction(async |tx| f(&Current::new(tx.shared())).await)
+    db.transaction(async |tx| f(&Current(Slot::Shared(tx.shared()))).await)
         .await
 }
 
@@ -2121,8 +2128,9 @@ impl Db {
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
     /// A `transaction(..)` block inside scopes its own transaction.
-    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
-        SCOPED.scope(Arc::new(self.clone()), fut).await
+    #[inline(always)]
+    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        SCOPED.scope(Arc::new(self.clone()), fut)
     }
 
     fn downgrade(&self) -> WeakDb {
@@ -3138,7 +3146,8 @@ impl Executor for Db {
         async move {
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
-                return Ok(self.__fetch(statement).await?.into_iter().next());
+                // Boxed so this rare path does not size every read (D3835).
+                return Ok(Box::pin(self.__fetch(statement)).await?.into_iter().next());
             }
             self.inner.hooks.report(&statement.reports)?;
             self.inner
@@ -3196,6 +3205,9 @@ impl Executor for Db {
         }
     }
     fn __pool(&self) -> Option<&Db> {
+        Some(self)
+    }
+    fn __as_db(&self) -> Option<&Db> {
         Some(self)
     }
 }
@@ -5061,6 +5073,12 @@ impl TxRef<'_> {
         match self {
             Self::Tx(t) => t.is_joinable(),
             Self::Savepoint(s) => s.is_joinable(),
+        }
+    }
+    fn core(&self) -> &TxCore {
+        match self {
+            Self::Tx(t) => &t.core,
+            Self::Savepoint(s) => s.core,
         }
     }
 }

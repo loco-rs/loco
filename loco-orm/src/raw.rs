@@ -24,8 +24,19 @@ fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
 }
 
 /// The placeholder builders every raw statement shares; `portable` adds `bind_null` and
-/// [`portable`](RawExecute::portable).
+/// [`portable`](RawExecute::portable), `named` adds [`named`](RawExecute::named).
 macro_rules! binders {
+    (named $($rest:tt)*) => {
+        binders!($($rest)*);
+
+        /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
+        /// event's [`name`](crate::exec::StatementEvent::name) answers it.
+        #[must_use]
+        pub const fn named(mut self, name: &'static str) -> Self {
+            self.name = Some(name);
+            self
+        }
+    };
     () => {
         /// Bind the next placeholder.
         #[allow(clippy::needless_pass_by_value)]
@@ -76,15 +87,7 @@ pub fn execute(text: &str) -> RawExecute {
 }
 
 impl RawExecute {
-    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
-    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
-    #[must_use]
-    pub const fn named(mut self, name: &'static str) -> Self {
-        self.name = Some(name);
-        self
-    }
-
-    binders!(portable);
+    binders!(named portable);
 
     /// Run the statement and return the number of affected rows. A statement that
     /// may write needs the primary: this does not compile on a `Replica`.
@@ -721,15 +724,7 @@ pub fn select_all(text: &str) -> SelectAll {
 }
 
 impl SelectAll {
-    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
-    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
-    #[must_use]
-    pub const fn named(mut self, name: &'static str) -> Self {
-        self.name = Some(name);
-        self
-    }
-
-    binders!();
+    binders!(named);
 
     /// `connection.exec_query(text)`: the statement reads, but the query cache treats it as a
     /// write and forgets every cached read before it is sent (Rails cannot tell what
@@ -957,15 +952,7 @@ pub fn insert(text: &str) -> RawInsert {
 }
 
 impl RawInsert {
-    /// Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
-    /// event's [`name`](crate::exec::StatementEvent::name) answers it.
-    #[must_use]
-    pub const fn named(mut self, name: &'static str) -> Self {
-        self.name = Some(name);
-        self
-    }
-
-    binders!();
+    binders!(named);
 
     /// `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema,
     /// `PRAGMA table_xinfo` and the table's `sqlite_master` row on SQLite, both named `SCHEMA`) and take it as
