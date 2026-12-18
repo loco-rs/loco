@@ -87,11 +87,9 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
     ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
-    ("geodata", "pg", "GD05-GD08: same as arrayjson (`jsonb_extract_path(json, unknown)`)"),
-    ("guild", "pg", "G05 on: SELECT DISTINCT with an ORDER BY column that is not selected (42P10)"),
-    ("scopesx2", "pg", "X05-X06: same as guild (42P10)"),
-    ("wherex", "sqlite", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
-    ("wherex", "pg", "WH06 `associated_both` returns [3,3,6] where ActiveRecord returns [3,6] (duplicate join row)"),
+    ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
+    ("trial_xj", "sqlite", "T13 `update_all` without `no_touch` leaves `updated_at` where ActiveRecord's reference stamps it (table issues, row 3)"),
+    ("trial_xj", "pg", "T13 `update_all` without `no_touch` leaves `updated_at` where ActiveRecord's reference stamps it (table issues, row 3)"),
     ("callbackscope", "sqlite", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
     ("callbackscope", "pg", "C11 `new_record?` read inside a callback: loco false, ActiveRecord true"),
     ("errorsapi", "sqlite", "E05 a different set of validations runs (loco: email blank; ActiveRecord: handle, name, role)"),
@@ -141,6 +139,13 @@ fn every_corpus_app() {
         "found only {} corpus apps with a SPEC.md; is loco-orm-corpus/apps missing?",
         apps.len()
     );
+    // Named explicitly: these two once failed to build (hidden framework items) and must stay in the gate.
+    for must in ["callbacksx3", "sqllog"] {
+        assert!(
+            apps.iter().any(|a| a == must),
+            "{must} is missing from the corpus apps with a SPEC.md"
+        );
+    }
     for (app, dialect, _) in KNOWN_FAILING {
         assert!(
             apps.iter().any(|a| a == app) && matches!(*dialect, "sqlite" | "pg"),
@@ -151,6 +156,11 @@ fn every_corpus_app() {
     // The bare server URL: corpus_diff.py makes pid-named databases of its own, and the
     // isolation schema of `pg_url()` would leak into the recorded registry keys.
     let pg_url = crate::common::pg_server_url().ok();
+    // No silent skip: a gate that quietly drops the pg axis is not the gate.
+    assert!(
+        pg_url.is_some() || std::env::var("LOCO_ORM_KPI_APPS_SQLITE_ONLY").is_ok_and(|v| v == "1"),
+        "LOCO_ORM_KPI_APPS=1 needs ORM_PG_URL (the pg axis); set LOCO_ORM_KPI_APPS_SQLITE_ONLY=1 to run sqlite only on purpose"
+    );
     let mut runs: Vec<(&str, &'static str, Option<&str>)> = Vec::new();
     for app in &apps {
         runs.push((app, "sqlite", None));
@@ -161,6 +171,8 @@ fn every_corpus_app() {
     let next = AtomicUsize::new(0);
     let problems = std::sync::Mutex::new(Vec::<String>::new());
     let known_still_failing = AtomicUsize::new(0);
+    let xpass = AtomicUsize::new(0);
+    let retried = std::sync::Mutex::new(Vec::<String>::new());
     std::thread::scope(|scope| {
         for _ in 0..jobs() {
             scope.spawn(|| loop {
@@ -173,13 +185,27 @@ fn every_corpus_app() {
                 // running in the background, which a loaded machine can answer differently.
                 let mut result = diff(app, url);
                 if known.is_none() && matches!(result, Err(Failure::Differs(_))) {
+                    let first = match &result {
+                        Err(Failure::Differs(t)) => t.lines().next().unwrap_or("").to_string(),
+                        _ => String::new(),
+                    };
                     result = diff(app, url);
+                    retried
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push(format!(
+                            "{app} {dialect}: differed once ({first}); second run {}",
+                            if result.is_ok() { "matched" } else { "differed too" }
+                        ));
                 }
                 let note = match (result, known) {
                     (Ok(()), None) => continue,
-                    (Ok(()), Some(why)) => format!(
+                    (Ok(()), Some(why)) => {
+                        xpass.fetch_add(1, Ordering::SeqCst);
+                        format!(
                         "XPASS {app} {dialect}: now matches ActiveRecord; remove it from KNOWN_FAILING ({why})"
-                    ),
+                        )
+                    }
                     (Err(Failure::Differs(_)), Some(_)) => {
                         known_still_failing.fetch_add(1, Ordering::SeqCst);
                         continue;
@@ -196,11 +222,19 @@ fn every_corpus_app() {
     });
     let mut problems = problems.into_inner().unwrap_or_default();
     problems.sort();
+    let mut retried = retried.into_inner().unwrap_or_default();
+    retried.sort();
+    for r in &retried {
+        eprintln!("kpi12_apps: RETRIED {r}");
+    }
     eprintln!(
-        "kpi12_apps: {} apps, {} runs, {} known-failing still failing",
+        "kpi12_apps: dialects {}; {} apps, {} runs, {} known-failing still failing, {} retried, {} XPASS",
+        if pg_url.is_some() { "sqlite+pg" } else { "sqlite only" },
         apps.len(),
         runs.len(),
-        known_still_failing.load(Ordering::SeqCst)
+        known_still_failing.load(Ordering::SeqCst),
+        retried.len(),
+        xpass.load(Ordering::SeqCst)
     );
     assert!(
         problems.is_empty(),

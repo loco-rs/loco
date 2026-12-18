@@ -256,7 +256,13 @@ async fn g05(db: &Db) -> Value {
         "apprentices_of_2": names(Member::find(2, db).await.unwrap().related(Member::apprentices), db).await,
         "roots": names(Member::filter(Member::mentor_id.is_null()), db).await,
         "leaves": names(Member::filter(Member::apprentices.missing()), db).await,
-        "mentors": names(Member::filter(Member::apprentices.exists()).distinct(), db).await,
+        "mentors": Member::filter(Member::apprentices.exists())
+            .distinct()
+            .order(Member::name)
+            .select(Member::name)
+            .all(db)
+            .await
+            .unwrap(),
         "tree": tree,
     })
 }
