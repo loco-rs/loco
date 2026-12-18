@@ -12,3 +12,15 @@
 2026-12-18T23:15:45Z part b end
 2026-12-18T23:15:53Z part c start at 3505c83ed
 2026-12-18T23:15:54Z   - redis check: LOCO_TEST_REDIS_SERVER=1, redis-server answered PING
+2026-12-18T23:19:34Z   - loco-rs sqlite: 1524 passed, 0 failed, 49 ignored (tally rc=0)
+2026-12-18T23:19:34Z part c end
+2026-12-18T23:19:34Z part d start at f0b9b4db9
+2026-12-18T23:19:34Z   - redis check: LOCO_TEST_REDIS_SERVER=1, redis-server answered PING
+2026-12-18T23:22:09Z   - loco-rs postgres: 1524 passed, 0 failed, 49 ignored (tally rc=0)
+2026-12-18T23:22:09Z part d end
+2026-12-18T23:22:09Z part e start at f0b9b4db9
+2026-12-18T23:22:10Z   - eval rc=0
+2026-12-18T23:22:10Z   - round: not run here (maturity phase M1; round 1 step 6 reads this run with --verify-run 166)
+2026-12-18T23:22:10Z part e end
+2026-12-18T23:22:10Z part bench start at f0b9b4db9
+2026-12-18T23:27:44Z part bench interrupted by a container restart (bench-interrupted.log); PostgreSQL restarted, bench rerun from the start

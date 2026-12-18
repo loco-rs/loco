@@ -123,3 +123,1669 @@
    Compiling validator_derive v0.20.1
    Compiling serde_with_macros v3.25.0
    Compiling hyper-tls v0.6.0
+   Compiling html5ever v0.36.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling chrono-tz v0.10.4
+   Compiling tera v2.4.0
+   Compiling client-ip v0.2.1
+   Compiling opendal-service-s3 v0.58.2
+   Compiling parse-display-derive v0.9.1
+   Compiling rust-multipart-rfc7578_2 v0.8.0
+   Compiling hyperlocal v0.9.1
+   Compiling bb8 v0.9.1
+   Compiling reserve-port v2.5.0
+   Compiling assert-json-diff v2.0.2
+   Compiling scraper v0.25.0
+   Compiling axum-test v17.3.0
+   Compiling backtrace_printer v1.3.0
+   Compiling lettre v0.11.26
+   Compiling parse-display v0.9.1
+   Compiling bollard v0.20.2
+   Compiling rstest_macros v0.26.1
+   Compiling loco-rs v1.4.0 (/home/user/loco)
+warning: loco-rs@1.4.0: Building with the embedded-assets feature
+warning: loco-rs@1.4.0: Application directory: /home/user/loco
+warning: loco-rs@1.4.0: Assets will only be loaded from the application directory
+warning: loco-rs@1.4.0: embedded_assets: no `assets/` directory under `/home/user/loco` — nothing will be embedded, and views will fail at runtime with TemplateNotFound.
+warning: loco-rs@1.4.0: embedded_assets: CARGO_TARGET_DIR is set, which prevents the application directory from being detected. Unset it to use embedded assets.
+warning: loco-rs@1.4.0: Discovered directories for assets:
+warning: loco-rs@1.4.0: No asset files found
+   Compiling loco-gen v1.4.0 (/home/user/loco/loco-gen)
+   Compiling tracing-appender v0.2.6
+   Compiling bb8-redis v0.26.0
+   Compiling astral-tokio-tar v0.6.4
+   Compiling opendal v0.58.2
+   Compiling axum-client-ip v1.3.1
+   Compiling reqwest v0.12.28
+   Compiling serde_with v3.25.0
+   Compiling validator v0.20.0
+   Compiling axum-extra v0.10.3
+   Compiling tree-fs v0.3.1
+   Compiling itertools v0.14.0
+   Compiling dashmap v6.2.1
+   Compiling docker_credential v1.4.0
+   Compiling serial_test_derive v3.5.0
+   Compiling loco-macros v1.4.0 (/home/user/loco/loco-macros)
+   Compiling serde_variant v0.1.3
+   Compiling trybuild v1.0.128
+   Compiling testcontainers v0.27.3
+   Compiling serial_test v3.5.0
+   Compiling rstest v0.26.1
+    Finished `test` profile [unoptimized] target(s) in 2m 28s
+     Running unittests src/lib.rs (target/debug/deps/loco_rs-8d951db2e4efdfee)
+
+running 1175 tests
+test app::tests::test_extensions_contains ... ok
+test app::tests::test_extensions_get_cloned ... ok
+test app::tests::test_extensions_insert_and_get ... ok
+test app::tests::test_extensions_get_without_clone ... ok
+test app::tests::test_extensions_remove ... ok
+test auth::cookies::tests::a_tampered_value_reads_as_absent ... ok
+test auth::cookies::tests::a_signed_cookie_round_trips ... ok
+test auth::cookies::tests::a_value_signed_with_another_key_reads_as_absent ... ok
+test auth::cookies::tests::an_unsigned_value_reads_as_absent ... ok
+test app::tests::test_app_context_extensions ... ok
+test auth::cookies::tests::cookie_attributes_are_secure_by_default ... ok
+test app::tests::into_builder_carries_every_component_over ... ok
+test auth::cookies::tests::an_encrypted_cookie_round_trips_and_hides_its_value ... ok
+test auth::cookies::tests::derived_keys_are_deterministic_and_distinct ... ok
+test auth::cookies::tests::production_refuses_the_development_secret ... ok
+test auth::cookies::tests::secure_follows_an_https_host_unless_overridden ... ok
+test auth::cookies::tests::sealed_values_expire ... ok
+test auth::cookies::tests::sealed_values_expire_when_the_clock_travels ... ok
+test auth::jwt::tests::can_generate_token::case_2 ... ok
+test auth::jwt::tests::can_generate_token::case_4 ... ok
+test auth::jwt::tests::can_generate_token::case_1 ... ok
+test auth::jwt::tests::can_generate_token::case_3 ... ok
+test auth::jwt::tests::can_generate_token::case_6 ... ok
+test auth::jwt::tests::can_generate_token::case_5 ... ok
+test auth::jwt::tests::can_generate_token::case_7 ... ok
+test auth::jwt::tests::can_generate_token::case_8 ... ok
+test auth::jwt::tests::can_round_trip_with_hmac_algorithm::case_1 ... ok
+test auth::jwt::tests::deserialize_user_claims::case_1_without_custom_claims ... ok
+test auth::jwt::tests::can_round_trip_with_hmac_algorithm::case_2 ... ok
+test auth::jwt::tests::can_round_trip_with_hmac_algorithm::case_3 ... ok
+test auth::jwt::tests::deserialize_user_claims::case_2_with_custom_string_claims ... ok
+test auth::jwt::tests::deserialize_user_claims::case_3_with_custom_boolean_claims ... ok
+test auth::jwt::tests::deserialize_user_claims::case_4_with_custom_number_claims ... ok
+test auth::jwt::tests::deserialize_user_claims::case_5_with_custom_nested_claims ... ok
+test auth::jwt::tests::deserialize_user_claims::case_7_with_custom_nested_array_claims ... ok
+test auth::jwt::tests::deserialize_user_claims::case_6_with_custom_array_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_1_without_custom_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_2_with_custom_string_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_3_with_custom_boolean_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_4_with_custom_number_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_5_with_custom_nested_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_6_with_custom_array_claims ... ok
+test auth::jwt::tests::serialize_user_claims::case_7_with_custom_nested_array_claims ... ok
+test auth::oauth::provider::tests::an_unverified_primary_github_email_is_not_trusted ... ok
+test auth::oauth::provider::tests::every_url_is_overridable ... ok
+test auth::oauth::provider::tests::authorize_url_carries_state_pkce_and_extra_params ... ok
+test auth::oauth::provider::tests::debug_output_redacts_tokens ... ok
+test auth::oauth::provider::tests::github_enterprise_derives_both_hosts ... ok
+test auth::oauth::provider::tests::normalizes_generic_through_fallback_fields ... ok
+test auth::jwt::tests::tokens_expire_when_the_clock_travels ... ok
+test auth::oauth::provider::tests::token_responses_in_both_shapes ... ok
+test auth::oauth::provider::tests::normalizes_github_preferring_the_primary_verified_email ... ok
+test auth::oauth::provider::tests::unknown_names_need_a_strategy_and_generic_needs_urls ... ok
+test auth::oauth::provider::tests::presets_resolve ... ok
+test auth::oauth::state::tests::pkce_matches_the_rfc_7636_example ... ok
+test auth::oauth::state::tests::return_to_accepts_only_same_site_paths ... ok
+test auth::oauth::provider::tests::normalizes_google ... ok
+test auth::oauth::tests::escape_neutralizes_markup ... ok
+test auth::oauth::state::tests::states_are_random_and_compared_exactly ... ok
+test auth::oauth::tests::pages_compare_without_query_or_trailing_slash ... ok
+test auth::oauth::tests::failure_kinds_have_stable_ids ... ok
+test auth::oauth::tests::validate_rejects_names_that_cannot_work ... ok
+test auth::session::tests::a_forged_session_reads_as_empty ... ok
+test auth::session::tests::a_merged_flash_tells_the_middleware_what_is_new ... ok
+test auth::session::tests::a_flash_not_yet_shown_is_kept_when_another_is_added ... ok
+test auth::oauth::tests::sign_in_and_failure_pages_are_not_referers ... ok
+test auth::oauth::tests::without_base_url_the_referer_must_match_the_host_header ... ok
+test auth::session::tests::a_session_that_flashes_nothing_sets_no_flash_cookie ... ok
+test auth::session::tests::accepts_matches_whole_media_types ... ok
+test auth::session::tests::an_unchanged_session_sets_no_cookie ... ok
+test auth::session::tests::an_oversized_session_is_an_error ... ok
+test auth::session::tests::clear_deletes_the_cookie ... ok
+test auth::session::tests::clear_and_renew_drop_a_flash_not_yet_shown ... ok
+test auth::session::tests::flash_errors_use_the_message_and_fall_back_to_the_code ... ok
+test auth::session::tests::flash_input_drops_secret_fields ... ok
+test auth::session::tests::a_signed_in_request_yields_the_user ... ok
+test auth::session::tests::flash_input_needs_an_object ... ok
+test auth::session::tests::flash_sets_its_own_cookie_and_leaves_the_session_alone ... ok
+test auth::session::tests::flash_input_drops_secrets_by_name_part_at_any_depth ... ok
+test auth::session::tests::on_signed_out_can_be_overridden ... ok
+test auth::session::tests::renew_drops_planted_values ... ok
+test auth::session::tests::oversize_flash_input_is_an_error_that_names_the_fix ... ok
+test auth::session::tests::return_to_keeps_slashes_and_encodes_the_rest ... ok
+test auth::session::tests::navigational_formats_and_return_to_param_are_configurable ... ok
+test auth::session::tests::the_flash_cookie_is_encrypted ... ok
+test auth::session::tests::signed_out_browsers_are_sent_to_sign_in_with_return_to ... ok
+test auth::session::tests::the_flash_cookie_never_carries_filtered_input ... ok
+test auth::session::tests::return_to_is_the_full_path_under_a_nested_router ... ok
+test auth::session_store::tests::a_long_ttl_with_no_remember_for_boots_and_gets_a_longer_default ... ok
+test auth::session::tests::the_flash_extractor_reads_what_the_middleware_stored ... ok
+test auth::session::tests::values_survive_a_round_trip ... ok
+test auth::session_store::tests::a_zero_ttl_is_rejected ... ok
+test auth::session_store::tests::an_explicit_remember_for_must_outlast_ttl ... ok
+test auth::session_store::tests::a_failed_write_rolls_the_whole_batch_back ... ok
+test auth::session_store::tests::a_restored_session_needs_its_series::database ... ok
+test auth::session_store::tests::ct_eq_compares ... ok
+test auth::session_store::tests::database_store_on_sqlite ... ok
+test auth::session_store::tests::database_store_purges_expired_rows ... ok
+test auth::session_store::tests::logs_name_a_series_by_its_hash_never_its_value ... ok
+test auth::session_store::tests::parallel_restores_on_the_database_store ... ok
+test auth::session_store::tests::a_restored_session_needs_its_series::redis ... ok
+test auth::session_store::tests::parallel_restores_on_the_redis_store ... ok
+test auth::session_store::tests::concurrent_first_use_on_postgres_does_not_race_on_ddl ... ok
+test auth::session_store::tests::remember_for_is_capped_at_what_browsers_keep ... ok
+test auth::session_store::tests::remember_needs_a_server_side_store ... ok
+test auth::session_store::tests::return_to_param_must_be_a_parameter_name ... ok
+test auth::session_store::tests::redis_store ... ok
+test auth::session_store::tests::revoking_a_user_takes_every_session_and_series_in_one_step ... ok
+test auth::session_store::tests::database_store_on_postgres ... ok
+test auth::session_store::tests::sessions_expire_when_the_clock_travels ... ok
+test auth::session_store::tests::the_session_and_remember_cookies_need_different_names ... ok
+test auth::session_store::tests::the_store_debug_output_has_no_key_material ... ok
+test auth::session_store::tests::theft_ends_everything_the_user_has::database ... ok
+test auth::session_store::tests::rotation_keeps_the_series_expiry::database ... ok
+test auth::session_store::tests::tokens_are_long_and_distinct ... ok
+test auth::session_store::tests::theft_ends_everything_the_user_has::redis ... ok
+test auth::session_store::tests::user_keys_longer_than_255_characters_fit_on_postgres ... ok
+test auth::session_store::tests::rotation_keeps_the_series_expiry::redis ... ok
+test auth::session_store::tests::redis_indexes_are_scored_by_expiry_and_hold_no_dead_members ... ok
+test bgworker::pg::tests::a_running_job_heartbeats_so_the_reaper_skips_it ... ok
+test bgworker::pg::tests::a_failing_job_runs_max_retries_more_times_then_fails ... ok
+test bgworker::pg::tests::can_cancel_job_by_name ... ok
+test bgworker::pg::tests::a_job_that_succeeds_on_retry_completes ... ok
+test bgworker::pg::tests::a_retry_waits_for_its_backoff ... ok
+test bgworker::pg::tests::can_clear ... ok
+test bgworker::pg::tests::can_clear_jobs_older_than ... ok
+test bgworker::pg::tests::can_clear_by_status ... ok
+test bgworker::pg::tests::can_clear_jobs_older_than_with_status ... ok
+test bgworker::pg::tests::can_complete_job_without_interval ... ok
+test bgworker::pg::tests::can_dequeue_with_priority_extremes_and_ties ... ok
+test bgworker::pg::tests::can_dequeue_with_tags ... ok
+test bgworker::pg::tests::can_enqueue ... ok
+test bgworker::pg::tests::can_enqueue_batch ... ok
+test bgworker::pg::tests::can_dequeue ... ok
+test bgworker::pg::tests::can_complete_job_with_interval ... ok
+test bgworker::pg::tests::can_enqueue_batch_across_chunks ... ok
+test bgworker::pg::tests::can_get_jobs ... ok
+test bgworker::pg::tests::can_get_jobs_with_age ... ok
+test bgworker::pg::tests::can_initialize_database ... ok
+test bgworker::pg::tests::can_requeue ... ok
+test bgworker::pg::tests::can_fail_job ... ok
+test bgworker::pg::tests::can_retry_failed_jobs ... ok
+test bgworker::pg::tests::concurrent_enqueue_unique_calls_share_one_job ... ok
+test bgworker::pg::tests::create_provider_wires_reaper_config ... ok
+test bgworker::pg::tests::create_provider_defaults_reaper_to_none ... ok
+test bgworker::pg::tests::concurrent_setup_calls_all_succeed ... ok
+test bgworker::pg::tests::enqueue_at_future_job_is_not_dequeued_until_due ... ok
+test bgworker::pg::tests::enqueue_unique_adds_a_new_job_once_the_queued_one_is_running ... ok
+test bgworker::pg::tests::can_handle_worker_panic ... ok
+test bgworker::pg::tests::enqueue_unique_returns_the_queued_job_for_a_repeated_key ... ok
+test bgworker::pg::tests::plain_enqueue_is_never_deduplicated ... ok
+test bgworker::pg::tests::retention_deletes_only_old_finished_jobs_with_an_age ... ok
+test bgworker::pg::tests::initialize_database_upgrades_a_table_from_before_retries ... ok
+test bgworker::pg::tests::retention_without_ages_deletes_nothing ... ok
+test bgworker::pg::tests::retention_loops_over_batches ... ok
+test bgworker::pg::tests::retry_and_reaper_cancel_a_unique_job_whose_twin_is_queued ... ok
+test bgworker::pg::tests::setup_adds_the_primary_key_to_an_existing_table ... ok
+test bgworker::pg::tests::setup_creates_the_primary_key_and_indexes_and_is_idempotent ... ok
+test bgworker::pg::tests::setup_fails_clearly_on_duplicate_ids ... ok
+test bgworker::pg::tests::the_reaper_requeues_a_job_without_heartbeats ... ok
+test bgworker::redis::tests::connect_worker_honours_cancellation ... ok
+test bgworker::redis::tests::a_failed_job_is_still_listed ... ok
+test bgworker::redis::tests::create_provider_defaults_reaper_to_none ... ok
+test bgworker::redis::tests::create_provider_wires_reaper_config ... ok
+test bgworker::redis::tests::can_retry_a_failed_job ... ok
+test bgworker::redis::tests::get_queues_includes_builtin_queues ... ok
+test bgworker::redis::tests::enqueue_at_future_job_is_not_dequeued_until_due ... ok
+test bgworker::redis::tests::test_can_clear_by_status_redis ... ok
+test bgworker::redis::tests::test_can_clear_jobs_older_than_with_status_redis ... ok
+test bgworker::redis::tests::test_can_clear_redis ... ok
+test bgworker::redis::tests::test_can_complete_job_redis ... ok
+test bgworker::redis::tests::test_can_complete_job_with_interval_redis ... ok
+test bgworker::redis::tests::test_can_dequeue_redis ... ok
+test bgworker::redis::tests::test_can_enqueue_batch_redis ... ok
+test bgworker::redis::tests::test_can_enqueue_batch_with_queue_and_tags_redis ... ok
+test bgworker::redis::tests::test_can_enqueue_redis ... ok
+test bgworker::redis::tests::test_can_enqueue_with_queue_redis ... ok
+test bgworker::redis::tests::test_can_fail_job_redis ... ok
+test bgworker::pg::tests::without_a_retry_policy_the_first_failure_is_final ... ok
+test bgworker::redis::tests::test_can_get_jobs_redis ... ok
+test bgworker::redis::tests::test_can_get_jobs_with_age_redis ... ok
+test bgworker::redis::tests::test_dequeue_skips_mismatched_tags_no_infinite_loop ... ok
+test bgworker::redis::tests::test_enqueue_with_priority_redis ... ok
+test bgworker::redis::tests::test_job_filtering_by_tags ... ok
+test bgworker::redis::tests::test_negative_priority_redis ... ok
+test bgworker::redis::tests::test_ping_redis ... ok
+test bgworker::redis::tests::test_priority_ordering_redis ... ok
+test bgworker::sqlt::tests::a_failing_job_runs_max_retries_more_times_then_fails ... ok
+test bgworker::sqlt::tests::a_job_that_succeeds_on_retry_completes ... ok
+test bgworker::redis::tests::test_job_registry_redis ... ok
+test bgworker::sqlt::tests::can_cancel_job_by_name ... ok
+test bgworker::sqlt::tests::can_clear ... ok
+test bgworker::sqlt::tests::can_clear_by_status ... ok
+test bgworker::sqlt::tests::can_clear_jobs_older_than ... ok
+test bgworker::sqlt::tests::can_clear_jobs_older_than_with_status ... ok
+test bgworker::sqlt::tests::a_running_job_heartbeats_so_the_reaper_skips_it ... ok
+test bgworker::sqlt::tests::can_complete_job_without_interval ... ok
+test bgworker::sqlt::tests::can_complete_job_with_interval ... ok
+test bgworker::sqlt::tests::can_dequeue_with_priority_ordering ... ok
+test bgworker::sqlt::tests::a_retry_waits_for_its_backoff ... ok
+test bgworker::sqlt::tests::can_dequeue_with_tags ... ok
+test bgworker::sqlt::tests::can_enqueue ... ok
+test bgworker::sqlt::tests::can_dequeue ... ok
+test bgworker::sqlt::tests::can_enqueue_batch_across_chunks ... ok
+test bgworker::sqlt::tests::can_get_jobs ... ok
+test bgworker::sqlt::tests::can_get_jobs_with_age ... ok
+test bgworker::sqlt::tests::can_fail_job ... ok
+test bgworker::sqlt::tests::can_initialize_database ... ok
+test bgworker::sqlt::tests::can_requeue ... ok
+test bgworker::sqlt::tests::can_retry_failed_jobs ... ok
+test bgworker::sqlt::tests::can_handle_worker_panic ... ok
+test bgworker::sqlt::tests::create_provider_defaults_reaper_to_none ... ok
+test bgworker::sqlt::tests::create_provider_wires_reaper_config ... ok
+test bgworker::sqlt::tests::dequeue_still_works_after_clear ... ok
+test bgworker::sqlt::tests::enqueue_at_future_job_is_not_dequeued_until_due ... ok
+test bgworker::sqlt::tests::enqueue_unique_adds_a_new_job_once_the_queued_one_is_running ... ok
+test bgworker::sqlt::tests::enqueue_unique_returns_the_queued_job_for_a_repeated_key ... ok
+test bgworker::sqlt::tests::initialize_database_upgrades_a_table_from_before_retries ... ok
+test bgworker::sqlt::tests::plain_enqueue_is_never_deduplicated ... ok
+test bgworker::sqlt::tests::queue_pool_gets_production_pragmas_and_overrides ... ok
+test bgworker::sqlt::tests::reaping_a_stale_unique_job_with_a_queued_twin_cancels_only_it ... ok
+test bgworker::sqlt::tests::concurrent_dequeue_never_hands_out_the_same_job ... ok
+test bgworker::sqlt::tests::reaping_stale_unique_twins_requeues_one ... ok
+test bgworker::sqlt::tests::retention_deletes_only_old_finished_jobs_with_an_age ... ok
+test bgworker::sqlt::tests::retention_without_ages_deletes_nothing ... ok
+test bgworker::sqlt::tests::retry_failed_skips_a_unique_job_whose_twin_is_queued ... ok
+test bgworker::sqlt::tests::retention_loops_over_batches ... ok
+test bgworker::sqlt::tests::retrying_a_unique_job_with_a_queued_twin_cancels_it ... ok
+test bgworker::sqlt::tests::retrying_a_unique_job_without_a_twin_requeues_it ... ok
+test bgworker::sqlt::tests::setup_fails_clearly_on_duplicate_ids ... ok
+test bgworker::sqlt::tests::setup_creates_the_primary_key_and_indexes_and_is_idempotent ... ok
+test bgworker::sqlt::tests::the_reaper_requeues_a_job_without_heartbeats ... ok
+test bgworker::sqlt::tests::setup_makes_ids_unique_on_an_existing_table ... ok
+test bgworker::tests::can_dump_and_import_numeric_jobs ... ok
+test bgworker::tests::can_dump_jobs ... ok
+test bgworker::tests::can_enqueue_batch_through_queue ... ok
+test bgworker::tests::cat_import_jobs_form_file ... ok
+test bgworker::tests::create_queue_provider_rejects_background_queue_without_queue_config ... ok
+test bgworker::tests::default_enqueue_at_rejects_future_jobs ... ok
+test bgworker::tests::enqueue_batch_without_provider_returns_no_ids ... ok
+test bgworker::tests::perform_all_later_enqueues_one_batch_in_background_queue_mode ... ok
+test bgworker::tests::perform_all_later_runs_jobs_in_order_in_foreground_blocking_mode ... ok
+test bgworker::tests::perform_at_without_provider_in_background_queue_mode_is_an_error ... ok
+test bgworker::tests::perform_in_runs_immediately_in_foreground_blocking_mode ... ok
+test bgworker::tests::perform_in_waits_in_background_async_mode ... ok
+test bgworker::tests::perform_later_without_provider_in_background_queue_mode_is_an_error ... ok
+test boot::create_app_future::stays_small ... ok
+test boot::tests::a_context_without_a_router_can_build_urls ... ok
+test boot::tests::test_await_shutdown_then_run_hook_invokes_on_shutdown ... ok
+test boot::tests::test_await_shutdown_then_run_hook_waits_for_shutdown_before_running_hook ... ok
+test byte_size::tests::formats ... ok
+test byte_size::tests::parses::case_01 ... ok
+test byte_size::tests::parses::case_02 ... ok
+test byte_size::tests::parses::case_03 ... ok
+test byte_size::tests::parses::case_04 ... ok
+test byte_size::tests::parses::case_05 ... ok
+test byte_size::tests::parses::case_06 ... ok
+test byte_size::tests::parses::case_07 ... ok
+test byte_size::tests::parses::case_08 ... ok
+test byte_size::tests::parses::case_09 ... ok
+test byte_size::tests::parses::case_10 ... ok
+test byte_size::tests::rejects::case_1 ... ok
+test byte_size::tests::rejects::case_2 ... ok
+test byte_size::tests::rejects::case_3 ... ok
+test byte_size::tests::rejects::case_4 ... ok
+test byte_size::tests::rejects::case_5 ... ok
+test byte_size::tests::rejects::case_6 ... ok
+test byte_size::tests::rejects::case_7 ... ok
+test byte_size::tests::rejects::case_8 ... ok
+test cache::drivers::db::tests::postgres_behaves_like_a_cache ... ok
+test cache::drivers::db::tests::postgres_contract::expired_lock_can_be_reacquired ... ok
+test bgworker::sqlt::tests::can_enqueue_batch ... ok
+test cache::drivers::db::tests::postgres_contract::extend_after_takeover_returns_false ... ok
+test cache::drivers::db::tests::postgres_contract::get_or_refresh_follows_the_clock ... ok
+test cache::drivers::db::tests::postgres_contract::get_or_refresh_miss_computes ... ok
+test cache::drivers::db::tests::postgres_contract::increment_from_missing_is_delta ... ok
+test cache::drivers::db::tests::postgres_contract::get_or_refresh_serves_stale_while_one_refreshes ... ok
+test bgworker::sqlt::tests::without_a_retry_policy_the_first_failure_is_final ... ok
+test cache::drivers::db::tests::postgres_contract::increment_rejects_non_integer ... ok
+test cache::drivers::db::tests::postgres_contract::increment_with_expiry_sets_ttl_only_on_create ... ok
+test cache::drivers::db::tests::postgres_contract::increment_is_atomic_under_50_concurrent_tasks ... ok
+test cache::drivers::db::tests::postgres_contract::lock_follows_the_clock ... ok
+test cache::drivers::db::tests::postgres_contract::lock_and_value_with_same_name_do_not_collide ... ok
+test cache::drivers::db::tests::sqlite_behaves_like_a_cache ... ok
+test cache::drivers::db::tests::sqlite_cache_survives_a_restart ... ok
+test cache::drivers::db::tests::sqlite_contract::expired_lock_can_be_reacquired ... ok
+test cache::drivers::db::tests::sqlite_contract::extend_after_takeover_returns_false ... ok
+test cache::drivers::db::tests::sqlite_contract::get_or_refresh_follows_the_clock ... ok
+test cache::drivers::db::tests::sqlite_contract::get_or_refresh_miss_computes ... ok
+test cache::drivers::db::tests::postgres_contract::lock_is_exclusive ... ok
+test cache::drivers::db::tests::sqlite_contract::increment_from_missing_is_delta ... ok
+test cache::drivers::db::tests::sqlite_contract::increment_is_atomic_under_50_concurrent_tasks ... ok
+test cache::drivers::db::tests::sqlite_contract::increment_rejects_non_integer ... ok
+test cache::drivers::db::tests::sqlite_contract::increment_with_expiry_sets_ttl_only_on_create ... ok
+test cache::drivers::db::tests::sqlite_contract::lock_and_value_with_same_name_do_not_collide ... ok
+test cache::drivers::db::tests::sqlite_contract::lock_follows_the_clock ... ok
+test cache::drivers::db::tests::sqlite_contract::lock_is_exclusive ... ok
+test cache::drivers::db::tests::sqlite_contract::release_with_wrong_token_is_noop ... ok
+test cache::drivers::db::tests::sqlite_creates_the_table_on_first_use_and_again_after_a_reset ... ok
+test cache::drivers::db::tests::sqlite_entries_expire_when_the_clock_travels ... ok
+test cache::drivers::db::tests::sqlite_sweeps_expired_rows ... ok
+test cache::drivers::inmem::tests::can_clear ... ok
+test cache::drivers::inmem::tests::can_get_key_value ... ok
+test cache::drivers::inmem::tests::can_remove_key ... ok
+test cache::drivers::inmem::tests::contract::a_full_cache_never_evicts_a_held_lock ... ok
+test cache::drivers::inmem::tests::contract::expired_lock_can_be_reacquired ... ok
+test cache::drivers::inmem::tests::contract::extend_after_takeover_returns_false ... ok
+test cache::drivers::inmem::tests::contract::get_or_refresh_follows_the_clock ... ok
+test cache::drivers::inmem::tests::contract::get_or_refresh_miss_computes ... ok
+test cache::drivers::db::tests::sqlite_contract::get_or_refresh_serves_stale_while_one_refreshes ... ok
+test cache::drivers::inmem::tests::contract::increment_from_missing_is_delta ... ok
+test cache::drivers::inmem::tests::contract::increment_is_atomic_under_50_concurrent_tasks ... ok
+test cache::drivers::inmem::tests::contract::increment_rejects_non_integer ... ok
+test cache::drivers::inmem::tests::contract::increment_with_expiry_sets_ttl_only_on_create ... ok
+test cache::drivers::inmem::tests::contract::lock_and_value_with_same_name_do_not_collide ... ok
+test cache::drivers::inmem::tests::contract::lock_follows_the_clock ... ok
+test cache::drivers::inmem::tests::contract::lock_is_exclusive ... ok
+test cache::drivers::inmem::tests::contract::release_with_wrong_token_is_noop ... ok
+test cache::drivers::inmem::tests::entries_expire ... ok
+test cache::drivers::inmem::tests::entries_expire_when_the_clock_travels ... ok
+test cache::drivers::inmem::tests::evicts_the_least_recently_used_entry_when_full ... ok
+test cache::drivers::inmem::tests::expired_locks_are_purged ... ok
+test cache::drivers::inmem::tests::is_contains_key ... ok
+test cache::drivers::inmem::tests::ping_returns_pong_when_cache_is_accessible ... ok
+test cache::drivers::null::tests::counters_and_locks_are_unsupported ... ok
+test cache::drivers::null::tests::get_is_always_a_miss ... ok
+test cache::drivers::null::tests::insert_error_names_the_config_key_and_the_fix ... ok
+test cache::drivers::db::tests::postgres_contract::release_with_wrong_token_is_noop ... ok
+test cache::drivers::inmem::tests::contract::get_or_refresh_serves_stale_while_one_refreshes ... ok
+test cache::drivers::redis::tests::contract::get_or_refresh_miss_computes ... ok
+test bgworker::redis::tests::connect_worker_retries_until_cancelled ... ok
+test cache::drivers::redis::tests::contract::increment_from_missing_is_delta ... ok
+test cache::drivers::redis::tests::contract::expired_lock_can_be_reacquired ... ok
+test cache::drivers::redis::tests::contract::extend_after_takeover_returns_false ... ok
+test cache::drivers::redis::tests::contract::increment_is_atomic_under_50_concurrent_tasks ... ok
+test cache::drivers::redis::tests::contract::increment_rejects_non_integer ... ok
+test cache::drivers::redis::tests::contract::lock_and_value_with_same_name_do_not_collide ... ok
+test cache::drivers::redis::tests::contract::lock_is_exclusive ... ok
+test cache::drivers::redis::tests::contract::release_with_wrong_token_is_noop ... ok
+test cache::drivers::redis::tests::ping_returns_pong_when_redis_is_reachable ... ok
+test cache::drivers::redis::tests::test_clear ... ok
+test cache::drivers::redis::tests::test_contains_key ... ok
+test cache::drivers::redis::tests::test_get_key_value ... ok
+test cache::drivers::redis::tests::contract::get_or_refresh_serves_stale_while_one_refreshes ... ok
+test cache::tests::can_get_or_insert ... ok
+test cache::tests::can_get_or_insert_generic ... ok
+test cache::tests::can_serialize_deserialize ... ok
+test cache::tests::needs_real_cache_is_empty_by_default ... ok
+test cache::tests::refresh_has_no_stale_window_unless_asked ... ok
+test cli::tests::command_tree_is_well_formed ... ok
+test cli::tests::generate_controller_still_accepts_legacy_kind_flags ... ok
+test cli::tests::generate_scaffold_still_accepts_legacy_kind_flags ... ok
+test cli::tests::key_value_pairs_split_on_the_first_colon ... ok
+test cli::tests::legacy_api_flag_is_a_noop ... ok
+test cli::tests::legacy_html_htmx_flags_error_with_guidance ... ok
+test cli::tests::purge_without_status_never_targets_unfinished_jobs ... ok
+test cli::tests::start_flags_pick_a_mode::case_1_default ... ok
+test cli::tests::start_flags_pick_a_mode::case_2_all ... ok
+test cli::tests::start_flags_pick_a_mode::case_3_server_and_worker ... ok
+test cli::tests::start_flags_pick_a_mode::case_4_server_worker_scheduler ... ok
+test cli::tests::start_flags_pick_a_mode::case_5_scheduler ... ok
+test cli::tests::start_flags_pick_a_mode::case_6_worker ... ok
+test cli::tests::start_flags_pick_a_mode::case_7_worker_and_scheduler ... ok
+test cli::tests::start_flags_pick_a_mode::case_8_all_wins ... ok
+test cli::tests::task_takes_raw_trailing_args ... ok
+test cli::tests::task_without_args_still_parses ... ok
+test clock::tests::clones_share_the_travel ... ok
+test clock::tests::free_now_reads_the_scoped_clock ... ok
+test clock::tests::freeze_stops_the_clock ... ok
+test clock::tests::system_clock_tracks_wall_time ... ok
+test clock::tests::travel_back_returns_to_wall_time ... ok
+test clock::tests::travel_moves_and_stops_the_clock ... ok
+test clock::tests::travel_to_sets_the_time ... ok
+test config::auth::tests::a_bare_scalar_describes_both_accepted_shapes ... ok
+test config::auth::tests::a_cookie_without_a_name_says_which_field_is_missing ... ok
+test config::auth::tests::a_list_is_a_fallback_chain ... ok
+test config::auth::tests::a_map_is_a_single_location ... ok
+test config::auth::tests::a_misspelled_source_names_the_accepted_values ... ok
+test config::cache::tests::database_cache_needs_nothing_but_its_kind ... ok
+test config::database::tests::sqlite_pragmas_parse_from_yaml ... ok
+test config::errors::tests::missing_block_and_missing_key_are_unprocessable_entity ... ok
+test config::errors::tests::pages_default_on_and_can_be_turned_off ... ok
+test config::errors::tests::reads_unprocessable_entity ... ok
+test config::logger::tests::level_and_format_default_when_left_out ... ok
+test config::notifications::tests::debug_redacts_secrets ... ok
+test config::storage::tests::aws_optional_fields_and_empty_strings ... ok
+test config::storage::tests::azure_and_debug_hides_key ... ok
+test config::storage::tests::debug_hides_secrets ... ok
+test config::storage::tests::gcp ... ok
+test config::storage::tests::null_and_local ... ok
+test config::template::tests::a_yaml_safe_config_warns_about_nothing ... ok
+test config::template::tests::an_empty_environment_variable_is_still_a_value ... ok
+test config::template::tests::collect_mode_does_not_leak_into_app_rendering ... ok
+test config::template::tests::comment_tags_are_stripped ... ok
+test config::template::tests::detects_legacy_delimiters ... ok
+test config::template::tests::leaves_untagged_content_untouched ... ok
+warning: this config uses the legacy `{{ }}` template delimiters, which are not valid YAML and are rewritten by editors/formatters (see https://github.com/loco-rs/loco/issues/1727). Use the YAML-safe form instead, e.g. `<%= get_env(name="PORT", default="5150") %>`.
+test config::template::tests::legacy_tera_delimiters_still_render ... ok
+test config::template::tests::missing_var_beats_downstream_filter_error ... ok
+test config::template::tests::missing_variable_without_default_is_an_error ... ok
+test config::template::tests::reads_a_set_environment_variable ... ok
+test config::template::tests::rendered_output_is_bare_so_yaml_keeps_the_type ... ok
+test config::template::tests::renders_env_lookup_with_default ... ok
+test config::template::tests::statement_tags_conditionally_render_config ... ok
+test config::template::tests::survives_yaml_formatter_round_trip ... ok
+test config::template::tests::the_legacy_delimiter_warning_is_written_out ... ok
+test config::template::tests::three_missing_vars_reported_in_one_error ... ok
+test config::template::tests::translates_multiple_tags_on_one_line_and_across_lines ... ok
+test config::template::tests::translates_the_three_tag_kinds ... ok
+test config::template::tests::unrendered_config_is_valid_yaml ... ok
+test config::template::tests::unterminated_tag_is_a_clear_error ... ok
+test config::tests::a_bad_jwt_location_in_a_real_config_names_the_problem ... ok
+test config::tests::a_jwt_cookie_location_survives_the_whole_config_loader ... ok
+test config::tests::absent_settings_deserialize_as_defaults ... ok
+test config::tests::base_and_local_are_deep_merged_with_local_precedence ... ok
+test config::tests::malformed_settings_are_an_error_not_a_default ... ok
+test config::tests::merge_yaml_recurses_into_nested_maps ... ok
+test config::tests::merge_yaml_replaces_sequences_instead_of_concatenating ... ok
+test config::tests::neither_file_present_returns_error ... ok
+test config::tests::only_base_present_uses_base ... ok
+test config::tests::only_local_present_uses_local ... ok
+test config::tests::present_settings_deserialize ... ok
+test config::tests::yaml_safe_templates_are_valid_yaml_and_resolve_typed_env_values ... ok
+test config::webhooks::tests::debug_redacts_secret ... ok
+test controller::app_routes::tests::can_load_app_route_from_default ... ok
+test controller::app_routes::tests::can_load_empty_app_routes ... ok
+test controller::app_routes::tests::can_load_routes ... ok
+test controller::app_routes::tests::can_load_routes_with_root_prefix ... ok
+test controller::app_routes::tests::can_nest_prefix ... ok
+test controller::app_routes::tests::can_nest_route ... ok
+test controller::app_routes::tests::can_nest_routes ... ok
+test controller::app_routes::tests::can_request_method::case_1 ... ok
+test cache::drivers::redis::tests::test_remove_key ... ok
+test controller::app_routes::tests::can_request_method::case_2 ... ok
+test controller::app_routes::tests::can_request_method::case_3 ... ok
+test controller::app_routes::tests::can_request_method::case_4 ... ok
+test controller::app_routes::tests::can_request_method::case_5 ... ok
+test controller::app_routes::tests::can_request_method::case_6 ... ok
+test controller::app_routes::tests::can_request_method::case_7 ... ok
+test controller::app_routes::tests::can_request_method::case_8 ... ok
+test controller::describe::tests::extracts_all_verbs_for_multi_method_route ... ok
+test controller::app_routes::tests::can_request_method::case_9 ... ok
+test controller::describe::tests::extracts_single_verb_for_single_method_route ... ok
+test controller::describe::tests::multi_verb_debug_format_matches_expected_shape ... ok
+test controller::extractor::auth::tests::optional_jwt_returns_none_without_auth_header ... ok
+test controller::extractor::auth::tests::test_extract_from_bearer ... ok
+test controller::extractor::auth::tests::optional_jwt_returns_some_for_valid_token ... ok
+test controller::extractor::auth::tests::test_extract_from_cookie ... ok
+test controller::extractor::auth::tests::test_extract_from_default ... ok
+test controller::extractor::auth::tests::test_extract_from_query ... ok
+test controller::extractor::auth::tests::test_extract_from_multiple_locations ... ok
+test controller::extractor::auth::tests::test_extract_token_all_locations_fail ... ok
+test controller::extractor::auth::tests::test_extract_token_error_message_for_missing_token ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_missing_cookie ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_multiple_cookies ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_not_found ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_quoted_value ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_special_chars ... ok
+test controller::extractor::auth::tests::test_extract_token_from_cookie_success ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_empty_value ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_missing_bearer_prefix ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_missing_header ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_special_chars ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_success ... ok
+test controller::extractor::auth::tests::test_extract_token_from_header_with_spaces ... ok
+test controller::extractor::auth::tests::test_extract_token_from_location_bearer ... ok
+test controller::extractor::auth::tests::test_extract_token_from_location_cookie ... ok
+test controller::extractor::auth::tests::test_extract_token_from_location_query ... ok
+test controller::extractor::auth::tests::test_extract_token_from_query_invalid_uri ... ok
+test controller::extractor::auth::tests::test_extract_token_from_query_missing_param ... ok
+test controller::extractor::auth::tests::test_extract_token_from_query_special_chars ... ok
+test controller::extractor::auth::tests::test_extract_token_from_query_success ... ok
+test controller::extractor::auth::tests::test_extract_token_multiple_locations_fallback ... ok
+test controller::extractor::auth::tests::test_extract_token_single_location_success ... ok
+test controller::extractor::auth::tests::test_get_jwt_locations_default ... ok
+test controller::extractor::auth::tests::test_get_jwt_locations_multiple ... ok
+test controller::extractor::auth::tests::test_get_jwt_locations_single_bearer ... ok
+test controller::extractor::auth::tests::test_get_jwt_locations_single_query ... ok
+test controller::extractor::auth::tests::test_get_jwt_locations_single_cookie ... ok
+test controller::extractor::valid::tests::form_field_failure_carries_errors_and_input ... ok
+test controller::extractor::valid::tests::field_failure_outside_a_request_answers_with_the_default_422 ... ok
+test controller::extractor::valid::tests::form_missing_field_is_a_body_rejection ... ok
+test controller::extractor::valid::tests::form_passes ... ok
+test controller::extractor::valid::tests::json_field_failure_carries_errors_and_input ... ok
+test controller::extractor::valid::tests::json_malformed_body_is_a_body_rejection ... ok
+test controller::extractor::valid::tests::json_without_content_type_is_a_body_rejection ... ok
+test controller::extractor::valid::tests::json_passes ... ok
+test controller::extractor::valid::tests::loco_json_passes ... ok
+test controller::extractor::valid::tests::query_field_failure_carries_errors_and_input ... ok
+test controller::extractor::valid::tests::query_missing_field_is_a_body_rejection ... ok
+test controller::extractor::valid::tests::query_may_come_before_the_body ... ok
+test controller::extractor::valid::tests::query_passes ... ok
+test controller::extractor::validate::tests::test_form_validate_invalid ... ok
+test controller::extractor::validate::tests::test_form_validate_valid ... ok
+test controller::extractor::validate::tests::test_form_validate_with_message_valid ... ok
+test controller::extractor::validate::tests::test_form_validate_with_message_invalid ... ok
+test controller::extractor::validate::tests::test_json_validate_invalid ... ok
+test controller::extractor::validate::tests::test_json_validate_valid ... ok
+test controller::extractor::validate::tests::test_json_validate_with_message_custom_validator_valid ... ok
+test controller::extractor::validate::tests::test_json_validate_with_message_custom_validator_invalid ... ok
+test controller::extractor::validate::tests::test_json_validate_with_message_valid ... ok
+test controller::extractor::validate::tests::test_json_validate_with_message_invalid ... ok
+test controller::extractor::validate::tests::test_malformed_form ... ok
+test controller::extractor::validate::tests::test_malformed_json ... ok
+test controller::extractor::validate::tests::test_malformed_query ... ok
+test controller::extractor::validate::tests::test_query_validate_valid ... ok
+test controller::extractor::validate::tests::test_query_validate_invalid ... ok
+test controller::extractor::validate::tests::test_query_validate_with_message_invalid ... ok
+test controller::extractor::validate::tests::test_query_validate_with_message_valid ... ok
+test controller::extractor::webhook::tests::configuration_faults_name_the_config_key ... ok
+test controller::extractor::webhook::tests::empty_secret_refuses_everything ... ok
+test controller::extractor::webhook::tests::custom_header_prefix_and_base64 ... ok
+test controller::extractor::webhook::tests::github_documented_example_verifies ... ok
+test controller::extractor::webhook::tests::hmac_rejects_missing_header_and_wrong_prefix ... ok
+test controller::extractor::webhook::tests::hmac_rejects_wrong_signature_and_tampered_body ... ok
+test controller::extractor::webhook::tests::hmac_round_trips ... ok
+test controller::extractor::webhook::tests::loco_scheme_accepts_what_notifications_send ... ok
+test controller::extractor::webhook::tests::loco_scheme_matches_loco_notifications ... ok
+test controller::extractor::webhook::tests::timestamped_accepts_any_v1_and_rejects_moved_timestamp ... ok
+test controller::extractor::webhook::tests::timestamped_skips_undecodable_v1 ... ok
+test controller::extractor::webhook::tests::timestamped_round_trips_and_checks_window ... ok
+test controller::format::tests::builder_cookies_response ... ok
+test controller::format::tests::builder_empty_response ... ok
+test controller::format::tests::builder_etag_response ... ok
+test controller::format::tests::builder_json_response ... ok
+test controller::format::tests::builder_html_response ... ok
+test controller::format::tests::builder_redirect_response ... ok
+test controller::format::tests::builder_redirect_with_custom_header_response ... ok
+test controller::format::tests::builder_set_headers_response ... ok
+test controller::format::tests::builder_set_status_code_response ... ok
+test controller::format::tests::builder_text_response ... ok
+test controller::format::tests::builder_template_response ... ok
+test controller::format::tests::empty_response_format ... ok
+test controller::format::tests::empty_json_response_format ... ok
+test controller::format::tests::free_and_builder_agree_on_empty ... ok
+test controller::format::tests::free_and_builder_agree_on_empty_json ... ok
+test controller::format::tests::free_and_builder_agree_on_html ... ok
+test controller::format::tests::free_and_builder_agree_on_json_success ... ok
+test controller::format::tests::free_and_builder_agree_on_redirect ... ok
+test controller::format::tests::free_and_builder_agree_on_text ... ok
+test controller::format::tests::free_and_builder_agree_on_template ... ok
+test controller::format::tests::html_response_format ... ok
+test controller::format::tests::json_serialization_failure_converges_on_axum_json_shape ... ok
+test controller::format::tests::redirect_invalid_target_converges_on_axum_redirect_shape ... ok
+test controller::format::tests::json_response_format ... ok
+test controller::format::tests::respond_to_picks_the_requested_branch ... ok
+test controller::format::tests::redirect_response ... ok
+test controller::format::tests::respond_to_runs_only_the_chosen_branch ... ok
+test controller::format::tests::respond_to_without_a_matching_branch_is_not_acceptable ... ok
+test controller::format::tests::text_response_format ... ok
+test controller::format::tests::template_response ... ok
+test controller::format::tests::yaml_response_format ... ok
+test controller::middleware::catch_panic::tests::should_be_disabled ... ok
+test controller::middleware::catch_panic::tests::panic_enabled ... ok
+test controller::middleware::cors::tests::cors_enabled::case_1 ... ok
+test controller::middleware::cors::tests::cors_enabled::case_2 ... ok
+test controller::middleware::cors::tests::cors_enabled::case_3 ... ok
+test controller::middleware::cors::tests::cors_enabled::case_4 ... ok
+test controller::middleware::cors::tests::cors_enabled::case_5 ... ok
+test controller::middleware::cors::tests::should_be_disabled ... ok
+test controller::middleware::error_pages::tests::accept_header_negotiation ... ok
+test controller::middleware::error_pages::tests::accept_header_q_values_rank_html_against_json ... ok
+test controller::middleware::error_pages::tests::bare_router_404_counts_and_a_page_with_a_body_does_not ... ok
+test controller::middleware::error_pages::tests::json_paths_and_respond_to_json_do_not_want_html ... ok
+test controller::middleware::fallback::tests::default_code_is_not_found ... ok
+test controller::middleware::flash::tests::a_response_that_writes_or_removes_the_flash_is_recognised ... ok
+test controller::middleware::cors::tests::cors_options ... ok
+test controller::middleware::flash::tests::an_app_registered_function_overrides_the_builtin ... ok
+test controller::middleware::flash::tests::old_input_is_escaped_inside_an_attribute ... ok
+test controller::middleware::flash::tests::missing_entries_are_empty_and_old_takes_a_default ... ok
+test controller::middleware::flash::tests::only_html_pages_that_are_not_redirects_consume_the_flash ... ok
+test controller::middleware::flash::tests::prefetches_are_recognised ... ok
+test controller::middleware::flash::tests::outside_a_request_the_functions_return_empty_never_error ... ok
+test controller::middleware::flash::tests::the_functions_read_the_request_flash ... ok
+test controller::middleware::flash::tests::replacing_the_flash_keeps_other_cookies ... ok
+test controller::middleware::forgery_protection::tests::cross_site_detection ... ok
+test controller::middleware::forgery_protection::tests::defaults ... ok
+test controller::middleware::forgery_protection::tests::exempt_prefixes ... ok
+test controller::middleware::forgery_protection::tests::masked_tokens_differ_and_verify ... ok
+test controller::middleware::forgery_protection::tests::mode_from_yaml ... ok
+test controller::middleware::forgery_protection::tests::only_unsafe_methods_are_checked ... ok
+test controller::middleware::forgery_protection::tests::trusted_origins_pass ... ok
+test controller::middleware::remote_ip::tests::connect_info_source_is_reported_as_socket ... ok
+test controller::middleware::remote_ip::tests::dedicated_provider_header_is_supported ... ok
+test controller::middleware::remote_ip::tests::default_is_disabled_with_rightmost_xff_source ... ok
+test controller::middleware::remote_ip::tests::is_enabled_follows_the_enable_flag ... ok
+test controller::middleware::remote_ip::tests::disabled_middleware_yields_none ... ok
+test controller::middleware::remote_ip::tests::missing_header_and_no_connect_info_yields_none ... ok
+test controller::middleware::remote_ip::tests::missing_header_falls_back_to_socket ... ok
+test controller::middleware::remote_ip::tests::rightmost_xff_single_hop_matches_the_client ... ok
+test controller::middleware::remote_ip::tests::rightmost_xff_takes_the_last_hop_verbatim_no_trusted_proxy_skipping ... ok
+test controller::middleware::request_id::tests::create_or_fetch_request_id ... ok
+test controller::middleware::respond_to::tests::browser_responses_become_json ... ok
+test controller::middleware::respond_to::tests::defaults ... ok
+test controller::middleware::respond_to::tests::extension_is_off_unless_configured ... ok
+test controller::middleware::respond_to::tests::converted_redirect_keeps_set_cookie ... ok
+test controller::middleware::respond_to::tests::finds_json_paths ... ok
+test controller::middleware::respond_to::tests::html_paths_are_untouched ... ok
+test controller::middleware::respond_to::tests::handler_not_found_is_not_retried ... ok
+test controller::middleware::respond_to::tests::not_modified_passes_through ... ok
+test controller::middleware::respond_to::tests::prefix_is_normalized ... ok
+test controller::middleware::respond_to::tests::prefix_without_leading_slash_works ... ok
+test controller::middleware::respond_to::tests::only_same_site_sign_in_redirects_are_signed_out ... ok
+test controller::middleware::respond_to::tests::real_json_files_still_served ... ok
+test controller::middleware::respond_to::tests::sign_in_matches_the_path_not_a_prefix_of_it ... ok
+test controller::middleware::respond_to::tests::takes_path_from_same_site_location ... ok
+test controller::middleware::secure_headers::tests::can_dynamically_override_headers ... ok
+test controller::middleware::secure_headers::tests::can_override_headers ... ok
+test controller::middleware::respond_to::tests::same_action_answers_html_or_json ... ok
+test controller::middleware::secure_headers::tests::can_set_headers ... ok
+test controller::middleware::secure_headers::tests::default_is_github_preset ... ok
+test controller::middleware::spa::tests::client_routes_have_no_extension ... ok
+test controller::middleware::spa::tests::bad_uri_is_an_error_not_a_panic ... ok
+test controller::middleware::spa::tests::defaults ... ok
+test controller::middleware::spa::tests::custom_and_disabled_cache_control ... ok
+test controller::middleware::spa::tests::directories_get_the_shell_not_a_redirect ... ok
+test controller::middleware::spa::tests::invalid_cache_control_is_an_error ... ok
+test controller::middleware::spa::tests::mount_paths_are_normalised ... ok
+test controller::middleware::spa::tests::missing_files_and_other_methods_are_not_found ... ok
+test controller::middleware::spa::tests::must_exist_refuses_a_missing_build ... ok
+test controller::middleware::spa::tests::mounted_at_root_serves_unmatched_paths ... ok
+test controller::middleware::spa::tests::null_cache_control_disables_the_header ... ok
+test controller::middleware::spa::tests::only_files_under_assets_prefix_are_immutable ... ok
+test controller::middleware::spa::tests::not_modified_keeps_the_shell_revalidated ... ok
+test controller::middleware::spa::tests::routes_under_the_mount_win ... ok
+test controller::middleware::spa::tests::serves_precompressed_files ... ok
+test controller::middleware::spa::tests::serves_files_and_falls_back_to_index ... ok
+test controller::middleware::stack_ext_tests::chaining_returns_mut_self ... ok
+test controller::middleware::stack_ext_tests::delete_hit ... ok
+test controller::middleware::stack_ext_tests::delete_miss_no_op ... ok
+test controller::middleware::stack_ext_tests::insert_after_hit ... ok
+test controller::middleware::stack_ext_tests::insert_after_miss_appends ... ok
+test controller::middleware::stack_ext_tests::insert_before_hit ... ok
+test controller::middleware::stack_ext_tests::insert_before_miss_appends ... ok
+test controller::middleware::stack_ext_tests::replace_hit ... ok
+test controller::middleware::stack_ext_tests::replace_miss_no_op ... ok
+test controller::monitoring::tests::health_works ... ok
+test controller::monitoring::tests::ping_works ... ok
+test controller::monitoring::tests::readiness_with_cache_inmem ... ok
+test controller::monitoring::tests::readiness_with_cache_redis_success ... ok
+test controller::monitoring::tests::readiness_with_db_failure ... ok
+test controller::monitoring::tests::readiness_with_db_success ... ok
+test controller::monitoring::tests::readiness_with_queue_not_present ... ok
+test controller::monitoring::tests::readiness_with_queue_present_failure ... ok
+test controller::route_table::tests::a_clean_route_set_reports_nothing ... ok
+test controller::route_table::tests::a_reused_uri_does_not_inherit_a_dropped_routes_identity ... ok
+test controller::route_table::tests::a_root_catch_all_is_not_a_warning_and_long_lists_are_capped ... ok
+test controller::route_table::tests::add_route_has_no_handler ... ok
+test controller::route_table::tests::an_ambiguous_name_lists_the_candidates ... ok
+test controller::route_table::tests::an_empty_table_says_why ... ok
+test controller::route_table::tests::any_method_routes_are_in_the_table_and_the_check ... ok
+test controller::route_table::tests::axum_07_segments_are_errors ... ok
+test controller::route_table::tests::common_id_types_fill_a_param ... ok
+test controller::route_table::tests::conflicts_fail_the_boot_with_one_error_and_no_panic ... ok
+test controller::route_table::tests::conflicts_reported_together ... ok
+test controller::route_table::tests::dot_segments_are_refused ... ok
+test controller::route_table::tests::handlers_are_found_by_name_suffix ... ok
+test controller::route_table::tests::identical_route_sets_each_keep_their_own_identity ... ok
+test controller::route_table::tests::merge_layer_and_clone_keep_identity ... ok
+test controller::route_table::tests::missing_or_extra_param_errors ... ok
+test controller::route_table::tests::path_outside_a_request_points_at_ctx ... ok
+test controller::route_table::tests::positional_and_named_params ... ok
+test controller::route_table::tests::prefix_and_nest_are_applied ... ok
+test controller::route_table::tests::routes_built_outside_hooks_have_no_identity ... ok
+test controller::route_table::tests::same_handler_at_two_paths_is_ambiguous ... ok
+test controller::route_table::tests::values_are_percent_encoded ... ok
+test controller::route_table::tests::warnings_for_duplicate_handler_and_wildcard ... ok
+test controller::routes::tests::test_merge_all_and_nest_combination ... ok
+test controller::routes::tests::test_merge_all_method ... ok
+test controller::routes::tests::test_merge_and_nest_combination ... ok
+test controller::routes::tests::test_merge_method ... ok
+test controller::routes::tests::test_nest_method ... ok
+test controller::routes::tests::test_nest_method_with_root_path ... ok
+test controller::routes::tests::test_nest_method_with_trailing_slash ... ok
+test controller::routes::tests::test_nest_method_without_leading_slash ... ok
+test controller::routes::tests::test_verb_explicit_distinct_paths ... ok
+test controller::routes::tests::test_verb_explicit_get_records_action_directly ... ok
+test controller::routes::tests::test_verb_explicit_same_path_multi_verb_merges_in_router ... ok
+test controller::tests::axum_form_rejection_maps_to_4xx_not_500 ... ok
+test controller::tests::bad_request_still_maps_to_400 ... ok
+test controller::tests::every_error_response_carries_error_info ... ok
+test controller::tests::http_error_maps_status_and_code ... ok
+test controller::tests::infra_error_maps_to_500_with_standard_body ... ok
+test controller::tests::json_error_bodies_unchanged ... ok
+test controller::tests::model_entity_already_exists_maps_to_409 ... ok
+test controller::tests::model_entity_not_found_maps_to_404 ... ok
+test controller::tests::model_validation_maps_same_as_top_level_validation ... ok
+test controller::tests::not_found_still_maps_to_404 ... ok
+test controller::tests::source_chain_lists_every_cause ... ok
+test controller::turbo::tests::broadcast_reaches_subscribers_of_that_stream_only ... ok
+test controller::turbo::tests::clones_share_streams ... ok
+test controller::turbo::tests::detects_accept ... ok
+test controller::turbo::tests::dropping_an_sse_subscription_drops_its_channel ... ok
+test controller::turbo::tests::drops_streams_without_subscribers ... ok
+test controller::turbo::tests::escapes_target ... ok
+test controller::turbo::tests::from_store ... ok
+test controller::turbo::tests::joins_streams ... ok
+test controller::turbo::tests::lagging_sse_subscriber_gets_a_refresh ... ok
+test controller::turbo::tests::renders_a_view_into_the_template ... ok
+test controller::turbo::tests::renders_actions ... ok
+test controller::turbo::tests::response_has_content_type ... ok
+test controller::turbo::tests::shutdown_in_reaches_the_stored_broadcaster ... ok
+test controller::turbo::tests::sse_messages_end_on_shutdown ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_01 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_02 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_03 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_04 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_05 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_06 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_07 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_08 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_09 ... ok
+test controller::views::helpers::tests::delimiter_matches_rails::case_10 ... ok
+test controller::views::helpers::tests::delimiter_options ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_01 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_02 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_03 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_04 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_05 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_06 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_07 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_08 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_09 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_10 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_11 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_12 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_13 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_14 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_15 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_16 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_17 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_18 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_19 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_20 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_21 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_22 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_23 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_24 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_25 ... ok
+test controller::views::helpers::tests::distance_matches_rails::case_26 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_01 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_02 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_03 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_04 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_05 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_06 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_07 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_08 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_09 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_10 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_11 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_12 ... ok
+test controller::views::helpers::tests::distance_with_seconds::case_13 ... ok
+test controller::views::helpers::tests::number_to_human_extremes ... ok
+test controller::views::helpers::tests::number_to_human_large_precision::case_1 ... ok
+test controller::views::helpers::tests::number_to_human_large_precision::case_2 ... ok
+test controller::views::helpers::tests::number_to_human_large_precision::case_3 ... ok
+test controller::views::helpers::tests::number_to_human_large_precision::case_4 ... ok
+test controller::views::helpers::tests::number_to_human_large_precision::case_5 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_01 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_02 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_03 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_04 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_05 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_06 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_07 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_08 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_09 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_10 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_11 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_12 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_13 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_14 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_15 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_16 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_17 ... ok
+test controller::views::helpers::tests::number_to_human_matches_rails::case_18 ... ok
+test controller::views::helpers::tests::number_to_human_precision ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_1 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_2 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_3 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_4 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_5 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_6 ... ok
+test controller::views::helpers::tests::number_to_human_precision_zero::case_7 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_01 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_02 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_03 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_04 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_05 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_06 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_07 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_08 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_09 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_10 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_11 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_12 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_13 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_14 ... ok
+test controller::views::helpers::tests::ordinalize_matches_rails::case_15 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_01 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_02 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_03 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_04 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_05 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_06 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_07 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_08 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_09 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_10 ... ok
+test controller::views::helpers::tests::pluralize_matches_rails::case_11 ... ok
+test controller::views::helpers::tests::pluralize_takes_numbers ... ok
+test controller::views::helpers::tests::time_ago_uses_now ... ok
+test controller::views::helpers::tests::to_sentence_custom_connectors ... ok
+test controller::views::helpers::tests::to_sentence_matches_rails::case_1 ... ok
+test controller::views::helpers::tests::to_sentence_matches_rails::case_2 ... ok
+test controller::views::helpers::tests::to_sentence_matches_rails::case_3 ... ok
+test controller::views::helpers::tests::to_sentence_matches_rails::case_4 ... ok
+test controller::views::helpers::tests::to_sentence_matches_rails::case_5 ... ok
+test controller::views::pagination::tests::deserializes_what_it_serializes ... ok
+test controller::views::pagination::tests::serializes_to_results_and_pagination ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_01 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_02 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_03 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_04 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_05 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_06 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_07 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_08 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_09 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human::case_10 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human_size::case_1 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human_size::case_2 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_human_size::case_3 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_percentage::case_1 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_percentage::case_2 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_to_percentage::case_3 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_01 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_02 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_03 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_04 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_05 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_06 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_07 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_08 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_09 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_10 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_11 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_12 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_13 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_14 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_15 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_16 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_17 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_18 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_19 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_20 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_21 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_22 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_23 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_24 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter::case_25 ... ok
+test controller::views::tera_builtins::filters::number::tests::test_number_with_delimiter_options ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_dates_as_midnight ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_model_times::case_1 ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_model_times::case_2 ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_model_times::case_3 ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_model_times::case_4 ... ok
+test controller::views::tera_builtins::filters::time::tests::parses_model_times::case_5 ... ok
+test controller::views::tera_builtins::filters::time::tests::rejects_non_times ... ok
+test controller::views::tests::inline_templates_are_not_autoescaped ... ok
+test controller::views::tests::inline_templates_see_builtin_filters_and_get_env ... ok
+test controller::views::tests::renders_inline_template ... ok
+test data::tests::test_load_json_file_async_file_not_found ... ok
+test data::tests::test_load_json_file_async_invalid_json ... ok
+test data::tests::test_load_json_file_async_success ... ok
+test data::tests::test_load_json_file_sync_file_not_found ... ok
+test data::tests::test_load_json_file_sync_invalid_json ... ok
+test data::tests::test_load_json_file_sync_success ... ok
+test db::scope_tests::queued_job_runs_on_the_app_database_postgres ... ok
+test db::scope_tests::queued_job_runs_on_the_app_database_sqlite ... ok
+test db::scope_tests::request_runs_on_the_app_database_postgres ... ok
+test db::scope_tests::request_runs_on_the_app_database_sqlite ... ok
+test db::scope_tests::spawn_in_a_transaction_runs_on_its_pool_postgres ... ok
+test db::scope_tests::spawn_in_a_transaction_runs_on_its_pool_sqlite ... ok
+test db::scope_tests::spawn_runs_on_the_spawning_database_postgres ... ok
+test db::scope_tests::spawn_runs_on_the_spawning_database_sqlite ... ok
+test db::scope_tests::spawned_job_runs_on_the_app_database_postgres ... ok
+test db::scope_tests::spawned_job_runs_on_the_app_database_sqlite ... ok
+test db::scope_tests::task_runs_on_the_app_database_postgres ... ok
+test db::scope_tests::task_runs_on_the_app_database_sqlite ... ok
+test depcheck::tests::test_exact_version_match_for_minimum_requirement ... ok
+test depcheck::tests::test_invalid_version_format_in_cargo_lock ... ok
+test depcheck::tests::test_missing_crate_is_not_found ... ok
+test depcheck::tests::test_multiple_crates_mixed_results ... ok
+test depcheck::tests::test_no_crates_in_min_versions_map ... ok
+test doctor::spawn::tests::an_app_without_such_spawns_is_ok ... ok
+test doctor::spawn::tests::every_spawn_in_a_model_file_reaches_the_orm ... ok
+test doctor::spawn::tests::flags_a_spawn_that_reaches_the_orm ... ok
+test doctor::spawn::tests::flags_each_spelling_of_the_tokio_spawn ... ok
+test doctor::spawn::tests::ignores_comments_and_strings ... ok
+test doctor::spawn::tests::leaves_a_spawn_that_scopes_itself ... ok
+test doctor::spawn::tests::leaves_other_spawns_and_unimported_names ... ok
+test doctor::spawn::tests::leaves_spawns_that_do_not_reach_the_orm ... ok
+test doctor::spawn::tests::reads_model_names_and_reports_each_place ... ok
+test doctor::tests::a_loopback_binding_is_reported ... ok
+test doctor::tests::a_missing_short_or_default_session_secret_is_reported ... ok
+test doctor::tests::a_sound_production_config_passes ... ok
+test doctor::tests::all_problems_are_reported_together ... ok
+test doctor::tests::destructive_database_flags_are_reported ... ok
+test doctor::tests::dotenv_gitignored_in_development_is_ok ... ok
+test doctor::tests::dotenv_in_production_warns ... ok
+test doctor::tests::dotenv_not_gitignored_warns ... ok
+test doctor::tests::linker_advice_only_for_old_x86_64_linux ... ok
+test doctor::tests::pretty_backtrace_is_reported ... ok
+test doctor::wiring::tests::a_cfg_attribute_on_the_same_line_still_declares_the_module ... ok
+test doctor::wiring::tests::a_commented_out_mod_does_not_count ... ok
+test doctor::wiring::tests::a_controller_wired_by_hand_in_app_rs_counts_as_routed ... ok
+test doctor::wiring::tests::a_directory_missing_from_lib_rs_is_not_ok ... ok
+test doctor::wiring::tests::a_full_pass_reports_the_failures_and_a_green_line_for_the_rest ... ok
+test doctor::wiring::tests::a_single_file_module_is_reported_not_failed ... ok
+test doctor::wiring::tests::admin_controllers_do_not_route_controllers ... ok
+test doctor::wiring::tests::an_undeclared_file_is_not_ok_and_names_the_line_to_add ... ok
+test doctor::wiring::tests::an_unreferenced_mailer_is_a_warning_only ... ok
+test doctor::wiring::tests::an_unregistered_worker_is_a_warning_outside_background_queue_mode ... ok
+test doctor::wiring::tests::declared_files_are_ok ... ok
+test doctor::wiring::tests::markers_need_a_real_impl_not_a_mention ... ok
+test doctor::wiring::tests::queue_and_tasks_register_record_what_they_are_given ... ok
+test doctor::wiring::tests::runtime_matching_uses_the_module_path ... ok
+test doctor::wiring::tests::the_hooks_are_called_to_see_what_they_register ... ok
+test doctor::wiring::tests::the_recorder_records_inside_its_scope_only ... ok
+test doctor::wiring::tests::unknown_workers_are_not_reported_as_unregistered ... ok
+test doctor::wiring::tests::without_a_src_directory_it_asks_for_the_app_root ... ok
+test env_vars::tests::debug_does_not_print_values ... ok
+test env_vars::tests::env_specific_files_override_the_base_file ... ok
+test env_vars::tests::parses_quotes_comments_and_export ... ok
+test env_vars::tests::production_skips_dotenv_unless_forced ... ok
+test env_vars::tests::real_env_beats_dotenv ... ok
+test environment::tests::defaults_to_development ... ok
+test environment::tests::real_env_beats_dotenv_across_names ... ok
+test environment::tests::test_display ... ok
+test environment::tests::test_into ... ok
+test errors::http_error_tests::canonical_codes ... ok
+test errors::http_error_tests::default_code_is_canonical_for_the_status ... ok
+test errors::http_error_tests::default_description_shows_4xx_text_and_hides_5xx_text ... ok
+test errors::http_error_tests::or_404_on_option ... ok
+test errors::http_error_tests::or_404_on_result_of_option ... ok
+test errors::http_error_tests::or_404_passes_errors_through ... ok
+test errors::http_error_tests::question_mark_converts_into_error_http ... ok
+test errors::or_err_tests::lazy_message_on_failure ... ok
+test errors::or_err_tests::ok_values_pass_through_and_lazy_message_is_not_built ... ok
+test errors::or_err_tests::option_none_has_message_and_no_source ... ok
+test errors::or_err_tests::result_keeps_source_chain ... ok
+test cache::drivers::redis::tests::test_expiry ... ok
+test hash::tests::can_random_string ... ok
+test logger::tests::test_init_env_filter_default_whitelist_uses_configured_level ... ok
+test logger::tests::test_init_env_filter_override_filter_replaces_whitelist_when_no_rust_log ... ok
+test logger::tests::test_init_env_filter_rust_log_takes_precedence_over_override_and_whitelist ... ok
+test logger::tests::test_init_layer_compact_emits_single_line_non_json ... ok
+test logger::tests::test_init_layer_json_emits_json_object ... ok
+test logger::tests::test_init_layer_pretty_emits_multi_line ... ok
+test logger::tests::test_log_level_display ... ok
+test mailer::email_sender::tests::can_send_email ... ok
+test mailer::email_sender::tests::can_send_email_with_custom_headers ... ok
+test mailer::email_sender::tests::can_send_multi_email_with_multiple_bcc_recipients ... ok
+test mailer::email_sender::tests::can_send_multi_email_with_multiple_cc_recipients ... ok
+test mailer::email_sender::tests::can_send_multi_email_with_multiple_to_recipients ... ok
+test mailer::email_sender::tests::smtp_builds_for_each_tls_mode ... ok
+test mailer::template::tests::can_render_template ... ok
+test mailer::template::tests::can_render_template_with_inheritance ... ok
+test mailer::template::tests::can_use_shared_templates_across_mailers ... ok
+test mailer::template::tests::fails_when_extending_nonexistent_template ... ok
+test mailer::template::tests::get_env_is_available_in_mailer_templates ... ok
+test mailer::template::tests::undefined_variables_can_be_defaulted ... ok
+test mailer::template::tests::undefined_variables_now_error_instead_of_rendering_empty ... ok
+test mailer::tests::deliver_now_errors_when_no_mailer_configured ... ok
+test mailer::tests::deliver_now_sends_synchronously_without_worker ... ok
+test net::tests::allow_list_takes_ips_cidrs_and_hosts ... ok
+test net::tests::allow_private_allows_everything ... ok
+test net::tests::classifies_addresses ... ok
+test net::tests::client::check_url_refuses_ip_literals ... ok
+test net::tests::client::guarded_client_refuses_names_resolving_to_loopback ... ok
+test net::tests::client::guarded_client_refuses_redirects_to_private_addresses ... ok
+test net::tests::client::proxy_variables_are_detected ... ok
+test net::tests::client::redirect_limit_matches_reqwest_default ... ok
+test net::tests::client::resolver_keeps_only_allowed_addresses ... ok
+test net::tests::default_guard_refuses_private_and_allows_public ... ok
+test net::tests::deserializes_from_yaml ... ok
+test notifications::slack::tests::status_classification ... ok
+test notifications::tests::a_destination_gone_by_run_time_is_dropped_and_a_lookup_failure_retries ... ok
+test notifications::tests::a_failing_channel_does_not_fail_the_caller_or_the_other_channels ... ok
+test notifications::tests::a_recorded_delivery_without_a_destination_still_fails ... ok
+test notifications::tests::allow_private_turns_the_guard_off ... ok
+test notifications::tests::allowed_hosts_reach_private_destinations ... ok
+test notifications::tests::channel_headers_replace_looked_up_ones_in_any_letter_case ... ok
+test notifications::tests::clear_forgets_deliveries_and_contexts_do_not_share_recordings ... ok
+test notifications::tests::debug_output_hides_secrets ... ok
+test notifications::tests::default_webhook_uses_config_secret_and_headers_without_queueing_them ... ok
+test cache::drivers::redis::tests::contract::increment_with_expiry_sets_ttl_only_on_create ... ok
+test notifications::tests::deliver_now_reports_a_refused_destination_as_an_error ... ok
+test notifications::tests::deliver_now_returns_failures_without_leaking_the_url ... ok
+test notifications::tests::deliveries_go_through_a_real_queue_as_one_job_per_channel ... ok
+test notifications::tests::email_goes_through_the_app_mailer ... ok
+test notifications::tests::enqueue_failure_is_reported_not_returned ... ok
+test notifications::tests::event_defaults_to_snake_case_type_name ... ok
+test notifications::tests::email_without_a_mailer_fails_that_channel_only ... ok
+test notifications::tests::explicit_webhook_url_never_gets_the_configured_secret ... ok
+test notifications::tests::foreground_blocking_mode_sends_before_deliver_later_returns ... ok
+test notifications::tests::http_client_is_shared_per_context ... ok
+test notifications::tests::jobs_queued_before_keyed_channels_still_deserialize ... ok
+test notifications::tests::invalid_urls_are_dropped_not_retried ... ok
+test notifications::tests::keyed_channels_queue_only_the_key_and_resolve_when_the_job_runs ... ok
+test notifications::tests::keyed_debug_output_hides_resolved_secrets ... ok
+test hash::tests::can_hah_password ... ok
+test notifications::tests::keyed_channels_without_registered_destinations_are_skipped ... ok
+test notifications::tests::keyed_deliver_later_in_foreground_blocking_mode_counts_each_outcome ... ok
+test notifications::tests::keyed_deliver_now_reports_sent_gone_and_lookup_failures ... ok
+test notifications::tests::keyed_destinations_looked_up_at_run_time_are_still_guarded ... ok
+test notifications::tests::keyed_webhook_is_signed_with_the_resolved_secret_and_channel_headers_win ... ok
+test notifications::tests::loopback_destinations_are_refused_by_default ... ok
+test notifications::tests::loopback_is_refused_without_a_notifications_block ... ok
+test notifications::tests::record_turns_recording_on_without_config_and_captures_webhook_details ... ok
+test notifications::tests::recorded_email_has_resolved_recipients_and_needs_no_mailer ... ok
+test notifications::tests::recorded_keyed_deliveries_show_the_resolved_destination ... ok
+test notifications::tests::recording_is_synchronous_even_in_background_queue_mode ... ok
+test notifications::tests::non_2xx_slack_answer_is_an_error_so_the_queue_retries ... ok
+test notifications::tests::permanent_4xx_answer_is_dropped_not_retried ... ok
+test notifications::tests::slack_payload_escapes_mrkdwn_control_characters ... ok
+test notifications::tests::signed_webhook_carries_a_verifiable_signature ... ok
+test notifications::tests::stub_config_records_resolved_deliveries_instead_of_sending ... ok
+test notifications::tests::slack_default_channel_uses_the_configured_url ... ok
+test notifications::tests::slack_posts_a_text_message_to_an_explicit_url ... ok
+test notifications::tests::unconfigured_channels_are_skipped_not_failed ... ok
+test notifications::webhook::tests::reserved_headers_are_case_insensitive ... ok
+test notifications::webhook::tests::signature_round_trips_and_rejects_tampering ... ok
+test prelude::tests::ordinary_std_methods_are_not_shadowed ... ok
+test prelude::tests::ordinary_std_ops_are_not_shadowed ... ok
+test scheduler::cron::tests::day_rules ... ok
+test scheduler::cron::tests::fires_on_the_next_whole_second ... ok
+test scheduler::cron::tests::rejects_malformed_fields ... ok
+test notifications::tests::user_headers_cannot_override_loco_headers ... ok
+test scheduler::tests::can_display_scheduler ... ok
+test scheduler::tests::can_load_from_config_local_config ... ok
+test scheduler::tests::can_load_from_env_config ... ok
+test scheduler::tests::can_load_jobs_by_spec_tag_multiple_jobs ... ok
+test scheduler::tests::can_load_jobs_by_spec_tag_single_jobs ... ok
+test scheduler::tests::can_load_jobs_by_spec_with_job_name ... ok
+test scheduler::tests::can_prepare_command::case_1 ... ok
+test scheduler::tests::can_prepare_command::case_2 ... ok
+test scheduler::cron::tests::years_and_impossible_dates ... ok
+test scheduler::tests::native_job_validation_uses_quoted_arguments ... ok
+test notifications::tests::webhook_posts_the_event_envelope_unsigned ... ok
+test scheduler::tests::shell_jobs_retain_output_modes_and_unsuccessful_status ... ok
+test spawn::tests::spawn_runs_on_the_spawning_clock ... ok
+test storage::config_provider_tests::aws_empty_strings_count_as_unset_and_endpoint_alone_is_honored ... ok
+test storage::config_provider_tests::local_config_with_path_roots_the_store_there ... ok
+test storage::config_provider_tests::null_config_builds_a_storage_whose_default_store_refuses_reads ... ok
+test scheduler::tests::native_task_preserves_arguments_on_start_and_later_ticks ... ok
+test storage::drivers::aws_presign_tests::presign_s3_roundtrip_get_and_put ... ignored, needs LOCO_TEST_S3_* env vars; see module docs
+test storage::drivers::local::tests::keys_that_escape_the_root_are_refused_by_every_method ... ok
+test storage::drivers::null::tests::every_read_refuses_rather_than_reporting_emptiness ... ok
+test storage::strategies::replicated::tests::copy::case_1_nothing_missing::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_1_nothing_missing::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_2_one_missing::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_2_one_missing::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_3_one_missing_allowed::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_3_one_missing_allowed::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_4_one_missing_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_4_one_missing_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_5_two_missing_not_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_5_two_missing_not_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_6_below_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_6_below_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy::case_7_at_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::copy::case_7_at_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::copy_attempts_all_secondaries_even_when_first_secondary_fails ... ok
+test storage::strategies::replicated::tests::delete::mirror_1_true ... ok
+test storage::strategies::replicated::tests::delete::mirror_2_false ... ok
+test storage::strategies::replicated::tests::download_falls_back_to_a_secondary_under_mirror ... ok
+test storage::strategies::replicated::tests::download_from_primary_when_secondaries_are_unregistered ... ok
+test storage::strategies::replicated::tests::download_reads_the_primary::mirror_1_true ... ok
+test storage::strategies::replicated::tests::download_reads_the_primary::mirror_2_false ... ok
+test storage::strategies::replicated::tests::exists_mirror_falls_back_backup_does_not ... ok
+test storage::strategies::replicated::tests::list_backup_stays_on_primary ... ok
+test storage::strategies::replicated::tests::list_mirror_falls_back_on_empty_or_missing_primary ... ok
+test storage::strategies::replicated::tests::list_mirror_skips_empty_secondary_and_prefers_primary_data ... ok
+test storage::strategies::replicated::tests::presign_mirror_does_not_fall_back_to_secondary ... ok
+test storage::strategies::replicated::tests::rename::case_1_nothing_missing::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_1_nothing_missing::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_2_one_missing::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_2_one_missing::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_3_one_missing_allowed::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_3_one_missing_allowed::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_4_one_missing_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_4_one_missing_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_5_two_missing_not_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_5_two_missing_not_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_6_below_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_6_below_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename::case_7_at_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::rename::case_7_at_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::rename_attempts_all_secondaries_even_when_first_secondary_fails ... ok
+test storage::strategies::replicated::tests::stat_mirror_falls_back_backup_does_not ... ok
+test storage::strategies::replicated::tests::upload::case_1_all_writable::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_1_all_writable::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_2_primary_unwritable::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_2_primary_unwritable::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_3_secondary_unwritable::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_3_secondary_unwritable::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_4_secondary_unwritable_allowed::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_4_secondary_unwritable_allowed::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_5_one_failure_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_5_one_failure_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_6_two_failures_not_tolerated::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_6_two_failures_not_tolerated::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_7_below_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_7_below_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload::case_8_at_failure_count::mirror_1_true ... ok
+test storage::strategies::replicated::tests::upload::case_8_at_failure_count::mirror_2_false ... ok
+test storage::strategies::replicated::tests::upload_stream_attempts_all_secondaries_even_when_first_secondary_fails ... ok
+test storage::strategies::single::presign_tests::facade_presign_get_and_put ... ok
+test storage::strategies::single::presign_tests::with_policy_presign_routes_to_the_strategy_it_is_handed ... ok
+test storage::strategies::single::tests::can_check_exists ... ok
+test storage::strategies::single::tests::can_copy_file_path ... ok
+test storage::strategies::single::tests::can_delete ... ok
+test storage::strategies::single::tests::can_download ... ok
+test storage::strategies::single::tests::can_list_non_recursive ... ok
+test storage::strategies::single::tests::can_list_recursive ... ok
+test storage::strategies::single::tests::can_rename_file_path ... ok
+test storage::strategies::single::tests::can_stat ... ok
+test storage::strategies::single::tests::can_upload ... ok
+test storage::strategies::single::tests::list_missing_prefix_returns_empty ... ok
+test storage::strategies::single::tests::non_recursive_listing_marks_the_common_prefix_as_a_directory ... ok
+test storage::strategies::single::tests::stat_missing_path_errors ... ok
+test storage::strategies::single::tests::with_policy_routes_to_the_strategy_it_is_handed ... ok
+test task::tests::from_args_is_lenient_and_keeps_everything ... ok
+test task::tests::from_cli_args_populates_args ... ok
+test task::tests::test_task_registration_and_override ... ok
+test task::tests::test_tasks_list ... ok
+test task::tests::test_tasks_registry ... ok
+test task::tests::test_tasks_run_failure ... ok
+test task::tests::test_tasks_run_not_found ... ok
+test task::tests::test_tasks_run_success ... ok
+test task::tests::test_tasks_run_with_args ... ok
+test task::tests::test_vars_cli_arg ... ok
+test task::tests::test_vars_from_cli_args ... ok
+test tera::tests::get_env_errors_when_unset_and_no_default ... ok
+test tera::tests::get_env_falls_back_to_default_when_unset ... ok
+test tera::tests::get_env_reads_the_environment ... ok
+test testing::db::tests::postgres_test_new_does_not_corrupt_host_or_user_when_db_name_is_substring ... ok
+test testing::db::tests::postgres_test_support ... ok
+test testing::db::tests::sqlite_test_support ... ok
+test testing::redaction::tests::cleanup_date_redacts_either_offset_sign ... ok
+test testing::redaction::tests::cleanup_model_redacts_plain_and_typed_ids ... ok
+test testing::redaction::tests::cleanup_user_model_redacts_full_record ... ok
+test testing::redaction::tests::old_date_regex_only_matched_positive_offsets ... ok
+test testing::redaction::tests::old_password_regex_was_inert ... ok
+test testing::redaction::tests::password_field_is_redacted_precisely ... ok
+test testing::selector::tests::test_assert_attribute_eq ... ok
+test testing::selector::tests::test_assert_attribute_exists ... ok
+test testing::selector::tests::test_assert_count ... ok
+test testing::selector::tests::test_assert_css_eq ... ok
+test testing::selector::tests::test_assert_css_eq_list ... ok
+test testing::selector::tests::test_assert_css_eq_list_table ... ok
+test testing::selector::tests::test_assert_css_exists ... ok
+test testing::selector::tests::test_assert_css_not_exists ... ok
+test testing::selector::tests::test_assert_link ... ok
+test testing::selector::tests::test_select ... ok
+test validation::tests::custom_validator_works::case_1 ... ok
+test validation::tests::custom_validator_works::case_2 ... ok
+test validation::tests::derived_validator_errors_convert_to_model_validation_errors ... ok
+test validation::tests::messages_use_the_message_then_the_code_and_rename_struct_level_errors ... ok
+test validation::tests::not_blank_rejects_empty_and_whitespace ... ok
+test scheduler::tests::can_run ... ok
+test storage::drivers::aws::tests::requests_reach_the_network ... ok
+test controller::monitoring::tests::readiness_with_cache_redis_failure ... ok
+
+test result: ok. 1174 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 54.85s
+
+     Running tests/docs_samples/main.rs (target/debug/deps/docs_samples-0ce7c6e78323a85f)
+
+running 11 tests
+test bulk_update ... ok
+test find_by_and_required ... ok
+test case_insensitive_search_on_user_input ... ok
+test chained_conditions ... ok
+test none_filter_does_not_make_a_bulk_write_filtered ... ok
+test optional_filters ... ok
+test multi_tenancy ... ok
+test paginate ... ok
+test ranges_and_ordering ... ok
+test raw_sql_on_sqlite ... ok
+test raw_sql_on_postgres ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/http_error_derive.rs (target/debug/deps/http_error_derive-3ba6f2eb616fd0ec)
+
+running 4 tests
+test ui ... ok
+test derived_errors_convert_with_question_mark ... ok
+test enum_variants_map_status_code_and_description ... ok
+test struct_derive ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/mod.rs (target/debug/deps/mod-769b7f7d08ffc050)
+
+running 202 tests
+test build_scripts::embedded_assets::test_find_app_directory ... ok
+test build_scripts::embedded_assets::test_collect_all_files ... ok
+test build_scripts::embedded_assets::test_discover_all_directories ... ok
+test build_scripts::embedded_assets::test_generate_asset_code ... ok
+test build_scripts::embedded_assets::test_build_static_assets ... ok
+test build_scripts::embedded_assets::test_generate_empty_asset_files ... ok
+test build_scripts::embedded_assets::test_template_inheritance ... ok
+test controller::clock::session_expiry::a_cookie_session_expires_when_the_clock_travels ... ok
+test controller::clock::session_expiry::a_database_session_expires_when_the_clock_travels ... ok
+test controller::error_pages::broken_template_falls_back_to_json ... ok
+test controller::error_pages::form_post_with_accept_html_gets_page ... ok
+test controller::error_pages::html_404_renders_template_when_present ... ok
+test controller::error_pages::json_404_unchanged_with_template_present ... ok
+test controller::error_pages::no_template_means_json ... ok
+test controller::error_pages::pages_false_disables ... ok
+test controller::error_pages::server_error_page_hides_description ... ok
+test controller::error_pages::the_installed_layer_renders_from_its_cached_view ... ok
+test controller::extractor::app::bad_settings_fail_in_after_context ... ok
+test controller::extractor::app::db_extractor ... ok
+test controller::clock::cache_entries_expire_when_the_clock_travels ... ok
+test controller::extractor::app::service_missing_names_type ... ok
+test controller::clock::jwt_expires_when_the_clock_travels ... ok
+test controller::clock::clock_travels_through_requests ... ok
+test controller::extractor::app::service_present ... ok
+test controller::extractor::auth::api_token::can_extract_api_token_valid ... ok
+test controller::extractor::auth::api_token::test_user_response_serialization ... ok
+test controller::extractor::auth::api_token::can_handle_api_token_invalid ... ok
+test controller::extractor::auth::api_token::can_handle_api_token_missing ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_from_cookie ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_from_cookie_with_special_chars ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_from_query ... ok
+test controller::extractor::app::settings_parsed_once ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_from_query_with_special_chars ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_with_multiple_locations_cookie_fallback ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_with_multiple_locations_query_fallback ... ok
+test controller::extractor::auth::jwt::can_extract_jwt_with_valid_token ... ok
+test controller::extractor::auth::jwt::can_handle_cookie_location_missing_cookie ... ok
+test controller::extractor::auth::jwt::can_handle_cookie_with_empty_value ... ok
+test controller::extractor::auth::jwt::can_handle_invalid_jwt_token ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_expires_in_one_second ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_with_distant_future_expiration ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_with_invalid_exp_claim ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_with_invalid_signature ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_with_missing_exp_claim ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_with_wrong_algorithm ... ok
+test controller::extractor::auth::jwt::can_handle_malformed_authorization_header ... ok
+test controller::extractor::auth::jwt::can_handle_malformed_jwt_structure ... ok
+test controller::extractor::auth::jwt::can_handle_missing_jwt_configuration ... ok
+test controller::extractor::auth::jwt::can_handle_missing_jwt_token ... ok
+test controller::extractor::auth::jwt::can_handle_multiple_locations_all_fail ... ok
+test controller::extractor::auth::jwt::can_handle_query_location_missing_param ... ok
+test controller::extractor::auth::jwt::can_handle_query_with_empty_value ... ok
+test controller::extractor::auth::jwt::can_handle_query_with_spaces ... ok
+test controller::extractor::auth::jwt::can_validate_error_message_for_invalid_token ... ok
+test controller::extractor::auth::jwt::can_validate_error_message_for_malformed_header ... ok
+test controller::extractor::auth::jwt::can_validate_error_message_for_missing_token ... ok
+test controller::extractor::auth::jwt_with_user::can_extract_jwt_with_user_valid_token ... ok
+test controller::extractor::auth::jwt_with_user::can_handle_jwt_with_user_invalid_token ... ok
+test controller::extractor::auth::jwt_with_user::can_handle_jwt_with_user_missing_token ... ok
+test controller::extractor::auth::jwt::can_handle_jwt_expired_one_second_ago ... ok
+test controller::extractor::auth::jwt_with_user::can_handle_jwt_with_user_nonexistent_user ... ok
+test controller::extractor::shared_store::test_shared_store_extractor::case_1 ... ok
+test controller::extractor::shared_store::test_shared_store_extractor::case_2 ... ok
+test controller::extractor::shared_store::test_shared_store_without_clone ... ok
+test controller::extractor::validate::can_validation_with_response ... ok
+test controller::extractor::validate::can_validation_without_response ... ok
+test controller::extractor::view_engine::missing_layer_rejects_gracefully ... ok
+test controller::extractor::webhook::empty_secret_is_a_server_error ... ok
+test controller::extractor::webhook::base64_webhook_verifies ... ok
+test controller::extractor::webhook::bad_github_webhooks_are_refused ... ok
+test controller::extractor::webhook::stripe_style_webhook_checks_the_timestamp ... ok
+test controller::extractor::auth::jwt::can_handle_expired_jwt_token ... ok
+test controller::flash::a_flash_is_shown_once_and_the_page_removes_it ... ok
+test controller::extractor::webhook::unconfigured_source_is_a_server_error ... ok
+test controller::flash::a_flash_survives_redirects_and_non_html_requests ... ok
+test controller::flash::a_page_that_shows_a_flash_and_flashes_again_shows_each_once ... ok
+test controller::flash::a_flash_only_response_does_not_rewrite_a_server_side_session ... ok
+test controller::flash::a_successful_post_flashes_a_notice ... ok
+test controller::flash::errors_and_old_input_come_back_without_the_password ... ok
+test controller::flash::nested_secrets_never_reach_the_flash ... ok
+test controller::flash::head_and_prefetch_requests_do_not_consume_the_flash ... ok
+test controller::flash::signing_out_drops_a_flash_not_yet_shown ... ok
+test controller::extractor::webhook::loco_scheme_webhook_checks_signature_and_timestamp ... ok
+test controller::flash::the_extractor_sees_the_flash ... ok
+test controller::extractor::webhook::verified_github_webhook_reaches_the_handler ... ok
+test controller::forgery_protection::disabled_by_default ... ok
+test controller::forgery_protection::exempt_paths_are_not_checked ... ok
+test controller::forgery_protection::header_mode_refuses_cross_site_posts ... ok
+test controller::flash::on_redis::a_flash_works_the_same_on_the_redis_store ... ok
+test controller::forgery_protection::token::cross_site_is_refused_even_with_a_token ... ok
+test controller::forgery_protection::token::exempt_paths_need_no_token ... ok
+test controller::forgery_protection::token::form_over_the_app_limit_is_413 ... ok
+test controller::forgery_protection::token::form_field_round_trip ... ok
+test controller::forgery_protection::token::header_and_extractor ... ok
+test controller::forgery_protection::token::meta_tags_carry_a_working_token ... ok
+test controller::forgery_protection::token::production_needs_the_session_secret ... ok
+test controller::forgery_protection::token::multipart_field ... ok
+test controller::forgery_protection::token::multipart_over_two_mib_within_the_app_limit ... ok
+test controller::forgery_protection::token::pages_without_a_token_set_no_cookie ... ok
+test controller::forgery_protection::token::secure_cookies_get_the_host_prefix ... ok
+test controller::forgery_protection::trusted_origins_may_post ... ok
+test controller::from_ref::can_extract_cache_from_app_context ... ok
+test controller::from_ref::can_extract_db_connection_from_app_context ... ok
+test controller::from_ref::can_extract_shared_store_from_app_context ... ok
+test controller::into_response::custom_error ... ok
+test controller::into_response::fallback ... ok
+test controller::into_response::internal_server_error ... ok
+test controller::into_response::json_rejection ... ok
+test controller::into_response::not_found ... ok
+test controller::into_response::unauthorized ... ok
+test controller::middlewares::cors::case_1 ... ok
+test controller::middlewares::cors::case_2 ... ok
+test controller::middlewares::cors::case_3 ... ok
+test controller::middlewares::cors::case_4 ... ok
+test controller::middlewares::cors::case_5 ... ok
+test controller::middlewares::etag::case_1 ... ok
+test controller::middlewares::etag::case_2 ... ok
+test controller::middlewares::etag_not_modified_keeps_set_cookie ... ok
+test controller::middlewares::etag_not_modified_with_a_cookie_is_private::case_1 ... ok
+test controller::middlewares::etag_not_modified_with_a_cookie_is_private::case_2 ... ok
+test controller::middlewares::etag_not_modified_with_a_cookie_is_private::case_3 ... ok
+test controller::middlewares::etag_not_modified_with_a_cookie_is_private::case_4 ... ok
+test controller::middlewares::fallback::case_1 ... ok
+test controller::middlewares::fallback::case_2 ... ok
+test controller::middlewares::fallback::case_3 ... ok
+test controller::middlewares::fallback::case_4 ... ok
+test controller::middlewares::fallback::case_5 ... ok
+test controller::middlewares::limit_payload::case_1 ... ok
+test controller::middlewares::limit_payload::case_2 ... ok
+test controller::middlewares::panic::case_1 ... ok
+test controller::middlewares::panic::case_2 ... ok
+test controller::middlewares::powered_by_header::case_1 ... ok
+test controller::middlewares::powered_by_header::case_2 ... ok
+test controller::middlewares::remote_ip::case_1 ... ok
+test controller::middlewares::remote_ip::case_2 ... ok
+test controller::middlewares::remote_ip::case_3 ... ok
+test controller::middlewares::respond_to_json_paths ... ok
+test controller::middlewares::secure_headers::case_1 ... ok
+test controller::middlewares::secure_headers::case_2 ... ok
+test controller::middlewares::secure_headers::case_3 ... ok
+test controller::oauth::a_callback_without_a_state_cookie_is_rejected ... ok
+test controller::middlewares::timeout::case_1 ... ok
+test controller::oauth::a_forged_state_is_rejected_without_calling_the_provider ... ok
+test controller::oauth::a_refused_code_is_a_token_exchange_failure ... ok
+test controller::middlewares::spa ... ok
+test controller::oauth::a_same_site_referer_is_the_last_resort_origin ... ok
+test controller::oauth::after_sign_in_path_wins_over_the_referer ... ok
+test controller::oauth::failures_redirect_to_failure_path_when_configured ... ok
+test controller::oauth::on_failure_sees_the_callback_request ... ok
+test controller::oauth::on_sign_in_can_deny ... ok
+test controller::oauth::an_off_site_return_to_is_ignored ... ok
+test controller::oauth::pkce_can_be_turned_off ... ok
+test controller::oauth::remember_on_the_cookie_store_is_ignored_not_a_500 ... ok
+test controller::oauth::signs_in_end_to_end_and_out_again ... ok
+test controller::oauth::signs_in_and_out_on_the_database_store_with_remember_me ... ok
+test controller::oauth::the_state_cookie_is_encrypted_and_its_name_configurable ... ok
+test controller::oauth::the_test_helper_signs_in_on_either_store ... ok
+test controller::oauth::unknown_providers_are_not_found_and_app_routes_coexist ... ok
+test controller::oauth::without_return_to_the_handler_picks_the_landing_page ... ok
+test controller::oauth::the_origin_param_is_configurable ... ok
+test controller::session::a_flash_after_clear_still_revokes_the_remember_series ... ok
+test controller::session::a_lost_rotation_response_is_reissued_not_flagged_as_theft ... ok
+test controller::session::a_replayed_remember_token_is_theft_and_revokes_the_series ... ok
+test controller::oauth::only_same_site_non_sign_in_referers_are_used ... ok
+test controller::session::expired_sessions_are_absent ... ok
+test controller::routes_path::path_in_a_handler_and_in_a_view ... ok
+test controller::session::on_redis::remember_me_restores_a_lost_session ... ok
+test controller::session::a_slow_request_cannot_resurrect_a_signed_out_session ... ok
+test controller::session::on_redis::revoking_a_user_ends_every_device ... ok
+test controller::session::parallel_remember_restores_hand_out_one_working_token ... ok
+test controller::session::reading_a_session_late_in_its_life_slides_the_idle_timeout ... ok
+test controller::session::remember_me_restores_a_lost_session_and_rotates_the_token ... ok
+test controller::session::remember_me_with_the_cookie_store_fails_at_boot ... ok
+test controller::session::revoking_a_user_ends_every_device ... ok
+test controller::session::revoking_a_user_kills_remember_tokens_too ... ok
+test controller::session::set_user_id_without_renew_still_rotates_the_session_id ... ok
+test controller::session::signing_in_as_someone_else_drops_the_previous_users_remember_cookie ... ok
+test controller::session::signing_in_rotates_the_session_id ... ok
+test controller::session::on_redis::revoking_a_user_reaches_a_series_that_has_rotated ... ok
+test controller::session::signing_out_deletes_the_server_record ... ok
+test controller::session::the_cookie_holds_an_opaque_id_and_the_data_lives_on_the_server ... ok
+test controller::session::the_session_cookie_ends_with_the_browser_so_remember_me_can_restore ... ok
+test controller::session::theft_signs_the_user_out_of_every_device ... ok
+test controller::session::without_opting_in_there_is_no_remember_cookie ... ok
+test controller::turbo::answers_turbo_stream_requests_with_a_stream ... ok
+test controller::session::on_redis::sign_in_rotates_and_sign_out_deletes ... ok
+test controller::turbo::graceful_shutdown_is_not_held_open_by_sse_clients ... ok
+test controller::validation::a_rule_that_cannot_be_checked_is_a_500 ... ok
+test controller::validation::async_rules_skipped_when_sync_fail ... ok
+test controller::validation::html::html_form_rejection_flashes_and_redirects ... ok
+test controller::validation::html::html_form_that_cannot_be_parsed_flashes_a_base_error ... ok
+test controller::validation::html::html_form_that_passes_reaches_the_handler ... ok
+test controller::turbo::broadcasts_reach_sse_subscribers ... ok
+test controller::validation::legacy_mode_keeps_400_body_byte_identical ... ok
+test controller::validation::model_validation_error_uses_same_envelope ... ok
+test controller::validation::the_default_config_is_unprocessable_entity ... ok
+test controller::validation::unique_except_ignores_self ... ok
+test controller::validation::unprocessable_mode_returns_422_envelope ... ok
+test controller::validation::valid_with_unique_and_exists_hit_db ... ok
+test controller::view_helpers::view_helper_filters_render_in_a_response ... ok
+test controller::middlewares::timeout::case_2 ... ok
+test controller::session::the_remember_cookie_does_not_slide_when_it_rotates ... ok
+
+test result: ok. 202 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.50s
+
+     Running tests/orm_seam/main.rs (target/debug/deps/orm_seam-2ac07734dcda6cd8)
+
+running 14 tests
+test a_model_can_derive_serialize ... ok
+test converge_follows_the_config_switches ... ok
+test every_orm_error_maps_to_a_status ... ok
+test an_orm_page_becomes_a_pager ... ok
+test model_error_files_orm_errors_under_its_own_variants ... ok
+test jwt_with_user_and_api_token_run_on_the_orm ... ok
+test ctx_clock_moves_orm_timestamps ... ok
+test pragmas_are_applied ... ok
+test boot_migrates_and_serves_a_request ... ok
+test seed_with_keys ... ok
+test orm_errors_answer_with_their_status ... ok
+test validation_code_is_the_kind ... ok
+test truncate_status_and_reset ... ok
+test shared_test_boot_makes_and_drops_a_database_of_its_own ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/ui.rs (target/debug/deps/ui-bbac11f79eb0d117)
+
+running 1 test
+test ui ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests loco_rs
+
+running 166 tests
+test src/app.rs - app::AppContext::into_builder (line 368) ... ignored
+test src/app.rs - app::AppContext::settings (line 436) ... ignored
+test src/app.rs - app::AppContext::url_for (line 498) ... ignored
+test src/app.rs - app::Hooks::seed (line 760) ... ignored
+test src/app.rs - app::Hooks::app_name (line 612) ... ok
+test src/app.rs - app::SharedStore::get (line 173) ... ok
+test src/app.rs - app::SharedStore::contains (line 207) ... ok
+test src/app.rs - app::SharedStore::get_ref (line 124) ... ok
+test src/app.rs - app::SharedStore::insert (line 49) ... ok
+test src/app.rs - app::SharedStore::remove (line 76) ... ok
+test src/auth/cookies.rs - auth::cookies (line 8) ... ok
+test src/auth/oauth/mod.rs - auth::oauth (line 7) ... ignored
+test src/auth/oauth/mod.rs - auth::oauth::OAuthHandler::on_failure (line 210) - compile ... ok
+test src/auth/jwt.rs - auth::jwt::JWT (line 117) ... ok
+test src/auth/session.rs - auth::session::Flash (line 946) ... ignored
+test src/auth/session.rs - auth::session::SessionUser (line 1007) ... ignored
+test src/auth/session.rs - auth::session::SessionUser::on_signed_out (line 1041) ... ignored
+test src/auth/session_store/mod.rs - auth::session_store::sign_out_everywhere (line 409) ... ignored
+test src/auth/jwt.rs - auth::jwt::JWT::generate_token (line 175) ... ok
+test src/auth/jwt.rs - auth::jwt::JWT::validate (line 213) ... ok
+test src/auth/session.rs - auth::session (line 10) ... ok
+test src/cache/mod.rs - cache::Cache::clear (line 637) ... ok
+test src/cache/mod.rs - cache::Cache::contains_key (line 331) ... ok
+test src/cache/mod.rs - cache::Cache::get (line 351) ... ok
+test src/cache/mod.rs - cache::Cache::get_or_insert (line 520) ... ok
+test src/cache/mod.rs - cache::Cache::get (line 370) ... ok
+test src/cache/mod.rs - cache::Cache::get_or_insert (line 499) ... ok
+test src/cache/mod.rs - cache::Cache::get_or_insert_with_expiry (line 555) ... ok
+test src/cache/mod.rs - cache::Cache::get_or_insert_with_expiry (line 577) ... ok
+test src/cache/mod.rs - cache::Cache::increment (line 672) ... ok
+test src/cache/mod.rs - cache::Cache::insert (line 398) ... ok
+test src/cache/mod.rs - cache::Cache::insert (line 418) ... ok
+test src/cache/mod.rs - cache::Cache::insert_with_expiry (line 445) ... ok
+test src/cache/mod.rs - cache::Cache::insert_with_expiry (line 466) ... ok
+test src/cache/mod.rs - cache::Cache::lock (line 765) ... ok
+test src/cli.rs - cli (line 7) ... ignored
+test src/cli.rs - cli::main (line 768) ... ignored
+test src/clock.rs - clock (line 10) ... ignored
+test src/clock.rs - clock (line 19) ... ignored
+test src/clock.rs - clock::Clock::scope (line 119) ... ignored
+test src/config/mod.rs - config::Config::from_folder (line 190) ... ignored
+test src/config/mod.rs - config::Config::new (line 171) ... ignored
+test src/config/mod.rs - config::Config::settings (line 141) ... ignored
+test src/cache/mod.rs - cache::Refresh (line 164) ... ok
+test src/cache/mod.rs - cache::Cache::ping (line 311) ... ok
+test src/cache/mod.rs - cache::Cache::remove (line 616) ... ok
+test src/controller/app_routes.rs - controller::app_routes::AppRoutes::nest_prefix (line 189) ... ok
+test src/controller/app_routes.rs - controller::app_routes::AppRoutes::nest_routes (line 247) ... ok
+test src/controller/app_routes.rs - controller::app_routes::AppRoutes::nest_route (line 219) ... ok
+test src/controller/app_routes.rs - controller::app_routes::AppRoutes::prefix (line 163) ... ok
+test src/controller/extractor/app.rs - controller::extractor::app (line 5) ... ignored
+test src/controller/extractor/app.rs - controller::extractor::app::Service (line 32) ... ignored
+test src/controller/extractor/app.rs - controller::extractor::app::Settings (line 74) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid (line 41) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid (line 5) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid::Rules (line 447) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid::Valid (line 349) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid::ValidWith (line 596) ... ignored
+test src/controller/extractor/valid.rs - controller::extractor::valid::ValidateWith (line 412) ... ignored
+test src/controller/extractor/auth.rs - controller::extractor::auth (line 5) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::FormValidateWithMessage (line 56) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::FormValidate (line 125) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::JsonValidate (line 91) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::JsonValidateWithMessage (line 22) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::QueryValidate (line 194) ... ok
+test src/controller/extractor/validate.rs - controller::extractor::validate::QueryValidateWithMessage (line 159) ... ok
+test src/controller/extractor/webhook.rs - controller::extractor::webhook (line 10) ... ok
+test src/controller/extractor/webhook.rs - controller::extractor::webhook::WebhookSource (line 73) ... ok
+test src/controller/extractor/webhook.rs - controller::extractor::webhook::sign (line 300) ... ok
+test src/controller/format.rs - controller::format (line 10) ... ok
+test src/controller/format.rs - controller::format::empty (line 49) ... ok
+test src/controller/format.rs - controller::format::html (line 128) ... ok
+test src/controller/format.rs - controller::format::json (line 93) ... ok
+test src/controller/format.rs - controller::format::redirect (line 171) ... ok
+test src/controller/format.rs - controller::format::respond_to (line 220) ... ok
+test src/controller/format.rs - controller::format::text (line 70) ... ok
+test src/controller/format.rs - controller::format::yaml (line 148) ... ok
+test src/controller/mod.rs - controller (line 9) ... ok
+test src/controller/mod.rs - controller::ErrorInfo (line 164) ... ok
+test src/controller/route_table.rs - controller::route_table (line 4) ... ignored
+test src/controller/route_table.rs - controller::route_table::path (line 542) ... ignored
+test src/controller/routes.rs - controller::routes::Routes::get (line 166) ... ok
+test src/controller/mod.rs - controller::unauthorized (line 84) ... ok
+test src/controller/routes.rs - controller::routes::Routes::add (line 107) ... ok
+test src/controller/routes.rs - controller::routes::Routes::at (line 76) ... ok
+test src/controller/routes.rs - controller::routes::Routes::layer (line 486) ... ok
+test src/controller/routes.rs - controller::routes::Routes::merge (line 346) ... ok
+test src/controller/routes.rs - controller::routes::Routes::post (line 201) ... ok
+test src/controller/turbo.rs - controller::turbo (line 15) ... ok
+test src/controller/turbo.rs - controller::turbo::Broadcaster (line 364) ... ok
+test src/controller/turbo.rs - controller::turbo::TurboStreamRequest (line 331) ... ignored
+test src/controller/routes.rs - controller::routes::Routes::merge_all (line 407) ... ok
+test src/controller/routes.rs - controller::routes::Routes::nest (line 528) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers (line 17) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers::distance_of_time_in_words (line 55) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers::number_to_human_with (line 458) ... ok
+test src/controller/routes.rs - controller::routes::Routes::prefix (line 459) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers::number_with_delimiter_using (line 307) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers::to_sentence_with (line 245) ... ok
+test src/controller/views/pagination.rs - controller::views::pagination::PaginationQuery (line 18) ... ok
+test src/controller/views/mod.rs - controller::views::template (line 51) ... ok
+test src/environment.rs - environment (line 6) ... ok
+test src/errors.rs - errors::HttpError (line 407) ... ok
+test src/errors.rs - errors::OrNotFound (line 493) ... ignored
+test src/errors.rs - errors::OrErr (line 266) ... ok
+test src/errors.rs - errors::OrNotFound (line 479) ... ok
+test src/errors.rs - errors::canonical_code (line 348) ... ok
+test src/hash.rs - hash::random_string (line 68) ... ok
+test src/mailer/template.rs - mailer::template (line 12) ... ignored
+test src/mailer/template.rs - mailer::template (line 50) ... ignored
+test src/hash.rs - hash::verify_password (line 45) ... ok
+test src/net.rs - net (line 22) ... ignored
+test src/notifications/destination.rs - notifications::destination (line 13) ... ignored
+test src/notifications/mod.rs - notifications (line 12) ... ignored
+test src/notifications/testing.rs - notifications::testing (line 16) ... ignored
+test src/model/tenant.rs - model::tenant (line 16) ... ok
+test src/spawn.rs - spawn::spawn (line 20) ... ignored
+test src/prelude.rs - prelude::orm_prelude_guard (line 167) ... ok
+test src/storage/drivers/aws.rs - storage::drivers::aws::new (line 29) ... ok
+test src/storage/drivers/aws.rs - storage::drivers::aws::with_credentials (line 111) ... ok
+test src/storage/drivers/aws.rs - storage::drivers::aws::with_endpoint (line 48) ... ok
+test src/storage/drivers/aws.rs - storage::drivers::aws::with_credentials_and_endpoint (line 72) ... ok
+test src/storage/drivers/azure.rs - storage::drivers::azure::new (line 9) ... ok
+test src/storage/drivers/local.rs - storage::drivers::local::new (line 27) ... ok
+test src/storage/drivers/gcp.rs - storage::drivers::gcp::new (line 9) ... ok
+test src/storage/drivers/local.rs - storage::drivers::local::new_with_prefix (line 41) ... ok
+test src/storage/drivers/mem.rs - storage::drivers::mem::new (line 19) ... ok
+test src/storage/mod.rs - storage::Storage::as_store (line 602) ... ok
+test src/storage/mod.rs - storage::Storage::copy (line 359) ... ok
+test src/storage/mod.rs - storage::Storage::as_store_err (line 623) ... ok
+test src/storage/mod.rs - storage::Storage::delete (line 263) ... ok
+test src/storage/mod.rs - storage::Storage::download_stream (line 649) ... ok
+test src/storage/mod.rs - storage::Storage::download (line 209) ... ok
+test src/storage/mod.rs - storage::Storage::exists (line 408) ... ok
+test src/storage/mod.rs - storage::Storage::rename (line 309) ... ok
+test src/storage/mod.rs - storage::Storage::list (line 451) ... ok
+test src/storage/mod.rs - storage::Storage::single (line 135) ... ok
+test src/storage/mod.rs - storage::Storage::stat (line 498) ... ok
+test src/storage/mod.rs - storage::Storage::upload (line 163) ... ok
+test src/storage/mod.rs - storage::Storage::upload_stream (line 691) ... ok
+test src/controller/views/helpers.rs - controller::views::helpers::pluralize (line 188) ... ok
+test src/task.rs - task::Vars::args (line 84) ... ok
+test src/task.rs - task::Vars::cli_arg (line 103) ... ok
+test src/testing/db.rs - testing::db::seed (line 27) ... ignored
+test src/testing/redaction.rs - testing::redaction::cleanup_user_model (line 73) ... ignored
+test src/testing/request.rs - testing::request::boot_test (line 174) ... ignored
+test src/testing/request.rs - testing::request::boot_test_unique_port (line 255) ... ignored
+test src/testing/request.rs - testing::request::boot_test_with_create_db (line 197) ... ignored
+test src/testing/request.rs - testing::request::request (line 307) ... ignored
+test src/testing/request.rs - testing::request::request_config_with_create_db (line 393) ... ignored
+test src/testing/request.rs - testing::request::request_with_config (line 368) ... ignored
+test src/testing/request.rs - testing::request::request_with_create_db (line 333) ... ignored
+test src/task.rs - task::Vars::from_cli_args (line 40) ... ok
+test src/task.rs - task::Vars::from_args (line 62) ... ok
+test src/testing/selector.rs - testing::selector::assert_attribute_eq (line 182) ... ok
+test src/testing/selector.rs - testing::selector::assert_count (line 228) ... ok
+test src/testing/selector.rs - testing::selector::assert_css_eq (line 71) ... ok
+test src/testing/selector.rs - testing::selector::assert_attribute_exists (line 140) ... ok
+test src/testing/selector.rs - testing::selector::assert_css_eq_list (line 266) ... ok
+test src/testing/selector.rs - testing::selector::assert_css_exists (line 11) ... ok
+test src/testing/selector.rs - testing::selector::assert_css_not_exists (line 41) ... ok
+test src/testing/session.rs - testing::session (line 3) ... ignored
+test src/testing/selector.rs - testing::selector::select (line 305) ... ok
+test src/validation.rs - validation::not_blank (line 122) ... ignored
+test src/testing/selector.rs - testing::selector::assert_link (line 112) ... ok
+test src/hash.rs - hash::hash_password (line 19) ... ok
+
+test result: ok. 118 passed; 0 failed; 48 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+all doctests ran in 3.91s; merged doctests compilation took 3.43s
