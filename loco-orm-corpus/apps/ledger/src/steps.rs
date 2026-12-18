@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::expr::{count_distinct, count_of, round, sum, Window};
+use loco_orm::expr::{count_distinct, round, sum, Window};
 use loco_orm::prelude::*;
 use loco_orm::{InTransaction, Primary};
 use rust_decimal::RoundingStrategy;
@@ -759,14 +759,22 @@ async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError
         if pending > 0 {
             return Err(PostError::Validation("pending_journals"));
         }
-        let rows: Vec<(i64, Option<Decimal>, i64)> = posted!(book)
+        // Summed in memory like the Ruby step (`es.sum(0.to_d)`): SQL SUM over a SQLite decimal
+        // column is a float sum and drifts in the last digits.
+        let lines: Vec<(i64, Decimal)> = posted!(book)
             .filter(Journal::effective_date.le(period.ends_on) & Account::is_header.eq(false))
-            .group(Entry::account_id)
-            .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
+            .select((Entry::account_id, Entry::amount))
             .all(tx)
             .await?;
-        let n = rows.len() as i64;
-        for (account, balance, entries) in rows {
+        let mut per: BTreeMap<i64, (Decimal, i64)> = BTreeMap::new();
+        for (account, amount) in lines {
+            let e = per.entry(account).or_insert((Decimal::ZERO, 0));
+            e.0 += amount;
+            e.1 += 1;
+        }
+        let n = per.len() as i64;
+        for (account, (balance, entries)) in per {
+            let balance = Some(balance);
             BalanceSnapshot::new()
                 .set(BalanceSnapshot::account_id, account)
                 .set(BalanceSnapshot::as_of, period.ends_on)
@@ -1262,15 +1270,18 @@ async fn g34(db: &Db) -> Value {
 /// G35 recompute_balances: per-account repair from posted entries.
 async fn g35(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let sums: BTreeMap<i64, (Decimal, i64)> = posted!(book)
-        .group(Entry::account_id)
-        .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
+    // In memory like the Ruby step: a SQL SUM over a SQLite decimal column drifts (float sum).
+    let mut sums: BTreeMap<i64, (Decimal, i64)> = BTreeMap::new();
+    for (id, amount) in posted!(book)
+        .select((Entry::account_id, Entry::amount))
         .all(db)
         .await
         .unwrap()
-        .into_iter()
-        .map(|(id, total, n): (i64, Option<Decimal>, i64)| (id, (z(total), n)))
-        .collect();
+    {
+        let e = sums.entry(id).or_insert((Decimal::ZERO, 0));
+        e.0 += amount;
+        e.1 += 1;
+    }
     let mut changed = 0;
     db.transaction(async |tx| {
         for (id, a) in accounts(db, book).await {

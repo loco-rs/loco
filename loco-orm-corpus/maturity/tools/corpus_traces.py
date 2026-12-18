@@ -40,6 +40,7 @@ SKIP_OK = {}
 
 LOG = re.compile(r"^corpus-(sqlite|postgres)-(.+)\.log$")
 LINE = re.compile(r"^(ok  |DIFF|XDIFF|XPASS) (\S+?):?(?:\s|$)")
+TABLE_ROW = re.compile(r"^\|\s*[A-Za-z_]*?(\d+)[a-z]?\s*\|")
 ID = re.compile(r"\b([SCE])\.[a-z0-9_]+(?:\.[a-z0-9_]+)*")
 
 
@@ -73,6 +74,7 @@ def spec_tags(path, app):
     common, steps, cur = [], collections.defaultdict(list), None
     for line in open(path, encoding="utf-8"):
         m = head.match(line)
+        row = TABLE_ROW.match(line)
         if m:
             cur = int(m.group(1))
         elif line.startswith("#") or line.startswith("|"):
@@ -81,7 +83,11 @@ def spec_tags(path, app):
         if i < 0:
             continue
         found = ids(line[i + 4:])
-        (steps[cur] if cur is not None else common).extend(found)
+        if row and not m:
+            # `| A05 | what. Cov: S.x |`: the id cell names the step, the tags belong to it.
+            steps[int(row.group(1))].extend(found)
+        else:
+            (steps[cur] if cur is not None else common).extend(found)
     return common, steps
 
 
@@ -162,7 +168,8 @@ def self_test():
         os.makedirs(logs)
         open(os.path.join(apps, "saas", "SPEC.md"), "w").write(
             "# saas\n\nCov: C.replica.\n\n**saas.01 a**. Does: x. Cov: S.rows.empty, S.nope.\n\n"
-            "**saas.02 b**. Does: y.\n\n### Writes\n\nCov: prose only.\n")
+            "**saas.02 b**. Does: y.\n\n### Writes\n\nCov: prose only.\n\n| id | what |\n|---|---|\n| T03 | z. Cov: S.rows.single |\n")
+        assert spec_tags(os.path.join(apps, "saas", "SPEC.md"), "saas")[1][3] == ["S.rows.single"]
         open(os.path.join(logs, "corpus-sqlite-saas.log"), "w").write(
             "ok   saas.01\nDIFF saas.02\n  loco: 1\n  ar:   2\nXDIFF table t (expected until x)\n"
             "saas: 2 steps, 1 differences\n")

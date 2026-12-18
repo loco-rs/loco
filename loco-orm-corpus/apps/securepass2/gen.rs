@@ -5,7 +5,7 @@ mod seedvary;
 
 pub async fn seed(_url: &str) -> Result<(), sqlx::Error> {
     seed_base(_url).await?;
-    seedvary::vary(_url).await
+    seedvary::vary_synth(_url).await
 }
 
 async fn seed_base(_url: &str) -> Result<(), sqlx::Error> {
