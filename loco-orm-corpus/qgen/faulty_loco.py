@@ -32,6 +32,7 @@ def mtree(t):
     if "seq" in t: t["seq"] = [mstep(x) for x in t["seq"]]
     if "where" in t: t["where"] = mut(t["where"])
     if mode == "limit_off_by_one" and t.get("limit"): t["limit"] += 1
+    if mode == "keyset_dir_ignored" and t.get("op") == "keyset": t["dir"] = "asc"
     if mode == "offset_ignored": t.pop("offset", None)
     return t
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

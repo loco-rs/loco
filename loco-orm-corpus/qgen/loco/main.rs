@@ -126,6 +126,32 @@ macro_rules! tables {
                 if let Some(n) = t["offset"].as_u64() { q = q.offset(n); }
                 if t["distinct"] == true { q = q.distinct(); }
                 let op = t["op"].as_str().unwrap_or("rows");
+                if op == "batched" || op == "keyset" {
+                    // Walks of the whole filtered table in pages of `size`; the ids come back in walk order.
+                    let size = t["size"].as_u64().ok_or("walk needs size")?.max(1);
+                    let mk = || -> Res<Query<super::$model, _, _>> { match t.get("where") {
+                        Some(f) if !f.is_null() => Ok(super::$model::filter(filter_of(f)?)),
+                        _ => Ok(super::$model::query()),
+                    } };
+                    let mut ids: Vec<i64> = Vec::new();
+                    if op == "batched" {
+                        let q = mk()?.batch_size(size);
+                        q.find_in_batches(db, async |batch: Vec<super::$model>| {
+                            ids.extend(batch.iter().map(|r| r.id.into_inner()));
+                            Ok(())
+                        }).await.map_err(|e| e.to_string())?;
+                    } else {
+                        let ks = if t["dir"] == "desc" { Keyset::by((super::$model::id.desc(),)) } else { Keyset::by((super::$model::id.asc(),)) };
+                        let mut after = None;
+                        loop {
+                            let page = mk()?.keyset(&ks).after(after.clone()).limit(size)
+                                .page(db, |r: &super::$model| (r.id.clone(),)).await.map_err(|e| e.to_string())?;
+                            ids.extend(page.items.iter().map(|r| r.id.into_inner()));
+                            match page.next { Some(n) => after = Some(n), None => break }
+                        }
+                    }
+                    return Ok(json!(ids));
+                }
                 if op == "preload" {
                     let rel = t["rel"].as_str().ok_or("preload needs rel")?;
                     return match rel {
