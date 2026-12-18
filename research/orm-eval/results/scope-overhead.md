@@ -68,3 +68,17 @@ The per-request SQLite cost fell by about 40% but is 2-3x the target. The harnes
 lookup is not part of it; CORE's paired numbers (scope(Current) +116..129 ns) are lower than mine by about 50 ns.
 Both agree it is above 70 ns. Remaining suspects (not profiled yet): the extra allocation CORE reports for the scoped
 path (9 vs 8 per find), and the future wrapper not inlining across the async boundary.
+
+## Callgrind: scoped vs explicit SQLite find (CORE `25dd95d26`)
+
+Driver: `src/bin/scope_cg.rs` (current-thread, `taskset -c 0`, Ir/op = (Ir@2001 − Ir@1)/2000).
+Explicit `Post::find(id, db)` = 13,750 Ir/op; `db.scope(handler)` + `Current::get()` = 15,009 Ir/op: **+1,259 Ir (+9.2%)**.
+
+| Source | Ir/op |
+|---|---|
+| two multi-KB memcpys of the handler future (`Db::scope` into `TaskLocalFuture`, and the caller into `scope()`'s argument), ≈328 each | +656 |
+| per-scope `Arc<dyn DynExec>` alloc (9.3 vs 8.3 allocs/find), plus free and drop | ≈+100..150 |
+| `Current::get` + `TaskLocalFuture` poll/drop glue | ≈+300 |
+
+Removing the Arc alone (~10 ns) does not reach the <70 ns target; the future moves are about half the delta.
+Per-function diffs are unreliable (inlining misattribution); the memcpy/alloc caller breakdown is the usable evidence.
