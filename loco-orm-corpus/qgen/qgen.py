@@ -142,6 +142,10 @@ def metamorphic(t):
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
         d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+    if t["op"] in ("rows", "ids") and total(t) and t.get("limit") and not t.get("distinct") and not t.get("join"):
+        lim = t["limit"]; whole = {k: v for k, v in t.items() if k not in ("limit", "offset")}
+        d.append(("whole", whole))
+        for i in range(4): d.append((f"page{i}", {**whole, "limit": lim, "offset": t.get("offset", 0) + i * lim}))
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -170,6 +174,10 @@ def check_meta(t, res):
     if "joincount" in res and "ok" in base and "ok" in res["joincount"] and not (t.get("limit") is not None or t.get("offset")):
         n = sum(len(x["ids"]) for x in base["ok"])
         if n != res["joincount"]["ok"]: out.append(f"preload children {n} != inner-join count {res['joincount']['ok']}")
+    if "whole" in res and all("ok" in res[k] for k in ("whole", "page0", "page1", "page2", "page3")):
+        lim, off = t["limit"], t.get("offset", 0)
+        got = [x for i in range(4) for x in res[f"page{i}"]["ok"]]
+        if got != res["whole"]["ok"][off:off + 4 * lim]: out.append("pages concatenated != whole")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
