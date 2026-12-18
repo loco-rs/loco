@@ -9,9 +9,9 @@ badge (`:nullify`), a seal (`:restrict_with_exception`), a stamp (`:restrict_wit
 
 | step | covers |
 |---|---|
-| Z01 | destroy a person: the writes in order (comments of each post, posts, notes, tags, profile, avatar, badge), the rows left |
+| Z01 | destroy a person: the writes in order (comments of each post, posts, notes, tags, profile, avatar, badge), the rows left Cov: S.rel.fanout, S.rel.poly_unknown |
 | Z02-Z03 | `restrict_with_exception` / `restrict_with_error` on a `has_many`: the error text, nothing written |
 | Z04-Z05 | the same on a `has_one` |
 | Z06 | `has_many through, dependent: :delete_all`: the join rows go, the groups stay |
-| Z07 | a polymorphic `has_many` with `:destroy` (a post) and `:delete_all` (a photo): only its own comments go |
-| Z08 | a destroying relation declared before a restricting one: it runs first and the rollback takes it back |
+| Z07 | a polymorphic `has_many` with `:destroy` (a post) and `:delete_all` (a photo): only its own comments go Cov: S.rel.poly_unknown |
+| Z08 | a destroying relation declared before a restricting one: it runs first and the rollback takes it back Cov: C.tx, C.tx.failed |

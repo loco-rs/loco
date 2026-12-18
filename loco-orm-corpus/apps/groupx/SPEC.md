@@ -4,10 +4,10 @@ Cov: group/having with aggregates on joined tables; count over a group; sum/aver
 
 | id | what |
 |---|---|
-| GX01 | join + group by author, having `SUM(pages)` |
-| GX02 | `count` per group: `count(:all)`, `count(col)`, a joined column |
+| GX01 | join + group by author, having `SUM(pages)` Cov: S.dup.values |
+| GX02 | `count` per group: `count(:all)`, `count(col)`, a joined column Cov: S.null.heavy |
 | GX03 | sum / average / minimum / maximum, group by (genre, year) |
-| GX04 | having with bind parameters |
-| GX05 | group by an expression: `year / 10`, `lower(genre)` |
+| GX04 | having with bind parameters Cov: S.dup.values |
+| GX05 | group by an expression: `year / 10`, `lower(genre)` Cov: S.str.case |
 | GX06 | `pluck` of columns and aggregates over a group |
 | GX07 | the table |

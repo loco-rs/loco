@@ -10,15 +10,15 @@ No timestamps (the first pass covers the stamps). Each step reads the same recor
 | D03 | `will_save_change_to_x?(from:, to:)`, `x_changed?(from:, to:)` |
 | D04 | `restore_attributes` (a list, all), `restore_x!` |
 | D05 | `clear_attribute_changes([:title])`: the value stays, the write goes; the save |
-| D06 | a string changed "in place" and built back |
-| D07 | JSON: a key added, key order, array order, nil and `{}` |
-| D08 | a JSON array: push, pop back, equal, reordered |
+| D06 | a string changed "in place" and built back Cov: S.str.empty_ws |
+| D07 | JSON: a key added, key order, array order, nil and `{}` Cov: S.json.structure, S.json.null |
+| D08 | a JSON array: push, pop back, equal, reordered Cov: S.json.structure |
 | D09 | `saved_changes`, `saved_change_to_x`, `x_before_last_save` after a save; the same on a reloaded record |
 | D10 | `saved_change_to_x?(from:, to:)`, `x_previously_changed?`, `x_previously_was` |
-| D11 | integer, float, decimal: equal values and close values |
-| D12 | `""` against nil, both ways |
-| D13 | booleans and nil |
-| D14 | dates and nil |
+| D11 | integer, float, decimal: equal values and close values Cov: S.dec.precision, S.float.special |
+| D12 | `""` against nil, both ways Cov: S.str.empty_ws, S.null.heavy |
+| D13 | booleans and nil Cov: S.bool.repr, S.null.heavy |
+| D14 | dates and nil Cov: S.time.range, S.null.heavy |
 | D15 | a new record: its changes, and what the save reports (the id) |
 | D16 | a save with nothing to save clears the saved changes; assigning held values |
 | D17 | `clear_changes_information`: values stay, nothing is written |

@@ -6,11 +6,11 @@ Amounts are integer cents: decimal averaging and SQLite's numeric affinity are n
 
 | step | covers |
 |---|---|
-| W01 | `group(:status, :channel).count`: two grouping columns, ordered |
-| W02 | `group(:customer_id).having(sum > N and count > 1)`: having with aggregates |
+| W01 | `group(:status, :channel).count`: two grouping columns, ordered Cov: S.dup.values, S.null.heavy |
+| W02 | `group(:customer_id).having(sum > N and count > 1)`: having with aggregates Cov: S.dup.values |
 | W03 | `count` of distinct customers, statuses; `distinct.count(:customer_id)` |
-| W04 | `sum` over a join that duplicates rows: plain, joined, `distinct` (Rails: `SUM(DISTINCT amount)`) |
-| W05 | group, then order by an aggregate (descending, tie by key), with a limit |
-| W06 | calculations through `has_many :orders, through: :customers`: sum, count, per-rep group |
+| W04 | `sum` over a join that duplicates rows: plain, joined, `distinct` (Rails: `SUM(DISTINCT amount)`) Cov: S.rel.fanout, S.dup.values |
+| W05 | group, then order by an aggregate (descending, tie by key), with a limit Cov: S.sort.ties, S.page.boundaries |
+| W06 | calculations through `has_many :orders, through: :customers`: sum, count, per-rep group Cov: S.rel.fanout |
 | W07 | `pluck` with group: key, count, max, min |
 | W08 | grouped `minimum`/`maximum`/`sum` and `group(...).count` with a join and a filter |

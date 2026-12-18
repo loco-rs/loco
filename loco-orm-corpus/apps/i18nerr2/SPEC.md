@@ -15,10 +15,10 @@ the `[attribute, message]` pairs.
 | I06 | `activerecord.attributes.post.<attr>` in messages and `human_attribute_name` (with `default:`) |
 | I07 | `activerecord.models.post` `one`/`other`, `model_name.human(count:)`, STI subtype |
 | I08 | `errors.format`, then the model and attribute formats with `i18n_customize_full_message` on and off |
-| I09 | `%{attribute}`, `%{model}`, `%{count}`, `%{value}` |
+| I09 | `%{attribute}`, `%{model}`, `%{count}`, `%{value}` Cov: S.str.quoting |
 | I10 | a rule's own `message:` with interpolation |
 | I11 | `lookup_ancestors` for names and messages of an STI subtype |
-| I12 | `base` errors, symbol and string |
+| I12 | `base` errors, symbol and string Cov: S.null.heavy |
 | I13 | a second locale: messages, format, attribute names |
 | I14 | fallbacks (`en-US` to `en`, `de-AT` to `de`) |
 | I15 | `messages_for`, `full_messages_for`, `added?`, `where`, `details`, `include?`, `attribute_names` |

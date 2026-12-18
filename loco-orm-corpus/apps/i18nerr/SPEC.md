@@ -10,4 +10,4 @@ I18n backend with the same keys. One table `posts` (`title`, `views`, `kind`); `
 | E02 | message lookup order: attribute, model, record-wide, global, built-in | messages |
 | E03 | `full_messages` with attribute name overrides | full messages |
 | E04 | `errors.messages.record_invalid` | the exception text |
-| E05 | `%{attribute}`, `%{count}` and `%{value}` in a custom message | messages |
+| E05 | `%{attribute}`, `%{count}` and `%{value}` in a custom message Cov: S.str.quoting | messages |
