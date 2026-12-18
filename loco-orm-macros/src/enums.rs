@@ -492,7 +492,7 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     });
     let tail = scalar_enum_impls(
         &p,
-        &name,
+        name,
         &name_text,
         logical,
         to_bind,
