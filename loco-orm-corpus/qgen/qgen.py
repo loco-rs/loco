@@ -146,6 +146,13 @@ def metamorphic(t):
         lim = t["limit"]; whole = {k: v for k, v in t.items() if k not in ("limit", "offset")}
         d.append(("whole", whole))
         for i in range(4): d.append((f"page{i}", {**whole, "limit": lim, "offset": t.get("offset", 0) + i * lim}))
+    wj = json.dumps(t.get("where"))
+    if t["op"] in ("rows", "ids") and not t.get("join") and '"exists"' not in wj and '"missing"' not in wj and sum(map(ord, json.dumps(t, sort_keys=True))) % 3 == 0:
+        # walking the filtered table in batches or by keyset cursor visits the id-ordered rows once each
+        w = {"table": t["table"], **({"where": t["where"]} if "where" in t else {})}
+        size = 1 + sum(map(ord, json.dumps(t, sort_keys=True))) % 7
+        d += [("walkref", {**w, "op": "ids", "order": [{"col": "id", "dir": "asc"}]}), ("batched", {**w, "op": "batched", "size": size}),
+              ("keyset_asc", {**w, "op": "keyset", "size": size, "dir": "asc"}), ("keyset_desc", {**w, "op": "keyset", "size": size, "dir": "desc"})]
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -178,6 +185,10 @@ def check_meta(t, res):
         lim, off = t["limit"], t.get("offset", 0)
         got = [x for i in range(4) for x in res[f"page{i}"]["ok"]]
         if got != res["whole"]["ok"][off:off + 4 * lim]: out.append("pages concatenated != whole")
+    if "walkref" in res and "ok" in res["walkref"]:
+        ref = res["walkref"]["ok"]
+        for role, want in (("batched", ref), ("keyset_asc", ref), ("keyset_desc", ref[::-1])):
+            if "ok" in res[role] and res[role]["ok"] != want: out.append(f"{role} walk != id-ordered ids")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")

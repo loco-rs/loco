@@ -271,7 +271,7 @@ def cmd_selftest():
                 else: os.environ[k] = v
     if count({}): print("FAIL clean run found findings"); rc = 1
     else: print("ok   clean run")
-    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped"]
+    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped", "keyset_dir_ignored"]
     for m in modes:
         c = count({"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")})
         print(("ok   " if c else "FAIL ") + f"fault {m}: {c} findings"); found += bool(c)
