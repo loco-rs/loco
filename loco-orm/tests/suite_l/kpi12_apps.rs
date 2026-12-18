@@ -86,7 +86,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 /// Runs that differ from ActiveRecord today, each with the reason (verify 163). `dialect` is
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
-    ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
+    ("geodata", "pg", "GD05 passes now; GD09 `Site::attrs.contains(..)` on a `json` column emits `attrs @> $1` (42883 json @> jsonb), AR casts `attrs::jsonb` (ruby/run.rb:115), the panic cascades to GD10-GD17"),
 ];
 
 fn known_failing(app: &str, dialect: &str) -> Option<&'static str> {
