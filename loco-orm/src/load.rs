@@ -5375,7 +5375,7 @@ where
 
     fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
         let mut seen = crate::error::fx::FxHashSet::default();
-        let unique: Vec<R::Key> = parents
+        let mut unique: Vec<R::Key> = parents
             .iter()
             .filter_map(R::source_key)
             .filter(|k| seen.insert(k.clone()))
