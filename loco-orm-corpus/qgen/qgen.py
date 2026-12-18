@@ -241,17 +241,7 @@ def likes(f):
 def _n7(t, dialect):
     # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
     return dialect == "sqlite" and '"published_at"' in json.dumps(t)
-def _has_rel(w, rel, kind):
-    if isinstance(w, dict):
-        r = w.get("rel")
-        if isinstance(r, dict) and r.get("rel") == rel and r.get("kind") == kind: return True
-        return any(_has_rel(v, rel, kind) for v in w.values())
-    return any(_has_rel(v, rel, kind) for v in w) if isinstance(w, list) else False
-def _n9(t, dialect):
-    # authors joined to `comments` (through posts) while a top-level `exists posts` is also a join:
-    # Rails reuses the posts join, loco-orm joins posts twice and the rows multiply by the post count
-    return t.get("table") == "authors" and (t.get("join") or {}).get("rel") == "comments" and _has_rel(t.get("where"), "posts", "exists")
-KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N9", "CORE-2", _n9)]
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7)]
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)

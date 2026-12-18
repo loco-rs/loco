@@ -235,11 +235,7 @@ def classify(qgen, findings, dialect, make_db):
     known, kept = {}, []
     for case, src, f in findings:
         k = qgen.known_divergence(f["tree"], dialect)
-        if k == "N9" and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
-            # the predicate is narrow (authors + through join + exists on the intermediate rel); no normalisation exists
-            known[k] = known.get(k, 0) + 1
-            continue
-        elif k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
+        if k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
             qgen.N7_NORM = True
             try:
                 with make_db() as db: still = evaluate_any(qgen, [f["tree"]], db)

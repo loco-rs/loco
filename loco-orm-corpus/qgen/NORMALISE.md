@@ -66,4 +66,3 @@ normalised: any difference in the cache value is a finding.
 ## has_one through
 
 `comments.post_author` is `has_one :post_author, through: :post, source: :author` (loco-orm: `has_one(post_author: Author, through = post, source = author)`). It is joined (inner/left), preloaded (`includes`) and read after writes through `assoc`. A comment without a reachable author yields no id on both sides (loco-orm `Option`, Rails `nil`); nothing else is normalised.
-- N9 (known divergence, not normalised; owner CORE-2, delete when fixed): `authors` left-joined to `comments` (through `posts`) while the where also has `exists posts`. Rails reuses one `posts` join; loco-orm joins `posts` twice, so rows multiply by the post count. Counted as an xfail on the predicate alone (no normalisation exists); any other failure stays a finding.
