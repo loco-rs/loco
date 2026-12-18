@@ -5167,7 +5167,6 @@ pub(super) fn validate_with(
     errors: &mut Vec<String>,
 ) {
     if validate_table_step(step, limit, table_limit, errors)
-        || validate_type_step(step, limit, table_limit, errors)
         || validate_column_step(step, limit, table_limit, errors)
     {
         return;
@@ -5175,7 +5174,8 @@ pub(super) fn validate_with(
     validate_constraint_step(step, limit, errors);
 }
 
-/// The table, index and constraint rename, schema and extension steps of [`validate_with`]; `false` for any other step.
+/// The table, index, constraint, schema, extension, enum, type and view steps of [`validate_with`];
+/// `false` for any other step.
 fn validate_table_step(
     step: &DdlOp,
     limit: usize,
@@ -5219,27 +5219,7 @@ fn validate_table_step(
                 );
             }
         }
-        _ => return false,
-    }
-    true
-}
-
-/// The schema, enum, type, view and table rename/drop steps of [`validate_with`]; `false` for any other step.
-fn validate_type_step(
-    step: &DdlOp,
-    limit: usize,
-    table_limit: usize,
-    errors: &mut Vec<String>,
-) -> bool {
-    let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
-    let check_name =
-        |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
-    match step {
-        DdlOp::RenameSchema { from, to } => {
-            check_ident(from, errors);
-            check_ident(to, errors);
-        }
-        DdlOp::RenameEnum { from, to } => {
+        DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
         }
@@ -5285,16 +5265,17 @@ fn validate_column_step(
             check_name(table, errors);
             check_ident(&column.name, errors);
         }
-        DdlOp::RemoveColumn { table, name, .. } => {
-            check_ident(table, errors);
-            check_ident(name, errors);
-        }
         DdlOp::RenameColumn { table, from, to } => {
             check_ident(table, errors);
             check_ident(from, errors);
             check_ident(to, errors);
         }
-        DdlOp::ChangeNull { table, column, .. }
+        DdlOp::RemoveColumn {
+            table,
+            name: column,
+            ..
+        }
+        | DdlOp::ChangeNull { table, column, .. }
         | DdlOp::ChangeDefault { table, column, .. }
         | DdlOp::Backfill { table, column, .. } => {
             check_ident(table, errors);

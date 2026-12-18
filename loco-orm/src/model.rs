@@ -1748,7 +1748,8 @@ pub trait Keyed: Ordered {
             let mut ast = Query::<Self>::new().into_ast();
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
-            crate::query::fetch_models::<Self, E>(ast, db)
+            // Boxed: the uncached path would otherwise size every `find` future (D3834).
+            Box::pin(crate::query::fetch_models::<Self, E>(ast, db))
                 .await?
                 .into_iter()
                 .next()

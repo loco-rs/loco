@@ -45,8 +45,8 @@ pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
 pub use erased::Current;
-use erased::DynExec;
 pub(crate) use erased::Erased;
+use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
@@ -995,6 +995,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __pool(&self) -> Option<&Db> {
         None
     }
+    /// This executor when it is a bare [`Db`], never a wrapper around one (D3834).
+    #[doc(hidden)]
+    fn __as_db(&self) -> Option<&Db> {
+        None
+    }
     /// The pool a bulk write opens its own transaction on when it needs several statements
     /// (D157). A query cache over a pool answers it too, and empties itself first.
     #[doc(hidden)]
@@ -1454,12 +1459,12 @@ impl Current {
     /// # Errors
     /// `Error::Configuration` when there is neither.
     pub fn get() -> Result<Self> {
-        if let Ok(scoped) = SCOPED.try_with(Arc::clone) {
-            return Ok(Self::new(scoped));
+        if let Ok(scoped) = SCOPED.try_with(|s| Self(Slot::Shared(Arc::clone(s)))) {
+            return Ok(scoped);
         }
         let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
         match default.as_ref().and_then(WeakDb::upgrade) {
-            Some(db) => Ok(Self::new(Arc::new(db))),
+            Some(db) => Ok(Self(Slot::Db(db))),
             None => Err(Error::Configuration(
                 "no database to run on: pass one (`&db`), run inside `db.scope(..)`, or open one \
                  with `Db::connect` (or name it with `db.set_default()`)"
@@ -1498,7 +1503,7 @@ where
         Error::Configuration("the current executor has no pool to open a transaction on".into())
     })?;
     drop(current);
-    db.transaction(async |tx| f(&Current::new(tx.shared())).await)
+    db.transaction(async |tx| f(&Current(Slot::Shared(tx.shared()))).await)
         .await
 }
 
@@ -2121,8 +2126,9 @@ impl Db {
 
     /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
     /// A `transaction(..)` block inside scopes its own transaction.
-    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
-        SCOPED.scope(Arc::new(self.clone()), fut).await
+    #[inline(always)]
+    pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        SCOPED.scope(Arc::new(self.clone()), fut)
     }
 
     fn downgrade(&self) -> WeakDb {
@@ -3138,7 +3144,8 @@ impl Executor for Db {
         async move {
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
-                return Ok(self.__fetch(statement).await?.into_iter().next());
+                // Boxed so this rare path does not size every read (D3834).
+                return Ok(Box::pin(self.__fetch(statement)).await?.into_iter().next());
             }
             self.inner.hooks.report(&statement.reports)?;
             self.inner
@@ -3196,6 +3203,9 @@ impl Executor for Db {
         }
     }
     fn __pool(&self) -> Option<&Db> {
+        Some(self)
+    }
+    fn __as_db(&self) -> Option<&Db> {
         Some(self)
     }
 }
