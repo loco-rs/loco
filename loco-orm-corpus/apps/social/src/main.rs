@@ -37,7 +37,13 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            r#gen::seed(
+                &url,
+                std::env::var("CORPUS_SEED").map_or(1, |s| s.parse().expect("CORPUS_SEED")),
+                1,
+            )
+            .await
+            .expect("seed");
         }
         "run" => {
             // Fixed clock: every ORM-stamped timestamp is NOW (SPEC section 1).
