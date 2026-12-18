@@ -164,6 +164,7 @@ pub struct Account {
     pub is_header: bool,
     pub allow_negative: bool,
     pub overdraft_group: Option<String>,
+    #[column(decimal(20, 4))]
     pub balance: Decimal,
     pub entries_count: i32,
     #[lock_version]
@@ -203,6 +204,7 @@ pub struct Entry {
     pub journal_id: i64,
     pub line_no: i16,
     pub account_id: i64,
+    #[column(decimal(20, 4))]
     pub amount: Decimal,
     pub currency: String,
 }
@@ -212,6 +214,7 @@ pub struct Hold {
     pub id: Id<Hold>,
     pub reference: String,
     pub account_id: i64,
+    #[column(decimal(20, 4))]
     pub amount: Decimal,
     pub status: String,
     pub expires_at: Timestamp,
@@ -224,6 +227,7 @@ pub struct Hold {
 pub struct BalanceSnapshot {
     pub account_id: i64,
     pub as_of: Date,
+    #[column(decimal(20, 4))]
     pub balance: Decimal,
     pub entries_count: i32,
 }
@@ -233,6 +237,7 @@ pub struct ExchangeRate {
     pub base: String,
     pub quote: String,
     pub as_of: Date,
+    #[column(decimal(18, 8))]
     pub rate: Decimal,
 }
 

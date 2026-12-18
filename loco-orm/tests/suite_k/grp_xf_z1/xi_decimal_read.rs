@@ -49,6 +49,9 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(grouped, [(Some(d("1.5")), 1), (Some(expected), 1)]);
+    if sqlite {
+        drift(db).await?;
+    }
 
     // A `numeric(28, 10)` is exact (PostgreSQL), and SQLite keeps an integral value as an INTEGER: neither is cut to a float's 16 digits.
     let big = Line::new()
@@ -60,6 +63,20 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     assert!(read.wide.is_some());
     if !sqlite {
         assert_eq!(read.wide, Some(d("1234567890123456.1234567891")));
+        // 17 significant digits did not come from a float: PostgreSQL's exact numeric is kept as stored.
+        let w = Line::new()
+            .set(Line::price, d("1"))
+            .set(Line::wide, d("1234567.1234567891"))
+            .create(db)
+            .await?;
+        assert_eq!(
+            Line::find(w.id, db).await?.wide,
+            Some(d("1234567.1234567891"))
+        );
+        assert_eq!(
+            Line::query().maximum(Line::wide, db).await?,
+            Some(d("1234567890123456.1234567891"))
+        );
     }
     // An `f32` field reads a `double precision` column (Rails' `t.float`) narrowed.
     let f = Line::new()
@@ -105,5 +122,55 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     raw::execute("DROP TABLE xi_decimal_lines").run(&db).await?;
+    Ok(())
+}
+
+/// A float that drifted off the scale within 16 digits (`19.99 + 1e-14` is `19.99000000000001`) reads back at the scale, as
+/// Rails reads it: equal to `19.99` after a read, and one key in a distinct or grouped read, a max and a filter on it.
+async fn drift(db: &Db) -> Result<()> {
+    raw::execute("DELETE FROM xi_decimal_lines").run(db).await?;
+    raw::execute("INSERT INTO xi_decimal_lines (id, price) VALUES (10, 19.99), (11, 19.99 + 1e-14), (12, 2.5 - 1e-14)")
+        .run(db)
+        .await?;
+    let drifted = Line::find(Id::new(11), db).await?;
+    assert_eq!(drifted.price, Some(d("19.99")));
+    assert_eq!(drifted.price, Line::find(Id::new(10), db).await?.price);
+    let plucked: Vec<Option<Decimal>> = Line::query()
+        .order(Line::id)
+        .select(Line::price)
+        .all(db)
+        .await?;
+    assert_eq!(
+        plucked,
+        [Some(d("19.99")), Some(d("19.99")), Some(d("2.5"))]
+    );
+    let grouped: Vec<(Option<Decimal>, i64)> = Line::query()
+        .group(Line::price)
+        .select((Line::price, count()))
+        .order(Line::price)
+        .all(db)
+        .await?;
+    let mut keys: Vec<Option<Decimal>> = grouped.iter().map(|(k, _)| *k).collect();
+    keys.dedup();
+    assert_eq!(keys, [Some(d("2.5")), Some(d("19.99"))]);
+    let max = Line::query().maximum(Line::price, db).await?;
+    assert_eq!(max, Some(d("19.99")));
+    let min = Line::query().minimum(Line::price, db).await?;
+    assert_eq!(min, Some(d("2.5")));
+    let by_id = Line::query()
+        .group(Line::id)
+        .maximum(Line::price, db)
+        .await?;
+    assert_eq!(by_id.get(&Id::new(11)), Some(&Some(d("19.99"))));
+    let by_id = Line::query()
+        .group(Line::id)
+        .minimum(Line::price, db)
+        .await?;
+    assert_eq!(by_id.get(&Id::new(12)), Some(&Some(d("2.5"))));
+    // Rails binds the read maximum as a float: `where(price: maximum(:price))` matches the row stored as exactly 19.99.
+    assert_eq!(
+        Line::filter(Line::price.eq(max.unwrap())).count(db).await?,
+        1
+    );
     Ok(())
 }

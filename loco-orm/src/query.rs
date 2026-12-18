@@ -2681,7 +2681,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(expr::min(expr), db).await
+        Ok(self.aggregate(expr::min(expr), db).await?.map(X::post))
     }
 
     /// `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows.
@@ -2691,7 +2691,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.aggregate(expr::max(expr), db).await
+        Ok(self.aggregate(expr::max(expr), db).await?.map(X::post))
     }
 
     /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
@@ -3844,8 +3844,10 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v)
-            .await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| {
+            v.map(X::post)
+        })
+        .await
     }
 
     /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
@@ -3856,8 +3858,10 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v)
-            .await
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| {
+            v.map(X::post)
+        })
+        .await
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
