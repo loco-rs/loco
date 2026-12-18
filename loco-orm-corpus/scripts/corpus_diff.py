@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KPI 13 corpus diff (PLAN 5A.3, CONVENTIONS sections 1 and 3).
 
-usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR] [--pg ADMIN_URL]
+usage: corpus_diff.py <app> [--steps G01,G02] [--workdir DIR] [--pg ADMIN_URL] [--seed N] [--seed-check N]
 
 Seeds one SQLite snapshot with the Loco binary (`ledger setup`: Loco's migrations + gen.rs), runs
 the Loco side and the ActiveRecord side on per-side copies of it, then compares every step line
@@ -14,6 +14,11 @@ SQLite-seeded snapshot is loaded into a PostgreSQL database whose schema the app
 with a `postgres://` URL in place of the file path (`<app> run <url> [steps]`, `ruby/run.rb <url> [steps]`; the Ruby
 side connects with `scripts/ar_connect.rb`). ADMIN_URL names any database the role can use to create others.
 Rows are loaded by column type (see `pg_load`); any app adopts the tier by providing `schema` and URL-aware `run`.
+
+Data seeds (`--seed N`): `setup` runs with CORPUS_SEED=N in its environment, for an app whose gen.rs reads it;
+without the flag the variable is not set and the app uses its own default. `--seed-check N` runs no steps: it seeds
+twice with seed 1 and once with seed N and prints one line per app, `seed_sensitive yes|no|nondeterministic`
+(nondeterministic: two seed-1 snapshots already differ, so the comparison says nothing).
 """
 import argparse, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 
@@ -30,6 +35,26 @@ _CTX = {"app": None, "dialect": "sqlite"}
 
 def expected_diff(app, dialect, value):
     return value
+
+
+def setup(exe, path, seed=None):
+    """`<app> setup <path>`, with CORPUS_SEED set when a data seed was given."""
+    env = {**os.environ, "CORPUS_SEED": str(seed)} if seed is not None else None
+    subprocess.run([exe, "setup", path], check=True, env=env)
+
+
+def seed_check(a, exe, wd):
+    snaps = {}
+    for tag, seed in (("a", 1), ("b", 1), ("n", a.seed_check)):
+        path = os.path.join(wd, f"seed-{tag}.db")
+        setup(exe, path, seed)
+        snaps[tag] = dump(path)
+    unstable = sorted(t for t in set(snaps["a"]) | set(snaps["b"]) if snaps["a"].get(t) != snaps["b"].get(t))
+    moved = sorted(t for t in set(snaps["a"]) | set(snaps["n"]) if snaps["a"].get(t) != snaps["n"].get(t))
+    verdict = "nondeterministic" if unstable else ("yes" if moved else "no")
+    detail = unstable if unstable else moved
+    print(f"{a.app}: seed_sensitive {verdict} (seed 1 vs {a.seed_check}; tables: {','.join(detail) or '-'})")
+    return 0
 
 
 def lines(cmd, **kw):
@@ -279,7 +304,7 @@ def main_pg(a, app_dir, exe, steps, wd):
     global PG_RUN
     PG_RUN = True
     base = os.path.join(wd, "snapshot.db")
-    subprocess.run([exe, "setup", base], check=True)
+    setup(exe, base, a.seed)
     tag = f"cd_{re.sub(r'[^a-z0-9]', '_', a.app.lower())}_{os.getpid()}"
     names = {k: f"{tag}_{k}" for k in ("snap", "loco", "ar")}
     admin = pg_conn(a.pg)
@@ -409,15 +434,22 @@ def _main():
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
     ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
+    ap.add_argument("--seed", type=int, default=None, help="data seed: passed to `setup` as CORPUS_SEED")
+    ap.add_argument("--seed-check", type=int, default=None, metavar="N", help="compare the seed-1 snapshot with the seed-N one; runs no steps")
     a = ap.parse_args()
     _CTX.update(app=a.app, dialect="postgres" if a.pg else "sqlite")
     steps = [s for s in a.steps.split(",") if s]
+    if a.seed is not None:
+        print(f"seed {a.seed}")
+    if a.seed_check is not None:
+        exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
+        return seed_check(a, exe, a.workdir or _mkwork(a.app))
     if a.app in ISOLATE and not steps:
         base_wd = a.workdir or _mkwork(a.app)
         rest = [f"J{n:02d}" for n in range(1, 37)]
         total = bad = 0
         for i, grp in enumerate([rest] + [[x] for x in ISOLATE[a.app]]):
-            cmd = [sys.executable, os.path.abspath(__file__), a.app, "--steps", ",".join(grp), "--workdir", os.path.join(base_wd, f"g{i}")] + (["--pg", a.pg] if a.pg else [])
+            cmd = [sys.executable, os.path.abspath(__file__), a.app, "--steps", ",".join(grp), "--workdir", os.path.join(base_wd, f"g{i}")] + (["--pg", a.pg] if a.pg else []) + (["--seed", str(a.seed)] if a.seed is not None else [])
             r = subprocess.run(cmd, capture_output=True, text=True)
             sys.stdout.write(r.stdout)
             m = re.search(r"^\w+: (\d+) steps, (\d+) differences", r.stdout, re.M)
@@ -433,7 +465,7 @@ def _main():
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)
     if a.pg:
         return main_pg(a, app_dir, exe, steps, wd)
-    subprocess.run([exe, "setup", base], check=True)
+    setup(exe, base, a.seed)
     loco_db, ar_db = os.path.join(wd, "loco.db"), os.path.join(wd, "ar.db")
     for dst in (loco_db, ar_db):  # backup API: a plain file copy misses a live -wal
         src_c, dst_c = sqlite3.connect(base), sqlite3.connect(dst)

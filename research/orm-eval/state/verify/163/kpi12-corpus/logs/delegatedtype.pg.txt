@@ -1,0 +1,9 @@
+ok   T01
+ok   T02
+ok   T03
+ok   T04
+ok   T05
+ok   T06
+ok   T07
+ok   T08
+delegatedtype: 8 steps, 0 differences

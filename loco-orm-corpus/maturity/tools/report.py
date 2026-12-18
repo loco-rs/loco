@@ -5,7 +5,8 @@ Joins one `cargo test` log (what executed, what passed) with `tags.toml` (which 
 test exercises) and with the applicable-cell list expanded from taxonomy.toml and
 applicability.toml (the same expansion `tools/count.py` prints). Writes, into --out-dir:
 
-  traces.jsonl      one trace line per tagged test: {run, step, F, D, S, C, E, A, outcome}
+  traces.jsonl      one trace line per tagged test: {run, step, F, D, S, C, E, A, outcome};
+                    values are full taxonomy ids ("F.find.first"), the form coverage.py reads
   report.json       counts per level and pair, uncovered and failing cells
   report.md         the human report: what ran, what is covered, the work queue
   queue.tsv         every uncovered applicable cell, one per line: level, pair, a, b[, c]
@@ -53,19 +54,40 @@ def space():
 
 
 def parse_log(text):
-    """-> {test_id: 'ok'|'FAILED'|'ignored'}, id = '<binary>::<test>'."""
+    """-> {test_id: 'ok'|'FAILED'|'ignored'}, id = '<binary>::<test>'.
+
+    Also reads libtest logs of the grouped suites (`Running .../deps/suite_x-<hash> (grp_y::)`,
+    tests named `grp_y::kpi12_z::name`): each test is also recorded under its bare name and, for a
+    `grp_` group, under the tag form `kpi12_z::name`. One log may hold several dialect runs of the same test; the worst outcome
+    wins (FAILED over ok over ignored), so a failure on one dialect is never hidden by a pass."""
+    rank = {"ignored": 0, "ok": 1, "FAILED": 2}
     out, binary = {}, None
+
+    def put(k, v):
+        if k not in out or rank[v] > rank[out[k]]:
+            out[k] = v
+
     for line in text.splitlines():
         m = re.match(r"\s*Running (?:unittests )?(?:src/\S+|tests/(\S+?)\.rs|benches/\S+)", line)
         if m:
             binary = m.group(1) or "lib"
+            continue
+        m = re.match(r"\s*Running \S*/deps/([A-Za-z0-9_]+)-[0-9a-f]+", line)
+        if m:
+            binary = m.group(1)
             continue
         if line.strip().startswith("Doc-tests"):
             binary = "doctest"
             continue
         m = re.match(r"test (.+?) \.\.\. (ok|FAILED|ignored)", line)
         if m and binary:
-            out[f"{binary}::{m.group(1)}"] = m.group(2)
+            name, st = m.group(1), m.group(2)
+            put(f"{binary}::{name}", st)
+            if "::" in name:
+                put(name, st)
+            parts = name.split("::")
+            if len(parts) > 2 and parts[0].startswith("grp_"):
+                put("::".join(parts[1:]), st)
     return out
 
 
@@ -104,14 +126,14 @@ def traces(results, rules, run):
             st = results[t]
             if st == "ignored":
                 continue
-            lines.append({"run": run, "step": t, "implicit_E": vals["implicit_E"], **{a: [v[2:] for v in vals[a]] for a in AXES if vals[a]},
+            lines.append({"run": run, "step": t, "implicit_E": vals["implicit_E"], **{a: list(vals[a]) for a in AXES if vals[a]},
                           "outcome": "pass" if st == "ok" else "fail"})
     return lines, stale, matched
 
 
 def cells_of(line):
     """Every cell a trace line touches: level -> set of tuples of full ids."""
-    v = {a: [f"{a}.{k}" for k in line.get(a, [])] for a in AXES}
+    v = {a: [k if k.startswith(a + ".") else f"{a}.{k}" for k in line.get(a, [])] for a in AXES}
     one = {(x,) for a in AXES for x in v[a]}
     two = {(a + b, x, y) for a, b in itertools.combinations(AXES, 2) for x in v[a] for y in v[b]}
     three = {("FDS", f, d, s) for f in v["F"] for d in v["D"] for s in v["S"]}
@@ -242,6 +264,11 @@ def self_test():
            "   Doc-tests loco_orm\ntest src/lib.rs - f (line 1) ... ok\n")
     r = parse_log(log)
     assert r == {"a_x::one": "ok", "a_x::two": "FAILED", "a_x::three": "ignored", "doctest::src/lib.rs - f (line 1)": "ok"}, r
+    g = parse_log("     Running /t/debug/deps/suite_l-0a1b (grp_q::)\ntest grp_q::kpi12_x::t ... ok\n"
+                  "     Running /t/debug/deps/suite_l-0a1b (grp_q::)\ntest grp_q::kpi12_x::t ... FAILED\n"
+                  "     Running /t/debug/deps/suite_i-0a1b (kpi15_p::)\ntest kpi15_p::u ... ok\n")
+    assert g == {"suite_l::grp_q::kpi12_x::t": "FAILED", "grp_q::kpi12_x::t": "FAILED", "kpi12_x::t": "FAILED",
+                 "suite_i::kpi15_p::u": "ok", "kpi15_p::u": "ok"}, g
     S = space()
     f0, s0 = sorted(S["APP"]["FS"])[0]
     assert len(S["V"]["F"]) == 177 and sum(len(S["APP"][p]) for p in PAIRS) == 7650
@@ -253,6 +280,7 @@ def self_test():
     assert errs == ["tag #3 (a_x::none): F.nope is not a value of the taxonomy"], errs
     out, lines, res, _ = report(S, r, rules, errs, "t", "x")
     assert [l["outcome"] for l in lines] == ["pass", "fail"] and out["stale_tags"] == ["a_x::none"]
+    assert lines[0]["F"] == [f0] and lines[0]["D"] == ["D.sqlite"], lines[0]
     assert (f0,) in res[1]["covered"] and ("F.find.first",) in res[1]["failing"]
     assert ("FDS", f0, "D.sqlite", s0) in res[3]["covered"]
     assert ("FD", f0, "D.sqlite") in res[2]["covered"]

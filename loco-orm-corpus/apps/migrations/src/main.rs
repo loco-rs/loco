@@ -32,7 +32,13 @@ async fn main() {
                 .await
                 .expect("connect");
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            r#gen::seed(
+                &url,
+                1,
+                std::env::var("CORPUS_SEED").map_or(1, |s| s.parse().expect("CORPUS_SEED")),
+            )
+            .await
+            .expect("seed");
         }
         "dump" => {
             // The schema after migrations 1..15, as the dump renders it (`src/dump_{sqlite,pg}.rs` hold the output).

@@ -22,7 +22,7 @@ Inputs (all optional; missing ones make their KPI "not yet measured"):
   state/maturity/coverage.json (KPI 12, coverage.py); curve.jsonl (KPI 16, curve.py)
   <verify>/bench.json        loco-orm-bench --out (KPI 17, D136); <verify>/compile-time.json
                              loco-orm-bench/compile_time.py --out (KPI 17, optional)
-  state/maturity/round-N/summary.json  {corpus_apps, corpus_apps_agree, corpus_unexplained,
+  state/maturity/rounds/N/summary.json {corpus_apps, corpus_apps_agree, corpus_unexplained,
                              qgen_unexplained, faults_total, faults_passed} (KPIs 13-15)
 
   kpi.py [--verify DIR] [--date YYYY-MM-DD] [--no-history]
@@ -410,6 +410,11 @@ BENCH_OPS = [("b1_find_by_pk", "b1"), ("b2_list_100", "b2"), ("b3_insert", "b3")
              ("b4_update_one_column", "b4"), ("b5_eager_100x10", "b5")]
 
 
+# KPI 17's reading (D3826): the figures are time ratios, so lower is faster. On SQLite the loco-orm
+# side runs on loco's direct driver and the baseline is sqlx, which is why ratios are far below 1x.
+BENCH_LABEL = "time ratio loco-orm÷sqlx, lower = faster (sqlite runs on loco's direct driver, not sqlx)"
+
+
 def bench_kpi(bench_path, compile_path):
     """KPI 17 (D136): loco-orm's time per operation as a multiple of raw sqlx's. Measured, no target yet."""
     b = O.read_json(bench_path) if bench_path else None
@@ -421,7 +426,7 @@ def bench_kpi(bench_path, compile_path):
             return (NYM, NYM)
         if b.get("compile_time_s") is not None:
             text.append(f"clean build of 30 models {b['compile_time_s']:.1f}s")
-        return ("; ".join(text), "measured")
+        return ("; ".join([BENCH_LABEL] + text), "measured")
     if not b or not b.get("results"):
         return (NYM, NYM)
     text = []
@@ -437,15 +442,16 @@ def bench_kpi(bench_path, compile_path):
     c = O.read_json(compile_path) if compile_path else None
     if c and c.get("build_seconds_median") is not None:
         text.append(f"clean build of {c.get('models')} models {c['build_seconds_median']:.1f}s")
-    return ("; ".join(text), "measured")
+    return ("; ".join([BENCH_LABEL] + text), "measured")
 
 
 def round_summaries(state):
-    d = os.path.join(state, "maturity")
+    # round.sh (D3826) writes rounds/<N>/, the layout round.toml names.
+    d = os.path.join(state, "maturity", "rounds")
     if not os.path.isdir(d):
         return []
-    ns = sorted(int(x[6:]) for x in os.listdir(d) if re.match(r"^round-\d+$", x))
-    return [s for s in (O.read_json(os.path.join(d, f"round-{n}", "summary.json")) for n in ns) if s]
+    ns = sorted(int(x) for x in os.listdir(d) if re.match(r"^\d+$", x))
+    return [s for s in (O.read_json(os.path.join(d, str(n), "summary.json")) for n in ns) if s]
 
 
 NAMES = {1: "SQL matches Arel", 2: "Behaviour matches ActiveRecord", 3: '"Not applicable" is honest',
@@ -523,12 +529,12 @@ def self_test():
         with open(os.path.join(vdir, "bench.json"), "w") as f:
             json.dump(bench, f)
         kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
-        assert kpis[17] == ("sqlite loco-orm/sqlx: b1 1.50x, b2 1.25x, b3 1.00x, b4 2.00x, b5 1.50x", "measured"), kpis[17]
+        assert kpis[17] == (f"{BENCH_LABEL}; sqlite loco-orm/sqlx: b1 1.50x, b2 1.25x, b3 1.00x, b4 2.00x, b5 1.50x", "measured"), kpis[17]
         with open(os.path.join(vdir, "bench.json"), "w") as f:
             json.dump({"ratio": {"sqlite": {"b1_find_by_pk": 1.553, "b2_list_100": 0.846}, "postgres": {"b3_insert": 1.068}},
                        "compile_time_s": 10.71}, f)
         kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
-        assert kpis[17] == ("postgres loco-orm/sqlx: b3 1.07x; sqlite loco-orm/sqlx: b1 1.55x, b2 0.85x; "
+        assert kpis[17] == (f"{BENCH_LABEL}; postgres loco-orm/sqlx: b3 1.07x; sqlite loco-orm/sqlx: b1 1.55x, b2 0.85x; "
                             "clean build of 30 models 10.7s", "measured"), kpis[17]
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
         assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1

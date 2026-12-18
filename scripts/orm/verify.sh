@@ -11,7 +11,7 @@
 #       then ORACLE_PERTURB=1 -> perturb.txt
 #   V4  the same tests with ORM_PG_URL set, plus conformance on Postgres
 #   V5  guide_cov.py check, mutants.sh, api_scan, 3x repeat, loco-rs suites,
-#       eval.sh, and round.sh when STATE.json says maturity is M3
+#       eval.sh, and round.sh when STATE.json maturity.phase is M3
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
 # A full numbered run (through V5, no --shard/--only) then runs loco-orm-bench/run.sh into verify/N
 # and kpi.py, which rewrites state/KPI.md and appends kpi-history.jsonl (ORM_VERIFY_BENCH=0: no bench).
@@ -741,8 +741,14 @@ v5() {
     [ $trc -eq 0 ] || rc=1
   done
   if [ -x "$HERE/eval.sh" ]; then step eval "$HERE/eval.sh" || rc=1; else echo "  eval.sh missing"; rc=1; fi
-  if grep -q '"maturity"[[:space:]]*:[[:space:]]*"M3' "$E/STATE.json" 2>/dev/null; then
-    if [ -x "$HERE/round.sh" ]; then step round "$HERE/round.sh" || rc=1; else echo "  round.sh missing"; rc=1; fi
+  # D3826: STATE.json maturity is an object; round.sh runs from phase M3 on.
+  # D3828: a missing or unreadable STATE.json is a failure, not "no phase"; the round is
+  # maturity.round + 1, and its traces come from this run's own logs (verify/<N>.running).
+  local mat
+  if ! mat=$($PY -c 'import json,sys; m=json.load(open(sys.argv[1])).get("maturity") or {}; m=m if isinstance(m, dict) else {}; print(m.get("phase", ""), int(m.get("round", 0)) + 1)' "$E/state/STATE.json"); then
+    echo "  cannot read maturity from $E/state/STATE.json" >&2; rc=1
+  elif [ "${mat% *}" = M3 ]; then
+    if [ -x "$HERE/round.sh" ]; then step round "$HERE/round.sh" "${mat#* }" --verify-run "$(basename "$D")" || rc=1; else echo "  round.sh missing"; rc=1; fi
   fi
   return $rc
 }

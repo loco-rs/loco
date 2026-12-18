@@ -1,0 +1,5 @@
+ok   V01
+ok   V02
+ok   V03
+ok   V04
+scopesx3: 4 steps, 0 differences

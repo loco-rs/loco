@@ -710,8 +710,9 @@
     "disk_after_cleanup_gb": 46
   },
   "maturity": {
+    "phase": "M1",
     "round": 0,
-    "taxonomy_version": null,
+    "taxonomy_version": "1.0.0-draft",
     "open_bugs": 0,
     "consecutive_clean_rounds": 0
   },
