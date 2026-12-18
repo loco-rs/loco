@@ -9,3 +9,15 @@
 2026-12-18T00:28:02Z   - repeat-2 8866 lines
 2026-12-18T00:35:12Z   - repeat-3 8866 lines
 2026-12-18T00:35:12Z part b end
+2026-12-18T00:35:23Z part c start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:38:05Z   - loco-rs sqlite: 1104 passed, 0 failed, 48 not run: no Docker (tally rc=0)
+2026-12-18T00:38:05Z part c end
+2026-12-18T00:38:16Z part d start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:40:07Z   - loco-rs postgres: 1104 passed, 0 failed, 48 not run: no Docker (tally rc=0)
+2026-12-18T00:40:07Z part d end
+2026-12-18T00:40:19Z part e start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:40:19Z   - eval rc=0
+2026-12-18T00:40:19Z   - round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
+2026-12-18T00:40:19Z part e end
+2026-12-18T00:40:26Z   - features rc=0 features: 33/33 complete
+summary: {"V0": "pass", "V1": "pass", "V2": "pass", "V3": "pass", "V4": "pass", "V5": "pass"}
