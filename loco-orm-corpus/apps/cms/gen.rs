@@ -15,7 +15,12 @@ pub fn now() -> NaiveDateTime {
 }
 
 pub fn ts(t: NaiveDateTime) -> String {
-    t.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 fn day(y: i32, m: u32, d: u32) -> NaiveDateTime {
@@ -308,11 +313,11 @@ async fn apply_shapes_big(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx:
     if on("S.time.dst") || on("S.time.precision") {
         // publish_at inside the Berlin autumn overlap and spring gap, with micro fractions
         let at = [
-            "2024-10-27 00:30:00.000000",
-            "2024-10-27 01:00:00.000000",
+            "2024-10-27 00:30:00",
+            "2024-10-27 01:00:00",
             "2024-10-27 01:30:00.000001",
             "2025-03-30 00:59:59.999999",
-            "2025-03-30 01:00:00.000000",
+            "2025-03-30 01:00:00",
             "2025-03-30 01:30:00.000001",
             "2025-06-15 12:00:00.000001",
             "2038-01-19 03:14:07.123456",
@@ -330,11 +335,11 @@ async fn apply_shapes_big(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx:
         let p = pg(200, 1, None, "bulk-versions", "Bulk versions", "draft");
         s.page(&p).await?;
         if on("S.str.large_1mb") {
-            q("INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) VALUES (4999999, 200, 1, 'large', replace(hex(zeroblob(524288)), '0', 'a'), 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000')")
+            q("INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) VALUES (4999999, 200, 1, 'large', replace(hex(zeroblob(524288)), '0', 'a'), 'markdown', NULL, NULL, '2025-01-01 00:00:00')")
                 .execute(&mut s.c).await?;
         }
         if on("S.rows.large_1e5") {
-            q("WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM c WHERE i < 100001) INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) SELECT 5000000 + i, 200, i, 'bulk', 'body ' || i, 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000' FROM c")
+            q("WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM c WHERE i < 100001) INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) SELECT 5000000 + i, 200, i, 'bulk', 'body ' || i, 'markdown', NULL, NULL, '2025-01-01 00:00:00' FROM c")
                 .execute(&mut s.c).await?;
         }
     }
@@ -359,7 +364,7 @@ async fn apply_shapes(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Err
             .await?;
     }
     if on("S.sort.ties") {
-        sqlx::query("UPDATE posts SET published_at = '2025-01-01 12:00:00.000000' WHERE id IN (SELECT id FROM posts WHERE id >= 1000 AND status = 'published' ORDER BY id LIMIT 20)").execute(&mut *c).await?;
+        sqlx::query("UPDATE posts SET published_at = '2025-01-01 12:00:00' WHERE id IN (SELECT id FROM posts WHERE id >= 1000 AND status = 'published' ORDER BY id LIMIT 20)").execute(&mut *c).await?;
         sqlx::query("UPDATE pages SET position = 0 WHERE id >= 1000")
             .execute(&mut *c)
             .await?;

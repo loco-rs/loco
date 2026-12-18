@@ -5,7 +5,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 // (id, kind, name, folder, size)

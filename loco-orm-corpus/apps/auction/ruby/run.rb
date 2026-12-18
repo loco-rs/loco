@@ -10,16 +10,6 @@ DIALECT = ar_connect(path, timeout_ms: 5000)
 IS_PG = DIALECT == :postgres
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
-# SQLite timestamps are text; the corpus stores the fixed 6-digit form (CONVENTIONS section 13.3).
-unless IS_PG
-  module ActiveRecord::ConnectionAdapters::Quoting
-    def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
-      result = value.to_fs(:db)
-      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
-    end
-  end
-end
 # Every timestamp a step writes is NOW (the Loco side runs a FixedClock).
 class << Time
   def now(**) = NOW.dup

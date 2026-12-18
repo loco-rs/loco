@@ -15,7 +15,7 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
 async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
-    let ts = "2026-02-01 00:00:00.000000";
+    let ts = "2026-02-01 00:00:00";
     for (title, published, views, score) in [
         ("alpha", false, None, 0),
         ("beta", true, Some(5), 10),

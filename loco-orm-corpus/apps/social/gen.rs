@@ -21,7 +21,12 @@ type UserRow = (
 );
 
 pub fn ts(d: NaiveDateTime) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    d.format(if d.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 fn dt(y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> NaiveDateTime {

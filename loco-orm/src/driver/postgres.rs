@@ -555,12 +555,10 @@ pub(super) async fn stream_into<'c, X>(
     let tail = out.clone();
     let result = super::warnings::watch(warnings, &sql, async {
         let mut rows = query.fetch(executor);
-        loop {
-            let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
+        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
             let item = match next {
-                None => return Ok(()),
-                Some(Ok(row)) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
-                Some(Err(e)) => Err(super::attach(
+                Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
+                Err(e) => Err(super::attach(
                     super::translate_for(e, Dialect::Postgres, read),
                     &sql,
                 )),
@@ -571,6 +569,7 @@ pub(super) async fn stream_into<'c, X>(
                 return Err(crate::error::Error::PoolClosed);
             }
         }
+        Ok(())
     })
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {

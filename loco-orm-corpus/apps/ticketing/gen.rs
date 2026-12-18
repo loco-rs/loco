@@ -5,7 +5,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 const SECTIONS: &[(i64, i64, &str, i32)] = &[
@@ -21,21 +21,21 @@ const EVENTS: &[(i64, i64, &str, &str, &str)] = &[
         1,
         1,
         "Rock Night",
-        "2026-03-20 19:00:00.000000",
+        "2026-03-20 19:00:00",
         r#"{"age":18,"doors":"18:00","tags":["live","rock"]}"#,
     ),
     (
         2,
         1,
         "Jazz Evening",
-        "2026-03-27 20:00:00.000000",
+        "2026-03-27 20:00:00",
         r#"{"age":0,"doors":"19:00","tags":["jazz"]}"#,
     ),
     (
         3,
         2,
         "Club Ünder 100%",
-        "2026-04-02 22:00:00.000000",
+        "2026-04-02 22:00:00",
         r#"{"age":21,"doors":"21:30","tags":[]}"#,
     ),
 ];

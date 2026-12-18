@@ -16,9 +16,9 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for sql in [
-        "INSERT INTO publishers (name, created_at, updated_at) VALUES ('press', '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
-        "INSERT INTO authors (name, publisher_id, created_at, updated_at) VALUES ('ann', 1, '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
-        "INSERT INTO books (author_id, title, created_at, updated_at) VALUES (1, 'first', '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
+        "INSERT INTO publishers (name, created_at, updated_at) VALUES ('press', '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
+        "INSERT INTO authors (name, publisher_id, created_at, updated_at) VALUES ('ann', 1, '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
+        "INSERT INTO books (author_id, title, created_at, updated_at) VALUES (1, 'first', '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
     ] {
         sqlx::query(sql).execute(&mut *tx).await?;
     }

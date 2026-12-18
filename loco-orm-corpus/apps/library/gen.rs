@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 const BRANCHES: &[(i64, &str, &str, &str)] = &[
@@ -167,7 +167,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             2,
             "2026-01-05",
             "2026-01-19",
-            Some("2026-01-25 10:00:00.000000"),
+            Some("2026-01-25 10:00:00"),
         ),
         (6, 3, "2026-02-10", "2026-02-24", None),
         (7, 4, "2026-02-27", "2026-03-13", None),
@@ -186,7 +186,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     for (i, (copy, member, loaned, due, ret)) in on_loan.iter().enumerate() {
         sqlx::query("INSERT INTO loans (id, copy_id, member_id, loaned_at, due_on, returned_at, fine) VALUES (?,?,?,?,?,?,?)")
             .bind(i as i64 + 1).bind(copy).bind(member)
-            .bind(format!("{loaned} 09:00:00.000000")).bind(due).bind(ret)
+            .bind(format!("{loaned} 09:00:00")).bind(due).bind(ret)
             .bind(if ret.is_some() { "1.50" } else { "0.00" }).execute(&mut *tx).await?;
     }
     sqlx::query("UPDATE books SET loans_count = (SELECT COUNT(*) FROM loans l JOIN copies c ON c.id=l.copy_id WHERE c.book_id=books.id)").execute(&mut *tx).await?;

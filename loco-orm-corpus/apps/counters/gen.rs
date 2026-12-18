@@ -20,7 +20,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
         .await?;
     let mut tx = c.begin().await?;
     for title in ["alpha", "beta"] {
-        sqlx::query("INSERT INTO topics (title, created_at, updated_at) VALUES (?,'2026-02-01 00:00:00.000000','2026-02-01 00:00:00.000000')")
+        sqlx::query("INSERT INTO topics (title, created_at, updated_at) VALUES (?,'2026-02-01 00:00:00','2026-02-01 00:00:00')")
             .bind(title)
             .execute(&mut *tx)
             .await?;

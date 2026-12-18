@@ -8,7 +8,7 @@ mod seedvary;
 use chrono::{Datelike, Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 
 const CURRENCIES: &[(&str, &str, i16)] = &[
     ("USD", "US Dollar", 2),
@@ -324,7 +324,7 @@ fn chart() -> Vec<Acct> {
             false,
             true,
             None,
-            Some("2025-06-30 00:00:00.000000"),
+            Some("2025-06-30 00:00:00"),
         ),
     ];
     v.extend([
@@ -633,8 +633,8 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     }
     // holds H-1, H-2 on W-ALICE
     for (id, reference, amount, expires) in [
-        (1, "H-1", "200.0000", "2026-03-02 12:00:00.000000"),
-        (2, "H-2", "50.0000", "2026-03-01 11:00:00.000000"),
+        (1, "H-1", "200.0000", "2026-03-02 12:00:00"),
+        (2, "H-2", "50.0000", "2026-03-01 11:00:00"),
     ] {
         sqlx::query("INSERT INTO holds (id, reference, account_id, amount, status, expires_at, journal_id, created_at, updated_at) VALUES (?,?,20,?,'active',?,NULL,?,?)")
             .bind(id).bind(reference).bind(amount).bind(expires).bind(NOW).bind(NOW)
