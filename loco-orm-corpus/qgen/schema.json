@@ -11,7 +11,8 @@
                 "comments": {"kind": "has_many", "table": "comments", "through": "posts"}},
     "posts": {"author": {"kind": "belongs_to", "table": "authors", "fk": "author_id"},
               "comments": {"kind": "has_many", "table": "comments", "fk": "post_id"}},
-    "comments": {"post": {"kind": "belongs_to", "table": "posts", "fk": "post_id"}}
+    "comments": {"post": {"kind": "belongs_to", "table": "posts", "fk": "post_id"},
+                 "post_author": {"kind": "has_one", "table": "authors", "through": "post"}}
   },
   "enums": {"posts.status": ["draft", "review", "published", "archived"]}
 }

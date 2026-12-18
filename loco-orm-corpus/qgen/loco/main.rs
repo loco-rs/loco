@@ -51,6 +51,7 @@ pub struct Post {
 
 #[model(table_name = "comments")]
 #[belongs_to(post: Post, foreign_key = post_id)]
+#[has_one(post_author: Author, through = post, source = author)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -411,6 +412,13 @@ macro_rules! preload_arm {
             json!({"id": r.id.into_inner(), "ids": ids})
         }).collect()))
     }};
+    ($q:expr, $db:expr, $m:ty, $rel:ident, opt) => {{
+        let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
+        Ok(Value::Array(rows.iter().map(|r| {
+            let ids: Vec<i64> = r.$rel().map(|a| a.id.into_inner()).into_iter().collect();
+            json!({"id": r.id.into_inner(), "ids": ids})
+        }).collect()))
+    }};
     ($q:expr, $db:expr, $m:ty, $rel:ident, one) => {{
         let rows = $q.includes(<$m>::$rel).all($db).await.map_err(|e| e.to_string())?;
         Ok(Value::Array(rows.iter().map(|r| {
@@ -758,7 +766,7 @@ impl SubFilter for Comment {
 tables! {
     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": posts / many, "comments": comments / many] agg [age: intn, posts_count: int] grp [name, age, active, city, posts_count]
     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
-    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
+    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "post_author": post_author / opt] agg [likes: int] grp [body, likes, flagged]
 }
 
 /// `reassign`: each post matching `where`, in id order, is moved to another author through its own
