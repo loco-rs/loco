@@ -12,6 +12,9 @@ Model:
   linearly with seconds (units = qgen trees + sequences, fault row repeats + schedules), so one
   factor k = (budget - fixed) / (measured scalable seconds) applies to the count keys of both. Shape
   keys (max_tree_depth, max_write_sequence_len, rss_ceiling_mib) are not volumes and are kept.
+- round.sh also gives each instrument/dialect leg max_hours / 7 (--budget-seconds) and the
+  instrument truncates there, so each instrument's k is capped at margin * leg / its slowest
+  dialect. This cap usually binds before the total does.
 - An instrument with no measurement (missing, or failed without units) is reported as not
   measured; its draft numbers stay, and its draft time is unknown, so the proposal says the
   budget check is incomplete.
@@ -60,17 +63,22 @@ def propose(steps, toml, margin):
                 unmeasured.append(f"{inst}/{d}" + (f" ({r['status']}, rc {r['rc']})" if r else " (no step)"))
     scal = sum(r["seconds"] for r in measured.values())
     k = (budget - fixed) / scal if scal else None
-    keys = {}
+    leg = float(toml["budget"]["max_hours"]) * 3600 / 7 * margin
+    keys, kinst = {}, {}
     for inst, names in SCALABLE.items():
-        if not any(i == inst for i, _ in measured):
+        secs = [r["seconds"] for (i, _), r in measured.items() if i == inst]
+        if not secs:
             continue
+        ki = min(k, leg / max(secs)) if k is not None else None
+        kinst[inst] = round(ki, 3) if ki is not None else None
         for n in names:
             cur = toml[inst][n]
             # Scale per dialect volume by the same k; the slower dialect sets the floor of a key
             # that applies to both, so the round fits on either.
-            keys[f"{inst}.{n}"] = {"draft": cur, "proposed": max(1, math.floor(cur * k)) if k and k > 0 else None}
+            keys[f"{inst}.{n}"] = {"draft": cur, "proposed": max(1, math.floor(cur * ki)) if ki and ki > 0 else None}
     return {"budget_seconds": round(budget), "fixed_seconds": fixed, "scalable_seconds": scal,
-            "factor": round(k, 3) if k is not None else None, "keys": keys,
+            "factor": round(k, 3) if k is not None else None, "leg_seconds": round(leg),
+            "instrument_factor": kinst, "keys": keys,
             "unmeasured": unmeasured, "complete": not unmeasured,
             "over_budget_fixed": fixed > budget,
             "per_step": {f"{i}/{d}": {"status": r["status"], "seconds": r["seconds"], "units": r["units"]}
@@ -87,7 +95,8 @@ def show(p):
     if p["factor"] is None:
         print("no scalable instrument measured: no volume proposal")
     else:
-        print(f"scale factor k = {p['factor']}")
+        print(f"total-budget factor k = {p['factor']}; per-leg cap {p['leg_seconds']} s; "
+              f"per-instrument k = {p['instrument_factor']}")
         for n, v in p["keys"].items():
             print(f"  {n} = {v['proposed']}   (draft {v['draft']})")
     for u in p["unmeasured"]:
@@ -115,9 +124,11 @@ def self_test():
             rec(2, "qgen", "sqlite", "pass", 500, 1100), rec(2, "qgen", "postgres", "pass", 1000, 1100),
             rec(3, "fault", "sqlite", "pass", 50, 10), rec(3, "fault", "postgres", "pass", 50, 10)]) + "\n")
         p = propose(load_steps([a, b]), toml, 1.0)
-        # budget 3600, fixed 1500, scalable 1600 -> k = 2100/1600 = 1.3125
+        # budget 3600, fixed 1500, scalable 1600 -> k = 2100/1600 = 1.3125; leg cap 3600/7 = 514 s
+        # binds qgen (slowest 1000 s -> 0.514) but not fault (50 s)
         assert p["complete"] and p["factor"] == 1.312, p
-        assert p["keys"]["qgen.read_trees_per_dialect"] == {"draft": 1000, "proposed": 1312}, p["keys"]
+        assert p["instrument_factor"] == {"qgen": 0.514, "fault": 1.312}, p
+        assert p["keys"]["qgen.read_trees_per_dialect"] == {"draft": 1000, "proposed": 514}, p["keys"]
         assert p["keys"]["fault.repeats_per_row"]["proposed"] == 3, p["keys"]
         toml["budget"]["max_hours"] = 0.3
         p = propose(load_steps([a, b]), toml, 1.0)
