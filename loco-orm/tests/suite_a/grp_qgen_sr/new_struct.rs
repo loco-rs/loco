@@ -147,14 +147,14 @@ async fn generic_builder_sets_columns() {
     ));
     let mark = Mark::new()
         .set(Mark::note, "hi")
-        .set_morph(Mark::markable, Some(Markable::from(book.id)))
+        .set(Mark::markable, Some(Markable::from(book.id)))
         .create(&db)
         .await
         .unwrap();
     assert_eq!(mark.note.as_deref(), Some("hi"));
     assert!(mark.markable.is_some());
     let cleared = Mark::new()
-        .set_morph(Mark::markable, None)
+        .set(Mark::markable, None)
         .create(&db)
         .await
         .unwrap();

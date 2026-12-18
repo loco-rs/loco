@@ -131,12 +131,12 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     Club::new().set(Club::name, "Lonely").create(db).await?;
     Sponsor::new()
         .set(Sponsor::club_id, moustache.id)
-        .set_morph(Sponsor::sponsorable, groucho.id)
+        .set(Sponsor::sponsorable, groucho.id)
         .create(db)
         .await?;
     Sponsor::new()
         .set(Sponsor::club_id, skull.id)
-        .set_morph(Sponsor::sponsorable, banner.id)
+        .set(Sponsor::sponsorable, banner.id)
         .create(db)
         .await?;
     Ok(Seed {

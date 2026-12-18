@@ -561,6 +561,7 @@ value and its bounds each rounded to `n` significant digits, which is what `vali
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::validate::DecimalInput;
 #[model(table_name = "prices")]
 pub struct Price {
     pub id: Id<Price>,
@@ -569,7 +570,7 @@ pub struct Price {
     pub amount: Decimal,
 }
 # fn main() {
-let price = Price::new().set_decimal(Price::amount, 99.999_f64);   // stored as 100.00: invalid
+let price = Price::new().set(Price::amount, DecimalInput::from(99.999_f64)); // stored as 100.00: invalid
 assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
 # }
 ```

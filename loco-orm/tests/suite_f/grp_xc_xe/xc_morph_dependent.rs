@@ -64,12 +64,12 @@ async fn run(db: &Db, ddl: &[&str]) {
         .await
         .unwrap();
     let rm = Receipt::new()
-        .set_morph(Receipt::entryable, m.id)
+        .set(Receipt::entryable, m.id)
         .create(db)
         .await
         .unwrap();
     let rc = Receipt::new()
-        .set_morph(Receipt::entryable, c.id)
+        .set(Receipt::entryable, c.id)
         .create(db)
         .await
         .unwrap();

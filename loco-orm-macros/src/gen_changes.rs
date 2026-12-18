@@ -49,35 +49,14 @@ impl<'a> Generator<'a> {
                 }
             });
             setters.push(quote! {
-                /// Set a column: `changes.set(Post::title, "Hello")`.
+                /// Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
+                /// reference and its target, or a decimal column and a `DecimalInput`.
                 #[must_use]
-                pub fn set<C, V, W, I>(self, column: C, value: V) -> Self
+                pub fn set<K, V, W>(self, key: K, value: V) -> Self
                 where
-                    C: #p::Column<Model = #model> + #p::Settable,
-                    V: #krate::upsert::SetValue<C, <C as #p::Column>::Null, W>,
-                    V::Out: #p::Within<#model, I>,
+                    K: #krate::write::ChangeKey<#model, V, W>,
                 {
-                    Self(self.0.set(column, value))
-                }
-
-                /// Set a polymorphic reference: its kind and its key (`None` clears both).
-                #[must_use]
-                pub fn set_morph<P, V, W>(self, field: P, value: V) -> Self
-                where
-                    P: #p::Morph<Model = #model>,
-                    V: #p::MorphAssign<<P as #p::Morph>::Key, W>,
-                {
-                    Self(self.0.set_morph(field, value))
-                }
-
-                /// Set a `#[transient(decimal(..))]` attribute.
-                #[must_use]
-                pub fn set_decimal<C: #p::Column<Model = #model>>(
-                    self,
-                    column: C,
-                    value: impl ::core::convert::Into<#krate::validate::DecimalInput>,
-                ) -> Self {
-                    Self(self.0.set_decimal(column, value))
+                    Self(self.0.set(key, value))
                 }
             });
             setters.push(quote! {

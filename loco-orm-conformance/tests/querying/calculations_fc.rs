@@ -276,7 +276,7 @@ async fn part_with_trinket(tx: &Transaction<'_>) -> ShipPart {
         .await
         .unwrap();
     Trinket::new()
-        .set_morph(Trinket::looter, TrinketLooter::from(part.id))
+        .set(Trinket::looter, TrinketLooter::from(part.id))
         .create(tx)
         .await
         .unwrap();

@@ -85,7 +85,7 @@ async fn rails_attribute_names() {
     // `#[morph_to]` is the same attribute as `#[polymorphic]`.
     let post = Post::new().create(&db).await.unwrap();
     let pin = Pin::new()
-        .set_morph(Pin::target, post.id)
+        .set(Pin::target, post.id)
         .create(&db)
         .await
         .unwrap();

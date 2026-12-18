@@ -27,8 +27,10 @@ mod casted {
     #[tokio::test]
     async fn validations__numericality_validation__test_column_with_precision() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnPrecision10::new()
-            .set_decimal(XnPrecision10::unscaled_bank_balance, 10_000_000.121_f64);
+        let subject = XnPrecision10::new().set(
+            XnPrecision10::unscaled_bank_balance,
+            loco_orm::validate::DecimalInput::from(10_000_000.121_f64),
+        );
         check("L20", &subject.validate().is_ok());
     }
 
@@ -36,9 +38,9 @@ mod casted {
     async fn validations__numericality_validation__test_column_with_precision_higher_than_double_fig(
     ) {
         let _cx = Cx::new(&[]).await;
-        let subject = XnPrecision20::new().set_decimal(
+        let subject = XnPrecision20::new().set(
             XnPrecision20::decimal_number_big_precision,
-            10_000_000.3_f64,
+            loco_orm::validate::DecimalInput::from(10_000_000.3_f64),
         );
         check("L30", &subject.validate().is_ok());
     }
@@ -46,15 +48,20 @@ mod casted {
     #[tokio::test]
     async fn validations__numericality_validation__test_column_with_scale() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnScale2::new().set_decimal(XnScale2::bank_balance, 10.001_f64);
+        let subject = XnScale2::new().set(
+            XnScale2::bank_balance,
+            loco_orm::validate::DecimalInput::from(10.001_f64),
+        );
         check("L40", &subject.validate().is_err());
     }
 
     #[tokio::test]
     async fn validations__numericality_validation__test_no_column_precision() {
         let _cx = Cx::new(&[]).await;
-        let subject = XnNoPrecision::new()
-            .set_decimal(XnNoPrecision::decimal_number, 1_000_000_000.123_454_5_f64);
+        let subject = XnNoPrecision::new().set(
+            XnNoPrecision::decimal_number,
+            loco_orm::validate::DecimalInput::from(1_000_000_000.123_454_5_f64),
+        );
         check("L50", &subject.validate().is_ok());
     }
 

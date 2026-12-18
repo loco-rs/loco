@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `&str`
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; `&str` is not a value or expression of that type
  --> tests/ui/q_distinct_from_type.rs:5:25
   |
 5 |     let _ = Post::votes.is_distinct_from("ten");

@@ -512,7 +512,7 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
         .await
         .unwrap();
     let treasure = S1Treasure::new()
-        .set_morph(S1Treasure::looter, Looter::from(person.id))
+        .set(S1Treasure::looter, Looter::from(person.id))
         .create(&tx)
         .await
         .unwrap();

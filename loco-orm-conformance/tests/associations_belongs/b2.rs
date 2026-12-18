@@ -358,7 +358,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_pri
     let tx = cx.tx().await;
     let toy = Toy::new().create(&tx).await.unwrap();
     let sponsor = ToySponsor::new()
-        .set_morph(ToySponsor::sponsorable, toy.toy_id)
+        .set(ToySponsor::sponsorable, toy.toy_id)
         .create(&tx)
         .await
         .unwrap();
@@ -568,7 +568,7 @@ async fn associations__belongs_to_associations__test_polymorphic_setting_foreign
     // type afterwards (`Member` is `members(:groucho)`) names the target.
     let groucho = Member::find(Id::new(1), &tx).await.unwrap();
     let sponsor = MemberSponsor::new()
-        .set_morph(MemberSponsor::sponsorable, groucho.id)
+        .set(MemberSponsor::sponsorable, groucho.id)
         .create(&tx)
         .await
         .unwrap();
@@ -621,7 +621,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
     // key to name (GAPS `association-writers-memory`).
     let member = Member::new().create(&tx).await.unwrap();
     let sponsor = MemberSponsor::new()
-        .set_morph(MemberSponsor::sponsorable, member.id)
+        .set(MemberSponsor::sponsorable, member.id)
         .create(&tx)
         .await
         .unwrap();
@@ -644,7 +644,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .await
         .unwrap();
     let essay = AhEssay::new()
-        .set_morph(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
+        .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
         .create(&tx)
         .await
         .unwrap();
@@ -664,7 +664,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_upda
     // unsaved member) has no counterpart (GAPS `association-writers-memory`).
     let member = Member::new().create(&tx).await.unwrap();
     let sponsor = MemberSponsor::new()
-        .set_morph(MemberSponsor::sponsorable, member.id)
+        .set(MemberSponsor::sponsorable, member.id)
         .create(&tx)
         .await
         .unwrap();
@@ -708,7 +708,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .await
         .unwrap();
     let essay = AhEssay::new()
-        .set_morph(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
+        .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
         .create(&tx)
         .await
         .unwrap();

@@ -255,10 +255,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some(1),
         "has_many create counts once"
     );
-    let direct = Mark::new()
-        .set_morph(Mark::markable, post.id)
-        .create(db)
-        .await?;
+    let direct = Mark::new().set(Mark::markable, post.id).create(db).await?;
     assert_eq!(
         Post::find(post.id, db).await?.marks_count,
         Some(2),

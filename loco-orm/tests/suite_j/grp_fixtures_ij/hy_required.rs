@@ -421,7 +421,7 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
         // A missing target: nothing is written.
         let error = Tag::new()
             .set(Tag::label, "a")
-            .set_morph(Tag::subject, TagSubject::from(Id::<Cat>::new(99)))
+            .set(Tag::subject, TagSubject::from(Id::<Cat>::new(99)))
             .create(&db)
             .await
             .unwrap_err();
@@ -432,7 +432,7 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
         // An existing target: the lookup, then the row.
         let tag = Tag::new()
             .set(Tag::label, "a")
-            .set_morph(Tag::subject, TagSubject::from(cat.id))
+            .set(Tag::subject, TagSubject::from(cat.id))
             .create(&db)
             .await
             .unwrap();
@@ -444,7 +444,7 @@ async fn a_polymorphic_target_must_exist_in_the_table_its_type_names() {
         // the table the new type names.
         let error = tag
             .change()
-            .set_morph(
+            .set(
                 Tag::subject,
                 TagSubject::from(Id::<Dog>::new(*cat.id.get())),
             )
@@ -466,7 +466,7 @@ async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_sa
         assert_eq!(*cat.id.get(), *dog.id.get());
         let tag = Tag::new()
             .set(Tag::label, "a")
-            .set_morph(Tag::subject, TagSubject::from(cat.id))
+            .set(Tag::subject, TagSubject::from(cat.id))
             .create(&db)
             .await
             .unwrap();
@@ -474,7 +474,7 @@ async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_sa
         // The same type and key again: unchanged, so no lookup and no statement at all.
         let tag = tag
             .change()
-            .set_morph(Tag::subject, TagSubject::from(cat.id))
+            .set(Tag::subject, TagSubject::from(cat.id))
             .update(&db)
             .await
             .unwrap();
@@ -482,7 +482,7 @@ async fn a_polymorphic_lookup_follows_the_type_even_when_the_key_value_is_the_sa
         // Only the type differs (both tables hold that id): the new table is looked up.
         let tag = tag
             .change()
-            .set_morph(Tag::subject, TagSubject::from(dog.id))
+            .set(Tag::subject, TagSubject::from(dog.id))
             .update(&db)
             .await
             .unwrap();
@@ -511,7 +511,7 @@ async fn morph_to_required_false_checks_nothing() {
     for db in databases("hr_morph_off").await {
         let seen = listen(&db);
         let tag = OptTag::new()
-            .set_morph(OptTag::subject, OptTagSubject::from(Id::<Cat>::new(404)))
+            .set(OptTag::subject, OptTagSubject::from(Id::<Cat>::new(404)))
             .create(&db)
             .await
             .unwrap();

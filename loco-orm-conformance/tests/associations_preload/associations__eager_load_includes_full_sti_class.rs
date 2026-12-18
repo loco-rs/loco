@@ -20,7 +20,7 @@ async fn setup(tx: &Transaction<'_>) -> XiNsTagging {
         .await
         .unwrap();
     XiNsTagging::new()
-        .set_morph(
+        .set(
             XiNsTagging::taggable,
             XiNsTaggingTaggable::XiNsPostFull(post.id),
         )

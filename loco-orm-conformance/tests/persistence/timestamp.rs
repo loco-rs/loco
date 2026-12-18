@@ -335,7 +335,7 @@ async fn timestamp__test_touching_a_record_touches_polymorphic_record() {
         .await
         .unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(
+        .set(
             LtTouchWheel::wheelable,
             LtTouchWheelWheelable::from(toy.toy_id),
         )
@@ -387,7 +387,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
     let car1 = LtCar::find(Id::new(1), &tx).await.unwrap();
     let car2 = LtCar::find(Id::new(2), &tx).await.unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(
+        .set(
             LtTouchWheel::wheelable,
             LtTouchWheelWheelable::from(car1.id),
         )
@@ -410,7 +410,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
         .unwrap();
     wheel
         .change()
-        .set_morph(
+        .set(
             LtTouchWheel::wheelable,
             LtTouchWheelWheelable::from(car2.id),
         )
@@ -431,7 +431,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
     let car = LtCar::find(Id::new(1), &tx).await.unwrap();
     let toy = LtToy::find(Id::new(3), &tx).await.unwrap();
     let wheel = LtTouchWheel::new()
-        .set_morph(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(car.id))
+        .set(LtTouchWheel::wheelable, LtTouchWheelWheelable::from(car.id))
         .create(&tx)
         .await
         .unwrap();
@@ -451,7 +451,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
         .unwrap();
     wheel
         .change()
-        .set_morph(
+        .set(
             LtTouchWheel::wheelable,
             LtTouchWheelWheelable::from(toy.toy_id),
         )

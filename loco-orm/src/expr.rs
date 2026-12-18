@@ -340,7 +340,7 @@ impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
 /// The right-hand side of a comparison with expression `X` of type `T`: a value of
 /// that type, or another expression of that type.
 #[diagnostic::on_unimplemented(
-    message = "column `{X}` is `{T}`; it cannot be compared with `{Self}`",
+    message = "column `{X}` is `{T}`; `{Self}` is not a value or expression of that type",
     label = "expected `{T}` or an expression of that type",
     note = "a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, \"Things that look wrong\")"
 )]

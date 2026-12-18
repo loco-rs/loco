@@ -50,21 +50,21 @@ async fn setup(tx: &Transaction<'_>) -> Setup {
         .await
         .unwrap();
     let with_message = Entry::new()
-        .set_morph(Entry::entryable, message.id)
+        .set(Entry::entryable, message.id)
         .set(Entry::account_id, account.id)
         .create(tx)
         .await
         .unwrap();
     let comment = Comment::find(Id::new(1), tx).await.unwrap();
     let with_comment = Entry::new()
-        .set_morph(Entry::entryable, comment.id)
+        .set(Entry::entryable, comment.id)
         .set(Entry::account_id, account.id)
         .create(tx)
         .await
         .unwrap();
     let post = Post::find(Id::new(1), tx).await.unwrap();
     let with_post = Entry::new()
-        .set_morph(Entry::entryable, post.id)
+        .set(Entry::entryable, post.id)
         .set(Entry::account_id, account.id)
         .create(tx)
         .await
@@ -203,7 +203,7 @@ async fn delegated_type__test_association_uuid() {
         .unwrap();
     let with_message = DtUuidEntry::new()
         .set(DtUuidEntry::uuid, Uuid::new_v4())
-        .set_morph(
+        .set(
             DtUuidEntry::entryable,
             DtUuidEntryEntryable::UuidMessage(message.uuid),
         )
@@ -218,7 +218,7 @@ async fn delegated_type__test_association_uuid() {
         .unwrap();
     let with_comment = DtUuidEntry::new()
         .set(DtUuidEntry::uuid, Uuid::new_v4())
-        .set_morph(
+        .set(
             DtUuidEntry::entryable,
             DtUuidEntryEntryable::UuidComment(comment.uuid),
         )

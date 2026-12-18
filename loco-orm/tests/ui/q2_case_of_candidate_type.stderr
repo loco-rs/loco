@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String`; it cannot be compared with `{integer}`
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String`; `{integer}` is not a value or expression of that type
  --> tests/ui/q2_case_of_candidate_type.rs:7:34
   |
 7 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");

@@ -802,11 +802,11 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(bin.id.get(), pallet.id.get());
     let own = Mark::new()
-        .set_morph(Mark::owner, Owner::from(bin.id))
+        .set(Mark::owner, Owner::from(bin.id))
         .create(db)
         .await?;
     let foreign = Mark::new()
-        .set_morph(Mark::owner, Owner::from(pallet.id))
+        .set(Mark::owner, Owner::from(pallet.id))
         .create(db)
         .await?;
     let (rekeyed, _) = sent(

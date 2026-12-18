@@ -540,7 +540,7 @@ async fn calculations__test_ids_with_polymorphic_relation_join() {
         .await
         .unwrap();
     Trinket::new()
-        .set_morph(Trinket::looter, TrinketLooter::from(part.id))
+        .set(Trinket::looter, TrinketLooter::from(part.id))
         .create(&tx)
         .await
         .unwrap();

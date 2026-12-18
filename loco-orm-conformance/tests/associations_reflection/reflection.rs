@@ -111,7 +111,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     let drink = DrinkDesigner::new().create(&tx).await.unwrap();
     for employable in [Employable::from(cake.id), Employable::from(drink.id)] {
         Chef::new()
-            .set_morph(Chef::employable, employable)
+            .set(Chef::employable, employable)
             .set(Chef::department_id, department.id)
             .create(&tx)
             .await
@@ -143,7 +143,7 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
         .unwrap();
     let drink = DrinkDesigner::new().create(&tx).await.unwrap();
     let chef = Chef::new()
-        .set_morph(Chef::employable, Employable::from(drink.id))
+        .set(Chef::employable, Employable::from(drink.id))
         .set(Chef::department_id, department.id)
         .create(&tx)
         .await
@@ -178,7 +178,7 @@ async fn reflection__test_includes_accepts_symbols() {
         .await
         .unwrap();
     Chef::new()
-        .set_morph(
+        .set(
             Chef::employable,
             Employable::from(CakeDesigner::new().create(&tx).await.unwrap().id),
         )

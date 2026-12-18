@@ -473,7 +473,7 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
         .await
         .unwrap();
     CrCpkMorphComment::new()
-        .set_morph(CrCpkMorphComment::commentable, post.key())
+        .set(CrCpkMorphComment::commentable, post.key())
         .create(&tx)
         .await
         .unwrap();
@@ -631,7 +631,7 @@ async fn associations__belongs_to_associations__test_with_polymorphic_and_condit
         .unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
-        .set_morph(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
+        .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
         .update_all(&tx)
         .await
         .unwrap();
@@ -1561,8 +1561,8 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
         .unwrap();
     let comment = comment
         .change()
-        .set_morph(AhStrComment::author, david.id)
-        .set_morph(AhStrComment::resource, groucho.id)
+        .set(AhStrComment::author, david.id)
+        .set(AhStrComment::resource, groucho.id)
         .update(&tx)
         .await
         .unwrap();
@@ -1612,13 +1612,13 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .await
         .unwrap();
     let essay = AhEssay::new()
-        .set_morph(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
+        .set(AhEssay::writer, AhEssayWriter::Author(author.name.clone()))
         .create(&tx)
         .await
         .unwrap();
     let cleared = essay
         .change()
-        .set_morph(AhEssay::writer, None)
+        .set(AhEssay::writer, None)
         .update_saved(&tx)
         .await
         .unwrap();
@@ -1882,7 +1882,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     check("L1352", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
         .change()
-        .set_morph(
+        .set(
             AgSponsorMf::sponsorable,
             AgSponsorMfTarget::AhMember(Id::<AhMember>::new(2)),
         )
@@ -1917,7 +1917,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     check("L1367", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
         .change()
-        .set_morph(
+        .set(
             AgSponsorMf::sponsorable,
             AgSponsorMfTarget::EgFirm(Id::<EgFirm>::new(1)),
         )
@@ -2074,7 +2074,7 @@ async fn associations__belongs_to_associations__test_polymorphic_stale_state_han
     let tx = cx.tx().await;
     let blob = XiBlob::new().create(&tx).await.unwrap();
     let attachment = XiAttachment::new()
-        .set_morph(
+        .set(
             XiAttachment::record,
             XiAttachmentRecord::XiDocument(Id::new(*blob.id.get())),
         )

@@ -212,7 +212,7 @@ async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints
     let child = AgShPost::new()
         .set(AgShPost::title, "Child post")
         .set(AgShPost::blog_id, parent_post.blog_id)
-        .set_morph(AgShPost::parent, parent)
+        .set(AgShPost::parent, parent)
         .create(&tx)
         .await
         .unwrap();

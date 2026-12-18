@@ -1,8 +1,8 @@
-error[E0277]: column `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` is `loco_orm::Id<Firm>`; it cannot be compared with `Firm`
-  --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:27:5
+error[E0277]: column `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` is `loco_orm::Id<Firm>`; `Firm` is not a value or expression of that type
+  --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:27:25
    |
 27 |     client.change().set(Client::firm_id, apple).update(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
+   |                         ^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
    |
 help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>, loco_orm::Id<Firm>>` is not implemented for `Firm`
   --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:8:1
@@ -20,3 +20,10 @@ help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Client, client::__na
              `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
              `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
            and $N others
+   = note: required for `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` to implement `loco_orm::write::ChangeKey<Client, Firm, (loco_orm::expr::Plain, (Client, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+note: required by a bound in `ClientChangeset::<T>::set`
+  --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:13:1
+   |
+13 | #[model(table_name = "clients")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ClientChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

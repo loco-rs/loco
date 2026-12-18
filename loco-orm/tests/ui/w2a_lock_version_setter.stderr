@@ -8,28 +8,16 @@ warning: unreachable statement
    |
    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
 
-error[E0277]: cannot write column `__names::lock_version` of `Doc`: it has no setter
+error[E0277]: `.set` takes a settable column of `Doc` and a value for it
   --> tests/ui/w2a_lock_version_setter.rs:14:30
    |
 14 |     let _ = doc.change().set(Doc::lock_version, 5);
-   |                          --- ^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+   |                          --- ^^^^^^^^^^^^^^^^^ not a settable column of `Doc`, or not a value of its type
    |                          |
    |                          required by a bound introduced by this call
    |
-   = help: the trait `loco_orm::col::WriteOk<Doc, __names::lock_version>` is not implemented for `loco_orm::col::Ro<i32, NotNull>`
-help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
-  --> src/col.rs
-   |
-   | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
-   | | where
-   | |     M: Model,
-   | |     L: 'static,
-   | |     M::Cols: Spec<G, J>,
-   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
-   | |__________________________________-------------^
-   |                                    |
-   |                                    unsatisfied requirement introduced here: `<<Doc as Model>::Cols as loco_orm::col::Spec<0, 2>>::Is: loco_orm::col::WriteOk<Doc, __names::lock_version>`
-   = note: required for `loco_orm::col::Col<Doc, __names::lock_version, 0, 2>` to implement `loco_orm::col::Settable`
+   = help: the trait `loco_orm::write::ChangeKey<Doc, _, _>` is not implemented for `loco_orm::col::Col<Doc, __names::lock_version, 0, 2>`
+   = note: the key and the lock version have no setter, nor has a `#[column(readonly)]` column
 note: required by a bound in `DocChangeset::<T>::set`
   --> tests/ui/w2a_lock_version_setter.rs:3:1
    |

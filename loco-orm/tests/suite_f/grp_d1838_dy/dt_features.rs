@@ -148,15 +148,15 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
         .await?;
     let post = Post::new().set(Post::title, "a post").create(db).await?;
     let with_message = Entry::new()
-        .set_morph(Entry::entryable, message.id)
+        .set(Entry::entryable, message.id)
         .create(db)
         .await?;
     let with_comment = Entry::new()
-        .set_morph(Entry::entryable, comment.id)
+        .set(Entry::entryable, comment.id)
         .create(db)
         .await?;
     let with_post = Entry::new()
-        .set_morph(Entry::entryable, post.id)
+        .set(Entry::entryable, post.id)
         .create(db)
         .await?;
 
@@ -196,7 +196,7 @@ async fn guide_delegated_page(db: &Db) -> Result<()> {
         .create(db)
         .await?;
     let entry = Entry::new()
-        .set_morph(Entry::entryable, message.id)
+        .set(Entry::entryable, message.id)
         .create(db)
         .await?;
     assert_eq!(entry.entryable_class().singular(), "message");

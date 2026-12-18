@@ -55,7 +55,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(db)
         .await?;
     Tagging::new()
-        .set_morph(Tagging::taggable, Some(Taggable::from(post.id)))
+        .set(Tagging::taggable, Some(Taggable::from(post.id)))
         .create(db)
         .await?;
     let seen = capture(db);

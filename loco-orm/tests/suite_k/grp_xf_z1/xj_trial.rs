@@ -101,11 +101,11 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     let bug = Label::new().set(Label::name, "keep").create(db).await?;
     let gone = Issue::new().set(Issue::title, "gone").create(db).await?;
     Sticker::new()
-        .set_morph(Sticker::subject, bug.id)
+        .set(Sticker::subject, bug.id)
         .create(db)
         .await?;
     Sticker::new()
-        .set_morph(Sticker::subject, gone.id)
+        .set(Sticker::subject, gone.id)
         .create(db)
         .await?;
     gone.force_destroy(db).await?;

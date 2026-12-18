@@ -1,0 +1,61 @@
+//! The process default database (D3822), in a process of its own: no other test opens a pool
+//! here, so the first-connect default is this file's alone.
+#![allow(clippy::unwrap_used)]
+
+use loco_orm::{raw, Current, Db, Error};
+
+async fn tag() -> loco_orm::Result<String> {
+    let (t,): (String,) = raw::query("SELECT tag FROM def_t")
+        .one(&Current::get()?)
+        .await?;
+    Ok(t)
+}
+
+async fn tagged(t: &str) -> Db {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE def_t (tag TEXT NOT NULL)")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute(&format!("INSERT INTO def_t VALUES ('{t}')"))
+        .run(&db)
+        .await
+        .unwrap();
+    db
+}
+
+#[tokio::test]
+async fn default_is_weak_and_a_scope_overrides_it() {
+    // No pool yet: nothing resolves, and that is an error, not a panic.
+    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+    assert!(matches!(loco_orm::now(), Err(Error::Configuration(_))));
+
+    // The first pool opened is the default; a later one is not.
+    let first = tagged("first").await;
+    let second = tagged("second").await;
+    assert_eq!(tag().await.unwrap(), "first");
+
+    // An explicit scope always wins over the default, nested scopes included.
+    second
+        .scope(async {
+            assert_eq!(tag().await.unwrap(), "second");
+            first
+                .scope(async { assert_eq!(tag().await.unwrap(), "first") })
+                .await;
+            assert_eq!(tag().await.unwrap(), "second");
+        })
+        .await;
+    second.set_default();
+    first
+        .scope(async { assert_eq!(tag().await.unwrap(), "first") })
+        .await;
+    assert_eq!(tag().await.unwrap(), "second");
+
+    // The default holds the pool weakly: once its last handle is dropped, nothing resolves,
+    // although another pool is still open.
+    drop(second);
+    assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+    let out: Result<(), Error> = loco_orm::transaction(async |_| Ok(())).await;
+    assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
+    drop(first);
+}

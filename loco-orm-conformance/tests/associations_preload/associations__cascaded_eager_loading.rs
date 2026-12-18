@@ -396,7 +396,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     ij::HookedComment::new()
         .set(ij::HookedComment::post_id, old_post.id)
         .set(ij::HookedComment::body, "a response")
-        .set_morph(
+        .set(
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(mary.id),
         )
@@ -413,7 +413,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
     ij::HookedComment::new()
         .set(ij::HookedComment::post_id, recent_post.id)
         .set(ij::HookedComment::body, "a response")
-        .set_morph(
+        .set(
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(bob.id),
         )
@@ -451,7 +451,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
     ij::HookedComment::new()
         .set(ij::HookedComment::post_id, old_post.id)
         .set(ij::HookedComment::body, "a response")
-        .set_morph(
+        .set(
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(mary.id),
         )
@@ -468,7 +468,7 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
     ij::HookedComment::new()
         .set(ij::HookedComment::post_id, recent_post.id)
         .set(ij::HookedComment::body, "a response")
-        .set_morph(
+        .set(
             ij::HookedComment::author,
             ij::HookedCommentAuthor::HookedAuthor(bob.id),
         )

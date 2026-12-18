@@ -41,14 +41,14 @@ async fn associations__eager_load_nested_include__test_include_query() {
     }
     for i in 0..100usize {
         let shape = match i % 3 {
-            0 => MpShapeExpression::new().set_morph(MpShapeExpression::shape, circles[i % 50].id),
-            1 => MpShapeExpression::new().set_morph(MpShapeExpression::shape, squares[i % 50].id),
-            _ => MpShapeExpression::new().set_morph(MpShapeExpression::shape, triangles[i % 50].id),
+            0 => MpShapeExpression::new().set(MpShapeExpression::shape, circles[i % 50].id),
+            1 => MpShapeExpression::new().set(MpShapeExpression::shape, squares[i % 50].id),
+            _ => MpShapeExpression::new().set(MpShapeExpression::shape, triangles[i % 50].id),
         };
         let paint = if i % 2 == 0 {
-            shape.set_morph(MpShapeExpression::paint, colors[i % 50].id)
+            shape.set(MpShapeExpression::paint, colors[i % 50].id)
         } else {
-            shape.set_morph(MpShapeExpression::paint, textures[i % 50].id)
+            shape.set(MpShapeExpression::paint, textures[i % 50].id)
         };
         paint.create(&tx).await.unwrap();
     }
