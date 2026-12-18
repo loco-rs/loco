@@ -11,4 +11,4 @@ lists. Rails wins.
 | Y02 | `clear_attribute_changes([:title])` after assigning: nothing is written | columns, changed? |
 | Y03 | saved_changes after create, after update, after a forced write | maps |
 | Y04 | `restore_attributes` of a changed and a forced column | values, changed? |
-| Y05 | changes after a save are empty; a second save sends no statement | counts |
+| Y05 | changes after a save are empty; a second save sends no statement Cov: S.rows.single | counts |

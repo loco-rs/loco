@@ -10,20 +10,20 @@ PostgreSQL `events_append_only()` on `BEFORE UPDATE OR DELETE`. Fixed NOW 2026-0
 
 | step | covers |
 |---|---|
-| E01 | `row_number().over(partition by stream order by seq)` against `seq`, per-stream `count`/`max` |
-| E02 | running balance: `sum(signed).over(..)` |
+| E01 | `row_number().over(partition by stream order by seq)` against `seq`, per-stream `count`/`max` Cov: S.sort.ties |
+| E02 | running balance: `sum(signed).over(..)` Cov: S.sort.ties, S.dec.precision |
 | E03 | projection rebuild: group sum plus derived `row_number` "newest per stream", upsert into snapshots, run twice |
-| E04 | `lag`/`lead` with offset and default (`lag_by`, `lead_or`), `seconds_between(.., lag(..))` |
-| E05 | ancestor chain by `Query::recursive_cte` (events 18, 8, 3) |
-| E06 | descendants per root: recursive CTE, `group_by`, `having` |
-| E07 | day and hour buckets: `date_trunc` plus `FILTER` sums |
-| E08 | payload filters: `text_at`, `number_at`, nested `text_at`, `contains` (PG; `Unsupported` on SQLite) |
+| E04 | `lag`/`lead` with offset and default (`lag_by`, `lead_or`), `seconds_between(.., lag(..))` Cov: S.sort.nulls, S.time.precision |
+| E05 | ancestor chain by `Query::recursive_cte` (events 18, 8, 3) Cov: S.tree.eager_depth |
+| E06 | descendants per root: recursive CTE, `group_by`, `having` Cov: S.tree.eager_depth |
+| E07 | day and hour buckets: `date_trunc` plus `FILTER` sums Cov: S.time.range, S.time.precision |
+| E08 | payload filters: `text_at`, `number_at`, nested `text_at`, `contains` (PG; `Unsupported` on SQLite) Cov: S.json.structure |
 | E09 | `first_value`/`last_value` with an explicit full frame |
-| E10 | append in a transaction; duplicate `(stream, seq)` is `unique_violation` |
+| E10 | append in a transaction; duplicate `(stream, seq)` is `unique_violation` Cov: E.violation.unique, C.tx |
 | E11 | correction event, then rebuild |
-| E12 | `ntile(4)` over deposit amounts |
-| E13 | `dense_rank` per actor |
-| E14 | UPDATE and DELETE refused by the triggers (label `append_only`) |
+| E12 | `ntile(4)` over deposit amounts Cov: S.sort.ties |
+| E13 | `dense_rank` per actor Cov: S.sort.ties |
+| E14 | UPDATE and DELETE refused by the triggers (label `append_only`) Cov: E.violation.check |
 
 ## Gaps
 
