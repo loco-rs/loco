@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace delete -> Result<Statement> with Ok(Default::default())
+@@ -121,17 +121,17 @@
+ 
+ /// Render an `UPDATE .. FROM` over joins.
+ pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Result<Statement> {
+     dml::update_from(ast, dialect)
+ }
+ 
+ /// Render a `DELETE`.
+ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
+-    dml::delete(ast, dialect)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Render an `INSERT … SELECT`: the head and the SELECT are one writer (the SELECT may be
+ /// compound or carry a `WITH`; a count mismatch is a configuration error).
+ pub fn insert_select(
+     table: &'static str,
+     columns: &[&'static str],
+     select: &SelectAst,
