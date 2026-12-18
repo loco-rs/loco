@@ -610,14 +610,8 @@ fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
     Ok(())
 }
 
-fn text_bind_owned<S: Sink>(out: &mut S, s: String) -> R {
-    out.bind_owned(Bind::Text(s))?;
-    Ok(())
-}
-
-fn text_bind<S: Sink>(out: &mut S, s: &str) -> R {
-    out.bind_owned(Bind::Text(s.to_string()))?;
-    Ok(())
+fn text_bind<S: Sink>(out: &mut S, s: impl Into<String>) -> R {
+    bind_owned_atom(out, Bind::Text(s.into()))
 }
 
 /// Renders `node` into a throwaway buffer: errors still surface, nothing is written
@@ -758,7 +752,7 @@ fn like<D: SqlDialect, S: Sink>(
         atom::<D, S>(pattern, out)?;
         if let Some(c) = escape {
             out.push(" ESCAPE ");
-            text_bind_owned(out, c.to_string())?;
+            text_bind(out, c.to_string())?;
         }
         return Ok(());
     }
@@ -795,7 +789,7 @@ fn like<D: SqlDialect, S: Sink>(
                     o,
                     Op::Escape,
                     (side_prec(pattern), |o: &mut S| side(pattern, o)),
-                    (Prec::Atom, |o: &mut S| text_bind_owned(o, c.to_string())),
+                    (Prec::Atom, |o: &mut S| text_bind(o, c.to_string())),
                 ),
             },
         ),
@@ -803,12 +797,16 @@ fn like<D: SqlDialect, S: Sink>(
 }
 
 /// The `LENGTH(?)` of a literal: `length(?)`.
-fn length_of<S: Sink>(out: &mut S, literal: &str) -> R {
-    call(out, "length", |o| text_bind(o, literal))
+fn length_of<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
+    call(out, "length", |o| affix_bind::<D, S>(o, literal))
 }
 
-/// Writes one expression. One arm per `Node`.
-#[allow(clippy::too_many_lines)]
+/// The affix literal: bytes on SQLite, whose `substr` / `length` of TEXT stop at a NUL (D3833).
+fn affix_bind<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
+    let bytes = (D::DIALECT == Dialect::Sqlite).then(|| Bind::Bytes(literal.as_bytes().to_vec()));
+    bind_owned_atom(out, bytes.unwrap_or_else(|| Bind::Text(literal.to_owned())))
+}
+
 /// A `WHERE` / `HAVING` condition: a whole condition that is one `OR` is parenthesised, as Arel groups it
 /// (`WHERE (a OR b)`); an `OR` inside an `AND` is by precedence.
 pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
@@ -1499,20 +1497,22 @@ fn affix_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, which: Affix,
         Op::Eq,
         (Prec::Atom, |o: &mut S| match (D::DIALECT, which) {
             (Dialect::Sqlite, Affix::Starts) => call(o, "substr", |o| {
+                o.push("CAST(");
                 expr::<D, S>(inner, o)?;
-                o.push(", ");
+                o.push(" AS BLOB), ");
                 bind_owned_atom(o, Bind::I32(1))?;
                 o.push(", ");
-                length_of(o, literal)
+                length_of::<D, S>(o, literal)
             }),
             (Dialect::Sqlite, Affix::Ends) => call(o, "substr", |o| {
+                o.push("CAST(");
                 expr::<D, S>(inner, o)?;
-                o.push(", ");
+                o.push(" AS BLOB), ");
                 binary(
                     o,
                     Op::Sub,
                     (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
-                    (Prec::Atom, |o: &mut S| length_of(o, literal)),
+                    (Prec::Atom, |o: &mut S| length_of::<D, S>(o, literal)),
                 )
             }),
             (Dialect::Postgres, which) => call(
@@ -1525,11 +1525,11 @@ fn affix_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, which: Affix,
                 |o| {
                     expr::<D, S>(inner, o)?;
                     o.push(", ");
-                    length_of(o, literal)
+                    length_of::<D, S>(o, literal)
                 },
             ),
         }),
-        (Prec::Atom, |o: &mut S| text_bind(o, literal)),
+        (Prec::Atom, |o: &mut S| affix_bind::<D, S>(o, literal)),
     )
 }
 

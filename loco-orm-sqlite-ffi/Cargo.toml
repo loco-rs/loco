@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "The one unsafe call loco-orm needs: sqlite3_db_config for strict (non double-quoted) strings"
+description = "The unsafe calls loco-orm needs: strict (non double-quoted) strings and interrupting a running statement"
 publish = false
 
 [dependencies]

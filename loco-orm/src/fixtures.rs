@@ -683,6 +683,16 @@ impl Fixtures {
         }
     }
 
+    /// The set of `C`'s table, for the per-column builder call `call`.
+    fn column_set<C: crate::model::Column>(&mut self, call: &str) -> (&mut TableSet, &'static str) {
+        let (table, column) = (<C::Model as Model>::TABLE, C::NAME);
+        let set = self.tables.iter_mut().rev().find(|t| t.table == table);
+        // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
+        let set =
+            set.unwrap_or_else(|| panic!("fixtures: `{call}({table}.{column})` before its table"));
+        (set, column)
+    }
+
     /// Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
     /// `enum_names(Post::status, &[("active", Status::Active)])` lets a row say
     /// `status: active` for the stored integer, as Rails' fixtures do for `enum`. The column
@@ -693,15 +703,7 @@ impl Fixtures {
         _column: C,
         names: &[(&'static str, E)],
     ) -> Self {
-        let table = <C::Model as Model>::TABLE;
-        let column = C::NAME;
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == table)
-            // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-            .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
+        let (set, column) = self.column_set::<C>("enum_names");
         set.enums.push((
             column,
             names
@@ -720,17 +722,7 @@ impl Fixtures {
         _column: C,
         names: &[(&'static str, Option<E>)],
     ) -> Self {
-        let table = <C::Model as Model>::TABLE;
-        let column = C::NAME;
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == table)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!("fixtures: `enum_names_nullable({table}.{column})` before its table")
-            });
+        let (set, column) = self.column_set::<C>("enum_names_nullable");
         set.enums.push((
             column,
             names
@@ -755,17 +747,7 @@ impl Fixtures {
         _column: C,
         names: &[(&'static str, bool)],
     ) -> Self {
-        let table = <C::Model as Model>::TABLE;
-        let column = C::NAME;
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == table)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!("fixtures: `enum_names_bool({table}.{column})` before its table")
-            });
+        let (set, column) = self.column_set::<C>("enum_names_bool");
         set.enums.push((
             column,
             names
@@ -793,15 +775,7 @@ impl Fixtures {
         mut self,
         _column: C,
     ) -> Self {
-        let table = <C::Model as Model>::TABLE;
-        let column = C::NAME;
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == table)
-            // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-            .unwrap_or_else(|| panic!("fixtures: `encrypted({table}.{column})` before its table"));
+        let (set, column) = self.column_set::<C>("encrypted");
         set.encrypted.push((column, |text| {
             crate::encryption::Encrypted::<S>::new(text).to_bind()
         }));
@@ -815,19 +789,13 @@ impl Fixtures {
         mut self,
         _column: impl crate::model::Column,
     ) -> Self {
-        fn column_of<C: crate::model::Column>(_: &C) -> (&'static str, &'static str) {
-            (<C::Model as Model>::TABLE, C::NAME)
+        fn set_of<'a, C: crate::model::Column>(
+            f: &'a mut Fixtures,
+            _: &C,
+        ) -> (&'a mut TableSet, &'static str) {
+            f.column_set::<C>("encrypted_document")
         }
-        let (table, column) = column_of(&_column);
-        let set = self
-            .tables
-            .iter_mut()
-            .rev()
-            .find(|t| t.table == table)
-            .unwrap_or_else(|| {
-                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
-                panic!("fixtures: `encrypted_document({table}.{column})` before its table")
-            });
+        let (set, column) = set_of(&mut self, &_column);
         set.encrypted.push((column, |text| {
             let doc = serde_json::from_str::<serde_json::Value>(text)
                 .unwrap_or_else(|_| serde_json::Value::String(text.to_owned()));

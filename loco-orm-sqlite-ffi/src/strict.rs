@@ -19,6 +19,7 @@ use libsqlite3_sys::{
 
 /// A connection opened on a thread whose name starts with this gets strict strings. Hand
 /// `|id| format!("{STRICT_THREAD_PREFIX}{id}")` to `SqliteConnectOptions::thread_name`.
+/// It starts with [`crate::interrupt::THREAD_PREFIX`].
 pub const STRICT_THREAD_PREFIX: &str = "loco-orm-sqlite-strict-";
 
 /// Register the strict-strings auto-extension (once per process; later calls return the
