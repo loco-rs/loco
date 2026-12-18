@@ -236,7 +236,8 @@ def classify(qgen, findings, dialect, make_db):
             plain = {x: v for x, v in f["tree"].items() if x != "distinct"}
             with make_db() as db:
                 agrees = not evaluate_any(qgen, [plain], db)
-                same = agrees and (f["kind"] == "qgen-meta" or qgen.run_side(qgen.loco_cmd(), db, [plain])[0] == f.get("loco"))
+                same = agrees and qgen.run_side(qgen.loco_cmd(), db, [plain, f["tree"]])
+                same = agrees and same[0] == same[1]  # Loco answers the distinct tree exactly as the plain one
             if same:
                 known[k] = known.get(k, 0) + 1
                 continue
