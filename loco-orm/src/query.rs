@@ -48,8 +48,8 @@ use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{
-    self, ByExpr, ByGrouping, Cond, Expr, GroupingElement, IntoCond, IntoExpr, IntoOrder, NullSafe,
-    Summable,
+    self, avg, avg_distinct, sum, sum_distinct, ByExpr, ByGrouping, Cond, Expr, GroupingElement,
+    IntoCond, IntoExpr, IntoOrder, NullSafe, Summable,
 };
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
@@ -2668,11 +2668,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
     {
         // Rails `distinct.sum(:col)` is `SUM(DISTINCT col)` (HT, D202).
-        let sum = if std::mem::take(&mut self.ast.distinct) {
-            self.aggregate(expr::sum_distinct(expr), db).await?
-        } else {
-            self.aggregate(expr::sum(expr), db).await?
-        };
+        let d = std::mem::take(&mut self.ast.distinct);
+        let agg = if d { sum_distinct(expr) } else { sum(expr) };
+        let sum = self.aggregate(agg, db).await?;
         Ok(<X::Type as Summable>::read_sum::<X>(
             sum,
             db.dialect() == Dialect::Sqlite,
@@ -2708,10 +2706,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         E: Executor,
     {
         // `distinct.average(:col)` is `AVG(DISTINCT col)`.
-        if std::mem::take(&mut self.ast.distinct) {
-            return self.aggregate(expr::avg_distinct(expr), db).await;
-        }
-        self.aggregate(expr::avg(expr), db).await
+        let d = std::mem::take(&mut self.ast.distinct);
+        self.aggregate(if d { avg_distinct(expr) } else { avg(expr) }, db)
+            .await
     }
 
     /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
@@ -3808,9 +3805,9 @@ impl<S, M, K> Grouped<S, M, K> {
             .await
     }
 
-    /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`).
+    /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`), `SUM(DISTINCT expr)` after `distinct`.
     pub async fn sum<X, I, E>(
-        self,
+        mut self,
         expr: X,
         db: &E,
     ) -> Result<HashMap<K, Option<<X::Type as Summable>::Sum>>>
@@ -3822,13 +3819,15 @@ impl<S, M, K> Grouped<S, M, K> {
         E: Executor,
     {
         let sqlite = db.dialect() == Dialect::Sqlite;
-        let sums = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::sum(expr),), db, |(v,)| v);
+        let d = std::mem::take(&mut self.ast.distinct);
+        let sum = if d { sum_distinct(expr) } else { sum(expr) };
+        let sums = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((sum,), db, |(v,)| v);
         let read = |(k, v)| (k, <X::Type as Summable>::read_sum::<X>(v, sqlite));
         Ok(sums.await?.into_iter().map(read).collect())
     }
 
     /// `AVG(expr)` in each group, as a double (Rails `group(:status).average(:total)`).
-    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>
+    pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<HashMap<K, Option<f64>>>
     where
         K: Eq + std::hash::Hash + 'static,
         X: IntoExpr,
@@ -3836,7 +3835,9 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::avg(expr),), db, |(v,)| v)
+        let d = std::mem::take(&mut self.ast.distinct);
+        let avg = if d { avg_distinct(expr) } else { avg(expr) };
+        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((avg,), db, |(v,)| v)
             .await
     }
 
@@ -3848,10 +3849,9 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| {
-            v.map(X::post)
-        })
-        .await
+        let rows = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v);
+        let post = |(k, v): (K, Option<_>)| (k, v.map(X::post));
+        Ok(rows.await?.into_iter().map(post).collect())
     }
 
     /// `MAX(expr)` in each group (Rails `group(:status).maximum(:total)`).
@@ -3862,10 +3862,9 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| {
-            v.map(X::post)
-        })
-        .await
+        let rows = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v);
+        let post = |(k, v): (K, Option<_>)| (k, v.map(X::post));
+        Ok(rows.await?.into_iter().map(post).collect())
     }
 
     /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
