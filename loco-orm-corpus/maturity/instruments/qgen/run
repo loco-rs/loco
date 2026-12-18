@@ -230,22 +230,13 @@ def summary(f):
     return (base + (" " + f["detail"] if "detail" in f else " loco/AR differ"))[:200]
 
 def classify(qgen, findings, dialect, make_db):
-    """Split findings into (kept, known). A finding is a known divergence only if its case also passes once the
-    divergence is normalised away (AR run with QGEN_N7=1); any other failure stays a finding."""
+    """Split findings into (kept, known): a finding whose tree matches a KNOWN_DIVERGENCES entry is counted, not kept."""
     known, kept = {}, []
     for case, src, f in findings:
         k = qgen.known_divergence(f["tree"], dialect)
-        if k == "N7w" and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
-            known[k] = known.get(k, 0) + 1  # the predicate is narrow; no normalisation exists on the write path
+        if k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
+            known[k] = known.get(k, 0) + 1
             continue
-        elif k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
-            qgen.N7_NORM = True
-            try:
-                with make_db() as db: still = evaluate_any(qgen, [f["tree"]], db)
-            finally: qgen.N7_NORM = False
-            if not still:
-                known[k] = known.get(k, 0) + 1
-                continue
         kept.append((len(kept), src, f))
     return kept, known
 

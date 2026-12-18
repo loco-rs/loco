@@ -130,10 +130,8 @@ def binary(*envs):
 
 def loco_cmd(): return [binary("QGEN_LOCO")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
-N7_NORM = False  # set while re-running a case to classify it as N7
 def ar_env(target=""):
     e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
-    if N7_NORM: e["QGEN_N7"] = "1"
     if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
@@ -236,21 +234,10 @@ def likes(f):
     if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
 
-# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case matching one is only a
-# candidate: the run classifies it as an xfail ("known_divergences" in result.json) only if it passes when rerun with the
-# divergence normalised away (QGEN_N7=1); otherwise it stays a finding. Delete the entry when the fix lands.
-def _n7(t, dialect):
-    # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
-    return dialect == "sqlite" and '"published_at"' in json.dumps(t)
-def _n7w(t, dialect):
-    # N7 reached through a write sequence: a step stores a whole-second published_at and a later step matches it by
-    # text (eq/in); Rails stored it without the fraction, loco-orm with ".000000", so the text never matches
-    if dialect != "sqlite" or "seq" not in t: return False
-    steps = t["seq"]
-    sets = any("published_at" in (x.get("set") or {}) for x in steps)
-    j = json.dumps([x.get("where") for x in steps])
-    return sets and '"published_at"' in j and ('"in"' in j or '"eq"' in j)
-KNOWN_DIVERGENCES = [("N7w", "CORE-2", _n7w), ("N7", "CORE-2", _n7)]
+# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case matching one is counted
+# as an xfail ("known_divergences" in result.json) instead of a finding. Empty: add an entry with a narrow predicate and
+# delete it when the fix lands.
+KNOWN_DIVERGENCES = []
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)

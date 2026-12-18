@@ -24,7 +24,6 @@ same with a left join and a key test. Under `or`/`not` they are EXISTS subquerie
 `or` is its operand in Loco, lift included, and the AR side follows. `insub` negation is only
 generated over non-null key columns. The preload/join-count identity is skipped for lifted filters,
 whose joins repeat the parent rows.
-- N7 (known divergence, not normalised; owner CORE-2, delete when fixed): SQLite timestamps compare as text. Rails writes a whole-second value as `2024-06-15 12:00:00` and loco-orm as `2024-06-15 12:00:00.000000`, so an equality or boundary filter written by one and read by the other can miss. A failing SQLite case that touches `published_at` is counted as an xfail in `result.json` (`known_divergences`) instead of a finding only if the same case passes when the AR side is rerun with the divergence normalised away (`QGEN_N7=1`: AR binds and stores loco-orm's format); any case that still fails is a finding; see `KNOWN_DIVERGENCES` in `qgen.py`. PostgreSQL is not affected.
 
 ## Joins and `has_many :through`
 
