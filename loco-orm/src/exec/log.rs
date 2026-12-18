@@ -195,42 +195,20 @@ fn show(value: &Value, dialect: Dialect) -> String {
             Dialect::Sqlite => i32::from(*b).to_string(),
             _ => b.to_string(),
         },
-        Value::I16(_) | Value::I32(_) | Value::I64(_) | Value::F32(_) | Value::F64(_) => {
-            show_number(value)
-        }
-        Value::Date(_)
-        | Value::Timestamp(_)
-        | Value::NaiveDateTime(_)
-        | Value::Time(_)
-        | Value::Uuid(_) => show_quoted(value),
-        Value::Decimal(d) => show_decimal(d, dialect),
-        Value::Numeric(text) => text.clone(),
-        Value::Json(j) => format!("{:?}", j.to_string()),
-        Value::Array(items) => show_array(items, dialect),
-    }
-}
-
-/// A number as its digits.
-fn show_number(value: &Value) -> String {
-    match value {
         Value::I16(n) => n.to_string(),
         Value::I32(n) => n.to_string(),
         Value::I64(n) => n.to_string(),
         Value::F32(n) => n.to_string(),
         Value::F64(n) => n.to_string(),
-        _ => String::new(),
-    }
-}
-
-/// A date, time or uuid as the quoted string Rails logs.
-fn show_quoted(value: &Value) -> String {
-    match value {
         Value::Date(d) => format!("\"{d}\""),
         Value::Timestamp(t) => format!("\"{}\"", rails_time(&t.naive_utc())),
         Value::NaiveDateTime(t) => format!("\"{}\"", rails_time(t)),
         Value::Time(t) => format!("\"{}\"", t.format("%H:%M:%S")),
         Value::Uuid(u) => format!("\"{u}\""),
-        _ => String::new(),
+        Value::Decimal(d) => show_decimal(d, dialect),
+        Value::Numeric(text) => text.clone(),
+        Value::Json(j) => format!("{:?}", j.to_string()),
+        Value::Array(items) => show_array(items, dialect),
     }
 }
 
@@ -329,6 +307,17 @@ fn rails_time(t: &chrono::NaiveDateTime) -> String {
 }
 
 impl StatementEvent<'_> {
+    /// The binds as Rails' `payload[:type_casted_binds]`, one per placeholder, as JSON: each as
+    /// the log shows it (dates and times as strings, a boolean `1`/`0` on SQLite), NULL `null`.
+    #[must_use]
+    pub fn type_casted_binds(&self) -> Vec<serde_json::Value> {
+        let cast = |value: &Value| match show(value, self.dialect()) {
+            shown if shown == "nil" => serde_json::Value::Null,
+            shown => serde_json::from_str(&shown).unwrap_or(serde_json::Value::String(shown)),
+        };
+        self.binds().iter().map(cast).collect()
+    }
+
     /// The column each bind belongs to, in bind order (`None` where the SQL does not say).
     #[must_use]
     pub fn bind_names(&self) -> Vec<Option<String>> {

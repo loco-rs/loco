@@ -831,7 +831,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `around_create` that may not yield ([`Yield::Skip`]).
-    pub(crate) fn around_create_or_skip(
+    pub fn around_create_or_skip(
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {
@@ -842,7 +842,7 @@ impl<M: Model> Chain<M> {
     }
 
     /// `around_update` that may not yield ([`Yield::Skip`]).
-    pub(crate) fn around_update_or_skip(
+    pub fn around_update_or_skip(
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {
