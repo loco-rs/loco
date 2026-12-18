@@ -81,7 +81,7 @@ fn day(y: i32, m: u32, d: u32) -> NaiveDateTime {
 async fn statements<F, Fut, T>(db: &Db, run: F) -> Result<(T, Vec<String>)>
 where
     F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T>>,
+    Fut: std::future::IntoFuture<Output = Result<T>>,
 {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = seen.clone();
@@ -118,9 +118,9 @@ async fn guide_p1(db: &Db) -> Result<()> {
         .set(Gadget::stock, 1)
         .set(Gadget::created_at, old)
         .set(Gadget::updated_at, old)
-        .create(db)
+        .create().on(db)
         .await?;
-    let gadget = Gadget::query().sole(db).await?;
+    let gadget = Gadget::query().sole().on(db).await?;
     let upsert = |stock: i32| {
         Gadget::upsert(
             Gadget::new()
@@ -132,17 +132,17 @@ async fn guide_p1(db: &Db) -> Result<()> {
         .update_all_columns()
     };
     // Nothing changes: nothing is stamped.
-    upsert(1).run(db).await?;
-    let same = Gadget::find(gadget.id, db).await?;
+    upsert(1).run().on(db).await?;
+    let same = Gadget::find(gadget.id).on(db).await?;
     assert_eq!(same.updated_at, Some(old));
     assert_eq!(same.created_at, Some(old));
     // A value changes: both `updated` stamps move, `created_at` stays.
-    let (_, sql) = statements(db, || upsert(2).run(db)).await?;
+    let (_, sql) = statements(db, || upsert(2).run().on(db)).await?;
     let text = sql.join("\n");
     let (_, update) = text.split_once("DO UPDATE").expect("an upsert");
     assert!(update.contains(r#""updated_on""#) && update.contains(r#""updated_at""#));
     assert!(!update.contains(r#""created_at""#), "{text}");
-    let moved = Gadget::find(gadget.id, db).await?;
+    let moved = Gadget::find(gadget.id).on(db).await?;
     assert_eq!(moved.created_at, Some(old));
     assert!(moved.updated_at > Some(old));
     assert!(moved.updated_on.is_some());
@@ -158,7 +158,7 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
         .set(Gadget::created_at, old)
         .set(Gadget::updated_at, old)
         .set(Gadget::updated_on, old.date())
-        .create(db)
+        .create().on(db)
         .await?;
     let (quiet, sql) = statements(db, || {
         gadget
@@ -166,7 +166,7 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
             .change()
             .set(Gadget::name, "fan v2")
             .no_touch()
-            .update(db)
+            .update().on(db)
     })
     .await?;
     assert_eq!(quiet.name, "fan v2");
@@ -185,17 +185,17 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
     let loud = quiet
         .change()
         .set(Gadget::name, "fan v3")
-        .update(db)
+        .update().on(db)
         .await?;
     assert!(loud.updated_at > Some(old));
     // A bulk write too (`update_all().no_touch()`).
     let rows = Gadget::filter(Gadget::id.eq(gadget.id))
         .change()
         .set(Gadget::stock, 9)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(rows, 1);
-    let after = Gadget::find(gadget.id, db).await?;
+    let after = Gadget::find(gadget.id).on(db).await?;
     assert_eq!(after.stock, 9);
     assert_eq!(after.updated_at, loud.updated_at);
     Ok(())
@@ -206,7 +206,7 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
     let rows =
         ["a", "b", "c"].map(|name| Gadget::new().set(Gadget::name, name).set(Gadget::stock, 0));
     let (keys, sql) = statements(db, || {
-        db.transaction(async |tx| Gadget::insert_all(rows).returning_keys(tx).await)
+        db.transaction(async |tx| Gadget::insert_all(rows).returning_keys().on(tx).await)
     })
     .await?;
     assert_eq!(keys.len(), 3);
@@ -215,7 +215,7 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
         .find(|s| s.starts_with("INSERT"))
         .expect("an insert");
     assert!(insert.ends_with(r#"RETURNING "id""#), "{insert}");
-    let names: Vec<String> = Gadget::find_many(keys, db)
+    let names: Vec<String> = Gadget::find_many(keys).on(db)
         .await?
         .into_iter()
         .map(|g| g.name)
@@ -226,16 +226,16 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
 
 /// A key a hook computes is the key the row is stored under.
 async fn prefetched_key_checks(db: &Db) -> Result<()> {
-    let row = Numbered::new().set(Numbered::label, "x").create(db).await?;
+    let row = Numbered::new().set(Numbered::label, "x").create().on(db).await?;
     assert_eq!(row.id, Id::<Numbered, i32>::new(4242));
-    assert_eq!(Numbered::find(4242, db).await?.label, "x");
+    assert_eq!(Numbered::find(4242).on(db).await?.label, "x");
     Ok(())
 }
 
 /// Every statement of a model on `public.p1_ledgers` names the schema.
 async fn schema_qualified_checks(db: &Db) -> Result<()> {
     let (ledger, sql) =
-        statements(db, || Ledger::new().set(Ledger::name, "main").create(db)).await?;
+        statements(db, || Ledger::new().set(Ledger::name, "main").create().on(db)).await?;
     assert!(
         sql[0].starts_with(r#"INSERT INTO "public"."p1_ledgers""#),
         "{}",
@@ -244,11 +244,11 @@ async fn schema_qualified_checks(db: &Db) -> Result<()> {
     let renamed = ledger
         .change()
         .set(Ledger::name, "books")
-        .update(db)
+        .update().on(db)
         .await?;
-    assert_eq!(Ledger::find(renamed.id, db).await?.name, "books");
-    assert_eq!(Ledger::query().count(db).await?, 1);
-    let (_, sql) = statements(db, || async { renamed.destroy(db).await.map(|()| 1) }).await?;
+    assert_eq!(Ledger::find(renamed.id).on(db).await?.name, "books");
+    assert_eq!(Ledger::query().count().on(db).await?, 1);
+    let (_, sql) = statements(db, || async { renamed.destroy().on(db).await.map(|()| 1) }).await?;
     assert!(
         sql.iter()
             .any(|s| s.starts_with(r#"DELETE FROM "public"."p1_ledgers""#)),
@@ -259,7 +259,7 @@ async fn schema_qualified_checks(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str], schemas: bool) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_p1(db).await?;
     no_touch_checks(db).await?;
@@ -290,7 +290,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE p1_numbered",
         "DROP TABLE public.p1_ledgers",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

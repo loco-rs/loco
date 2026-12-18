@@ -119,14 +119,14 @@ fn relation_scope_over_default_scope_sql() {
 
 async fn guide_through_keys(db: &Db) -> Result<()> {
     // A through writer stores the column the source `belongs_to` references.
-    let writer = Writer::new().set(Writer::name, "w").create(db).await?;
+    let writer = Writer::new().set(Writer::name, "w").create().on(db).await?;
     let made = writer
         .assoc(Writer::topics)
-        .create(Topic::new().set(Topic::name, "Primary"), db)
+        .create(Topic::new().set(Topic::name, "Primary")).on(db)
         .await?;
     let link = Mark::query()
         .filter(Mark::writer_id.eq(writer.id))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         link.iter()
@@ -134,11 +134,11 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
             .collect::<Vec<_>>(),
         vec!["Primary".to_owned()]
     );
-    let general = Topic::new().set(Topic::name, "General").create(db).await?;
-    writer.assoc(Writer::topics).push(&general, db).await?;
+    let general = Topic::new().set(Topic::name, "General").create().on(db).await?;
+    writer.assoc(Writer::topics).push(&general).on(db).await?;
     let mut names: Vec<String> = writer
         .related(Writer::topics)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -146,12 +146,12 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     names.sort();
     assert_eq!(names, vec!["General".to_owned(), "Primary".to_owned()]);
     // `delete` and `replace` look the join rows up by the same column.
-    writer.assoc(Writer::topics).delete(&made, db).await?;
-    assert_eq!(writer.related(Writer::topics).count(db).await?, 1);
-    writer.assoc(Writer::topics).replace(&[made], db).await?;
+    writer.assoc(Writer::topics).delete(&made).on(db).await?;
+    assert_eq!(writer.related(Writer::topics).count().on(db).await?, 1);
+    writer.assoc(Writer::topics).replace(&[made]).on(db).await?;
     let after: Vec<String> = writer
         .related(Writer::topics)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -159,19 +159,19 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     assert_eq!(after, vec!["Primary".to_owned()]);
 
     // A relation scope replaces the default scope's condition on the same column.
-    let board = Board::new().set(Board::name, "b").create(db).await?;
+    let board = Board::new().set(Board::name, "b").create().on(db).await?;
     Entry::new()
         .set(Entry::board_id, *board.id.get())
         .set(Entry::skimmer, true)
-        .create(db)
+        .create().on(db)
         .await?;
     Entry::new()
         .set(Entry::board_id, *board.id.get())
         .set(Entry::skimmer, false)
-        .create(db)
+        .create().on(db)
         .await?;
-    assert_eq!(board.related(Board::entries).count(db).await?, 1);
-    assert_eq!(board.related(Board::all_entries).count(db).await?, 2);
+    assert_eq!(board.related(Board::entries).count().on(db).await?, 1);
+    assert_eq!(board.related(Board::all_entries).count().on(db).await?, 2);
     Ok(())
 }
 
@@ -179,9 +179,9 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
-    raw::execute(SQLITE_DDL_ENTRIES).run(&db).await?;
+    raw::execute(SQLITE_DDL_ENTRIES).run().on(&db).await?;
     guide_through_keys(&db).await
 }
 
@@ -193,7 +193,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_through_keys(&db).await?;
     for table in [
@@ -204,7 +204,7 @@ async fn postgres() -> Result<()> {
         "t4_entries",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

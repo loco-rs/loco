@@ -43,7 +43,7 @@ async fn db() -> Option<(Db, scratch::SerialGuard)> {
          ln line, seg lseg, bx box, pa path, poly polygon, circ circle, cost money, ip inet, \
          net cidr, mac macaddr, r4 int4range, dr daterange)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     Some((db, guard))
 }
@@ -89,11 +89,11 @@ async fn box_lseg_line_path_operators() -> Result<()> {
                 points: vec![p(0.0, 0.0), p(1.0, 1.0)],
             },
         )
-        .create(&db)
+        .create().on(&db)
         .await?;
     let n = |c: Cond<Kind>| {
         let db = &db;
-        async move { Kind::query().filter(c).count(db).await }
+        async move { Kind::query().filter(c).count().on(db).await }
     };
     // box: contains, contained_by, overlaps, contains_point, distance
     assert_eq!(n(Kind::bx.contains(bx(1.0, 1.0, 2.0, 2.0))).await?, 1);
@@ -144,8 +144,8 @@ async fn null_in_every_type() -> Result<()> {
     let Some((db, _g)) = db().await else {
         return Ok(());
     };
-    let none = Kind::new().set(Kind::name, "none").create(&db).await?;
-    let none = Kind::find(none.id, &db).await?;
+    let none = Kind::new().set(Kind::name, "none").create().on(&db).await?;
+    let none = Kind::find(none.id).on(&db).await?;
     assert!(
         none.pt.is_none()
             && none.ln.is_none()
@@ -167,11 +167,11 @@ async fn null_in_every_type() -> Result<()> {
         .set(Kind::bx, bx(0.0, 0.0, 1.0, 1.0))
         .set(Kind::ip, Inet::host(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1))))
         .set(Kind::r4, PgRange::from(1..5))
-        .create(&db)
+        .create().on(&db)
         .await?;
     let nulls = |c: Cond<Kind>| {
         let db = &db;
-        async move { Kind::query().filter(c).count(db).await }
+        async move { Kind::query().filter(c).count().on(db).await }
     };
     assert_eq!(nulls(Kind::pt.is_null()).await?, 1);
     assert_eq!(nulls(Kind::ln.is_null()).await?, 2);
@@ -201,15 +201,15 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
     let _g = LOCK.lock().await;
     let db = Db::connect(&url).await?;
     raw::execute("CREATE EXTENSION IF NOT EXISTS citext")
-        .run(&db)
+        .run().on(&db)
         .await
         .ok();
     raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run(&db)
+        .run().on(&db)
         .await
         .ok();
     raw::execute("DROP TABLE IF EXISTS d971_reflect")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let kinds: [(&str, PgKind); 22] = [
         ("point", PgKind::Point),
@@ -243,7 +243,7 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
         ));
     }
     ddl.push(')');
-    if raw::execute(&ddl).run(&db).await.is_err() {
+    if raw::execute(&ddl).run().on(&db).await.is_err() {
         eprintln!("d971: citext/hstore extension unavailable; skipped");
         return Ok(());
     }
@@ -267,7 +267,7 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
             a.sql_type
         );
     }
-    raw::execute("DROP TABLE d971_reflect").run(&db).await?;
+    raw::execute("DROP TABLE d971_reflect").run().on(&db).await?;
     Ok(())
 }
 
@@ -280,16 +280,16 @@ async fn point_lies_in_box() -> Result<()> {
     Kind::new()
         .set(Kind::name, "in")
         .set(Kind::pt, p(2.0, 2.0))
-        .create(&db)
+        .create().on(&db)
         .await?;
     Kind::new()
         .set(Kind::name, "out")
         .set(Kind::pt, p(9.0, 9.0))
-        .create(&db)
+        .create().on(&db)
         .await?;
     let n = |c: Cond<Kind>| {
         let db = &db;
-        async move { Kind::query().filter(c).count(db).await }
+        async move { Kind::query().filter(c).count().on(db).await }
     };
     assert_eq!(n(Kind::pt.lies_in(bx(0.0, 0.0, 4.0, 4.0))).await?, 1);
     assert_eq!(n(Kind::pt.lies_in(bx(5.0, 5.0, 6.0, 6.0))).await?, 0);

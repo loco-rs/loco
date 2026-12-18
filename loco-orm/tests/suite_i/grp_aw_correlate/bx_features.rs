@@ -72,15 +72,15 @@ async fn seed(db: &Db) -> Result<()> {
         [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)]
             .map(|(a, i)| Book::new().set(Book::author_id, a).set(Book::id, i)),
     )
-    .run(db)
+    .run().on(db)
     .await?;
-    let david = Author::new().set(Author::name, "David").create(db).await?;
-    let mary = Author::new().set(Author::name, "Mary").create(db).await?;
+    let david = Author::new().set(Author::name, "David").create().on(db).await?;
+    let mary = Author::new().set(Author::name, "Mary").create().on(db).await?;
     for (author, kind) in [(&david, "memo"), (&david, "todo"), (&mary, "memo")] {
         Note::new()
             .set(Note::author_id, *author.id.get())
             .set(Note::kind, kind)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -98,10 +98,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(db, async |book| {
+        .each_record(async |book| {
             walked.push(book);
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(keys(&walked), [(1, 3), (1, 2), (1, 1), (2, 2), (2, 1)]);
 
@@ -113,7 +113,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .start((1, 2))
         .finish((2, 2))
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?;
     let rows: Vec<Vec<(i32, i32)>> = batches.iter().map(|b| keys(b.rows().unwrap())).collect();
     assert_eq!(rows, [vec![(1, 2), (1, 1)], vec![(2, 2)]]);
@@ -124,7 +124,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .in_batches()
         .order(BatchOrder::Desc)
         .load(true)
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(keys(first.rows().unwrap()), [(2, 2), (2, 1)]);
@@ -134,7 +134,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .orders([BatchOrder::Asc, BatchOrder::Desc, BatchOrder::Asc])
-        .all(db)
+        .all().on(db)
         .await;
     assert_eq!(
         refused.unwrap_err().to_string(),
@@ -147,7 +147,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .error_on_ignore(true)
-        .all(db)
+        .all().on(db)
         .await;
     assert_eq!(
         refused.unwrap_err().to_string(),
@@ -157,7 +157,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .order(Book::title)
         .batch_size(2)
         .in_batches()
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(walked.len(), 3);
     Ok(())
@@ -166,7 +166,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 /// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan, as each adapter
 /// writes it (SQLite rows `id|parent|notused|detail`; PostgreSQL's pretty-printed `QUERY PLAN`).
 async fn guide_explain(db: &Db) -> Result<()> {
-    let text = Author::filter(Author::name.eq("David")).explain(db).await?;
+    let text = Author::filter(Author::name.eq("David")).explain().on(db).await?;
     let (header, plan) = text.split_once('\n').unwrap();
     let select = r#"SELECT "bx_authors"."id", "bx_authors"."name" FROM "bx_authors" WHERE "bx_authors"."name" = "#;
     match db.dialect() {
@@ -243,10 +243,10 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     let mut slices: Vec<Vec<Book>> = Vec::new();
     Book::query()
         .batch_size(2)
-        .find_in_batches(db, async |rows| {
+        .find_in_batches(async |rows| {
             slices.push(rows);
             Ok(())
-        })
+        }).on(db)
         .await?;
     assert_eq!(sizes(&slices), [2, 2, 1]);
     let flat: Vec<(i32, i32)> = slices
@@ -260,10 +260,10 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         Book::query()
             .limit(limit)
             .batch_size(size)
-            .find_in_batches(db, async |rows| {
+            .find_in_batches(async |rows| {
                 slices.push(rows);
                 Ok(())
-            })
+            }).on(db)
             .await?;
         assert_eq!(sizes(&slices), want, "limit {limit} of {size}");
     }
@@ -273,17 +273,17 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .orders(DIRECTIONS)
-        .each_record(db, async |b| {
+        .each_record(async |b| {
             each.push((b.author_id, b.id));
             Ok(())
-        })
+        }).on(db)
         .await?;
     let sliced: Vec<(i32, i32)> = Book::query()
         .batch_size(2)
         .in_batches()
         .orders(DIRECTIONS)
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?
         .iter()
         .flat_map(|b| keys(b.rows().unwrap()))
@@ -291,7 +291,7 @@ async fn composite_find_in_batches(db: &Db) -> Result<()> {
     assert_eq!(each, sliced);
     assert_eq!(each, [(1, 3), (1, 2), (1, 1), (2, 2), (2, 1)]);
     // Loaded rows are sliced with no executor at all.
-    let loaded = Book::query().load(db).await?;
+    let loaded = Book::query().load().on(db).await?;
     let by_hand: Vec<Vec<(i32, i32)>> = loaded
         .in_batches(2)
         .unwrap()
@@ -313,7 +313,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
         Tie::new()
             .set(Tie::grp, grp)
             .set(Tie::seq, seq)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     db.clear_schema_cache();
@@ -327,7 +327,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
             .cursor((Tie::grp, Tie::seq))
             .order(order)
             .load(true)
-            .all(db)
+            .all().on(db)
             .await?;
         let rows: Vec<Vec<(i32, i32)>> = loaded
             .iter()
@@ -341,11 +341,11 @@ async fn tied_cursor(db: &Db) -> Result<()> {
             .in_batches()
             .cursor((Tie::grp, Tie::seq))
             .order(order)
-            .all(db)
+            .all().on(db)
             .await?;
         let mut seen = Vec::new();
         for batch in ranges {
-            let mut rows = batch.all(db).await?;
+            let mut rows = batch.all().on(db).await?;
             rows.sort_by_key(|t| (t.grp, t.seq));
             if order == BatchOrder::Desc {
                 rows.reverse();
@@ -361,7 +361,7 @@ async fn tied_cursor(db: &Db) -> Result<()> {
         .cursor((Tie::grp, Tie::seq))
         .start((1, 2))
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?
         .iter()
         .flat_map(|b| b.rows().unwrap().iter().map(|t| (t.grp, t.seq)))
@@ -377,7 +377,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
         .batch_size(1)
         .in_batches()
         .cursor(Author::name)
-        .all(db)
+        .all().on(db)
         .await;
     assert_eq!(
         refused.unwrap_err().to_string(),
@@ -390,14 +390,14 @@ async fn custom_cursor(db: &Db) -> Result<()> {
         .cursor((Author::name, Author::id))
         .order(BatchOrder::Desc)
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?
         .iter()
         .flat_map(|b| b.rows().unwrap().iter().map(|a| a.name.clone()))
         .collect();
     assert_eq!(names, ["Mary", "David"]);
     raw::execute("CREATE UNIQUE INDEX bx_authors_name ON bx_authors (name)")
-        .run(db)
+        .run().on(db)
         .await?;
     db.clear_schema_cache();
     let from_mary: Vec<String> = Author::query()
@@ -406,13 +406,13 @@ async fn custom_cursor(db: &Db) -> Result<()> {
         .cursor(Author::name)
         .start("Mary")
         .load(true)
-        .all(db)
+        .all().on(db)
         .await?
         .iter()
         .flat_map(|b| b.rows().unwrap().iter().map(|a| a.name.clone()))
         .collect();
     assert_eq!(from_mary, ["Mary"]);
-    raw::execute("DROP INDEX bx_authors_name").run(db).await?;
+    raw::execute("DROP INDEX bx_authors_name").run().on(db).await?;
     db.clear_schema_cache();
     // `ActiveRecord.error_on_ignored_order`, as a default of the pool; a walk's own setting wins.
     db.set_error_on_ignored_order(true);
@@ -423,12 +423,12 @@ async fn custom_cursor(db: &Db) -> Result<()> {
             .in_batches()
     };
     assert_eq!(
-        ordered().all(db).await.unwrap_err().to_string(),
+        ordered().all().on(db).await.unwrap_err().to_string(),
         "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
     );
-    assert_eq!(ordered().error_on_ignore(false).all(db).await?.len(), 2);
+    assert_eq!(ordered().error_on_ignore(false).all().on(db).await?.len(), 2);
     db.set_error_on_ignored_order(false);
-    assert_eq!(ordered().all(db).await?.len(), 2);
+    assert_eq!(ordered().all().on(db).await?.len(), 2);
     Ok(())
 }
 
@@ -440,7 +440,7 @@ async fn from_with_join(db: &Db) -> Result<()> {
     let count = Author::query()
         .from_query(inner)
         .filter(Author::id.eq(Id::<Author>::new(1)))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(count, 1);
     let none = Author::query()
@@ -450,7 +450,7 @@ async fn from_with_join(db: &Db) -> Result<()> {
                 .filter(Author::name.eq("Mary")),
         )
         .filter(Author::id.eq(Id::<Author>::new(1)))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(none, 0);
     Ok(())
@@ -458,7 +458,7 @@ async fn from_with_join(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     seed(db).await?;
     guide_batches(db).await?;
@@ -481,7 +481,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
         .in_batches()
         .orders(DIRECTIONS)
         .load(true)
-        .each(db, async |_| Ok(()))
+        .each(async |_| Ok(())).on(db)
         .await?;
     let statements = seen.lock().unwrap().clone();
     let p = |n: usize| match db.dialect() {
@@ -521,7 +521,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE bx_authors",
         "DROP TABLE bx_notes",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

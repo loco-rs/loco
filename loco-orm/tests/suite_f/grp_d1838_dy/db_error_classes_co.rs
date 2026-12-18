@@ -26,13 +26,13 @@ async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
 async fn reset(db: &Db, tables: &[&str]) {
     for t in tables {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await
             .unwrap();
         raw::execute(&format!(
             "CREATE TABLE {t} (id serial PRIMARY KEY, value integer)"
         ))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     }
@@ -40,7 +40,7 @@ async fn reset(db: &Db, tables: &[&str]) {
 
 async fn values(db: &Db, table: &str) -> Vec<i32> {
     raw::query::<(i32,)>(&format!("SELECT value FROM {table} ORDER BY id"))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap()
         .into_iter()
@@ -53,7 +53,7 @@ async fn values(db: &Db, table: &str) -> Vec<i32> {
 async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Result<(), Error>) {
     reset(db, &["dec_s", "dec_b"]).await;
     raw::execute("INSERT INTO dec_s (value) VALUES (1)")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     let left_wrote = Arc::new(Barrier::new(2));
@@ -68,7 +68,7 @@ async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Resul
                 db.transaction_with(
                     TxOptions::new().isolation(Isolation::Serializable),
                     async |tx| {
-                        raw::execute("UPDATE dec_s SET value = 2").run(tx).await?;
+                        raw::execute("UPDATE dec_s SET value = 2").run().on(tx).await?;
                         Ok::<_, Error>(())
                     },
                 )
@@ -83,10 +83,10 @@ async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Resul
                     async |tx| {
                         // The parent is dirty before the failing statement.
                         raw::execute("INSERT INTO dec_b (value) VALUES (1)")
-                            .run(tx)
+                            .run().on(tx)
                             .await?;
                         let sum = raw::query::<(Option<i64>,)>("SELECT sum(value) FROM dec_s")
-                            .one(tx)
+                            .one().on(tx)
                             .await?
                             .0
                             .unwrap_or(0);
@@ -98,13 +98,13 @@ async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Resul
                         if nested {
                             let inner: Result<(), Error> = tx
                                 .transaction(async |sp| {
-                                    raw::execute(&write).run(sp).await?;
+                                    raw::execute(&write).run().on(sp).await?;
                                     Ok(())
                                 })
                                 .await;
                             inner?;
                         } else {
-                            raw::execute(&write).run(tx).await?;
+                            raw::execute(&write).run().on(tx).await?;
                         }
                         Ok::<_, Error>(())
                     },
@@ -133,7 +133,7 @@ async fn serialization_failure_in_a_transaction_and_a_nested_savepoint() {
         assert!(err.is_retryable());
     }
     raw::execute("DROP TABLE dec_s, dec_b")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -146,7 +146,7 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
     let Some(db) = pg().await else { return };
     reset(&db, &["dec_rs", "dec_rb"]).await;
     raw::execute("INSERT INTO dec_rs (value) VALUES (1)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let started = Arc::new(Barrier::new(2));
@@ -160,7 +160,7 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
                     .transaction_with(
                         TxOptions::new().isolation(Isolation::Serializable),
                         async |tx| {
-                            raw::execute("UPDATE dec_rs SET value = 2").run(tx).await?;
+                            raw::execute("UPDATE dec_rs SET value = 2").run().on(tx).await?;
                             Ok::<_, Error>(())
                         },
                     )
@@ -176,13 +176,13 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
                     TxOptions::new().isolation(Isolation::Serializable),
                     async |tx| {
                         raw::execute("INSERT INTO dec_rb (value) VALUES (0)")
-                            .run(tx)
+                            .run().on(tx)
                             .await?;
                         let inner: Result<(), Error> = tx
                             .transaction(async |sp| {
                                 let seen =
                                     raw::query::<(Option<i64>,)>("SELECT sum(value) FROM dec_rs")
-                                        .one(sp)
+                                        .one().on(sp)
                                         .await?
                                         .0
                                         .unwrap_or(0);
@@ -191,7 +191,7 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
                                 raw::execute(&format!(
                                     "INSERT INTO dec_rs (value) VALUES ({seen})"
                                 ))
-                                .run(sp)
+                                .run().on(sp)
                                 .await?;
                                 Ok(())
                             })
@@ -199,7 +199,7 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
                         let err = inner.unwrap_err();
                         assert!(matches!(err, Error::SerializationFailure), "{err:?}");
                         // The outer block is usable again.
-                        raw::execute("UPDATE dec_rb SET value = 1").run(tx).await?;
+                        raw::execute("UPDATE dec_rb SET value = 1").run().on(tx).await?;
                         Ok::<_, Error>(())
                     },
                 )
@@ -214,7 +214,7 @@ async fn serialization_failure_in_a_savepoint_is_recoverable() {
     assert_eq!(values(&db, "dec_rs").await, vec![2]);
     assert_eq!(values(&db, "dec_rb").await, vec![1]);
     raw::execute("DROP TABLE dec_rs, dec_rb")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -228,7 +228,7 @@ async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
     let Some(db) = pg().await else { return };
     reset(&db, &["dec_d"]).await;
     raw::execute("INSERT INTO dec_d (value) VALUES (0), (0)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 
@@ -241,7 +241,7 @@ async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
                     raw::execute(&format!(
                         "UPDATE dec_d SET value = value + 1 WHERE id = {first}"
                     ))
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                     tokio::time::timeout(Duration::from_secs(5), both.wait())
                         .await
@@ -249,11 +249,11 @@ async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
                     let step = format!("UPDATE dec_d SET value = value + 10 WHERE id = {second}");
                     match mode {
                         "plain" => {
-                            raw::execute(&step).run(tx).await?;
+                            raw::execute(&step).run().on(tx).await?;
                         }
                         "nested" => {
                             tx.transaction(async |sp| {
-                                raw::execute(&step).run(sp).await?;
+                                raw::execute(&step).run().on(sp).await?;
                                 Ok::<_, Error>(())
                             })
                             .await?;
@@ -261,14 +261,14 @@ async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
                         _ => {
                             let inner: Result<(), Error> = tx
                                 .transaction(async |sp| {
-                                    raw::execute(&step).run(sp).await?;
+                                    raw::execute(&step).run().on(sp).await?;
                                     Ok(())
                                 })
                                 .await;
                             if let Err(e) = inner {
                                 assert!(matches!(e, Error::Deadlock), "{e:?}");
                                 // Recovered: the outer block still works.
-                                raw::execute("SELECT 1").run(tx).await?;
+                                raw::execute("SELECT 1").run().on(tx).await?;
                             }
                         }
                     }
@@ -292,11 +292,11 @@ async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
             assert!(failed[0].is_retryable());
         }
         raw::execute("UPDATE dec_d SET value = 0")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
-    raw::execute("DROP TABLE dec_d").run(&db).await.unwrap();
+    raw::execute("DROP TABLE dec_d").run().on(&db).await.unwrap();
     db.close().await;
 }
 
@@ -307,13 +307,13 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
     let Some(db) = pg().await else { return };
     reset(&db, &["dec_l"]).await;
     raw::execute("INSERT INTO dec_l (value) VALUES (1)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 
     let blocker = db.begin().await.unwrap();
     raw::execute("SELECT * FROM dec_l FOR UPDATE")
-        .run(&blocker)
+        .run().on(&blocker)
         .await
         .unwrap();
     let waited: Result<(), Error> = db
@@ -321,7 +321,7 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
             TxOptions::new().lock_timeout(Duration::from_millis(300)),
             async |tx| {
                 raw::execute("SELECT * FROM dec_l FOR UPDATE")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 Ok(())
             },
@@ -334,7 +334,7 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
         .transaction_with(
             TxOptions::new().statement_timeout(Duration::from_millis(200)),
             async |tx| {
-                raw::execute("SELECT pg_sleep(5)").run(tx).await?;
+                raw::execute("SELECT pg_sleep(5)").run().on(tx).await?;
                 Ok(())
             },
         )
@@ -348,18 +348,18 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
     let canceled: Result<(), Error> = db
         .transaction(async |tx| {
             let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-                .one(tx)
+                .one().on(tx)
                 .await?
                 .0;
             let killer = db.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 raw::execute(&format!("SELECT pg_cancel_backend({pid})"))
-                    .run(&killer)
+                    .run().on(&killer)
                     .await
                     .unwrap();
             });
-            raw::execute("SELECT pg_sleep(5)").run(tx).await?;
+            raw::execute("SELECT pg_sleep(5)").run().on(tx).await?;
             Ok(())
         })
         .await;
@@ -371,8 +371,8 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
     // An interrupt: the future is dropped mid-statement; nothing of the block is left.
     let interrupted = tokio::time::timeout(Duration::from_millis(200), async {
         db.transaction::<_, _, Error>(async |tx| {
-            raw::execute("UPDATE dec_l SET value = 9").run(tx).await?;
-            raw::execute("SELECT pg_sleep(5)").run(tx).await?;
+            raw::execute("UPDATE dec_l SET value = 9").run().on(tx).await?;
+            raw::execute("SELECT pg_sleep(5)").run().on(tx).await?;
             Ok(())
         })
         .await
@@ -388,7 +388,7 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(value, vec![1], "the interrupted block's write survived");
-    raw::execute("DROP TABLE dec_l").run(&db).await.unwrap();
+    raw::execute("DROP TABLE dec_l").run().on(&db).await.unwrap();
     db.close().await;
 }
 
@@ -398,34 +398,34 @@ async fn lock_wait_timeout_query_canceled_and_interrupt() {
 async fn sqlite_nested_savepoint_is_recoverable() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE dec_q (id integer PRIMARY KEY, value integer UNIQUE)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.transaction::<_, _, Error>(async |tx| {
         raw::execute("INSERT INTO dec_q (value) VALUES (1)")
-            .run(tx)
+            .run().on(tx)
             .await?;
         let inner: Result<(), Error> = tx
             .transaction(async |sp| {
                 raw::execute("INSERT INTO dec_q (value) VALUES (2)")
-                    .run(sp)
+                    .run().on(sp)
                     .await?;
                 raw::execute("INSERT INTO dec_q (value) VALUES (1)")
-                    .run(sp)
+                    .run().on(sp)
                     .await?;
                 Ok(())
             })
             .await;
         assert!(matches!(inner, Err(Error::UniqueViolation(_))), "{inner:?}");
         raw::execute("INSERT INTO dec_q (value) VALUES (3)")
-            .run(tx)
+            .run().on(tx)
             .await?;
         Ok(())
     })
     .await
     .unwrap();
     let rows: Vec<i32> = raw::query::<(i32,)>("SELECT value FROM dec_q ORDER BY value")
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap()
         .into_iter()

@@ -31,32 +31,32 @@ pub struct Dock {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let locked = Yard::new()
         .set(Yard::name, "locked")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
     Lock::new()
         .set(Lock::yard_id, locked.id)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
     let docked = Yard::new()
         .set(Yard::name, "docked")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
     Dock::new()
         .set(Dock::yard_id, docked.id)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
 
     // restrict_with_error: `destroy` is false, the base error names the relation, the row stays.
-    assert!(!locked.try_destroy(db).await.unwrap());
-    let err = locked.clone().destroy(db).await.unwrap_err();
+    assert!(!locked.try_destroy().on(db).await.unwrap());
+    let err = locked.clone().destroy().on(db).await.unwrap_err();
     let Error::Validation(errors) = &err else {
         panic!("{err:?}");
     };
@@ -64,12 +64,12 @@ async fn run(db: &Db, ddl: &[&str]) {
         errors.iter().collect::<Vec<_>>(),
         [("base", "Cannot delete record because dependent locks exist")]
     );
-    assert_eq!(Yard::query().count(db).await.unwrap(), 2);
+    assert_eq!(Yard::query().count().on(db).await.unwrap(), 2);
 
     // restrict_with_exception: an exception, with Rails' own text; `try_destroy` does not swallow it.
     for r in [
-        docked.clone().destroy(db).await.map(|()| true),
-        docked.try_destroy(db).await,
+        docked.clone().destroy().on(db).await.map(|()| true),
+        docked.try_destroy().on(db).await,
     ] {
         let err = r.unwrap_err();
         assert!(
@@ -82,20 +82,20 @@ async fn run(db: &Db, ddl: &[&str]) {
             "Cannot delete record because of dependent docks"
         );
     }
-    assert_eq!(Yard::query().count(db).await.unwrap(), 2);
+    assert_eq!(Yard::query().count().on(db).await.unwrap(), 2);
 
     // Without the dependents both go.
     Lock::filter(Lock::id.gt(Id::new(0)))
-        .delete_all(db)
+        .delete_all().on(db)
         .await
         .unwrap();
     Dock::filter(Dock::id.gt(Id::new(0)))
-        .delete_all(db)
+        .delete_all().on(db)
         .await
         .unwrap();
-    assert!(locked.try_destroy(db).await.unwrap());
-    docked.clone().destroy(db).await.unwrap();
-    assert_eq!(Yard::query().count(db).await.unwrap(), 0);
+    assert!(locked.try_destroy().on(db).await.unwrap());
+    docked.clone().destroy().on(db).await.unwrap();
+    assert_eq!(Yard::query().count().on(db).await.unwrap(), 0);
 }
 
 #[tokio::test]
@@ -130,7 +130,7 @@ async fn postgres_restrict() {
     )
     .await;
     raw::execute("DROP TABLE xc_dr_locks, xc_dr_docks, xc_dr_yards")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

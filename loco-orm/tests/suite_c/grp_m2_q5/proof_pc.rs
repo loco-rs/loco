@@ -57,32 +57,32 @@ async fn setup() -> Result<(Db, Article, Photo)> {
          author_id INTEGER NOT NULL REFERENCES authors(id), body TEXT NOT NULL, \
          subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
     ] {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
-    let ann = Author::new().set(Author::name, "ann").create(&db).await?;
+    let ann = Author::new().set(Author::name, "ann").create().on(&db).await?;
     let article = Article::new()
         .set(Article::title, "On trains")
-        .create(&db)
+        .create().on(&db)
         .await?;
-    let photo = Photo::new().set(Photo::url, "/p/1.jpg").create(&db).await?;
+    let photo = Photo::new().set(Photo::url, "/p/1.jpg").create().on(&db).await?;
     // The setter takes a key of any declared target: `Id<Article>` or `Id<Photo>`.
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n1")
         .set(Note::subject, article.id)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n2")
         .set(Note::subject, photo.id)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n3")
         .set(Note::subject, Subject::Article(article.id))
-        .create(&db)
+        .create().on(&db)
         .await?;
     Ok((db, article, photo))
 }
@@ -99,7 +99,7 @@ fn describe(record: &SubjectRecord) -> String {
 async fn the_field_is_a_closed_enum() -> Result<()> {
     let (db, article, photo) = setup().await?;
 
-    let notes = Note::query().order(Note::id).all(&db).await?;
+    let notes = Note::query().order(Note::id).all().on(&db).await?;
     assert_eq!(notes[0].subject, Subject::Article(article.id));
     assert_eq!(notes[1].subject, Subject::Photo(photo.id));
     let kinds: Vec<&str> = notes
@@ -120,7 +120,7 @@ async fn preload_yields_the_record_enum() -> Result<()> {
     let notes = Note::query()
         .includes(Note::subject)
         .order(Note::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     let described: Vec<String> = notes.iter().map(|n| describe(n.subject())).collect();
     assert_eq!(
@@ -134,7 +134,7 @@ async fn preload_yields_the_record_enum() -> Result<()> {
         .includes(Note::subject)
         .order(Note::id.desc())
         .limit(1)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(notes[0].author().name, "ann");
     assert_eq!(describe(notes[0].subject()), "article:On trains");
@@ -147,7 +147,7 @@ async fn preload_nested_under_a_relation() -> Result<()> {
 
     let authors = Author::query()
         .includes(Author::notes.includes(Note::subject).order(Note::id))
-        .all(&db)
+        .all().on(&db)
         .await?;
     let described: Vec<String> = authors[0]
         .notes()
@@ -166,14 +166,14 @@ async fn conditions_on_the_reference() -> Result<()> {
     let (db, article, photo) = setup().await?;
 
     let about_article = Note::filter(Note::subject.eq(article.id))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(about_article, 2);
     let about_photo = Note::filter(Note::subject.eq(Subject::Photo(photo.id)))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(about_photo, 1);
-    let photos = Note::filter(Note::subject.is_a::<Photo>()).all(&db).await?;
+    let photos = Note::filter(Note::subject.is_a::<Photo>()).all().on(&db).await?;
     assert_eq!(photos.len(), 1);
     assert_eq!(photos[0].body, "n2");
 
@@ -182,12 +182,12 @@ async fn conditions_on_the_reference() -> Result<()> {
         .clone()
         .change()
         .set(Note::subject, article.id)
-        .update(&db)
+        .update().on(&db)
         .await?;
     assert_eq!(moved.subject, Subject::Article(article.id));
     assert_eq!(
         Note::filter(Note::subject.is_a::<Photo>())
-            .count(&db)
+            .count().on(&db)
             .await?,
         0
     );
@@ -200,9 +200,9 @@ async fn an_unknown_stored_type_is_a_decode_error() -> Result<()> {
     raw::execute(
         "INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Video', 1)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
-    let outcome = Note::query().all(&db).await;
+    let outcome = Note::query().all().on(&db).await;
     assert!(
         matches!(outcome, Err(Error::Decode { .. })),
         "got {outcome:?}"
@@ -213,11 +213,11 @@ async fn an_unknown_stored_type_is_a_decode_error() -> Result<()> {
 #[tokio::test]
 async fn a_dangling_reference_is_reported() -> Result<()> {
     let (db, _article, _photo) = setup().await?;
-    raw::execute("INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Photo', 999)").run(&db)
+    raw::execute("INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Photo', 999)").run().on(&db)
     .await?;
     // The field still decodes; only the preload needs the record.
-    assert_eq!(Note::count(&db).await?, 4);
-    let outcome = Note::query().includes(Note::subject).all(&db).await;
+    assert_eq!(Note::count().on(&db).await?, 4);
+    let outcome = Note::query().includes(Note::subject).all().on(&db).await;
     assert!(
         matches!(outcome, Err(Error::NotFound { model: "Photo", .. })),
         "got {outcome:?}"

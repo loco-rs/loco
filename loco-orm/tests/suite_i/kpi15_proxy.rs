@@ -36,13 +36,13 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
         .await
         .unwrap();
     raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-        .run(&direct)
+        .run().on(&direct)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {table} (id bigint PRIMARY KEY, n bigint NOT NULL)"
     ))
-    .run(&direct)
+    .run().on(&direct)
     .await
     .unwrap();
     let (proxy, via) = Proxy::start(&url).await;
@@ -60,7 +60,7 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
 
 async fn count(db: &Db, table: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT count(*) FROM {table}"))
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -70,7 +70,7 @@ async fn count(db: &Db, table: &str) -> i64 {
 async fn recovered(through: &Db, direct: &Db) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
-        raw::query::<(i32,)>("SELECT 1").one(through),
+        raw::query::<(i32,)>("SELECT 1").one().on(through),
     )
     .await
     .expect("the pool hung");
@@ -82,7 +82,7 @@ async fn recovered(through: &Db, direct: &Db) {
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
              AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
         )
-        .one(direct)
+        .one().on(direct)
         .await
         .unwrap()
         .0;
@@ -98,7 +98,7 @@ async fn insert_in_tx(through: &Db, table: &str) -> Result<(), Error> {
     through
         .transaction::<_, _, Error>(async |tx| {
             raw::execute(&format!("INSERT INTO {table} VALUES (1, 1)"))
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         })
@@ -134,7 +134,7 @@ async fn cut_during_commit_after_forwarding_is_unknown_and_applied() {
     assert_eq!(count(&r.direct, "kp_commit2").await, 1);
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit2")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -164,7 +164,7 @@ async fn cut_during_commit_before_forwarding_is_unknown_and_not_applied() {
     assert_eq!(count(&r.direct, "kp_commit3").await, 0);
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit3")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -194,7 +194,7 @@ async fn cut_mid_statement_in_a_transaction_applies_nothing() {
     assert_eq!(count(&r.direct, "kp_commit4").await, 0);
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit4")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -210,7 +210,7 @@ async fn cut_mid_autocommit_write_is_unknown() {
         forward: true,
     });
     let err = raw::execute("INSERT INTO kp_commit5 VALUES (1, 1)")
-        .run(&r.through)
+        .run().on(&r.through)
         .await
         .unwrap_err();
     assert!(
@@ -226,7 +226,7 @@ async fn cut_mid_autocommit_write_is_unknown() {
     r.proxy.pass();
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit5")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -242,7 +242,7 @@ async fn cut_mid_read_is_typed_and_retryable() {
         forward: true,
     });
     let err = raw::query::<(i64,)>("SELECT count(*) FROM kp_commit6")
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap_err();
     assert!(
@@ -252,7 +252,7 @@ async fn cut_mid_read_is_typed_and_retryable() {
     r.proxy.pass();
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit6")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -268,7 +268,7 @@ async fn server_restart_recovers_within_five_seconds() {
     r.proxy.stop();
     let started = Instant::now();
     let err = raw::query::<(i64,)>("SELECT count(*) FROM kp_commit7")
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < BOUND, "hung");
@@ -283,7 +283,7 @@ async fn server_restart_recovers_within_five_seconds() {
     r.proxy.restart().await;
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit7")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -300,7 +300,7 @@ async fn delayed_network_succeeds() {
     r.proxy.pass();
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit8")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -317,7 +317,7 @@ async fn blackhole_read_ends_by_the_client_deadline() {
     r.proxy.mode(Mode::Blackhole);
     let started = Instant::now();
     let err = raw::query::<(i64,)>("SELECT count(*) FROM kp_commit9")
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < DEADLINE * 3, "{:?}", started.elapsed());
@@ -333,7 +333,7 @@ async fn blackhole_read_ends_by_the_client_deadline() {
     r.proxy.pass();
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit9")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -347,7 +347,7 @@ async fn blackhole_autocommit_write_is_unknown() {
     r.proxy.mode(Mode::Blackhole);
     let started = Instant::now();
     let err = raw::execute("INSERT INTO kp_commit10 VALUES (1, 1)")
-        .run(&r.through)
+        .run().on(&r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < DEADLINE * 3);
@@ -364,7 +364,7 @@ async fn blackhole_autocommit_write_is_unknown() {
     r.proxy.pass();
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kp_commit10")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -381,11 +381,11 @@ async fn blackhole_in_a_transaction_applies_nothing() {
         .through
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO kp_commit11 VALUES (1, 1)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             r.proxy.mode(Mode::Blackhole);
             raw::execute("INSERT INTO kp_commit11 VALUES (2, 2)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         })
@@ -405,7 +405,7 @@ async fn blackhole_in_a_transaction_applies_nothing() {
     recovered(&r.through, &r.direct).await;
     assert_eq!(count(&r.direct, "kp_commit11").await, 0);
     raw::execute("DROP TABLE kp_commit11")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -422,7 +422,7 @@ async fn deadline_does_not_fire_below_its_value() {
     r.proxy.pass();
     assert_eq!(count(&r.through, "kp_commit12").await, 1);
     raw::execute("DROP TABLE kp_commit12")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -451,7 +451,7 @@ static SHOP_TABLES: scratch::Serial = scratch::Serial::new("kpi15_proxy_SHOP_TAB
 async fn serial_shops(db: &Db) {
     drop_tables(db, &["kp_items", "kp_shops"]).await;
     raw::execute("CREATE TABLE kp_shops (id bigserial PRIMARY KEY, n bigint NOT NULL)")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
 }
@@ -459,7 +459,7 @@ async fn serial_shops(db: &Db) {
 async fn drop_tables(db: &Db, tables: &[&str]) {
     for t in tables {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await
             .unwrap();
     }
@@ -474,15 +474,15 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
     };
     serial_shops(&r.direct).await;
     for i in 1..=4 {
-        Shop::new().set(Shop::n, i).create(&r.direct).await.unwrap();
+        Shop::new().set(Shop::n, i).create().on(&r.direct).await.unwrap();
     }
     let started = Instant::now();
     let err = Shop::query()
         .batch_size(2)
-        .find_each(&r.through, async |_| {
+        .find_each(async |_| {
             r.proxy.mode(Mode::Blackhole);
             Ok(())
-        })
+        }).on(&r.through)
         .await
         .unwrap_err();
     assert!(
@@ -516,21 +516,21 @@ async fn blackhole_preload_ends_by_the_deadline() {
     raw::execute(
         "CREATE TABLE kp_items (id bigserial PRIMARY KEY, shop_id bigint NOT NULL REFERENCES kp_shops(id), n bigint NOT NULL)",
     )
-    .run(&r.direct)
+    .run().on(&r.direct)
     .await
     .unwrap();
-    let shop = Shop::new().set(Shop::n, 1).create(&r.direct).await.unwrap();
+    let shop = Shop::new().set(Shop::n, 1).create().on(&r.direct).await.unwrap();
     Item::new()
         .set(Item::shop_id, shop.id)
         .set(Item::n, 1)
-        .create(&r.direct)
+        .create().on(&r.direct)
         .await
         .unwrap();
     r.proxy.mode(Mode::Blackhole);
     let started = Instant::now();
     let err = Shop::query()
         .includes(Shop::items)
-        .preload_onto(vec![shop], &r.through)
+        .preload_onto(vec![shop]).on(&r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
@@ -553,15 +553,15 @@ async fn blackhole_in_a_savepoint_applies_nothing() {
         .through
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO kp_commit13 VALUES (1, 1)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             let _sp = tx.savepoint("sp").await?;
             raw::execute("INSERT INTO kp_commit13 VALUES (2, 2)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             r.proxy.mode(Mode::Blackhole);
             raw::execute("INSERT INTO kp_commit13 VALUES (3, 3)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         })
@@ -612,7 +612,7 @@ async fn blackhole_before_begin_ends_by_the_deadline() {
         DEADLINE * 8,
         r.through.transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO kp_commit16 VALUES (1, 1)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         }),
@@ -639,7 +639,7 @@ async fn blackhole_during_commit_is_unknown() {
         .through
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO kp_commit14 VALUES (1, 1)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             r.proxy.mode(Mode::Blackhole);
             Ok(())
@@ -695,7 +695,7 @@ async fn blackhole_migration_ends_by_the_deadline() {
     let present: i64 = raw::query::<(i64,)>(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = 'kp_migrated'",
     )
-    .one(&r.direct)
+    .one().on(&r.direct)
     .await
     .unwrap()
     .0;

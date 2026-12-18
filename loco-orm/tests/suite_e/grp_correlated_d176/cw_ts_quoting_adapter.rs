@@ -34,7 +34,7 @@ fn pg_url(test: &str) -> Option<String> {
 
 async fn run_ddl(db: &Db, ddl: &[&str]) -> Result<()> {
     for sql in ddl {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     Ok(())
 }
@@ -85,21 +85,21 @@ async fn pg_timestamp_test_load_infinity_and_beyond() -> Result<()> {
     let db = Db::connect(&url).await?;
     let (pos,): (Infinitable<NaiveDateTime>,) =
         raw::query("select 'infinity'::timestamp as legacy_updated_at")
-            .one(&db)
+            .one().on(&db)
             .await?;
     assert_eq!(pos, Infinitable::Infinity);
     let (neg,): (Infinitable<NaiveDateTime>,) =
         raw::query("select '-infinity'::timestamp as legacy_updated_at")
-            .one(&db)
+            .one().on(&db)
             .await?;
     assert_eq!(neg, Infinitable::NegInfinity);
     assert!(neg < Infinitable::Finite(naive(2000, 1, 1)));
     let (pos,): (Infinitable<Timestamp>,) = raw::query("select 'infinity'::timestamptz")
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(pos, Infinitable::Infinity);
     let (neg,): (Infinitable<Timestamp>,) = raw::query("select '-infinity'::timestamptz")
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(neg, Infinitable::NegInfinity);
     Ok(())
@@ -122,17 +122,17 @@ async fn pg_timestamp_test_save_infinity_and_beyond() -> Result<()> {
             .set(Stamp::name, name)
             .set(Stamp::at, at)
             .set(Stamp::tz, tz)
-            .create(&db)
+            .create().on(&db)
             .await?;
         assert_eq!(s.at, Some(at), "{name} returned by create");
-        let found = Stamp::find(s.id, &db).await?;
+        let found = Stamp::find(s.id).on(&db).await?;
         assert_eq!(found.at, Some(at), "{name} naive");
         assert_eq!(found.tz, Some(tz), "{name} timestamptz");
     }
     // The database really holds an infinity, not a sentinel date.
     let (n,): (i64,) =
         raw::query("SELECT count(*) FROM cw_ts_stamps WHERE at = 'infinity' AND tz = 'infinity'")
-            .one(&db)
+            .one().on(&db)
             .await?;
     assert_eq!(n, 1);
     Ok(())
@@ -144,11 +144,11 @@ async fn bc_round_trip(url: &str, name: &str, y: i32, m: u32, d: u32) -> Result<
         .set(Stamp::name, name)
         .set(Stamp::at, Infinitable::Finite(naive(y, m, d)))
         .set(Stamp::tz, Infinitable::Finite(utc(y, m, d)))
-        .create(&db)
+        .create().on(&db)
         .await?;
     let found = Stamp::query()
         .filter(Stamp::name.eq(name))
-        .sole(&db)
+        .sole().on(&db)
         .await?;
     assert_eq!(found.id, s.id);
     assert_eq!(found.at, Some(Infinitable::Finite(naive(y, m, d))), "naive");
@@ -203,7 +203,7 @@ async fn sqlite3_quoting_test_quoting_binary_strings() -> Result<()> {
         assert_eq!(quote(&Bind::Text(value.clone()), dialect)?, "'hello'");
     }
     let db = Db::connect("sqlite::memory:").await?;
-    let (got,): (String,) = raw::query("SELECT 'hello'").one(&db).await?;
+    let (got,): (String,) = raw::query("SELECT 'hello'").one().on(&db).await?;
     assert_eq!(got.as_bytes(), bytes);
     Ok(())
 }
@@ -295,13 +295,13 @@ macro_rules! on_both {
 #[tokio::test]
 async fn adapter_test_table_alias() -> Result<()> {
     async fn check(db: Db) -> Result<()> {
-        let boss = Staff::new().set(Staff::name, "Ada").create(&db).await?;
-        let manager = Staff::new().set(Staff::name, "Grace").create(&db).await?;
+        let boss = Staff::new().set(Staff::name, "Ada").create().on(&db).await?;
+        let manager = Staff::new().set(Staff::name, "Grace").create().on(&db).await?;
         Staff::new()
             .set(Staff::name, "Linus")
             .set(Staff::manager_id, manager.id)
             .set(Staff::boss_id, boss.id)
-            .create(&db)
+            .create().on(&db)
             .await?;
         let q = || {
             Staff::query()
@@ -318,7 +318,7 @@ async fn adapter_test_table_alias() -> Result<()> {
             assert!(sql.contains(r#" "managers" ON "#), "{sql}");
             assert!(sql.contains(r#" "bosses" ON "#), "{sql}");
         }
-        let rows: Vec<(String, String, String)> = q().all(&db).await?;
+        let rows: Vec<(String, String, String)> = q().all().on(&db).await?;
         assert_eq!(
             rows,
             [("Linus".to_owned(), "Grace".to_owned(), "Ada".to_owned())]
@@ -329,26 +329,26 @@ async fn adapter_test_table_alias() -> Result<()> {
 }
 
 async fn select_methods(db: &Db, assoc: bool) -> Result<()> {
-    let author = Author::new().set(Author::name, "john").create(db).await?;
+    let author = Author::new().set(Author::name, "john").create().on(db).await?;
     Post::new()
         .set(Post::author_id, author.id)
         .set(Post::title, "foo")
         .set(Post::body, "bar")
-        .create(db)
+        .create().on(db)
         .await?;
     // A post of another author and another title must not leak in.
-    let other = Author::new().set(Author::name, "jane").create(db).await?;
+    let other = Author::new().set(Author::name, "jane").create().on(db).await?;
     Post::new()
         .set(Post::author_id, other.id)
         .set(Post::title, "foo")
         .set(Post::body, "x")
-        .create(db)
+        .create().on(db)
         .await?;
     Post::new()
         .set(Post::author_id, author.id)
         .set(Post::title, "nope")
         .set(Post::body, "x")
-        .create(db)
+        .create().on(db)
         .await?;
     let query = || {
         if assoc {
@@ -364,10 +364,10 @@ async fn select_methods(db: &Db, assoc: bool) -> Result<()> {
         }
     };
     // select_one / select_all / select_value / select_values.
-    assert_eq!(query().first(db).await?, Some("foo".to_owned()));
-    let all: Vec<String> = query().all(db).await?;
+    assert_eq!(query().first().on(db).await?, Some("foo".to_owned()));
+    let all: Vec<String> = query().all().on(db).await?;
     assert_eq!(all, ["foo"]);
-    assert_eq!(query().one(db).await?, "foo");
+    assert_eq!(query().one().on(db).await?, "foo");
     Ok(())
 }
 
@@ -402,7 +402,7 @@ async fn tally_table(db: &Db, name: &str) -> Result<()> {
 
 async fn tally(db: &Db, name: &str) -> Result<i64> {
     let (n,): (i64,) = raw::query(&format!("SELECT count(*) FROM {name}"))
-        .one(db)
+        .one().on(db)
         .await?;
     Ok(n)
 }
@@ -424,7 +424,7 @@ async fn adapter_test_retry_under_limit_reruns_the_block() -> Result<()> {
                 async |tx| {
                     let attempt = attempts.fetch_add(1, Ordering::SeqCst) + 1;
                     // The same primary key each time: a failed attempt must have rolled back.
-                    raw::execute(&sql).run(tx).await?;
+                    raw::execute(&sql).run().on(tx).await?;
                     if attempt < 3 {
                         return Err(Error::Deadlock);
                     }
@@ -485,14 +485,14 @@ async fn adapter_test_retry_disabled_or_exhausted_or_not_retryable() -> Result<(
 }
 
 async fn backend_pid(db: &Db) -> Result<i32> {
-    let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one(db).await?;
+    let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(db).await?;
     Ok(pid)
 }
 
 async fn kill_backend(admin: &Db, pid: i32) -> Result<()> {
     let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
         .bind(pid)
-        .one(admin)
+        .one().on(admin)
         .await?;
     assert!(gone);
     Ok(())
@@ -514,7 +514,7 @@ async fn adapter_test_execute_is_retryable() -> Result<()> {
     kill_backend(&admin, first).await?;
     // Whether the pool notices the dead connection before the statement is a race: either the
     // read succeeds on a new backend, or it fails as retryable and the retry does.
-    if let Err(err) = raw::query::<(i32,)>("SELECT 1").one(&db).await {
+    if let Err(err) = raw::query::<(i32,)>("SELECT 1").one().on(&db).await {
         assert!(
             matches!(
                 err,
@@ -526,7 +526,7 @@ async fn adapter_test_execute_is_retryable() -> Result<()> {
         );
         assert!(err.is_retryable());
     }
-    let (one,): (i32,) = raw::query("SELECT 1").one(&db).await?;
+    let (one,): (i32,) = raw::query("SELECT 1").one().on(&db).await?;
     assert_eq!(one, 1);
     assert_ne!(backend_pid(&db).await?, first);
     Ok(())
@@ -551,12 +551,12 @@ async fn adapter_test_retry_after_remote_disconnection_lands_once() -> Result<()
             async |tx| {
                 let attempt = attempts.fetch_add(1, Ordering::SeqCst) + 1;
                 raw::execute("INSERT INTO cw_ts_retry_b VALUES (1, 1)")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 if attempt == 1 {
-                    let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one(tx).await?;
+                    let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
                     kill_backend(&admin, pid).await?;
-                    raw::execute("SELECT 1").run(tx).await?;
+                    raw::execute("SELECT 1").run().on(tx).await?;
                 }
                 Ok(attempt)
             },
@@ -578,10 +578,10 @@ async fn adapter_test_invalidates_transaction_on_rollback_error() -> Result<()> 
         let out: Result<(), Error> = db
             .transaction(async |tx| {
                 raw::execute(&format!("INSERT INTO {name} VALUES (1, 1)"))
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 let failed = raw::execute(&format!("INSERT INTO {name} VALUES (1, 2)"))
-                    .run(tx)
+                    .run().on(tx)
                     .await;
                 assert!(
                     matches!(failed, Err(Error::UniqueViolation { .. })),
@@ -590,7 +590,7 @@ async fn adapter_test_invalidates_transaction_on_rollback_error() -> Result<()> 
                 if aborts {
                     // PostgreSQL: the transaction is invalidated until it is rolled back.
                     let next = raw::execute(&format!("INSERT INTO {name} VALUES (2, 2)"))
-                        .run(tx)
+                        .run().on(tx)
                         .await;
                     assert!(next.is_err(), "an aborted transaction accepted a statement");
                 }
@@ -618,16 +618,16 @@ async fn adapter_test_querying_after_a_failed_non_retryable_query_restores_and_s
     async fn failed_statement(db: &Db, name: &str) -> Result<()> {
         tally_table(db, name).await?;
         raw::execute(&format!("INSERT INTO {name} VALUES (1, 1)"))
-            .run(db)
+            .run().on(db)
             .await?;
         let err = raw::execute(&format!("INSERT INTO {name} VALUES (1, 1)"))
-            .run(db)
+            .run().on(db)
             .await
             .unwrap_err();
         assert!(!err.is_retryable(), "{err:?}");
         assert_eq!(tally(db, name).await?, 1);
         raw::execute(&format!("INSERT INTO {name} VALUES (2, 2)"))
-            .run(db)
+            .run().on(db)
             .await?;
         assert_eq!(tally(db, name).await?, 2);
         Ok(())
@@ -642,7 +642,7 @@ async fn adapter_test_querying_after_a_failed_non_retryable_query_restores_and_s
         let pid = backend_pid(&db).await?;
         kill_backend(&admin, pid).await?;
         let write = raw::execute("INSERT INTO cw_ts_after_fail VALUES (3, 3)")
-            .run(&db)
+            .run().on(&db)
             .await;
         let after = tally(&db, "cw_ts_after_fail").await?;
         match write {

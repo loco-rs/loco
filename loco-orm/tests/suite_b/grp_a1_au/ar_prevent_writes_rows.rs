@@ -17,7 +17,7 @@ async fn sqlite() -> Db {
         "CREATE TABLE ar_pw (id INTEGER PRIMARY KEY, name TEXT)",
         "INSERT INTO ar_pw(name) VALUES ('a')",
     ] {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     db
 }
@@ -32,21 +32,21 @@ async fn pg() -> Option<Db> {
         "CREATE TABLE ar_pw (id bigserial PRIMARY KEY, name text)",
         "INSERT INTO ar_pw(name) VALUES ('a')",
     ] {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     Some(db)
 }
 
 async fn refused(db: &Db, sql: &str) {
     let g = db.preventing_writes();
-    let out = raw::execute(sql).run(&g).await;
+    let out = raw::execute(sql).run().on(&g).await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
 }
 
 async fn allowed(db: &Db, sql: &str) {
     let g = db.preventing_writes();
     raw::execute(sql)
-        .run(&g)
+        .run().on(&g)
         .await
         .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
 }
@@ -67,7 +67,7 @@ macro_rules! pg_row {
             let _l = PG_LOCK.lock().await;
             if let Some(db) = pg().await {
                 $fn(&db, $sql).await;
-                raw::execute("DROP TABLE ar_pw").run(&db).await.unwrap();
+                raw::execute("DROP TABLE ar_pw").run().on(&db).await.unwrap();
             }
         }
     };
@@ -104,13 +104,13 @@ async fn adapters__postgresql__postgresql_adapter_prevent_writes__test_doesnt_er
                 "FETCH 1 FROM cur_ar",
                 "CLOSE cur_ar",
             ] {
-                raw::execute(sql).run(&g).await?;
+                raw::execute(sql).run().on(&g).await?;
             }
             Ok(())
         })
         .await;
     out.unwrap();
-    raw::execute("DROP TABLE ar_pw").run(&db).await.unwrap();
+    raw::execute("DROP TABLE ar_pw").run().on(&db).await.unwrap();
 }
 
 // ---- base_prevent_writes_test -----------------------------------------------------------
@@ -154,14 +154,14 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
         .transaction(async |tx| {
             let g = tx.preventing_writes();
             raw::execute("INSERT INTO ar_pw(name) VALUES ('b')")
-                .run(&g)
+                .run().on(&g)
                 .await
                 .map(|_| ())
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     let (n,): (i64,) = raw::query("SELECT count(*) FROM ar_pw")
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap();
     assert_eq!(n, 1);
@@ -183,7 +183,7 @@ async fn readonly_fixture(tag: &str) -> (scratch::Scratch, String) {
     let url = format!("sqlite://{}", dir.join("ro.sqlite3").display());
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE TABLE ar_pw (id INTEGER PRIMARY KEY, name TEXT)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     (dir, url)
@@ -197,7 +197,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
         .await
         .unwrap();
     raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -208,7 +208,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
     let (dir, url) = readonly_fixture("u").await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let _ = std::fs::remove_dir_all(dir);
@@ -220,11 +220,11 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_o
         .await
         .unwrap();
     let _: (i64,) = raw::query("SELECT count(*) FROM ar_pw")
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap();
     let out = raw::execute("INSERT INTO ar_pw(name) VALUES ('x')")
-        .run(&db)
+        .run().on(&db)
         .await;
     assert!(out.is_err());
     let _ = std::fs::remove_dir_all(dir);
@@ -240,7 +240,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_re
         "UPDATE ar_pw SET name = 'y'",
         "DELETE FROM ar_pw",
     ] {
-        let out = raw::execute(sql).run(&db).await;
+        let out = raw::execute(sql).run().on(&db).await;
         // Rails: `StatementInvalid` ("SQLite3::ReadOnlyException"), not `ReadOnlyError`.
         assert!(matches!(out, Err(Error::Database(_))), "{sql}: {out:?}");
     }

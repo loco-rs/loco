@@ -10,7 +10,7 @@ fn pg_url() -> Option<String> {
 
 async fn show(db: &Db, name: &str) -> String {
     let sql = format!("SHOW {name}");
-    raw::query::<(String,)>(&sql).one(db).await.unwrap().0
+    raw::query::<(String,)>(&sql).one().on(db).await.unwrap().0
 }
 
 #[test]
@@ -91,14 +91,14 @@ async fn postgres_set_constraints() {
         "CREATE TABLE bk_child (id bigint PRIMARY KEY, p bigint CONSTRAINT bk_child_p_fk REFERENCES bk_parent(id) DEFERRABLE)",
         "CREATE TABLE bk_other (id bigint PRIMARY KEY, p bigint CONSTRAINT bk_other_p_fk REFERENCES bk_parent(id) DEFERRABLE)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let insert = |t: &str| raw::execute(&format!("INSERT INTO {t} (id, p) VALUES (1, -1)"));
     // deferred ALL: the insert is accepted, the commit is where it fails
     let r = db
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &[]).await?;
-            insert("bk_child").run(tx).await?;
+            insert("bk_child").run().on(tx).await?;
             Ok(())
         })
         .await;
@@ -107,7 +107,7 @@ async fn postgres_set_constraints() {
     let r = db
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &["bk_child_p_fk"]).await?;
-            insert("bk_child").run(tx).await?;
+            insert("bk_child").run().on(tx).await?;
             set_constraints(tx, ConstraintMode::Immediate, &["bk_child_p_fk"]).await?;
             Ok(())
         })
@@ -117,7 +117,7 @@ async fn postgres_set_constraints() {
     let r = db
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &["bk_other_p_fk"]).await?;
-            insert("bk_child").run(tx).await?;
+            insert("bk_child").run().on(tx).await?;
             Ok(())
         })
         .await;
@@ -132,6 +132,6 @@ async fn postgres_set_constraints() {
         "DROP TABLE bk_child",
         "DROP TABLE bk_parent",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
 }

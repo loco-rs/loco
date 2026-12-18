@@ -20,7 +20,7 @@ note: the trait `Iterator` must be implemented
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
   --> tests/ui/r2_view_id_is_not_key.rs:28:11
    |
-28 |     ebook.destroy(db).await?;
+28 |     ebook.destroy().on(db).await?;
    |           ^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Writable` is not implemented for `Ebook`
@@ -43,8 +43,8 @@ note: required by a bound in `Record::destroy::{anon_assoc#0}`
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
   --> tests/ui/r2_view_id_is_not_key.rs:28:5
    |
-28 |     ebook.destroy(db).await?;
-   |     ^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+28 |     ebook.destroy().on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Writable` is not implemented for `Ebook`
   --> tests/ui/r2_view_id_is_not_key.rs:19:1
@@ -67,10 +67,10 @@ note: required by a bound in `destroy`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
-  --> tests/ui/r2_view_id_is_not_key.rs:28:23
+  --> tests/ui/r2_view_id_is_not_key.rs:28:28
    |
-28 |     ebook.destroy(db).await?;
-   |                       ^^^^^ unsatisfied trait bound
+28 |     ebook.destroy().on(db).await?;
+   |                            ^^^^^ unsatisfied trait bound
    |
 help: the trait `Writable` is not implemented for `Ebook`
   --> tests/ui/r2_view_id_is_not_key.rs:19:1

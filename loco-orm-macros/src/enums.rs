@@ -870,6 +870,7 @@ pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         #[derive(Clone, Debug)]
         #item
 
+        #[#p::terminals(crate = #p)]
         impl #name {
             /// The family member a base row is: its subtype's model, by the discriminator.
             pub fn from_base(__row: #base) -> #p::Result<Self> {
@@ -903,7 +904,7 @@ pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 __db: &E,
             ) -> #p::Result<::std::vec::Vec<Self>> {
                 let mut __out = ::std::vec::Vec::new();
-                for __row in __query.all(__db).await? {
+                for __row in __query.__in_all(__db).await? {
                     __out.push(Self::from_base(__row)?);
                 }
                 ::core::result::Result::Ok(__out)
@@ -931,7 +932,7 @@ pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 __query: #p::Query<#base>,
                 __db: &E,
             ) -> #p::Result<::std::string::String> {
-                let __rows = Self::all(__query.for_inspect("loading for inspect"), __db).await?;
+                let __rows = Self::__in_all(__query.for_inspect("loading for inspect"), __db).await?;
                 ::core::result::Result::Ok(#p::relation_text(
                     __rows.iter().map(Self::inspect).collect(),
                 ))
@@ -942,7 +943,7 @@ pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 __query: #p::Query<#base>,
                 __db: &E,
             ) -> #p::Result<::std::string::String> {
-                let __rows = Self::all(__query.for_inspect("loading for pp"), __db).await?;
+                let __rows = Self::__in_all(__query.for_inspect("loading for pp"), __db).await?;
                 ::core::result::Result::Ok(#p::relation_pretty(
                     __rows
                         .iter()
@@ -958,7 +959,7 @@ pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 __key: impl ::core::convert::Into<<#base as #p::Keyed>::Key>,
                 __db: &E,
             ) -> #p::Result<Self> {
-                Self::from_base(#p::Query::<#base>::new().find(__key, __db).await?)
+                Self::from_base(#p::Query::<#base>::new().__in_find(__key, __db).await?)
             }
         }
     })

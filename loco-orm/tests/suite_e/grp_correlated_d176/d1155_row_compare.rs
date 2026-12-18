@@ -37,7 +37,7 @@ async fn seed(db: &Db) {
         Event::new()
             .set(Event::day, day)
             .set(Event::seq, seq)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap();
     }
@@ -49,7 +49,7 @@ macro_rules! ids {
             .order(Event::day)
             .order(Event::seq)
             .select((Event::day, Event::seq))
-            .all($db)
+            .all().on($db)
             .await
             .unwrap()
     };

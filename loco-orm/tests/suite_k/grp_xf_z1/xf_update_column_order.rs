@@ -44,7 +44,7 @@ fn names(sql: &str) -> Vec<String> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen: Arc<Mutex<Vec<String>>> = Arc::default();
     let sink = seen.clone();
@@ -58,13 +58,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Thing::c, "z")
         .set(Thing::b, 1)
         .set(Thing::a, "x")
-        .create(db)
+        .create().on(db)
         .await?;
     thing
         .change()
         .set(Thing::c, "w")
         .set(Thing::a, "y")
-        .update(db)
+        .update().on(db)
         .await?;
     let sql = seen.lock().unwrap().clone();
     assert_eq!(names(&sql[0]), ["a", "b", "c"], "INSERT {}", sql[0]);

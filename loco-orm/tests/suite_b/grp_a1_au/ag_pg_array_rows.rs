@@ -24,7 +24,7 @@ async fn db() -> Option<Db> {
         "CREATE TABLE ag_arr_rows (id bigserial PRIMARY KEY, tags varchar[] NOT NULL DEFAULT '{}', \
          ratings integer[] NOT NULL DEFAULT '{}', nils text[] NOT NULL DEFAULT '{}', inils integer[] NOT NULL DEFAULT '{}', maybe varchar[])",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     Some(db)
 }
@@ -40,10 +40,10 @@ async fn round(db: &Db, tags: Vec<String>) {
         .set(ArrRow::nils, Vec::<Option<String>>::new())
         .set(ArrRow::inils, Vec::<Option<i32>>::new())
         .set(ArrRow::maybe, None)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
-    assert_eq!(ArrRow::find(row.id, db).await.unwrap().tags, tags);
+    assert_eq!(ArrRow::find(row.id).on(db).await.unwrap().tags, tags);
 }
 
 #[tokio::test]
@@ -77,10 +77,10 @@ async fn strings_and_integers_round_trip() {
         )
         .set(ArrRow::inils, vec![Some(1), None, Some(3)])
         .set(ArrRow::maybe, Some(s(&["x"])))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let found = ArrRow::find(row.id, &db).await.unwrap();
+    let found = ArrRow::find(row.id).on(&db).await.unwrap();
     assert_eq!(found.ratings, vec![1, -2, 3]);
     // Nil elements are NULL, not the string "NULL" (Rails `test_contains_nils`).
     assert_eq!(
@@ -96,12 +96,12 @@ async fn strings_and_integers_round_trip() {
     assert_eq!(found.maybe, Some(s(&["x"])));
     // Defaults come back as empty arrays.
     raw::execute("INSERT INTO ag_arr_rows DEFAULT VALUES")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     let d = ArrRow::query()
         .order(ArrRow::id.desc())
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -116,7 +116,7 @@ async fn update_and_where(db: &Db) {
         .set(ArrRow::nils, Vec::<Option<String>>::new())
         .set(ArrRow::inils, Vec::<Option<i32>>::new())
         .set(ArrRow::maybe, None)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
     // Mutating the array (push) and an element (replace) persist.
@@ -126,23 +126,23 @@ async fn update_and_where(db: &Db) {
     let row = row
         .change()
         .set(ArrRow::tags, tags)
-        .update(db)
+        .update().on(db)
         .await
         .unwrap();
     assert_eq!(
-        ArrRow::find(row.id, db).await.unwrap().tags,
+        ArrRow::find(row.id).on(db).await.unwrap().tags,
         s(&["z", "b", "c"])
     );
     // where by an array value.
     let hit = ArrRow::query()
         .filter(ArrRow::tags.eq(s(&["z", "b", "c"])))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap();
     assert_eq!(hit.len(), 1);
     let miss = ArrRow::query()
         .filter(ArrRow::tags.eq(s(&["z"])))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap();
     assert!(miss.is_empty());

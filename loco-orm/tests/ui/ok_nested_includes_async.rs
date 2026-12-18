@@ -45,7 +45,7 @@ pub struct Address {
 async fn three_levels(tx: &Transaction<'_>) -> Result<usize> {
     let address = Address::query()
         .includes(Address::author.includes(Author::posts.includes(Post::comments.includes(Comment::votes))))
-        .find(1, tx)
+        .find(1).on(tx)
         .await?;
     let posts = address.author().posts();
     Ok(posts.iter().map(|p| p.comments().iter().map(|c| c.votes().len()).sum::<usize>()).sum())

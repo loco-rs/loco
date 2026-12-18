@@ -969,6 +969,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
+#[crate::terminals]
 impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
     /// need a query (`unique`) run when the records are written.
@@ -1247,7 +1248,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::New(_) => None,
         };
         let stored = match (&owner_key, already) {
-            (Some(key), false) => crate::query::related_query::<R>(key).all(db).await?,
+            (Some(key), false) => crate::query::related_query::<R>(key).__in_all(db).await?,
             _ => Vec::new(),
         };
         let mut rows = Vec::with_capacity(stored.len());
@@ -2216,7 +2217,7 @@ where
         let Some(key) = R::source_key(owner) else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let total = crate::query::related_query::<R>(&key).__in_count(db).await?;
         let named = usize::from(self.child.as_ref().is_some_and(|c| c.__stored().is_some()));
         out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
         Ok(())

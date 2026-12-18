@@ -17,7 +17,7 @@ use common::UpOnly;
 /// Leave no schema behind: `relations`-style probes elsewhere count relations database-wide.
 async fn drop_schema(db: &Db, name: &str) {
     raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
 }
@@ -43,7 +43,7 @@ async fn num_indices_named(db: &Db, name: &str) -> usize {
          WHERE pg_class.relname = $1 AND pg_class.relnamespace = current_schema()::regnamespace",
     )
     .bind(name.to_owned())
-    .all(db)
+    .all().on(db)
     .await
     .unwrap()
     .len()
@@ -86,7 +86,7 @@ async fn adapters__postgresql__rename_table__renaming_a_table_also_renames_the_p
     .await;
     let (seq,): (String,) =
         raw::query::<(String,)>("SELECT pg_get_serial_sequence('after_rename', 'id')")
-            .one(&db)
+            .one().on(&db)
             .await
             .unwrap();
     assert!(seq.ends_with("after_rename_id_seq"), "{seq}");
@@ -117,11 +117,11 @@ async fn adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_
     // once for the database, in `public`, which the test schema's search_path does not see.
     // A previous test may have left it in its own schema (py_pg_rename_table creates it there): install it in `public`.
     raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" SCHEMA public")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     assert_renames_index(&db, |s| {

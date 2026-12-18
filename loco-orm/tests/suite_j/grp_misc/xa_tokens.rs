@@ -40,12 +40,12 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
     raw::execute(
         "CREATE TABLE xa_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let person = Person::new()
         .set(Person::name, "a")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let sid = person
@@ -53,7 +53,7 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
         .unwrap();
     for (seconds, found) in [(0, true), (3599, true), (3600, false), (7200, false)] {
         offset.store(seconds, Ordering::SeqCst);
-        let got = Person::find_signed(&sid, &db).await.unwrap().is_some();
+        let got = Person::find_signed(&sid).on(&db).await.unwrap().is_some();
         assert_eq!(got, found, "{seconds}s after signing");
     }
 }

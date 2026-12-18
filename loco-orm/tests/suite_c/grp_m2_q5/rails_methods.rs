@@ -64,13 +64,13 @@ fn ph(db: &Db, text: &str) -> String {
 }
 
 async fn seed(db: &Db) -> Result<()> {
-    raw::execute("DELETE FROM rm_posts").run(db).await?;
+    raw::execute("DELETE FROM rm_posts").run().on(db).await?;
     for (title, votes) in [("a", 1), ("b", 2), ("c", 3), ("d", 4), ("e", 5), ("f", 6)] {
         Post::new()
             .set(Post::title, title)
             .set(Post::votes, votes)
             .set(Post::published, false)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -82,7 +82,7 @@ fn titles(rows: Vec<Post>) -> Vec<String> {
 
 async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let log: Log = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&log);
@@ -100,7 +100,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     take(log);
     let all = Post::query()
         .order(Post::id.asc())
-        .pluck(Post::title, db)
+        .pluck(Post::title).on(db)
         .await?;
     assert_eq!(all, ["a", "b", "c", "d", "e", "f"]);
     assert_eq!(
@@ -110,7 +110,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     let first = Post::query()
         .filter(Post::votes.ge(3))
         .order(Post::id.asc())
-        .pick(Post::title, db)
+        .pick(Post::title).on(db)
         .await?;
     assert_eq!(first.as_deref(), Some("c"));
     assert_eq!(
@@ -123,18 +123,18 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     let pairs = Post::query()
         .filter(Post::votes.le(2))
         .order(Post::id.asc())
-        .pluck((Post::title, Post::votes), db)
+        .pluck((Post::title, Post::votes)).on(db)
         .await?;
     assert_eq!(pairs, [("a".to_owned(), 1), ("b".to_owned(), 2)]);
     assert!(Post::query()
         .filter(Post::votes.gt(99))
-        .pick(Post::title, db)
+        .pick(Post::title).on(db)
         .await?
         .is_none());
 
     // `second` .. `fifth` and `second_to_last` / `third_to_last`, by primary key.
     let nth = |p: Option<Post>| p.map(|p| p.title);
-    assert_eq!(nth(Post::second(db).await?).as_deref(), Some("b"));
+    assert_eq!(nth(Post::second().on(db).await?).as_deref(), Some("b"));
     assert_eq!(
         sent(log),
         ph(
@@ -144,10 +144,10 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
             )
         )
     );
-    assert_eq!(nth(Post::third(db).await?).as_deref(), Some("c"));
-    assert_eq!(nth(Post::fourth(db).await?).as_deref(), Some("d"));
-    assert_eq!(nth(Post::fifth(db).await?).as_deref(), Some("e"));
-    assert_eq!(nth(Post::second_to_last(db).await?).as_deref(), Some("e"));
+    assert_eq!(nth(Post::third().on(db).await?).as_deref(), Some("c"));
+    assert_eq!(nth(Post::fourth().on(db).await?).as_deref(), Some("d"));
+    assert_eq!(nth(Post::fifth().on(db).await?).as_deref(), Some("e"));
+    assert_eq!(nth(Post::second_to_last().on(db).await?).as_deref(), Some("e"));
     assert_eq!(
         sent(log),
         ph(
@@ -157,20 +157,20 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
             )
         )
     );
-    assert_eq!(nth(Post::third_to_last(db).await?).as_deref(), Some("d"));
+    assert_eq!(nth(Post::third_to_last().on(db).await?).as_deref(), Some("d"));
     // On a query: its own filter and order.
     let q = || Post::query().filter(Post::votes.le(3));
-    assert_eq!(nth(q().second(db).await?).as_deref(), Some("b"));
-    assert_eq!(nth(q().third(db).await?).as_deref(), Some("c"));
-    assert!(q().fourth(db).await?.is_none());
-    assert!(q().fifth(db).await?.is_none());
-    assert_eq!(nth(q().second_to_last(db).await?).as_deref(), Some("b"));
-    assert_eq!(nth(q().third_to_last(db).await?).as_deref(), Some("a"));
+    assert_eq!(nth(q().second().on(db).await?).as_deref(), Some("b"));
+    assert_eq!(nth(q().third().on(db).await?).as_deref(), Some("c"));
+    assert!(q().fourth().on(db).await?.is_none());
+    assert!(q().fifth().on(db).await?.is_none());
+    assert_eq!(nth(q().second_to_last().on(db).await?).as_deref(), Some("b"));
+    assert_eq!(nth(q().third_to_last().on(db).await?).as_deref(), Some("a"));
     let by_votes = Post::query().order(Post::votes.desc());
-    assert_eq!(nth(by_votes.second(db).await?).as_deref(), Some("e"));
+    assert_eq!(nth(by_votes.second().on(db).await?).as_deref(), Some("e"));
 
     // `take_n`: up to n rows, in no particular order, and no ORDER BY added.
-    let some = Post::take_n(2, db).await?;
+    let some = Post::take_n(2).on(db).await?;
     assert_eq!(some.len(), 2);
     assert_eq!(
         sent(log),
@@ -179,18 +179,18 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     let few = Post::query()
         .filter(Post::votes.le(2))
         .order(Post::id.asc())
-        .take_n(5, db)
+        .take_n(5).on(db)
         .await?;
     assert_eq!(titles(few), ["a", "b"]);
     // `n` replaces a limit already on the query, as Rails `limit(n)` does.
-    assert_eq!(Post::query().limit(1).take_n(5, db).await?.len(), 5);
-    assert_eq!(Post::query().limit(5).take_n(1, db).await?.len(), 1);
+    assert_eq!(Post::query().limit(1).take_n(5).on(db).await?.len(), 5);
+    assert_eq!(Post::query().limit(5).take_n(1).on(db).await?.len(), 1);
     Ok(())
 }
 
 async fn calculations(db: &Db, log: &Log) -> Result<()> {
     take(log);
-    let total = Post::query().calculate(sum(Post::votes), db).await?;
+    let total = Post::query().calculate(sum(Post::votes)).on(db).await?;
     assert_eq!(total, Some(21));
     if db.dialect() == Dialect::Sqlite {
         assert_eq!(
@@ -207,17 +207,17 @@ async fn calculations(db: &Db, log: &Log) -> Result<()> {
     }
     let n = Post::query()
         .filter(Post::votes.gt(4))
-        .calculate(count(), db)
+        .calculate(count()).on(db)
         .await?;
     assert_eq!(n, Some(2));
-    let top = Post::query().calculate(max(Post::votes), db).await?;
+    let top = Post::query().calculate(max(Post::votes)).on(db).await?;
     assert_eq!(top, Some(6));
-    let low = Post::query().calculate(min(Post::title), db).await?;
+    let low = Post::query().calculate(min(Post::title)).on(db).await?;
     assert_eq!(low.as_deref(), Some("a"));
     // No matching row: SUM is NULL.
     let none = Post::query()
         .filter(Post::votes.gt(99))
-        .calculate(sum(Post::votes), db)
+        .calculate(sum(Post::votes)).on(db)
         .await?;
     assert_eq!(none, None);
     Ok(())
@@ -226,20 +226,20 @@ async fn calculations(db: &Db, log: &Log) -> Result<()> {
 async fn counters(db: &Db, log: &Log) -> Result<()> {
     let post = Post::query()
         .filter(Post::title.eq("a"))
-        .take_or_fail(db)
+        .take_or_fail().on(db)
         .await?;
     take(log);
 
     // In memory: a pending change, written with `update`.
-    let up = post.increment(Post::votes, 10)?.update(db).await?;
+    let up = post.increment(Post::votes, 10)?.update().on(db).await?;
     assert_eq!(up.votes, 11);
-    let down = up.decrement(Post::votes, 1)?.update(db).await?;
+    let down = up.decrement(Post::votes, 1)?.update().on(db).await?;
     assert_eq!(down.votes, 10);
-    let on = down.toggle(Post::published).update(db).await?;
+    let on = down.toggle(Post::published).update().on(db).await?;
     assert!(on.published);
-    let off = on.toggle(Post::published).update(db).await?;
+    let off = on.toggle(Post::published).update().on(db).await?;
     assert!(!off.published);
-    assert_eq!(Post::find(post.id, db).await?.votes, 10);
+    assert_eq!(Post::find(post.id).on(db).await?.votes, 10);
     // Out of range for the column is an error, not a wrap.
     assert!(off.increment(Post::votes, i64::from(i32::MAX)).is_err());
     assert!(off.decrement(Post::votes, i64::MIN).is_err());
@@ -247,7 +247,7 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
     // `_or_fail`: one atomic UPDATE from the stored value, answered with the stored row.
     take(log);
     let stale = off.clone();
-    let added = stale.increment_now(Post::votes, 5, db).await?;
+    let added = stale.increment_now(Post::votes, 5).on(db).await?;
     assert_eq!(added.votes, 15);
     let sql = take(log);
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -259,14 +259,14 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
         )
     );
     // From the stored value, not the stale copy.
-    let again = stale.increment_now(Post::votes, 5, db).await?;
+    let again = stale.increment_now(Post::votes, 5).on(db).await?;
     assert_eq!(again.votes, 20);
-    let less = again.decrement_now(Post::votes, 20, db).await?;
+    let less = again.decrement_now(Post::votes, 20).on(db).await?;
     assert_eq!(less.votes, 0);
-    let flipped = less.toggle_now(Post::published, db).await?;
+    let flipped = less.toggle_now(Post::published).on(db).await?;
     assert!(flipped.published);
-    assert!(Post::find(post.id, db).await?.published);
-    let back = flipped.toggle_now(Post::published, db).await?;
+    assert!(Post::find(post.id).on(db).await?.published);
+    let back = flipped.toggle_now(Post::published).on(db).await?;
     assert!(!back.published);
 
     // A deleted row: the persisted forms fail.
@@ -274,18 +274,18 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
         .set(Post::title, "gone")
         .set(Post::votes, 0)
         .set(Post::published, false)
-        .create(db)
+        .create().on(db)
         .await?;
     let copy = gone.clone();
-    gone.destroy(db).await?;
-    assert!(copy.increment_now(Post::votes, 1, db).await.is_err());
+    gone.destroy().on(db).await?;
+    assert!(copy.increment_now(Post::votes, 1).on(db).await.is_err());
     Ok(())
 }
 
 async fn locks(db: &Db, log: &Log) -> Result<()> {
     let post = Post::query()
         .filter(Post::title.eq("b"))
-        .take_or_fail(db)
+        .take_or_fail().on(db)
         .await?;
     take(log);
     let tx = db.begin().await?;
@@ -307,28 +307,28 @@ async fn locks(db: &Db, log: &Log) -> Result<()> {
     let votes = post
         .with_lock(db, async |tx, row: Post| -> Result<i32> {
             let next = row.votes + 100;
-            row.change().set(Post::votes, next).update(tx).await?;
+            row.change().set(Post::votes, next).update().on(tx).await?;
             Ok(next)
         })
         .await?;
     assert_eq!(votes, 102);
-    assert_eq!(Post::find(post.id, db).await?.votes, 102);
+    assert_eq!(Post::find(post.id).on(db).await?.votes, 102);
     // `Err` rolls back.
     let failed: Result<()> = post
         .with_lock(db, async |tx, row: Post| -> Result<()> {
-            row.change().set(Post::votes, 0).update(tx).await?;
+            row.change().set(Post::votes, 0).update().on(tx).await?;
             Err(loco_orm::Error::Configuration("stop".into()))
         })
         .await;
     assert!(failed.is_err());
-    assert_eq!(Post::find(post.id, db).await?.votes, 102);
+    assert_eq!(Post::find(post.id).on(db).await?.votes, 102);
     Ok(())
 }
 
 async fn destroys(db: &Db, log: &Log) -> Result<()> {
     // `delete_by`: one DELETE, no callbacks, the number of rows.
     take(log);
-    let n = Post::delete_by(Post::title.eq("f"), db).await?;
+    let n = Post::delete_by(Post::title.eq("f")).on(db).await?;
     assert_eq!(n, 1);
     assert_eq!(
         sent(log),
@@ -336,13 +336,13 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
     );
     let n = Post::query()
         .filter(Post::votes.gt(99))
-        .delete_by(Post::title.eq("e"), db)
+        .delete_by(Post::title.eq("e")).on(db)
         .await?;
     assert_eq!(n, 0);
 
     // `destroy_by`: load the matching rows, then delete each one as a record.
     take(log);
-    let gone = Post::destroy_by(Post::title.eq("e"), db).await?;
+    let gone = Post::destroy_by(Post::title.eq("e")).on(db).await?;
     assert_eq!(titles(gone), ["e"]);
     let sql = take(log);
     assert_eq!(
@@ -360,7 +360,7 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
         .any(|s| s.starts_with(r#"DELETE FROM "rm_posts""#)));
     assert!(Post::query()
         .filter(Post::title.eq("e"))
-        .first(db)
+        .first().on(db)
         .await?
         .is_none());
 
@@ -368,19 +368,19 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
     let low = Post::query()
         .filter(Post::votes.le(3))
         .order(Post::id.asc())
-        .destroy_all(db)
+        .destroy_all().on(db)
         .await?;
     // "a" is at 0 votes after the counter checks.
     assert_eq!(titles(low), ["a", "c"]);
     let left = Post::query()
         .order(Post::id.asc())
-        .pluck(Post::title, db)
+        .pluck(Post::title).on(db)
         .await?;
     assert_eq!(left, ["b", "d"]);
 
     // `destroy_all` on the model: every row, one DELETE each.
     take(log);
-    let all = Post::destroy_all(db).await?;
+    let all = Post::destroy_all().on(db).await?;
     assert_eq!(all.len(), 2);
     let sql = take(log);
     assert_eq!(
@@ -389,7 +389,7 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
             .count(),
         2
     );
-    assert_eq!(Post::count(db).await?, 0);
+    assert_eq!(Post::count().on(db).await?, 0);
     Ok(())
 }
 
@@ -420,6 +420,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE rm_posts").run(&db).await?;
+    raw::execute("DROP TABLE rm_posts").run().on(&db).await?;
     Ok(())
 }

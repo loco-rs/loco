@@ -114,9 +114,9 @@ impl Callbacks for Note {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
-    let note = Note::new().set(Note::title, "a").create(db).await.unwrap();
+    let note = Note::new().set(Note::title, "a").create().on(db).await.unwrap();
     assert_eq!(
         take(),
         [
@@ -136,7 +136,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             "after_save_3",
         ]
     );
-    note.destroy(db).await.unwrap();
+    note.destroy().on(db).await.unwrap();
     assert_eq!(
         take(),
         [
@@ -154,7 +154,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     // a halt in before_validation is `RecordInvalid`, not `RecordNotSaved`
     let halted = Note::new()
         .set(Note::title, "abort")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert!(matches!(halted, Error::Validation(_)), "{halted:?}");
@@ -163,7 +163,7 @@ async fn run(db: &Db, ddl: &[&str]) {
 
     // a `before_*` that halts after an `around_save` began: that around's after half still runs, innermost
     // first, with no stored row (Rails: the code after `yield` goes on)
-    let stopped = Note::new().set(Note::title, "stop").create(db).await;
+    let stopped = Note::new().set(Note::title, "stop").create().on(db).await;
     assert!(stopped.is_err());
     assert_eq!(
         take(),
@@ -215,7 +215,7 @@ async fn postgres_callback_order() {
     )
     .await;
     raw::execute("DROP TABLE xc_co_notes")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

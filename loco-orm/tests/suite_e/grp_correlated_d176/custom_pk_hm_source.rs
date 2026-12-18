@@ -50,28 +50,28 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
 async fn has_many_through_with_custom_primary_key_on_has_many_source() {
     for db in common::dbs("cp_hm_source").await {
         for statement in ddl(db.dialect()) {
-            raw::execute(statement).run(&db).await.unwrap();
+            raw::execute(statement).run().on(&db).await.unwrap();
         }
         let david = Author::new()
             .set(Author::name, "David")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let bob = Author::new()
             .set(Author::name, "Bob")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let post = Post::new()
             .set(Post::title, "thinking")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         for author in [&david, &bob] {
             Categorization::new()
                 .set(Categorization::post_id, *post.id.get())
                 .set(Categorization::category_id, *author.id.get())
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
         }
@@ -79,7 +79,7 @@ async fn has_many_through_with_custom_primary_key_on_has_many_source() {
         let names: Vec<String> = post
             .related(Post::authors_using_custom_pk)
             .order(Author::id)
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap()
             .into_iter()

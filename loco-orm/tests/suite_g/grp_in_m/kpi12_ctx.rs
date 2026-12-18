@@ -40,63 +40,63 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
         .set(Note::owner, owner)
         .set(Note::body, "a")
         .set(Note::qty, 1)
-        .create(ex)
+        .create().on(ex)
         .await?;
     let b = Note::new()
         .set(Note::owner, owner)
         .set(Note::body, "b")
         .set(Note::qty, 2)
-        .create(ex)
+        .create().on(ex)
         .await?;
     let c = Note::new()
         .set(Note::owner, owner)
         .set(Note::body, "c")
         .set(Note::qty, 3)
-        .create(ex)
+        .create().on(ex)
         .await?;
 
     // find.by_key, find.many_by_keys, find.ids
-    assert_eq!(Note::find(a.id, ex).await?.body, "a");
-    let two = mine(owner).find_many([a.id, c.id], ex).await?;
+    assert_eq!(Note::find(a.id).on(ex).await?.body, "a");
+    let two = mine(owner).find_many([a.id, c.id]).on(ex).await?;
     assert_eq!(two.len(), 2);
     assert_eq!(
-        mine(owner).order(Note::id).ids(ex).await?,
+        mine(owner).order(Note::id).ids().on(ex).await?,
         [a.id, b.id, c.id]
     );
 
     // find.by, find.first, find.last, find.sole, find.exists, find.all
-    let by = mine(owner).find_by(Note::body.eq("b"), ex).await?;
+    let by = mine(owner).find_by(Note::body.eq("b")).on(ex).await?;
     assert_eq!(by.map(|n| n.id), Some(b.id));
     assert!(mine(owner)
-        .find_by(Note::body.eq("zz"), ex)
+        .find_by(Note::body.eq("zz")).on(ex)
         .await?
         .is_none());
     assert_eq!(
-        mine(owner).order(Note::id).first(ex).await?.unwrap().id,
+        mine(owner).order(Note::id).first().on(ex).await?.unwrap().id,
         a.id
     );
     assert_eq!(
-        mine(owner).order(Note::id).last(ex).await?.unwrap().id,
+        mine(owner).order(Note::id).last().on(ex).await?.unwrap().id,
         c.id
     );
-    assert_eq!(mine(owner).filter(Note::qty.eq(2)).sole(ex).await?.id, b.id);
+    assert_eq!(mine(owner).filter(Note::qty.eq(2)).sole().on(ex).await?.id, b.id);
     assert!(matches!(
-        mine(owner).sole(ex).await,
+        mine(owner).sole().on(ex).await,
         Err(loco_orm::Error::MultipleRows { .. })
     ));
     assert!(matches!(
-        mine(owner).filter(Note::qty.eq(99)).sole(ex).await,
+        mine(owner).filter(Note::qty.eq(99)).sole().on(ex).await,
         Err(loco_orm::Error::NotFound { .. })
     ));
-    assert!(mine(owner).filter(Note::qty.eq(3)).exists(ex).await?);
-    assert!(!mine(owner).filter(Note::qty.eq(99)).exists(ex).await?);
-    assert_eq!(mine(owner).all(ex).await?.len(), 3);
+    assert!(mine(owner).filter(Note::qty.eq(3)).exists().on(ex).await?);
+    assert!(!mine(owner).filter(Note::qty.eq(99)).exists().on(ex).await?);
+    assert_eq!(mine(owner).all().on(ex).await?.len(), 3);
 
     // find.pluck
     let bodies: Vec<String> = mine(owner)
         .order(Note::id)
         .select(Note::body)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(bodies, ["a", "b", "c"]);
 
@@ -108,8 +108,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
                 .set(Note::owner, owner)
                 .set(Note::body, "d")
                 .set(Note::qty, 4),
-            ex,
-        )
+        ).on(ex)
         .await?;
     assert!(created);
     let (found, created) = mine(owner)
@@ -119,8 +118,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
                 .set(Note::owner, owner)
                 .set(Note::body, "d")
                 .set(Note::qty, 9),
-            ex,
-        )
+        ).on(ex)
         .await?;
     assert!(!created && found.id == made.id && found.qty == 4);
     let (_, created) = mine(owner)
@@ -130,8 +128,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
                 .set(Note::owner, owner)
                 .set(Note::body, "e")
                 .set(Note::qty, 5),
-            ex,
-        )
+        ).on(ex)
         .await?;
     assert!(created);
     let (again, created) = mine(owner)
@@ -141,37 +138,36 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
                 .set(Note::owner, owner)
                 .set(Note::body, "e")
                 .set(Note::qty, 6),
-            ex,
-        )
+        ).on(ex)
         .await?;
     assert!(!created && again.qty == 5);
 
     // write.update, find.reload
-    let updated = b.clone().change().set(Note::qty, 20).update(ex).await?;
+    let updated = b.clone().change().set(Note::qty, 20).update().on(ex).await?;
     assert_eq!(updated.qty, 20);
-    assert_eq!(b.reload(ex).await?.qty, 20);
+    assert_eq!(b.reload().on(ex).await?.qty, 20);
 
     // write.update_all
     let n = mine(owner)
         .filter(Note::qty.ge(4))
         .change()
         .set(Note::qty, 7)
-        .update_all(ex)
+        .update_all().on(ex)
         .await?;
     assert_eq!(n, 3);
 
     // write.delete, write.delete_all
     let aid = a.id;
-    a.destroy(ex).await?;
+    a.destroy().on(ex).await?;
     assert!(matches!(
-        Note::find(aid, ex).await,
+        Note::find(aid).on(ex).await,
         Err(loco_orm::Error::NotFound { .. })
     ));
-    let gone = mine(owner).filter(Note::qty.eq(7)).delete_all(ex).await?;
+    let gone = mine(owner).filter(Note::qty.eq(7)).delete_all().on(ex).await?;
     assert_eq!(gone, 3);
-    assert_eq!(mine(owner).count(ex).await?, 1);
-    mine(owner).delete_all(ex).await?;
-    assert_eq!(mine(owner).count(ex).await?, 0);
+    assert_eq!(mine(owner).count().on(ex).await?, 1);
+    mine(owner).delete_all().on(ex).await?;
+    assert_eq!(mine(owner).count().on(ex).await?, 0);
     battery_more(ex, owner).await
 }
 
@@ -187,27 +183,27 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
             .set(Note::body, b)
             .set(Note::qty, q)
     });
-    assert_eq!(Note::insert_all(rows).run(ex).await?, 4);
+    assert_eq!(Note::insert_all(rows).run().on(ex).await?, 4);
     // agg.count, sum, avg, min, max, count_distinct
-    assert_eq!(mine().count(ex).await?, 4);
-    assert_eq!(mine().sum(Note::qty, ex).await?, Some(20));
-    assert_eq!(mine().average(Note::qty, ex).await?, Some(5.0));
-    assert_eq!(mine().minimum(Note::qty, ex).await?, Some(2));
-    assert_eq!(mine().maximum(Note::qty, ex).await?, Some(10));
-    let kinds = mine().select(count_distinct(Note::qty)).first(ex).await?;
+    assert_eq!(mine().count().on(ex).await?, 4);
+    assert_eq!(mine().sum(Note::qty).on(ex).await?, Some(20));
+    assert_eq!(mine().average(Note::qty).on(ex).await?, Some(5.0));
+    assert_eq!(mine().minimum(Note::qty).on(ex).await?, Some(2));
+    assert_eq!(mine().maximum(Note::qty).on(ex).await?, Some(10));
+    let kinds = mine().select(count_distinct(Note::qty)).first().on(ex).await?;
     assert_eq!(kinds, Some(3));
     let per: Vec<(i32, i64)> = mine()
         .group(Note::qty)
         .select((Note::qty, count()))
         .order(Note::qty)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(per, [(2, 1), (4, 2), (10, 1)]);
     // page.paginate
-    let page = mine().order(Note::id).paginate(2, 3, ex).await?;
+    let page = mine().order(Note::id).paginate(2, 3).on(ex).await?;
     assert_eq!((page.page, page.total_items, page.items.len()), (2, 4, 1));
     // batch.find_each, batch.in_batches, batch.stream
-    let mut rows = mine().order(Note::id).stream(ex).await?;
+    let mut rows = mine().order(Note::id).stream().on(ex).await?;
     let mut streamed = 0;
     while rows.next().await?.is_some() {
         streamed += 1;
@@ -220,48 +216,48 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     assert_eq!(mine().lock().skip_locked().all(ex).await?.len(), 4);
     assert_eq!(mine().lock().nowait().all(ex).await?.len(), 4);
     // conn.raw_query, conn.raw_execute
-    let (one,) = raw::query::<(i64,)>("SELECT 1").first(ex).await?.unwrap();
+    let (one,) = raw::query::<(i64,)>("SELECT 1").first().on(ex).await?.unwrap();
     assert_eq!(one, 1);
     let sql = if ex.dialect() == loco_orm::Dialect::Sqlite {
         "DELETE FROM kc_notes WHERE owner = ?"
     } else {
         "DELETE FROM kc_notes WHERE owner = $1"
     };
-    let gone = raw::execute(sql).bind(own.clone()).run(ex).await?;
+    let gone = raw::execute(sql).bind(own.clone()).run().on(ex).await?;
     assert_eq!(gone, 4);
-    assert_eq!(mine().count(ex).await?, 0);
+    assert_eq!(mine().count().on(ex).await?, 0);
     Ok(())
 }
 
 /// A read-only battery, for an executor that cannot write.
 async fn reads(ex: &impl Executor, owner: &str) -> Result<()> {
-    assert_eq!(mine(owner).count(ex).await?, 3);
+    assert_eq!(mine(owner).count().on(ex).await?, 3);
     assert_eq!(
-        Note::find(mine(owner).first(ex).await?.unwrap().id, ex)
+        Note::find(mine(owner).first().on(ex).await?.unwrap().id).on(ex)
             .await?
             .owner,
         owner
     );
-    assert!(mine(owner).filter(Note::body.eq("b")).exists(ex).await?);
-    assert_eq!(mine(owner).order(Note::id).ids(ex).await?.len(), 3);
+    assert!(mine(owner).filter(Note::body.eq("b")).exists().on(ex).await?);
+    assert_eq!(mine(owner).order(Note::id).ids().on(ex).await?.len(), 3);
     assert_eq!(
         mine(owner)
-            .find_many([mine(owner).first(ex).await?.unwrap().id], ex)
+            .find_many([mine(owner).first().on(ex).await?.unwrap().id]).on(ex)
             .await?
             .len(),
         1
     );
-    assert!(mine(owner).find_by(Note::body.eq("c"), ex).await?.is_some());
+    assert!(mine(owner).find_by(Note::body.eq("c")).on(ex).await?.is_some());
     assert_eq!(
-        mine(owner).filter(Note::qty.eq(2)).sole(ex).await?.body,
+        mine(owner).filter(Note::qty.eq(2)).sole().on(ex).await?.body,
         "b"
     );
-    assert_eq!(mine(owner).all(ex).await?.len(), 3);
-    assert!(mine(owner).order(Note::id).last(ex).await?.is_some());
+    assert_eq!(mine(owner).all().on(ex).await?.len(), 3);
+    assert!(mine(owner).order(Note::id).last().on(ex).await?.is_some());
     let bodies: Vec<String> = mine(owner)
         .order(Note::id)
         .select(Note::body)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(bodies, ["a", "b", "c"]);
     Ok(())
@@ -273,7 +269,7 @@ async fn seed(db: &Db, owner: &str) {
             .set(Note::owner, owner)
             .set(Note::body, body)
             .set(Note::qty, qty)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap();
     }
@@ -294,18 +290,18 @@ async fn each_db(
         let db = Db::connect_with(opts(ConnectOptions::new(&url)))
             .await
             .unwrap();
-        raw::execute(SQLITE_DDL).run(&db).await.unwrap();
+        raw::execute(SQLITE_DDL).run().on(&db).await.unwrap();
         out.push(("sqlite", db));
     }
     if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kc_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         let opts = opts(
@@ -313,7 +309,7 @@ async fn each_db(
                 .session_variable("search_path", loco_orm::SessionValue::Text(schema.clone())),
         );
         let db = Db::connect_with(opts).await.unwrap();
-        raw::execute(PG_DDL).run(&db).await.unwrap();
+        raw::execute(PG_DDL).run().on(&db).await.unwrap();
         out.push(("postgres", db));
     }
     scratch::Held::new(out, [dir])
@@ -422,7 +418,7 @@ async fn stmt_timeout() {
             continue;
         }
         let err = raw::query::<(i32,)>("SELECT 1 FROM pg_sleep(5)")
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
@@ -446,7 +442,7 @@ async fn sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -458,7 +454,7 @@ async fn sqlite_wal() {
 #[tokio::test]
 async fn sqlite_memory() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    raw::execute(SQLITE_DDL).run(&db).await.unwrap();
+    raw::execute(SQLITE_DDL).run().on(&db).await.unwrap();
     battery(&db, "sqlite").await.unwrap();
     nest!(&db, "sqlite"; t s1).unwrap();
 }
@@ -468,10 +464,10 @@ async fn pg_schema() {
         return;
     };
     // Same-named table in public; the unqualified name must resolve to the schema's.
-    raw::execute(PG_DDL).run(&db).await.unwrap();
+    raw::execute(PG_DDL).run().on(&db).await.unwrap();
     battery(&db, "postgres").await.unwrap();
     let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -496,7 +492,7 @@ async fn concurrent(n: usize, name: &str) {
             t.await.unwrap().unwrap();
         }
         assert_eq!(
-            Note::all(&db).await.unwrap().len(),
+            Note::all().on(&db).await.unwrap().len(),
             0,
             "{d}: every task cleaned up"
         );
@@ -528,7 +524,7 @@ async fn tx_failed() {
             .set(Note::owner, &owner)
             .set(Note::body, "dup")
             .set(Note::qty, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let outcome: Result<()> = db
@@ -538,16 +534,16 @@ async fn tx_failed() {
                     .set(Note::owner, &owner)
                     .set(Note::body, "dup")
                     .set(Note::qty, 2)
-                    .create(tx)
+                    .create().on(tx)
                     .await;
                 assert!(dup.is_err());
-                let after = Note::all(tx).await;
-                let found = Note::find_by(Note::body.eq("dup"), tx).await;
+                let after = Note::all().on(tx).await;
+                let found = Note::find_by(Note::body.eq("dup")).on(tx).await;
                 let made = Note::new()
                     .set(Note::owner, &owner)
                     .set(Note::body, "later")
                     .set(Note::qty, 3)
-                    .create(tx)
+                    .create().on(tx)
                     .await;
                 if d == "postgres" {
                     assert!(
@@ -562,7 +558,7 @@ async fn tx_failed() {
             .await;
         assert!(outcome.is_err());
         // rolled back: only the committed row remains, and the pool is usable
-        assert_eq!(Note::all(&db).await.unwrap().len(), 1);
+        assert_eq!(Note::all().on(&db).await.unwrap().len(), 1);
 
         // a savepoint isolates the failure; the outer transaction carries on with the battery
         db.transaction(async |tx| -> Result<()> {
@@ -572,7 +568,7 @@ async fn tx_failed() {
                         .set(Note::owner, &owner)
                         .set(Note::body, "dup")
                         .set(Note::qty, 9)
-                        .create(sp)
+                        .create().on(sp)
                         .await?;
                     Ok(())
                 })
@@ -583,7 +579,7 @@ async fn tx_failed() {
         .await
         .unwrap();
         Note::filter(Note::owner.eq(&owner))
-            .delete_all(&db)
+            .delete_all().on(&db)
             .await
             .unwrap();
     }
@@ -600,15 +596,15 @@ async fn cancel() {
                     .set(Note::owner, &owner)
                     .set(Note::body, "x")
                     .set(Note::qty, 1)
-                    .create(tx)
+                    .create().on(tx)
                     .await?;
-                Note::find_by(Note::body.eq("x"), tx).await?;
+                Note::find_by(Note::body.eq("x")).on(tx).await?;
                 Note::filter(Note::owner.eq(&owner))
                     .change()
                     .set(Note::qty, 2)
-                    .update_all(tx)
+                    .update_all().on(tx)
                     .await?;
-                Note::filter(Note::owner.eq(&owner)).delete_all(tx).await?;
+                Note::filter(Note::owner.eq(&owner)).delete_all().on(tx).await?;
                 Ok(())
             }));
             let mut polls = 0u32;
@@ -634,7 +630,7 @@ async fn cancel() {
             // the single connection is back and nothing half-written survives
             assert_eq!(
                 Note::filter(Note::owner.eq(&owner))
-                    .count(&db)
+                    .count().on(&db)
                     .await
                     .unwrap(),
                 0,
@@ -654,7 +650,7 @@ async fn stmt_cache_evict() {
             .set(Note::owner, &owner)
             .set(Note::body, "seed")
             .set(Note::qty, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         for i in 0..1000i64 {
@@ -663,7 +659,7 @@ async fn stmt_cache_evict() {
                 "SELECT count(*) FROM kc_notes WHERE qty > {}",
                 -i - 1
             ))
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -671,7 +667,7 @@ async fn stmt_cache_evict() {
         }
         battery(&db, &format!("{owner}-b")).await.unwrap();
         Note::filter(Note::owner.eq(&owner))
-            .delete_all(&db)
+            .delete_all().on(&db)
             .await
             .unwrap();
     }
@@ -694,7 +690,7 @@ async fn tz_non_utc() {
             continue;
         }
         let (zone,) = raw::query::<(String,)>("SHOW TimeZone")
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();

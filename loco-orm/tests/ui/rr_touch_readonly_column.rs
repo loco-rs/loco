@@ -10,7 +10,7 @@ pub struct Person {
 }
 
 async fn write(db: &Db, person: Person) -> Result<()> {
-    person.touch_columns(Person::born_at, db).await?;
+    person.touch_columns(Person::born_at).on(db).await?;
     Ok(())
 }
 

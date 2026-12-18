@@ -64,6 +64,7 @@ fn expires_at<E: Executor>(
 
 /// `signed_id`, `find_signed` and `find_signed!` (Rails `ActiveRecord::SignedId`). Implemented for
 /// every keyed model whose key travels as JSON (numbers, strings, composite tuples).
+#[crate::terminals]
 pub trait SignedId: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
@@ -92,7 +93,7 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Option<Self>>> + Send {
-        Self::find_signed_with(token, Signing::new(), db)
+        Self::__in_find_signed_with(token, Signing::new(), db)
     }
 
     /// `Model.find_signed(token, purpose: .., on_rotation: ..)`.
@@ -101,7 +102,7 @@ where
         options: Signing,
         db: &E,
     ) -> impl Future<Output = Result<Option<Self>>> + Send {
-        crate::query::Query::<Self>::new().find_signed_with(token, options, db)
+        crate::query::Query::<Self>::new().__in_find_signed_with(token, options, db)
     }
 
     /// `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify,
@@ -110,7 +111,7 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
-        Self::find_signed_or_fail_with(token, Signing::new(), db)
+        Self::__in_find_signed_or_fail_with(token, Signing::new(), db)
     }
 
     /// `Model.find_signed!(token, purpose: .., on_rotation: ..)`.
@@ -119,7 +120,7 @@ where
         options: Signing,
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
-        crate::query::Query::<Self>::new().find_signed_or_fail_with(token, options, db)
+        crate::query::Query::<Self>::new().__in_find_signed_or_fail_with(token, options, db)
     }
 }
 
@@ -137,6 +138,7 @@ impl<M: crate::model::Model> crate::exec::SignedFamily for M {
 
 impl<M: Keyed> SignedId for M where M::Key: Serialize + DeserializeOwned {}
 
+#[crate::terminals]
 impl<M: Keyed, S, L> Query<M, S, L>
 where
     M::Key: Serialize + DeserializeOwned,
@@ -157,7 +159,7 @@ where
     where
         L: LoadSet<M>,
     {
-        self.find_signed_with(token, Signing::new(), db).await
+        self.__in_find_signed_with(token, Signing::new(), db).await
     }
 
     /// `relation.find_signed(token, purpose: .., on_rotation: ..)`.
@@ -175,7 +177,7 @@ where
             Err(Error::InvalidSignature(_)) => return Ok(None),
             Err(other) => return Err(other),
         };
-        match self.find(key, db).await {
+        match self.__in_find(key, db).await {
             Ok(record) => Ok(Some(record)),
             Err(Error::NotFound { .. }) => Ok(None),
             Err(other) => Err(other),
@@ -187,7 +189,7 @@ where
     where
         L: LoadSet<M>,
     {
-        self.find_signed_or_fail_with(token, Signing::new(), db)
+        self.__in_find_signed_or_fail_with(token, Signing::new(), db)
             .await
     }
 
@@ -202,7 +204,7 @@ where
         L: LoadSet<M>,
     {
         let key = Self::signed_key(token, &options, db)?;
-        self.find(key, db).await
+        self.__in_find(key, db).await
     }
 }
 
@@ -274,6 +276,7 @@ where
 
 /// `generate_token_for`, `find_by_token_for` and `find_by_token_for!` (Rails
 /// `ActiveRecord::TokenFor`).
+#[crate::terminals]
 pub trait GeneratesTokens: Keyed
 where
     Self::Key: Serialize + DeserializeOwned,
@@ -294,7 +297,7 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Option<Self>>> + Send {
-        crate::query::Query::<Self>::new().find_by_token_for::<P, E>(token, db)
+        crate::query::Query::<Self>::new().__in_find_by_token_for::<P, E>(token, db)
     }
 
     /// `Model.find_by_token_for!(:purpose, token)`.
@@ -302,12 +305,13 @@ where
         token: &str,
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
-        crate::query::Query::<Self>::new().find_by_token_for_or_fail::<P, E>(token, db)
+        crate::query::Query::<Self>::new().__in_find_by_token_for_or_fail::<P, E>(token, db)
     }
 }
 
 impl<M: Keyed> GeneratesTokens for M where M::Key: Serialize + DeserializeOwned {}
 
+#[crate::terminals]
 impl<M: Keyed, S> Query<M, S, ()>
 where
     M::Key: Serialize + DeserializeOwned,
@@ -339,7 +343,7 @@ where
             Err(Error::InvalidSignature(_)) => return Ok(None),
             Err(other) => return Err(other),
         };
-        match self.find(key, db).await {
+        match self.__in_find(key, db).await {
             Ok(record) if payload::<M, P>(&record)? == embedded => Ok(Some(record)),
             Ok(_) | Err(Error::NotFound { .. }) => Ok(None),
             Err(other) => Err(other),
@@ -354,7 +358,7 @@ where
         db: &E,
     ) -> Result<M> {
         let (key, embedded) = Self::token_payload::<P, E>(token, db)?;
-        let record = self.find(key, db).await?;
+        let record = self.__in_find(key, db).await?;
         if payload::<M, P>(&record)? == embedded {
             Ok(record)
         } else {

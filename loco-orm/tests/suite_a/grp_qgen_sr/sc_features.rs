@@ -186,23 +186,23 @@ async fn guide_unscope(db: &Db) -> Result<()> {
         Item::new()
             .set(Item::name, name)
             .set(Item::delta, delta)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     // `unscope(Annotate)` takes the notes off the statement; the rows are the same.
-    let plain = Item::query().order(Item::id.asc()).all(db).await?;
+    let plain = Item::query().order(Item::id.asc()).all().on(db).await?;
     let unannotated = Item::query()
         .annotate("note")
         .unscope(Clause::Annotate)
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(unannotated, plain);
     // A `HAVING` over an ungrouped query is taken off with `unscope(Having)`: every row.
     let all = Item::query()
         .having(Item::name.eq("zzz"))
         .unscope(Clause::Having)
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(all, 3);
     // An ungrouped `HAVING` over an aggregate runs on both dialects (a non-aggregate one, as in
@@ -210,13 +210,13 @@ async fn guide_unscope(db: &Db) -> Result<()> {
     let counted: Vec<i64> = Item::query()
         .having(sql::count().gt(2))
         .select(sql::count())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(counted, [3]);
     let none: Vec<i64> = Item::query()
         .having(sql::count().gt(5))
         .select(sql::count())
-        .all(db)
+        .all().on(db)
         .await?;
     assert!(none.is_empty());
     // `unscope_group` turns a grouped query back into rows.
@@ -224,7 +224,7 @@ async fn guide_unscope(db: &Db) -> Result<()> {
         .group(Item::name)
         .unscope_group()
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(rows.len(), 3);
     // Merging a query that unscoped its notes takes the receiver's notes off too.
@@ -242,7 +242,7 @@ async fn guide_unscope(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_unscope(&db).await
 }
@@ -255,9 +255,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_unscope(&db).await?;
-    raw::execute("DROP TABLE sc_items").run(&db).await?;
+    raw::execute("DROP TABLE sc_items").run().on(&db).await?;
     Ok(())
 }

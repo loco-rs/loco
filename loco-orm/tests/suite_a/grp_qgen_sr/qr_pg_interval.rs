@@ -95,10 +95,10 @@ async fn adapters__postgresql__interval__test_interval_type() {
             ],
         )
         .set(IntervalDataType::legacy_term, IntervalText::new("33 years"))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let i = IntervalDataType::find(rec.id, &db).await.unwrap();
+    let i = IntervalDataType::find(rec.id).on(&db).await.unwrap();
     assert_eq!(i.maximum_term.unwrap().iso8601(), "P6Y5M4DT3H2M1S");
     // `interval(3)` rounds the seconds to milliseconds.
     assert_eq!(i.minimum_term.unwrap().iso8601(), "P1Y2M3DT4H5M6.235S");
@@ -116,9 +116,9 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_invalid_st
         return;
     };
     // Cast to nil, the column stays unset.
-    let rec = IntervalDataType::new().create(&db).await.unwrap();
+    let rec = IntervalDataType::new().create().on(&db).await.unwrap();
     assert_eq!(
-        IntervalDataType::find(rec.id, &db)
+        IntervalDataType::find(rec.id).on(&db)
             .await
             .unwrap()
             .maximum_term,
@@ -134,10 +134,10 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
     // A number is seconds.
     let rec = IntervalDataType::new()
         .set(IntervalDataType::minimum_term, PgInterval::seconds(36000))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    let i = IntervalDataType::find(rec.id, &db).await.unwrap();
+    let i = IntervalDataType::find(rec.id).on(&db).await.unwrap();
     assert_eq!(i.minimum_term.unwrap().iso8601(), "PT10H");
 }
 
@@ -161,14 +161,14 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
     for t in [PgInterval::years(6), PgInterval::months(4)] {
         IntervalDataType::new()
             .set(IntervalDataType::maximum_term, t)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
     }
     let avg = IntervalDataType::query()
         .all_rows()
         .select((avg_interval(IntervalDataType::maximum_term),))
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .and_then(|(v,)| v)

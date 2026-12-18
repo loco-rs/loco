@@ -356,6 +356,7 @@ pub struct Saved<M: Model> {
 #[doc(hidden)]
 pub type Kept = (&'static str, Arc<dyn Any + Send + Sync>);
 
+#[crate::terminals]
 impl<M: Model> Saved<M> {
     pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
         Self {

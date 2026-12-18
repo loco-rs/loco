@@ -671,7 +671,7 @@ async fn db_data(db: &Db, m: &Model, skip: Option<&(String, Option<String>)>) ->
         let Some((sql, _)) = data_sql(t, tbl, skip) else {
             continue;
         };
-        let rows: Vec<(String,)> = match raw::query(&sql).all(db).await {
+        let rows: Vec<(String,)> = match raw::query(&sql).all().on(db).await {
             Ok(r) => r,
             Err(e) => {
                 out.push(format!("{t}: ERR {e}"));
@@ -825,7 +825,7 @@ async fn random_migrations_agree() {
             };
             let mut results = Vec::new();
             for s in &sides {
-                results.push(raw::execute(&sql).run(&s.db).await.is_ok());
+                results.push(raw::execute(&sql).run().on(&s.db).await.is_ok());
             }
             if results.iter().any(|r| *r != results[0]) {
                 fail!("step {n} seed `{sql}`: ok/err differs {results:?}");

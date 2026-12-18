@@ -70,7 +70,7 @@ trait CommentsExtension {
 
 impl CommentsExtension for HasManyOf<'_, post::comments> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
-        self.query().order(Comment::id.desc()).first(db).await
+        self.query().order(Comment::id.desc()).first().on(db).await
     }
 }
 
@@ -81,7 +81,7 @@ trait TagsExtension {
 
 impl TagsExtension for HabtmOf<'_, post::tags> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Tag>> {
-        self.query().order(Tag::id.desc()).first(db).await
+        self.query().order(Tag::id.desc()).first().on(db).await
     }
 }
 
@@ -232,24 +232,24 @@ fn an_extension_reads_the_collection_as_a_query() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let david = Author::new().set(Author::name, "David").create(db).await?;
+    let david = Author::new().set(Author::name, "David").create().on(db).await?;
     let welcome = Post::new()
         .set(Post::author_id, david.id)
         .set(Post::title, "Welcome")
-        .create(db)
+        .create().on(db)
         .await?;
     for body in ["first", "second"] {
         welcome
             .assoc(Post::comments)
-            .create(Comment::new().set(Comment::body, body), db)
+            .create(Comment::new().set(Comment::body, body)).on(db)
             .await?;
     }
     for name in ["rails", "rust"] {
         welcome
             .assoc(Post::tags)
-            .create(Tag::new().set(Tag::name, name), db)
+            .create(Tag::new().set(Tag::name, name)).on(db)
             .await?;
     }
     Ok(())
@@ -257,7 +257,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `post.comments.find_most_recent`, `post.tags.find_most_recent` and the reflection of both.
 async fn guide_reflection_page(db: &Db) -> Result<()> {
-    let welcome = Post::query().order(Post::id).first(db).await?.unwrap();
+    let welcome = Post::query().order(Post::id).first().on(db).await?.unwrap();
     let newest = welcome
         .assoc(Post::comments)
         .find_most_recent(db)
@@ -290,7 +290,7 @@ async fn sqlite_then_postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_reflection_page(&db).await?;
     for statement in &POSTGRES_DDL[..6] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

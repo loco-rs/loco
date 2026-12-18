@@ -80,28 +80,28 @@ const POSTGRES_DDL: [&str; 4] = [
 
 async fn run(db: &Db, ddl: &[&str]) {
     for sql in ddl {
-        raw::execute(sql).run(db).await.unwrap();
+        raw::execute(sql).run().on(db).await.unwrap();
     }
-    let nest = Nest::new().set(Nest::name, "n").create(db).await.unwrap();
+    let nest = Nest::new().set(Nest::name, "n").create().on(db).await.unwrap();
     for w in [1, 2, 3] {
         Bird::new()
             .set(Bird::nest_id, nest.id)
             .set(Bird::weight, w)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap();
     }
     let heavy = nest
         .related(Nest::big_birds)
         .order(Bird::id)
-        .all(db)
+        .all().on(db)
         .await
         .unwrap();
     assert_eq!(
         heavy.iter().map(|b| b.weight).collect::<Vec<_>>(),
         vec![2, 3]
     );
-    assert_eq!(nest.related(Nest::birds).count(db).await.unwrap(), 3);
+    assert_eq!(nest.related(Nest::birds).count().on(db).await.unwrap(), 3);
 }
 
 #[tokio::test]

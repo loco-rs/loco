@@ -23,7 +23,7 @@ impl Change for Base {
                         raw::execute("INSERT INTO st_dm (name) VALUES (?)")
                             .portable()
                             .bind(n)
-                            .run(db)
+                            .run().on(db)
                             .await?;
                     }
                     Ok(())
@@ -31,7 +31,7 @@ impl Change for Base {
             },
             |db| {
                 Box::pin(async move {
-                    raw::execute("DELETE FROM st_dm").run(db).await?;
+                    raw::execute("DELETE FROM st_dm").run().on(db).await?;
                     Ok(())
                 })
             },
@@ -49,7 +49,7 @@ impl Change for Backfill {
         s.run(|db| {
             Box::pin(async move {
                 raw::execute("UPDATE st_dm SET upper = UPPER(name)")
-                    .run(db)
+                    .run().on(db)
                     .await?;
                 Ok(())
             })
@@ -66,9 +66,9 @@ impl Change for Fails {
         });
         s.run(|db| {
             Box::pin(async move {
-                raw::execute("UPDATE st_dm SET x = 1").run(db).await?;
+                raw::execute("UPDATE st_dm SET x = 1").run().on(db).await?;
                 raw::execute("INSERT INTO st_no_such (a) VALUES (1)")
-                    .run(db)
+                    .run().on(db)
                     .await?;
                 Ok(())
             })
@@ -86,7 +86,7 @@ impl Change for UpOnly {
         s.up_only(|s| {
             s.run(|db| {
                 Box::pin(async move {
-                    raw::execute("UPDATE st_dm SET tag = 't'").run(db).await?;
+                    raw::execute("UPDATE st_dm SET tag = 't'").run().on(db).await?;
                     Ok(())
                 })
             });
@@ -99,7 +99,7 @@ impl Change for UpOnly {
 
 async fn names(db: &Db) -> Vec<String> {
     raw::query::<(String,)>("SELECT name FROM st_dm ORDER BY name")
-        .all(db)
+        .all().on(db)
         .await
         .unwrap()
         .into_iter()
@@ -115,7 +115,7 @@ async fn up_and_down(db: Db) {
     migrator.down(1).await.unwrap();
     // The down step ran before the table went away; the table is gone.
     assert!(raw::query::<(i64,)>("SELECT COUNT(*) FROM st_dm")
-        .all(&db)
+        .all().on(&db)
         .await
         .is_err());
     migrator.up().await.unwrap();
@@ -129,7 +129,7 @@ async fn run_without_down_refuses_rollback(db: Db) {
     let migrator = Migrator::new(&db, m);
     migrator.up().await.unwrap();
     let rows: Vec<(String,)> = raw::query("SELECT upper FROM st_dm ORDER BY upper")
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -143,7 +143,7 @@ async fn run_without_down_refuses_rollback(db: Db) {
     );
     // Refused before anything ran: the column and the ledger row are intact.
     let rows: Vec<(String,)> = raw::query("SELECT upper FROM st_dm ORDER BY upper")
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(rows.len(), 3);
@@ -159,7 +159,7 @@ async fn failing_step_rolls_back_the_migration(db: Db) {
     assert_eq!(migrator.current_version().await.unwrap(), Some(1));
     // The column and the UPDATE are gone with the transaction.
     assert!(raw::query::<(i64,)>("SELECT x FROM st_dm")
-        .all(&db)
+        .all().on(&db)
         .await
         .is_err());
 }
@@ -168,7 +168,7 @@ async fn up_only_and_non_transactional(db: Db) {
     let m = Migrations::new().add(1, "base", Base).add(2, "u", UpOnly);
     let migrator = Migrator::new(&db, m);
     migrator.up().await.unwrap();
-    let tags: Vec<(String,)> = raw::query("SELECT tag FROM st_dm").all(&db).await.unwrap();
+    let tags: Vec<(String,)> = raw::query("SELECT tag FROM st_dm").all().on(&db).await.unwrap();
     assert_eq!(tags.len(), 3);
     migrator.down(1).await.unwrap();
     assert_eq!(migrator.current_version().await.unwrap(), Some(1));

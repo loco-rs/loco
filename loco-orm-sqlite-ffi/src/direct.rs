@@ -92,7 +92,11 @@ pub struct Fallback;
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
     writable: bool,
-    cache: std::collections::HashMap<Box<str>, Prepared, std::hash::BuildHasherDefault<Fx>>,
+    /// Prepared statements with their SQL, and the slot of each SQL text.
+    slots: Vec<(Box<str>, Prepared)>,
+    index: std::collections::HashMap<Box<str>, usize, std::hash::BuildHasherDefault<Fx>>,
+    /// The slot of the statement run last: a repeated statement is found by comparing text, not hashing it.
+    last: usize,
     /// [`SEEN_CONNECTION`] / [`SEEN_SESSION`] bits of statements refused for naming connection state.
     seen: u8,
 }
@@ -223,7 +227,9 @@ impl ReadConn {
         let mut conn = Self {
             db,
             writable,
-            cache: std::collections::HashMap::default(),
+            slots: Vec::new(),
+            index: std::collections::HashMap::default(),
+            last: usize::MAX,
             seen: 0,
         };
         // SAFETY: `db` is the open handle just made.
@@ -273,20 +279,29 @@ impl ReadConn {
     }
 
     fn prepared(&mut self, sql: &str) -> Result<&Prepared, Fallback> {
-        if !self.cache.contains_key(sql) {
-            if self.cache.len() >= CACHE_CAP {
-                self.clear_cache();
-            }
-            // Judged once, when the statement is first seen: a cached statement costs nothing.
-            let seen = state_named(sql, self.writable);
-            if seen != 0 {
-                self.seen |= seen;
-                return Err(Fallback);
-            }
-            let p = self.prepare(sql)?;
-            self.cache.insert(sql.into(), p);
-        }
-        self.cache.get(sql).ok_or(Fallback)
+        let i = match self.slots.get(self.last) {
+            Some((last, _)) if **last == *sql => self.last,
+            _ => match self.index.get(sql) {
+                Some(&i) => i,
+                None => {
+                    if self.slots.len() >= CACHE_CAP {
+                        self.clear_cache();
+                    }
+                    // Judged once, when the statement is first seen: a cached statement costs nothing.
+                    let seen = state_named(sql, self.writable);
+                    if seen != 0 {
+                        self.seen |= seen;
+                        return Err(Fallback);
+                    }
+                    let p = self.prepare(sql)?;
+                    self.index.insert(sql.into(), self.slots.len());
+                    self.slots.push((sql.into(), p));
+                    self.slots.len() - 1
+                }
+            },
+        };
+        self.last = i;
+        Ok(&self.slots[i].1)
     }
 
     /// The state bits of statements this connection refused since the last call.
@@ -295,7 +310,8 @@ impl ReadConn {
     }
 
     fn clear_cache(&mut self) {
-        for (_, p) in self.cache.drain() {
+        self.index.clear();
+        for (_, p) in self.slots.drain(..) {
             // SAFETY: each cached statement was prepared on this connection and is finalized once.
             unsafe { ffi::sqlite3_finalize(p.stmt) };
         }
@@ -399,9 +415,16 @@ impl ReadConn {
             }),
             Err(e) => {
                 // A statement that failed is not kept.
-                if let Some(p) = self.cache.remove(sql) {
+                if let Some(i) = self.index.remove(sql) {
+                    let (_, p) = self.slots.swap_remove(i);
                     // SAFETY: cached on this connection, finalized once.
                     unsafe { ffi::sqlite3_finalize(p.stmt) };
+                    // The statement moved into the freed slot keeps its index entry right.
+                    if let Some((moved, _)) = self.slots.get(i)
+                        && let Some(at) = self.index.get_mut(&**moved)
+                    {
+                        *at = i;
+                    }
                 }
                 Err(e)
             }

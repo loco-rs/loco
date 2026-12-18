@@ -37,12 +37,12 @@ async fn qualified_habtm_non_ascii_and_schema_change() {
         "CREATE TABLE st_sq.devs_projects (dev_id bigint, project_id bigint)",
         "CREATE TABLE st_sq.\"Ünï.table\" (id bigserial primary key, name text)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
-    let dev = Dev::new().set(Dev::name, "d").create(&db).await.unwrap();
+    let dev = Dev::new().set(Dev::name, "d").create().on(&db).await.unwrap();
     let p = dev
         .assoc(Dev::projects)
-        .create(Project::new().set(Project::name, "p"), &db)
+        .create(Project::new().set(Project::name, "p")).on(&db)
         .await
         .unwrap();
     let (n,): (i64,) = raw::query(&format!(
@@ -50,24 +50,24 @@ async fn qualified_habtm_non_ascii_and_schema_change() {
         dev.id.get(),
         p.id.get()
     ))
-    .one(&db)
+    .one().on(&db)
     .await
     .unwrap();
     assert_eq!(n, 1);
     assert_eq!(p.name, "p");
 
-    Odd::new().set(Odd::name, "odd").create(&db).await.unwrap();
-    assert_eq!(Odd::query().count(&db).await.unwrap(), 1);
+    Odd::new().set(Odd::name, "odd").create().on(&db).await.unwrap();
+    assert_eq!(Odd::query().count().on(&db).await.unwrap(), 1);
 
     // A cached statement keeps working after the table changes shape.
-    let before = Project::query().all(&db).await.unwrap().len();
+    let before = Project::query().all().on(&db).await.unwrap().len();
     raw::execute("ALTER TABLE st_sq.projects ADD COLUMN note text")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
-    assert_eq!(Project::query().all(&db).await.unwrap().len(), before);
+    assert_eq!(Project::query().all().on(&db).await.unwrap().len(), before);
     raw::execute("DROP SCHEMA st_sq CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

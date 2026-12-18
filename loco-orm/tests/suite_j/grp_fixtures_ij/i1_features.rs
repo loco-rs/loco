@@ -119,21 +119,21 @@ fn introspection() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let first = Post::new().set(Post::title, "First").create(db).await?;
-    let second = Post::new().set(Post::title, "Second").create(db).await?;
+    let first = Post::new().set(Post::title, "First").create().on(db).await?;
+    let second = Post::new().set(Post::title, "Second").create().on(db).await?;
     for (post, body) in [(first.id, "a"), (first.id, "b"), (second.id, "c")] {
         Comment::new()
             .set(Comment::post_id, post)
             .set(Comment::body, body)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Profile::new()
         .set(Profile::post_id, first.id)
         .set(Profile::bio, "about first")
-        .create(db)
+        .create().on(db)
         .await?;
     Ok(())
 }
@@ -161,7 +161,7 @@ async fn guide_inverse_of(db: &Db) -> Result<()> {
     let posts = Post::query()
         .includes(Post::comments)
         .order(Post::id)
-        .all(db)
+        .all().on(db)
         .await?;
     for post in &posts {
         for comment in post.comments() {
@@ -181,7 +181,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .includes(Post::comments)
             .order(Post::id)
-            .all(db)
+            .all().on(db)
             .await
     })
     .await?;
@@ -211,7 +211,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .includes(Post::profile)
             .order(Post::id)
-            .all(db)
+            .all().on(db)
             .await
     })
     .await?;
@@ -221,7 +221,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // belongs_to -> has_one: the post read through a profile carries that profile.
     let (profiles, statements) = counted(db, async || {
-        Profile::query().includes(Profile::post).all(db).await
+        Profile::query().includes(Profile::post).all().on(db).await
     })
     .await?;
     assert_eq!(statements.len(), 2, "{statements:?}");
@@ -236,7 +236,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Comment::query()
             .includes(Comment::post)
             .order(Comment::id)
-            .all(db)
+            .all().on(db)
             .await
     })
     .await?;
@@ -247,7 +247,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .includes(Post::plain)
         .order(Post::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(posts[0].plain().len(), 2);
     Ok(())
@@ -272,7 +272,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE i1_comments",
         "DROP TABLE i1_posts",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

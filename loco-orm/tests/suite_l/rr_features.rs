@@ -143,7 +143,7 @@ fn a_secure_token_is_base58_of_its_length() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Ok(())
 }
@@ -163,21 +163,21 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     let widget = Widget::new()
         .set(Widget::name, "fly HIGH")
         .set(Widget::code, "  ab1 ")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly High"));
     assert_eq!(widget.code, "AB1");
     let widget = widget
         .change()
         .set(Widget::name, "fly HIGHER")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly Higher"));
     assert_eq!(Widget::normalize_name(""), None);
     assert_eq!(Widget::normalize_code(" x "), "X");
     let found = Widget::query()
         .filter(Widget::code.eq(" ab1"))
-        .sole(db)
+        .sole().on(db)
         .await?;
     assert_eq!(found.id, widget.id);
     // A blank value that normalizes to nothing is `IS NULL`, in `eq`, `ne` and `in_list`.
@@ -196,7 +196,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     }
     let by_name = Widget::query()
         .filter(Widget::name.eq("FLY higher"))
-        .sole(db)
+        .sole().on(db)
         .await?;
     assert_eq!(by_name.id, widget.id);
     // Every predicate takes the value through the normalizer: `ne`, `not_in_list`, `gt`, `ge`,
@@ -248,31 +248,31 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         );
     }
     // A nullable column's blank value compares with NULL: `gt("")` matches no row.
-    assert_eq!(Widget::filter(Widget::name.gt("  ")).count(db).await?, 0);
+    assert_eq!(Widget::filter(Widget::name.gt("  ")).count().on(db).await?, 0);
     // Bulk writes normalize too.
     let n = Widget::filter(Widget::id.eq(widget.id))
         .change()
         .set(Widget::name, " bulk NAME ")
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(n, 1);
-    assert_eq!(widget.reload(db).await?.name.as_deref(), Some("Bulk Name"));
+    assert_eq!(widget.reload().on(db).await?.name.as_deref(), Some("Bulk Name"));
     let widget = widget
-        .reload(db)
+        .reload().on(db)
         .await?
         .change()
         .set(Widget::name, "fly HIGHER")
-        .update(db)
+        .update().on(db)
         .await?;
     Widget::insert_all([Widget::new().set(Widget::code, " bulk ")])
-        .run(db)
+        .run().on(db)
         .await?;
     let bulk = Widget::query()
         .filter(Widget::code.eq("BULK"))
-        .sole(db)
+        .sole().on(db)
         .await?;
     assert_eq!(bulk.code, "BULK");
-    bulk.destroy(db).await?;
+    bulk.destroy().on(db).await?;
     Ok(widget)
 }
 
@@ -283,70 +283,70 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     let custom = Widget::new()
         .set(Widget::code, "c")
         .set(Widget::token, "custom-secure-token")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(custom.token, "custom-secure-token");
-    let again = widget.regenerate(Widget::token, db).await?;
+    let again = widget.regenerate(Widget::token).on(db).await?;
     assert_ne!(again.token, widget.token);
     assert_eq!(again.token.len(), 24);
     assert_eq!(again.auth_token, widget.auth_token);
-    assert_eq!(again.reload(db).await?.token, again.token);
-    let again = again.regenerate(Widget::auth_token, db).await?;
+    assert_eq!(again.reload().on(db).await?.token, again.token);
+    let again = again.regenerate(Widget::auth_token).on(db).await?;
     assert_ne!(again.auth_token, widget.auth_token);
     assert_eq!(again.auth_token.len(), 36);
 
     // `readonly`: the rows read, and have no write verbs (see the compile-fail probes).
-    let rows = Widget::query().order(Widget::id).readonly().all(db).await?;
+    let rows = Widget::query().order(Widget::id).readonly().all().on(db).await?;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].attribute(Widget::code).as_deref(), Some("AB1"));
     let writable = rows.into_iter().next().unwrap().into_writable();
     assert_eq!(writable.code, "AB1");
-    let found = Widget::query().readonly().find(widget.id, db).await?;
+    let found = Widget::query().readonly().find(widget.id).on(db).await?;
     assert_eq!(found.attribute(Widget::name), Some("Fly Higher".to_owned()));
     // `readonly(false)`.
     let plain = Widget::query()
         .readonly()
         .writable()
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(plain.code, "AB1");
 
     // `touch(time:)`.
     let then = at("2015-02-16T00:00:00Z");
-    let touched = widget.touch_at(then, db).await?;
+    let touched = widget.touch_at(then).on(db).await?;
     assert_eq!(touched.updated_at, then);
     assert_eq!(touched.created_at, widget.created_at);
     let touched = touched
-        .touch_columns_at(Widget::created_at, then, db)
+        .touch_columns_at(Widget::created_at, then).on(db)
         .await?;
     assert_eq!(touched.created_at, then);
 
     // `touch_later`: queued until the commit, one `UPDATE` for any number of asks.
     let tx = db.begin().await?;
-    touched.touch_later(&tx).await?;
-    touched.touch_later(&tx).await?;
-    assert_eq!(touched.reload(&tx).await?.updated_at, then);
+    touched.touch_later().on(&tx).await?;
+    touched.touch_later().on(&tx).await?;
+    assert_eq!(touched.reload().on(&tx).await?.updated_at, then);
     tx.commit().await?;
-    let stored = touched.reload(db).await?;
+    let stored = touched.reload().on(db).await?;
     assert_ne!(stored.updated_at, then);
     assert_eq!(stored.created_at, then);
     // A rolled-back transaction drops it.
-    let stored = stored.touch_at(then, db).await?;
+    let stored = stored.touch_at(then).on(db).await?;
     let tx = db.begin().await?;
-    stored.touch_columns_later(Widget::created_at, &tx).await?;
+    stored.touch_columns_later(Widget::created_at).on(&tx).await?;
     tx.rollback().await?;
-    assert_eq!(stored.reload(db).await?.updated_at, then);
+    assert_eq!(stored.reload().on(db).await?.updated_at, then);
     // Repeated `touch_later`s OR their columns: the second one names `created_at` too.
-    let old = stored.touch_at(then, db).await?;
+    let old = stored.touch_at(then).on(db).await?;
     let old = old
-        .touch_columns_at(Widget::created_at, at("2014-01-01T00:00:00Z"), db)
+        .touch_columns_at(Widget::created_at, at("2014-01-01T00:00:00Z")).on(db)
         .await?;
     let tx = db.begin().await?;
-    old.touch_later(&tx).await?;
-    old.touch_columns_later(Widget::created_at, &tx).await?;
+    old.touch_later().on(&tx).await?;
+    old.touch_columns_later(Widget::created_at).on(&tx).await?;
     tx.commit().await?;
-    let merged = old.reload(db).await?;
+    let merged = old.reload().on(db).await?;
     assert_ne!(merged.updated_at, at("2014-01-01T00:00:00Z"));
     assert_ne!(merged.created_at, at("2014-01-01T00:00:00Z"));
     let _ = merged;
@@ -357,48 +357,48 @@ async fn touch_later_marks(db: &Db, stored: &Widget) -> Result<Widget> {
     let then = at("2015-02-16T00:00:00Z");
     // A savepoint that rolls back drops what it queued, even after an earlier entry was taken by
     // an immediate touch (the marks are sequence numbers, not positions).
-    let make = |code: &'static str| Widget::new().set(Widget::code, code).create(db);
+    let make = |code: &'static str| Widget::new().set(Widget::code, code).create().on(db);
     let (a, b, c) = (make("a").await?, make("b").await?, make("c").await?);
     let (a, b, c) = (
-        a.touch_at(then, db).await?,
-        b.touch_at(then, db).await?,
-        c.touch_at(then, db).await?,
+        a.touch_at(then).on(db).await?,
+        b.touch_at(then).on(db).await?,
+        c.touch_at(then).on(db).await?,
     );
     let tx = db.begin().await?;
-    a.touch_later(&tx).await?;
-    b.touch_later(&tx).await?;
+    a.touch_later().on(&tx).await?;
+    b.touch_later().on(&tx).await?;
     let sp = tx.begin_savepoint().await?;
-    c.touch_later(&sp).await?;
-    a.touch(&sp).await?;
+    c.touch_later().on(&sp).await?;
+    a.touch().on(&sp).await?;
     sp.rollback().await?;
     tx.commit().await?;
     // `a`'s immediate touch ran inside the savepoint and went with it; its queued entry was taken.
-    assert_eq!(a.reload(db).await?.updated_at, then);
-    let rb = b.reload(db).await?;
+    assert_eq!(a.reload().on(db).await?.updated_at, then);
+    let rb = b.reload().on(db).await?;
     assert_ne!(rb.updated_at, then, "b: {rb:?}");
-    assert_eq!(c.reload(db).await?.updated_at, then);
+    assert_eq!(c.reload().on(db).await?.updated_at, then);
     // A savepoint release does not send it: only the transaction's commit does.
-    let held = stored.touch_at(then, db).await?;
+    let held = stored.touch_at(then).on(db).await?;
     let tx = db.begin().await?;
     let sp = tx.begin_savepoint().await?;
-    held.touch_later(&sp).await?;
+    held.touch_later().on(&sp).await?;
     sp.commit().await?;
-    assert_eq!(held.reload(&tx).await?.updated_at, then);
+    assert_eq!(held.reload().on(&tx).await?.updated_at, then);
     tx.commit().await?;
-    assert_ne!(held.reload(db).await?.updated_at, then);
+    assert_ne!(held.reload().on(db).await?.updated_at, then);
     // Under a harness's fixture transaction the outermost user block is a savepoint, and its release
     // is the commit Rails' `touch_later` waits for: a depth-1 `Savepoint::commit` sends the queued
     // `UPDATE`, a release one level deeper sends nothing.
-    let fixed = stored.touch_at(then, db).await?;
+    let fixed = stored.touch_at(then).on(db).await?;
     let tx = db.begin().await?;
     tx.__fixture();
     let outer = tx.begin_savepoint().await?;
     let inner = outer.begin_savepoint().await?;
-    fixed.touch_later(&inner).await?;
+    fixed.touch_later().on(&inner).await?;
     inner.commit().await?;
-    assert_eq!(fixed.reload(&outer).await?.updated_at, then);
+    assert_eq!(fixed.reload().on(&outer).await?.updated_at, then);
     outer.commit().await?;
-    assert_ne!(fixed.reload(&tx).await?.updated_at, then);
+    assert_ne!(fixed.reload().on(&tx).await?.updated_at, then);
     tx.rollback().await?;
     Ok(held)
 }
@@ -410,20 +410,20 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     let pet = Pet::new()
         .set(Pet::name, "Fancy Pants")
         .set(Pet::nickname, "Fancy")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(pet.name, "Fancy Pants");
     assert_eq!(pet.nickname, "");
     Toy::new()
         .set(Toy::pet_id, pet.id)
         .set(Toy::name, "bone")
-        .create(db)
+        .create().on(db)
         .await?;
     // `has_many :frozen_toys, -> { readonly }`: the loaded rows cannot be written.
     let loaded = Pet::query()
         .includes(Pet::frozen_toys)
         .includes(Pet::toys)
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(
@@ -431,19 +431,19 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         Some("bone")
     );
     assert_eq!(loaded.toys()[0].name, "bone");
-    let toy = Toy::query().includes(Toy::pet).first(db).await?.unwrap();
+    let toy = Toy::query().includes(Toy::pet).first().on(db).await?.unwrap();
     assert_eq!(
         toy.pet().attribute(Pet::name).as_deref(),
         Some("Fancy Pants")
     );
     // `related` on a readonly relation yields readonly rows; a plain one yields plain rows.
-    let frozen = pet.related(Pet::frozen_toys).all(db).await?;
+    let frozen = pet.related(Pet::frozen_toys).all().on(db).await?;
     assert_eq!(frozen[0].attribute(Toy::name).as_deref(), Some("bone"));
-    assert_eq!(pet.related(Pet::toys).all(db).await?[0].name, "bone");
+    assert_eq!(pet.related(Pet::toys).all().on(db).await?[0].name, "bone");
     assert!(Pet::new()
         .set(Pet::name, "Fancy Pants")
         .set(Pet::nickname, "")
-        .create(db)
+        .create().on(db)
         .await
         .is_err());
     assert!(pet
@@ -457,23 +457,23 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     let quiet = db.no_touching::<Widget>();
     assert!(quiet.no_touching_for::<Widget>());
     assert!(!db.no_touching_for::<Widget>());
-    let held = held.touch_at(then, db).await?;
-    assert_eq!(held.touch(&quiet).await?.updated_at, then);
-    held.touch_later(&quiet).await?;
+    let held = held.touch_at(then).on(db).await?;
+    assert_eq!(held.touch().on(&quiet).await?.updated_at, then);
+    held.touch_later().on(&quiet).await?;
     assert_eq!(
-        held.touch_columns(Widget::created_at, &quiet)
+        held.touch_columns(Widget::created_at).on(&quiet)
             .await?
             .updated_at,
         then
     );
-    assert_ne!(held.touch(db).await?.updated_at, then);
+    assert_ne!(held.touch().on(db).await?.updated_at, then);
     // `suppress`: create and update through the guard write nothing.
-    let before = Widget::query().count(db).await?;
+    let before = Widget::query().count().on(db).await?;
     let silent = db.suppress::<Widget>();
     assert!(matches!(
         Widget::new()
             .set(Widget::code, "silent")
-            .create(&silent)
+            .create().on(&silent)
             .await,
         Err(Error::Suppressed { .. })
     ));
@@ -481,17 +481,17 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         held.clone()
             .change()
             .set(Widget::code, "silent")
-            .update(&silent)
+            .update().on(&silent)
             .await,
         Err(Error::Suppressed { .. })
     ));
-    assert_eq!(Widget::query().count(db).await?, before);
-    assert_ne!(held.reload(db).await?.code, "SILENT");
-    Widget::new().set(Widget::code, "loud").create(db).await?;
-    assert_eq!(Widget::query().count(db).await?, before + 1);
+    assert_eq!(Widget::query().count().on(db).await?, before);
+    assert_ne!(held.reload().on(db).await?.code, "SILENT");
+    Widget::new().set(Widget::code, "loud").create().on(db).await?;
+    assert_eq!(Widget::query().count().on(db).await?, before + 1);
     // Outside a transaction it is `touch`.
-    stored.touch_later(db).await?;
-    assert_ne!(stored.reload(db).await?.updated_at, then);
+    stored.touch_later().on(db).await?;
+    assert_ne!(stored.reload().on(db).await?.updated_at, then);
     Ok(())
 }
 
@@ -524,8 +524,8 @@ async fn sqlite_then_postgres_run() -> Result<()> {
     let db = connect(&url).await?;
     seed(&db, &POSTGRES_DDL).await?;
     Box::pin(guide_record_page(&db)).await?;
-    raw::execute("DROP TABLE rr_widgets").run(&db).await?;
-    raw::execute("DROP TABLE rr_toys").run(&db).await?;
-    raw::execute("DROP TABLE rr_pets").run(&db).await?;
+    raw::execute("DROP TABLE rr_widgets").run().on(&db).await?;
+    raw::execute("DROP TABLE rr_toys").run().on(&db).await?;
+    raw::execute("DROP TABLE rr_pets").run().on(&db).await?;
     Ok(())
 }

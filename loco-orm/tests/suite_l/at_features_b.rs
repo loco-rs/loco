@@ -100,7 +100,7 @@ async fn databases(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
     for db in common::dbs(name).await {
         for statement in ddl(db.dialect()) {
-            raw::execute(statement).run(&db).await.unwrap();
+            raw::execute(statement).run().on(&db).await.unwrap();
         }
         out.push(db);
     }
@@ -124,7 +124,7 @@ async fn john(db: &Db) -> Member {
                 name: Some("Dallas".into()),
             }),
         )
-        .create(db)
+        .create().on(db)
         .await
         .unwrap()
 }
@@ -223,7 +223,7 @@ async fn guide_store_saved_key_changes() {
                     homepage: Some("http://www.example.com".into()),
                 }),
             )
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         let saved = john
@@ -235,7 +235,7 @@ async fn guide_store_saved_key_changes() {
                     homepage: Some("http://www.example.com".into()),
                 }),
             )
-            .update_saved(&db)
+            .update_saved().on(&db)
             .await
             .unwrap();
         assert!(saved.saved_change_to_key(Member::COLOR));
@@ -272,14 +272,14 @@ async fn guide_store_saved_key_changes() {
                     name: Some("Lena".into()),
                 }),
             )
-            .update_saved(&db)
+            .update_saved().on(&db)
             .await
             .unwrap();
         assert_eq!(
             saved.saved_key_change(Member::PARTNER_NAME),
             Some((Some("Dallas".to_owned()), Some("Lena".to_owned())))
         );
-        let reloaded = Member::find(saved.id, &db).await.unwrap();
+        let reloaded = Member::find(saved.id).on(&db).await.unwrap();
         assert_eq!(
             reloaded.spouse.map(|s| s.0.name),
             Some(Some("Lena".to_owned()))
@@ -296,7 +296,7 @@ async fn guide_model_filter_attributes() {
             .set(Login::name, "David")
             .set(Login::password, "secret")
             .set(Login::auth_token, "abc")
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let shown = format!("{login:?}");
@@ -316,14 +316,14 @@ async fn guide_model_filter_attributes() {
         assert_eq!(login.attribute_for_inspect(Login::name), "\"David\"");
 
         // NULL is never filtered.
-        let empty = Login::new().create(&db).await.unwrap();
+        let empty = Login::new().create().on(&db).await.unwrap();
         let shown = format!("{empty:?}");
         assert!(shown.contains("password: None"), "{shown}");
         assert!(!shown.contains("[FILTERED]"), "{shown}");
         assert_eq!(empty.attribute_for_inspect(Login::password), "None");
 
         // `filter_attributes = []` on a model over the same table filters nothing.
-        let open = OpenLogin::find(Id::new(1), &db).await.unwrap();
+        let open = OpenLogin::find(Id::new(1)).on(&db).await.unwrap();
         let shown = format!("{open:?}");
         assert!(shown.contains("password: Some(\"secret\")"), "{shown}");
         assert!(!shown.contains("[FILTERED]"), "{shown}");
@@ -424,14 +424,14 @@ async fn key_was_is_none_when_the_store_column_is_unchanged() {
         // Changing another column leaves `settings` alone.
         let change = john.change().set(Member::name, "Jane");
         assert_eq!(change.attribute_was_key(Member::COLOR), None);
-        let saved = change.update_saved(&db).await.unwrap();
+        let saved = change.update_saved().on(&db).await.unwrap();
         assert_eq!(saved.key_before_last_save(Member::COLOR), None);
         // Changing the document reads the previous one.
         let saved = saved
             .into_record()
             .change()
             .set(Member::settings, doc(Some("red")))
-            .update_saved(&db)
+            .update_saved().on(&db)
             .await
             .unwrap();
         assert_eq!(

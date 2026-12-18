@@ -47,15 +47,15 @@ const POSTGRES_DDL: [&str; 4] = [
 /// Two shops, three items: `North` has two, `South` one.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -64,15 +64,15 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `Shop.eager_load(:items)`: the join repeats `North`; a count and `ids` see two shops.
 async fn guide_eager_counts(db: &Db) -> Result<()> {
     let shops = || Shop::query().eager_load(Shop::items);
-    assert_eq!(shops().count(db).await?, 2);
-    assert_eq!(shops().ids(db).await?.len(), 2);
+    assert_eq!(shops().count().on(db).await?, 2);
+    assert_eq!(shops().ids().on(db).await?.len(), 2);
     // A distinct count is `COUNT(DISTINCT key)`; the joined rows are three.
-    assert_eq!(Shop::query().left_joins(Shop::items).count(db).await?, 3);
+    assert_eq!(Shop::query().left_joins(Shop::items).count().on(db).await?, 3);
     assert_eq!(
         Shop::query()
             .left_joins(Shop::items)
             .distinct()
-            .count(db)
+            .count().on(db)
             .await?,
         2
     );
@@ -90,8 +90,8 @@ async fn distinct_count_statement(db: &Db) -> Result<()> {
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let sink = std::sync::Arc::clone(&seen);
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    Shop::query().distinct().count(db).await?;
-    Shop::query().eager_load(Shop::items).count(db).await?;
+    Shop::query().distinct().count().on(db).await?;
+    Shop::query().eager_load(Shop::items).count().on(db).await?;
     let sql = seen.lock().unwrap().clone();
     assert_eq!(
         sql,
@@ -118,7 +118,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE c3_items", "DROP TABLE c3_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

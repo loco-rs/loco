@@ -203,6 +203,7 @@ macro_rules! spawn_or_lazy {
     }};
 }
 
+#[crate::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
     /// Start loading the rows in the background (Rails `load_async`); read them with
     /// [`Loading::get`]. See the module docs for how this maps to Rails' promise.
@@ -212,7 +213,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L::Output: Send + 'static,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.all(ex).await)
+        spawn_or_lazy!(db, |ex| self.__in_all(ex).await)
     }
 
     /// Load the rows now and return them as a handle that is not scheduled: what `load_async`
@@ -222,7 +223,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         Ok(Loading {
-            state: State::Ready(self.all(db).await?),
+            state: State::Ready(self.__in_all(db).await?),
             foreground: true,
             session: None,
         })
@@ -235,7 +236,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.count(ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_count(ex).await))
     }
 
     /// Start asking whether any row matches in the background (Rails `async_exists?`).
@@ -244,7 +245,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.exists(ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_exists(ex).await))
     }
 }
 
@@ -265,7 +266,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.sum(expr, ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_sum(expr, ex).await))
     }
 
     /// Start `MIN(expr)` in the background (Rails `async_minimum`).
@@ -283,7 +284,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.minimum(expr, ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_minimum(expr, ex).await))
     }
 
     /// Start `MAX(expr)` in the background (Rails `async_maximum`).
@@ -301,7 +302,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.maximum(expr, ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_maximum(expr, ex).await))
     }
 
     /// Start `AVG(expr)` in the background (Rails `async_average`).
@@ -315,7 +316,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.average(expr, ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_average(expr, ex).await))
     }
 }
 
@@ -328,7 +329,7 @@ impl<M: crate::model::Keyed, S, L> Query<M, S, L> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.ids(ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_ids(ex).await))
     }
 }
 
@@ -339,7 +340,7 @@ impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.all(ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_all(ex).await))
     }
 
     /// Start reading the first selected row in the background (Rails `async_pick`).
@@ -348,6 +349,6 @@ impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
         Self: Send + 'static,
     {
         crate::exec::check_async_allowed(db)?;
-        Ok(spawn_or_lazy!(db, |ex| self.first(ex).await))
+        Ok(spawn_or_lazy!(db, |ex| self.__in_first(ex).await))
     }
 }

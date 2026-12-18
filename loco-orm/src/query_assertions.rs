@@ -8,9 +8,9 @@
 //! # use loco_orm::raw;
 //! # #[tokio::main] async fn main() -> Result<()> {
 //! let db = Db::connect("sqlite::memory:").await?;
-//! assert_queries_count(&db, 1, async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
+//! assert_queries_count(&db, 1, async { raw::execute("SELECT 1").run().on(&db).await.unwrap(); }).await;
 //! assert_no_queries(&db, async {}).await;
-//! assert_queries_match(&db, "SELECT", Some(1), async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
+//! assert_queries_match(&db, "SELECT", Some(1), async { raw::execute("SELECT 1").run().on(&db).await.unwrap(); }).await;
 //! # Ok(()) }
 //! ```
 

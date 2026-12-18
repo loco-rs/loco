@@ -9,7 +9,7 @@
 use std::future::Future;
 
 use super::{sealed, Db, Deferred, Dialect, Executor, InTransaction, Primary, Savepoint, Suits};
-use super::{DeletingRows, MultiStatement};
+use super::{By, DeletingRows, MultiStatement};
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::Error;
@@ -106,7 +106,7 @@ macro_rules! guard {
     ($(#[$meta:meta])* $name:ident, $field:ident) => {
         $(#[$meta])*
         pub struct $name<'a, E> {
-            inner: &'a E,
+            inner: By<'a, E>,
             tables: Vec<&'static str>,
             all: bool,
             /// The pool behind `inner`, carrying this guard, so a write that opens its own
@@ -119,7 +119,7 @@ macro_rules! guard {
                 let pool = inner
                     .__pool()
                     .map(|pool| pool.guarded(stringify!($field) == "no_touch", &tables, all));
-                Self { inner, tables, all, pool }
+                Self { inner: By::Ref(inner), tables, all, pool }
             }
 
             fn covers(&self, table: &str) -> bool {
@@ -131,6 +131,14 @@ macro_rules! guard {
 
         impl<E: Executor> Executor for $name<'_, E> {
             forward_core!();
+            fn __share(&self) -> crate::exec::erased::Slotted {
+                crate::exec::erased::Slotted::of($name {
+                    inner: self.inner.shared(),
+                    tables: self.tables.clone(),
+                    all: self.all,
+                    pool: self.pool.clone(),
+                })
+            }
             fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
                 self.inner.__fetch(statement)
             }
@@ -185,18 +193,25 @@ guard!(
 /// marked, so its event says `is_async()`. A value wrapped around one executor, as the guards
 /// are: nothing is ambient.
 pub(crate) struct AsyncLoad<'a, E> {
-    inner: &'a E,
+    inner: By<'a, E>,
 }
 
 impl<'a, E: Executor> AsyncLoad<'a, E> {
     pub(crate) const fn over(inner: &'a E) -> Self {
-        Self { inner }
+        Self {
+            inner: By::Ref(inner),
+        }
     }
 }
 
 impl<E: Executor> sealed::Sealed for AsyncLoad<'_, E> {}
 
 impl<E: Executor> Executor for AsyncLoad<'_, E> {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(AsyncLoad {
+            inner: self.inner.shared(),
+        })
+    }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         statement.asynchronous = true;
         self.inner.__fetch(statement)
@@ -216,18 +231,25 @@ impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
 /// one the write runs on. It answers every call as the inner executor does and counts as
 /// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.
 pub(crate) struct AsPrimary<'a, E> {
-    inner: &'a E,
+    inner: By<'a, E>,
 }
 
 impl<'a, E: Executor> AsPrimary<'a, E> {
     pub(crate) const fn over(inner: &'a E) -> Self {
-        Self { inner }
+        Self {
+            inner: By::Ref(inner),
+        }
     }
 }
 
 impl<E: Executor> sealed::Sealed for AsPrimary<'_, E> {}
 
 impl<E: Executor> Executor for AsPrimary<'_, E> {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(AsPrimary {
+            inner: self.inner.shared(),
+        })
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         self.inner.__fetch(statement)
     }
@@ -289,7 +311,7 @@ pub fn is_read_statement(sql: &str) -> bool {
 /// database; reads go through. Made by `preventing_writes()`; nothing is ambient: an executor
 /// that does not go through the guard writes as before.
 pub struct PreventWrites<'a, E> {
-    inner: &'a E,
+    inner: By<'a, E>,
     /// `false` only for a role's transaction on the writing role (`Routed::transaction`): the guard
     /// then passes everything through.
     active: bool,
@@ -298,28 +320,34 @@ pub struct PreventWrites<'a, E> {
 impl<'a, E: Executor> PreventWrites<'a, E> {
     pub(crate) const fn over(inner: &'a E) -> Self {
         Self {
-            inner,
+            inner: By::Ref(inner),
             active: true,
         }
     }
 
     /// A guard that refuses writes only when `active`.
     pub(crate) const fn over_if(inner: &'a E, active: bool) -> Self {
-        Self { inner, active }
+        Self { inner: By::Ref(inner), active }
     }
 
     /// Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes`
     /// block: the executor under the guard, on which writes go through again. The guard itself
     /// stays in force for everything still sent through it.
     #[must_use]
-    pub const fn allowing_writes(&self) -> &'a E {
-        self.inner
+    pub fn allowing_writes(&self) -> &E {
+        &self.inner
     }
 }
 
 impl<E: Executor> sealed::Sealed for PreventWrites<'_, E> {}
 
 impl<E: Executor> Executor for PreventWrites<'_, E> {
+    fn __share(&self) -> crate::exec::erased::Slotted {
+        crate::exec::erased::Slotted::of(PreventWrites {
+            inner: self.inner.shared(),
+            active: self.active,
+        })
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         let refused =
             self.active && (statement.locked || !is_read_statement(statement.sql.as_str()));

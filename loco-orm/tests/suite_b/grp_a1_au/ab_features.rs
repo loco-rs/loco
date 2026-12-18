@@ -104,20 +104,20 @@ fn p(dialect: Dialect, n: usize) -> String {
 
 async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let dialect = db.dialect();
     let n = |i| p(dialect, i);
-    let post = Post::new().create(db).await?;
+    let post = Post::new().create().on(db).await?;
     // `post.tags.create!(name: "doomed")`: the tagging counts the post.
     let tag = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "doomed"), db)
+        .create(Tag::new().set(Tag::name, "doomed")).on(db)
         .await?;
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(1));
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(1));
     // `post.tags.delete(tag)`: the join row goes and the counter moves down with it.
     let got = writes(db, || async {
-        post.assoc(Post::tags).delete(&tag, db).await.map(|_| ())
+        post.assoc(Post::tags).delete(&tag).on(db).await.map(|_| ())
     })
     .await;
     assert_eq!(got.len(), 2, "{got:?}");
@@ -137,36 +137,36 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
             n(3)
         )
     );
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(0));
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(0));
 
     // `clear` and `replace` delete join rows the same way.
     let a = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "a"), db)
+        .create(Tag::new().set(Tag::name, "a")).on(db)
         .await?;
     let b = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "b"), db)
+        .create(Tag::new().set(Tag::name, "b")).on(db)
         .await?;
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(2));
     post.assoc(Post::tags)
-        .replace(std::slice::from_ref(&a), db)
+        .replace(std::slice::from_ref(&a)).on(db)
         .await?;
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(1));
-    post.assoc(Post::tags).replace(&[a, b], db).await?;
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
-    post.assoc(Post::tags).clear(db).await?;
-    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(0));
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(1));
+    post.assoc(Post::tags).replace(&[a, b]).on(db).await?;
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(2));
+    post.assoc(Post::tags).clear().on(db).await?;
+    assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(0));
 
     // `validates_numericality_of :pitch`: a missing number is `not_a_number`.
-    let missing = TuningPeg::new().create(db).await.unwrap_err();
+    let missing = TuningPeg::new().create().on(db).await.unwrap_err();
     assert_eq!(
         missing.to_string(),
         "Validation failed: Pitch is not a number"
     );
     let peg = TuningPeg::new()
         .set(TuningPeg::pitch, 440.0)
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(peg.pitch, Some(440.0));
     assert_eq!(ErrorKind::NotANumber { value: None }.code(), "not_a_number");
@@ -197,7 +197,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE ab_tags",
         "DROP TABLE ab_pegs",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

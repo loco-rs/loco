@@ -35,27 +35,27 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
             .set(Sale::owner, owner)
             .set(Sale::region, region)
             .set(Sale::qty, qty)
-            .create(ex)
+            .create().on(ex)
             .await?;
     }
     let mine = || Sale::filter(Sale::owner.eq(owner));
     // agg.count_distinct
     let regions = mine()
         .select(count_distinct(Sale::region))
-        .first(ex)
+        .first().on(ex)
         .await?;
     assert_eq!(regions, Some(3));
     // agg.sum / agg.min / agg.max / agg.avg
-    assert_eq!(mine().sum(Sale::qty, ex).await?, Some(25));
-    assert_eq!(mine().minimum(Sale::qty, ex).await?, Some(2));
-    assert_eq!(mine().maximum(Sale::qty, ex).await?, Some(10));
-    assert_eq!(mine().average(Sale::qty, ex).await?, Some(5.0));
+    assert_eq!(mine().sum(Sale::qty).on(ex).await?, Some(25));
+    assert_eq!(mine().minimum(Sale::qty).on(ex).await?, Some(2));
+    assert_eq!(mine().maximum(Sale::qty).on(ex).await?, Some(10));
+    assert_eq!(mine().average(Sale::qty).on(ex).await?, Some(5.0));
     // agg.group with agg.count
     let per: Vec<(String, i64)> = mine()
         .group(Sale::region)
         .select((Sale::region, count()))
         .order(Sale::region)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(
         per,
@@ -71,14 +71,14 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
         .having(count().gt(1))
         .select((Sale::region, count()))
         .order(Sale::region)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(busy.len(), 2);
     // an aggregate over no rows
     let none = || Sale::filter(Sale::owner.eq("nobody"));
-    assert_eq!(none().sum(Sale::qty, ex).await?, Some(0));
-    assert_eq!(none().count(ex).await?, 0);
-    mine().delete_all(ex).await?;
+    assert_eq!(none().sum(Sale::qty).on(ex).await?, Some(0));
+    assert_eq!(none().count().on(ex).await?, 0);
+    mine().delete_all().on(ex).await?;
     Ok(())
 }
 
@@ -94,18 +94,18 @@ async fn each_db(
         .await
         .unwrap();
     for s in ddl(true) {
-        raw::execute(&s).run(&db).await.unwrap();
+        raw::execute(&s).run().on(&db).await.unwrap();
     }
     out.push(("sqlite", db));
     if let Ok(pg_url) = crate::common::pg_server_url() {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("ka_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         let o = opts(
@@ -114,7 +114,7 @@ async fn each_db(
         );
         let db = Db::connect_with(o).await.unwrap();
         for s in ddl(false) {
-            raw::execute(&s).run(&db).await.unwrap();
+            raw::execute(&s).run().on(&db).await.unwrap();
         }
         out.push(("postgres", db));
     }

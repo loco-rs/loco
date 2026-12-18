@@ -84,17 +84,17 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     let s1 = Shop::new()
         .set(Shop::owner, owner)
         .set(Shop::name, "s1")
-        .create(ex)
+        .create().on(ex)
         .await?;
     let s2 = Shop::new()
         .set(Shop::owner, owner)
         .set(Shop::name, "s2")
-        .create(ex)
+        .create().on(ex)
         .await?; // no items, no card
     let s3 = Shop::new()
         .set(Shop::owner, owner)
         .set(Shop::name, "s3")
-        .create(ex)
+        .create().on(ex)
         .await?;
     let mut ids = Vec::new();
     for (n, p) in [("a", 30), ("b", 20), ("c", 10)] {
@@ -103,7 +103,7 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
                 .set(Item::shop_id, s1.id)
                 .set(Item::name, n)
                 .set(Item::price, p)
-                .create(ex)
+                .create().on(ex)
                 .await?,
         );
     }
@@ -111,28 +111,28 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
         .set(Item::shop_id, s3.id)
         .set(Item::name, "d")
         .set(Item::price, 5)
-        .create(ex)
+        .create().on(ex)
         .await?;
     for (i, body) in [(0, "n1"), (0, "n2"), (1, "n3")] {
         Note::new()
             .set(Note::item_id, ids[i].id)
             .set(Note::body, body)
-            .create(ex)
+            .create().on(ex)
             .await?;
     }
     Card::new()
         .set(Card::shop_id, s1.id)
         .set(Card::label, "gold")
-        .create(ex)
+        .create().on(ex)
         .await?;
     // preload.with soft: `c` is soft-deleted
-    ids[2].clone().destroy(ex).await?;
+    ids[2].clone().destroy().on(ex).await?;
 
     // preload.with (list, null, rows): s1 two live items, s2 none, s3 one; the card is null on s2
     let shops = mine()
         .includes(Shop::items.order(Item::name))
         .includes(Shop::card)
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b"]);
     assert!(shops[1].items().is_empty());
@@ -143,10 +143,10 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     // preload.with soft: with_deleted and only_deleted
     let shops = mine()
         .includes(Shop::items.with_deleted().order(Item::name))
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b", "c"]);
-    let shops = mine().includes(Shop::items.only_deleted()).all(ex).await?;
+    let shops = mine().includes(Shop::items.only_deleted()).all().on(ex).await?;
     assert_eq!(names(shops[0].items()), ["c"]);
     assert!(shops[2].items().is_empty());
 
@@ -157,7 +157,7 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
                 .order(Item::name)
                 .includes(Item::notes.order(Note::id)),
         )
-        .all(ex)
+        .all().on(ex)
         .await?;
     let notes = |i: usize| -> Vec<&str> {
         shops[0].items()[i]
@@ -177,13 +177,13 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
                 .filter(Item::price.gt(15))
                 .order(Item::price.desc()),
         )
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["a", "b"]);
     assert!(shops[2].items().is_empty());
     let shops = mine()
         .includes(Shop::items.filter(Item::price.lt(25)).order(Item::price))
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(names(shops[0].items()), ["b"]);
     assert_eq!(names(shops[2].items()), ["d"]);
@@ -192,7 +192,7 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     let page = mine()
         .limit(2)
         .includes(Shop::items.order(Item::name))
-        .all(ex)
+        .all().on(ex)
         .await?;
     assert_eq!(page.len(), 2);
     assert_eq!(names(page[0].items()), ["a", "b"]);
@@ -201,21 +201,21 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     assert_eq!(
         mine()
             .filter(Shop::items.related_count().eq(2))
-            .ids(ex)
+            .ids().on(ex)
             .await?,
         [s1.id]
     );
     assert_eq!(
         mine()
             .filter(Shop::items.related_count().eq(0))
-            .ids(ex)
+            .ids().on(ex)
             .await?,
         [s2.id]
     );
     assert_eq!(
         mine()
             .filter(Shop::items.related_count().eq(1))
-            .ids(ex)
+            .ids().on(ex)
             .await?,
         [s3.id]
     );
@@ -236,7 +236,7 @@ async fn each_db(
             .await
             .unwrap();
         for s in ddl(true) {
-            raw::execute(&s).run(&db).await.unwrap();
+            raw::execute(&s).run().on(&db).await.unwrap();
         }
         out.push(("sqlite", db));
     }
@@ -244,11 +244,11 @@ async fn each_db(
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kp_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run(&admin)
+            .run().on(&admin)
             .await
             .unwrap();
         let o = opts(
@@ -257,7 +257,7 @@ async fn each_db(
         );
         let db = Db::connect_with(o).await.unwrap();
         for s in ddl(false) {
-            raw::execute(&s).run(&db).await.unwrap();
+            raw::execute(&s).run().on(&db).await.unwrap();
         }
         out.push(("postgres", db));
     }
@@ -367,7 +367,7 @@ async fn pre_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -381,7 +381,7 @@ async fn pre_sqlite_wal() {
 async fn pre_sqlite_memory() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     for s in ddl(true) {
-        raw::execute(&s).run(&db).await.unwrap();
+        raw::execute(&s).run().on(&db).await.unwrap();
     }
     battery(&db, "sqlite").await.unwrap();
     nest!(&db, "sqlitet"; t s1).unwrap();
@@ -395,7 +395,7 @@ async fn pre_pg_schema() {
         }
         battery(&db, d).await.unwrap();
         let (schema,) = raw::query::<(String,)>("SELECT current_schema()")
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -428,7 +428,7 @@ async fn pre_stmt_cache_evict() {
                 "SELECT count(*) FROM (SELECT {} AS x) t WHERE x > 0",
                 i
             ))
-            .first(&db)
+            .first().on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -480,7 +480,7 @@ async fn pre_tx_failed() {
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     raw::execute("SELECT * FROM kp_no_such_table")
-                        .run(sp)
+                        .run().on(sp)
                         .await?;
                     Ok(())
                 })
@@ -493,7 +493,7 @@ async fn pre_tx_failed() {
         let outcome: Result<()> = db
             .transaction(async |tx| {
                 raw::execute("SELECT * FROM kp_no_such_table")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 Ok(())
             })
@@ -510,7 +510,7 @@ async fn pre_cancel() {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
                 battery(tx, &owner).await?;
                 raw::execute("SELECT * FROM kp_no_such_table")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 Ok(())
             }));
@@ -533,7 +533,7 @@ async fn pre_cancel() {
             drop(body);
             assert_eq!(
                 Shop::filter(Shop::owner.eq(&owner))
-                    .count(&db)
+                    .count().on(&db)
                     .await
                     .unwrap(),
                 0,

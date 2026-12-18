@@ -31,9 +31,9 @@ const COLOR: Key<Profile, Settings, Option<String>> =
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
-    let p = Profile::new().create(db).await.unwrap();
+    let p = Profile::new().create().on(db).await.unwrap();
     // a NULL serialized Hash: was is {}, as Rails reads it
     let change = p.clone().change().set(
         Profile::prefs,
@@ -56,7 +56,7 @@ async fn run(db: &Db, ddl: &[&str]) {
                 color: Some("red".to_owned()),
             })),
         )
-        .update_saved(db)
+        .update_saved().on(db)
         .await
         .unwrap();
     assert!(first.saved_change_to_key(COLOR));
@@ -69,7 +69,7 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     assert!(c.will_save_change_to_key(COLOR));
     assert_eq!(c.attribute_was_key(COLOR), Some(Some("red".to_owned())));
-    let saved = c.update_saved(db).await.unwrap();
+    let saved = c.update_saved().on(db).await.unwrap();
     assert_eq!(
         saved.saved_key_change(COLOR),
         Some((Some("red".to_owned()), Some("blue".to_owned())))
@@ -108,7 +108,7 @@ async fn postgres_serialize_store() {
     )
     .await;
     raw::execute("DROP TABLE xc_ss_profiles")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

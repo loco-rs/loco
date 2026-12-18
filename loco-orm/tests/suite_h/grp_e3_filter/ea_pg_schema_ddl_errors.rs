@@ -18,7 +18,7 @@ async fn schema_ddl_failures() {
     };
     for n in ["ea22_a", "ea22_b", "ea22_missing"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
@@ -68,7 +68,7 @@ async fn schema_ddl_failures() {
 
     for n in ["ea22_a", "ea22_b"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }

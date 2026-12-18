@@ -30,14 +30,14 @@ async fn guide_no_touch_expr(db: &Db) -> Result<()> {
     Visitor::filter(Visitor::id.eq(Id::new(1)))
         .change()
         .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let old = NaiveDate::from_ymd_opt(2016, 1, 1)
         .and_then(|d| d.and_hms_opt(8, 0, 0))
@@ -45,28 +45,28 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Visitor::new()
         .set(Visitor::sign_in_count, 1)
         .set(Visitor::updated_at, old)
-        .create(db)
+        .create().on(db)
         .await?;
-    let id = Visitor::query().sole(db).await?.id;
+    let id = Visitor::query().sole().on(db).await?.id;
     guide_no_touch_expr(db).await?;
-    let quiet = Visitor::find(id, db).await?;
+    let quiet = Visitor::find(id).on(db).await?;
     assert_eq!(quiet.sign_in_count, 2);
     assert_eq!(quiet.updated_at, Some(old));
     // `update_all` never stamps, however often it runs.
     Visitor::filter(Visitor::id.eq(id))
         .change()
         .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
-    let still = Visitor::find(id, db).await?;
+    let still = Visitor::find(id).on(db).await?;
     assert_eq!(still.sign_in_count, 3);
     assert_eq!(still.updated_at, Some(old));
     // `touch_all` is the explicit stamp.
     Visitor::filter(Visitor::id.eq(id))
         .change()
-        .touch_all(None, db)
+        .touch_all(None).on(db)
         .await?;
-    let loud = Visitor::find(id, db).await?;
+    let loud = Visitor::find(id).on(db).await?;
     assert!(loud.updated_at > Some(old));
     Ok(())
 }
@@ -85,6 +85,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE nte_users").run(&db).await?;
+    raw::execute("DROP TABLE nte_users").run().on(&db).await?;
     Ok(())
 }

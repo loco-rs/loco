@@ -80,39 +80,39 @@ const POSTGRES_DDL: [&str; 12] = [
 /// `firm.destroy` with a client: false, `errors.full_messages` is Rails' text, the firm stays.
 async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let firm = Firm::new().set(Firm::name, "Acme").create(db).await?;
+    let firm = Firm::new().set(Firm::name, "Acme").create().on(db).await?;
     // No dependents: the destroy goes through.
     Firm::new()
         .set(Firm::name, "Empty")
-        .create(db)
+        .create().on(db)
         .await?
-        .destroy(db)
+        .destroy().on(db)
         .await?;
 
     Client::new()
         .set(Client::firm_id, firm.id)
-        .create(db)
+        .create().on(db)
         .await?;
-    let err = firm.clone().destroy(db).await.unwrap_err();
+    let err = firm.clone().destroy().on(db).await.unwrap_err();
     let errors = err.validation().expect("a validation error");
     assert_eq!(
         errors.full_messages(),
         ["Cannot delete record because dependent clients exist"]
     );
-    assert_eq!(Firm::query().count(db).await?, 1);
-    assert_eq!(Client::query().count(db).await?, 1);
+    assert_eq!(Firm::query().count().on(db).await?, 1);
+    assert_eq!(Client::query().count().on(db).await?, 1);
 
     // has_one: the singular wording.
     Client::filter(Client::firm_id.eq(firm.id))
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
     Account::new()
         .set(Account::firm_id, firm.id)
-        .create(db)
+        .create().on(db)
         .await?;
-    let err = firm.clone().destroy(db).await.unwrap_err();
+    let err = firm.clone().destroy().on(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
@@ -120,31 +120,31 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         ["Cannot delete record because a dependent account exists"]
     );
     Account::filter(Account::firm_id.eq(firm.id))
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
-    firm.destroy(db).await?;
-    assert_eq!(Firm::query().count(db).await?, 0);
+    firm.destroy().on(db).await?;
+    assert_eq!(Firm::query().count().on(db).await?, 0);
 
     // through: the check runs on what the join reaches; a join row to a tag blocks, and none
     // lets the delete through.
-    let doc = Doc::new().create(db).await?;
-    let tag = Tag::new().create(db).await?;
+    let doc = Doc::new().create().on(db).await?;
+    let tag = Tag::new().create().on(db).await?;
     Link::new()
         .set(Link::doc_id, doc.id)
         .set(Link::tag_id, tag.id)
-        .create(db)
+        .create().on(db)
         .await?;
-    let err = doc.clone().destroy(db).await.unwrap_err();
+    let err = doc.clone().destroy().on(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
             .full_messages(),
         ["Cannot delete record because dependent tags exist"]
     );
-    assert_eq!(Doc::query().count(db).await?, 1);
-    Link::filter(Link::doc_id.eq(doc.id)).delete_all(db).await?;
-    doc.destroy(db).await?;
-    assert_eq!(Doc::query().count(db).await?, 0);
+    assert_eq!(Doc::query().count().on(db).await?, 1);
+    Link::filter(Link::doc_id.eq(doc.id)).delete_all().on(db).await?;
+    doc.destroy().on(db).await?;
+    assert_eq!(Doc::query().count().on(db).await?, 0);
     Ok(())
 }
 

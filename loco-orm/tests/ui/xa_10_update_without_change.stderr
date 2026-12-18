@@ -16,22 +16,6 @@ note: required by a bound in `Record::update::{anon_assoc#0}`
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update::{anon_assoc#0}`
   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0061]: this method takes 2 arguments but 1 argument was supplied
- --> tests/ui/xa_10_update_without_change.rs:7:18
-  |
-7 |     let _ = post.update(db).await;
-  |                  ^^^^^^---- argument #2 of type `&_` is missing
-  |
-note: method defined here
- --> src/model.rs
-  |
-  |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
-  |        ^^^^^^
-help: provide the argument
-  |
-7 |     let _ = post.update(db, /* db */).await;
-  |                           ++++++++++
-
 error[E0277]: the trait bound `&loco_orm::Db: ChangeRow<Post>` is not satisfied
  --> tests/ui/xa_10_update_without_change.rs:7:13
   |

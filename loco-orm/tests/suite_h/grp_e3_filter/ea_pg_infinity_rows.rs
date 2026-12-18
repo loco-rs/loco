@@ -26,26 +26,26 @@ async fn infinity_rows() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS ea22_infinities")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE ea22_infinities (id bigserial PRIMARY KEY, f float8, at timestamp, \
          tz timestamptz, day date)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
 
     // float: create/reload and update_all
-    let r = Inf::new().set(Inf::f, f64::INFINITY).create(&db).await?;
-    assert_eq!(Inf::find(r.id, &db).await?.f, Some(f64::INFINITY));
-    let r = Inf::new().create(&db).await?;
+    let r = Inf::new().set(Inf::f, f64::INFINITY).create().on(&db).await?;
+    assert_eq!(Inf::find(r.id).on(&db).await?.f, Some(f64::INFINITY));
+    let r = Inf::new().create().on(&db).await?;
     Inf::query()
         .filter(Inf::id.eq(r.id))
         .change()
         .set(Inf::f, f64::INFINITY)
-        .update_all(&db)
+        .update_all().on(&db)
         .await?;
-    assert_eq!(Inf::find(r.id, &db).await?.f, Some(f64::INFINITY));
+    assert_eq!(Inf::find(r.id).on(&db).await?.f, Some(f64::INFINITY));
 
     // datetime, timestamptz and date: create/reload of both infinities
     for pos in [true, false] {
@@ -66,49 +66,49 @@ async fn infinity_rows() -> Result<()> {
             .set(Inf::at, at)
             .set(Inf::tz, tz)
             .set(Inf::day, day)
-            .create(&db)
+            .create().on(&db)
             .await?;
-        let back = Inf::find(r.id, &db).await?;
+        let back = Inf::find(r.id).on(&db).await?;
         assert_eq!(back.at, Some(at));
         assert_eq!(back.tz, Some(tz));
         assert_eq!(back.day, Some(day));
     }
 
     // update_all with infinity on a datetime column
-    let r = Inf::new().create(&db).await?;
+    let r = Inf::new().create().on(&db).await?;
     Inf::query()
         .filter(Inf::id.eq(r.id))
         .change()
         .set(Inf::at, Infinitable::Infinity)
         .set(Inf::tz, Infinitable::Infinity)
-        .update_all(&db)
+        .update_all().on(&db)
         .await?;
-    let back = Inf::find(r.id, &db).await?;
+    let back = Inf::find(r.id).on(&db).await?;
     assert_eq!(back.at, Some(Infinitable::Infinity));
     assert_eq!(back.tz, Some(Infinitable::Infinity));
 
     // where clause with an infinite range: a finite row is inside.
-    raw::execute("DELETE FROM ea22_infinities").run(&db).await?;
+    raw::execute("DELETE FROM ea22_infinities").run().on(&db).await?;
     let now = chrono::Utc::now();
     let rec = Inf::new()
         .set(Inf::at, Infinitable::Finite(now.naive_utc()))
         .set(Inf::tz, Infinitable::Finite(now))
         .set(Inf::day, Infinitable::Finite(now.date_naive()))
-        .create(&db)
+        .create().on(&db)
         .await?;
     let at = Inf::query()
         .filter(Inf::at.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .sole(&db)
+        .sole().on(&db)
         .await?;
     assert_eq!(at.id, rec.id);
     let tz = Inf::query()
         .filter(Inf::tz.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .sole(&db)
+        .sole().on(&db)
         .await?;
     assert_eq!(tz.id, rec.id);
     let day = Inf::query()
         .filter(Inf::day.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .sole(&db)
+        .sole().on(&db)
         .await?;
     assert_eq!(day.id, rec.id);
     Ok(())

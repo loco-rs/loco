@@ -26,7 +26,7 @@ async fn names(db: &Db) -> Vec<String> {
 
 async fn count(db: &Db, sql: &str) -> i64 {
     let rows = raw::select_all(&format!("SELECT count(*) AS n FROM ({sql}) q"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     match rows.first().unwrap().get("n") {
@@ -42,7 +42,7 @@ async fn schema_ddl_rows() {
     };
     for s in ["be_s3", "be_s4", "be_some", "be_music"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
@@ -54,7 +54,7 @@ async fn schema_ddl_rows() {
 
     // test_force_create_schema: the schema is dropped and made again.
     raw::execute("CREATE TABLE be_s3.keep (id int)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     up(&db, 3, |s| s.create_schema_force("be_s3"))
@@ -175,11 +175,11 @@ async fn schema_ddl_rows() {
     .await
     .unwrap();
     raw::execute("DROP SCHEMA be_music CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("DROP SCHEMA IF EXISTS be_s4 CASCADE")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -194,17 +194,17 @@ async fn qualified_index_fk_and_search_path_rows() {
     };
     for s in ["be_q1", "be_q2"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {s}"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         raw::execute(&format!(
             "CREATE TABLE {s}.things (id serial primary key, name text)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     }
@@ -218,7 +218,7 @@ async fn qualified_index_fk_and_search_path_rows() {
 
     // Uppercase index name, removed through the search_path-less qualified table.
     raw::execute(r#"CREATE INDEX "things_Index" ON be_q1.things (name)"#)
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     assert_eq!(has(&db, "be_q1").await, 1);
@@ -232,7 +232,7 @@ async fn qualified_index_fk_and_search_path_rows() {
 
     // Same, with the index name carrying the schema (`test_schema.things_Index`).
     raw::execute(r#"CREATE INDEX "things_Index" ON be_q2.things (name)"#)
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     up(&db, 2, |s| {
@@ -297,13 +297,13 @@ async fn qualified_index_fk_and_search_path_rows() {
         let n = db
             .transaction(async |tx| {
                 raw::execute(&format!("SET LOCAL search_path TO {s}"))
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 raw::execute("INSERT INTO things (name) VALUES ('x')")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 let rows = raw::select_all("SELECT count(*) AS n FROM things WHERE name = 'x'")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 Ok::<_, loco_orm::Error>(match rows.first().unwrap().get("n") {
                     Some(raw::Cast::Int(n)) => *n,

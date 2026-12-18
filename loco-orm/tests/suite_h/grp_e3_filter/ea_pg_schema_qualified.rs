@@ -47,7 +47,7 @@ async fn schema_qualified_rows() -> Result<()> {
         "CREATE TABLE ea23_one.things (id bigserial PRIMARY KEY, name text NOT NULL)",
         "CREATE TABLE ea23_two.things (id bigserial PRIMARY KEY, name text NOT NULL)",
     ] {
-        raw::execute(sql).run(&admin).await?;
+        raw::execute(sql).run().on(&admin).await?;
     }
 
     // test_with_schema_prefixed_capitalized_table_name / test_proper_encoding_of_table_name
@@ -59,22 +59,22 @@ async fn schema_qualified_rows() -> Result<()> {
     // test_Active_Record_basics: create, update, destroy through a qualified model.
     let c = Capital::new()
         .set(Capital::name, "one")
-        .create(&admin)
+        .create().on(&admin)
         .await?;
-    assert_eq!(Capital::find(c.id, &admin).await?.name, "one");
+    assert_eq!(Capital::find(c.id).on(&admin).await?.name, "one");
     let id = c.id;
-    c.change().set(Capital::name, "two").update(&admin).await?;
-    assert_eq!(Capital::find(id, &admin).await?.name, "two");
+    c.change().set(Capital::name, "two").update().on(&admin).await?;
+    assert_eq!(Capital::find(id).on(&admin).await?.name, "two");
     let d = Dotted::new()
         .set(Dotted::name, "dot")
-        .create(&admin)
+        .create().on(&admin)
         .await?;
-    assert_eq!(Dotted::find(d.id, &admin).await?.name, "dot");
+    assert_eq!(Dotted::find(d.id).on(&admin).await?.name, "dot");
     Capital::query()
         .filter(Capital::id.eq(id))
-        .delete_all(&admin)
+        .delete_all().on(&admin)
         .await?;
-    assert_eq!(Capital::query().count(&admin).await?, 0);
+    assert_eq!(Capital::query().count().on(&admin).await?, 0);
 
     // test_prepared_statements_with_multiple_schemas: the same unqualified model under two
     // search paths reads its own table.
@@ -83,40 +83,40 @@ async fn schema_qualified_rows() -> Result<()> {
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
         Plain::new()
             .set(Plain::name, format!("inside {s}"))
-            .create(&db)
+            .create().on(&db)
             .await?;
     }
     for s in ["ea23_one", "ea23_two"] {
         let db =
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
-        assert_eq!(Plain::query().count(&db).await?, 1, "{s}");
-        assert_eq!(Plain::query().sole(&db).await?.name, format!("inside {s}"));
+        assert_eq!(Plain::query().count().on(&db).await?, 1, "{s}");
+        assert_eq!(Plain::query().sole().on(&db).await?.name, format!("inside {s}"));
     }
 
     // test_raise_wrapped_exception_on_bad_prepare: invalid SQL is an error value.
     let bad = raw::query::<(i64,)>("select * from ea23_one.things where id = ?")
         .bind(1_i64)
-        .all(&admin)
+        .all().on(&admin)
         .await;
     assert!(bad.is_err());
 
     // test_schema_change_with_prepared_stmt: the same text before and after ALTER TABLE.
     let q = || raw::query::<(i64,)>("select id from ea23_one.things where id = $1").bind(1_i64);
-    q().all(&admin).await?;
+    q().all().on(&admin).await?;
     raw::execute("alter table ea23_one.things add column zomg int")
-        .run(&admin)
+        .run().on(&admin)
         .await?;
-    q().all(&admin).await?;
+    q().all().on(&admin).await?;
     let star = || raw::query::<(i64,)>("select * from ea23_two.things where id = $1").bind(1_i64);
-    star().all(&admin).await?;
+    star().all().on(&admin).await?;
     raw::execute("alter table ea23_two.things add column zomg int")
-        .run(&admin)
+        .run().on(&admin)
         .await?;
-    star().all(&admin).await?;
+    star().all().on(&admin).await?;
 
     for s in ["ea23_q", "ea23_one", "ea23_two"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-            .run(&admin)
+            .run().on(&admin)
             .await?;
     }
     Ok(())

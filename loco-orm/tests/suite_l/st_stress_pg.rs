@@ -66,7 +66,7 @@ async fn setup(url: &str) -> (scratch::SerialGuard, Db) {
         "CREATE TABLE st_sx_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
         "CREATE TABLE st_sx_items (id bigserial PRIMARY KEY, shop_id bigint NOT NULL REFERENCES st_sx_shops(id), name text NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     (guard, db)
 }
@@ -86,14 +86,14 @@ async fn preload_is_not_n_plus_one() {
     for i in 0..30 {
         let shop = Shop::new()
             .set(Shop::name, format!("s{i}"))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         for j in 0..3 {
             Item::new()
                 .set(Item::shop_id, shop.id)
                 .set(Item::name, format!("i{j}"))
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
         }
@@ -111,7 +111,7 @@ async fn preload_is_not_n_plus_one() {
     });
     let shops = Shop::query()
         .eager_load(Shop::items)
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(shops.len(), 30);
@@ -133,7 +133,7 @@ async fn transfers_conserve_total_under_deadlocks() {
         Wallet::new()
             .set(Wallet::id, id)
             .set(Wallet::balance, 1000)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
     }
@@ -153,8 +153,8 @@ async fn transfers_conserve_total_under_deadlocks() {
                     tokio::task::yield_now().await;
                     let b = Wallet::query().lock().find(to, tx).await?;
                     let (ab, bb) = (a.balance, b.balance);
-                    a.change().set(Wallet::balance, ab - 10).update(tx).await?;
-                    b.change().set(Wallet::balance, bb + 10).update(tx).await?;
+                    a.change().set(Wallet::balance, ab - 10).update().on(tx).await?;
+                    b.change().set(Wallet::balance, bb + 10).update().on(tx).await?;
                     Ok(())
                 },
             )
@@ -165,7 +165,7 @@ async fn transfers_conserve_total_under_deadlocks() {
         r.unwrap();
     }
     let total: i64 = Wallet::query()
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap()
         .iter()
@@ -182,7 +182,7 @@ async fn with_lock_counter_loses_nothing() {
     let w = Wallet::new()
         .set(Wallet::id, 1)
         .set(Wallet::balance, 0)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let jobs = (0..32).map(|_| {
@@ -196,7 +196,7 @@ async fn with_lock_counter_loses_nothing() {
                     locked
                         .change()
                         .set(Wallet::balance, next)
-                        .update(tx)
+                        .update().on(tx)
                         .await?;
                     Ok(())
                 },
@@ -207,7 +207,7 @@ async fn with_lock_counter_loses_nothing() {
     for r in futures::future::join_all(jobs).await {
         r.unwrap();
     }
-    assert_eq!(Wallet::find(1, &db).await.unwrap().balance, 32);
+    assert_eq!(Wallet::find(1).on(&db).await.unwrap().balance, 32);
 }
 
 /// The FK column has no index in this hand-written schema: `EXPLAIN` shows it, and the plan
@@ -217,24 +217,24 @@ async fn explain_surfaces_missing_fk_index() {
     let Some(url) = pg_url() else { return };
     let (_guard, db) = setup(&url).await;
     raw::execute("INSERT INTO st_sx_shops (name) SELECT 's' || g FROM generate_series(1, 2000) g")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO st_sx_items (shop_id, name) SELECT 1 + (g % 2000), 'i' FROM generate_series(1, 20000) g")
-        .run(&db).await.unwrap();
-    raw::execute("ANALYZE").run(&db).await.unwrap();
+        .run().on(&db).await.unwrap();
+    raw::execute("ANALYZE").run().on(&db).await.unwrap();
     let plan = Item::filter(Item::shop_id.eq(7))
-        .explain(&db)
+        .explain().on(&db)
         .await
         .unwrap();
     assert!(plan.contains("Seq Scan"), "{plan}");
     raw::execute("CREATE INDEX ON st_sx_items (shop_id)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
-    raw::execute("ANALYZE").run(&db).await.unwrap();
+    raw::execute("ANALYZE").run().on(&db).await.unwrap();
     let plan = Item::filter(Item::shop_id.eq(7))
-        .explain(&db)
+        .explain().on(&db)
         .await
         .unwrap();
     assert!(plan.contains("Index") || plan.contains("Bitmap"), "{plan}");
@@ -249,14 +249,14 @@ async fn create_or_find_by_is_idempotent_under_race() {
         let db = db.clone();
         async move {
             Tag::query()
-                .create_or_find_by(Tag::slug.eq("rust"), Tag::new().set(Tag::slug, "rust"), &db)
+                .create_or_find_by(Tag::slug.eq("rust"), Tag::new().set(Tag::slug, "rust")).on(&db)
                 .await
         }
     });
     let results: Vec<_> = futures::future::join_all(jobs).await;
     let made = results.iter().filter(|r| r.as_ref().unwrap().1).count();
     assert_eq!(made, 1);
-    assert_eq!(Tag::query().count(&db).await.unwrap(), 1);
+    assert_eq!(Tag::query().count().on(&db).await.unwrap(), 1);
 }
 
 /// `update_counters` is one `col = col + n` statement: 24 tasks lose nothing.
@@ -267,17 +267,17 @@ async fn update_counters_loses_nothing() {
     Doc::new()
         .set(Doc::id, 1)
         .set(Doc::hits, 0)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let jobs = (0..24).map(|_| {
         let db = db.clone();
-        async move { Doc::counters([1_i64]).add(Doc::hits, 1).update(&db).await }
+        async move { Doc::counters([1_i64]).add(Doc::hits, 1).update().on(&db).await }
     });
     for r in futures::future::join_all(jobs).await {
         r.unwrap();
     }
-    assert_eq!(Doc::find(1, &db).await.unwrap().hits, 24);
+    assert_eq!(Doc::find(1).on(&db).await.unwrap().hits, 24);
 }
 
 /// Racing writers on one `#[lock_version]` row: every write either lands or is `stale`;
@@ -289,12 +289,12 @@ async fn lock_version_writers_are_stale_or_land() {
     let doc = Doc::new()
         .set(Doc::id, 1)
         .set(Doc::hits, 0)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let jobs = (0..12).map(|_| {
         let (db, doc) = (db.clone(), doc.clone());
-        async move { doc.change().set(Doc::hits, 7).update(&db).await }
+        async move { doc.change().set(Doc::hits, 7).update().on(&db).await }
     });
     let results = futures::future::join_all(jobs).await;
     let won = results.iter().filter(|r| r.is_ok()).count();
@@ -303,7 +303,7 @@ async fn lock_version_writers_are_stale_or_land() {
         .iter()
         .filter_map(|r| r.as_ref().err())
         .all(|e| e.label() == "stale"));
-    assert_eq!(Doc::find(1, &db).await.unwrap().lock_version, 1);
+    assert_eq!(Doc::find(1).on(&db).await.unwrap().lock_version, 1);
 }
 
 /// A transaction whose future is dropped (timeout, client gone) releases its row lock.
@@ -314,7 +314,7 @@ async fn dropped_transaction_releases_locks() {
     Wallet::new()
         .set(Wallet::id, 1)
         .set(Wallet::balance, 5)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let held = tokio::time::timeout(std::time::Duration::from_millis(200), async {
@@ -352,7 +352,7 @@ async fn small_pool_queues_transactions() {
                 Wallet::new()
                     .set(Wallet::id, 100 + n)
                     .set(Wallet::balance, n)
-                    .create(tx)
+                    .create().on(tx)
                     .await?;
                 tokio::time::sleep(std::time::Duration::from_millis(20)).await;
                 Ok(())
@@ -363,7 +363,7 @@ async fn small_pool_queues_transactions() {
     for r in futures::future::join_all(jobs).await {
         r.unwrap();
     }
-    assert_eq!(Wallet::query().count(&db).await.unwrap(), 12);
+    assert_eq!(Wallet::query().count().on(&db).await.unwrap(), 12);
 }
 
 /// Write skew: each of two tasks reads the other's wallet and zeroes its own when the sum is
@@ -376,13 +376,13 @@ async fn serializable_prevents_write_skew() {
     Wallet::new()
         .set(Wallet::id, 1)
         .set(Wallet::balance, 60)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     Wallet::new()
         .set(Wallet::id, 2)
         .set(Wallet::balance, 60)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let jobs = [1_i64, 2].map(|mine| {
@@ -394,7 +394,7 @@ async fn serializable_prevents_write_skew() {
                     .retry(Retry::times(5)),
                 async |tx| -> Result<()> {
                     let all: i64 = Wallet::query()
-                        .all(tx)
+                        .all().on(tx)
                         .await?
                         .iter()
                         .map(|w| w.balance)
@@ -404,7 +404,7 @@ async fn serializable_prevents_write_skew() {
                         Wallet::filter(Wallet::id.eq(mine))
                             .change()
                             .set(Wallet::balance, 0)
-                            .update_all(tx)
+                            .update_all().on(tx)
                             .await?;
                     }
                     Ok(())
@@ -417,7 +417,7 @@ async fn serializable_prevents_write_skew() {
         r.unwrap();
     }
     let total: i64 = Wallet::query()
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap()
         .iter()
@@ -441,7 +441,7 @@ async fn cancelled_work_leaves_pool_clean() {
             TxOptions::new().statement_timeout(std::time::Duration::from_millis(100)),
             async |tx| -> Result<()> {
                 raw::query::<(i64,)>("SELECT 1 FROM pg_sleep(2)")
-                    .one(tx)
+                    .one().on(tx)
                     .await?;
                 Ok(())
             },
@@ -451,7 +451,7 @@ async fn cancelled_work_leaves_pool_clean() {
     let cut = tokio::time::timeout(std::time::Duration::from_millis(100), async {
         db.transaction(async |tx| -> Result<()> {
             raw::query::<(i64,)>("SELECT 1 FROM pg_sleep(2)")
-                .one(tx)
+                .one().on(tx)
                 .await?;
             Ok(())
         })
@@ -466,7 +466,7 @@ async fn cancelled_work_leaves_pool_clean() {
             raw::query::<(bool, String)>(
                 "SELECT pg_current_xact_id_if_assigned() IS NULL AND now() = statement_timestamp() OR true, current_setting('statement_timeout')",
             )
-            .one(&db)
+            .one().on(&db)
             .await
         }
     });
@@ -480,7 +480,7 @@ async fn cancelled_work_leaves_pool_clean() {
     let open: i64 = raw::query::<(i64,)>(
         "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'",
     )
-    .one(&db)
+    .one().on(&db)
     .await
     .unwrap()
     .0;

@@ -102,6 +102,7 @@ impl<C: Column<Type = Decimal>> SetKey<C::Model, DecimalInput, DecimalInput> for
     }
 }
 
+#[crate::terminals]
 impl<M: Model> Build<M> {
     /// A builder holding `values` (`Post::new()` starts from the model's defaults).
     #[doc(hidden)]

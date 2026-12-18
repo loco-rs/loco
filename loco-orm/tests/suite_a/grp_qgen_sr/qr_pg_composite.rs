@@ -96,7 +96,7 @@ async fn sql_type(db: &Db) -> String {
         "SELECT udt_name FROM information_schema.columns WHERE table_name = \
          'postgresql_composites' AND column_name = 'address' AND table_schema = current_schema()",
     )
-    .one(db)
+    .one().on(db)
     .await
     .unwrap();
     ty
@@ -118,12 +118,12 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
     raw::execute(
         "INSERT INTO postgresql_composites (address) VALUES (ROW('Paris', 'Champs-Élysées'))",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let r = PlainAddress::query()
         .all_rows()
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -135,10 +135,10 @@ async fn adapters__postgresql__composite__test_composite_mapping() {
             PlainAddress::address,
             Composite(String::from("(Paris,Rue Basse)")),
         )
-        .update_all(&db)
+        .update_all().on(&db)
         .await
         .unwrap();
-    let r = PlainAddress::find(Id::new(1), &db).await.unwrap();
+    let r = PlainAddress::find(Id::new(1)).on(&db).await.unwrap();
     assert_eq!(r.address.unwrap().0, "(Paris,\"Rue Basse\")");
 }
 
@@ -162,12 +162,12 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     raw::execute(
         "INSERT INTO postgresql_composites (address) VALUES (ROW('Paris', 'Champs-Élysées'))",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let r = TypedAddress::query()
         .all_rows()
-        .first(&db)
+        .first().on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -186,10 +186,10 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
                 street: "Rue Basse".into(),
             }),
         )
-        .update_all(&db)
+        .update_all().on(&db)
         .await
         .unwrap();
-    let r = TypedAddress::find(Id::new(1), &db).await.unwrap();
+    let r = TypedAddress::find(Id::new(1)).on(&db).await.unwrap();
     let a = r.address.unwrap().0;
     assert_eq!((a.city.as_str(), a.street.as_str()), ("Paris", "Rue Basse"));
 }
@@ -208,10 +208,10 @@ async fn create_type_is_reversible_and_pg_only() {
         };
         Migrator::new(&db, m()).up().await.unwrap();
         let q = "SELECT count(*) FROM pg_type WHERE typname = 'pair_t'";
-        let n: (i64,) = raw::query::<(i64,)>(q).one(&db).await.unwrap();
+        let n: (i64,) = raw::query::<(i64,)>(q).one().on(&db).await.unwrap();
         assert_eq!(n.0, 1);
         Migrator::new(&db, m()).down(1).await.unwrap();
-        let n: (i64,) = raw::query::<(i64,)>(q).one(&db).await.unwrap();
+        let n: (i64,) = raw::query::<(i64,)>(q).one().on(&db).await.unwrap();
         assert_eq!(n.0, 0);
     }
     let lite = common::sqlite().await;

@@ -110,12 +110,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         _ => ("bigint PRIMARY KEY", "jsonb"),
     };
     raw::execute("DROP TABLE IF EXISTS fxf_things")
-        .run(db)
+        .run().on(db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE fxf_things (id {pk}, name text NOT NULL DEFAULT '', tags {tags} NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     // YAML arrays land as the column's array; DEFAULTS and $LABEL are merged; labels stay in order.
     let fx = thing(
@@ -137,10 +137,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     if dialect == Dialect::Postgres {
         // A YAML sequence binds to a real array column.
         raw::execute("DROP TABLE IF EXISTS fxf_arrays")
-            .run(db)
+            .run().on(db)
             .await?;
         raw::execute("CREATE TABLE fxf_arrays (id bigint PRIMARY KEY, tags text[] NOT NULL)")
-            .run(db)
+            .run().on(db)
             .await?;
         let fx = Fixtures::new().table::<Arr>("a:\n  tags: [p, q]\nb:\n  tags: []\n")?;
         let tx = db.begin().await?;

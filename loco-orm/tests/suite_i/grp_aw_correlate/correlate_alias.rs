@@ -30,7 +30,7 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for sql in [
         "INSERT INTO ca_posts (reply_to_id) VALUES (NULL)",
@@ -38,7 +38,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "INSERT INTO ca_posts (reply_to_id) VALUES (1)",
         "INSERT INTO ca_posts (reply_to_id) VALUES (2)",
     ] {
-        raw::execute(sql).run(db).await?;
+        raw::execute(sql).run().on(db).await?;
     }
     let replies = correlate_alias::<Reply, Pst>()
         .filter(Reply::col(Pst::reply_to_id).eq(Pst::id))
@@ -47,12 +47,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all_rows()
         .change()
         .set(Pst::replies, cast::<i32, _>(coalesce(replies, 0i64)))
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     let got: Vec<i32> = Pst::query()
         .order(Pst::id)
         .select(Pst::replies)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(got, vec![2, 1, 0, 0]);
     Ok(())
@@ -72,6 +72,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE ca_posts").run(&db).await?;
+    raw::execute("DROP TABLE ca_posts").run().on(&db).await?;
     Ok(())
 }

@@ -17,7 +17,7 @@ pub struct Item {
 
 async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
     q.order(Item::id)
-        .ids(db)
+        .ids().on(db)
         .await
         .unwrap()
         .into_iter()
@@ -29,7 +29,7 @@ async fn ids(q: Query<Item>, db: &Db) -> Vec<i64> {
 async fn ranges_and_lists_with_nil_follow_rails() {
     for db in common::dbs("xa_predicates").await {
         raw::execute("DROP TABLE IF EXISTS xa_pred_items")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -38,11 +38,11 @@ async fn ranges_and_lists_with_nil_follow_rails() {
             "id INTEGER PRIMARY KEY AUTOINCREMENT"
         };
         raw::execute(&format!("CREATE TABLE xa_pred_items ({id}, a integer)"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         for a in [Some(1), Some(2), Some(3), None, Some(5)] {
-            Item::new().set(Item::a, a).create(&db).await.unwrap();
+            Item::new().set(Item::a, a).create().on(&db).await.unwrap();
         }
         let sql = |c: Cond<Item>| Item::filter(c).to_sql(db.dialect()).unwrap();
 

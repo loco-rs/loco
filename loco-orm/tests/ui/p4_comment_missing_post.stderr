@@ -1,5 +1,5 @@
 error[E0063]: missing field `post_id` in initializer of `NewComment`
  --> tests/ui/p4_comment_missing_post.rs:5:29
   |
-5 |     let _ = Comment::create(NewComment { body: "x".into(), author_id: Id::<User>::new(1) }, db).await;
+5 |     let _ = Comment::create(NewComment { body: "x".into(), author_id: Id::<User>::new(1) }).on(db).await;
   |                             ^^^^^^^^^^ missing `post_id`

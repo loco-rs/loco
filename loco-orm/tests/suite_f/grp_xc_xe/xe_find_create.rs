@@ -38,23 +38,23 @@ const POSTGRES_DDL: [&str; 4] = [
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    Tag::new().set(Tag::name, "rust").create(db).await?;
+    Tag::new().set(Tag::name, "rust").create().on(db).await?;
     Person::new()
         .set(Person::email, "a@x.io")
         .set(Person::name, "Ann")
-        .create(db)
+        .create().on(db)
         .await?;
     Person::new()
         .set(Person::email, "b@x.io")
         .set(Person::name, "Bea")
-        .create(db)
+        .create().on(db)
         .await?;
 
     // The validation says `taken` before the INSERT: the error comes back, no row is read.
     let taken = Tag::query()
-        .create_or_find_by(Tag::name.eq("rust"), Tag::new(), db)
+        .create_or_find_by(Tag::name.eq("rust"), Tag::new()).on(db)
         .await;
     assert!(
         taken
@@ -65,18 +65,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // `find_or_create_by` finds the row first and never reaches the INSERT.
     let (found, created) = Tag::query()
-        .find_or_create_by(Tag::name.eq("rust"), Tag::new(), db)
+        .find_or_create_by(Tag::name.eq("rust"), Tag::new()).on(db)
         .await?;
     assert!((found.name.as_str(), created) == ("rust", false));
-    assert_eq!(Tag::query().count(db).await?, 1);
+    assert_eq!(Tag::query().count().on(db).await?, 1);
 
     // The database's unique violation reads the row back (no validation to answer first).
     let (found, created) = Person::query()
         .create_or_find_by(
             Person::email.eq("a@x.io"),
             Person::new().set(Person::name, "Dup"),
-            db,
-        )
+        ).on(db)
         .await?;
     assert_eq!((found.name.as_str(), created), ("Ann", false));
     // ... and a row that differs on another attribute of the condition is `RecordNotFound`.
@@ -84,8 +83,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .create_or_find_by(
             Person::email.eq("a@x.io") & Person::name.eq("Zed"),
             Person::new(),
-            db,
-        )
+        ).on(db)
         .await;
     assert!(
         matches!(missing, Err(Error::NotFound { .. })),
@@ -97,20 +95,20 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Person::filter(Person::name.eq("Ann"))
             .select(Person::name)
             .distinct()
-            .exactly_one(db)
+            .exactly_one().on(db)
             .await?
     );
     assert!(
         !Person::query()
             .select(Person::name)
             .distinct()
-            .exactly_one(db)
+            .exactly_one().on(db)
             .await?
     );
     assert!(
         !Person::filter(Person::name.eq("none"))
             .select(Person::name)
-            .exactly_one(db)
+            .exactly_one().on(db)
             .await?
     );
     Ok(())
@@ -126,7 +124,7 @@ async fn create_or_find_by_validation() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     run(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE xe_fc_tags").run(&db).await?;
-    raw::execute("DROP TABLE xe_fc_users").run(&db).await?;
+    raw::execute("DROP TABLE xe_fc_tags").run().on(&db).await?;
+    raw::execute("DROP TABLE xe_fc_users").run().on(&db).await?;
     Ok(())
 }

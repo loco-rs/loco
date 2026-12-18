@@ -262,7 +262,7 @@ async fn databases(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
     for db in common::dbs(name).await {
         for statement in ddl(db.dialect()) {
-            raw::execute(statement).run(&db).await.unwrap();
+            raw::execute(statement).run().on(&db).await.unwrap();
         }
         out.push(db);
     }
@@ -285,7 +285,7 @@ async fn customer(db: &Db) -> Customer {
         .set(Customer::address_city, Some("Peaceful Town".to_owned()))
         .set(Customer::address_country, Some("Tranquil Land".to_owned()))
         .set(Customer::gps_location, Some("35x-105".to_owned()))
-        .create(db)
+        .create().on(db)
         .await
         .unwrap()
 }
@@ -329,10 +329,10 @@ async fn guide_present_with_booleans_and_after_a_round_trip() {
         assert!(!Item::new().present(Item::active));
         let stored = Item::new()
             .set(Item::active, false)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
-        let found = Item::find(stored.id, &db).await.unwrap();
+        let found = Item::find(stored.id).on(&db).await.unwrap();
         assert!(found.present(Item::active));
         assert!(
             !found.predicate(Item::active),
@@ -356,10 +356,10 @@ async fn guide_predicates_by_type() {
         for (value, expected) in strings {
             let row = Item::new()
                 .set(Item::title, value.map(str::to_owned))
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
-            let row = Item::find(row.id, &db).await.unwrap();
+            let row = Item::find(row.id).on(&db).await.unwrap();
             assert_eq!(row.predicate(Item::title), expected, "{value:?}");
         }
         let numbers: [(Option<i32>, bool); 4] = [
@@ -373,12 +373,12 @@ async fn guide_predicates_by_type() {
                 Some(n) => Item::new().set(Item::qty, n),
                 None => Item::new(),
             };
-            let row = shape.create(&db).await.unwrap();
-            let row = Item::find(row.id, &db).await.unwrap();
+            let row = shape.create().on(&db).await.unwrap();
+            let row = Item::find(row.id).on(&db).await.unwrap();
             assert_eq!(row.predicate(Item::qty), expected, "{value:?}");
         }
-        let floats = Item::new().set(Item::ratio, 0.0).create(&db).await.unwrap();
-        assert!(!Item::find(floats.id, &db)
+        let floats = Item::new().set(Item::ratio, 0.0).create().on(&db).await.unwrap();
+        assert!(!Item::find(floats.id).on(&db)
             .await
             .unwrap()
             .predicate(Item::ratio));
@@ -391,10 +391,10 @@ async fn guide_predicates_by_type() {
                     .and_hms_opt(3, 4, 5)
                     .unwrap(),
             )
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
-        let moments = Item::find(moments.id, &db).await.unwrap();
+        let moments = Item::find(moments.id).on(&db).await.unwrap();
         assert!(moments.predicate(Item::born));
         assert!(moments.predicate(Item::at));
         let docs = [
@@ -406,10 +406,10 @@ async fn guide_predicates_by_type() {
         for (value, expected) in docs {
             let row = Item::new()
                 .set(Item::doc, value.clone())
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
-            let row = Item::find(row.id, &db).await.unwrap();
+            let row = Item::find(row.id).on(&db).await.unwrap();
             assert_eq!(row.predicate(Item::doc), expected, "{value}");
             assert_eq!(row.present(Item::doc), expected, "{value}");
         }
@@ -421,7 +421,7 @@ async fn guide_predicate_of_a_computed_column() {
     for db in databases("at_computed").await {
         Item::new()
             .set(Item::title, "Budget".to_owned())
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         let rows = Item::query()
@@ -430,7 +430,7 @@ async fn guide_predicate_of_a_computed_column() {
                 sql::val(1).eq(sql::val(2)),
                 sql::val(2).eq(sql::val(2)),
             ))
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
@@ -463,18 +463,18 @@ async fn guide_compose_writes_every_mapped_column() {
             change.attribute(Customer::address_city),
             Some("Springfield".to_owned())
         );
-        let saved = change.update(&db).await.unwrap();
+        let saved = change.update().on(&db).await.unwrap();
         assert_eq!(Address::compose(&saved), Some(elm()));
-        let found = Customer::find(row.id, &db).await.unwrap();
+        let found = Customer::find(row.id).on(&db).await.unwrap();
         assert_eq!(Address::compose(&found), Some(elm()));
         let found = found
             .change()
             .compose(&Money { amount: 100 })
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(
-            Customer::find(row.id, &db).await.unwrap().balance,
+            Customer::find(row.id).on(&db).await.unwrap().balance,
             Some(100)
         );
         assert_eq!(found.balance, Some(100));
@@ -489,8 +489,8 @@ async fn guide_compose_none_writes_null() {
         assert_eq!(change.composed::<Address>(), None);
         assert_eq!(change.attribute(Customer::address_street), None);
         assert_eq!(change.attribute(Customer::address_country), None);
-        change.update(&db).await.unwrap();
-        let found = Customer::find(row.id, &db).await.unwrap();
+        change.update().on(&db).await.unwrap();
+        let found = Customer::find(row.id).on(&db).await.unwrap();
         assert_eq!(Address::compose(&found), None);
         assert_eq!(found.address_city, None);
         assert_eq!(found.gps_location.as_deref(), Some("35x-105"));
@@ -509,8 +509,8 @@ async fn guide_compose_from_runs_the_converter() {
             change.composed::<Fullname>().map(|n| n.to_s()),
             Some("Barnoit GUMBLEAU".to_owned())
         );
-        change.update(&db).await.unwrap();
-        let found = Customer::find(row.id, &db).await.unwrap();
+        change.update().on(&db).await.unwrap();
+        let found = Customer::find(row.id).on(&db).await.unwrap();
         assert_eq!(found.name.as_deref(), Some("Barnoit GUMBLEAU"));
         let found = found
             .change()
@@ -518,7 +518,7 @@ async fn guide_compose_from_runs_the_converter() {
                 first: "Barney",
                 last: "Stinson",
             })
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(found.name.as_deref(), Some("Barney STINSON"));
@@ -545,10 +545,10 @@ async fn guide_a_converter_may_answer_nil_and_nil_runs_none() {
         row.clone()
             .change()
             .compose_from_nil::<Gps, _>("")
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
-        let found = Customer::find(row.id, &db).await.unwrap();
+        let found = Customer::find(row.id).on(&db).await.unwrap();
         assert_eq!(found.gps_location, None);
     }
 }
@@ -561,12 +561,12 @@ async fn compose_in_update_all() {
             .all_rows()
             .change()
             .compose(&elm())
-            .update_all(&db)
+            .update_all().on(&db)
             .await
             .unwrap();
         assert_eq!(n, 1);
         assert_eq!(
-            Address::compose(&Customer::find(row.id, &db).await.unwrap()),
+            Address::compose(&Customer::find(row.id).on(&db).await.unwrap()),
             Some(elm())
         );
     }

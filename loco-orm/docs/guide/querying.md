@@ -124,25 +124,25 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // find: by primary key; Err(Error::NotFound) when there is no such row.
-let customer: Customer = Customer::find(10, db).await?;
+let customer: Customer = Customer::find(10).on(db).await?;
 
 // find_many: every key must exist; rows come back in the order of the keys.
-let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
+let some: Vec<Customer> = Customer::find_many([4, 1, 10]).on(db).await?;
 
 // first / last: Option. Ordered by primary key unless the query has an order.
-let first: Option<Customer> = Customer::first(db).await?;
-let newest: Option<Customer> = Customer::query().order(Customer::created_at).last(db).await?;
+let first: Option<Customer> = Customer::first().on(db).await?;
+let newest: Option<Customer> = Customer::query().order(Customer::created_at).last().on(db).await?;
 
 // find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
-let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
+let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo")).on(db).await?;
 
 // sole: exactly one row, or Err(NotFound) / Err(MultipleRows).
-let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).sole(db).await?;
+let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).sole().on(db).await?;
 // find_sole_by: the same, with the condition as an argument.
-let by_name: Customer = Customer::query().find_sole_by(Customer::first_name.eq("Lifo"), db).await?;
+let by_name: Customer = Customer::query().find_sole_by(Customer::first_name.eq("Lifo")).on(db).await?;
 
 // required: the bang. Option becomes Err(Error::NotFound) naming the model.
-let ryan: Customer = Customer::find_by(Customer::first_name.eq("Ryan"), db).await.required()?;
+let ryan: Customer = Customer::find_by(Customer::first_name.eq("Ryan")).on(db).await.required()?;
 # let _ = (customer, some, first, newest, lifo, by_email, by_name, ryan);
 # Ok(()) }
 ```
@@ -175,17 +175,17 @@ tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key doe
 # async fn run(db: &Db) -> Result<()> {
 // find_each: one row at a time, in primary-key order, `size` rows per statement.
 Customer::filter(Customer::orders_count.gt(0))
-    .find_each(db, async |customer| {
+    .find_each(async |customer| {
         println!("{}", customer.email);
         Ok(())
-    })
+    }).on(db)
     .await?;
 // find_in_batches: the same walk, the block gets the whole batch.
 Customer::query()
-    .batch_size(500).find_in_batches(db, async |customers| {
+    .batch_size(500).find_in_batches(async |customers| {
         println!("{} customers", customers.len());
         Ok(())
-    })
+    }).on(db)
     .await?;
 # Ok(()) }
 ```
@@ -202,7 +202,7 @@ by row, for exports that must not hold rows in memory:
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = Book::query().order(Book::id).stream(db).await?;
+let mut rows = Book::query().order(Book::id).stream().on(db).await?;
 while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
@@ -227,7 +227,7 @@ let q = Book::filter(Book::created_at.gt(since));
 let q = Book::filter(Book::year_published.between(1990, 1999));          // BETWEEN ? AND ?, inclusive
 let q = Book::filter(Book::year_published.ge(1990) & Book::year_published.lt(2000));   // half-open
 let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
-# let _ = q.all(db).await?;
+# let _ = q.all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -250,9 +250,9 @@ has no counterpart.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let untitled = Author::filter(Author::title.is_null()).all(db).await?;
-let titled = Author::filter(Author::title.is_not_null()).all(db).await?;
-let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
+let untitled = Author::filter(Author::title.is_null()).all().on(db).await?;
+let titled = Author::filter(Author::title.is_not_null()).all().on(db).await?;
+let doctors = Author::filter(Author::title.eq("Dr.")).all().on(db).await?;
 # let _ = (untitled, titled, doctors);
 # Ok(()) }
 ```
@@ -261,7 +261,7 @@ let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
 // A value that may be absent: `is` renders `= ?` or `IS NULL`.
-let either = Author::filter(Author::title.is(wanted.as_deref())).all(db).await?;
+let either = Author::filter(Author::title.is(wanted.as_deref())).all().on(db).await?;
 # let _ = either;
 # Ok(()) }
 ```
@@ -276,9 +276,9 @@ same there.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
 // `note` may be `None`: the rows whose note is NULL, or the rows with that note.
-let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
+let same = Item::filter(Item::note.is_not_distinct_from(note)).all().on(db).await?;
 // Everything else, the rows with a NULL note included (`ne` would drop them).
-let different = Item::filter(Item::note.is_distinct_from(note)).all(db).await?;
+let different = Item::filter(Item::note.is_distinct_from(note)).all().on(db).await?;
 # assert_eq!(same.len() + different.len(), 5);
 # Ok(()) }
 ```
@@ -297,7 +297,7 @@ let q = Book::filter(
 );
 // Several filter calls are ANDed.
 let q = q.filter(Book::price.le(Decimal::new(5000, 2)));
-# let _ = q.all(db).await?;
+# let _ = q.all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -353,9 +353,9 @@ pub fn search(params: &BookSearch) -> Query<Book> {
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, typed_by_user: &str) -> Result<()> {
 // The literal is escaped: a user typing "100%" searches for those four characters.
-let found = Book::filter(Book::title.contains(typed_by_user)).all(db).await?;
+let found = Book::filter(Book::title.contains(typed_by_user)).all().on(db).await?;
 // A pattern you write yourself keeps its wildcards.
-let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
+let found = Book::filter(Book::isbn.like("978-1-%")).all().on(db).await?;
 # let _ = found;
 # Ok(()) }
 ```
@@ -379,11 +379,11 @@ run on both dialects (`guide_*` functions).
 # use loco_orm::{prelude::*, guide::bookstore::*, LikePattern};
 # async fn guide_like(db: &Db) -> Result<()> {
 // Any case: "Tea 100%", "tea_pot", "TEA cup".
-let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
-let others = Item::filter(Item::name.not_ilike("tea%")).all(db).await?;
+let teas = Item::filter(Item::name.ilike("tea%")).all().on(db).await?;
+let others = Item::filter(Item::name.not_ilike("tea%")).all().on(db).await?;
 // `!%` is a percent sign, the first `%` is a wildcard: names ending in "100%".
 let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!((teas.len(), others.len(), full.len()), (3, 2, 1));
 # Ok(()) }
@@ -398,7 +398,7 @@ import them with `use loco_orm::sql::*;` (the examples below hide that line).
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, ids: Vec<Id<Customer>>) -> Result<()> {
 // An empty list is valid: it matches nothing, and no statement is sent.
-let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
+let customers = Customer::filter(Customer::id.in_list(ids)).all().on(db).await?;
 # let _ = customers;
 # Ok(()) }
 ```
@@ -412,10 +412,10 @@ let prolific = Book::query()
     .group(Book::author_id)
     .having(count().gt(10))
     .select(Book::author_id);
-let authors = Author::filter(Author::id.in_query(prolific)).all(db).await?;
+let authors = Author::filter(Author::id.in_query(prolific)).all().on(db).await?;
 // NOT IN (SELECT …)
 let unpublished = Author::filter(Author::id.not_in_query(Book::query().select(Book::author_id)))
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = (authors, unpublished);
 # Ok(()) }
@@ -440,10 +440,10 @@ terminals, and its filter may name both tables.
 let has_old = Book::query()
     .correlate::<Author>()
     .filter(Book::author_id.eq(Author::id) & Book::out_of_print.eq(true));
-let authors = Author::filter(exists(has_old)).all(db).await?;
+let authors = Author::filter(exists(has_old)).all().on(db).await?;
 // An uncorrelated subquery is a `Cond<()>`, which fits any query: every author,
 // but only while the books table is empty.
-let before_any_books = Author::filter(not_exists(Book::query())).all(db).await?;
+let before_any_books = Author::filter(not_exists(Book::query())).all().on(db).await?;
 # let _ = (authors, before_any_books);
 # Ok(()) }
 ```
@@ -465,7 +465,7 @@ let q = Book::query().order((Book::title.asc(), Book::created_at.desc()));
 let q = Author::query().order(Author::title.asc().nulls_last());            // or .nulls_first()
 let q = q.order(Author::last_name);                                         // appended
 let q = q.reorder(Author::id);                                                 // replaces
-# let _ = q.all(db).await?;
+# let _ = q.all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -475,7 +475,7 @@ let q = q.reorder(Author::id);                                                 /
 // ORDER BY id DESC. With no order at all it reverses the primary key; a `Select`
 // with neither an order nor a key returns `Error::Unsupported` when run.
 let q = Author::query().order(Author::id).reverse_order();
-# let _ = q.all(db).await?;
+# let _ = q.all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -487,7 +487,7 @@ the rows whose column is one of the values, in that order (§98).
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
     .in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete])
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = orders;
 # Ok(()) }
 ```
@@ -499,10 +499,10 @@ let orders = Order::query()
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let isbns: Vec<String> = Book::query().select(Book::isbn).all(db).await?;
-let pairs: Vec<(Id<Book>, String)> = Book::query().select((Book::id, Book::title)).all(db).await?;
-let surnames: Vec<String> = Customer::query().select(Customer::last_name).distinct().all(db).await?;
-let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title).first(db).await?;
+let isbns: Vec<String> = Book::query().select(Book::isbn).all().on(db).await?;
+let pairs: Vec<(Id<Book>, String)> = Book::query().select((Book::id, Book::title)).all().on(db).await?;
+let surnames: Vec<String> = Customer::query().select(Customer::last_name).distinct().all().on(db).await?;
+let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title).first().on(db).await?;
 # let _ = (isbns, pairs, surnames, one);
 # Ok(()) }
 ```
@@ -526,7 +526,7 @@ pub struct BookLine {
 }
 
 pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
-    Book::query().order(Book::title).select_as::<BookLine>().all(db).await
+    Book::query().order(Book::title).select_as::<BookLine>().all().on(db).await
 }
 ```
 
@@ -560,7 +560,7 @@ let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
         sum(Item::price).as_(ShopTotal::worth),
     ))
     .order(aliased(ShopTotal::worth).desc())
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!(by_worth.len(), 2);
 # Ok(()) }
@@ -576,10 +576,10 @@ database lets `WHERE` or `HAVING` see a select-list name.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let five = Customer::query().order(Customer::id).limit(5).offset(30).all(db).await?;
+let five = Customer::query().order(Customer::id).limit(5).offset(30).all().on(db).await?;
 
 // Page numbers, with a total.
-let page: Page<Book> = Book::query().order(Book::title).paginate(2, 25, db).await?;
+let page: Page<Book> = Book::query().order(Book::title).paginate(2, 25).on(db).await?;
 println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
 
 // A page of DTOs: `map` keeps the page numbers and the total.
@@ -603,13 +603,13 @@ let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
 let first = Book::query()
     .keyset(&newest)
     .limit(25)
-    .page(db, |book| (book.created_at, book.id))
+    .page(|book| (book.created_at, book.id)).on(db)
     .await?;
 let second = Book::query()
     .keyset(&newest)
     .after(first.next) // `None` on the last page
     .limit(25)
-    .page(db, |book| (book.created_at, book.id))
+    .page(|book| (book.created_at, book.id)).on(db)
     .await?;
 # let _ = second;
 # Ok(()) }
@@ -660,7 +660,7 @@ let busiest: Vec<(OrderStatus, i64)> = Order::query()
     .order(count().desc())
     .limit(5)
     .select((Order::status, count()))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = busiest;
 # Ok(()) }
 ```
@@ -672,7 +672,7 @@ let busiest: Vec<(OrderStatus, i64)> = Order::query()
 let per_status: Vec<(OrderStatus, i64)> = Order::query()
     .group(Order::status)
     .select((Order::status, count()))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = per_status;
 # Ok(()) }
 ```
@@ -685,7 +685,7 @@ let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
     .group(date(Order::created_at))
     .select((date(Order::created_at), count(), sum(Order::total)))
     .order(date(Order::created_at))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = per_day;
 # Ok(()) }
 ```
@@ -704,7 +704,7 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
     .group(Order::customer_id)
     .having(sum(Order::total).gt(Decimal::new(200, 0)))   // `having` comes before `select`
     .select((Order::customer_id, sum(Order::total)))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = big_spenders;
 # Ok(()) }
 ```
@@ -719,7 +719,7 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
     .group(date(Order::created_at))
     .having(sum(Order::total).gt(Decimal::new(200, 0)))
     .select((date(Order::created_at), sum(Order::total)))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = big_days;
 # Ok(()) }
 ```
@@ -781,7 +781,7 @@ executor on which `create`, `update` and `delete` do not compile.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let rows = Book::query().order(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
+let rows = Book::query().order(Book::id).readonly().all().on(db).await?;   // Vec<Readonly<Book>>
 let title = rows.first().map(|b| b.attribute(Book::title));
 # let _ = title;
 # Ok(()) }
@@ -797,11 +797,11 @@ update and delete:
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let c1 = Customer::find(1, db).await?;
-let c2 = Customer::find(1, db).await?;
+let c1 = Customer::find(1).on(db).await?;
+let c2 = Customer::find(1).on(db).await?;
 
-c1.change().set(Customer::first_name, "Sandra").update(db).await?;
-let second = c2.change().set(Customer::first_name, "Michael").update(db).await;
+c1.change().set(Customer::first_name, "Sandra").update().on(db).await?;
+let second = c2.change().set(Customer::first_name, "Michael").update().on(db).await;
 assert!(matches!(second, Err(Error::Stale { .. })));
 # Ok(()) }
 ```
@@ -818,7 +818,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
     let book = Book::filter(Book::id.eq(id)).lock().one(tx).await?;
-    book.change().set(Book::views, Book::views + 1).update(tx).await?;
+    book.change().set(Book::views, Book::views + 1).update().on(tx).await?;
     Ok(())
 }).await?;
 
@@ -851,8 +851,8 @@ takes the options first and the same block as `transaction`:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
-    let book = Book::find(id, tx).await?;
-    book.change().set(Book::views, Book::views + 1).update(tx).await?;
+    let book = Book::find(id).on(tx).await?;
+    book.change().set(Book::views, Book::views + 1).update().on(tx).await?;
     Ok(())
 }).await?;
 # Ok(()) }
@@ -870,7 +870,7 @@ let books: Vec<Book> = Book::query()
     .joins(Book::reviews)
     .filter(Review::state.eq(ReviewState::Published))
     .distinct()
-    .all(db).await?;
+    .all().on(db).await?;
 
 // Chained: the second relation starts from a model already in the query.
 let books: Vec<Book> = Book::query()
@@ -878,7 +878,7 @@ let books: Vec<Book> = Book::query()
     .joins(Review::customer)
     .filter(Customer::last_name.eq("Smith"))
     .distinct()
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -898,13 +898,13 @@ let counts: Vec<(Id<Customer>, String, i64)> = Customer::query()
     .left_joins(Customer::reviews)
     .group((Customer::id, Customer::email))
     .select((Customer::id, Customer::email, count_of(Review::id)))
-    .all(db).await?;
+    .all().on(db).await?;
 
 // A column of a left-joined table is an Option in the result.
 let latest: Vec<(String, Option<i32>)> = Book::query()
     .left_joins(Book::reviews)
     .select((Book::title, Review::rating))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = (counts, latest);
 # Ok(()) }
 ```
@@ -918,7 +918,7 @@ let latest: Vec<(String, Option<i32>)> = Book::query()
 let same_year: Vec<(String, String)> = Book::query()
     .join_on::<Author, _, _>(Author::id.eq(Book::author_id) & Book::year_published.ge(2000))
     .select((Book::title, Author::last_name))
-    .all(db).await?;
+    .all().on(db).await?;
 # let _ = same_year;
 # Ok(()) }
 ```
@@ -933,11 +933,11 @@ Section 31 has the runnable form.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // EXISTS: no duplicates, no DISTINCT needed.
-let reviewed = Book::filter(Book::reviews.any(Review::rating.ge(4))).all(db).await?;
+let reviewed = Book::filter(Book::reviews.any(Review::rating.ge(4))).all().on(db).await?;
 // Rails `where.missing(:reviews)`.
-let unreviewed = Book::filter(Book::reviews.missing()).all(db).await?;
+let unreviewed = Book::filter(Book::reviews.missing()).all().on(db).await?;
 // Rails `where.associated(:reviews)`.
-let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
+let any_review = Book::filter(Book::reviews.exists()).all().on(db).await?;
 # let _ = (reviewed, unreviewed, any_review);
 # Ok(()) }
 ```
@@ -987,8 +987,8 @@ impl Book {
 
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::recent(Book::filter(Book::in_print() & Book::costs_more_than(Decimal::new(20, 0))))
-    .all(db).await?;
-let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
+    .all().on(db).await?;
+let classics = Book::filter(Book::in_print() | Book::old()).count().on(db).await?;
 # let _ = (books, classics);
 # Ok(()) }
 ```
@@ -1012,7 +1012,7 @@ impl Article {
 # fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
 # fn recent(q: Query<Book>) -> Query<Book> { q.order(Book::created_at.desc()).limit(20) }
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::filter(in_print()).scope(recent).all(db).await?;
+let books = Book::filter(in_print()).scope(recent).all().on(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -1054,8 +1054,8 @@ impl Book {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::available().newest().limit(5).all(db).await?;
-let old = Book::query().published_before(1975).available().count(db).await?;
+let books = Book::available().newest().limit(5).all().on(db).await?;
+let old = Book::query().published_before(1975).available().count().on(db).await?;
 # let _ = (books, old);
 # Ok(()) }
 ```
@@ -1083,8 +1083,8 @@ let base = Customer::query()
     .joins(Customer::orders)
     .filter(Order::created_at.gt(since));
 
-let how_many = base.clone().distinct().count(db).await?;
-let emails: Vec<String> = base.select(Customer::email).distinct().order(Customer::email).all(db).await?;
+let how_many = base.clone().distinct().count().on(db).await?;
+let emails: Vec<String> = base.select(Customer::email).distinct().order(Customer::email).all().on(db).await?;
 # let _ = (how_many, emails);
 # Ok(()) }
 ```
@@ -1133,17 +1133,17 @@ reachable as `loco_orm::raw`).
 // Rows decode by position into a model or a tuple of column types.
 let old: Vec<Book> = raw::query::<Book>("SELECT * FROM books WHERE year_published < ?")
     .bind(1950_i32)
-    .all(db).await?;
+    .all().on(db).await?;
 let top: Option<(String, i64)> = raw::query(
     "SELECT b.title, SUM(li.quantity) AS sold
        FROM books b JOIN line_items li ON li.book_id = b.id
       GROUP BY b.title ORDER BY sold DESC")
-    .first(db).await?;
-let (total,): (i64,) = raw::query("SELECT COUNT(*) FROM books").one(db).await?;
+    .first().on(db).await?;
+let (total,): (i64,) = raw::query("SELECT COUNT(*) FROM books").one().on(db).await?;
 
 let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published < ?")
     .bind(1950_i32)
-    .run(db).await?;
+    .run().on(db).await?;
 # let _ = (old, top, total, touched);
 # Ok(()) }
 ```
@@ -1166,7 +1166,7 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
     .portable()
     .bind(1999_i32)
     .bind("Dune".to_owned())
-    .run(db)
+    .run().on(db)
     .await?;
 # let _ = n;
 # Ok(()) }
@@ -1190,10 +1190,10 @@ let rows: Vec<Bestseller> = raw::query::<Bestseller>(
        FROM books b JOIN line_items li ON li.book_id = b.id
       GROUP BY b.title ORDER BY sold DESC LIMIT ?")
     .bind(10_i64)
-    .all(db).await?;
+    .all().on(db).await?;
 
 // A raw fragment inside a typed query.
-let odd = Book::filter(raw::condition("books.id % 2 = ?").bind(1_i64)).count(db).await?;
+let odd = Book::filter(raw::condition("books.id % 2 = ?").bind(1_i64)).count().on(db).await?;
 # let _ = (rows, odd);
 # Ok(()) }
 ```
@@ -1208,9 +1208,9 @@ can count them.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
-let any = Customer::exists(db).await?;
-let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists(db).await?;
-let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
+let any = Customer::exists().on(db).await?;
+let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists().on(db).await?;
+let named = Customer::filter(Customer::first_name.eq("Ryan")).exists().on(db).await?;
 # let _ = (any, has_one, named);
 # Ok(()) }
 ```
@@ -1224,14 +1224,14 @@ let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
-let customers: i64 = Customer::count(db).await?;
-let with_title: i64 = Author::query().select(count_of(Author::title)).one(db).await?;
-let surnames: i64 = Customer::query().select(count_distinct(Customer::last_name)).one(db).await?;
+let customers: i64 = Customer::count().on(db).await?;
+let with_title: i64 = Author::query().select(count_of(Author::title)).one().on(db).await?;
+let surnames: i64 = Customer::query().select(count_distinct(Customer::last_name)).one().on(db).await?;
 
 let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
     Order::query()
         .select((avg(Order::total), min(Order::total), max(Order::total), sum(Order::total)))
-        .one(db).await?;
+        .one().on(db).await?;
 # let _ = (customers, with_title, surnames, average, lowest, highest, revenue);
 # Ok(()) }
 ```
@@ -1243,10 +1243,10 @@ over no rows, and an `order` on the query is ignored:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
-let revenue: Option<Decimal> = Order::query().sum(Order::total, db).await?;
-let cheapest: Option<Decimal> = Order::query().minimum(Order::total, db).await?;
-let priciest: Option<Decimal> = Order::query().maximum(Order::total, db).await?;
-let mean: Option<f64> = Order::query().average(Order::total, db).await?;
+let revenue: Option<Decimal> = Order::query().sum(Order::total).on(db).await?;
+let cheapest: Option<Decimal> = Order::query().minimum(Order::total).on(db).await?;
+let priciest: Option<Decimal> = Order::query().maximum(Order::total).on(db).await?;
+let mean: Option<f64> = Order::query().average(Order::total).on(db).await?;
 # let _ = (revenue, cheapest, priciest, mean);
 # Ok(()) }
 ```
@@ -1269,7 +1269,7 @@ until they are given `.over(..)`; their type until then is `WindowFn`.
 // Conditional aggregates: several counts in one statement.
 let (all, unnoted): (i64, i64) = Item::query()
     .select((count(), count().filter(Item::note.is_null())))
-    .one(db)
+    .one().on(db)
     .await?;
 
 // Each item with its price rank inside its shop.
@@ -1283,7 +1283,7 @@ let ranked: Vec<(Id<Shop>, String, i64)> = Item::query()
                 .order(Item::price.desc()),
         ),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
 
 // A running total, and the price of the item before.
@@ -1294,7 +1294,7 @@ let running: Vec<(String, Option<i64>, Option<i32>)> = Item::query()
         sum(Item::price).over(by_id.clone()),
         lag(Item::price).over(by_id),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
 
 // A moving sum over this row and the one before it.
@@ -1306,7 +1306,7 @@ let moving: Vec<Option<i64>> = Item::query()
                 .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
         ),
     )
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!((all, unnoted, ranked.len(), running.len(), moving.len()), (5, 2, 5, 5, 5));
 # Ok(()) }
@@ -1330,7 +1330,7 @@ filter on it from a CTE or derived table.
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
     .joins(Customer::orders)
-    .explain(db).await?;
+    .explain().on(db).await?;
 println!("{plan}");
 # Ok(()) }
 ```
@@ -1352,14 +1352,14 @@ selects of two row types, is a compile error (mismatched types).
 # async fn run(db: &Db) -> Result<()> {
 let classics = Book::filter(Book::year_published.lt(1950));
 let popular = Book::filter(Book::views.gt(10_000));
-let either = classics.clone().union(popular.clone()).order(Book::title).all(db).await?;
-let both = classics.clone().intersect(popular.clone()).count(db).await?;
-let only_old = classics.except(popular).all(db).await?;
+let either = classics.clone().union(popular.clone()).order(Book::title).all().on(db).await?;
+let both = classics.clone().intersect(popular.clone()).count().on(db).await?;
+let only_old = classics.except(popular).all().on(db).await?;
 // On selects: the ids of two kinds of author, duplicates kept.
 let ids: Vec<Id<Author>> = Book::query()
     .select(Book::author_id)
     .union_all(Review::query().joins(Review::book).select(Book::author_id))
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = (either, both, only_old, ids);
 # Ok(()) }
@@ -1394,12 +1394,12 @@ pub struct AuthorTotal {
 let totals = Query::<AuthorTotal>::cte(
     Book::query().group(Book::author_id).select((Book::author_id, count())),
 );
-let busy = totals.clone().filter(AuthorTotal::books.ge(3)).all(db).await?;
+let busy = totals.clone().filter(AuthorTotal::books.ge(3)).all().on(db).await?;
 let authors = Author::query()
     .with_cte(&totals)
     .join_on::<AuthorTotal, _, _>(AuthorTotal::author_id.eq(Author::id))
     .filter(AuthorTotal::books.ge(3))
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = (busy, authors);
 # Ok(()) }
@@ -1435,7 +1435,7 @@ let line = Query::<Lineage>::recursive_cte_distinct(
 let above = Item::query()
     .with_cte(&line)
     .filter(Item::id.in_query(Lineage::query().select(Lineage::id)))
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = above;
 # Ok(()) }
@@ -1469,17 +1469,17 @@ let bands: Vec<(String, String)> = Item::query()
             .when(Item::price.lt(100), "fair")
             .otherwise("dear"),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
 // Without `otherwise` the value is NULL when no arm matches.
 let noted_prices: Vec<Option<i32>> = Item::query()
     .select(case().when(Item::note.is_not_null(), Item::price).end())
-    .all(db)
+    .all().on(db)
     .await?;
 // `concat` joins text expressions and literals with `||`.
 let labels: Vec<String> = Item::query()
     .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!((bands.len(), noted_prices.len(), labels.len()), (5, 5, 5));
 # Ok(()) }
@@ -1506,12 +1506,12 @@ let codes: Vec<(String, i32)> = Item::query()
         Item::name,
         case_of(Item::name).when("Tea", 1).when("Mug", 2).otherwise(0),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
 // Without `otherwise` the value is NULL when no candidate matches.
 let labels: Vec<Option<String>> = Item::query()
     .select(case_of(Item::price).when(40, "forty").end())
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!((codes.len(), labels.len()), (5, 5));
 # Ok(()) }
@@ -1539,7 +1539,7 @@ the `Bits` trait: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `shift_left` and
 const FRAGILE: i32 = 0b0100;
 // The items whose FRAGILE bit is set.
 let fragile = Item::filter(Item::flags.bit_and(FRAGILE).eq(FRAGILE))
-    .all(db)
+    .all().on(db)
     .await?;
 // Every bitwise operator is a method on an integer expression.
 let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
@@ -1550,7 +1550,7 @@ let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
         Item::flags.shift_left(1),
         Item::flags.shift_right(1),
     ))
-    .all(db)
+    .all().on(db)
     .await?;
 # assert_eq!((fragile.len(), bits.len()), (2, 5));
 # Ok(()) }
@@ -1578,16 +1578,16 @@ let restocked = Item::query()
     .limit(3)
     .change()
     .set(Item::stock, Item::stock + 10)
-    .update_all(db)
+    .update_all().on(db)
     .await?;
 // Delete the oldest sold-out item, if there is one.
 let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
     .order(Item::id)
     .limit(1)
-    .delete_all(db)
+    .delete_all().on(db)
     .await?;
 # assert_eq!((restocked, removed), (3, 0));
-# Item::filter(Item::stock.gt(0)).change().set(Item::stock, 0).update_all(db).await?;
+# Item::filter(Item::stock.gt(0)).change().set(Item::stock, 0).update_all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1631,13 +1631,13 @@ let rows: Vec<(String, Option<String>)> = Item::query()
     .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
     .order(Item::name)
     .select((Item::name, Above::col(Item::name)))
-    .all(db)
+    .all().on(db)
     .await?;
 // Items that cost more than the item above them.
 let dearer = Item::query()
     .join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
     .filter(Item::price.gt(Above::col(Item::price)))
-    .count(db)
+    .count().on(db)
     .await?;
 # let _ = (rows, dearer);
 # Ok(()) }
@@ -1670,11 +1670,11 @@ their own, most often `exists(..)`. A condition read as a value is `Option<bool>
 # async fn guide_scalar(db: &Db) -> Result<()> {
 // Is there anything over 80? One statement, no table of its own.
 let any: Option<bool> = select(exists(Item::filter(Item::price.gt(80))))
-    .one(db)
+    .one().on(db)
     .await?;
 // Items that cost more than the Mug does.
 let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
-let dearer = Item::filter(Item::price.gt(mug.scalar())).count(db).await?;
+let dearer = Item::filter(Item::price.gt(mug.scalar())).count().on(db).await?;
 # let _ = (any, dearer);
 # Ok(()) }
 ```
@@ -1703,7 +1703,7 @@ the statement is the one Rails writes.
 // Items dearer than the average price: an integer column against a `f64` subquery.
 let average = Item::query().select(avg(Item::price));
 let above = Item::filter(Item::price.gt(average.scalar()))
-    .count(db)
+    .count().on(db)
     .await?;
 # let _ = above;
 # Ok(()) }
@@ -1731,7 +1731,7 @@ with `.select(..).one(&db)`; a select of aggregates only is one row, so it is se
 // Add up each quantity once, however often it was ordered.
 let once: Option<i64> = Line::query()
     .select(sum_distinct(Line::qty))
-    .one(db)
+    .one().on(db)
     .await?;
 # let _ = once;
 # Ok(()) }
@@ -1753,7 +1753,7 @@ let noted = Line::query()
     .order(Line::id)
     .limit(4)
     .select(Line::note)
-    .count_values(db)
+    .count_values().on(db)
     .await?;
 # let _ = noted;
 # Ok(()) }
@@ -1773,7 +1773,7 @@ text (`3.5`).
 # #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_avg_decimal(db: &Db) -> Result<()> {
-let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
+let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one().on(db).await?;
 # let _ = mean;
 # Ok(()) }
 ```
@@ -1792,9 +1792,9 @@ and `last_n(n, db)` read the first or last `n` rows, in the order the query retu
 # #[model(table_name = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_nth(db: &Db) -> Result<()> {
-let second: Option<Line> = Line::query().nth(1, db).await?;
-let second_to_last: Option<Line> = Line::query().nth_last(1, db).await?;
-let newest_three: Vec<Line> = Line::query().last_n(3, db).await?;
+let second: Option<Line> = Line::query().nth(1).on(db).await?;
+let second_to_last: Option<Line> = Line::query().nth_last(1).on(db).await?;
+let newest_three: Vec<Line> = Line::query().last_n(3).on(db).await?;
 # let _ = (second, second_to_last, newest_three);
 # Ok(()) }
 ```
@@ -1816,7 +1816,7 @@ so a join that repeats a record does not make a second one appear.
 # pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop> }
 # async fn guide_exists_page(db: &Db) -> Result<()> {
 let shops = || Shop::query().left_joins(Shop::items).distinct();
-let has_second: bool = shops().offset(1).exists(db).await?;
+let has_second: bool = shops().offset(1).exists().on(db).await?;
 # let _ = has_second;
 # Ok(()) }
 ```
@@ -1839,7 +1839,7 @@ update answers `Error::Validation` and sends nothing; `validate()` checks withou
 # async fn guide_validate(db: &Db) -> Result<()> {
 assert!(Post::new().set(Post::title, "ab").validate().is_err());
 assert!(Post::new().set(Post::title, "hello").validate().is_ok());
-Post::new().set(Post::title, "ab").skip_validation().create(db).await?;
+Post::new().set(Post::title, "ab").skip_validation().create().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1873,10 +1873,10 @@ fn live(q: Query<Note>) -> Query<Note> { q.filter(Note::archived.eq(false)) }
 fn by_title(q: Query<Note>) -> Query<Note> { q.order(Note::title.asc()) }
 
 # async fn run(db: &Db) -> Result<()> {
-let shown = Note::query().all(db).await?;                          // live, by title
-let every = Note::unscoped().count(db).await?;                     // all rows
-let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
-let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
+let shown = Note::query().all().on(db).await?;                          // live, by title
+let every = Note::unscoped().count().on(db).await?;                     // all rows
+let old = Note::query().unscope(Note::archived).all().on(db).await?;    // by title, no `archived`
+let free = Note::query().unscope(Clause::Order).all().on(db).await?;    // live, unordered
 # Ok(()) }
 ```
 
@@ -1911,7 +1911,7 @@ let again = Note::filter(Note::score.eq(1)).rewhere(Note::score.eq(9));
 let bobs = Note::query()
     .joins(Note::writer)
     .merge_joined(Writer::filter(Writer::name.eq("Bob")))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -1947,10 +1947,10 @@ a statement sent on `db` itself, or on another connection, is invisible to it.
 # pub struct Note { pub id: Id<Note>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 db.cached(async |db| {
-    let first = Note::query().filter(Note::title.eq("a")).all(db).await?;
-    let again = Note::query().filter(Note::title.eq("a")).all(db).await?; // no statement
+    let first = Note::query().filter(Note::title.eq("a")).all().on(db).await?;
+    let again = Note::query().filter(Note::title.eq("a")).all().on(db).await?; // no statement
     assert_eq!(db.stats(), CacheStats { hits: 1, misses: 1, clears: 0, size: 1 });
-    Note::new().set(Note::title, "b").create(db).await?;                  // empties it
+    Note::new().set(Note::title, "b").create().on(db).await?;                  // empties it
     Ok::<_, Error>(())
 }).await?;
 # Ok(()) }
@@ -1982,12 +1982,12 @@ an argument.
 # let rows: Vec<Post> = any();
 // One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
 // a constrained one by `id IN (..)`.
-let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches().delete_all(db).await?;
-let written = Post::query().in_batches().update_all(db, |c| c.set(Post::title, "archived")).await?;
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches().delete_all().on(db).await?;
+let written = Post::query().in_batches().update_all(|c| c.set(Post::title, "archived")).on(db).await?;
 
 // Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
 Post::query().batch_size(2).in_batches().order(BatchOrder::Desc).start(4).finish(2).load(true)
-    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
+    .each(async |batch| { let rows = batch.rows(); Ok(()) }).on(db).await?;
 
 // Rows already in memory are sliced with no statement (Rails: a loaded relation).
 let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
@@ -2019,11 +2019,11 @@ statement). `offset` and `limit` slice the keys first, as Rails does; once the q
 # #[model(table_name = "notes")]
 # pub struct Note { pub id: Id<Note>, pub title: String }
 # async fn run(db: &Db, keys: [Id<Note>; 3]) -> Result<()> {
-let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
+let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)]).on(db).await?;
 // "c", "a", "b": the order asked for, not the table's
 
-let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[1..3]
-let sorted = Note::query().order(Note::id.asc()).find_many(keys, db).await?;
+let page = Note::query().offset(1).limit(2).find_many(keys).on(db).await?; // keys[1..3]
+let sorted = Note::query().order(Note::id.asc()).find_many(keys).on(db).await?;
 # Ok(()) }
 ```
 
@@ -2051,9 +2051,9 @@ them and send nothing; `reset()` forgets them.
 # pub struct Post { pub id: Id<Post>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 let posts = || Post::query();
-let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
-let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
-let mut loaded = posts().load(db).await?;      // one statement
+let n = posts().size().on(db).await?;               // SELECT COUNT(*) FROM posts
+let many = posts().limit(1).many().on(db).await?;   // false: a limit of 1 is never many
+let mut loaded = posts().load().on(db).await?;      // one statement
 let (size, any) = (loaded.size(), loaded.any()); // no statement
 loaded.reset();                                // loaded.loaded() == false
 # Ok(()) }
@@ -2073,9 +2073,9 @@ Rails' `Topic.second!`, `Topic.offset(2).third` and `Topic.where(..).find(1)` ar
 # #[model(table_name = "topics")]
 # pub struct Topic { pub id: Id<Topic>, pub approved: bool }
 # async fn run(tx: Transaction<'_>) -> Result<()> {
-let second = Topic::query().offset(2).nth(2, &tx).await?;      // `Topic.offset(2).third`
-let last = Topic::query().last(&tx).await.required()?;           // `Topic.last!`: NotFound when empty
-let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
+let second = Topic::query().offset(2).nth(2).on(&tx).await?;      // `Topic.offset(2).third`
+let last = Topic::query().last().on(&tx).await.required()?;           // `Topic.last!`: NotFound when empty
+let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1)).on(&tx).await?;
 # Ok(()) }
 ```
 
@@ -2099,14 +2099,14 @@ row lock (`Locked::merge`, `locked`). `sql::abs(expr)` is Arel's `NamedFunction(
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{abs, count};
 
-let magnitude = Item::filter(abs(Item::delta).eq(5)).all(db).await?;      // ABS("items"."delta") = ?
+let magnitude = Item::filter(abs(Item::delta).eq(5)).all().on(db).await?;      // ABS("items"."delta") = ?
 let everything = Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where));
 let groups = || Item::query().group(Item::name);
 let names = groups()
     .having(count().gt(1))
     .or(groups().having(Item::name.starts_with("b")))
     .select((Item::name, count()))
-    .all(db)
+    .all().on(db)
     .await?;
 let locked = Item::query().lock().merge(Item::query().limit(2));
 assert!(locked.locked());
@@ -2153,21 +2153,21 @@ let any = Topic::query()
     .join_as::<RepliesTopics, _, _>(RepliesTopics::col(Reply::parent_id).eq(Topic::id))
     .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
     .filter(RepliesTopics::col(Reply::approved).eq(true))
-    .exists(db)
+    .exists().on(db)
     .await?;
 
 // `find_by_sql` / `count_by_sql` are `raw::query`; the placeholder is the dialect's (`?` or `$1`).
 let mary = raw::query::<Topic>("SELECT * FROM topics WHERE author_name = ?")
     .bind("Mary".to_owned())
-    .all(db)
+    .all().on(db)
     .await?;
 let (n,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > ?")
     .bind(2_i64)
-    .one(db)
+    .one().on(db)
     .await?;
 
 // `Customer.offset(1).order(:name).include?(mary)`: a page's keys are read, then searched.
-let there = Customer::query().offset(1).order(Customer::last_name.asc()).contains(mary_id, db).await?;
+let there = Customer::query().offset(1).order(Customer::last_name.asc()).contains(mary_id).on(db).await?;
 # Ok(()) }
 ```
 
@@ -2189,10 +2189,10 @@ select, and Rails' `relation.first_or_create { block }` is `first_or_create_with
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub kind: String }
 # async fn run(db: &Db) -> Result<()> {
 let names = || Thing::query().select((Thing::name, Thing::kind));
-let n = names().size(db).await?;                       // `Thing.select(:name, :kind).size`
-let none = names().is_empty(db).await?;                // `.empty?`
-let many = names().many(db).await?;                    // `.many?`
-let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
+let n = names().size().on(db).await?;                       // `Thing.select(:name, :kind).size`
+let none = names().is_empty().on(db).await?;                // `.empty?`
+let many = names().many().on(db).await?;                    // `.many?`
+let distinct = Thing::query().distinct().select(Thing::kind).size().on(db).await?;
 # Ok(()) }
 ```
 
@@ -2217,7 +2217,7 @@ let rows = Comment::query()
     .joins(Comment::post)
     .select(Comment::id)
     .order(Comment::id.asc())
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -2251,9 +2251,9 @@ its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an 
 # async fn run(db: &Db) -> Result<()> {
 # let boss: Person = any();
 // people -> people (reports) -> posts: `pk_people` is the source and a link of the chain
-Person::query().joins(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
+Person::query().joins(Person::report_posts).filter(Post::title.eq("mid post")).all().on(db).await?;
 // SELECT "pk_people".* FROM "pk_people" INNER JOIN "pk_people" AS "pk_people_1" ON ... INNER JOIN "pk_posts" ON ...
-boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
+boss.related(Person::reports_of_reports).all().on(db).await?;   // the target and a link are both pk_people
 # Ok(()) }
 ```
 
@@ -2278,11 +2278,11 @@ the receiver's notes off too.
 # use loco_orm::Clause;
 # async fn run(db: &Db) -> Result<()> {
 // `Item.annotate("note").unscope(:annotate)`
-let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).await?;
+let rows = Item::query().annotate("note").unscope(Clause::Annotate).all().on(db).await?;
 // `Item.having("name = 'x'").unscope(:having)`
-let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
+let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all().on(db).await?;
 // `Item.group(:name).unscope(:group)`
-let rows = Item::query().group(Item::name).unscope_group().all(db).await?;
+let rows = Item::query().group(Item::name).unscope_group().all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -2309,14 +2309,14 @@ drops a join it already made. Here the alias is a type when you name it, and a r
 # async fn run(db: &Db) -> Result<()> {
 alias!(pub Drafts = Post as "drafts");
 // Author.joins(:welcome_posts, :draft_posts): each relation's condition is in its own ON, over its own name
-Author::query().joins(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all(db).await?;
+Author::query().joins(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all().on(db).await?;
 // ... INNER JOIN "posts" AS "drafts" ON "drafts"."author_id" = "authors"."id" AND "drafts"."title" = 'Draft'
 
 // joins(:posts).left_outer_joins(:posts): the same relation twice is the first join
-Author::query().joins(Author::posts).left_joins(Author::posts).all(db).await?;
+Author::query().joins(Author::posts).left_joins(Author::posts).all().on(db).await?;
 
 // joins(:posts, :welcome_posts): a target an earlier join reads is read again as `posts_1`
-Author::query().joins(Author::posts).joins(Author::welcome_posts).all(db).await?;
+Author::query().joins(Author::posts).joins(Author::welcome_posts).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -2351,7 +2351,7 @@ let row = raw::query::<WithValues<Firm, (f64,)>>(
      WHERE firms.id = ? GROUP BY firms.id",
 )
 .bind(firm.id)
-.one(db)
+.one().on(db)
 .await?;
 assert_eq!(row.model, firm);   // the record
 assert_eq!(row.values.0, 52.5); // the virtual attribute
@@ -2393,7 +2393,7 @@ pub struct Author { pub id: Id<Author>, pub name: String }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 # let david: Author = any();
-let last = david.related(Author::last_post).first(db).await?;
+let last = david.related(Author::last_post).first().on(db).await?;
 # Ok(()) }
 ```
 
@@ -2495,7 +2495,7 @@ pub trait Ranked: Sized {
 impl<L> Ranked for Query<T1, T1, L> {
     fn above_one(self) -> Self { self.filter(T1::v.gt(1)) }
 }
-let rows = T1::query().above_one().all(&db).await?;
+let rows = T1::query().above_one().all().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -2532,11 +2532,11 @@ count is `Error::Configuration` before any statement is sent, and a direction th
 # let db: Db = any();
 // (author_id, id) walked author ascending, id descending, two rows at a time.
 Book::query().batch_size(2).in_batches().orders([BatchOrder::Asc, BatchOrder::Desc])
-    .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
+    .each_record(async |book| { /* .. */ Ok(()) }).on(&db).await?;
 
 // `start:` and `finish:` are keys, inclusive, in walk order.
 Book::query().batch_size(2).in_batches().orders([BatchOrder::Asc, BatchOrder::Desc])
-    .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
+    .start((1, 2)).finish((2, 2)).load(true).all().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -2588,9 +2588,9 @@ relations every `Model::query()` loads, and the output type has the accessors.
 # async fn run(db: &Db) -> Result<()> {
 # let db: Db = any();
 
-let posts = Post::query().order(Post::id.asc()).all(&db).await?;
+let posts = Post::query().order(Post::id.asc()).all().on(&db).await?;
 posts[0].comments();                       // already read: no statement
-let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
+let found = Post::filter(Post::title.eq("a")).first().on(&db).await?;   // loaded too
 # Ok(()) }
 ```
 
@@ -2647,7 +2647,7 @@ use loco_orm::sql::{cast, extract, DatePart};
 
 let years = Event::query()
     .select(cast::<i64, _>(extract(DatePart::Year, Event::occurred_at)))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -2700,9 +2700,9 @@ fn names_only(q: Query<Shop>) -> Query<Shop> {
 }
 # async fn run(db: &Db) -> Result<()> {
 // `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
-let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
-let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
-let n = names_only(Shop::query()).count(db).await?; // counts the name column
+let rows = names_only(Shop::query()).select(Shop::id).all().on(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all().on(db).await?; // id only
+let n = names_only(Shop::query()).count().on(db).await?; // counts the name column
 # Ok(()) }
 ```
 
@@ -2731,7 +2731,7 @@ let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
 let names = Owner::query()
     .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
     .select(Owner::name)
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -2751,7 +2751,7 @@ Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs
 let rows = Order::query()
     .window("w", Window::new().partition_by(Order::customer_id).order(Order::id))
     .select((Order::id, count_of(Order::id).over(Window::named("w"))))
-    .all(&tx)
+    .all().on(&tx)
     .await?;
 // SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
 # Ok(()) }
@@ -2804,7 +2804,7 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
     .group(date(Issue::closed_at))
     .select((date(Issue::closed_at), count()))
     .order(date(Issue::closed_at))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -2845,7 +2845,7 @@ let rows: Vec<(String, i64)> = Variant::query()
     .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
     .order(Variant::id.asc())
     .select((Variant::sku, coalesce_joined(Stock::available, 0)))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -2876,7 +2876,7 @@ let handles: Vec<String> = Product::filter(
 )
 .order(Product::handle)
 .select(Product::handle)
-.all(db)
+.all().on(db)
 .await?;
 # Ok(()) }
 ```
@@ -2901,9 +2901,9 @@ use loco_orm::sql::days_between;
 
 let late = Job::query()
     .filter(days_between(Job::due, Job::started).gt(7))
-    .count(db)
+    .count().on(db)
     .await?;
-let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
+let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -2928,9 +2928,9 @@ databases), so timestamps that straddle midnight count as one day apart however 
 # async fn run(db: &Db) -> Result<()> {
 let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
     .order(Group::code)
-    .all(db)
+    .all().on(db)
     .await?;
-let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all(db).await?;
+let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all().on(db).await?;
 // As a subquery: the items in a subtree.
 let items = Item::filter(Item::group_code.in_query(
     Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE").select(Group::code),
@@ -2960,9 +2960,9 @@ pub struct Part {
     pub bin: Option<String>,
 }
 # async fn run(db: &Db) -> Result<()> {
-Part::new().set(Part::code, "AB").create(db).await?;  // stored "AB    "
-let part = Part::find("AB", db).await?;           // part.code == "AB"
-let same = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
+Part::new().set(Part::code, "AB").create().on(db).await?;  // stored "AB    "
+let part = Part::find("AB").on(db).await?;           // part.code == "AB"
+let same = Part::query().filter(Part::code.eq("AB")).sole().on(db).await?;
 # Ok(()) }
 ```
 
@@ -3005,7 +3005,7 @@ let rows: Vec<(Date, i64, i64)> = days
     .order(Day::day)
     .group(Day::day)
     .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -3030,7 +3030,7 @@ let busiest: Vec<(Id<Customer>, i64)> = Order::query()
     .order((count().desc(), Order::customer_id.asc()))
     .select((Order::customer_id, count()))
     .limit(5)
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = busiest;
 # Ok(()) }
@@ -3045,14 +3045,14 @@ A query narrowed by `filter(..)` is still a query, so everything chains after it
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn guide_scoped(db: &Db) -> Result<()> {
-let revenue: Option<Decimal> = Order::sum(Order::total, db).await?;
+let revenue: Option<Decimal> = Order::sum(Order::total).on(db).await?;
 let shipped: Option<Decimal> = Order::filter(Order::status.eq(OrderStatus::Shipped))
-    .sum(Order::total, db)
+    .sum(Order::total).on(db)
     .await?;
 let per_customer = Order::filter(Order::status.eq(OrderStatus::Shipped))
     .group(Order::customer_id)
     .select((Order::customer_id, sum(Order::total)))
-    .all(db)
+    .all().on(db)
     .await?;
 # let _ = (revenue, shipped, per_customer);
 # Ok(()) }
@@ -3140,10 +3140,10 @@ employee, not the manager. To filter on the aliased read, join it under an alias
 # #[model(table_name = "stream_notes")]
 # pub struct Note { pub id: Id<Note>, pub owner: String, pub qty: i32 }
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = Note::filter(Note::owner.eq("ann")).order(Note::qty).stream(db).await?;
+let mut rows = Note::filter(Note::owner.eq("ann")).order(Note::qty).stream().on(db).await?;
 while let Some(note) = rows.next().await? {
     // another statement on `db` is fine while the stream is open
-    let again = Note::find(note.id, db).await?;
+    let again = Note::find(note.id).on(db).await?;
 }
 # Ok(()) }
 ```
@@ -3186,12 +3186,12 @@ fn with_live_author(q: Query<Note>) -> Query<Note, impl Sized> {
 pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub title: String }
 
 # async fn guide_scope_join(db: &Db) -> Result<()> {
-let live = Post::query().count(db).await?;      // SELECT COUNT(*) FROM sj_posts INNER JOIN sj_authors
+let live = Post::query().count().on(db).await?;      // SELECT COUNT(*) FROM sj_posts INNER JOIN sj_authors
                                                 //   ON .. WHERE sj_authors.active = ?
-let all = Post::unscoped().count(db).await?;    // no join, no condition
-let one = Post::query().find(1, db).await;      // NotFound for a post of an inactive author
-let n = Post::query().change().set(Post::title, "x").update_all(db).await?;
-let m = Post::query().delete_all(db).await?;
+let all = Post::unscoped().count().on(db).await?;    // no join, no condition
+let one = Post::query().find(1).on(db).await;      // NotFound for a post of an inactive author
+let n = Post::query().change().set(Post::title, "x").update_all().on(db).await?;
+let m = Post::query().delete_all().on(db).await?;
 # let _ = (live, all, one, n, m);
 # Ok(()) }
 ```
@@ -3232,10 +3232,10 @@ join comes with it.
 # async fn guide_scope_join_to(db: &Db) -> Result<()> {
 // INNER JOIN sj2_posts ON sj2_posts.id = sj2_comments.post_id
 //   INNER JOIN sj2_authors ON sj2_authors.id = sj2_posts.author_id AND sj2_authors.active = ?
-let a = Comment::query().joins(Comment::post).count(db).await?;
-let b = Comment::query().left_joins(Comment::post).count(db).await?;     // LEFT JOIN sj2_posts, same ON
-let c = Comment::query().join_unscoped(Comment::post).count(db).await?;       // only sj2_posts
-let d = Comment::query().left_join_unscoped(Comment::post).count(db).await?;  // LEFT, only sj2_posts
+let a = Comment::query().joins(Comment::post).count().on(db).await?;
+let b = Comment::query().left_joins(Comment::post).count().on(db).await?;     // LEFT JOIN sj2_posts, same ON
+let c = Comment::query().join_unscoped(Comment::post).count().on(db).await?;       // only sj2_posts
+let d = Comment::query().left_join_unscoped(Comment::post).count().on(db).await?;  // LEFT, only sj2_posts
 # let _ = (a, b, c, d);
 # Ok(()) }
 ```
@@ -3322,7 +3322,7 @@ let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
     .order(Book::created_at)
     .order(Book::id)
     .limit(25)
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -3357,7 +3357,7 @@ either side makes the comparison NULL, so the rows it reaches are left out, as w
 let worth = Product::query()
     .joins(Product::stock_levels)
     .select(sum(Product::unit_cost * StockLevel::on_hand))   // Decimal × i32, no cast
-    .first(db)
+    .first().on(db)
     .await?;
 
 // StockLevel.group(:product_id).having("SUM(on_hand) < MIN(reorder_point)")
@@ -3366,7 +3366,7 @@ let low = StockLevel::query()
     .group(StockLevel::product_id)
     .having(sum(StockLevel::on_hand).lt(min(Product::reorder_point)))   // i64 sum < i32 column
     .select(StockLevel::product_id)
-    .all(db)
+    .all().on(db)
     .await?;
 # Ok(()) }
 ```
@@ -3405,13 +3405,13 @@ strictness: a `String` against an integer still does not compile.
 # async fn run(db: &Db) -> Result<()> {
 # let ledger = LedgerMove::query().select(loco_orm::sql::sum(LedgerMove::qty)).scalar();
 // Item.where("qty * price > 30")                      integer first, decimal second
-let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all(db).await?;
+let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all().on(db).await?;
 // Item.where("qty = big")                             i32 column against an i64 column
-let same = Item::filter(Item::qty.eq(Item::big)).all(db).await?;
+let same = Item::filter(Item::qty.eq(Item::big)).all().on(db).await?;
 // Item.where("price > ratio")                         decimal column against a f64 column
-let above = Item::filter(Item::price.gt(Item::ratio)).all(db).await?;
+let above = Item::filter(Item::price.gt(Item::ratio)).all().on(db).await?;
 // StockLevel.where.not("on_hand = (SELECT SUM(qty) ...)")   a counter against a ledger sum (i64)
-let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
+let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -3443,11 +3443,11 @@ ledger step is now cast-free.
 # pub struct Item { pub id: Id<Item>, pub qty: i32, pub big: i64, pub price: Decimal, pub ratio: f64 }
 # async fn run(db: &Db) -> Result<()> {
 // Item.where("qty + big > 10")                  i32 column plus i64 column
-let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all(db).await?;
+let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all().on(db).await?;
 // Item.where("price > 5.0")                     decimal column against a f64 literal
-let priced = Item::filter(Item::price.gt(5.0_f64)).all(db).await?;
+let priced = Item::filter(Item::price.gt(5.0_f64)).all().on(db).await?;
 // Item.where("ratio < 5.00")                    f64 column against a decimal literal
-let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
+let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -3487,7 +3487,7 @@ let top: Vec<Ranked> = Ranked::from(Post::query().select((
         row_number().over(Window::new().partition_by(Post::author).order(Post::views.desc())),
     )))
     .filter(Ranked::rank.eq(1))
-    .all(&db)
+    .all().on(&db)
     .await?;
 # Ok(()) }
 ```
@@ -3512,9 +3512,9 @@ insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
-let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(db).await?;
+let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run().on(db).await?;
 assert_eq!(rs.columns(), ["id", "title"]);
-let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(db).await?;
+let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run().on(db).await?;
 # Ok(()) }
 ```
 
@@ -3549,7 +3549,7 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 # pub struct Post { pub id: Id<Post>, pub author: i64, pub score: i64 }
 # async fn run(db: Db) -> Result<()> {
 // the highest-scoring post of each author
-Post::query().distinct_on(Post::author).order(Post::score.desc()).all(&db).await?;
+Post::query().distinct_on(Post::author).order(Post::score.desc()).all().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -3562,7 +3562,7 @@ list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the 
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let titles: Vec<String> = Book::query().distinct().select(Book::title)
-    .order(Book::price.desc()).all(db).await?;
+    .order(Book::price.desc()).all().on(db).await?;
 # let _ = titles;
 # Ok(()) }
 ```
@@ -3582,8 +3582,8 @@ when you set it, and every read returns the same instant in UTC.
 # pub struct UtcTime { pub id: Id<UtcTime>, pub at: Timestamp }
 # async fn run(db: Db) -> std::result::Result<(), Box<dyn std::error::Error>> {
 let local = DateTime::parse_from_rfc3339("2020-01-01T12:00:00+05:00")?;
-let row = UtcTime::new().set(UtcTime::at, local.with_timezone(&Utc)).create(&db).await?;
-assert_eq!(UtcTime::find(row.id, &db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
+let row = UtcTime::new().set(UtcTime::at, local.with_timezone(&Utc)).create().on(&db).await?;
+assert_eq!(UtcTime::find(row.id).on(&db).await?.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
 # Ok(()) }
 ```
 SQLite and `i64` overflow (documented behaviour, same as Rails): `update_all` with `n + 1` at
@@ -3687,8 +3687,8 @@ includes whose scopes read the same SQL but preload different relations stay two
 raw::insert_values("users").columns(["name"])
     .row([InsertValue::bound("david")])
     .row([InsertValue::literal("DEFAULT")])
-    .run(db).await?;
-raw::update("users").set_sql("foo = bar").run(db).await?;   // UPDATE "users" SET foo = bar
+    .run().on(db).await?;
+raw::update("users").set_sql("foo = bar").run().on(db).await?;   // UPDATE "users" SET foo = bar
 // A common table named by text, no column list: WITH expr1 AS (SELECT * FROM "bar") SELECT * FROM expr1
 Foo::query().from_raw("expr1").select(raw_expr::<i64>("*"))
     .with_text_cte("expr1", Bar::query().select(raw_expr::<i64>("*")));

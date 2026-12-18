@@ -66,7 +66,7 @@ fn kinds(error: &Error, column: impl loco_orm::error::ErrorKey) -> Vec<ErrorKind
 
 async fn create_tables(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
 }
 
@@ -85,26 +85,26 @@ macro_rules! valid {
 /// Every feature once, on one executor.
 async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // valid.presence + valid.length: blank, too short, too long.
-    let blank = valid!(slug(), "").create(ex).await.unwrap_err();
+    let blank = valid!(slug(), "").create().on(ex).await.unwrap_err();
     assert_eq!(kinds(&blank, Item::name)[0], ErrorKind::Blank);
-    let short = valid!(slug(), "ab").create(ex).await.unwrap_err();
+    let short = valid!(slug(), "ab").create().on(ex).await.unwrap_err();
     assert_eq!(
         kinds(&short, Item::name),
         [ErrorKind::TooShort { count: 3 }]
     );
-    let long = valid!(slug(), "abcdefghi").create(ex).await.unwrap_err();
+    let long = valid!(slug(), "abcdefghi").create().on(ex).await.unwrap_err();
     assert_eq!(kinds(&long, Item::name), [ErrorKind::TooLong { count: 8 }]);
 
     // valid.format: the predicate decides.
     let bad = valid!(slug())
         .set(Item::code, "abc".to_owned())
-        .create(ex)
+        .create().on(ex)
         .await
         .unwrap_err();
     assert_eq!(kinds(&bad, Item::code), [ErrorKind::Invalid]);
     let coded = valid!(slug())
         .set(Item::code, "ABC".to_owned())
-        .create(ex)
+        .create().on(ex)
         .await?;
     assert_eq!(coded.code.as_deref(), Some("ABC"));
 
@@ -112,7 +112,7 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let nan = Item::new()
         .set(Item::name, "widget")
         .set(Item::slug, slug())
-        .create(ex)
+        .create().on(ex)
         .await
         .unwrap_err();
     assert_eq!(
@@ -123,7 +123,7 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // valid.custom: the function's message lands on the column.
     let odd = valid!(slug())
         .set(Item::qty, 3)
-        .create(ex)
+        .create().on(ex)
         .await
         .unwrap_err();
     assert_eq!(kinds(&odd, Item::qty), [ErrorKind::Custom]);
@@ -134,15 +134,15 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
 
     // valid.uniqueness: the second row with a slug is Taken, in the write and in validate_with.
     let s = slug();
-    let first = valid!(s.clone()).create(ex).await?;
-    let dup = valid!(s.clone()).create(ex).await.unwrap_err();
+    let first = valid!(s.clone()).create().on(ex).await?;
+    let dup = valid!(s.clone()).create().on(ex).await.unwrap_err();
     assert_eq!(kinds(&dup, Item::slug), [ErrorKind::Taken]);
-    let dup = valid!(s.clone()).validate_with(ex).await.unwrap_err();
+    let dup = valid!(s.clone()).validate_with().on(ex).await.unwrap_err();
     assert_eq!(kinds(&dup, Item::slug), [ErrorKind::Taken]);
     assert_eq!(
         Item::query()
             .filter(Item::slug.eq(s.as_str()))
-            .count(ex)
+            .count().on(ex)
             .await?,
         1
     );
@@ -154,14 +154,14 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
         .clone()
         .change()
         .set(Item::name, "gadget")
-        .update(ex)
+        .update().on(ex)
         .await?;
     assert_eq!(renamed.created_at, first.created_at);
     assert!(renamed.updated_at > first.updated_at);
 
     // write.touch: updated_at moves, nothing else.
     tokio::time::sleep(Duration::from_millis(30)).await;
-    let touched = renamed.touch(ex).await?;
+    let touched = renamed.touch().on(ex).await?;
     assert!(touched.updated_at > renamed.updated_at);
     assert_eq!(touched.created_at, renamed.created_at);
     assert_eq!(touched.name, "gadget");
@@ -171,22 +171,22 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     assert_eq!(first.hits, None);
     Item::counters([first.id])
         .add(Item::hits, 2)
-        .update(ex)
+        .update().on(ex)
         .await?;
     Item::counters([first.id])
         .add(Item::hits, 3)
-        .update(ex)
+        .update().on(ex)
         .await?;
-    let counted = Item::find(first.id, ex).await?;
+    let counted = Item::find(first.id).on(ex).await?;
     assert_eq!(counted.hits, Some(5));
     assert_eq!(counted.updated_at, touched.updated_at);
     tokio::time::sleep(Duration::from_millis(30)).await;
     Item::counters([first.id])
         .add(Item::hits, -1)
         .touch()
-        .update(ex)
+        .update().on(ex)
         .await?;
-    let counted = Item::find(first.id, ex).await?;
+    let counted = Item::find(first.id).on(ex).await?;
     assert_eq!(counted.hits, Some(4));
     assert!(counted.updated_at > touched.updated_at);
     Ok(())
@@ -212,7 +212,7 @@ async fn each_db(
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
         ] {
-            raw::execute(&sql).run(&admin).await.unwrap();
+            raw::execute(&sql).run().on(&admin).await.unwrap();
         }
         let o = opts(
             ConnectOptions::new(&pg_url)

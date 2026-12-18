@@ -54,11 +54,11 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let created = Profile::new()
         .set(Profile::name, "ann")
         .set(Profile::settings, Json(dark()))
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(created.settings.0, dark());
     // Read back from the table: the document decodes into the same typed value.
-    let found = Profile::find(created.id, db).await?;
+    let found = Profile::find(created.id).on(db).await?;
     assert_eq!(found.settings.0, dark());
 
     // Update replaces the whole document; a `None` inside it survives the round trip.
@@ -69,17 +69,17 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
     let updated = found
         .change()
         .set(Profile::settings, Json(light.clone()))
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(updated.settings.0, light);
-    assert_eq!(Profile::find(created.id, db).await?.settings.0, light);
+    assert_eq!(Profile::find(created.id).on(db).await?.settings.0, light);
 
     let bob = Profile::new()
         .set(Profile::name, "bob")
         .set(Profile::settings, Json(dark()))
-        .create(db)
+        .create().on(db)
         .await?;
-    let all = Profile::query().order(Profile::id).all(db).await?;
+    let all = Profile::query().order(Profile::id).all().on(db).await?;
     assert_eq!(all.len(), 2);
     assert_eq!(all[0].settings.0.theme, "light");
     assert_eq!(all[1].id, bob.id);
@@ -89,12 +89,12 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
         let fragment = Json(dark());
         let hits = Profile::filter(Profile::settings.contains(fragment))
             .select(Profile::name)
-            .all(db)
+            .all().on(db)
             .await?;
         assert_eq!(hits, ["bob"]);
     } else {
         let err = Profile::filter(Profile::settings.contains(Json(dark())))
-            .count(db)
+            .count().on(db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::Unsupported { .. }), "{err}");
@@ -106,16 +106,16 @@ async fn every_check(db: &Db, postgres: bool) -> Result<()> {
 async fn json_documents_round_trip_typed() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     every_check(&db, false).await?;
     if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         every_check(&db, true).await?;
-        raw::execute("DROP TABLE fjc_profiles").run(&db).await?;
+        raw::execute("DROP TABLE fjc_profiles").run().on(&db).await?;
     }
     Ok(())
 }

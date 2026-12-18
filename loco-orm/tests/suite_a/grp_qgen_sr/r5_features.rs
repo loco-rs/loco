@@ -42,10 +42,10 @@ const POSTGRES_DDL: [&str; 4] = [
 /// Rails `Sub.where(nick: "alice").create_or_find_by(nick: "bob")` when `bob` exists: the read
 /// back is `rewhere(nick: "bob")`, so the scope's own `nick` condition does not hide the row.
 async fn guide_create_or_find_by_scope(db: &Db) -> Result<()> {
-    Sub::new().set(Sub::nick, "bob").create(db).await?;
+    Sub::new().set(Sub::nick, "bob").create().on(db).await?;
     let scoped = Sub::query().filter(Sub::nick.eq("alice"));
     let (found, created) = scoped
-        .create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)
+        .create_or_find_by(Sub::nick.eq("bob"), Sub::new()).on(db)
         .await?;
     assert_eq!(found.nick, "bob");
     assert!(!created);
@@ -55,24 +55,24 @@ async fn guide_create_or_find_by_scope(db: &Db) -> Result<()> {
 /// Rails `Thing.select(:name, :kind)` followed by `size`, `empty?` and `many?`.
 async fn guide_select_state(db: &Db) -> Result<()> {
     let names = || Thing::query().select((Thing::name, Thing::kind));
-    assert_eq!(names().size(db).await?, 3);
-    assert!(!names().is_empty(db).await?);
-    assert!(names().many(db).await?);
+    assert_eq!(names().size().on(db).await?, 3);
+    assert!(!names().is_empty().on(db).await?);
+    assert!(names().many().on(db).await?);
     // A distinct select counts the distinct rows.
     assert_eq!(
         Thing::query()
             .distinct()
             .select(Thing::kind)
-            .size(db)
+            .size().on(db)
             .await?,
         2
     );
-    assert!(!Thing::query().limit(1).select(Thing::name).many(db).await?);
+    assert!(!Thing::query().limit(1).select(Thing::name).many().on(db).await?);
     assert!(
         Thing::query()
             .limit(0)
             .select(Thing::name)
-            .is_empty(db)
+            .is_empty().on(db)
             .await?
     );
     Ok(())
@@ -87,24 +87,24 @@ async fn guide_from_query(db: &Db) -> Result<()> {
         .order(Thing::name.asc());
     let sql = derived.to_sql_with_binds(db.dialect())?.0;
     assert!(sql.contains("FROM (SELECT DISTINCT"), "{sql}");
-    assert_eq!(derived.all(db).await?, direct.all(db).await?);
+    assert_eq!(derived.all().on(db).await?, direct.all().on(db).await?);
     // The conditions of the outer query read the derived table by the model's name.
     let tea = Thing::query()
         .from_query(Thing::query().filter(Thing::kind.eq("drink")))
         .filter(Thing::name.eq("Tea"));
-    assert_eq!(tea.count(db).await?, 1);
+    assert_eq!(tea.count().on(db).await?, 1);
     Ok(())
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for (name, kind) in [("Tea", "drink"), ("Coffee", "drink"), ("Mug", "ware")] {
         Thing::new()
             .set(Thing::name, name)
             .set(Thing::kind, kind)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     guide_select_state(db).await?;
@@ -127,7 +127,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE r5_things").run(&db).await?;
-    raw::execute("DROP TABLE r5_subs").run(&db).await?;
+    raw::execute("DROP TABLE r5_things").run().on(&db).await?;
+    raw::execute("DROP TABLE r5_subs").run().on(&db).await?;
     Ok(())
 }

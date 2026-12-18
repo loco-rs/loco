@@ -15,12 +15,12 @@ pub struct Note {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     let n = Note::new()
         .set(Note::title, "alpha")
         .set(Note::score, 3)
-        .create(db)
+        .create().on(db)
         .await?;
     let c = n
         .clone()
@@ -33,9 +33,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(c.changes().is_empty());
     assert_eq!(c.attribute(Note::title).as_deref(), Some("memory"));
     assert_eq!(c.attribute(Note::score), Some(99));
-    let saved = c.update_saved(db).await?;
+    let saved = c.update_saved().on(db).await?;
     assert!(saved.saved_changes().is_empty());
-    let stored = Note::find(n.id, db).await?;
+    let stored = Note::find(n.id).on(db).await?;
     assert_eq!((stored.title.as_deref(), stored.score), (Some("alpha"), 3));
 
     // One column kept, the other still pending; a forced change is written with the same value.
@@ -46,14 +46,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Note::score, 8)
         .clear_change(Note::title);
     assert_eq!(c.changed().len(), 1);
-    let saved = c.update_saved(db).await?;
+    let saved = c.update_saved().on(db).await?;
     assert_eq!(saved.saved_changes().len(), 1);
-    let forced = Note::find(n.id, db)
+    let forced = Note::find(n.id).on(db)
         .await?
         .change()
         .will_change(Note::title);
     assert!(forced.will_save_change_to(Note::title));
-    assert_eq!(forced.update_saved(db).await?.saved_changes().len(), 1);
+    assert_eq!(forced.update_saved().on(db).await?.saved_changes().len(), 1);
     Ok(())
 }
 
@@ -75,6 +75,6 @@ async fn postgres() -> Result<()> {
         &["DROP TABLE IF EXISTS xi_clear_notes", "CREATE TABLE xi_clear_notes (id bigserial PRIMARY KEY, title text, score integer NOT NULL)"],
     )
     .await?;
-    raw::execute("DROP TABLE xi_clear_notes").run(&db).await?;
+    raw::execute("DROP TABLE xi_clear_notes").run().on(&db).await?;
     Ok(())
 }

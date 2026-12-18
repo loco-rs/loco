@@ -244,7 +244,7 @@ let fx = Fixtures::new()
     .encrypted::<Name>(Book::name);
 fx.load(db).await?;
 // The row holds ciphertext on disk; a deterministic column answers an equality filter.
-let hit = Book::filter(Book::name.eq(Encrypted::<Name>::new("Ruby for Rails"))).all(db).await?;
+let hit = Book::filter(Book::name.eq(Encrypted::<Name>::new("Ruby for Rails"))).all().on(db).await?;
 # let _ = hit; Ok(()) }
 ```
 
@@ -404,8 +404,8 @@ An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The m
 Person::encrypted_attributes();                 // ["email", "note"]
 Person::deterministic_encrypted_attributes();   // ["email"]
 person.ciphertext_for("email");                 // Some(stored text) for the current value
-person.encrypt(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
-person.decrypt(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+person.encrypt().on(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
 # Ok(()) }
 ```
 
@@ -465,8 +465,8 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 # let p: Person = any();
 type Name = IgnoreCase<NameFolded, NameOriginal>;
 let (name, original) = Name::pair("Alice Smith");
-Person::new().set(Person::name, Some(name)).set(Person::original_name, Some(original)).create(db).await?;
-Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(db).await?; // finds it
+Person::new().set(Person::name, Some(name)).set(Person::original_name, Some(original)).create().on(db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all().on(db).await?; // finds it
 Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
 # Ok(()) }
 ```
@@ -542,7 +542,7 @@ refuses writes to encrypted columns:
 # async fn run(db: &Db) -> Result<()> {
 protecting_encrypted_data(async {
     // setting an encrypted column here fails with a validation error
-    Post::filter(Post::id.eq(Id::new(1))).change().set(Post::secret, Some(Encrypted::new("x"))).update_all(db).await
+    Post::filter(Post::id.eq(Id::new(1))).change().set(Post::secret, Some(Encrypted::new("x"))).update_all().on(db).await
 }).await;
 # Ok(()) }
 ```
@@ -580,7 +580,7 @@ committed files.
 # let db: Db = any();
 // look an encrypted column up by name; deterministic encryption is applied to the comparison
 let col = Book::column_named("name").expect("column");
-let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
+let rows = Book::query().filter(col.eq_text("Dune")).all().on(&db).await?;
 
 // be told when a model's encrypted attributes are first declared
 loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("{table}.{column}"));
@@ -619,7 +619,7 @@ a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arra
 # fn main() {}
 # async fn run() -> Result<()> {
 # let db: Db = any();
-let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
+let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all().on(&db).await?;
 # Ok(()) }
 ```
 
@@ -720,7 +720,7 @@ Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpa
 # let db: Db = any();
 let book = Book::new()
     .set(Book::name, Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
-    .create(&db)
+    .create().on(&db)
     .await?;
 # Ok(()) }
 ```
@@ -778,7 +778,7 @@ An aggregate over a limited relation follows Rails: `limit(n)` for n above zero 
 # async fn run(book: Book) -> Result<()> {
 # let db: Db = any();
 let r = with_encryption_context(EncryptionContext::new().frozen_encryption(true),
-    book.change().set(Book::name, Some(Encrypted::new("New"))).update(&db)).await; // Err(Validation)
+    book.change().set(Book::name, Some(Encrypted::new("New"))).update().on(&db)).await; // Err(Validation)
 # Ok(()) }
 ```
 

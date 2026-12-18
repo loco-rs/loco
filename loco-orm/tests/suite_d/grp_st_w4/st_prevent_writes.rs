@@ -14,7 +14,7 @@ pub struct Subscriber {
 
 async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     let guard = db.preventing_writes();
     assert!(guard.is_preventing_writes());
@@ -23,24 +23,24 @@ async fn run(db: &Db, ddl: &[&str]) {
     // Model writes are refused, and nothing was stored.
     let created = Subscriber::new()
         .set(Subscriber::nick, "a")
-        .create(&guard)
+        .create().on(&guard)
         .await;
     assert!(
         matches!(created, Err(Error::ReadOnly { .. })),
         "{created:?}"
     );
-    assert_eq!(Subscriber::query().count(db).await.unwrap(), 0);
+    assert_eq!(Subscriber::query().count().on(db).await.unwrap(), 0);
 
     let row = Subscriber::new()
         .set(Subscriber::nick, "138853948594")
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
     let updated = row
         .clone()
         .change()
         .set(Subscriber::nick, "9989")
-        .update(&guard)
+        .update().on(&guard)
         .await;
     assert!(
         matches!(updated, Err(Error::ReadOnly { .. })),
@@ -48,14 +48,14 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     let deleted = Subscriber::query()
         .filter(Subscriber::nick.eq("138853948594"))
-        .delete_all(&guard)
+        .delete_all().on(&guard)
         .await;
     assert!(
         matches!(deleted, Err(Error::ReadOnly { .. })),
         "{deleted:?}"
     );
     assert_eq!(
-        Subscriber::find(row.id, db).await.unwrap().nick,
+        Subscriber::find(row.id).on(db).await.unwrap().nick,
         "138853948594"
     );
 
@@ -66,7 +66,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         "-- some comment\nINSERT INTO st_subscribers(nick) VALUES ('x')",
         "  (INSERT INTO st_subscribers(nick) VALUES ('x'))",
     ] {
-        let out = raw::execute(sql).run(&guard).await;
+        let out = raw::execute(sql).run().on(&guard).await;
         assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     let many_comments = format!(
@@ -74,19 +74,19 @@ async fn run(db: &Db, ddl: &[&str]) {
         "-- comment\n".repeat(50)
     );
     assert!(matches!(
-        raw::execute(&many_comments).run(&guard).await,
+        raw::execute(&many_comments).run().on(&guard).await,
         Err(Error::ReadOnly { .. })
     ));
 
     // Reads are fine: model reads, a CTE, and selects behind comments.
-    assert_eq!(Subscriber::query().count(&guard).await.unwrap(), 1);
+    assert_eq!(Subscriber::query().count().on(&guard).await.unwrap(), 1);
     for sql in [
         "WITH m AS (SELECT * FROM st_subscribers) SELECT * FROM m",
         "/* some comment */ SELECT * FROM st_subscribers",
         "-- some comment\n-- comment about INSERT\nSELECT * FROM st_subscribers",
     ] {
         raw::execute(sql)
-            .run(&guard)
+            .run().on(&guard)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }

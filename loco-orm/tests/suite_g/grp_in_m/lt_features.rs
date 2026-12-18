@@ -110,13 +110,13 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let car_id = db
         .transaction(async |tx| {
             // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
-            let car = Car::new().set(Car::name, "honda").create(tx).await?;
+            let car = Car::new().set(Car::name, "honda").create().on(tx).await?;
             let stale = car
                 .clone()
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(42)
-                .update(tx)
+                .update().on(tx)
                 .await
                 .unwrap_err();
             assert_eq!(stale.label(), "stale");
@@ -125,7 +125,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(0)
-                .update(tx)
+                .update().on(tx)
                 .await?;
             assert_eq!((written.name.as_str(), written.lock_version), ("zyke", 1));
 
@@ -135,7 +135,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(i64::from(i32::MAX) + 1)
-                .update(tx)
+                .update().on(tx)
                 .await
                 .unwrap_err();
             assert_eq!(wide.label(), "stale");
@@ -151,28 +151,28 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let past = "2000-01-01 00:00:00";
     let reset = async || -> Result<()> {
         raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'"))
-            .run(db)
+            .run().on(db)
             .await?;
         raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'"))
-            .run(db)
+            .run().on(db)
             .await?;
         Ok(())
     };
     let toy = db
-        .transaction(async |tx| Toy::new().create(tx).await)
+        .transaction(async |tx| Toy::new().create().on(tx).await)
         .await?;
     reset().await?;
-    assert_eq!(Car::find(car_id, db).await?.updated_at, before);
+    assert_eq!(Car::find(car_id).on(db).await?.updated_at, before);
     let wheel = db
         .transaction(async |tx| {
             Wheel::new()
                 .set(Wheel::wheelable, WheelWheelable::from(car_id))
-                .create(tx)
+                .create().on(tx)
                 .await
         })
         .await?;
-    assert_eq!(Car::find(car_id, db).await?.updated_at, clock);
-    assert_eq!(Toy::find(toy.id, db).await?.updated_at, before);
+    assert_eq!(Car::find(car_id).on(db).await?.updated_at, clock);
+    assert_eq!(Toy::find(toy.id).on(db).await?.updated_at, before);
 
     // Moving to another class touches the old target and the new one.
     reset().await?;
@@ -182,39 +182,39 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .clone()
                 .change()
                 .set(Wheel::wheelable, WheelWheelable::from(toy.id))
-                .update(tx)
+                .update().on(tx)
                 .await
         })
         .await?;
-    assert_eq!(Car::find(car_id, db).await?.updated_at, clock);
-    assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
+    assert_eq!(Car::find(car_id).on(db).await?.updated_at, clock);
+    assert_eq!(Toy::find(toy.id).on(db).await?.updated_at, clock);
 
     // A delete touches its target too (Rails touches on destroy).
     reset().await?;
-    db.transaction(async |tx| wheel.clone().destroy(tx).await)
+    db.transaction(async |tx| wheel.clone().destroy().on(tx).await)
         .await?;
-    assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
-    assert_eq!(Car::find(car_id, db).await?.updated_at, before);
+    assert_eq!(Toy::find(toy.id).on(db).await?.updated_at, clock);
+    assert_eq!(Car::find(car_id).on(db).await?.updated_at, before);
 
     db.transaction(async |tx| {
         // A counter cache moves the parent's lock version up and down.
-        let shelf = Shelf::new().create(tx).await?;
-        let item = Item::new().set(Item::shelf_id, shelf.id).create(tx).await?;
-        let shelf = shelf.reload(tx).await?;
+        let shelf = Shelf::new().create().on(tx).await?;
+        let item = Item::new().set(Item::shelf_id, shelf.id).create().on(tx).await?;
+        let shelf = shelf.reload().on(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
-        item.destroy(tx).await?;
-        let shelf = shelf.reload(tx).await?;
+        item.destroy().on(tx).await?;
+        let shelf = shelf.reload().on(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (0, 2));
 
         // A parent deleted with its dependents is not stale for their counts down.
-        let owner = Shelf::new().create(tx).await?;
-        Item::new().set(Item::shelf_id, owner.id).create(tx).await?;
-        let owner = owner.reload(tx).await?;
+        let owner = Shelf::new().create().on(tx).await?;
+        Item::new().set(Item::shelf_id, owner.id).create().on(tx).await?;
+        let owner = owner.reload().on(tx).await?;
         assert_eq!(owner.lock_version, 1);
-        owner.destroy(tx).await?;
+        owner.destroy().on(tx).await?;
 
         // The managed timestamps are set when `before_create` runs.
-        let person = Person::new().create(tx).await?;
+        let person = Person::new().create().on(tx).await?;
         assert_eq!(person.born_at, Some(person.created_at));
         assert_eq!(person.created_at, clock);
         Ok::<_, Error>(())
@@ -226,7 +226,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_lt_page(&db).await
 }
@@ -239,7 +239,7 @@ async fn postgres() -> Result<()> {
     };
     let db = connect(&url).await?;
     for statement in POSTGRES_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_lt_page(&db).await
 }

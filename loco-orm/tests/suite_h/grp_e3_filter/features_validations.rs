@@ -201,13 +201,13 @@ async fn guide_page(db: &Db) -> Result<()> {
             ..Spec::ok()
         }
     )
-    .create(db)
+    .create().on(db)
     .await;
     assert!(matches!(blank, Err(Error::Validation(_))), "{blank:?}");
-    assert_eq!(Event::count(db).await?, 0);
+    assert_eq!(Event::count().on(db).await?, 0);
 
     // `unique` is a SELECT, so it runs in the write (or `validate_with`), case-insensitively.
-    let first = good!(db).create(db).await?;
+    let first = good!(db).create().on(db).await?;
     let again = good!(
         db,
         Spec {
@@ -215,7 +215,7 @@ async fn guide_page(db: &Db) -> Result<()> {
             ..Spec::ok()
         }
     )
-    .validate_with(db)
+    .validate_with().on(db)
     .await
     .unwrap_err();
     assert_eq!(kinds(&again, Event::slug), [ErrorKind::Taken]);
@@ -234,7 +234,7 @@ async fn guide_page(db: &Db) -> Result<()> {
         .clone()
         .change()
         .set(Event::note, None)
-        .update(db)
+        .update().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
@@ -242,7 +242,7 @@ async fn guide_page(db: &Db) -> Result<()> {
         .clone()
         .change()
         .set(Event::seats, 41)
-        .update(db)
+        .update().on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&reseated, Event::note), [ErrorKind::Blank]);
@@ -251,14 +251,14 @@ async fn guide_page(db: &Db) -> Result<()> {
         .change()
         .set(Event::seats, 41)
         .set(Event::note, "room A")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(reseated.seats, 41);
     let noted = reseated
         .clone()
         .change()
         .set(Event::note, "moved to room B")
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(noted.note.as_deref(), Some("moved to room B"));
 
@@ -272,7 +272,7 @@ async fn guide_page(db: &Db) -> Result<()> {
         }
     )
     .skip_validation()
-    .create(db)
+    .create().on(db)
     .await?;
     assert_eq!(skipped.title, "x");
     Ok(())
@@ -282,16 +282,16 @@ async fn guide_page(db: &Db) -> Result<()> {
 async fn validations_rules_contexts_and_chain() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     guide_page(&db).await?;
     if let Ok(url) = crate::common::pg_test_url() {
         let db = Db::connect(&url).await?;
         for statement in POSTGRES_DDL {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         guide_page(&db).await?;
-        raw::execute("DROP TABLE fva_events").run(&db).await?;
+        raw::execute("DROP TABLE fva_events").run().on(&db).await?;
     }
     Ok(())
 }

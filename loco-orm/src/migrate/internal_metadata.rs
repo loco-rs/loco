@@ -100,7 +100,7 @@ impl InternalMetadata {
              created_at {timestamp} NOT NULL, updated_at {timestamp} NOT NULL)",
             quote(&self.table)
         ))
-        .run(db)
+        .__in_run(db)
         .await
         .map(|_| ())
     }
@@ -111,7 +111,7 @@ impl InternalMetadata {
     /// The database error.
     pub async fn drop_table<E: Primary>(&self, db: &E) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {}", quote(&self.table)))
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ())
     }
@@ -143,7 +143,7 @@ impl InternalMetadata {
             quote(&self.table)
         ))
         .bind(key.to_owned())
-        .first(db)
+        .__in_first(db)
         .await?;
         Ok(row.and_then(|r| r.0))
     }
@@ -171,7 +171,7 @@ impl InternalMetadata {
             .bind(value.to_owned())
             .bind(now)
             .bind(key.to_owned())
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ()),
             None => raw::execute(&format!(
@@ -185,7 +185,7 @@ impl InternalMetadata {
             .bind(value.to_owned())
             .bind(now)
             .bind(now)
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ()),
         }
@@ -209,7 +209,7 @@ impl InternalMetadata {
             quote(&self.table)
         ))
         .bind(key.to_owned())
-        .first(db)
+        .__in_first(db)
         .await?;
         Ok(row.map(|r| r.0))
     }
@@ -223,7 +223,7 @@ impl InternalMetadata {
             return Ok(());
         }
         raw::execute(&format!("DELETE FROM {}", quote(&self.table)))
-            .run(db)
+            .__in_run(db)
             .await
             .map(|_| ())
     }

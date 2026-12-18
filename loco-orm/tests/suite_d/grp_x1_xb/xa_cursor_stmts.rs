@@ -23,7 +23,7 @@ pub struct Person {
 async fn a_custom_cursor_reads_one_statement_per_batch() {
     for db in common::dbs("xa_cursor_stmts").await {
         raw::execute("DROP TABLE IF EXISTS xa_people")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -34,7 +34,7 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
         raw::execute(&format!(
             "CREATE TABLE xa_people ({id}, team integer NOT NULL, name varchar(10) NOT NULL)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         for (team, name) in [
@@ -49,7 +49,7 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
             Person::new()
                 .set(Person::team, team)
                 .set(Person::name, name)
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
         }
@@ -62,10 +62,10 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
             .in_batches()
             .cursor((Person::team, Person::id))
             .load(true)
-            .each(&db, async |b| {
-                batches.push(b.all(&db).await?.into_iter().map(|p| p.name).collect());
+            .each(async |b| {
+                batches.push(b.all().on(&db).await?.into_iter().map(|p| p.name).collect());
                 Ok(())
-            })
+            }).on(&db)
             .await
             .unwrap();
         assert_eq!(

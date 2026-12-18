@@ -17,11 +17,11 @@ pub struct Post {
 async fn db() -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE qr_hint_posts (id INTEGER PRIMARY KEY, author_id INTEGER)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO qr_hint_posts (author_id) VALUES (1),(1),(1),(1),(1),(1),(0)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db
@@ -50,7 +50,7 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_
         .optimizer_hints("SeqScan(posts)")
         .filter(Post::author_id.in_list([0_i64, 1]))
         .limit(5);
-    assert_eq!(q.count(&db).await.unwrap(), 5);
+    assert_eq!(q.count().on(&db).await.unwrap(), 5);
 }
 
 #[tokio::test]

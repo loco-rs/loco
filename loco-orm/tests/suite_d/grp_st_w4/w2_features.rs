@@ -100,19 +100,19 @@ fn plain(statements: Vec<String>) -> Vec<String> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let reds = Team::new().set(Team::name, "Reds").create(db).await?;
-    let blues = Team::new().set(Team::name, "Blues").create(db).await?;
+    let reds = Team::new().set(Team::name, "Reds").create().on(db).await?;
+    let blues = Team::new().set(Team::name, "Blues").create().on(db).await?;
 
     // has_one: create, reload.
     let ann = reds
         .assoc(Team::captain)
-        .create(Player::new().set(Player::name, "Ann"), db)
+        .create(Player::new().set(Player::name, "Ann")).on(db)
         .await?;
     seen.take();
-    let again = reds.assoc(Team::captain).reload(db).await?.unwrap();
+    let again = reds.assoc(Team::captain).reload().on(db).await?.unwrap();
     assert_eq!(again.id, ann.id);
     assert_eq!(
         plain(seen.take()),
@@ -120,21 +120,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"SELECT "w2f_players"."id", "w2f_players"."team_id", "w2f_players"."name" FROM "w2f_players" WHERE "w2f_players"."team_id" = ? ORDER BY "w2f_players"."id" ASC LIMIT ?"#
         ]
     );
-    assert!(blues.assoc(Team::captain).reload(db).await?.is_none());
+    assert!(blues.assoc(Team::captain).reload().on(db).await?.is_none());
 
     // belongs_to: build writes nothing; reload reads the stored target; set then reload.
-    let bob = Player::new().set(Player::name, "Bob").create(db).await?;
-    assert!(bob.assoc(Player::team).reload(db).await?.is_none());
+    let bob = Player::new().set(Player::name, "Bob").create().on(db).await?;
+    assert!(bob.assoc(Player::team).reload().on(db).await?.is_none());
     seen.take();
     let built = bob
         .assoc(Player::team)
         .build(Team::new().set(Team::name, "Greens"));
     assert!(seen.take().is_empty());
-    let greens = built.create(db).await?;
-    assert_eq!(Player::find(bob.id, db).await?.team_id, None);
-    let bob = bob.assoc(Player::team).set(&greens, db).await?;
+    let greens = built.create().on(db).await?;
+    assert_eq!(Player::find(bob.id).on(db).await?.team_id, None);
+    let bob = bob.assoc(Player::team).set(&greens).on(db).await?;
     seen.take();
-    let team = bob.assoc(Player::team).reload(db).await?.unwrap();
+    let team = bob.assoc(Player::team).reload().on(db).await?.unwrap();
     assert_eq!(team.id, greens.id);
     assert_eq!(
         plain(seen.take()),
@@ -145,20 +145,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // habtm: reattach makes exactly the given tags linked; one DELETE for those that left,
     // one INSERT per new tag.
-    let a = Tag::new().set(Tag::name, "a").create(db).await?;
-    let b = Tag::new().set(Tag::name, "b").create(db).await?;
-    let c = Tag::new().set(Tag::name, "c").create(db).await?;
+    let a = Tag::new().set(Tag::name, "a").create().on(db).await?;
+    let b = Tag::new().set(Tag::name, "b").create().on(db).await?;
+    let c = Tag::new().set(Tag::name, "c").create().on(db).await?;
     reds.assoc(Team::tags)
-        .replace(&[a.clone(), b.clone()], db)
+        .replace(&[a.clone(), b.clone()]).on(db)
         .await?;
     let names = |t: &Team| {
-        let q = t.related(Team::tags).order(Tag::id).all(db);
+        let q = t.related(Team::tags).order(Tag::id).all().on(db);
         async move { Ok::<_, Error>(q.await?.into_iter().map(|t| t.name).collect::<Vec<_>>()) }
     };
     assert_eq!(names(&reds).await?, ["a", "b"]);
     seen.take();
     reds.assoc(Team::tags)
-        .replace(&[b.clone(), c.clone()], db)
+        .replace(&[b.clone(), c.clone()]).on(db)
         .await?;
     assert_eq!(names(&reds).await?, ["b", "c"]);
     let sql = plain(seen.take());
@@ -170,10 +170,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // The tag rows are untouched; an unchanged list sends no write.
-    assert_eq!(Tag::query().count(db).await?, 3);
+    assert_eq!(Tag::query().count().on(db).await?, 3);
     seen.take();
     reds.assoc(Team::tags)
-        .replace(&[c.clone(), b.clone()], db)
+        .replace(&[c.clone(), b.clone()]).on(db)
         .await?;
     assert_eq!(
         plain(seen.take()).len(),
@@ -181,31 +181,31 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "only the read of the linked keys"
     );
     // reattach_ids: by key; an unknown key is NotFound and nothing changes.
-    reds.assoc(Team::tags).set_ids([a.id], db).await?;
+    reds.assoc(Team::tags).set_ids([a.id]).on(db).await?;
     assert_eq!(names(&reds).await?, ["a"]);
     let missing = reds
         .assoc(Team::tags)
-        .set_ids([b.id, Id::new(9999)], db)
+        .set_ids([b.id, Id::new(9999)]).on(db)
         .await;
     assert!(matches!(missing, Err(Error::NotFound { .. })));
     assert_eq!(names(&reds).await?, ["a"]);
     // clearing is the empty list.
-    reds.assoc(Team::tags).replace(&[], db).await?;
+    reds.assoc(Team::tags).replace(&[]).on(db).await?;
     assert_eq!(names(&reds).await?, Vec::<String>::new());
     guide_example(db).await
 }
 
 /// The guide's example (`docs/guide/querying.md` §58).
 async fn guide_example(db: &Db) -> Result<()> {
-    let team = Team::new().set(Team::name, "Gold").create(db).await?;
+    let team = Team::new().set(Team::name, "Gold").create().on(db).await?;
     let captain = team
         .assoc(Team::captain)
-        .create(Player::new().set(Player::name, "Cy"), db)
+        .create(Player::new().set(Player::name, "Cy")).on(db)
         .await?;
-    let fresh = team.assoc(Team::captain).reload(db).await?;
+    let fresh = team.assoc(Team::captain).reload().on(db).await?;
     assert_eq!(fresh.map(|p| p.id), Some(captain.id));
-    let tag = Tag::new().set(Tag::name, "x").create(db).await?;
-    team.assoc(Team::tags).replace(&[tag], db).await?;
+    let tag = Tag::new().set(Tag::name, "x").create().on(db).await?;
+    team.assoc(Team::tags).replace(&[tag]).on(db).await?;
     Ok(())
 }
 
@@ -225,7 +225,7 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["tags_teams", "tags", "players", "teams"] {
         raw::execute(&format!("DROP TABLE w2f_{table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

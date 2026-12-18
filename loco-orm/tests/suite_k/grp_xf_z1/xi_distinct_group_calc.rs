@@ -18,19 +18,19 @@ pub struct Row {
 /// `small_sum` is group 1's `SUM(DISTINCT small)`: the SQLite float sum `11.49` is cast to `decimal(3, 2)`, Postgres keeps it.
 async fn run(db: &Db, create: &str, small_sum: &str) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS xi_distinct_group_calc")
-        .run(db)
+        .run().on(db)
         .await?;
-    raw::execute(create).run(db).await?;
+    raw::execute(create).run().on(db).await?;
     raw::execute(
         "INSERT INTO xi_distinct_group_calc (g, n, small) VALUES (1, 2, 9.99), (1, 2, 9.99), (1, 3, 1.5), \
          (2, 4, NULL), (2, 4, 2.25), (2, 6, 2.25), (3, NULL, NULL)",
     )
-    .run(db)
+    .run().on(db)
     .await?;
     let by_g = || Row::query().distinct().group(Row::g);
-    let n = by_g().sum(Row::n, db).await?;
+    let n = by_g().sum(Row::n).on(db).await?;
     assert_eq!([n[&1], n[&2], n[&3]], [Some(5), Some(10), Some(0)]);
-    let small = by_g().sum(Row::small, db).await?;
+    let small = by_g().sum(Row::small).on(db).await?;
     let small_sum = Decimal::from_str_exact(small_sum).unwrap();
     assert_eq!(
         [small[&1], small[&2], small[&3]],
@@ -40,15 +40,15 @@ async fn run(db: &Db, create: &str, small_sum: &str) -> Result<()> {
             Some(Decimal::ZERO)
         ]
     );
-    let avg = by_g().average(Row::n, db).await?;
+    let avg = by_g().average(Row::n).on(db).await?;
     assert_eq!([avg[&1], avg[&2], avg[&3]], [Some(2.5), Some(5.0), None]);
-    let avg = by_g().average(Row::small, db).await?;
+    let avg = by_g().average(Row::small).on(db).await?;
     assert_eq!([avg[&1], avg[&2], avg[&3]], [Some(5.745), Some(2.25), None]);
     // Without `distinct` every row counts.
-    let n = Row::query().group(Row::g).sum(Row::n, db).await?;
+    let n = Row::query().group(Row::g).sum(Row::n).on(db).await?;
     assert_eq!([n[&1], n[&2], n[&3]], [Some(7), Some(14), Some(0)]);
     raw::execute("DROP TABLE xi_distinct_group_calc")
-        .run(db)
+        .run().on(db)
         .await?;
     Ok(())
 }

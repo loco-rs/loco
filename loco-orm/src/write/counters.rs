@@ -99,6 +99,7 @@ pub trait CounterCache: Keyed + Writable {
 
 impl<M: Keyed + Writable> CounterCache for M {}
 
+#[crate::terminals]
 impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
     /// Add `by` (negative to take away) to a counter column: `Topic::replies_count, -3`.
     pub fn add<C: Column<Model = M>>(mut self, _column: C, by: i64) -> Self {

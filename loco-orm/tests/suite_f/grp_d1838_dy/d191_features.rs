@@ -163,27 +163,27 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     let unread = Book::new()
         .set(Book::title, "A")
         .set(Book::last_read, LastRead::Unread)
-        .create(db)
+        .create().on(db)
         .await?;
     let reading = Book::new()
         .set(Book::title, "B")
         .set(Book::last_read, LastRead::Reading)
         .set(Book::before, LastRead::Read)
-        .create(db)
+        .create().on(db)
         .await?;
     let read = Book::new()
         .set(Book::title, "C")
         .set(Book::last_read, LastRead::Read)
-        .create(db)
+        .create().on(db)
         .await?;
 
     // Round trip, and the integer that is stored.
-    let found = Book::find(reading.id, db).await?;
+    let found = Book::find(reading.id).on(db).await?;
     assert_eq!(found.last_read, LastRead::Reading);
     assert_eq!(found.before, Some(LastRead::Read));
-    assert_eq!(Book::find(unread.id, db).await?.before, None);
+    assert_eq!(Book::find(unread.id).on(db).await?.before, None);
     let read_back = |id: Id<Book>| async move {
-        let row = RawBook::find(Id::new(*id.get()), db).await?;
+        let row = RawBook::find(Id::new(*id.get())).on(db).await?;
         Ok::<i32, Error>(row.last_read)
     };
     assert_eq!(read_back(unread.id).await?, 0);
@@ -193,13 +193,13 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     // Filters, order and select.
     let titles: Vec<String> = Book::filter(Book::last_read.eq(LastRead::Reading))
         .select(Book::title)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(titles, ["B"]);
     let ordered: Vec<LastRead> = Book::query()
         .select(Book::last_read)
         .order(Book::last_read.desc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         ordered,
@@ -208,7 +208,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     let pairs: Vec<(String, LastRead)> = Book::query()
         .select((Book::title, Book::last_read))
         .order(Book::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         pairs,
@@ -219,16 +219,16 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
         ]
     );
     let count = Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read]))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(count, 2);
 
     // Update writes the integer.
-    Book::find(unread.id, db)
+    Book::find(unread.id).on(db)
         .await?
         .change()
         .set(Book::last_read, LastRead::Read)
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(read_back(unread.id).await?, 3);
 
@@ -241,15 +241,15 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     raw::execute(update)
         .bind(7_i32)
         .bind(*read.id.get())
-        .run(db)
+        .run().on(db)
         .await?;
-    match Book::find(read.id, db).await {
+    match Book::find(read.id).on(db).await {
         Err(Error::Decode { message, .. }) => {
             assert_eq!(message, "`7` is not a value of `LastRead`");
         }
         other => panic!("expected a decode error, got {:?}", other.map(|b| b.title)),
     }
-    match Book::query().select(Book::last_read).all(db).await {
+    match Book::query().select(Book::last_read).all().on(db).await {
         Err(Error::Decode { message, .. }) => {
             assert_eq!(message, "`7` is not a value of `LastRead`");
         }
@@ -262,7 +262,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
             LastRead::Reading,
             LastRead::Read
         ]))
-        .count(db)
+        .count().on(db)
         .await?,
         2
     );
@@ -270,16 +270,16 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     // `nil` (D1876, superseding D191 for `Option` fields); the required field above keeps the
     // decode error because Rust has no nil to give it.
     raw::execute("INSERT INTO d191_books (title, last_read, \"before\") VALUES ('opt', 0, 9)")
-        .run(db)
+        .run().on(db)
         .await?;
     let opt = Book::filter(Book::title.eq("opt"))
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!((opt.last_read, opt.before), (LastRead::Unread, None));
     let before: Vec<Option<LastRead>> = Book::filter(Book::title.eq("opt"))
         .select(Book::before)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(before, [None]);
     Ok(())
@@ -288,37 +288,37 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
 /// An integer discriminator: the subtype writes it and selects by it; a stored integer
 /// outside the enum is a decode error.
 async fn guide_int_sti(db: &Db) -> Result<()> {
-    let special = Special::new().set(Special::name, "S").create(db).await?;
+    let special = Special::new().set(Special::name, "S").create().on(db).await?;
     assert_eq!(special.kind, Kind::Special);
     Member::new()
         .set(Member::name, "P")
         .set(Member::kind, Kind::Plain)
-        .create(db)
+        .create().on(db)
         .await?;
-    assert_eq!(Special::query().count(db).await?, 1);
-    assert_eq!(Member::query().count(db).await?, 2);
+    assert_eq!(Special::query().count().on(db).await?, 1);
+    assert_eq!(Member::query().count().on(db).await?, 2);
     let kinds: Vec<Option<Kind>> = Member::query()
         .select(Member::kind)
         .order(Member::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(kinds, [Some(Kind::Special), Some(Kind::Plain)]);
     assert_eq!(
-        RawMember::find(Id::new(*special.id.get()), db).await?.kind,
+        RawMember::find(Id::new(*special.id.get())).on(db).await?.kind,
         Some(5)
     );
     raw::execute("INSERT INTO d191_members (kind, name) VALUES (9, 'X')")
-        .run(db)
+        .run().on(db)
         .await?;
     // The discriminator of an STI family stays strict even as an `Option` field: an unknown class
     // name is Rails' `SubclassNotFound`, not nil (D1876 reads other `Option` enums as `None`).
-    match Member::query().order(Member::id).all(db).await {
+    match Member::query().order(Member::id).all().on(db).await {
         Err(Error::Decode { message, .. }) => {
             assert_eq!(message, "`9` is not a value of `Kind`");
         }
         other => panic!("expected a decode error, got {:?}", other.map(|m| m.len())),
     }
-    assert_eq!(Special::query().count(db).await?, 1);
+    assert_eq!(Special::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -326,14 +326,14 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
 async fn guide_negative(db: &Db) -> Result<()> {
     let below = Tally::new()
         .set(Tally::sign, Sign::Below)
-        .create(db)
+        .create().on(db)
         .await?;
-    Tally::new().set(Tally::sign, Sign::Zero).create(db).await?;
-    assert_eq!(RawTally::find(Id::new(*below.id.get()), db).await?.sign, -1);
-    assert_eq!(Tally::find(below.id, db).await?.sign, Sign::Below);
+    Tally::new().set(Tally::sign, Sign::Zero).create().on(db).await?;
+    assert_eq!(RawTally::find(Id::new(*below.id.get())).on(db).await?.sign, -1);
+    assert_eq!(Tally::find(below.id).on(db).await?.sign, Sign::Below);
     let signs: Vec<Sign> = Tally::filter(Tally::sign.eq(Sign::Below))
         .select(Tally::sign)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(signs, [Sign::Below]);
     Ok(())
@@ -343,9 +343,9 @@ async fn guide_negative(db: &Db) -> Result<()> {
 /// same way, so it reads; PostgreSQL refuses an `int8` column as an `i32` and says so (`Error::Decode`).
 async fn guide_bigint(db: &Db, dialect: Dialect) -> Result<()> {
     raw::execute("INSERT INTO d191_bigs (last_read) VALUES (2)")
-        .run(db)
+        .run().on(db)
         .await?;
-    let read = BigBook::query().select(BigBook::last_read).all(db).await;
+    let read = BigBook::query().select(BigBook::last_read).all().on(db).await;
     match (dialect, read) {
         (Dialect::Sqlite, Ok(values)) => assert_eq!(values, [LastRead::Reading]),
         (Dialect::Postgres, Err(Error::Decode { message, .. })) => assert_eq!(
@@ -360,7 +360,7 @@ async fn guide_bigint(db: &Db, dialect: Dialect) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_int_enum(db, dialect).await?;
     guide_int_sti(db).await?;
@@ -383,9 +383,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
-    raw::execute("DROP TABLE d191_books").run(&db).await?;
-    raw::execute("DROP TABLE d191_members").run(&db).await?;
-    raw::execute("DROP TABLE d191_tallies").run(&db).await?;
-    raw::execute("DROP TABLE d191_bigs").run(&db).await?;
+    raw::execute("DROP TABLE d191_books").run().on(&db).await?;
+    raw::execute("DROP TABLE d191_members").run().on(&db).await?;
+    raw::execute("DROP TABLE d191_tallies").run().on(&db).await?;
+    raw::execute("DROP TABLE d191_bigs").run().on(&db).await?;
     Ok(())
 }

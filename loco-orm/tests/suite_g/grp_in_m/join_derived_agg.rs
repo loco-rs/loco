@@ -71,13 +71,13 @@ async fn guide_left_join_subquery(db: &Db) -> Result<Vec<(String, i64)>> {
         .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
         .order(Variant::id.asc())
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
-        .all(db)
+        .all().on(db)
         .await
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for sql in [
         "INSERT INTO jda_variants (sku) VALUES ('a'), ('b'), ('c')",
@@ -90,7 +90,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         } else {
             sql.to_owned()
         };
-        raw::execute(&sql).run(db).await?;
+        raw::execute(&sql).run().on(db).await?;
     }
     let rows = guide_left_join_subquery(db).await?;
     // `a`: 7 + 5 over the active warehouse only; `b` only has a level in the inactive one; `c` none.
@@ -121,7 +121,7 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for t in ["levels", "warehouses", "variants"] {
         raw::execute(&format!("DROP TABLE jda_{t}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

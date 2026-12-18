@@ -21,23 +21,23 @@ async fn tsvector_round_trip_and_update() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1151_tsvectors")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE TABLE d1151_tsvectors (id bigserial PRIMARY KEY, text_vector tsvector)")
-        .run(&db)
+        .run().on(&db)
         .await?;
 
-    let doc = Doc::new().create(&db).await?;
+    let doc = Doc::new().create().on(&db).await?;
     assert_eq!(doc.text_vector, None);
 
     // test_update_tsvector: the server normalises the text it is given.
     let doc = doc
         .change()
         .set(Doc::text_vector, Tsvector::new("'text' 'vector'"))
-        .update(&db)
+        .update().on(&db)
         .await?;
     assert_eq!(
-        Doc::find(doc.id, &db).await?.text_vector,
+        Doc::find(doc.id).on(&db).await?.text_vector,
         Some(Tsvector::new("'text' 'vector'"))
     );
 
@@ -48,13 +48,13 @@ async fn tsvector_round_trip_and_update() -> Result<()> {
             Doc::text_vector,
             Tsvector::new("'fat':2A,4 'cat':3 'it''s':1C"),
         )
-        .update(&db)
+        .update().on(&db)
         .await?;
     assert_eq!(
-        Doc::find(doc.id, &db).await?.text_vector,
+        Doc::find(doc.id).on(&db).await?.text_vector,
         Some(Tsvector::new("'cat':3 'fat':2A,4 'it''s':1C"))
     );
 
-    raw::execute("DROP TABLE d1151_tsvectors").run(&db).await?;
+    raw::execute("DROP TABLE d1151_tsvectors").run().on(&db).await?;
     Ok(())
 }

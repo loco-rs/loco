@@ -68,13 +68,13 @@ async fn warning_actions() {
     let Some(db) = connect().await else { return };
 
     // ignores_warnings_when_behavior_ignore (the default captures nothing).
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
 
     // logs_warnings_when_behavior_log, and the prior dispatcher still gets the event.
     let seen = Seen::default();
     let _g = tracing::subscriber::set_default(seen.clone());
     db.warnings(WarningAction::Log);
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
     let ours = seen.ours();
     assert_eq!(ours.len(), 1, "{ours:?}");
     assert_eq!(ours[0].0, tracing::Level::WARN);
@@ -94,14 +94,14 @@ async fn warning_actions() {
     let seen2 = Seen::default();
     let _g2 = tracing::subscriber::set_default(seen2.clone());
     db.warnings(WarningAction::Report);
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
     let ours = seen2.ours();
     assert_eq!(ours.len(), 1, "{ours:?}");
     assert_eq!(ours[0].0, tracing::Level::ERROR);
 
     // raises_warnings_when_behavior_raise.
     db.warnings(WarningAction::Raise);
-    let err = raw::execute(WARN).run(&db).await.unwrap_err();
+    let err = raw::execute(WARN).run().on(&db).await.unwrap_err();
     assert!(
         matches!(&err, loco_orm::Error::Warning(w) if w.message == "PostgreSQL SQL warning"),
         "{err:?}"
@@ -118,7 +118,7 @@ async fn custom_proc() {
     db.warnings(WarningAction::Custom(Arc::new(move |w| {
         sink.lock().unwrap().push(w.clone());
     })));
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
     let got = got.lock().unwrap();
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].message, "PostgreSQL SQL warning");
@@ -132,12 +132,12 @@ async fn clearing_and_errors() {
 
     // clears_warnings_after_handling_non_execute_query: a clean statement after a raised
     // warning does not see it again.
-    raw::execute(WARN).run(&db).await.unwrap_err();
-    raw::execute("select 1").run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap_err();
+    raw::execute("select 1").run().on(&db).await.unwrap();
 
     // clears_warnings_after_non_execute_warning_action_raises: same through a read.
-    raw::execute(WARN).run(&db).await.unwrap_err();
-    let (one,): (i32,) = raw::query("select 1").one(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap_err();
+    let (one,): (i32,) = raw::query("select 1").one().on(&db).await.unwrap();
     assert_eq!(one, 1);
 
     // handles_warnings_after_non_execute_query_raises: a warning raised inside a read raises.
@@ -145,16 +145,16 @@ async fn clearing_and_errors() {
         "create or replace function bpw_warn() returns int language plpgsql as \
          $$ begin raise warning 'PostgreSQL SQL warning'; return 1; end $$",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .ok();
     let err = raw::query::<(i32,)>("select bpw_warn()")
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     raw::execute("drop function if exists bpw_warn()")
-        .run(&db)
+        .run().on(&db)
         .await
         .ok();
 
@@ -163,16 +163,16 @@ async fn clearing_and_errors() {
         "create function bpw_warn_fail() returns int language plpgsql as \
         $$ begin raise warning 'PostgreSQL SQL warning'; return 1/0; end $$",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .ok();
     let err = raw::query::<(i32,)>("select bpw_warn_fail()")
-        .one(&db)
+        .one().on(&db)
         .await
         .unwrap_err();
     assert!(!matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     raw::execute("drop function if exists bpw_warn_fail()")
-        .run(&db)
+        .run().on(&db)
         .await
         .ok();
 }
@@ -183,21 +183,21 @@ async fn allowlists_and_notice_level() {
 
     // allowlist_of_warnings_to_ignore
     db.warnings(WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning"));
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
     // a different message still raises
     raw::execute("do $$ BEGIN RAISE WARNING 'another'; END; $$")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
 
     // allowlist_of_warning_codes_to_ignore (WARNING's class-level SQLSTATE, see the module docs)
     db.warnings(WarningPolicy::new(WarningAction::Raise).ignore_code("01000"));
-    raw::execute(WARN).run(&db).await.unwrap();
+    raw::execute(WARN).run().on(&db).await.unwrap();
 
     // does_not_raise_notice_level_warnings
     db.warnings(WarningAction::Raise);
     raw::execute("DROP TABLE IF EXISTS non_existent_table")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -209,7 +209,7 @@ async fn unrecognized_oid_is_a_typed_error() {
     let Some(db) = connect().await else { return };
     // `regclass` has no Rust mapping here.
     let r = raw::query::<(i64,)>("select 'pg_catalog.pg_class'::regclass")
-        .one(&db)
+        .one().on(&db)
         .await;
     assert!(matches!(r, Err(loco_orm::Error::Decode { .. })), "{r:?}");
 }
@@ -236,18 +236,18 @@ async fn stream_path() {
         "create or replace function bpw_warn_stream() returns bigint language plpgsql as \
          $$ begin raise warning 'PostgreSQL SQL warning'; return 1; end $$",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     raw::execute(
         "create or replace view bpw_view as select bpw_warn_stream() as id, 'x'::text as name",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     db.warnings(WarningAction::Ignore);
     let mut rows = Viewed::filter(Viewed::name.eq("x"))
-        .stream(&db)
+        .stream().on(&db)
         .await
         .unwrap();
     assert!(rows.next().await.unwrap().is_some());
@@ -255,16 +255,16 @@ async fn stream_path() {
 
     db.warnings(WarningAction::Raise);
     let mut rows = Viewed::filter(Viewed::name.eq("x"))
-        .stream(&db)
+        .stream().on(&db)
         .await
         .unwrap();
     assert!(rows.next().await.unwrap().is_some());
     let err = rows.next().await.unwrap_err();
     assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     db.warnings(WarningAction::Ignore);
-    raw::execute("drop view bpw_view").run(&db).await.unwrap();
+    raw::execute("drop view bpw_view").run().on(&db).await.unwrap();
     raw::execute("drop function bpw_warn_stream()")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }
@@ -288,27 +288,27 @@ async fn copy_path() {
         "create trigger bpw_copy_t before insert on bpw_copy for each statement \
          execute function bpw_copy_warn()",
     ] {
-        raw::execute(q).run(&db).await.unwrap();
+        raw::execute(q).run().on(&db).await.unwrap();
     }
     let rows = || ["a", "b", "c"].map(|n| Copied::new().set(Copied::name, n));
     db.warnings(WarningAction::Ignore);
-    Copied::insert_all(rows()).run(&db).await.unwrap();
+    Copied::insert_all(rows()).run().on(&db).await.unwrap();
 
     let got: Arc<Mutex<Vec<Warning>>> = Arc::default();
     let sink = Arc::clone(&got);
     db.warnings(WarningAction::Custom(Arc::new(move |w| {
         sink.lock().unwrap().push(w.clone());
     })));
-    Copied::insert_all(rows()).run(&db).await.unwrap();
+    Copied::insert_all(rows()).run().on(&db).await.unwrap();
     assert_eq!(got.lock().unwrap().len(), 1, "COPY saw the warning");
 
     db.warnings(WarningAction::Raise);
-    let err = Copied::insert_all(rows()).run(&db).await.unwrap_err();
+    let err = Copied::insert_all(rows()).run().on(&db).await.unwrap_err();
     assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     db.warnings(WarningAction::Ignore);
-    raw::execute("drop table bpw_copy").run(&db).await.unwrap();
+    raw::execute("drop table bpw_copy").run().on(&db).await.unwrap();
     raw::execute("drop function bpw_copy_warn()")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

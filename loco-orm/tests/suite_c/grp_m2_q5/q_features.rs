@@ -85,15 +85,15 @@ where
 }
 
 async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order(Item::id).select(Item::name).all(db).await
+    query.order(Item::id).select(Item::name).all().on(db).await
 }
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let north = Shop::new().set(Shop::name, "North").create(db).await?;
-    let south = Shop::new().set(Shop::name, "South").create(db).await?;
+    let north = Shop::new().set(Shop::name, "North").create().on(db).await?;
+    let south = Shop::new().set(Shop::name, "South").create().on(db).await?;
     for (shop, name, note, price, flags) in [
         (&north, "Tea 100%", Some("green"), 40, 0b0101),
         (&north, "tea_pot", None, 250, 0b0011),
@@ -107,8 +107,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
             .set(Item::price, price)
             .set(Item::flags, flags);
         match note {
-            Some(note) => item.set(Item::note, note).create(db).await?,
-            None => item.create(db).await?,
+            Some(note) => item.set(Item::note, note).create().on(db).await?,
+            None => item.create().on(db).await?,
         };
     }
     Ok((north, south))
@@ -201,11 +201,11 @@ async fn like_checks(db: &Db) -> Result<()> {
 /// docs/guide/querying.md §3.5.
 async fn guide_like(db: &Db) -> Result<()> {
     // Any case: "Tea 100%", "tea_pot", "TEA cup".
-    let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
-    let others = Item::filter(Item::name.not_ilike("tea%")).all(db).await?;
+    let teas = Item::filter(Item::name.ilike("tea%")).all().on(db).await?;
+    let others = Item::filter(Item::name.not_ilike("tea%")).all().on(db).await?;
     // `!%` is a percent sign, the first `%` is a wildcard: names ending in "100%".
     let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!((teas.len(), others.len(), full.len()), (3, 2, 1));
     Ok(())
@@ -263,7 +263,7 @@ async fn distinct_checks(db: &Db) -> Result<()> {
     // Against another expression.
     assert_eq!(
         Item::filter(Item::price.is_distinct_from(Item::stock))
-            .count(db)
+            .count().on(db)
             .await?,
         5
     );
@@ -274,11 +274,11 @@ async fn distinct_checks(db: &Db) -> Result<()> {
 async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
     // `note` may be `None`: the rows whose note is NULL, or the rows with that note.
     let same = Item::filter(Item::note.is_not_distinct_from(note))
-        .all(db)
+        .all().on(db)
         .await?;
     // Everything else, the rows with a NULL note included (`ne` would drop them).
     let different = Item::filter(Item::note.is_distinct_from(note))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(same.len() + different.len(), 5);
     Ok(())
@@ -331,14 +331,14 @@ async fn alias_checks(db: &Db, north: &Shop, south: &Shop) -> Result<()> {
             sum(Item::price).as_(ShopTotal::worth),
         ))
         .order(aliased(ShopTotal::worth).desc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(totals, [(north.id, 3, Some(380)), (south.id, 2, Some(130))]);
     let fewest = Item::query()
         .group(Item::shop_id)
         .select((Item::shop_id, count().as_(ShopTotal::items)))
         .order(aliased(ShopTotal::items))
-        .first(db)
+        .first().on(db)
         .await?;
     assert_eq!(fewest, Some((south.id, 2)));
     Ok(())
@@ -355,7 +355,7 @@ async fn guide_alias(db: &Db) -> Result<()> {
             sum(Item::price).as_(ShopTotal::worth),
         ))
         .order(aliased(ShopTotal::worth).desc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(by_worth.len(), 2);
     Ok(())
@@ -416,7 +416,7 @@ async fn case_checks(db: &Db) -> Result<()> {
                 .when(Item::price.lt(100), "fair")
                 .otherwise("dear"),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     let bands: Vec<&str> = bands.iter().map(|(_, band)| band.as_str()).collect();
     assert_eq!(bands, ["cheap", "dear", "fair", "fair", "fair"]);
@@ -425,7 +425,7 @@ async fn case_checks(db: &Db) -> Result<()> {
     let noted: Vec<Option<i32>> = Item::query()
         .order(Item::id)
         .select(case().when(Item::note.is_not_null(), Item::price).end())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(noted, [Some(40), None, Some(90), Some(70), None]);
 
@@ -437,7 +437,7 @@ async fn case_checks(db: &Db) -> Result<()> {
                 .when(Item::price.gt(80), "dear")
                 .otherwise(Item::note),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         note_texts,
@@ -461,7 +461,7 @@ async fn case_checks(db: &Db) -> Result<()> {
         .select(sum(case()
             .when(Item::price.lt(80), Item::price)
             .otherwise(0)))
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!(cheap_total, Some(170));
 
@@ -469,7 +469,7 @@ async fn case_checks(db: &Db) -> Result<()> {
         .order(Item::id)
         .limit(2)
         .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(labels, ["Tea 100% (green)", "tea_pot (-)"]);
     // NULL in, NULL out.
@@ -477,7 +477,7 @@ async fn case_checks(db: &Db) -> Result<()> {
         .order(Item::id)
         .limit(2)
         .select(concat((Item::name, Item::note)))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(raw_notes, [Some("Tea 100%green".to_string()), None]);
     assert_eq!(
@@ -497,17 +497,17 @@ async fn guide_case(db: &Db) -> Result<()> {
                 .when(Item::price.lt(100), "fair")
                 .otherwise("dear"),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     // Without `otherwise` the value is NULL when no arm matches.
     let noted_prices: Vec<Option<i32>> = Item::query()
         .select(case().when(Item::note.is_not_null(), Item::price).end())
-        .all(db)
+        .all().on(db)
         .await?;
     // `concat` joins text expressions and literals with `||`.
     let labels: Vec<String> = Item::query()
         .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!((bands.len(), noted_prices.len(), labels.len()), (5, 5, 5));
     Ok(())
@@ -629,7 +629,7 @@ async fn window_checks(db: &Db) -> Result<()> {
             row_number().over(Window::new().order(Item::price)),
             dense_rank().over(Window::new().order(Item::note.desc().nulls_last())),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     let ranked: Vec<(&str, i64, i64, i64)> = ranked
         .iter()
@@ -652,7 +652,7 @@ async fn window_checks(db: &Db) -> Result<()> {
             lag(Item::price).over(Window::new().order(Item::id)),
             lead(Item::price).over(by_shop().order(Item::id)),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         neighbours,
@@ -682,7 +682,7 @@ async fn window_checks(db: &Db) -> Result<()> {
                     .frame(Frame::rows(Bound::CurrentRow, Bound::UnboundedFollowing)),
             ),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         running,
@@ -699,7 +699,7 @@ async fn window_checks(db: &Db) -> Result<()> {
     let cheapest_first: Vec<String> = Item::query()
         .order((row_number().over(by_shop().order(Item::price)), Item::id))
         .select(Item::name)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         cheapest_first,
@@ -715,7 +715,7 @@ async fn window_checks(db: &Db) -> Result<()> {
             Shop::name,
             count().over(Window::new().partition_by(Shop::name)),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(shares, [("North".to_string(), 3)]);
 
@@ -727,7 +727,7 @@ async fn window_checks(db: &Db) -> Result<()> {
             sum(Item::price).filter(Item::price.lt(80)),
             max(Item::price).filter(Item::note.is_not_null()),
         ))
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!(
         (all, unnoted, cheap, dearest_noted),
@@ -741,7 +741,7 @@ async fn window_checks(db: &Db) -> Result<()> {
             count().filter(Item::note.is_not_null()),
         ))
         .order(Item::shop_id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         per_shop.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(),
@@ -755,7 +755,7 @@ async fn window_checks(db: &Db) -> Result<()> {
                 .filter(Item::note.is_not_null())
                 .over(Window::new().partition_by(Item::shop_id)),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(noted, [2, 2, 2, 1, 1]);
     Ok(())
@@ -766,7 +766,7 @@ async fn guide_window(db: &Db) -> Result<()> {
     // Conditional aggregates: several counts in one statement.
     let (all, unnoted): (i64, i64) = Item::query()
         .select((count(), count().filter(Item::note.is_null())))
-        .one(db)
+        .one().on(db)
         .await?;
 
     // Each item with its price rank inside its shop.
@@ -780,7 +780,7 @@ async fn guide_window(db: &Db) -> Result<()> {
                     .order(Item::price.desc()),
             ),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
 
     // A running total, and the price of the item before.
@@ -791,7 +791,7 @@ async fn guide_window(db: &Db) -> Result<()> {
             sum(Item::price).over(by_id.clone()),
             lag(Item::price).over(by_id),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
 
     // A moving sum over this row and the one before it.
@@ -803,7 +803,7 @@ async fn guide_window(db: &Db) -> Result<()> {
                     .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
             ),
         )
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         (all, unnoted, ranked.len(), running.len(), moving.len()),
@@ -869,7 +869,7 @@ async fn bits_checks(db: &Db) -> Result<()> {
             Item::flags.shift_right(1),
             Item::flags.bit_not(),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         rows,
@@ -890,25 +890,25 @@ async fn bits_checks(db: &Db) -> Result<()> {
             Item::flags.bit_and(4) + 1,
             Item::flags.bit_xor(-1),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(mixed, [(0b0101 ^ 0b10_1000, 5, !0b0101)]);
     // Setting and clearing a bit in a bulk update.
     let changed = Item::filter(Item::name.eq("Mug"))
         .change()
         .set(Item::flags, Item::flags.bit_or(0b1000).bit_and(0b1110))
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 1);
     let mug: i32 = Item::filter(Item::name.eq("Mug"))
         .select(Item::flags)
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!(mug, 0b1000);
     Item::filter(Item::name.eq("Mug"))
         .change()
         .set(Item::flags, 0b0001)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     Ok(())
 }
@@ -918,7 +918,7 @@ async fn guide_bits(db: &Db) -> Result<()> {
     const FRAGILE: i32 = 0b0100;
     // The items whose FRAGILE bit is set.
     let fragile = Item::filter(Item::flags.bit_and(FRAGILE).eq(FRAGILE))
-        .all(db)
+        .all().on(db)
         .await?;
     // Every bitwise operator is a method on an integer expression.
     let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
@@ -929,7 +929,7 @@ async fn guide_bits(db: &Db) -> Result<()> {
             Item::flags.shift_left(1),
             Item::flags.shift_right(1),
         ))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!((fragile.len(), bits.len()), (2, 5));
     Ok(())
@@ -965,7 +965,7 @@ async fn raw_key_checks(db: &Db) -> Result<()> {
     let ids: Vec<Id<Item>> = Item::query()
         .order(Item::id)
         .select(Item::id)
-        .all(db)
+        .all().on(db)
         .await?;
     let first = *ids[0].get();
     let (total, mean, next): (Option<i64>, Option<f64>, Option<i64>) = Item::query()
@@ -974,7 +974,7 @@ async fn raw_key_checks(db: &Db) -> Result<()> {
             avg(Item::id.raw()),
             max(Item::id.raw() + 1),
         ))
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!(total, Some(5 * first + 10));
     #[allow(clippy::cast_precision_loss)]
@@ -985,7 +985,7 @@ async fn raw_key_checks(db: &Db) -> Result<()> {
     let odd_offsets: Vec<i64> = Item::filter((Item::id.raw() - first).bit_and(1).eq(1))
         .order(Item::id)
         .select(Item::id.raw() - first)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(odd_offsets, [1, 3]);
     // A nullable or foreign key keeps its nullability and scope.
@@ -993,7 +993,7 @@ async fn raw_key_checks(db: &Db) -> Result<()> {
         .select(Item::shop_id.raw())
         .distinct()
         .order(Item::shop_id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(shops.len(), 2);
     Ok(())
@@ -1004,11 +1004,11 @@ async fn guide_raw_key(db: &Db) -> Result<()> {
     // `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
     let (highest, total): (Option<i64>, Option<i64>) = Item::query()
         .select((max(Item::id.raw()), sum(Item::id.raw())))
-        .one(db)
+        .one().on(db)
         .await?;
     // The rows with an even key.
     let even = Item::filter(Item::id.raw().bit_and(1).eq(0))
-        .all(db)
+        .all().on(db)
         .await?;
     assert!(highest.is_some() && total.is_some() && !even.is_empty());
     Ok(())
@@ -1020,7 +1020,7 @@ async fn guide_raw_key(db: &Db) -> Result<()> {
 const BULK: i32 = 4096;
 
 async fn bulk_count(db: &Db) -> Result<i64> {
-    Item::filter(Item::flags.eq(BULK)).count(db).await
+    Item::filter(Item::flags.eq(BULK)).count().on(db).await
 }
 
 async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
@@ -1031,12 +1031,12 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         .set(Item::name, "Jar")
         .set(Item::price, 5)
         .set(Item::flags, BULK)
-        .insert(db)
+        .insert().on(db)
         .await?;
     assert_eq!(inserted, 1);
     let (stock, note): (i32, Option<String>) = Item::filter(Item::name.eq("Jar"))
         .select((Item::stock, Item::note))
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!((stock, note), (0, None));
 
@@ -1050,7 +1050,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                     .set(Item::price, n)
                     .set(Item::flags, BULK)
             });
-            Item::insert_all(rows).run(tx).await
+            Item::insert_all(rows).run().on(tx).await
         })
         .await?;
     assert_eq!(inserted, 3);
@@ -1066,7 +1066,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                     .set(Item::price, n)
                     .set(Item::flags, BULK)
             });
-            Item::insert_all(rows).run(tx).await
+            Item::insert_all(rows).run().on(tx).await
         })
         .await?;
     assert_eq!(nothing, 0);
@@ -1085,7 +1085,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                 row("mixed a"),
                 row("mixed b").set(Item::note, "b").set(Item::stock, 7),
             ])
-            .run(tx)
+            .run().on(tx)
             .await
         })
         .await;
@@ -1111,7 +1111,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                     .set(Item::stock, 0)
                     .set(Item::note, None::<String>),
             ])
-            .returning(tx)
+            .returning().on(tx)
             .await
         })
         .await?;
@@ -1151,7 +1151,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         ]
     };
     let failed: Result<u64> = db
-        .transaction(async |tx| Item::insert_all(clash("clash")).run(tx).await)
+        .transaction(async |tx| Item::insert_all(clash("clash")).run().on(tx).await)
         .await;
     assert!(failed.is_err(), "{failed:?}");
     assert_eq!(bulk_count(db).await?, 8);
@@ -1160,7 +1160,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         .transaction(async |tx| {
             Item::insert_all(clash("no clash"))
                 .on_conflict_ignore()
-                .run(tx)
+                .run().on(tx)
                 .await
         })
         .await?;
@@ -1178,17 +1178,17 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                     .set(Item::price, n)
                     .set(Item::flags, BULK)
             });
-            Item::insert_all(rows).run(tx).await
+            Item::insert_all(rows).run().on(tx).await
         })
         .await?;
     assert_eq!(inserted, 17_000);
     let (rows, top): (i64, Option<i32>) = Item::filter(Item::name.eq("many"))
         .select((count(), max(Item::price)))
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!((rows, top), (17_000, Some(16_999)));
 
-    let removed = Item::filter(Item::flags.eq(BULK)).delete_all(db).await?;
+    let removed = Item::filter(Item::flags.eq(BULK)).delete_all().on(db).await?;
     assert_eq!(removed, 17_009);
     Ok(())
 }
@@ -1201,7 +1201,7 @@ async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
         .set(Item::name, "Saucer")
         .set(Item::price, 30)
         .set(Item::flags, 0)
-        .insert(db)
+        .insert().on(db)
         .await?;
     // Many rows: one statement, inside a transaction.
     let many = db
@@ -1213,11 +1213,11 @@ async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
                     .set(Item::price, 15)
                     .set(Item::flags, 0)
             });
-            Item::insert_all(rows).run(tx).await
+            Item::insert_all(rows).run().on(tx).await
         })
         .await?;
     assert_eq!((one, many), (1, 3));
-    Item::filter(Item::price.le(30)).delete_all(db).await?;
+    Item::filter(Item::price.le(30)).delete_all().on(db).await?;
     Ok(())
 }
 
@@ -1227,7 +1227,7 @@ async fn stocks(db: &Db) -> Result<Vec<(String, i32)>> {
     Item::query()
         .order(Item::id)
         .select((Item::name, Item::stock))
-        .all(db)
+        .all().on(db)
         .await
 }
 
@@ -1246,7 +1246,7 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .limit(2)
         .change()
         .set(Item::stock, 5)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 2);
     assert_eq!(stocks(db).await?, stocked([0, 5, 5, 0, 0]));
@@ -1257,7 +1257,7 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .offset(1)
         .change()
         .set(Item::stock, Item::stock + 9)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 2);
     assert_eq!(stocks(db).await?, stocked([0, 5, 5, 9, 9]));
@@ -1268,14 +1268,14 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
         .limit(100)
         .change()
         .set(Item::stock, 0)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 4);
     let changed = Item::filter(Item::stock.gt(0))
         .limit(3)
         .change()
         .set(Item::stock, 1)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 0);
     assert_eq!(stocks(db).await?, stocked([0; 5]));
@@ -1289,30 +1289,30 @@ async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
                 .set(Item::price, price)
                 .set(Item::flags, BULK)
         });
-        Item::insert_all(rows).run(tx).await
+        Item::insert_all(rows).run().on(tx).await
     })
     .await?;
     let removed = Item::filter(Item::flags.eq(BULK))
         .order(Item::price)
         .limit(2)
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
     assert_eq!(removed, 2);
     let left: Vec<i32> = Item::filter(Item::flags.eq(BULK))
         .select(Item::price)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(left, [3]);
     let removed = Item::query()
         .order(Item::id.desc())
         .limit(1)
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
     assert_eq!(removed, 1);
-    assert_eq!(Item::query().count(db).await?, 5);
+    assert_eq!(Item::query().count().on(db).await?, 5);
 
     // Without a limit an unfiltered bulk write is still refused.
-    let refused = Item::query().order(Item::id).delete_all(db).await;
+    let refused = Item::query().order(Item::id).delete_all().on(db).await;
     assert!(
         matches!(refused, Err(Error::UnfilteredWrite { .. })),
         "{refused:?}"
@@ -1328,19 +1328,19 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
         .limit(3)
         .change()
         .set(Item::stock, Item::stock + 10)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     // Delete the oldest sold-out item, if there is one.
     let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
         .order(Item::id)
         .limit(1)
-        .delete_all(db)
+        .delete_all().on(db)
         .await?;
     assert_eq!((restocked, removed), (3, 0));
     Item::filter(Item::stock.gt(0))
         .change()
         .set(Item::stock, 0)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     Ok(())
 }
@@ -1427,12 +1427,12 @@ fn array_snapshots() {
 }
 
 async fn tagged_names(query: Query<Tagged>, db: &Db) -> Result<Vec<String>> {
-    query.order(Tagged::id).select(Tagged::name).all(db).await
+    query.order(Tagged::id).select(Tagged::name).all().on(db).await
 }
 
 async fn array_postgres_checks(db: &Db) -> Result<()> {
     for statement in TAGGED_DDL {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     assert_eq!(db.check_schema::<Tagged>().await?, []);
 
@@ -1451,7 +1451,7 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
         .set(Tagged::name, "plain")
         .set(Tagged::tags, ["red", "blue"])
         .set(Tagged::scores, vec![1, 2, 3])
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(plain.tags, ["red", "blue"]);
     assert_eq!(plain.scores, [1, 2, 3]);
@@ -1466,7 +1466,7 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
         .set(Tagged::ratios, [1.5, -0.25, f64::INFINITY, 1e300])
         .set(Tagged::switches, [true, false])
         .set(Tagged::refs, [first, Uuid::nil()])
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!(full.tags, awkward);
     assert!(full.scores.is_empty());
@@ -1475,7 +1475,7 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     assert_eq!(full.ratios, [1.5, -0.25, f64::INFINITY, 1e300]);
     assert_eq!(full.switches, [true, false]);
     assert_eq!(full.refs, [first, Uuid::nil()]);
-    let again = Tagged::find(full.id, db).await?;
+    let again = Tagged::find(full.id).on(db).await?;
     assert_eq!(again.tags, awkward);
 
     // Operators.
@@ -1532,12 +1532,12 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     let scores: Vec<Vec<i32>> = Tagged::query()
         .order(Tagged::id)
         .select(Tagged::scores)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(scores, [vec![1, 2, 3], vec![]]);
     let (name,): (String,) = raw::query("SELECT name FROM q_tagged WHERE scores = $1")
         .bind(vec![1, 2, 3])
-        .one(db)
+        .one().on(db)
         .await?;
     assert_eq!(name, "plain");
 
@@ -1546,7 +1546,7 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
         .change()
         .set(Tagged::tags, ["green"])
         .set(Tagged::marks, vec![5_i64])
-        .update(db)
+        .update().on(db)
         .await?;
     assert_eq!(
         (plain.tags.as_slice(), plain.marks.as_deref()),
@@ -1556,10 +1556,10 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
         .change()
         .set(Tagged::scores, [9])
         .set(Tagged::marks, None::<Vec<i64>>)
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 1);
-    let plain = Tagged::find(plain.id, db).await?;
+    let plain = Tagged::find(plain.id).on(db).await?;
     assert_eq!((plain.scores, plain.marks), (vec![9], None));
     let inserted = db
         .transaction(async |tx| {
@@ -1569,14 +1569,14 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
                     .set(Tagged::tags, tags)
                     .set(Tagged::scores, [0])
             });
-            Tagged::insert_all(rows).run(tx).await
+            Tagged::insert_all(rows).run().on(tx).await
         })
         .await?;
     assert_eq!(inserted, 3);
-    assert_eq!(Tagged::filter(Tagged::scores.any(0)).count(db).await?, 3);
+    assert_eq!(Tagged::filter(Tagged::scores.any(0)).count().on(db).await?, 3);
 
     guide_arrays(db).await?;
-    raw::execute("DROP TABLE q_tagged").run(db).await?;
+    raw::execute("DROP TABLE q_tagged").run().on(db).await?;
     Ok(())
 }
 
@@ -1600,7 +1600,7 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
          ratios TEXT NOT NULL DEFAULT '{}', switches TEXT NOT NULL DEFAULT '{}', \
          refs TEXT NOT NULL DEFAULT '{}')",
     )
-    .run(db)
+    .run().on(db)
     .await?;
     refused("check_schema", &db.check_schema::<Tagged>().await);
     refused(
@@ -1609,36 +1609,36 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
             .set(Tagged::name, "n")
             .set(Tagged::tags, ["a"])
             .set(Tagged::scores, [1])
-            .create(db)
+            .create().on(db)
             .await,
     );
     refused(
         "filter",
-        &Tagged::filter(Tagged::tags.contains(["a"])).all(db).await,
+        &Tagged::filter(Tagged::tags.contains(["a"])).all().on(db).await,
     );
-    refused("any", &Tagged::filter(Tagged::scores.any(1)).all(db).await);
+    refused("any", &Tagged::filter(Tagged::scores.any(1)).all().on(db).await);
     refused(
         "update_all",
         &Tagged::query()
             .all_rows()
             .change()
             .set(Tagged::scores, [1])
-            .update_all(db)
+            .update_all().on(db)
             .await,
     );
     refused(
         "raw bind",
         &raw::execute("UPDATE q_tagged SET scores = ?")
             .bind(vec![1])
-            .run(db)
+            .run().on(db)
             .await,
     );
     // Reading one back is refused too.
     raw::execute("INSERT INTO q_tagged (name, tags, scores) VALUES ('n', '{}', '{}')")
-        .run(db)
+        .run().on(db)
         .await?;
-    refused("read", &Tagged::query().all(db).await);
-    raw::execute("DROP TABLE q_tagged").run(db).await?;
+    refused("read", &Tagged::query().all().on(db).await);
+    raw::execute("DROP TABLE q_tagged").run().on(db).await?;
     Ok(())
 }
 
@@ -1648,29 +1648,29 @@ async fn guide_arrays(db: &Db) -> Result<()> {
         .set(Tagged::name, "mug")
         .set(Tagged::tags, ["kitchen", "gift"])
         .set(Tagged::scores, [4, 5])
-        .create(db)
+        .create().on(db)
         .await?;
     // Every one of these tags.
     let gifts = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
-        .all(db)
+        .all().on(db)
         .await?;
     // At least one of these tags.
     let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
-        .count(db)
+        .count().on(db)
         .await?;
     // One value among the elements.
-    let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
+    let fives = Tagged::filter(Tagged::scores.any(5)).count().on(db).await?;
     // The whole array is one value: it is compared and replaced as such.
     let mug = mug
         .change()
         .set(Tagged::scores, vec![5, 5, 5])
-        .update(db)
+        .update().on(db)
         .await?;
     let same = Tagged::filter(Tagged::scores.eq([5, 5, 5]))
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
-    mug.destroy(db).await?;
+    mug.destroy().on(db).await?;
     Ok(())
 }
 
@@ -1717,7 +1717,7 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     array_postgres_checks(&db).await?;
     for statement in ["DROP TABLE q_items", "DROP TABLE q_shops"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

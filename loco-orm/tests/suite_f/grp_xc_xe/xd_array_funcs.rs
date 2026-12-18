@@ -51,7 +51,7 @@ async fn postgres_behaviour() -> Result<()> {
         "DROP TABLE IF EXISTS xd_arrays",
         "CREATE TABLE xd_arrays (id bigserial PRIMARY KEY, label text NOT NULL, tags text[] NOT NULL, scores integer[] NOT NULL)",
     ] {
-        raw::execute(sql).run(&db).await?;
+        raw::execute(sql).run().on(&db).await?;
     }
     let rows: [(&str, Vec<&str>, Vec<i32>); 3] = [
         ("a", vec!["x"], vec![2, 2]),
@@ -66,14 +66,14 @@ async fn postgres_behaviour() -> Result<()> {
                 t.into_iter().map(str::to_owned).collect::<Vec<String>>(),
             )
             .set(Bag::scores, s)
-            .create(&db)
+            .create().on(&db)
             .await?;
     }
     // `= ALL`: every element equals 2 (an empty array is vacuously true, as in PostgreSQL).
     let all: Vec<String> = Bag::filter(Bag::scores.all(2))
         .order(Bag::id)
         .select(Bag::label)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(all, ["a", "c"]);
     // The functions as the value of an update.
@@ -81,15 +81,15 @@ async fn postgres_behaviour() -> Result<()> {
         .change()
         .set(Bag::tags, Bag::tags.array_append("z"))
         .set(Bag::scores, Bag::scores.array_prepend(0))
-        .update_all(&db)
+        .update_all().on(&db)
         .await?;
     Bag::filter(Bag::label.eq("b"))
         .change()
         .set(Bag::tags, Bag::tags.array_remove("x"))
         .set(Bag::scores, Bag::scores.array_cat(vec![7]))
-        .update_all(&db)
+        .update_all().on(&db)
         .await?;
-    let rows = Bag::query().order(Bag::id).all(&db).await?;
+    let rows = Bag::query().order(Bag::id).all().on(&db).await?;
     assert_eq!(rows[0].tags, ["x", "z"]);
     assert_eq!(rows[0].scores, [0, 2, 2]);
     assert_eq!(rows[1].tags, ["y"]);
@@ -97,10 +97,10 @@ async fn postgres_behaviour() -> Result<()> {
     let sizes: Vec<i32> = Bag::query()
         .order(Bag::id)
         .select(Bag::tags.cardinality())
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(sizes, [2, 1, 0]);
-    raw::execute("DROP TABLE xd_arrays").run(&db).await?;
+    raw::execute("DROP TABLE xd_arrays").run().on(&db).await?;
     Ok(())
 }
 
@@ -113,7 +113,7 @@ async fn postgres_intervalstyle_is_iso_8601() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     let text: (String,) = raw::query("SELECT ('1 year 2 mons 3 days 04:05:06'::interval)::text")
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(text.0, "P1Y2M3DT4H5M6S");
     Ok(())

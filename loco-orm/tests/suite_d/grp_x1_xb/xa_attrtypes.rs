@@ -62,7 +62,7 @@ pub struct Item {
 async fn a_type_decides_what_a_change_is() {
     for db in common::dbs("xa_attrtypes").await {
         raw::execute("DROP TABLE IF EXISTS xa_attr_items")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -71,13 +71,13 @@ async fn a_type_decides_what_a_change_is() {
             "id INTEGER PRIMARY KEY AUTOINCREMENT"
         };
         raw::execute(&format!("CREATE TABLE xa_attr_items ({id}, code varchar(20) NOT NULL, other varchar(20), price bigint NOT NULL)"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let item = Item::new()
             .set(Item::code, Attr("abc".to_owned()))
             .set(Item::price, Attr(100))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         // Same value in another case: no change (Rails `changed?` of the type).
@@ -111,7 +111,7 @@ async fn a_type_decides_what_a_change_is() {
         let saved = item
             .change()
             .set(Item::code, Attr("XYZ".to_owned()))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!(saved.code.0, "XYZ");
@@ -119,7 +119,7 @@ async fn a_type_decides_what_a_change_is() {
         // An expression read through the attribute type: `price * 2` is a `Cents`.
         let doubled: Vec<Attr<Cents>> = Item::query()
             .select(typed_as::<Cents, _>(as_db::<Cents, _>(Item::price) * 2))
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap();
         assert_eq!(doubled.into_iter().map(|c| c.0).collect::<Vec<_>>(), [200]);

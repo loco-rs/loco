@@ -36,14 +36,14 @@ async fn setup() -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     for t in ["badges", "avatars", "notes"] {
         raw::execute(&format!("CREATE TABLE xc_dho_{t} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, person_id INTEGER)"))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
     }
     raw::execute(
         "CREATE TABLE xc_dho_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     db.on_statement(|e| {
@@ -68,11 +68,11 @@ async fn a_has_one_without_a_row_writes_nothing() {
     let db = setup().await;
     let p = Person::new()
         .set(Person::name, "a")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     take();
-    p.destroy(&db).await.unwrap();
+    p.destroy().on(&db).await.unwrap();
     assert_eq!(take(), ["xc_dho_notes", "xc_dho_people"]);
 }
 
@@ -82,23 +82,23 @@ async fn a_has_one_with_a_row_is_acted_on() {
     let db = setup().await;
     let p = Person::new()
         .set(Person::name, "b")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     Badge::new()
         .set(Badge::name, "x")
         .set(Badge::person_id, p.id)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     Avatar::new()
         .set(Avatar::name, "y")
         .set(Avatar::person_id, p.id)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     take();
-    p.destroy(&db).await.unwrap();
+    p.destroy().on(&db).await.unwrap();
     assert_eq!(
         take(),
         [
@@ -108,6 +108,6 @@ async fn a_has_one_with_a_row_is_acted_on() {
             "xc_dho_people"
         ]
     );
-    assert_eq!(Badge::query().count(&db).await.unwrap(), 1);
-    assert_eq!(Avatar::query().count(&db).await.unwrap(), 0);
+    assert_eq!(Badge::query().count().on(&db).await.unwrap(), 1);
+    assert_eq!(Avatar::query().count().on(&db).await.unwrap(), 0);
 }

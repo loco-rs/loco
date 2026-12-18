@@ -30,7 +30,7 @@ async fn titles(rows: Result<Vec<Note>>) -> Result<Vec<String>> {
 
 /// `Note.find([3, 1, 2])`: the rows come back in the order of the keys.
 async fn guide_find_many_page(db: &Db) -> Result<()> {
-    let notes = Note::query().find_many(keys(&[3, 1, 2]), db).await?;
+    let notes = Note::query().find_many(keys(&[3, 1, 2])).on(db).await?;
     assert_eq!(
         notes.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(),
         ["c", "a", "b"]
@@ -40,41 +40,41 @@ async fn guide_find_many_page(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     for title in ["a", "b", "c", "d"] {
-        Note::new().set(Note::title, title).create(db).await?;
+        Note::new().set(Note::title, title).create().on(db).await?;
     }
     guide_find_many_page(db).await?;
     // `limit` and `offset` slice the keys first when there is no order.
     let window = Note::query()
         .offset(1)
         .limit(2)
-        .find_many(keys(&[4, 3, 2, 1]), db)
+        .find_many(keys(&[4, 3, 2, 1])).on(db)
         .await;
     assert_eq!(titles(window).await?, ["c", "b"]);
     // An order is the database's: the window applies to the statement.
     let ordered = Note::query()
         .order(Note::id.asc())
         .limit(2)
-        .find_many(keys(&[4, 3, 2, 1]), db)
+        .find_many(keys(&[4, 3, 2, 1])).on(db)
         .await;
     assert_eq!(titles(ordered).await?, ["a", "b"]);
     // A repeated key counts once, with or without an order (an ordered find would otherwise
     // expect three rows for the key list [2, 2, 3]).
     let ordered_dupes = Note::query()
         .order(Note::id.asc())
-        .find_many(keys(&[3, 2, 2]), db)
+        .find_many(keys(&[3, 2, 2])).on(db)
         .await;
     assert_eq!(titles(ordered_dupes).await?, ["b", "c"]);
     // A repeated key counts once; no keys is no rows.
-    assert_eq!(Note::query().find_many(keys(&[2, 2]), db).await?.len(), 1);
+    assert_eq!(Note::query().find_many(keys(&[2, 2])).on(db).await?.len(), 1);
     assert!(Note::query()
-        .find_many(Vec::<Id<Note>>::new(), db)
+        .find_many(Vec::<Id<Note>>::new()).on(db)
         .await?
         .is_empty());
     // A missing key is `NotFound`.
-    let missing = Note::query().find_many(keys(&[1, 99]), db).await;
+    let missing = Note::query().find_many(keys(&[1, 99])).on(db).await;
     assert!(matches!(missing, Err(Error::NotFound { .. })));
     Ok(())
 }

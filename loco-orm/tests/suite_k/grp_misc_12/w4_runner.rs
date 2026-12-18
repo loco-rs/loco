@@ -63,7 +63,7 @@ async fn user_tables(db: &Db) -> Vec<String> {
 static ADVISORY: scratch::Serial = scratch::Serial::new("w4_runner_ADVISORY");
 
 async fn count(db: &Db, sql: &str) -> i64 {
-    let (n,): (i64,) = raw::query(sql).one(db).await.unwrap();
+    let (n,): (i64,) = raw::query(sql).one().on(db).await.unwrap();
     n
 }
 
@@ -115,7 +115,7 @@ async fn up_status_down_redo_reset() {
 
         m.up().await.unwrap();
         raw::execute("INSERT INTO authors (name) VALUES ('a')")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let reset = m.reset().await.unwrap();
@@ -486,12 +486,12 @@ async fn sqlite_lock_times_out() {
     let url = format!("sqlite://{}?mode=rwc", path.display());
     let db = Db::connect(&url).await.unwrap();
     let holder = db.acquire().await.unwrap();
-    raw::execute("BEGIN IMMEDIATE").run(&holder).await.unwrap();
+    raw::execute("BEGIN IMMEDIATE").run().on(&holder).await.unwrap();
     let other = Db::connect(&url).await.unwrap();
     let m = Migrator::new(&other, three()).lock_timeout(Duration::from_millis(200));
     let err = m.up().await.unwrap_err();
     assert!(matches!(err, Error::MigrationLocked), "{err:?}");
-    raw::execute("ROLLBACK").run(&holder).await.unwrap();
+    raw::execute("ROLLBACK").run().on(&holder).await.unwrap();
     assert_eq!(m.up().await.unwrap().len(), 3);
     drop(holder);
     db.close().await;
@@ -512,14 +512,14 @@ async fn postgres_lock_times_out() {
         .await
         .unwrap();
     let (got,): (bool,) = raw::query(&format!("SELECT pg_try_advisory_lock({id})"))
-        .one(&holder)
+        .one().on(&holder)
         .await
         .unwrap();
     assert!(got);
     let m = Migrator::new(&db, three()).lock_timeout(Duration::from_millis(300));
     assert!(matches!(m.up().await, Err(Error::MigrationLocked)));
     let (released,): (bool,) = raw::query(&format!("SELECT pg_advisory_unlock({id})"))
-        .one(&holder)
+        .one().on(&holder)
         .await
         .unwrap();
     assert!(released);
@@ -604,7 +604,7 @@ async fn dropped_run_stops_its_statement() {
             Dialect::Postgres => "SELECT CAST(pg_sleep(0.3) AS text) IS NULL",
             _ => "SELECT 1",
         };
-        raw::execute(probe).run(&db).await.unwrap();
+        raw::execute(probe).run().on(&db).await.unwrap();
         let rerun = Migrations::new()
             .add(1, "slow", Sql(vec!["CREATE TABLE fm_1 (id bigint)"]))
             .add(2, "next", Sql(vec!["CREATE TABLE fm_2 (id bigint)"]));

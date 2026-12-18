@@ -41,24 +41,24 @@ async fn run(db: &Db, dialect: Dialect) -> Result<()> {
         _ => "bigserial PRIMARY KEY",
     };
     raw::execute("DROP TABLE IF EXISTS fxs_things")
-        .run(db)
+        .run().on(db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE fxs_things (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     let fx = Fixtures::new().table::<Thing>(THINGS).unwrap();
     assert_eq!(fx.load(db).await?, 2);
     let big = identify("first").max(identify("second"));
-    let next = Thing::new().set(Thing::name, "three").create(db).await?;
+    let next = Thing::new().set(Thing::name, "three").create().on(db).await?;
     assert!(
         next.id.into_inner() > big || dialect == Dialect::Sqlite,
         "the next serial id {} is past the fixture ids",
         next.id.into_inner()
     );
-    assert_eq!(Thing::count(db).await?, 3);
-    raw::execute("DROP TABLE fxs_things").run(db).await?;
+    assert_eq!(Thing::count().on(db).await?, 3);
+    raw::execute("DROP TABLE fxs_things").run().on(db).await?;
     Ok(())
 }
 

@@ -33,13 +33,13 @@ async fn schema(db: &Db) {
         "bigserial PRIMARY KEY"
     };
     raw::execute("DROP TABLE IF EXISTS xfd_prices")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE xfd_prices (id {pk}, amount numeric(12,2) NOT NULL, tax numeric(12,3))"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
@@ -58,11 +58,11 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
             let p = Price::new()
                 .set(Price::amount, d(given))
                 .set(Price::tax, None)
-                .create(&db)
+                .create().on(&db)
                 .await
                 .unwrap();
             assert_eq!(
-                Price::find(p.id, &db).await.unwrap().amount,
+                Price::find(p.id).on(&db).await.unwrap().amount,
                 d(want),
                 "{given}"
             );
@@ -75,18 +75,18 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
         let nulls = Price::new()
             .set(Price::amount, d("1"))
             .set(Price::tax, None)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
-        assert_eq!(Price::find(nulls.id, &db).await.unwrap().tax, None);
+        assert_eq!(Price::find(nulls.id).on(&db).await.unwrap().tax, None);
         let taxed = Price::new()
             .set(Price::amount, d("1"))
             .set(Price::tax, Some(d("0.0005")))
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(
-            Price::find(taxed.id, &db).await.unwrap().tax,
+            Price::find(taxed.id).on(&db).await.unwrap().tax,
             Some(d("0.001"))
         );
 
@@ -95,7 +95,7 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
             .change()
             .set(Price::amount, d("9.995"))
             .set(Price::tax, Some(d("0.0015")))
-            .update(&db)
+            .update().on(&db)
             .await
             .unwrap();
         assert_eq!((up.amount, up.tax), (d("10.00"), Some(d("0.002"))));
@@ -109,11 +109,11 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
                 .set(Price::amount, d("0.025"))
                 .set(Price::tax, None),
         ])
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         let rows = Price::filter(Price::amount.in_list([d("0.02"), d("0.03")]))
-            .count(&db)
+            .count().on(&db)
             .await
             .unwrap();
         assert_eq!(rows, 2);

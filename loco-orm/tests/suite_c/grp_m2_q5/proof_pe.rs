@@ -36,15 +36,15 @@ const fn assert_send<F: Future + Send>(future: F) -> F {
 /// The one path: a create, an update with an expression, a read and a count. It
 /// asks only for "an executor that may write".
 async fn record<E: Primary>(label: &str, db: &E) -> Result<Entry> {
-    let entry = Entry::new().set(Entry::label, label).create(db).await?;
+    let entry = Entry::new().set(Entry::label, label).create().on(db).await?;
     let entry = entry
         .change()
         .set(Entry::hits, Entry::hits + 1)
-        .update(db)
+        .update().on(db)
         .await?;
-    let again = Entry::find(entry.id, db).await?;
+    let again = Entry::find(entry.id).on(db).await?;
     assert_eq!(again, entry);
-    assert_eq!(Entry::filter(Entry::label.eq(label)).count(db).await?, 1);
+    assert_eq!(Entry::filter(Entry::label.eq(label)).count().on(db).await?, 1);
     Ok(entry)
 }
 
@@ -53,7 +53,7 @@ async fn labels<E: Executor>(db: &E) -> Result<Vec<String>> {
     Entry::query()
         .order(Entry::id)
         .select(Entry::label)
-        .all(db)
+        .all().on(db)
         .await
 }
 
@@ -64,7 +64,7 @@ async fn setup() -> Result<Db> {
         "CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          label TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     Ok(db)
 }

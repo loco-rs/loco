@@ -32,20 +32,20 @@ pub struct Note {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create(db).await?;
+    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create(db)
+        .create().on(db)
         .await?;
-    Note::new().set(Note::author_id, ann.id).create(db).await?;
+    Note::new().set(Note::author_id, ann.id).create().on(db).await?;
 
-    let plain = Author::find(ann.id, db).await?;
+    let plain = Author::find(ann.id).on(db).await?;
     assert!(!plain.is_strict_loading());
     // The lazy read of the declared association is refused on a record that is not strict.
-    let refused = plain.related(Author::books).all(db).await;
+    let refused = plain.related(Author::books).all().on(db).await;
     assert!(
         matches!(
             refused,
@@ -58,17 +58,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         "{refused:?}"
     );
     assert!(matches!(
-        plain.related_unscoped(Author::books).count(db).await,
+        plain.related_unscoped(Author::books).count().on(db).await,
         Err(Error::StrictLoading { .. })
     ));
     // Another association of the same record reads.
-    assert_eq!(plain.related(Author::notes).count(db).await?, 1);
+    assert_eq!(plain.related(Author::notes).count().on(db).await?, 1);
 
     // A preload reads it, and the rows are not marked: they read their own associations.
     let authors = Author::query()
         .includes(Author::books)
         .includes(Author::notes)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(authors[0].books().len(), 1);
     assert!(!authors[0].books()[0].is_strict_loading());
@@ -76,7 +76,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         authors[0].books()[0]
             .related(Book::author)
-            .sole(db)
+            .sole().on(db)
             .await?
             .name,
         "Ann"
@@ -119,7 +119,7 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["xi_sa_notes", "xi_sa_books", "xi_sa_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

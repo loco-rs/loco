@@ -12,7 +12,7 @@ async fn seed(url: &str) {
     Db::create_database(url, None).await.unwrap();
     let db = Db::connect(url).await.unwrap();
     raw::execute("CREATE TABLE keep (id integer PRIMARY KEY)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;

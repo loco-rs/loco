@@ -95,14 +95,14 @@ fn reorder_replaces_the_default_order() {
 
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let david = Author::new().set(Author::name, "David").create(db).await?;
+    let david = Author::new().set(Author::name, "David").create().on(db).await?;
     for title in ["Beta", "Alpha", "Gamma"] {
         Post::new()
             .set(Post::author_id, david.id)
             .set(Post::title, title)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -110,21 +110,21 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `author.post`, `author.last_post` and `Author.preload(:last_post)`.
 async fn guide_reorder_page(db: &Db) -> Result<()> {
-    let david = Author::query().order(Author::id).first(db).await?.unwrap();
+    let david = Author::query().order(Author::id).first().on(db).await?.unwrap();
     // The default scope orders by title: the first post is "Alpha".
-    let post = david.related(Author::post).first(db).await?.unwrap();
+    let post = david.related(Author::post).first().on(db).await?.unwrap();
     assert_eq!(post.title, "Alpha");
     // `reorder` replaces that order instead of appending to it: "Gamma".
-    let last = david.related(Author::last_post).first(db).await?.unwrap();
+    let last = david.related(Author::last_post).first().on(db).await?.unwrap();
     assert_eq!(last.title, "Gamma");
     // `order` adds a term after the default one: still "Alpha".
-    let newest = david.related(Author::newest_post).first(db).await?.unwrap();
+    let newest = david.related(Author::newest_post).first().on(db).await?.unwrap();
     assert_eq!(newest.title, "Alpha");
     // A preload reads the same scope.
     let loaded = Author::query()
         .includes(Author::last_post)
         .order(Author::id)
-        .first(db)
+        .first().on(db)
         .await?
         .unwrap();
     assert_eq!(loaded.last_post().unwrap().title, "Gamma");
@@ -144,7 +144,7 @@ async fn sqlite_then_postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_reorder_page(&db).await?;
     for statement in ["DROP TABLE eg_posts", "DROP TABLE eg_authors"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

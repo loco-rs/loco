@@ -13,7 +13,7 @@ async fn strict_strings_by_default_is_overridden_per_connection() {
             .await
             .unwrap();
         raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)
-            .one(&db)
+            .one().on(&db)
             .await
             .is_err()
     }
@@ -57,7 +57,7 @@ async fn strict_strings_reach_every_new_connection() {
         let checks = (0..4).map(|_| {
             tokio::time::timeout(
                 bounded,
-                raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#).one(&db),
+                raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#).one().on(&db),
             )
         });
         for got in futures::future::join_all(checks).await {

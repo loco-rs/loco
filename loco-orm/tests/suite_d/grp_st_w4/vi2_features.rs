@@ -135,16 +135,16 @@ fn guide_casts() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_precision();
     guide_attributes();
     guide_casts();
     let saved = Event::new()
         .set(Event::starts_at, nanos(123_456_789))
-        .create(db)
+        .create().on(db)
         .await?;
-    let found = Event::find(saved.id, db).await?;
+    let found = Event::find(saved.id).on(db).await?;
     assert_eq!(found.starts_at.map(|t| t.nanosecond()), Some(123_000_000));
     assert_eq!(found.title.as_deref(), Some("untitled"));
     assert_eq!(found.score.map(|s| s.0), Some(500));
@@ -176,6 +176,6 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE vi2_events").run(&db).await?;
+    raw::execute("DROP TABLE vi2_events").run().on(&db).await?;
     Ok(())
 }

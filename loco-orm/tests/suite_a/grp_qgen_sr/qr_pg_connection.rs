@@ -16,7 +16,7 @@ fn url() -> Option<String> {
 
 async fn show(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!("SHOW {name}"))
-        .one(db)
+        .one().on(db)
         .await
         .unwrap()
         .0
@@ -74,7 +74,7 @@ const KEY: i64 = 5_295_901_941_911_233_559;
 
 async fn lock(conn: &loco_orm::Connection) -> bool {
     let (b,) = select((pg::try_advisory_lock(val(KEY)),))
-        .one(conn)
+        .one().on(conn)
         .await
         .unwrap();
     b
@@ -82,7 +82,7 @@ async fn lock(conn: &loco_orm::Connection) -> bool {
 
 async fn unlock(conn: &loco_orm::Connection) -> bool {
     let (b,) = select((pg::advisory_unlock(val(KEY)),))
-        .one(conn)
+        .one().on(conn)
         .await
         .unwrap();
     b
@@ -97,7 +97,7 @@ async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() 
     let (n,) = raw::query::<(i64,)>(
         "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted",
     )
-    .one(&conn)
+    .one().on(&conn)
     .await
     .unwrap();
     assert!(n >= 1);
@@ -132,7 +132,7 @@ async fn setup(name: &str) -> Option<Db> {
         "CREATE TABLE lessons_students (id bigint PRIMARY KEY, \
          a bigint CONSTRAINT lessons_students_fk REFERENCES author_addresses(id) DEFERRABLE INITIALLY IMMEDIATE)",
     ] {
-        raw::execute(sql).run(&db).await.unwrap();
+        raw::execute(sql).run().on(&db).await.unwrap();
     }
     let _ = Migrator::new(&db, Migrations::new());
     Some(db)
@@ -142,7 +142,7 @@ async fn create_author(tx: &loco_orm::Transaction<'_>) -> Result<()> {
     Author::new()
         .set(Author::name, "John Doe".to_owned())
         .set(Author::author_address_id, -1)
-        .create(tx)
+        .create().on(tx)
         .await
         .map(|_| ())
 }

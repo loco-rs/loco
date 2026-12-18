@@ -131,10 +131,10 @@ fn take(log: &Log) -> Vec<String> {
 
 async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     if dialect == Dialect::Sqlite {
-        raw::execute(SQLITE_TAGS).run(db).await?;
+        raw::execute(SQLITE_TAGS).run().on(db).await?;
     }
     let ph = |n: usize| {
         if dialect == Dialect::Sqlite {
@@ -149,48 +149,48 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .set(Purchase::shop_id, 1)
         .set(Purchase::id, 10)
         .set(Purchase::status, "open")
-        .create(db)
+        .create().on(db)
         .await?;
     let o2 = Purchase::new()
         .set(Purchase::shop_id, 1)
         .set(Purchase::id, 11)
-        .create(db)
+        .create().on(db)
         .await?;
     let o3 = Purchase::new()
         .set(Purchase::shop_id, 2)
         .set(Purchase::id, 10)
-        .create(db)
+        .create().on(db)
         .await?;
     let a = Item::new()
         .set(Item::shop_id, 1)
         .set(Item::order_id, 10)
         .set(Item::name, "a")
-        .create(db)
+        .create().on(db)
         .await?;
     let b = Item::new()
         .set(Item::shop_id, 1)
         .set(Item::order_id, 10)
         .set(Item::name, "b")
-        .create(db)
+        .create().on(db)
         .await?;
     // Same order id, other shop: not o1's.
     let c = Item::new()
         .set(Item::shop_id, 2)
         .set(Item::order_id, 10)
         .set(Item::name, "c")
-        .create(db)
+        .create().on(db)
         .await?;
     // A null component: reaches no order.
     let orphan = Item::new()
         .set(Item::shop_id, 1)
         .set(Item::name, "orphan")
-        .create(db)
+        .create().on(db)
         .await?;
     Receipt::new()
         .set(Receipt::shop_id, 1)
         .set(Receipt::order_id, 11)
         .set(Receipt::total, 5)
-        .create(db)
+        .create().on(db)
         .await?;
     take(&log);
 
@@ -199,7 +199,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
         .includes(Purchase::items)
-        .all(db)
+        .all().on(db)
         .await?;
     let sent = take(&log);
     assert_eq!(sent.len(), 2);
@@ -230,7 +230,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let items = Item::query()
         .order(Item::id.asc())
         .includes(Item::order)
-        .all(db)
+        .all().on(db)
         .await?;
     take(&log);
     let orders: Vec<Option<(i32, i32)>> = items
@@ -245,7 +245,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
         .includes(Purchase::receipt)
-        .all(db)
+        .all().on(db)
         .await?;
     take(&log);
     let totals: Vec<Option<i32>> = with_receipt
@@ -259,7 +259,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let own = o1
         .related(Purchase::items)
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(own.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
     assert_eq!(
@@ -270,16 +270,16 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
             ph(2)
         )]
     );
-    let parent = a.related(Item::order).first(db).await?;
+    let parent = a.related(Item::order).first().on(db).await?;
     assert_eq!(parent.map(|o| (o.shop_id, o.id)), Some((1, 10)));
-    assert!(orphan.related(Item::order).first(db).await?.is_none());
+    assert!(orphan.related(Item::order).first().on(db).await?.is_none());
 
     // join / left_join / exists / missing.
     take(&log);
     let joined = Item::query()
         .joins(Item::order)
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         joined.iter().map(|i| i.id).collect::<Vec<_>>(),
@@ -295,7 +295,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .joins(Purchase::items)
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         owners.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>(),
@@ -305,7 +305,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .left_joins(Purchase::items)
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
-        .count(db)
+        .count().on(db)
         .await?;
     assert_eq!(left, 4);
     let with_items = Purchase::query()
@@ -313,7 +313,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .distinct()
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         with_items
@@ -324,7 +324,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     );
     let without = Purchase::query()
         .filter(Purchase::items.missing())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         without
@@ -335,7 +335,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     );
     let by_name = Purchase::query()
         .filter(Purchase::items.any(Item::name.eq("c")))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         by_name
@@ -352,7 +352,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .order(Purchase::shop_id.asc())
         .order(Purchase::id.asc())
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(
@@ -364,7 +364,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let of_o1 = Item::query()
         .filter(Item::order.is(&o1)?)
         .order(Item::id.asc())
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(of_o1.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
 
@@ -375,7 +375,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .filter(Item::order.is(&o1)?)
         .order(Item::id.asc())
         .includes(Item::order.available([o1.clone(), o3.clone()]))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(
@@ -389,7 +389,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let uncovered = Item::query()
         .filter(Item::order.is(&o1)?)
         .includes(Item::order.available([o3.clone()]))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(take(&log).len(), 2);
     assert!(uncovered
@@ -397,70 +397,70 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .all(|i| i.order().map(|o| o.shop_id) == Some(1)));
 
     // Writers. belongs_to assign sets both columns, clear nulls both.
-    let moved = c.assoc(Item::order).set(&o2, db).await?;
+    let moved = c.assoc(Item::order).set(&o2).on(db).await?;
     assert_eq!((moved.shop_id, moved.order_id), (Some(1), Some(11)));
-    let again = Item::find(c.id, db).await?;
+    let again = Item::find(c.id).on(db).await?;
     assert_eq!((again.shop_id, again.order_id), (Some(1), Some(11)));
-    let cleared = c.assoc(Item::order).clear(db).await?;
+    let cleared = c.assoc(Item::order).clear().on(db).await?;
     assert_eq!((cleared.shop_id, cleared.order_id), (None, None));
-    let reread = Item::find(c.id, db).await?;
+    let reread = Item::find(c.id).on(db).await?;
     assert_eq!((reread.shop_id, reread.order_id), (None, None));
 
     // has_many create / push / delete.
     let made = o3
         .assoc(Purchase::items)
-        .create(Item::new().set(Item::name, "made"), db)
+        .create(Item::new().set(Item::name, "made")).on(db)
         .await?;
     assert_eq!((made.shop_id, made.order_id), (Some(2), Some(10)));
-    let c = Item::find(c.id, db).await?;
-    let pushed = o3.assoc(Purchase::items).push(&c, db).await?;
-    let pushed = Item::find(pushed.id, db).await?;
+    let c = Item::find(c.id).on(db).await?;
+    let pushed = o3.assoc(Purchase::items).push(&c).on(db).await?;
+    let pushed = Item::find(pushed.id).on(db).await?;
     assert_eq!((pushed.shop_id, pushed.order_id), (Some(2), Some(10)));
-    let freed = o3.assoc(Purchase::items).delete(&pushed, db).await?;
+    let freed = o3.assoc(Purchase::items).delete(&pushed).on(db).await?;
     assert_eq!(freed, 1);
-    let freed_row = Item::find(c.id, db).await?;
+    let freed_row = Item::find(c.id).on(db).await?;
     assert_eq!((freed_row.shop_id, freed_row.order_id), (None, None));
 
     // dependent = nullify: destroying the order frees both columns of its items.
-    o1.destroy(db).await?;
-    let a_after = Item::find(a.id, db).await?;
+    o1.destroy().on(db).await?;
+    let a_after = Item::find(a.id).on(db).await?;
     assert_eq!((a_after.shop_id, a_after.order_id), (None, None));
-    let b_after = Item::find(b.id, db).await?;
+    let b_after = Item::find(b.id).on(db).await?;
     assert_eq!((b_after.shop_id, b_after.order_id), (None, None));
 
     // primary_key = (shop, code): the owner's own columns.
     let n1 = Note::new()
         .set(Note::shop, 7)
         .set(Note::code, "x")
-        .create(db)
+        .create().on(db)
         .await?;
     let n2 = Note::new()
         .set(Note::shop, 7)
         .set(Note::code, "y")
-        .create(db)
+        .create().on(db)
         .await?;
     Tag::new()
         .set(Tag::note_shop, 7)
         .set(Tag::note_code, "x")
         .set(Tag::label, "t1")
-        .create(db)
+        .create().on(db)
         .await?;
     Tag::new()
         .set(Tag::note_shop, 7)
         .set(Tag::note_code, "x")
         .set(Tag::label, "t2")
-        .create(db)
+        .create().on(db)
         .await?;
     Tag::new()
         .set(Tag::note_shop, 8)
         .set(Tag::note_code, "x")
         .set(Tag::label, "other")
-        .create(db)
+        .create().on(db)
         .await?;
     let notes = Note::query()
         .order(Note::id.asc())
         .includes(Note::tags)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         notes.iter().map(|n| n.tags().len()).collect::<Vec<_>>(),
@@ -469,15 +469,15 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     let _ = (n1, n2);
 
     // A key component the database generates: `create` leaves it out and reads it back.
-    let first = Ticket::new().set(Ticket::shop_id, 1).create(db).await?;
+    let first = Ticket::new().set(Ticket::shop_id, 1).create().on(db).await?;
     let second = Ticket::new()
         .set(Ticket::shop_id, 1)
         .set(Ticket::note, "two")
-        .create(db)
+        .create().on(db)
         .await?;
     assert_eq!((first.shop_id, first.id), (1, 1));
     assert_eq!((second.shop_id, second.id), (1, 2));
-    assert_eq!(Ticket::find((1, 2), db).await?.note.as_deref(), Some("two"));
+    assert_eq!(Ticket::find((1, 2)).on(db).await?.note.as_deref(), Some("two"));
 
     // `insert_all` and `upsert` with the generated component: the rows get distinct ids back.
     let many = Ticket::insert_all([
@@ -488,7 +488,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
             .set(Ticket::shop_id, 3)
             .set(Ticket::note, "m2"),
     ])
-    .returning(db)
+    .returning().on(db)
     .await?;
     assert_eq!(many.len(), 2);
     assert!(many[0].id > 2 && many[1].id > many[0].id);
@@ -502,27 +502,27 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         )
         .on_conflict(Ticket::id)
         .set(Ticket::note, excluded(Ticket::note))
-        .run(db)
+        .run().on(db)
         .await?;
     }
     assert_eq!(
-        Ticket::find((3, many[0].id), db).await?.note.as_deref(),
+        Ticket::find((3, many[0].id)).on(db).await?.note.as_deref(),
         Some("changed")
     );
-    assert_eq!(Ticket::query().count(db).await?, 4);
+    assert_eq!(Ticket::query().count().on(db).await?, 4);
 
     // Nested attributes over a composite link with `inverse_of`: both columns of the link count
     // as present before `valid?`, and both are written from the owner's key.
     let nested_owner = Purchase::new()
         .set(Purchase::shop_id, 5)
         .set(Purchase::id, 50)
-        .create(db)
+        .create().on(db)
         .await?;
     Graph::of(&nested_owner)
         .nested(Purchase::nitems, NItemParams::new().name("n1"))
         .save(db)
         .await?;
-    let written = nested_owner.related(Purchase::nitems).all(db).await?;
+    let written = nested_owner.related(Purchase::nitems).all().on(db).await?;
     assert_eq!(written.len(), 1);
     assert_eq!(
         (written[0].shop_id, written[0].order_id),
@@ -535,20 +535,20 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         let owner = Purchase::new()
             .set(Purchase::shop_id, 9)
             .set(Purchase::id, n)
-            .create(db)
+            .create().on(db)
             .await?;
         Item::new()
             .set(Item::shop_id, 9)
             .set(Item::order_id, n)
             .set(Item::name, "bulk")
-            .create(db)
+            .create().on(db)
             .await?;
         if n % 400 == 0 {
             Item::new()
                 .set(Item::shop_id, 9)
                 .set(Item::order_id, n)
                 .set(Item::name, "bulk 2")
-                .create(db)
+                .create().on(db)
                 .await?;
         }
         let _ = owner;
@@ -557,7 +557,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .filter(Purchase::shop_id.eq(9))
         .order(Purchase::id.asc())
         .includes(Purchase::items)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(owners.len(), 1200);
     assert_eq!(owners.iter().map(|o| o.items().len()).sum::<usize>(), 1203);
@@ -624,7 +624,7 @@ async fn postgres_run() -> Result<()> {
         "cr_tags",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

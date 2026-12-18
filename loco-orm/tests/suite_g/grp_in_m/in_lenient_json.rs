@@ -23,14 +23,14 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     // A valid document reads as itself, with its text.
     let item = Item::new()
         .set(Item::payload, LenientJson::new(json!({"a": [1, 2]})))
-        .create(db)
+        .create().on(db)
         .await?;
-    let found = Item::find(item.id, db).await?;
+    let found = Item::find(item.id).on(db).await?;
     let payload = found.payload.clone().unwrap();
     assert_eq!(payload.value, Some(json!({"a": [1, 2]})));
     assert_eq!(
@@ -39,17 +39,17 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
     );
 
     // A NULL column is still `None`.
-    let empty = Item::new().create(db).await?;
-    assert!(Item::find(empty.id, db).await?.payload.is_none());
+    let empty = Item::new().create().on(db).await?;
+    assert!(Item::find(empty.id).on(db).await?.payload.is_none());
 
     if can_store_invalid {
         raw::execute(&format!(
             "UPDATE in_lj_items SET payload = '---' WHERE id = {}",
             item.id.get()
         ))
-        .run(db)
+        .run().on(db)
         .await?;
-        let found = Item::find(item.id, db).await?;
+        let found = Item::find(item.id).on(db).await?;
         let payload = found.payload.clone().unwrap();
         assert_eq!(payload.raw, "---");
         assert_eq!(payload.value, None);
@@ -57,13 +57,13 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
         let updated = found
             .change()
             .set(Item::payload, LenientJson::new(json!("no longer invalid")))
-            .update(db)
+            .update().on(db)
             .await?;
         assert_eq!(
             updated.payload.unwrap().value,
             Some(json!("no longer invalid"))
         );
-        let again = Item::find(item.id, db).await?.payload.unwrap();
+        let again = Item::find(item.id).on(db).await?.payload.unwrap();
         assert_eq!(again.value, Some(json!("no longer invalid")));
     }
     Ok(())
@@ -84,6 +84,6 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     // `jsonb` rejects invalid text on write, so only the valid and NULL reads apply.
     every_check(&db, &POSTGRES_DDL, false).await?;
-    raw::execute("DROP TABLE in_lj_items").run(&db).await?;
+    raw::execute("DROP TABLE in_lj_items").run().on(&db).await?;
     Ok(())
 }

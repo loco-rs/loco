@@ -50,10 +50,10 @@ async fn guide_build_page(db: &Db) -> Result<()> {
         [Some("green".to_owned()), Some("green".to_owned())]
     );
     // Nothing was written.
-    assert_eq!(Bird::query().count(db).await?, 0);
-    let saved = birds.into_iter().next().unwrap().create(db).await?;
+    assert_eq!(Bird::query().count().on(db).await?, 0);
+    let saved = birds.into_iter().next().unwrap().create().on(db).await?;
     assert_eq!(saved.name.as_deref(), Some("parrot"));
-    assert_eq!(Bird::query().count(db).await?, 1);
+    assert_eq!(Bird::query().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -63,18 +63,18 @@ async fn guide_records_page(db: &Db) -> Result<()> {
     let parrot = Bird::new()
         .set(Bird::name, "parrot")
         .set(Bird::color, "green")
-        .create(db)
+        .create().on(db)
         .await?;
     Bird::new()
         .set(Bird::name, "canary")
         .set(Bird::color, "yellow")
-        .create(db)
+        .create().on(db)
         .await?;
     let grouped = Bird::filter(Bird::color.eq("green"))
         .having(Bird::id.eq(parrot.id))
         .group(Bird::id)
         .records()
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(grouped, [parrot]);
     Ok(())
@@ -87,16 +87,14 @@ async fn guide_find_or_create_page(db: &Db) -> Result<()> {
         .find_or_create_by(
             Bird::name.eq("wren"),
             Bird::new().set(Bird::color, "brown"),
-            db,
-        )
+        ).on(db)
         .await?;
     assert!(created);
     let (found, created) = Bird::query()
         .find_or_create_by(
             Bird::name.eq("wren"),
             Bird::new().set(Bird::color, "grey"),
-            db,
-        )
+        ).on(db)
         .await?;
     assert!(!created);
     assert_eq!(found, made);
@@ -128,37 +126,36 @@ fn grouped_records_sql() {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     guide_build_page(db).await?;
-    raw::execute("DELETE FROM rt_birds").run(db).await?;
+    raw::execute("DELETE FROM rt_birds").run().on(db).await?;
     guide_records_page(db).await?;
     guide_find_or_create_page(db).await?;
-    raw::execute("DELETE FROM rt_birds").run(db).await?;
+    raw::execute("DELETE FROM rt_birds").run().on(db).await?;
 
     // `first_or_initialize` finds nothing: an unsaved row over the scope, validated by
     // the model's rules, and not written.
     let parrot = green()
-        .first_or_initialize(Bird::new().set(Bird::name, "parrot"), db)
+        .first_or_initialize(Bird::new().set(Bird::name, "parrot")).on(db)
         .await?;
     assert!(parrot.new_record());
     parrot.validate().unwrap();
     assert_eq!(parrot.get(Bird::name), Some("parrot".to_owned()));
     assert_eq!(parrot.get(Bird::color), Some("green".to_owned()));
     // No name: the presence rule fails.
-    let blank = green().first_or_initialize(Bird::new(), db).await?;
+    let blank = green().first_or_initialize(Bird::new()).on(db).await?;
     assert!(blank.new_record());
     blank.validate().unwrap_err();
     assert_eq!(blank.get(Bird::color), Some("green".to_owned()));
-    assert_eq!(Bird::query().count(db).await?, 0);
+    assert_eq!(Bird::query().count().on(db).await?, 0);
 
     // `find_or_initialize_by`: new, then saved, then found.
     let bob = Bird::query()
         .find_or_initialize_by(
             Bird::name.eq("bob"),
             Bird::new().set(Bird::color, "blue"),
-            db,
-        )
+        ).on(db)
         .await?;
     assert!(bob.new_record());
     assert_eq!(bob.get(Bird::name), Some("bob".to_owned()));
@@ -166,9 +163,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let OrNew::New(built) = bob else {
         panic!("a new row")
     };
-    let saved = built.create(db).await?;
+    let saved = built.create().on(db).await?;
     let again = Bird::query()
-        .find_or_initialize_by(Bird::name.eq("bob"), Bird::new(), db)
+        .find_or_initialize_by(Bird::name.eq("bob"), Bird::new()).on(db)
         .await?;
     assert!(!again.new_record());
     assert_eq!(again.get(Bird::color), Some("blue".to_owned()));
@@ -193,6 +190,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE rt_birds").run(&db).await?;
+    raw::execute("DROP TABLE rt_birds").run().on(&db).await?;
     Ok(())
 }

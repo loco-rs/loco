@@ -69,7 +69,7 @@ async fn money_ops() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1607_prices")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1607", Create))
         .plan(Direction::Up, Dialect::Postgres)?
@@ -78,46 +78,46 @@ async fn money_ops() -> Result<()> {
     raw::execute(
         "CREATE TABLE d1607_prices (id bigserial PRIMARY KEY, name text NOT NULL, cost money)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     for (n, c) in [("a", "10.00"), ("b", "2.50"), ("c", "7.25")] {
         Price::new()
             .set(Price::name, n)
             .set(Price::cost, m(c))
-            .create(&db)
+            .create().on(&db)
             .await?;
     }
-    Price::new().set(Price::name, "none").create(&db).await?;
+    Price::new().set(Price::name, "none").create().on(&db).await?;
 
     let one = |n: &str| Price::query().filter(Price::name.eq(n.to_owned()));
     let sum: (Option<Money>,) = one("a")
         .select((Price::cost.plus(m("0.05")),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(sum.0, Some(m("10.05")));
     let diff: (Option<Money>,) = one("a")
         .select((Price::cost.minus(m("0.01")),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(diff.0, Some(m("9.99")));
     let times: (Option<Money>,) = one("c")
         .select((Price::cost.times(2.0f64),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(times.0, Some(m("14.50")));
     let div: (Option<Money>,) = one("a")
         .select((Price::cost.divided_by(4.0f64),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(div.0, Some(m("2.50")));
     let ratio: (Option<f64>,) = one("a")
         .select((Price::cost.ratio(m("2.50")),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(ratio.0, Some(4.0));
     let words: (Option<String>,) = one("b")
         .select((Price::cost.cash_words(),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(words.0.as_deref(), Some("Two dollars and fifty cents"));
 
@@ -125,7 +125,7 @@ async fn money_ops() -> Result<()> {
     let pricey: Vec<String> = Price::query()
         .filter(Price::cost.gt(m("5.00")))
         .order(Price::cost)
-        .all(&db)
+        .all().on(&db)
         .await?
         .into_iter()
         .map(|p| p.name)
@@ -133,12 +133,12 @@ async fn money_ops() -> Result<()> {
     assert_eq!(pricey, ["c", "a"]);
     let between = Price::query()
         .filter(Price::cost.between(m("2.50"), m("7.25")))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(between, 2);
     let doubled = Price::query()
         .filter(Price::cost.times(2.0f64).ge(m("20.00")))
-        .count(&db)
+        .count().on(&db)
         .await?;
     assert_eq!(doubled, 1);
     Ok(())

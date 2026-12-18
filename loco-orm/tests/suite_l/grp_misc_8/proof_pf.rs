@@ -52,45 +52,45 @@ async fn setup() -> Result<Seeded> {
          user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT, \
          votes INTEGER NOT NULL DEFAULT 0)",
     ] {
-        raw::execute(ddl).run(&db).await?;
+        raw::execute(ddl).run().on(&db).await?;
     }
     let alice = User::new()
         .set(User::email, "alice@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     let bob = User::new()
         .set(User::email, "bob@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     let carol = User::new()
         .set(User::email, "carol@x.test")
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A1")
         .set(Post::body, "b")
         .set(Post::votes, 5)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A2")
         .set(Post::votes, 20)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A3")
         .set(Post::body, "b")
         .set(Post::votes, 30)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Post::new()
         .set(Post::user_id, bob.id)
         .set(Post::title, "B1")
         .set(Post::votes, 15)
-        .create(&db)
+        .create().on(&db)
         .await?;
     Ok(Seeded {
         db,
@@ -107,7 +107,7 @@ async fn single_columns() -> Result<()> {
     let titles: Vec<String> = Post::query()
         .order(Post::id)
         .select(Post::title)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(titles, ["A1", "A2", "A3", "B1"]);
 
@@ -115,7 +115,7 @@ async fn single_columns() -> Result<()> {
     let bodies: Vec<Option<String>> = Post::query()
         .order(Post::id)
         .select(Post::body)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(
         bodies,
@@ -127,7 +127,7 @@ async fn single_columns() -> Result<()> {
         .select(Post::user_id)
         .distinct()
         .order(Post::user_id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(owners.len(), 2);
     assert_eq!(owners[0], alice);
@@ -135,7 +135,7 @@ async fn single_columns() -> Result<()> {
     let first: Option<i32> = Post::query()
         .order(Post::votes.desc())
         .select(Post::votes)
-        .first(&db)
+        .first().on(&db)
         .await?;
     assert_eq!(first, Some(30));
     Ok(())
@@ -150,7 +150,7 @@ async fn tuples_across_a_join() -> Result<()> {
         .filter(Post::votes.ge(15))
         .order(Post::id)
         .select((User::email, Post::title, Post::votes))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(
         rows,
@@ -166,7 +166,7 @@ async fn tuples_across_a_join() -> Result<()> {
         .left_joins(User::posts)
         .order((User::id, Post::id))
         .select((User::email, Post::title))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(rows.len(), 5);
     assert_eq!(
@@ -191,7 +191,7 @@ async fn grouped_counts() -> Result<()> {
         .group(Post::user_id)
         .select((Post::user_id, count()))
         .order(Post::user_id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(per_user, [(alice, 3), (bob, 1)]);
 
@@ -200,7 +200,7 @@ async fn grouped_counts() -> Result<()> {
         .group(Post::user_id)
         .having(count().gt(1))
         .select((Post::user_id, count()))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(busy, [(alice, 3)]);
 
@@ -210,7 +210,7 @@ async fn grouped_counts() -> Result<()> {
         .group((User::id, User::email))
         .select((User::id, User::email, count_of(Post::id)))
         .order(User::id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(
         with_zero,
@@ -226,7 +226,7 @@ async fn grouped_counts() -> Result<()> {
         .group(Post::user_id)
         .select((Post::user_id, count()))
         .order(Post::user_id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(popular, [(alice, 2), (bob, 1)]);
     Ok(())
@@ -248,7 +248,7 @@ async fn aggregates() -> Result<()> {
             avg(Post::votes),
         ))
         .order(Post::user_id)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(stats.len(), 2);
     let (user, total, highest, lowest, mean) = stats[0];
@@ -263,17 +263,17 @@ async fn aggregates() -> Result<()> {
     assert_eq!((stats[1].0, stats[1].1), (bob, Some(15)));
 
     // Whole-table aggregates read one row.
-    let total: i64 = Post::query().select(count()).one(&db).await?;
+    let total: i64 = Post::query().select(count()).one().on(&db).await?;
     assert_eq!(total, 4);
     let (bodies, authors): (i64, i64) = Post::query()
         .select((count_of(Post::body), count_distinct(Post::user_id)))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!((bodies, authors), (2, 2));
 
     let nothing: Option<i64> = Post::filter(Post::votes.gt(1000))
         .select(sum(Post::votes))
-        .one(&db)
+        .one().on(&db)
         .await?;
     assert_eq!(nothing, None);
     Ok(())
@@ -287,7 +287,7 @@ async fn computed_expressions() -> Result<()> {
     let bumped: Vec<i32> = Post::query()
         .order(Post::id)
         .select(Post::votes + 1)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(bumped, [6, 21, 31, 16]);
 
@@ -296,14 +296,14 @@ async fn computed_expressions() -> Result<()> {
         .order(Post::id)
         .limit(2)
         .select((lower(Post::title), length(Post::title)))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(shouted, [("a1".to_string(), 2), ("a2".to_string(), 2)]);
     let bodies: Vec<Option<String>> = Post::query()
         .order(Post::id)
         .limit(2)
         .select(upper(Post::body))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(bodies, [Some("B".to_string()), None]);
 
@@ -311,7 +311,7 @@ async fn computed_expressions() -> Result<()> {
     let filled: Vec<String> = Post::query()
         .order(Post::id)
         .select(coalesce(Post::body, "(none)"))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(filled, ["b", "(none)", "b", "(none)"]);
 
@@ -319,7 +319,7 @@ async fn computed_expressions() -> Result<()> {
         .select(Post::body)
         .distinct()
         .order(Post::body)
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(distinct.len(), 2);
     Ok(())

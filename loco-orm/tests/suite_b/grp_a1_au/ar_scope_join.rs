@@ -89,42 +89,42 @@ const POSTGRES_DDL: [&str; 6] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let ann = Author::new()
         .set(Author::name, "ann")
         .set(Author::active, true)
-        .create(db)
+        .create().on(db)
         .await?;
     let bob = Author::new()
         .set(Author::name, "bob")
         .set(Author::active, false)
-        .create(db)
+        .create().on(db)
         .await?;
     let one = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "one")
-        .create(db)
+        .create().on(db)
         .await?;
     Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "two")
-        .create(db)
+        .create().on(db)
         .await?;
     let three = Post::new()
         .set(Post::author_id, bob.id)
         .set(Post::title, "three")
-        .create(db)
+        .create().on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, one.id)
         .set(Comment::body, "a")
-        .create(db)
+        .create().on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, three.id)
         .set(Comment::body, "b")
-        .create(db)
+        .create().on(db)
         .await?;
     let seen = capture(db);
     // Each dialect spells placeholders its own way; the expectations below are written with `?`.
@@ -152,22 +152,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"INNER JOIN "sj_authors" ON "sj_authors"."id" = "sj_posts"."author_id""#;
 
     // (a) Reads: the scope's join and condition are on every query, `unscoped` has neither.
-    assert_eq!(Post::query().count(db).await?, 2);
+    assert_eq!(Post::query().count().on(db).await?, 2);
     assert_eq!(
         last(&seen),
         fit(&format!(
             r#"SELECT COUNT(*) FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active" = ?"#
         ))
     );
-    assert_eq!(Post::unscoped().count(db).await?, 3);
+    assert_eq!(Post::unscoped().count().on(db).await?, 3);
     assert_eq!(last(&seen), r#"SELECT COUNT(*) FROM "sj_posts""#);
-    assert!(Post::query().exists(db).await?);
+    assert!(Post::query().exists().on(db).await?);
     assert!(last(&seen).contains(&format!(
         r#"FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active""#
     )));
     let titles: Vec<String> = Post::query()
         .order(Post::id)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|p| p.title)
@@ -179,13 +179,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"SELECT {POST} FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active" = ? ORDER BY "sj_posts"."id" ASC"#
         ))
     );
-    assert_eq!(Post::query().find(*one.id.get(), db).await?.title, "one");
+    assert_eq!(Post::query().find(*one.id.get()).on(db).await?.title, "one");
     assert!(matches!(
-        Post::query().find(*three.id.get(), db).await,
+        Post::query().find(*three.id.get()).on(db).await,
         Err(Error::NotFound { .. })
     ));
     assert_eq!(
-        Post::unscoped().find(*three.id.get(), db).await?.title,
+        Post::unscoped().find(*three.id.get()).on(db).await?.title,
         "three"
     );
     take(&seen);
@@ -196,7 +196,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .change()
             .set(Post::title, "x")
-            .update_all(&tx)
+            .update_all().on(&tx)
             .await?,
         2
     );
@@ -208,7 +208,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         )),
         "{update}"
     );
-    assert_eq!(Post::query().delete_all(&tx).await?, 2);
+    assert_eq!(Post::query().delete_all().on(&tx).await?, 2);
     assert_eq!(
         last(&seen),
         fit(&format!(
@@ -216,43 +216,43 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ))
     );
     assert_eq!(
-        Post::unscoped().count(&tx).await?,
+        Post::unscoped().count().on(&tx).await?,
         1,
         "bob's post is outside the scope and survives"
     );
     tx.rollback().await?;
     // A DISTINCT query cannot be rewritten into a subselect: it is refused, not guessed at.
     assert!(matches!(
-        Post::query().distinct().delete_all(db).await,
+        Post::query().distinct().delete_all().on(db).await,
         Err(Error::Unsupported { .. })
     ));
     take(&seen);
 
     // `unscoped` drops the scope's join along with its condition.
-    assert_eq!(Post::unscoped().count(db).await?, 3);
+    assert_eq!(Post::unscoped().count().on(db).await?, 3);
     take(&seen);
 
     // A named-function scope that joins behaves the same.
-    assert_eq!(Memo::query().count(db).await?, 2);
+    assert_eq!(Memo::query().count().on(db).await?, 2);
     assert!(last(&seen).contains(r#"INNER JOIN "sj_authors""#));
-    assert_eq!(Memo::unscoped().count(db).await?, 3);
+    assert_eq!(Memo::unscoped().count().on(db).await?, 3);
 
     // `default_scope_all_queries`: a record's own reload/update/delete carry the scope, as a key subselect.
-    let hidden = Entry::unscoped().find(*three.id.get(), db).await?;
+    let hidden = Entry::unscoped().find(*three.id.get()).on(db).await?;
     take(&seen);
     assert!(matches!(
-        hidden.reload(db).await,
+        hidden.reload().on(db).await,
         Err(Error::NotFound { .. })
     ));
     assert!(last(&seen).contains(r#"INNER JOIN "sj_authors""#));
-    assert_eq!(hidden.reload_unscoped(db).await?.title, "three");
+    assert_eq!(hidden.reload_unscoped().on(db).await?.title, "three");
     assert!(!last(&seen).contains("sj_authors"));
     assert!(matches!(
         hidden
             .clone()
             .change()
             .set(Entry::title, "z")
-            .update(db)
+            .update().on(db)
             .await,
         Err(Error::NotFound { .. })
     ));
@@ -260,26 +260,26 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"IN (SELECT "sj_posts"."id" FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active" = "#
     )));
     assert!(matches!(
-        hidden.clone().destroy(db).await,
+        hidden.clone().destroy().on(db).await,
         Err(Error::NotFound { .. })
     ));
     take(&seen);
-    let shown = Entry::unscoped().find(*one.id.get(), db).await?;
+    let shown = Entry::unscoped().find(*one.id.get()).on(db).await?;
     assert_eq!(
         shown
             .change()
             .set(Entry::title, "one!")
-            .update(db)
+            .update().on(db)
             .await?
             .title,
         "one!"
     );
     assert_eq!(
-        Post::unscoped().find(*three.id.get(), db).await?.title,
+        Post::unscoped().find(*three.id.get()).on(db).await?.title,
         "three"
     );
     raw::execute("UPDATE sj_posts SET title = 'one' WHERE id = 1")
-        .run(db)
+        .run().on(db)
         .await?;
     take(&seen);
 
@@ -287,7 +287,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     const COMMENT: &str = r#""sj_comments"."id" AS "t0_r0", "sj_comments"."post_id" AS "t0_r1", "sj_comments"."body" AS "t0_r2""#;
     const POST_JOIN: &str = r#""sj_posts" ON "sj_posts"."id" = "sj_comments"."post_id""#;
     const SCOPE_ON: &str = r#"INNER JOIN "sj_authors" ON "sj_authors"."id" = "sj_posts"."author_id" AND "sj_authors"."active" = ?"#;
-    assert_eq!(Comment::query().joins(Comment::post).count(db).await?, 1);
+    assert_eq!(Comment::query().joins(Comment::post).count().on(db).await?, 1);
     assert_eq!(
         last(&seen),
         fit(&format!(
@@ -295,7 +295,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ))
     );
     assert_eq!(
-        Comment::query().left_joins(Comment::post).count(db).await?,
+        Comment::query().left_joins(Comment::post).count().on(db).await?,
         1
     );
     assert_eq!(
@@ -304,7 +304,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"SELECT COUNT(*) FROM "sj_comments" LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"#
         ))
     );
-    let eager = Comment::query().eager_load(Comment::post).all(db).await?;
+    let eager = Comment::query().eager_load(Comment::post).all().on(db).await?;
     assert_eq!(
         eager
             .iter()
@@ -322,7 +322,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Comment::query()
             .join_unscoped(Comment::post)
-            .count(db)
+            .count().on(db)
             .await?,
         2
     );
@@ -333,7 +333,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Comment::query()
             .left_join_unscoped(Comment::post)
-            .count(db)
+            .count().on(db)
             .await?,
         2
     );
@@ -358,19 +358,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     // A preload (`includes`) applies the scope too: the comment of a hidden post has no post to load.
     assert!(matches!(
-        Comment::query().includes(Comment::post).all(db).await,
+        Comment::query().includes(Comment::post).all().on(db).await,
         Err(Error::NotFound { .. })
     ));
     take(&seen);
 
     // A scope that joins the table the statement already reads: the scope's join is aliased and its
     // condition keeps naming the outer table (Rails does the same; see the guide).
-    assert_eq!(Author::query().joins(Author::posts).count(db).await?, 2);
+    assert_eq!(Author::query().joins(Author::posts).count().on(db).await?, 2);
     assert!(last(&seen).contains(r#"INNER JOIN "sj_authors" AS "authors_sj_posts""#));
     let with = Author::query()
         .includes(Author::posts)
         .order(Author::id)
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(
         with.iter().map(|a| a.posts().len()).collect::<Vec<_>>(),
@@ -398,7 +398,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE sj_posts",
         "DROP TABLE sj_authors",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

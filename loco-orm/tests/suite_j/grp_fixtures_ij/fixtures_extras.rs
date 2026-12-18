@@ -49,19 +49,19 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run(db)
+            .run().on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxe_parents (id {pk}, name text NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxe_kids (id {pk}, parent_id {big} REFERENCES fxe_parents(id) \
          DEFERRABLE INITIALLY IMMEDIATE, name text NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await?;
     for t in ["fxe_stamped", "fxe_plain"] {
         raw::execute(&format!(
@@ -69,7 +69,7 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
              created_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00', \
              updated_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00')"
         ))
-        .run(db)
+        .run().on(db)
         .await?;
     }
     Ok(())
@@ -103,7 +103,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
             .unwrap();
         let tx = db.begin().await?;
         fx.load(&tx).await?;
-        assert_eq!(Kid::count(&tx).await?, 1);
+        assert_eq!(Kid::count().on(&tx).await?, 1);
     }
     // And a consistent set loads and sticks.
     let ok = Fixtures::new()
@@ -112,7 +112,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Kid>("tim:\n  parent_id: 7\n  name: Tim\n")
         .unwrap();
     assert_eq!(ok.load(db).await?, 2);
-    assert_eq!(Kid::count(db).await?, 1);
+    assert_eq!(Kid::count().on(db).await?, 1);
 
     // record_timestamps = false: the timestamp columns stay NULL; the default fills them.
     let at = "2023-11-14T22:13:20Z".parse::<Timestamp>().unwrap();
@@ -148,7 +148,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .is_err());
 
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
-        raw::execute(&format!("DROP TABLE {t}")).run(db).await?;
+        raw::execute(&format!("DROP TABLE {t}")).run().on(db).await?;
     }
     Ok(())
 }

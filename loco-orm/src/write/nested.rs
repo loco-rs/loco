@@ -41,6 +41,7 @@ use crate::types::{Bind, SqlType};
 /// A model whose rows can arrive as nested attributes: `#[model(params)]` generates
 /// `<Model>Params` and this impl.
 #[doc(hidden)]
+#[crate::terminals]
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
@@ -422,6 +423,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 }
 
+#[crate::terminals]
 impl<R: NestedRel> Nested<R>
 where
     R::Target: NestedModel,
@@ -925,7 +927,7 @@ where
         let Some(key) = R::source_key(owner) else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let total = crate::query::related_query::<R>(&key).__in_count(db).await?;
         let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
         out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
         Ok(())
@@ -1181,6 +1183,7 @@ impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
     }
 }
 
+#[crate::terminals]
 impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     /// Insert a row: `new`'s values over the query's scope, then the nested entries, in one
     /// transaction (Rails `relation.create!`). Validations of both sides run.
@@ -1220,7 +1223,7 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
         N: super::PartialRow<M>,
     {
         let scoped = self.filter(condition);
-        if let Some(found) = scoped.query.clone().first(db).await? {
+        if let Some(found) = scoped.query.clone().__in_first(db).await? {
             return Ok((found, false));
         }
         scoped.create(new, db).await.map(|made| (made, true))

@@ -115,15 +115,15 @@ fn unscoped_and_unscope_take_it_off() {
 /// Two shelves; `Plan` and `Draft` live, `Old` archived.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
-    let shelf = Shelf::new().set(Shelf::name, "main").create(db).await?;
+    let shelf = Shelf::new().set(Shelf::name, "main").create().on(db).await?;
     for (title, archived) in [("Plan", false), ("Old", true), ("Draft", false)] {
         Note::new()
             .set(Note::shelf_id, shelf.id)
             .set(Note::title, title)
             .set(Note::archived, archived)
-            .create(db)
+            .create().on(db)
             .await?;
     }
     Ok(())
@@ -132,11 +132,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `Note.all` leaves the archived note out and sorts; `Note.unscoped` has all three.
 async fn guide_default_scope(db: &Db) -> Result<()> {
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
-    assert_eq!(titles(Note::query().all(db).await?), ["Draft", "Plan"]);
-    assert_eq!(Note::query().count(db).await?, 2);
-    assert_eq!(Note::unscoped().count(db).await?, 3);
+    assert_eq!(titles(Note::query().all().on(db).await?), ["Draft", "Plan"]);
+    assert_eq!(Note::query().count().on(db).await?, 2);
+    assert_eq!(Note::unscoped().count().on(db).await?, 3);
     assert_eq!(
-        titles(Note::query().unscope(Note::archived).all(db).await?),
+        titles(Note::query().unscope(Note::archived).all().on(db).await?),
         ["Draft", "Old", "Plan"]
     );
     Ok(())
@@ -146,24 +146,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_default_scope(db).await?;
     // An association load is scoped too.
-    let shelf = Shelf::query().includes(Shelf::notes).sole(db).await?;
+    let shelf = Shelf::query().includes(Shelf::notes).sole().on(db).await?;
     assert_eq!(shelf.notes().len(), 2);
     // `update_all` and `delete_all` touch only what the scope leaves in.
     let changed = Note::query()
         .change()
         .set(Note::title, "Renamed")
-        .update_all(db)
+        .update_all().on(db)
         .await?;
     assert_eq!(changed, 2);
     assert_eq!(
         Note::unscoped()
             .filter(Note::title.eq("Old"))
-            .count(db)
+            .count().on(db)
             .await?,
         1
     );
-    assert_eq!(Note::query().delete_all(db).await?, 2);
-    assert_eq!(Note::unscoped().count(db).await?, 1);
+    assert_eq!(Note::query().delete_all().on(db).await?, 2);
+    assert_eq!(Note::unscoped().count().on(db).await?, 1);
     Ok(())
 }
 
@@ -182,7 +182,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in ["DROP TABLE d1_notes", "DROP TABLE d1_shelves"] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

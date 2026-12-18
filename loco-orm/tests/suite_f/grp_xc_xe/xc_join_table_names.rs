@@ -22,7 +22,7 @@ async fn columns(db: &Db, table: &str) -> Vec<String> {
     raw::query::<(String,)>(&format!(
         "SELECT name FROM pragma_table_info('{table}') ORDER BY cid"
     ))
-    .all(db)
+    .all().on(db)
     .await
     .unwrap()
     .into_iter()

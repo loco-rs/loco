@@ -178,7 +178,7 @@ impl Db {
         match self.dialect() {
             Dialect::Postgres => self.schema().encoding().await,
             Dialect::Sqlite => Ok(raw::query::<(String,)>("PRAGMA encoding")
-                .one(self)
+                .__in_one(self)
                 .await?
                 .0),
         }
@@ -228,7 +228,7 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
                 "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL \
                  AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
             )
-            .all(&db)
+            .__in_all(&db)
             .await;
             db.close().await;
             let rows = rows.map_err(failed)?;
@@ -387,7 +387,7 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
             let db = Db::connect(url).await?;
             for statement in sqlite_statements(&text) {
-                if let Err(e) = raw::execute(&statement).run(&db).await {
+                if let Err(e) = raw::execute(&statement).__in_run(&db).await {
                     db.close().await;
                     return Err(e);
                 }

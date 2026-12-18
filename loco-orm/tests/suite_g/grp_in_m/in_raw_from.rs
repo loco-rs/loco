@@ -40,17 +40,17 @@ fn hinted() -> Query<Edge, Edge, ()> {
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for s in ddl {
-        raw::execute(s).run(db).await?;
+        raw::execute(s).run().on(db).await?;
     }
     let log = watch(db);
     for sink in [1, 4, 7] {
-        Edge::new().set(Edge::sink_id, sink).create(db).await?;
+        Edge::new().set(Edge::sink_id, sink).create().on(db).await?;
     }
     log.lock().unwrap().clear();
 
     // The text is written after `FROM` as it is; the count is the same as without it.
-    assert_eq!(hinted().count(db).await?, 3);
-    assert_eq!(hinted().filter(Edge::sink_id.lt(5)).count(db).await?, 2);
+    assert_eq!(hinted().count().on(db).await?, 3);
+    assert_eq!(hinted().filter(Edge::sink_id.lt(5)).count().on(db).await?, 2);
     let sql = log.lock().unwrap().clone();
     assert!(
         sql[0].contains("FROM in_rf_edges /*! USE INDEX (PRIMARY) */"),
@@ -63,22 +63,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Without the source, the table is quoted as always.
     log.lock().unwrap().clear();
-    assert_eq!(Edge::query().count(db).await?, 3);
+    assert_eq!(Edge::query().count().on(db).await?, 3);
     assert!(log.lock().unwrap()[0].contains("FROM \"in_rf_edges\""));
 
     // Rows read through it are whole records.
-    let rows = hinted().order(Edge::sink_id).all(db).await?;
+    let rows = hinted().order(Edge::sink_id).all().on(db).await?;
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].sink_id, 1);
 
     // A `DELETE` has no `FROM` to hint: the source is left out and the filter still applies.
     log.lock().unwrap().clear();
-    let gone = hinted().filter(Edge::sink_id.gt(5)).delete_all(db).await?;
+    let gone = hinted().filter(Edge::sink_id.gt(5)).delete_all().on(db).await?;
     assert_eq!(gone, 1);
     let sql = log.lock().unwrap().clone();
     assert!(!sql[0].contains("USE INDEX"), "{sql:?}");
     assert!(sql[0].starts_with("DELETE FROM \"in_rf_edges\""), "{sql:?}");
-    assert_eq!(Edge::query().count(db).await?, 2);
+    assert_eq!(Edge::query().count().on(db).await?, 2);
     Ok(())
 }
 
@@ -96,6 +96,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE in_rf_edges").run(&db).await?;
+    raw::execute("DROP TABLE in_rf_edges").run().on(&db).await?;
     Ok(())
 }

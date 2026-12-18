@@ -66,7 +66,7 @@ async fn setup(db: &Db) {
          WHERE format = 'paperback'",
         "CREATE VIEW ebooks AS SELECT id, name FROM books WHERE format = 'ebook'",
     ] {
-        raw::execute(statement).run(db).await.unwrap();
+        raw::execute(statement).run().on(db).await.unwrap();
     }
     for (id, name, format, status) in [
         (1, "Agile Web Development with Rails", "paperback", 2),
@@ -78,7 +78,7 @@ async fn setup(db: &Db) {
             .set(Book::name, name)
             .set(Book::format, format)
             .set(Book::status, status)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap();
     }
@@ -88,7 +88,7 @@ async fn setup(db: &Db) {
 async fn a_view_reads_like_a_table() {
     for db in common::dbs("r2_views_read").await {
         setup(&db).await;
-        let rows = Paperback::all(&db).await.unwrap();
+        let rows = Paperback::all().on(&db).await.unwrap();
         assert_eq!(
             rows,
             vec![Paperback {
@@ -99,7 +99,7 @@ async fn a_view_reads_like_a_table() {
         let names = Paperback::query()
             .filter(Paperback::status.eq(2))
             .select(Paperback::name)
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap();
         assert_eq!(names, vec!["Agile Web Development with Rails".to_owned()]);
@@ -115,9 +115,9 @@ fn key<M: Model>() -> Option<&'static str> {
 async fn a_view_is_keyed_only_by_an_explicit_key() {
     for db in common::dbs("r2_views_key").await {
         setup(&db).await;
-        let ebook = Ebook::find(Id::new(2), &db).await.unwrap();
+        let ebook = Ebook::find(Id::new(2)).on(&db).await.unwrap();
         assert_eq!(ebook.name, "Ruby for Rails");
-        let again = ebook.reload(&db).await.unwrap();
+        let again = ebook.reload().on(&db).await.unwrap();
         assert_eq!(again, ebook);
     }
     assert_eq!(key::<Ebook>(), Some("id"));
@@ -133,7 +133,7 @@ async fn a_keyless_table_is_written_in_bulk() {
         let first = Event::new()
             .set(Event::name, "signup")
             .set(Event::hits, 1)
-            .create(&db)
+            .create().on(&db)
             .await
             .unwrap();
         assert_eq!(first.name, "signup");
@@ -142,23 +142,23 @@ async fn a_keyless_table_is_written_in_bulk() {
             Event::new().set(Event::name, "login").set(Event::hits, 1),
             Event::new().set(Event::name, "login").set(Event::hits, 2),
         ])
-        .run(&tx)
+        .run().on(&tx)
         .await
         .unwrap();
         tx.commit().await.unwrap();
         let changed = Event::filter(Event::name.eq("login"))
             .change()
             .set(Event::hits, 5)
-            .update_all(&db)
+            .update_all().on(&db)
             .await
             .unwrap();
         assert_eq!(changed, 2);
         let deleted = Event::filter(Event::name.eq("signup"))
-            .delete_all(&db)
+            .delete_all().on(&db)
             .await
             .unwrap();
         assert_eq!(deleted, 1);
-        let hits = Event::query().select(Event::hits).all(&db).await.unwrap();
+        let hits = Event::query().select(Event::hits).all().on(&db).await.unwrap();
         assert_eq!(hits, vec![5, 5]);
     }
 }

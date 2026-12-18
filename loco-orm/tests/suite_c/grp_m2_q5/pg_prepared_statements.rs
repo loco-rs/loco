@@ -24,34 +24,34 @@ async fn test_select_query_works_even_when_prepared_statements_are_disabled() {
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS cm_prepared_developers")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE cm_prepared_developers (id bigserial PRIMARY KEY, name text NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     assert!(!db.prepared_statements_enabled());
 
     let david = Developer::new()
         .set(Developer::name, "David")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     // With binds.
     let found = Developer::filter(Developer::name.eq("David"))
-        .last(&db)
+        .last().on(&db)
         .await
         .unwrap();
     assert_eq!(found, Some(david));
     // Without binds.
-    assert!(Developer::count(&db).await.unwrap() > 0);
+    assert!(Developer::count().on(&db).await.unwrap() > 0);
     assert!(db.prepared_statements().is_empty());
 
     raw::execute("DROP TABLE cm_prepared_developers")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
 }

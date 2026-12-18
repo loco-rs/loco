@@ -69,12 +69,12 @@ async fn fixtures() -> (Db, Db) {
     let (cdb, edb) = (setup(up_courses).await, setup(up_entrants).await);
     let ruby = Course::new()
         .set(Course::name, "Ruby Development")
-        .create(&cdb)
+        .create().on(&cdb)
         .await
         .unwrap();
     let java = Course::new()
         .set(Course::name, "Java Development")
-        .create(&cdb)
+        .create().on(&cdb)
         .await
         .unwrap();
     for (c, n) in [
@@ -85,7 +85,7 @@ async fn fixtures() -> (Db, Db) {
         Entrant::new()
             .set(Entrant::course_id, c.id)
             .set(Entrant::name, n)
-            .create(&edb)
+            .create().on(&edb)
             .await
             .unwrap();
     }
@@ -96,23 +96,23 @@ async fn fixtures() -> (Db, Db) {
 async fn multiple_db__test_find() {
     let (cdb, edb) = fixtures().await;
     assert_eq!(
-        Course::find(Id::new(1), &cdb).await.unwrap().name,
+        Course::find(Id::new(1)).on(&cdb).await.unwrap().name,
         "Ruby Development"
     );
     assert_eq!(
-        Course::find(Id::new(2), &cdb).await.unwrap().name,
+        Course::find(Id::new(2)).on(&cdb).await.unwrap().name,
         "Java Development"
     );
     assert_eq!(
-        Entrant::find(Id::new(1), &edb).await.unwrap().name,
+        Entrant::find(Id::new(1)).on(&edb).await.unwrap().name,
         "Ruby Developer"
     );
     assert_eq!(
-        Entrant::find(Id::new(2), &edb).await.unwrap().name,
+        Entrant::find(Id::new(2)).on(&edb).await.unwrap().name,
         "Ruby Guru"
     );
     assert_eq!(
-        Entrant::find(Id::new(3), &edb).await.unwrap().name,
+        Entrant::find(Id::new(3)).on(&edb).await.unwrap().name,
         "Java Lover"
     );
 }
@@ -120,34 +120,34 @@ async fn multiple_db__test_find() {
 #[tokio::test]
 async fn multiple_db__test_associations() {
     let (cdb, edb) = fixtures().await;
-    let c1 = Course::find(Id::new(1), &cdb).await.unwrap();
-    assert_eq!(c1.related(Course::entrants).count(&edb).await.unwrap(), 2);
-    let e1 = Entrant::find(Id::new(1), &edb).await.unwrap();
+    let c1 = Course::find(Id::new(1)).on(&cdb).await.unwrap();
+    assert_eq!(c1.related(Course::entrants).count().on(&edb).await.unwrap(), 2);
+    let e1 = Entrant::find(Id::new(1)).on(&edb).await.unwrap();
     assert_eq!(e1.course_id, c1.id);
-    assert_eq!(Course::find(e1.course_id, &cdb).await.unwrap().id, c1.id);
-    let c2 = Course::find(Id::new(2), &cdb).await.unwrap();
-    assert_eq!(c2.related(Course::entrants).count(&edb).await.unwrap(), 1);
-    let e3 = Entrant::find(Id::new(3), &edb).await.unwrap();
+    assert_eq!(Course::find(e1.course_id).on(&cdb).await.unwrap().id, c1.id);
+    let c2 = Course::find(Id::new(2)).on(&cdb).await.unwrap();
+    assert_eq!(c2.related(Course::entrants).count().on(&edb).await.unwrap(), 1);
+    let e3 = Entrant::find(Id::new(3)).on(&edb).await.unwrap();
     assert_eq!(e3.course_id, c2.id);
 }
 
 #[tokio::test]
 async fn multiple_db__test_transactions_across_databases() {
     let (cdb, edb) = fixtures().await;
-    let c1 = Course::find(Id::new(1), &cdb).await.unwrap();
-    let e1 = Entrant::find(Id::new(1), &edb).await.unwrap();
+    let c1 = Course::find(Id::new(1)).on(&cdb).await.unwrap();
+    let e1 = Entrant::find(Id::new(1)).on(&edb).await.unwrap();
     let outcome = cdb
         .transaction(async |ctx| {
             edb.transaction(async |etx| {
                 c1.clone()
                     .change()
                     .set(Course::name, "Typo")
-                    .update(ctx)
+                    .update().on(ctx)
                     .await?;
                 e1.clone()
                     .change()
                     .set(Entrant::name, "Typo")
-                    .update(etx)
+                    .update().on(etx)
                     .await?;
                 Err::<(), _>(Error::RolledBack)
             })
@@ -156,11 +156,11 @@ async fn multiple_db__test_transactions_across_databases() {
         .await;
     assert!(outcome.is_err());
     assert_eq!(
-        Course::find(Id::new(1), &cdb).await.unwrap().name,
+        Course::find(Id::new(1)).on(&cdb).await.unwrap().name,
         "Ruby Development"
     );
     assert_eq!(
-        Entrant::find(Id::new(1), &edb).await.unwrap().name,
+        Entrant::find(Id::new(1)).on(&edb).await.unwrap().name,
         "Ruby Developer"
     );
 }
@@ -171,12 +171,12 @@ async fn multiple_db__test_count_on_custom_connection() {
     let primary = common::sqlite().await;
     College::new()
         .set(College::name, "Ruby Academy")
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
-    assert_eq!(College::query().count(&db).await.unwrap(), 1);
+    assert_eq!(College::query().count().on(&db).await.unwrap(), 1);
     // The primary database knows nothing of the table.
-    assert!(College::query().count(&primary).await.is_err());
+    assert!(College::query().count().on(&primary).await.is_err());
 }
 
 #[tokio::test]

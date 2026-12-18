@@ -27,7 +27,7 @@ fn d(s: &str) -> Decimal {
 async fn amounts(db: &Db) -> Result<Vec<(Decimal, Option<Decimal>, Decimal)>> {
     Ok(Item::query()
         .order(Item::id)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|i| (i.amount, i.maybe, i.plain))
@@ -38,11 +38,11 @@ async fn amounts(db: &Db) -> Result<Vec<(Decimal, Option<Decimal>, Decimal)>> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE xe_dc_items (id INTEGER PRIMARY KEY AUTOINCREMENT, amount decimal(12,2) NOT NULL, maybe decimal(12,2), plain decimal NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     // 19999999999.98 has 13 digits: a 12-digit column reads it as 20000000000.0; the third digit of a cent rounds half up.
     raw::execute("INSERT INTO xe_dc_items (amount, maybe, plain) VALUES (19999999999.98, 1.005, 19999999999.98), (12.345, NULL, 1.2345)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let rows = amounts(&db).await?;
     assert_eq!(rows[0].0, d("20000000000.0"));
@@ -62,13 +62,13 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS xe_dc_items")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("CREATE TABLE xe_dc_items (id bigserial PRIMARY KEY, amount numeric(12,2) NOT NULL, maybe numeric(12,2), plain numeric NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute("INSERT INTO xe_dc_items (amount, maybe, plain) VALUES (9999999999.98, 1.005, 19999999999.98), (12.345, NULL, 1.2345)")
-        .run(&db)
+        .run().on(&db)
         .await?;
     let rows = amounts(&db).await?;
     // numeric(12, 2) holds what it declares: nothing is left to cast.
@@ -77,6 +77,6 @@ async fn postgres() -> Result<()> {
     assert_eq!(rows[0].2, d("19999999999.98"));
     assert_eq!(rows[1].0, d("12.35"));
     assert_eq!(rows[1].2, d("1.2345"));
-    raw::execute("DROP TABLE xe_dc_items").run(&db).await?;
+    raw::execute("DROP TABLE xe_dc_items").run().on(&db).await?;
     Ok(())
 }

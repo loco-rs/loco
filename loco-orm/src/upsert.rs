@@ -5,9 +5,9 @@
 //! # use loco_orm::prelude::*; use loco_orm::excluded; #[model] struct Book { id: Id<Book>, author_id: i64, name: String } #[model] struct Counter { id: Id<Counter>, name: String, hits: i64 }
 //! # fn main() {} async fn run(rows: Vec<Book>, row: Counter, tx: Transaction<'_>, db: Db) -> Result<()> {
 //! // update every column the rows set, except the conflict target and the key
-//! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
+//! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run().on(&tx).await?;
 //! // or name the columns, or compute them from the stored and the proposed value
-//! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
+//! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run().on(&db).await?;
 //! # Ok(()) }
 //! ```
 //!
@@ -585,6 +585,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     }
 }
 
+#[crate::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// Send the rows and return how many were inserted or updated. No rows, no
     /// statement. On a pool, several statements (the bind limit) run in a transaction of
@@ -624,6 +625,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     }
 }
 
+#[crate::terminals]
 impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     /// Send the row and return how many rows were inserted or updated (0 or 1).
     ///

@@ -25,7 +25,7 @@ async fn bad_placeholder_is_a_wrapped_database_error() {
     // `Error::Database`, not a panic.
     let err = raw::query::<(i64,)>("select 1 where 1 = ?")
         .bind(1_i64)
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, loco_orm::Error::Database(_)), "{err:?}");

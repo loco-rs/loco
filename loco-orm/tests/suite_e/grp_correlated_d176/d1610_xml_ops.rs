@@ -57,35 +57,35 @@ async fn xml_ops() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1610_docs")
-        .run(&db)
+        .run().on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d1610_docs (id bigserial PRIMARY KEY, name text NOT NULL, body xml, raw text)",
     )
-    .run(&db)
+    .run().on(&db)
     .await?;
     Doc::new()
         .set(Doc::name, "a")
         .set(Doc::body, Xml::new("<a><b>one</b><b>two</b></a>"))
         .set(Doc::raw, "<a/>".to_owned())
-        .create(&db)
+        .create().on(&db)
         .await?;
     Doc::new()
         .set(Doc::name, "c")
         .set(Doc::body, Xml::new("<c><d/></c>"))
         .set(Doc::raw, "<a>".to_owned())
-        .create(&db)
+        .create().on(&db)
         .await?;
 
     let has_b = Doc::query()
         .filter(Doc::body.xpath_exists("/a/b"))
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(has_b.len(), 1);
     assert_eq!(has_b[0].name, "a");
     let ok = Doc::query()
         .filter(Doc::raw.is_well_formed_xml())
-        .all(&db)
+        .all().on(&db)
         .await?;
     assert_eq!(ok.len(), 1);
     assert_eq!(ok[0].name, "a");
@@ -93,7 +93,7 @@ async fn xml_ops() -> Result<()> {
     let nodes: (Option<Vec<Xml>>,) = Doc::query()
         .filter(Doc::name.eq("a".to_owned()))
         .select((Doc::body.xpath("/a/b"),))
-        .one(&db)
+        .one().on(&db)
         .await?;
     let got: Vec<String> = nodes.0.unwrap().into_iter().map(|x| x.0).collect();
     assert_eq!(got, ["<b>one</b>", "<b>two</b>"]);

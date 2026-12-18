@@ -20,7 +20,7 @@ async fn db() -> Db {
         "CREATE TABLE cs_books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT, \
          pages INTEGER NOT NULL, owner_id INTEGER)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     db
@@ -33,7 +33,7 @@ async fn dune(db: &Db) -> Book {
         pages: 412,
         ..Default::default()
     };
-    Book::create(new, db).await.unwrap()
+    Book::create(new).on(db).await.unwrap()
 }
 
 #[tokio::test]
@@ -46,13 +46,12 @@ async fn update_sets_only_given_columns() {
                 title: Some("Dune Messiah".into()),
                 ..Default::default()
             },
-            &db,
-        )
+        ).on(&db)
         .await
         .unwrap();
     assert_eq!((book.title.as_str(), book.pages), ("Dune Messiah", 412));
     assert_eq!(book.subtitle.as_deref(), Some("A novel"));
-    let stored = Book::find(book.id, &db).await.unwrap();
+    let stored = Book::find(book.id).on(&db).await.unwrap();
     assert_eq!(stored.title, "Dune Messiah");
     // `Some(None)` writes NULL.
     let book = book
@@ -61,12 +60,11 @@ async fn update_sets_only_given_columns() {
                 subtitle: Some(None),
                 ..Default::default()
             },
-            &db,
-        )
+        ).on(&db)
         .await
         .unwrap();
     assert_eq!(book.subtitle, None);
-    assert_eq!(Book::find(book.id, &db).await.unwrap().subtitle, None);
+    assert_eq!(Book::find(book.id).on(&db).await.unwrap().subtitle, None);
 }
 
 #[tokio::test]
@@ -77,8 +75,8 @@ async fn update_validates() {
         title: Some(String::new()),
         ..Default::default()
     };
-    assert!(book.update(blank, &db).await.is_err());
-    assert_eq!(Book::find(book.id, &db).await.unwrap().title, "Dune");
+    assert!(book.update(blank).on(&db).await.is_err());
+    assert_eq!(Book::find(book.id).on(&db).await.unwrap().title, "Dune");
 }
 
 #[tokio::test]

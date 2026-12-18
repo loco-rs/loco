@@ -27,7 +27,7 @@ fn at(secs: i64) -> Timestamp {
 async fn partial_index_predicate_and_given_created_at() {
     for db in common::dbs("xa_insertall").await {
         raw::execute("DROP TABLE IF EXISTS xa_ia_items")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -38,11 +38,11 @@ async fn partial_index_predicate_and_given_created_at() {
         raw::execute(&format!(
             "CREATE TABLE xa_ia_items ({id}, sku varchar(10), qty integer NOT NULL, active boolean NOT NULL, created_at timestamp NOT NULL, updated_at timestamp NOT NULL)"
         ))
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
         raw::execute("CREATE UNIQUE INDEX xa_ia_sku_active ON xa_ia_items (sku) WHERE active")
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
         let row = |sku: &str, qty: i32, active: bool, t: i64| {
@@ -54,7 +54,7 @@ async fn partial_index_predicate_and_given_created_at() {
                 .set(Item::updated_at, at(t))
         };
         Item::insert_all([row("a", 1, true, 100), row("a", 2, false, 100)])
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
 
@@ -63,10 +63,10 @@ async fn partial_index_predicate_and_given_created_at() {
             .on_conflict(Item::sku)
             .target_where_sql("active")
             .update((Item::qty,))
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
-        let rows = Item::query().order(Item::id).all(&db).await.unwrap();
+        let rows = Item::query().order(Item::id).all().on(&db).await.unwrap();
         assert_eq!(rows.iter().map(|r| r.qty).collect::<Vec<_>>(), [9, 2]);
 
         // A created_at the caller gives is a key like any other: updated on a conflict with record_timestamps(false).
@@ -75,10 +75,10 @@ async fn partial_index_predicate_and_given_created_at() {
             .target_where_sql("active")
             .update_all_columns()
             .record_timestamps(false)
-            .run(&db)
+            .run().on(&db)
             .await
             .unwrap();
-        let first = Item::find(rows[0].id, &db).await.unwrap();
+        let first = Item::find(rows[0].id).on(&db).await.unwrap();
         assert_eq!((first.created_at, first.updated_at), (at(300), at(300)));
     }
 }

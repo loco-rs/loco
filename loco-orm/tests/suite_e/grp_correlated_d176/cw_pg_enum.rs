@@ -56,7 +56,7 @@ macro_rules! pg_db {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    raw::execute(sql).run(db).await.unwrap();
+    raw::execute(sql).run().on(db).await.unwrap();
 }
 
 async fn setup(db: &Db, table: &str, ty: &str) {
@@ -121,7 +121,7 @@ async fn test_invalid_enum_update() {
     )
     .await;
     let err = raw::execute("UPDATE cw_pg_enum_invalid SET current_mood = 'angry'")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap_err();
     assert!(
@@ -131,7 +131,7 @@ async fn test_invalid_enum_update() {
     assert_eq!(Mood::from_db("angry"), None);
     let left: Vec<String> =
         raw::query::<(String,)>("SELECT current_mood::text FROM cw_pg_enum_invalid")
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap()
             .into_iter()
@@ -170,10 +170,10 @@ async fn test_assigning_enum_to_nil() {
         "CREATE TABLE cw_pg_enum_nil (id bigserial PRIMARY KEY, current_mood cw_mood_nil)",
     )
     .await;
-    let model = NilMood::new().create(&db).await.unwrap();
+    let model = NilMood::new().create().on(&db).await.unwrap();
     assert_eq!(model.current_mood, None);
     assert_eq!(
-        NilMood::find(model.id, &db).await.unwrap().current_mood,
+        NilMood::find(model.id).on(&db).await.unwrap().current_mood,
         None
     );
     exec(&db, "DROP TABLE cw_pg_enum_nil").await;
@@ -190,12 +190,12 @@ async fn test_native_enum_typed_read_write() {
     setup(&db, "cw_pg_enum_typed", "cw_mood_typed").await;
     let okay = Typed::new()
         .set(Typed::current_mood, Some(NativeMood::Okay))
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let stored: Vec<String> =
         raw::query::<(String,)>("SELECT current_mood::text FROM cw_pg_enum_typed")
-            .all(&db)
+            .all().on(&db)
             .await
             .unwrap()
             .into_iter()
@@ -203,7 +203,7 @@ async fn test_native_enum_typed_read_write() {
             .collect();
     assert_eq!(stored, ["ok"]);
     assert_eq!(
-        Typed::find(okay.id, &db).await.unwrap().current_mood,
+        Typed::find(okay.id).on(&db).await.unwrap().current_mood,
         Some(NativeMood::Okay)
     );
 
@@ -213,28 +213,28 @@ async fn test_native_enum_typed_read_write() {
     )
     .await;
     let happy = Typed::filter(Typed::current_mood.eq(NativeMood::Happy))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(happy.len(), 1);
     let either = Typed::filter(Typed::current_mood.in_list([NativeMood::Okay, NativeMood::Happy]))
-        .all(&db)
+        .all().on(&db)
         .await
         .unwrap();
     assert_eq!(either.len(), 2);
 
     let nil = Typed::new()
         .set(Typed::current_mood, None)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     assert_eq!(nil.current_mood, None);
-    let updated = Typed::find(okay.id, &db)
+    let updated = Typed::find(okay.id).on(&db)
         .await
         .unwrap()
         .change()
         .set(Typed::current_mood, None)
-        .update(&db)
+        .update().on(&db)
         .await
         .unwrap();
     assert_eq!(updated.current_mood, None);

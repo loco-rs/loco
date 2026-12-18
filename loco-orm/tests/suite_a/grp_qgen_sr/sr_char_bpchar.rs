@@ -27,39 +27,39 @@ const POSTGRES_DDL: [&str; 2] = [
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     Part::new()
         .set(Part::code, "AB")
         .set(Part::label, "short")
-        .create(db)
+        .create().on(db)
         .await?;
     Part::new()
         .set(Part::code, "ABCDEF")
         .set(Part::label, "full")
-        .create(db)
+        .create().on(db)
         .await?;
     // Full-width keys first and last, short keys in between, more times than the pool has
     // connections, so every connection sees both shapes in both orders.
     for _ in 0..12 {
-        assert_eq!(Part::find("ABCDEF", db).await?.label, "full");
-        assert_eq!(Part::find("AB", db).await?.label, "short");
-        let by_filter = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
+        assert_eq!(Part::find("ABCDEF").on(db).await?.label, "full");
+        assert_eq!(Part::find("AB").on(db).await?.label, "short");
+        let by_filter = Part::query().filter(Part::code.eq("AB")).sole().on(db).await?;
         assert_eq!(by_filter.label, "short");
         let by_full = Part::query()
             .filter(Part::code.eq("ABCDEF"))
-            .sole(db)
+            .sole().on(db)
             .await?;
         assert_eq!(by_full.label, "full");
         assert_eq!(
             Part::query()
                 .filter(Part::code.in_list(["AB", "ABCDEF", "ZZ"]))
-                .count(db)
+                .count().on(db)
                 .await?,
             2
         );
     }
-    assert!(Part::find("ZZ", db).await.is_err());
+    assert!(Part::find("ZZ").on(db).await.is_err());
     Ok(())
 }
 
@@ -77,6 +77,6 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE srb_parts").run(&db).await?;
+    raw::execute("DROP TABLE srb_parts").run().on(&db).await?;
     Ok(())
 }

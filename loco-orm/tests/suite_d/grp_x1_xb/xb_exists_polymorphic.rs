@@ -72,33 +72,33 @@ fn tagged_with_comment(comment: &str) -> Query<Post, (Post, Tagging)> {
 async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> {
     for db in common::dbs("xb_ex_polymorphic").await {
         for statement in ddl(db.dialect()) {
-            raw::execute(statement).run(&db).await?;
+            raw::execute(statement).run().on(&db).await?;
         }
         // Pad the tables so that the posts' key and the taggings' key differ.
         Tagging::new()
             .set(Tagging::comment, Some("other".into()))
-            .create(&db)
+            .create().on(&db)
             .await?;
         Tagging::new()
             .set(Tagging::comment, Some("other".into()))
-            .create(&db)
+            .create().on(&db)
             .await?;
         let post = Post::new()
             .set(Post::title, "Post")
             .set(Post::body, "default")
-            .create(&db)
+            .create().on(&db)
             .await?;
         Tagging::new()
             .set(Tagging::comment, Some("tagging comment".into()))
             .set(Tagging::taggable, Some(Taggable::from(post.id)))
-            .create(&db)
+            .create().on(&db)
             .await?;
         // A tagging with the same comment on a different taggable type does not count.
-        let item = Item::new().set(Item::name, "dvd").create(&db).await?;
+        let item = Item::new().set(Item::name, "dvd").create().on(&db).await?;
         Tagging::new()
             .set(Tagging::comment, Some("elsewhere".into()))
             .set(Tagging::taggable, Some(Taggable::from(item.id)))
-            .create(&db)
+            .create().on(&db)
             .await?;
 
         let rel = || tagged_with_comment("tagging comment");
@@ -106,25 +106,25 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
         assert!(
             rel()
                 .filter(Post::title.in_list(vec!["Post"]))
-                .exists(&db)
+                .exists().on(&db)
                 .await?
         );
         // exists?(["title LIKE ?", "Post%"])
-        assert!(rel().filter(Post::title.like("Post%")).exists(&db).await?);
+        assert!(rel().filter(Post::title.like("Post%")).exists().on(&db).await?);
         // exists?
-        assert!(rel().exists(&db).await?);
+        assert!(rel().exists().on(&db).await?);
         // exists?(post.id)
-        assert!(rel().filter(Post::id.eq(post.id)).exists(&db).await?);
+        assert!(rel().filter(Post::id.eq(post.id)).exists().on(&db).await?);
         // The relation narrows: other title, other comment, another post's key.
-        assert!(!rel().filter(Post::title.eq("Nope")).exists(&db).await?);
-        assert!(!tagged_with_comment("missing").exists(&db).await?);
-        assert!(!tagged_with_comment("elsewhere").exists(&db).await?);
+        assert!(!rel().filter(Post::title.eq("Nope")).exists().on(&db).await?);
+        assert!(!tagged_with_comment("missing").exists().on(&db).await?);
+        assert!(!tagged_with_comment("elsewhere").exists().on(&db).await?);
         let other = Post::new()
             .set(Post::title, "Post")
             .set(Post::body, "x")
-            .create(&db)
+            .create().on(&db)
             .await?;
-        assert!(!rel().filter(Post::id.eq(other.id)).exists(&db).await?);
+        assert!(!rel().filter(Post::id.eq(other.id)).exists().on(&db).await?);
     }
     Ok(())
 }

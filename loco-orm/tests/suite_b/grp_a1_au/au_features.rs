@@ -373,7 +373,7 @@ async fn names(post: &Post, db: &Db) -> Result<Vec<Option<String>>> {
     Ok(post
         .related(Post::people)
         .order(Person::id)
-        .all(db)
+        .all().on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
@@ -384,7 +384,7 @@ async fn names(post: &Post, db: &Db) -> Result<Vec<Option<String>>> {
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let serial = SERIAL.lock().await;
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
 
@@ -400,9 +400,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     assert_eq!(names(&post, db).await?, [Some("Sean".to_owned())]);
-    let reader = Reader::query().first(db).await?.expect("a join row");
+    let reader = Reader::query().first().on(db).await?.expect("a join row");
     assert_eq!(reader.post_id, Some(post.id));
-    let sean = Person::query().first(db).await?.expect("a person");
+    let sean = Person::query().first().on(db).await?.expect("a person");
     assert_eq!(reader.person_id, Some(sean.id));
 
     // A stored target is linked once, however often the graph is saved.
@@ -412,7 +412,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .save(db)
             .await?;
     }
-    assert_eq!(Reader::query().count(db).await?, 1);
+    assert_eq!(Reader::query().count().on(db).await?, 1);
 
     // A stored owner takes a second new target; the join row carries its own columns.
     Graph::of(&post)
@@ -430,7 +430,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         Reader::query()
             .filter(Reader::skimmer.eq(true))
-            .count(db)
+            .count().on(db)
             .await?,
         1
     );
@@ -441,15 +441,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(names(&post, db).await?, [Some("Bob".to_owned())]);
-    assert_eq!(Person::query().count(db).await?, 2);
+    assert_eq!(Person::query().count().on(db).await?, 2);
 
     // An invalid target fails the graph and nothing is written.
-    let posts = Post::query().count(db).await?;
+    let posts = Post::query().count().on(db).await?;
     let bad =
         Graph::create(Post::new().set(Post::title, "Ghost")).through(Post::people, Person::new());
     assert!(bad.validate().is_err());
     assert!(bad.save(db).await.is_err());
-    assert_eq!(Post::query().count(db).await?, posts);
+    assert_eq!(Post::query().count().on(db).await?, posts);
 
     // The join record's own rules count: nothing is written, the relation is `is invalid`.
     let strict = Graph::create(StrictPost::new().set(StrictPost::title, "Strict"))
@@ -457,8 +457,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let errors = strict.validate().unwrap_err();
     assert_eq!(errors.full_messages(), ["Readers is invalid"]);
     assert!(matches!(strict.save(db).await, Err(Error::Validation(_))));
-    assert_eq!(Post::query().count(db).await?, posts);
-    assert_eq!(Person::query().count(db).await?, 2);
+    assert_eq!(Post::query().count().on(db).await?, posts);
+    assert_eq!(Person::query().count().on(db).await?, 2);
 
     // The autosave of `iris` runs where the chain marks it; `lens` has no marker and runs last.
     trace_taken();
@@ -477,7 +477,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "lens created"
         ]
     );
-    let iris = Iris::query().first(db).await?.expect("an iris");
+    let iris = Iris::query().first().on(db).await?.expect("an iris");
     assert_eq!(iris.eye_id, Some(eye.id));
 
     // The same on update: the iris changes between the two callbacks.
@@ -515,7 +515,7 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     );
     let reader = Reader::query()
         .order(Reader::id)
-        .last(db)
+        .last().on(db)
         .await?
         .expect("a reader");
     assert_eq!(reader.post_id, Some(post.id));
@@ -532,36 +532,36 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     assert_eq!(through.attached(Post::people), 1);
 
     // The explicit writers run them too.
-    let made = post.assoc(Post::watchers).create(Reader::new(), db).await?;
+    let made = post.assoc(Post::watchers).create(Reader::new()).on(db).await?;
     assert_eq!(trace_taken(), ["before_add new", "after_add stored"]);
-    post.assoc(Post::watchers).delete(&made, db).await?;
+    post.assoc(Post::watchers).delete(&made).on(db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
-    post.assoc(Post::watchers).push(&reader, db).await?;
+    post.assoc(Post::watchers).push(&reader).on(db).await?;
     assert_eq!(trace_taken(), ["before_add stored", "after_add stored"]);
 
     // `clear` is Rails' `delete_all`: no remove callbacks. `replace` tells them about each child.
-    post.assoc(Post::watchers).clear(db).await?;
+    post.assoc(Post::watchers).clear().on(db).await?;
     assert_eq!(trace_taken(), Vec::<&str>::new());
     let again = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
-    post.assoc(Post::watchers).replace(&[], db).await?;
+    post.assoc(Post::watchers).replace(&[]).on(db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
     post.assoc(Post::watchers)
-        .replace(std::slice::from_ref(&again), db)
+        .replace(std::slice::from_ref(&again)).on(db)
         .await?;
     assert_eq!(trace_taken(), ["before_add stored", "after_add stored"]);
 
     // An `after_add` that fails undoes the row it follows.
     let strict = Post::new()
         .set(Post::title, "after veto")
-        .create(db)
+        .create().on(db)
         .await?;
-    let before_rows = Reader::query().count(db).await?;
-    let failed = strict.assoc(Post::watchers).create(Reader::new(), db).await;
+    let before_rows = Reader::query().count().on(db).await?;
+    let failed = strict.assoc(Post::watchers).create(Reader::new()).on(db).await;
     assert!(matches!(failed, Err(Error::Aborted { .. })));
-    assert_eq!(Reader::query().count(db).await?, before_rows);
+    assert_eq!(Reader::query().count().on(db).await?, before_rows);
     trace_taken();
 
     // `Destroy` under an `autosave` relation is a remove.
@@ -570,24 +570,24 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
-    assert!(Reader::find(reader.id, db).await.is_err());
+    assert!(Reader::find(reader.id).on(db).await.is_err());
 
     // Several records: every `before_remove`, the deletes, then every `after_remove`.
     let a = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
     let b = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
     let c = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
     trace_taken();
     post.assoc(Post::watchers)
-        .destroy_many(&[a.clone(), b.clone()], db)
+        .destroy_many(&[a.clone(), b.clone()]).on(db)
         .await?;
     assert_eq!(
         trace_taken(),
@@ -598,38 +598,38 @@ async fn association_callbacks(db: &Db) -> Result<()> {
             "after_remove"
         ]
     );
-    assert!(Reader::find(a.id, db).await.is_err());
-    assert!(Reader::find(b.id, db).await.is_err());
-    post.assoc(Post::watchers).destroy_all(db).await?;
+    assert!(Reader::find(a.id).on(db).await.is_err());
+    assert!(Reader::find(b.id).on(db).await.is_err());
+    post.assoc(Post::watchers).destroy_all().on(db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
-    assert!(Reader::find(c.id, db).await.is_err());
+    assert!(Reader::find(c.id).on(db).await.is_err());
     let d = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
     let e = Reader::new()
         .set(Reader::post_id, post.id)
-        .create(db)
+        .create().on(db)
         .await?;
     trace_taken();
-    post.assoc(Post::watchers).set_ids([e.id], db).await?;
+    post.assoc(Post::watchers).set_ids([e.id]).on(db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
-    assert_eq!(Reader::find(d.id, db).await?.post_id, None);
+    assert_eq!(Reader::find(d.id).on(db).await?.post_id, None);
 
     // The delete happens between the callbacks: before-all, each row's delete, after-all.
-    let audited_post = Post::new().set(Post::title, "audited").create(db).await?;
+    let audited_post = Post::new().set(Post::title, "audited").create().on(db).await?;
     let x = AuditedReader::new()
         .set(AuditedReader::post_id, audited_post.id.into_inner())
-        .create(db)
+        .create().on(db)
         .await?;
     let y = AuditedReader::new()
         .set(AuditedReader::post_id, audited_post.id.into_inner())
-        .create(db)
+        .create().on(db)
         .await?;
     trace_taken();
     audited_post
         .assoc(Post::audited)
-        .destroy_many(&[x, y], db)
+        .destroy_many(&[x, y]).on(db)
         .await?;
     assert_eq!(
         trace_taken(),
@@ -644,11 +644,11 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     );
 
     // A `before_add` reads the columns of a record that has no row yet.
-    let reading = Post::new().set(Post::title, "reading").create(db).await?;
+    let reading = Post::new().set(Post::title, "reading").create().on(db).await?;
     trace_taken();
     reading
         .assoc(Post::watchers)
-        .create(Reader::new().set(Reader::skimmer, true), db)
+        .create(Reader::new().set(Reader::skimmer, true)).on(db)
         .await?;
     assert_eq!(
         trace_taken(),
@@ -656,7 +656,7 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     );
 
     // A record attached and taken back before the save is not written.
-    let kept = Reader::query().count(db).await?;
+    let kept = Reader::query().count().on(db).await?;
     let draft = Graph::create(Post::new().set(Post::title, "detached"))
         .has_many(Post::watchers, Reader::new().set(Reader::skimmer, true))
         .has_many(Post::watchers, Reader::new().set(Reader::skimmer, false))
@@ -664,68 +664,68 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     assert_eq!(draft.attached(Post::watchers), 1);
     trace_taken();
     let detached = draft.save(db).await?;
-    assert_eq!(Reader::query().count(db).await?, kept + 1);
+    assert_eq!(Reader::query().count().on(db).await?, kept + 1);
     // The row that survives is the one that stayed attached: `skimmer(true)`.
     let survivors = Reader::query()
         .filter(Reader::post_id.eq(detached.id))
-        .all(db)
+        .all().on(db)
         .await?;
     assert_eq!(survivors.len(), 1);
     assert_eq!(survivors[0].skimmer, Some(true));
     trace_taken();
 
     // A `before_remove` that fails leaves the rows in place.
-    let keeper = Post::new().set(Post::title, "keep").create(db).await?;
+    let keeper = Post::new().set(Post::title, "keep").create().on(db).await?;
     let held = Reader::new()
         .set(Reader::post_id, keeper.id)
-        .create(db)
+        .create().on(db)
         .await?;
     trace_taken();
-    let refused = keeper.assoc(Post::watchers).destroy(&held, db).await;
+    let refused = keeper.assoc(Post::watchers).destroy(&held).on(db).await;
     assert!(matches!(refused, Err(Error::Aborted { .. })));
     assert_eq!(trace_taken(), ["before_remove"]);
-    assert_eq!(Reader::find(held.id, db).await?.post_id, Some(keeper.id));
+    assert_eq!(Reader::find(held.id).on(db).await?.post_id, Some(keeper.id));
 
     // The through and habtm writers run them too.
-    let ann = Person::new().set(Person::name, "Ann").create(db).await?;
-    let host = Post::new().set(Post::title, "host").create(db).await?;
+    let ann = Person::new().set(Person::name, "Ann").create().on(db).await?;
+    let host = Post::new().set(Post::title, "host").create().on(db).await?;
     trace_taken();
-    host.assoc(Post::tracked_people).push(&ann, db).await?;
+    host.assoc(Post::tracked_people).push(&ann).on(db).await?;
     assert_eq!(trace_taken(), ["person add stored"]);
-    host.assoc(Post::tracked_people).delete(&ann, db).await?;
+    host.assoc(Post::tracked_people).delete(&ann).on(db).await?;
     assert_eq!(trace_taken(), ["person remove", "person remove"]);
     assert_eq!(
         Reader::query()
             .filter(Reader::post_id.eq(host.id))
-            .count(db)
+            .count().on(db)
             .await?,
         0
     );
-    let tag = Tag::new().set(Tag::name, "red").create(db).await?;
-    host.assoc(Post::tags).push(&tag, db).await?;
+    let tag = Tag::new().set(Tag::name, "red").create().on(db).await?;
+    host.assoc(Post::tags).push(&tag).on(db).await?;
     assert_eq!(trace_taken(), ["tag add"]);
-    host.assoc(Post::tags).delete(&tag, db).await?;
+    host.assoc(Post::tags).delete(&tag).on(db).await?;
     assert_eq!(trace_taken(), ["tag remove", "tag remove"]);
-    host.assoc(Post::tags).push(&tag, db).await?;
-    host.assoc(Post::tags).clear(db).await?;
+    host.assoc(Post::tags).push(&tag).on(db).await?;
+    host.assoc(Post::tags).clear().on(db).await?;
     assert_eq!(trace_taken(), ["tag add"]);
     host.assoc(Post::tags)
-        .replace(std::slice::from_ref(&tag), db)
+        .replace(std::slice::from_ref(&tag)).on(db)
         .await?;
     assert_eq!(trace_taken(), ["tag add"]);
-    host.assoc(Post::tags).replace(&[], db).await?;
+    host.assoc(Post::tags).replace(&[]).on(db).await?;
     assert_eq!(trace_taken(), ["tag remove", "tag remove"]);
 
     // A `before_add` that fails aborts the add: no row is written.
-    let vetoing = Post::new().set(Post::title, "veto").create(db).await?;
-    let before = Reader::query().count(db).await?;
+    let vetoing = Post::new().set(Post::title, "veto").create().on(db).await?;
+    let before = Reader::query().count().on(db).await?;
     let vetoed = Graph::of(&vetoing)
         .has_many(Post::watchers, Reader::new())
         .save(db)
         .await;
     assert!(matches!(vetoed, Err(Error::Aborted { .. })));
     assert_eq!(trace_taken(), ["before_add new"]);
-    assert_eq!(Reader::query().count(db).await?, before);
+    assert_eq!(Reader::query().count().on(db).await?, before);
     Ok(())
 }
 
@@ -780,7 +780,7 @@ async fn postgres_run() -> Result<()> {
         "DROP TABLE au_people",
         "DROP TABLE au_posts",
     ] {
-        raw::execute(statement).run(&db).await?;
+        raw::execute(statement).run().on(&db).await?;
     }
     Ok(())
 }

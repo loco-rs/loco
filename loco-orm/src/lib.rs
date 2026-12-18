@@ -150,7 +150,7 @@ pub mod warnings {
 pub mod write;
 
 pub use loco_orm_macros::{
-    cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, Row,
+    cte, db_enum, migrations, model, projection, scope, scopes, sti_enum, terminals, Row,
 };
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
@@ -172,7 +172,7 @@ pub use exec::{
     DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
     FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
     Operation, PreventWrites, Primary, Purpose, QueryCacheSetting, QueuesCommit, Replica, Role,
-    RoleDb, Savepoint, SessionValue, Signing, StatementEvent, StrictLoadingAction,
+    RoleDb, Run, Savepoint, SessionValue, Signing, StatementEvent, StrictLoadingAction,
     StrictLoadingEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
@@ -243,8 +243,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary, Transact,
-        Transaction, TransactionHandle, TransactionState, TxOptions,
+        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary,
+        Transact, Transaction, TransactionHandle, TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
@@ -322,8 +322,10 @@ pub mod __private {
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Base, Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
+        self, Base, Current, Db, Executor, MultiStatement, Primary, SingleStatement, Suits,
+        Transaction,
     };
+    pub use loco_orm_macros::terminals;
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns,
         morph_in_query, morph_is, morph_key_part, morph_none, morph_some, split_key,

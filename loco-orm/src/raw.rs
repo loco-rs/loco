@@ -86,6 +86,7 @@ pub fn execute(text: &str) -> RawExecute {
     }
 }
 
+#[crate::terminals]
 impl RawExecute {
     binders!(named portable);
 
@@ -314,6 +315,7 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
     }
 }
 
+#[crate::terminals]
 impl<T: FromRow> RawQuery<T> {
     binders!(portable);
 
@@ -329,12 +331,12 @@ impl<T: FromRow> RawQuery<T> {
     /// The first row the statement returns. The text is sent as written: no `LIMIT`
     /// is added.
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>> {
-        Ok(self.all(db).await?.into_iter().next())
+        Ok(self.__in_all(db).await?.into_iter().next())
     }
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
-        let mut rows = self.all(db).await?;
+        let mut rows = self.__in_all(db).await?;
         match rows.len() {
             1 => rows.pop().ok_or(Error::not_found(T::NAME)),
             0 => Err(Error::not_found(T::NAME)),
@@ -723,6 +725,7 @@ pub fn select_all(text: &str) -> SelectAll {
     }
 }
 
+#[crate::terminals]
 impl SelectAll {
     binders!(named);
 
@@ -883,6 +886,7 @@ pub fn exec_query(text: &str) -> ExecQuery {
     }
 }
 
+#[crate::terminals]
 impl ExecQuery {
     binders!();
 
@@ -898,7 +902,7 @@ impl ExecQuery {
                 dirties: true,
                 name: None,
             }
-            .run(db)
+            .__in_run(db)
             .await?;
             // PostgreSQL answers a `SELECT` with the row count as its command tag (`PG::Result#cmd_tuples`), which
             // Rails reports as `affected_rows`; SQLite has no count for a read (0).
@@ -951,6 +955,7 @@ pub fn insert(text: &str) -> RawInsert {
     }
 }
 
+#[crate::terminals]
 impl RawInsert {
     binders!(named);
 
@@ -1006,7 +1011,7 @@ impl RawInsert {
     /// The statement failed.
     pub async fn run_value<E: Primary>(self, db: &E) -> Result<Option<Cast>> {
         let chosen = self.id_bind.clone();
-        let id = self.run(db).await?;
+        let id = self.__in_run(db).await?;
         Ok(match chosen {
             Some(Bind::Text(t)) => Some(Cast::Text(t)),
             Some(Bind::I64(n)) => Some(Cast::Int(n)),
@@ -1199,6 +1204,7 @@ pub fn insert_values(table: &str) -> RawInsertValues {
     }
 }
 
+#[crate::terminals]
 impl RawInsertValues {
     /// The columns every row names (none: `INSERT INTO t VALUES (..)`).
     #[must_use]
@@ -1320,6 +1326,7 @@ pub fn update(table: &str) -> RawUpdate {
     }
 }
 
+#[crate::terminals]
 impl RawUpdate {
     /// An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `.
     #[must_use]

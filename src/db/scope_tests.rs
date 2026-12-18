@@ -177,6 +177,55 @@ async fn queued_job_runs_on_the_app_database_postgres() {
     queued_job_runs_on_the_app_database(Backend::Postgres).await;
 }
 
+/// Sends whether its job ran on the app's database, then panics.
+struct PanickingWorker(mpsc::UnboundedSender<bool>);
+
+#[async_trait]
+impl BackgroundWorker<()> for PanickingWorker {
+    fn build(_ctx: &AppContext) -> Self {
+        unreachable!("the test builds it")
+    }
+
+    async fn perform(&self, (): ()) -> Result<()> {
+        self.0.send(on_app_db().await).map_err(Error::wrap)?;
+        panic!("job panics on purpose");
+    }
+}
+
+async fn panicking_job_leaves_no_scope(backend: Backend) {
+    let f = fixture(backend).await;
+    let mark = unique_table();
+    f.ctx
+        .db
+        .raw_connection()
+        .execute(&format!("CREATE TABLE {mark} (id integer)"))
+        .await
+        .expect("create the marker table");
+    let queue = Queue::empty();
+    queue.scope_jobs_to(&f.ctx.db);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let handler = erase_worker(PanickingWorker(tx), queue.job_scope());
+    // Run on this task, so a scope the panic left open would be seen below.
+    let result = handler("job".to_string(), serde_json::Value::Null).await;
+    assert!(result.is_err(), "the panic is reported as the job's error");
+    assert_eq!(rx.recv().await, Some(true));
+    assert!(
+        !resolves_to_db_with(mark).await,
+        "after the panic, statements resolve to the default again"
+    );
+}
+
+#[tokio::test]
+async fn panicking_job_leaves_no_scope_sqlite() {
+    panicking_job_leaves_no_scope(Backend::Sqlite).await;
+}
+
+#[cfg(feature = "postgres")]
+#[tokio::test]
+async fn panicking_job_leaves_no_scope_postgres() {
+    panicking_job_leaves_no_scope(Backend::Postgres).await;
+}
+
 /// Fails unless it runs on the app's database.
 struct ProbeTask;
 

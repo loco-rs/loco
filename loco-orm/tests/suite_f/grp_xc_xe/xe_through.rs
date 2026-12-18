@@ -104,7 +104,7 @@ fn take() -> Vec<String> {
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement).run(db).await?;
+        raw::execute(statement).run().on(db).await?;
     }
     db.on_statement(|event| {
         let verb = event
@@ -117,69 +117,69 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             VERBS.lock().unwrap().push(verb);
         }
     });
-    let house = Doctor::new().set(Doctor::name, "House").create(db).await?;
+    let house = Doctor::new().set(Doctor::name, "House").create().on(db).await?;
     let ann = Patient::new()
         .set(Patient::name, "Ann")
         .set(Patient::vip, true)
-        .create(db)
+        .create().on(db)
         .await?;
-    let bob = Patient::new().set(Patient::name, "Bob").create(db).await?;
+    let bob = Patient::new().set(Patient::name, "Bob").create().on(db).await?;
 
     // `create` through a scoped relation: the scope's equality fills the new target (`vip` is still its default).
     let hal = house
         .assoc(Doctor::vips)
-        .create(Patient::new().set(Patient::name, "Hal"), db)
+        .create(Patient::new().set(Patient::name, "Hal")).on(db)
         .await?;
     assert!(hal.vip);
     let plain = house
         .assoc(Doctor::patients)
-        .create(Patient::new().set(Patient::name, "Ivy"), db)
+        .create(Patient::new().set(Patient::name, "Ivy")).on(db)
         .await?;
     assert!(!plain.vip);
 
     // `delete` and `clear` of join rows nothing watches are one DELETE, with no read of them first.
-    house.assoc(Doctor::patients).push(&ann, db).await?;
-    house.assoc(Doctor::patients).push(&ann, db).await?;
-    house.assoc(Doctor::patients).push(&bob, db).await?;
+    house.assoc(Doctor::patients).push(&ann).on(db).await?;
+    house.assoc(Doctor::patients).push(&ann).on(db).await?;
+    house.assoc(Doctor::patients).push(&bob).on(db).await?;
     take();
-    house.assoc(Doctor::patients).delete(&ann, db).await?;
+    house.assoc(Doctor::patients).delete(&ann).on(db).await?;
     assert_eq!(take(), ["DELETE"]);
     assert_eq!(
         Appointment::filter(Appointment::patient_id.eq(ann.id))
-            .count(db)
+            .count().on(db)
             .await?,
         0
     );
     take();
-    house.assoc(Doctor::patients).clear(db).await?;
+    house.assoc(Doctor::patients).clear().on(db).await?;
     assert_eq!(take(), ["DELETE"]);
-    assert_eq!(Appointment::query().count(db).await?, 0);
+    assert_eq!(Appointment::query().count().on(db).await?, 0);
 
     // `source_type`: the type test is in the join to the through table, so a tag with only post taggings is missing videos,
     // and one with a video tagging is not.
-    let rust = Tag::new().set(Tag::name, "rust").create(db).await?;
-    let sql = Tag::new().set(Tag::name, "sql").create(db).await?;
-    let post = Post::new().set(Post::title, "p").create(db).await?;
-    let clip = Video::new().set(Video::title, "v").create(db).await?;
+    let rust = Tag::new().set(Tag::name, "rust").create().on(db).await?;
+    let sql = Tag::new().set(Tag::name, "sql").create().on(db).await?;
+    let post = Post::new().set(Post::title, "p").create().on(db).await?;
+    let clip = Video::new().set(Video::title, "v").create().on(db).await?;
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
         .set(Tagging::taggable, TaggingTaggable::from(post.id))
-        .create(db)
+        .create().on(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
         .set(Tagging::taggable, TaggingTaggable::from(clip.id))
-        .create(db)
+        .create().on(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, sql.id)
         .set(Tagging::taggable, TaggingTaggable::from(post.id))
-        .create(db)
+        .create().on(db)
         .await?;
     let missing: Vec<String> = Tag::filter(Tag::videos.missing())
         .order(Tag::id)
         .select(Tag::name)
-        .all(db)
+        .all().on(db)
         .await?;
     // Rails: LEFT JOIN taggings ON taggable_type = 'Video' ..: only `sql` has no video tagging at all.
     assert_eq!(missing, ["sql"]);
@@ -206,7 +206,7 @@ async fn through_writes_and_source_type() -> Result<()> {
         "taggings",
     ] {
         raw::execute(&format!("DROP TABLE xe_th_{t}"))
-            .run(&db)
+            .run().on(&db)
             .await?;
     }
     Ok(())

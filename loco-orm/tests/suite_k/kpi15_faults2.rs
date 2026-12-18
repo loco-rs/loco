@@ -26,20 +26,20 @@ fn url() -> Option<String> {
 
 async fn table(db: &Db, name: &str) {
     raw::execute(&format!("DROP TABLE IF EXISTS {name}"))
-        .run(db)
+        .run().on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {name} (id bigint PRIMARY KEY, n bigint NOT NULL)"
     ))
-    .run(db)
+    .run().on(db)
     .await
     .unwrap();
 }
 
 async fn ids(db: &impl Executor, name: &str) -> Vec<i64> {
     raw::query::<(i64,)>(&format!("SELECT id FROM {name} ORDER BY id"))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap()
         .into_iter()
@@ -52,7 +52,7 @@ async fn ids(db: &impl Executor, name: &str) -> Vec<i64> {
 async fn recovered(db: &Db, watch: &Db) {
     let one = tokio::time::timeout(
         Duration::from_secs(5),
-        raw::query::<(i32,)>("SELECT 1").one(db),
+        raw::query::<(i32,)>("SELECT 1").one().on(db),
     )
     .await
     .expect("the pool hung")
@@ -64,7 +64,7 @@ async fn recovered(db: &Db, watch: &Db) {
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
              AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
         )
-        .one(watch)
+        .one().on(watch)
         .await
         .unwrap()
         .0;
@@ -100,21 +100,21 @@ async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable
         TxOptions::new().statement_timeout(Duration::from_millis(200)),
         async |tx| {
             raw::execute("INSERT INTO kf2_nested VALUES (1, 1)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             let inner = tx
                 .transaction::<_, _, Error>(async |sp| {
                     raw::execute("INSERT INTO kf2_nested VALUES (2, 2)")
-                        .run(sp)
+                        .run().on(sp)
                         .await?;
-                    raw::execute("SELECT pg_sleep(5)").run(sp).await?;
+                    raw::execute("SELECT pg_sleep(5)").run().on(sp).await?;
                     Ok(())
                 })
                 .await;
             *caught.borrow_mut() = inner.err();
             // The outer transaction goes on: the savepoint took the aborted state with it.
             raw::execute("INSERT INTO kf2_nested VALUES (3, 3)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             Ok(())
         },
@@ -132,7 +132,7 @@ async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable
     assert_eq!(ids(&db, "kf2_nested").await, vec![1, 3]);
     recovered(&db, &db).await;
     raw::execute("DROP TABLE kf2_nested")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -151,13 +151,13 @@ async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
             TxOptions::new().statement_timeout(Duration::from_millis(200)),
             async |tx| {
                 raw::execute("INSERT INTO kf2_nested2 VALUES (1, 1)")
-                    .run(tx)
+                    .run().on(tx)
                     .await?;
                 tx.transaction::<_, _, Error>(async |sp| {
                     raw::execute("INSERT INTO kf2_nested2 VALUES (2, 2)")
-                        .run(sp)
+                        .run().on(sp)
                         .await?;
-                    raw::execute("SELECT pg_sleep(5)").run(sp).await?;
+                    raw::execute("SELECT pg_sleep(5)").run().on(sp).await?;
                     Ok(())
                 })
                 .await
@@ -175,7 +175,7 @@ async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
     assert!(ids(&db, "kf2_nested2").await.is_empty());
     recovered(&db, &db).await;
     raw::execute("DROP TABLE kf2_nested2")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     db.close().await;
@@ -201,12 +201,12 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
     table(&watch, "kf2_pool").await;
     let tx = db.begin().await.unwrap();
     raw::execute("INSERT INTO kf2_pool VALUES (1, 1)")
-        .run(&tx)
+        .run().on(&tx)
         .await
         .unwrap();
     let sp = tx.savepoint("sp").await.unwrap();
     raw::execute("INSERT INTO kf2_pool VALUES (2, 2)")
-        .run(&tx)
+        .run().on(&tx)
         .await
         .unwrap();
 
@@ -216,11 +216,11 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
             let db = db.clone();
             tokio::spawn(async move {
                 if i % 2 == 0 {
-                    raw::query::<(i32,)>("SELECT 1").one(&db).await.map(|_| ())
+                    raw::query::<(i32,)>("SELECT 1").one().on(&db).await.map(|_| ())
                 } else {
                     db.transaction::<_, _, Error>(async |t| {
                         raw::execute("INSERT INTO kf2_pool VALUES (900, 900)")
-                            .run(t)
+                            .run().on(t)
                             .await?;
                         Ok(())
                     })
@@ -243,7 +243,7 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
     // The holder is untouched by the refused borrowers.
     sp.rollback_to().await.unwrap();
     raw::execute("INSERT INTO kf2_pool VALUES (3, 3)")
-        .run(&tx)
+        .run().on(&tx)
         .await
         .unwrap();
     sp.release().await.unwrap();
@@ -251,7 +251,7 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
     assert_eq!(ids(&watch, "kf2_pool").await, vec![1, 3]);
     recovered(&db, &watch).await;
     raw::execute("DROP TABLE kf2_pool")
-        .run(&watch)
+        .run().on(&watch)
         .await
         .unwrap();
     db.close().await;
@@ -277,23 +277,23 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
     let caught: std::cell::RefCell<Option<Error>> = std::cell::RefCell::new(None);
     db.transaction::<_, _, Error>(async |tx| {
         raw::execute("INSERT INTO kf2_reentry VALUES (1, 1)")
-            .run(tx)
+            .run().on(tx)
             .await?;
         let inner = tx
             .transaction::<_, _, Error>(async |sp| {
                 raw::execute("INSERT INTO kf2_reentry VALUES (2, 2)")
-                    .run(sp)
+                    .run().on(sp)
                     .await?;
                 // The mistake: the pool, not `sp`.
                 raw::execute("INSERT INTO kf2_reentry VALUES (9, 9)")
-                    .run(&db)
+                    .run().on(&db)
                     .await?;
                 Ok(())
             })
             .await;
         *caught.borrow_mut() = inner.err();
         raw::execute("INSERT INTO kf2_reentry VALUES (3, 3)")
-            .run(tx)
+            .run().on(tx)
             .await?;
         Ok(())
     })
@@ -306,7 +306,7 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
     assert_eq!(ids(&watch, "kf2_reentry").await, vec![1, 3]);
     recovered(&db, &watch).await;
     raw::execute("DROP TABLE kf2_reentry")
-        .run(&watch)
+        .run().on(&watch)
         .await
         .unwrap();
     db.close().await;
@@ -346,20 +346,20 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     .await;
     let watch = connect(&url, |o| o.max_connections(1)).await;
     raw::execute("DROP TABLE IF EXISTS kf2_bulk")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE kf2_bulk (id bigserial PRIMARY KEY, code text NOT NULL, hits integer NOT NULL)",
     )
-    .run(&db)
+    .run().on(&db)
     .await
     .unwrap();
     let mut started = Instant::now();
     let mut dropped = 0;
     let mut finished = 0;
     for k in 0..24u32 {
-        let mut body = Box::pin(Bulk::insert_all(bulk_rows()).run(&db));
+        let mut body = Box::pin(std::future::IntoFuture::into_future(Bulk::insert_all(bulk_rows()).run().on(&db)));
         let mut polls = 0u32;
         let done = std::future::poll_fn(|cx| {
             use std::future::Future;
@@ -395,7 +395,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     for ms in [1u64, 3, 8, 20, 50, 120] {
         let out = tokio::time::timeout(
             Duration::from_millis(ms),
-            Bulk::insert_all(bulk_rows()).run(&db),
+            Bulk::insert_all(bulk_rows()).run().on(&db),
         )
         .await;
         let done = match out {
@@ -417,7 +417,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     }
     assert!(dropped > 0, "no cancellation landed mid-run");
     recovered(&db, &watch).await;
-    raw::execute("DROP TABLE kf2_bulk").run(&db).await.unwrap();
+    raw::execute("DROP TABLE kf2_bulk").run().on(&db).await.unwrap();
     db.close().await;
     watch.close().await;
 }
@@ -435,7 +435,7 @@ async fn check_all_or_nothing(
     let mut rows = -1;
     for _ in 0..100 {
         rows = raw::query::<(i64,)>("SELECT count(*) FROM kf2_bulk")
-            .one(db)
+            .one().on(db)
             .await
             .unwrap()
             .0;
@@ -466,7 +466,7 @@ async fn check_all_or_nothing(
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         let now = raw::query::<(i64,)>("SELECT count(*) FROM kf2_bulk")
-            .one(db)
+            .one().on(db)
             .await
             .unwrap()
             .0;
@@ -480,7 +480,7 @@ async fn check_all_or_nothing(
         last = now;
     }
     *started += settle.elapsed();
-    raw::execute("TRUNCATE kf2_bulk").run(db).await.unwrap();
+    raw::execute("TRUNCATE kf2_bulk").run().on(db).await.unwrap();
 }
 
 // ---------------------------------------------------------------------------------------
@@ -501,7 +501,7 @@ async fn rig(table_name: &str) -> Option<Rig> {
     let direct = connect(&url, |o| o.max_connections(2)).await;
     table(&direct, table_name).await;
     raw::execute(&format!("INSERT INTO {table_name} VALUES (1, 10)"))
-        .run(&direct)
+        .run().on(&direct)
         .await
         .unwrap();
     let (proxy, via) = Proxy::start(&url).await;
@@ -538,7 +538,7 @@ async fn restart_between_prepare_and_execute_read() {
     let started = Instant::now();
     let err = raw::query::<(i64,)>(&read("kf2_prep_r"))
         .bind(MARK.to_owned())
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < BOUND, "hung");
@@ -552,7 +552,7 @@ async fn restart_between_prepare_and_execute_read() {
         Duration::from_secs(5),
         raw::query::<(i64,)>(&read("kf2_prep_r"))
             .bind(MARK.to_owned())
-            .one(&r.through),
+            .one().on(&r.through),
     )
     .await
     .expect("the retry hung")
@@ -560,7 +560,7 @@ async fn restart_between_prepare_and_execute_read() {
     assert_eq!(again.0, 10, "wrong data after the restart");
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kf2_prep_r")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -583,7 +583,7 @@ async fn restart_between_prepare_and_execute_write() {
     });
     let err = raw::execute(&write)
         .bind(MARK.to_owned())
-        .run(&r.through)
+        .run().on(&r.through)
         .await
         .unwrap_err();
     // Outside a transaction the client cannot know the write did not run: unknown, so not
@@ -611,13 +611,13 @@ async fn restart_between_prepare_and_execute_write() {
         .through
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("INSERT INTO kf2_prep_w VALUES (5, 50)")
-                .run(tx)
+                .run().on(tx)
                 .await?;
             r.proxy.mode(Mode::CutOn {
                 pattern: MARK.as_bytes(),
                 forward: false,
             });
-            raw::execute(&write).bind(MARK.to_owned()).run(tx).await?;
+            raw::execute(&write).bind(MARK.to_owned()).run().on(tx).await?;
             Ok(())
         })
         .await
@@ -644,14 +644,14 @@ async fn restart_between_prepare_and_execute_write() {
     r.proxy.pass();
     let n = raw::execute(&write)
         .bind(MARK.to_owned())
-        .run(&r.through)
+        .run().on(&r.through)
         .await
         .unwrap();
     assert_eq!(n, 1);
     assert_eq!(ids(&r.direct, "kf2_prep_w").await, vec![1, 2]);
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kf2_prep_w")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }
@@ -668,7 +668,7 @@ async fn restart_after_prepare_cached_statement_recovers() {
     let sql = read("kf2_prep_c");
     let first = raw::query::<(i64,)>(&sql)
         .bind(MARK.to_owned())
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap();
     assert_eq!(first.0, 10);
@@ -677,7 +677,7 @@ async fn restart_after_prepare_cached_statement_recovers() {
     let started = Instant::now();
     let second = raw::query::<(i64,)>(&sql)
         .bind(MARK.to_owned())
-        .one(&r.through)
+        .one().on(&r.through)
         .await;
     assert!(started.elapsed() < BOUND, "hung");
     match second {
@@ -689,13 +689,13 @@ async fn restart_after_prepare_cached_statement_recovers() {
     }
     let third = raw::query::<(i64,)>(&sql)
         .bind(MARK.to_owned())
-        .one(&r.through)
+        .one().on(&r.through)
         .await
         .unwrap();
     assert_eq!(third.0, 10);
     recovered(&r.through, &r.direct).await;
     raw::execute("DROP TABLE kf2_prep_c")
-        .run(&r.direct)
+        .run().on(&r.direct)
         .await
         .unwrap();
 }

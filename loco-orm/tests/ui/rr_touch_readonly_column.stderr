@@ -1,7 +1,7 @@
 error[E0277]: cannot write column `__names::born_at` of `Person`: it has no setter
   --> tests/ui/rr_touch_readonly_column.rs:13:12
    |
-13 |     person.touch_columns(Person::born_at, db).await?;
+13 |     person.touch_columns(Person::born_at).on(db).await?;
    |            ^^^^^^^^^^^^^ the key and the lock version have no setter
    |
    = help: the trait `loco_orm::col::WriteOk<Person, __names::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
@@ -22,8 +22,8 @@ note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
 error[E0277]: cannot write column `__names::born_at` of `Person`: it has no setter
   --> tests/ui/rr_touch_readonly_column.rs:13:5
    |
-13 |     person.touch_columns(Person::born_at, db).await?;
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+13 |     person.touch_columns(Person::born_at).on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
    |
    = help: the trait `loco_orm::col::WriteOk<Person, __names::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
    = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:
@@ -44,10 +44,10 @@ note: required by a bound in `touch_columns`
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
 
 error[E0277]: cannot write column `__names::born_at` of `Person`: it has no setter
-  --> tests/ui/rr_touch_readonly_column.rs:13:47
+  --> tests/ui/rr_touch_readonly_column.rs:13:50
    |
-13 |     person.touch_columns(Person::born_at, db).await?;
-   |                                               ^^^^^ the key and the lock version have no setter
+13 |     person.touch_columns(Person::born_at).on(db).await?;
+   |                                                  ^^^^^ the key and the lock version have no setter
    |
    = help: the trait `loco_orm::col::WriteOk<Person, __names::born_at>` is not implemented for `loco_orm::col::Ro<loco_orm::NaiveDateTime, Nullable>`
    = help: the following other types implement trait `loco_orm::write::StampColumns<M>`:

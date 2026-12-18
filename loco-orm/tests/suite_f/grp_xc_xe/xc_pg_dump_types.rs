@@ -45,11 +45,11 @@ async fn fresh(db: &Db) {
         "DROP TABLE IF EXISTS xc_dump, xc_dump_collide, xc_dump_collide_baz",
         "DROP SEQUENCE IF EXISTS xc_dump_other_seq",
     ] {
-        raw::execute(s).run(db).await.unwrap();
+        raw::execute(s).run().on(db).await.unwrap();
     }
     // Only this test's own row: `schema_migrations` is shared with the tests running beside it.
     raw::execute("DELETE FROM schema_migrations WHERE version = 20250201000001")
-        .run(db)
+        .run().on(db)
         .await
         .ok();
 }
@@ -71,7 +71,7 @@ async fn serial_ltree_citext_money_interval_dump_round_trip() {
          cival citext, path ltree, wealth money, depth money DEFAULT 150.55, term interval DEFAULT 'P3Y', \
          other_seq integer DEFAULT nextval('xc_dump_other_seq'))",
     ] {
-        raw::execute(s).run(&db).await.unwrap();
+        raw::execute(s).run().on(&db).await.unwrap();
     }
     let opts = || DumpOptions::new().only(&["xc_dump"]);
     let mut first = db.dump_schema(&opts()).await.unwrap();
@@ -114,7 +114,7 @@ async fn serial_ltree_citext_money_interval_dump_round_trip() {
     let (seqs,): (i64,) = raw::query(
         "SELECT count(*) FROM pg_get_serial_sequence('xc_dump', 'seq') s WHERE s IS NOT NULL",
     )
-    .one(&db)
+    .one().on(&db)
     .await
     .unwrap();
     assert_eq!(seqs, 1);
@@ -138,7 +138,7 @@ async fn serial_dump_with_collided_and_long_sequence_names() {
         "CREATE TABLE xc_dump_foo (bar_id serial, bar_baz_id bigserial)".to_owned(),
         format!("CREATE TABLE {long} (seq serial, bigseq bigserial)"),
     ] {
-        raw::execute(&s).run(&db).await.unwrap();
+        raw::execute(&s).run().on(&db).await.unwrap();
     }
     let text = db
         .dump_schema(&DumpOptions::new().only(&["xc_dump_foo", long]))
@@ -157,6 +157,6 @@ async fn serial_dump_with_collided_and_long_sequence_names() {
         "DROP TABLE xc_dump_foo_bar, xc_dump_foo".to_owned(),
         format!("DROP TABLE {long}"),
     ] {
-        raw::execute(&s).run(&db).await.unwrap();
+        raw::execute(&s).run().on(&db).await.unwrap();
     }
 }

@@ -33,7 +33,7 @@ async fn setup(db: &Db, pg: bool) {
         format!("CREATE TABLE ag_ad_authors (id {pk}, name {name} NOT NULL UNIQUE, rank {rank} NOT NULL DEFAULT 0)"),
         format!("CREATE TABLE ag_ad_books (id {pk}, author_id bigint NOT NULL REFERENCES ag_ad_authors(id), title text NOT NULL)"),
     ] {
-        raw::execute(&sql).run(db).await.unwrap();
+        raw::execute(&sql).run().on(db).await.unwrap();
     }
 }
 
@@ -42,7 +42,7 @@ async fn scenario(db: &Db, pg: bool) {
     let ann = AdAuthor::new()
         .set(AdAuthor::name, "ann")
         .set(AdAuthor::rank, 1)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
 
@@ -51,7 +51,7 @@ async fn scenario(db: &Db, pg: bool) {
         .set(AdAuthor::name, "ann")
         .set(AdAuthor::rank, 2)
         .skip_validation()
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
@@ -60,7 +60,7 @@ async fn scenario(db: &Db, pg: bool) {
     let err = AdBook::new()
         .set(AdBook::author_id, ann.id)
         .set(AdBook::title, None)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::NotNullViolation(_)), "{err:?}");
@@ -69,31 +69,31 @@ async fn scenario(db: &Db, pg: bool) {
     let err = AdBook::new()
         .set(AdBook::author_id, Id::new(987_654))
         .set(AdBook::title, Some("x".to_owned()))
-        .create(db)
+        .create().on(db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
     let book = AdBook::new()
         .set(AdBook::author_id, ann.id)
         .set(AdBook::title, Some("t".to_owned()))
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
-    let err = ann.destroy(db).await.unwrap_err();
+    let err = ann.destroy().on(db).await.unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
 
     if pg {
         let err = AdAuthor::new()
             .set(AdAuthor::name, "abcdefghijk")
             .set(AdAuthor::rank, 0)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::ValueTooLong { .. }), "{err:?}");
         let err = AdAuthor::new()
             .set(AdAuthor::name, "big")
             .set(AdAuthor::rank, 40_000)
-            .create(db)
+            .create().on(db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::ValueOutOfRange { .. }), "{err:?}");
@@ -102,7 +102,7 @@ async fn scenario(db: &Db, pg: bool) {
     // a relation passed where a value is expected: the subquery form
     let by_relation = AdBook::query()
         .filter(AdBook::author_id.in_query(AdAuthor::query().select(AdAuthor::id)))
-        .all(db)
+        .all().on(db)
         .await
         .unwrap();
     assert_eq!(by_relation.len(), 1);
@@ -110,7 +110,7 @@ async fn scenario(db: &Db, pg: bool) {
 
     // a bad statement is a database error, not a panic or a typed violation
     let err = raw::execute("SELECT nope FROM nowhere")
-        .run(db)
+        .run().on(db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Database(_)), "{err:?}");
@@ -120,10 +120,10 @@ async fn scenario(db: &Db, pg: bool) {
         .set(AdAuthor::id, Id::new(0))
         .set(AdAuthor::name, "zero")
         .set(AdAuthor::rank, 0)
-        .create(db)
+        .create().on(db)
         .await
         .unwrap();
-    assert_eq!(AdAuthor::find(zero.id, db).await.unwrap().name, "zero");
+    assert_eq!(AdAuthor::find(zero.id).on(db).await.unwrap().name, "zero");
 }
 
 #[tokio::test]

@@ -17,21 +17,21 @@ pub struct User {
 async fn taken_carries_the_refused_value() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE d1918_users (id INTEGER PRIMARY KEY, email TEXT NOT NULL, handle TEXT NOT NULL, org INTEGER NOT NULL)")
-        .run(&db)
+        .run().on(&db)
         .await
         .unwrap();
     User::new()
         .set(User::email, "a@x.io")
         .set(User::handle, "a")
         .set(User::org, 1)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap();
     let err = User::new()
         .set(User::email, "a@x.io")
         .set(User::handle, "a")
         .set(User::org, 1)
-        .create(&db)
+        .create().on(&db)
         .await
         .unwrap_err();
     let Error::Validation(errors) = err else {
