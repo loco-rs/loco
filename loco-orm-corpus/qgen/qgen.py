@@ -241,10 +241,17 @@ def likes(f):
 def _n7(t, dialect):
     # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
     return dialect == "sqlite" and '"published_at"' in json.dumps(t)
-def _n8(t, dialect):
-    # grouped distinct.sum / distinct.average: Rails sends SUM/AVG(DISTINCT col), loco-orm sums every row
-    return t.get("op") == "gagg" and t.get("distinct") is True and t.get("fn") in ("sum", "avg")
-KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N8", "CORE-2", _n8)]
+def _has_rel(w, rel, kind):
+    if isinstance(w, dict):
+        r = w.get("rel")
+        if isinstance(r, dict) and r.get("rel") == rel and r.get("kind") == kind: return True
+        return any(_has_rel(v, rel, kind) for v in w.values())
+    return any(_has_rel(v, rel, kind) for v in w) if isinstance(w, list) else False
+def _n9(t, dialect):
+    # authors joined to `comments` (through posts) while a top-level `exists posts` is also a join:
+    # Rails reuses the posts join, loco-orm joins posts twice and the rows multiply by the post count
+    return t.get("table") == "authors" and (t.get("join") or {}).get("rel") == "comments" and _has_rel(t.get("where"), "posts", "exists")
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N9", "APPS", _n9)]
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
@@ -332,7 +339,7 @@ def shrink(fail, db, evaluate_fn=evaluate, candidates=None):
     kind_, t = fail["kind"], fail["tree"]
     def still(c):
         try: return any(f["kind"] == kind_ for f in evaluate_fn([c], db))
-        except RuntimeError: return False
+        except (RuntimeError, KeyError): return False  # a candidate whose filter no longer fits its table is not a reproduction
     changed = True
     while changed:
         changed = False
