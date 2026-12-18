@@ -1111,7 +1111,8 @@ where
     if db.__suppressed(M::TABLE) {
         return Err(Error::Suppressed { model: M::NAME });
     }
-    insert_in_with::<M, E, callbacks::NoKids>(given, db, &mut callbacks::NoKids).await
+    let db = crate::exec::Erased::new(db);
+    insert_in_with::<M, _, callbacks::NoKids>(given, &db, &mut callbacks::NoKids).await
 }
 
 /// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
@@ -3476,7 +3477,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         db: &E,
         track: bool,
     ) -> Result<(M, Vec<AttributeChange<M>>)> {
-        self.update_in_with(db, &mut callbacks::NoKids, track).await
+        let db = crate::exec::Erased::new(db);
+        self.update_in_with(&db, &mut callbacks::NoKids, track)
+            .await
     }
 
     /// [`update_in`](Self::update_in), handing `kids` control at each `autosave(relation)` marker.
