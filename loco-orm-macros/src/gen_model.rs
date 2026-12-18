@@ -339,6 +339,10 @@ impl<'a> Generator<'a> {
                             bind
                         }
                     };
+                    let id_binds: Vec<_> = (0..id_columns.len())
+                        .filter(|at| !mask.get(*at).copied().unwrap_or(false))
+                        .map(|at| part(quote! { match __morph { #(#id_arms,)* } }, at))
+                        .collect();
                     if alias {
                     } else if nullable {
                         binds.push(quote! {
@@ -347,16 +351,7 @@ impl<'a> Generator<'a> {
                                 ::core::option::Option::None => #p::Bind::Null(#p::LogicalType::Text),
                             }
                         });
-                        for at in 0..id_columns.len() {
-                            if mask.get(at).copied().unwrap_or(false) {
-                                continue;
-                            }
-                            let bind = part(
-                                quote! {
-                                    match __morph { #(#id_arms,)* }
-                                },
-                                at,
-                            );
+                        for bind in &id_binds {
                             binds.push(quote! {
                                 match &self.#ident {
                                     ::core::option::Option::Some(__morph) => #bind,
@@ -368,16 +363,7 @@ impl<'a> Generator<'a> {
                         }
                     } else {
                         binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
-                        for at in 0..id_columns.len() {
-                            if mask.get(at).copied().unwrap_or(false) {
-                                continue;
-                            }
-                            let bind = part(
-                                quote! {
-                                    match __morph { #(#id_arms,)* }
-                                },
-                                at,
-                            );
+                        for bind in &id_binds {
                             binds.push(quote! {
                                 {
                                     let __morph = &self.#ident;
