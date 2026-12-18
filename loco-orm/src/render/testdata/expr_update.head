@@ -25,11 +25,11 @@
 12 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 12 Postgres OK UPDATE "t" SET "id" = strpos(CAST((COUNT(*)) AS BIGINT), $1) > $2, "title" = right(~$3, length($4)) = $5 WHERE CAST((strpos(CAST($6 AS text[]), $7) > $8) AS BIGINT) RETURNING "id", "id" | [Text("50%_"), I32(0), Null(Text), Text("a"), Text("a"), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("ü🦀"), I32(0)] | [] false
 13 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-13 Postgres OK UPDATE "users" SET "n" = (right(CAST($1 AS INTEGER), length($2)) = $3) << ("s"."t"."title" | ("t"."id" >= "a"."b.c"."id")), "title" = $4 WHERE CAST((*) AS jsonb) @> ("we""ird" && $5) RETURNING "id", "title" | [Bool(false), Text("ü🦀"), Text("ü🦀"), I64(4), Date(2020-02-29)] | [] false
+13 Postgres OK UPDATE "users" SET "n" = (right(CAST($1 AS INTEGER), length($2)) = $3) << ("s"."t"."title" | ("t"."id" >= "a"."b.c"."id")), "title" = $4 WHERE (*) @> ("we""ird" && $5) RETURNING "id", "title" | [Bool(false), Text("ü🦀"), Text("ü🦀"), I64(4), Date(2020-02-29)] | [] false
 14 Sqlite ERR configuration Configuration("nope")
 14 Postgres ERR configuration Configuration("nope")
 15 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-15 Postgres OK UPDATE "users" SET "id" = "we""ird", "title" = CAST($1 AS jsonb) @> (left($2, length($3)) = $4) WHERE (1=1) <> (COUNT(*)) RETURNING "c""d", "id" | [Bool(true), Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
+15 Postgres OK UPDATE "users" SET "id" = "we""ird", "title" = $1 @> (left($2, length($3)) = $4) WHERE (1=1) <> (COUNT(*)) RETURNING "c""d", "id" | [Bool(true), Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
 16 Sqlite OK UPDATE "t" SET "c""d" = "a"."b.c"."id" WHERE "posts"."n" RETURNING "title" | [] | [] false
 16 Postgres OK UPDATE "t" SET "c""d" = "a"."b.c"."id" WHERE "posts"."n" RETURNING "title" | [] | [] false
 17 Sqlite OK UPDATE "posts" SET  RETURNING "title" | [] | [] false
@@ -59,7 +59,7 @@
 29 Sqlite OK UPDATE "we""ird" SET  RETURNING "title" | [] | [] false
 29 Postgres OK UPDATE "we""ird" SET  RETURNING "title" | [] | [] false
 30 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-30 Postgres OK UPDATE "s"."t" SET "c""d" = COUNT(*), "title" = ABS("total") < ((CAST("a"."b.c"."title" AS jsonb) @> CAST($1 AS integer[])) NOT LIKE (NOT "t"."id") ESCAPE $2) | [Text("{1,2}"), Text("\"")] | [] false
+30 Postgres OK UPDATE "s"."t" SET "c""d" = COUNT(*), "title" = ABS("total") < (("a"."b.c"."title" @> CAST($1 AS integer[])) NOT LIKE (NOT "t"."id") ESCAPE $2) | [Text("{1,2}"), Text("\"")] | [] false
 31 Sqlite OK UPDATE "t" SET  WHERE (CASE WHEN (("a"."b.c"."title" IS NOT NULL) = (FALSE)) THEN ? IS NOT NULL ELSE (instr(?, ?) > ?) & ABS(TRUE) END) RETURNING "title" | [I64(7), I64(0), Text("it's"), I32(0)] | [] false
 31 Postgres OK UPDATE "t" SET  WHERE (CASE WHEN (("a"."b.c"."title" IS NOT NULL) = (FALSE)) THEN $1 IS NOT NULL ELSE (strpos($2, $3) > $4) & ABS(TRUE) END) RETURNING "title" | [I64(7), I64(0), Text("it's"), I32(0)] | [] false
 32 Sqlite OK UPDATE "s"."t" SET "n" = CAST((? NOT LIKE "t"."c""d" ESCAPE ? FILTER (WHERE substr(TRUE, ?, length(?)) = ?)) AS TEXT) RETURNING "id" | [NaiveDateTime(2021-10-03T12:52:44.000000005), Text("\\"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
@@ -197,4 +197,4 @@
 98 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 98 Postgres OK UPDATE "we""ird" SET "title" = ~(CAST($1 AS integer[]) IS NULL FILTER (WHERE (CASE WHEN ($2) THEN $3 ELSE "a"."b.c"."n" END))), "id" = (right(CAST("we""ird"."c""d" AS BIGINT), length($4)) = $5) IS NULL, "id" = ("t"."n" | ("__k65" LIKE "we""ird"."c""d" ESCAPE $6)) IS DISTINCT FROM ("posts"."title" && CAST($7 AS DOUBLE PRECISION)) WHERE AVG(DISTINCT TRUE) | [Text("{1,2}"), Text(""), I64(8), Text("a"), Text("a"), Text("\\"), I64(5)] | [] false
 99 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-99 Postgres OK UPDATE "users" SET "id" = ~(right($1, length($2)) = $3), "title" = CAST(($4 IS NOT NULL) AS jsonb) @> ((strpos("posts"."title", $5) > $6) IS NULL) WHERE strpos(~"a"."b.c"."c""d", $7) > $8 AND $9 RETURNING "title" | [I64(3563195908846459383), Text("50%_"), Text("50%_"), I64(5), Text("50%_"), I32(0), Text("ü🦀"), I32(0), I64(2)] | [] false
+99 Postgres OK UPDATE "users" SET "id" = ~(right($1, length($2)) = $3), "title" = ($4 IS NOT NULL) @> ((strpos("posts"."title", $5) > $6) IS NULL) WHERE strpos(~"a"."b.c"."c""d", $7) > $8 AND $9 RETURNING "title" | [I64(3563195908846459383), Text("50%_"), Text("50%_"), I64(5), Text("50%_"), I32(0), Text("ü🦀"), I32(0), I64(2)] | [] false

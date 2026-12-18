@@ -154,7 +154,7 @@ fn json_contains_snapshots() {
                 .to_sql(d)
         },
         "Unsupported: jsonb containment",
-        r#"SELECT "a4_docs"."id" FROM "a4_docs" WHERE CAST("a4_docs"."body" AS jsonb) @> $1"#,
+        r#"SELECT "a4_docs"."id" FROM "a4_docs" WHERE "a4_docs"."body" @> $1"#,
     );
 }
 

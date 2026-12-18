@@ -131,7 +131,7 @@
 65 Sqlite ERR configuration Configuration("nope")
 65 Postgres ERR configuration Configuration("nope")
 66 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-66 Postgres OK INSERT INTO "posts" ("id") VALUES ($1), ($2), ($3) ON CONFLICT ("users"."id" << "posts"."c""d", (COUNT(*)) - ("s"."t"."c""d" IS NULL)) DO NOTHING RETURNING CAST("a"."b.c"."id" AS jsonb) @> "a"."b.c"."n" | [NaiveDateTime(2024-11-10T03:56:31.000000005), Timestamp(2018-11-23T21:32:43Z), Text("ü🦀")] | [] false
+66 Postgres OK INSERT INTO "posts" ("id") VALUES ($1), ($2), ($3) ON CONFLICT ("users"."id" << "posts"."c""d", (COUNT(*)) - ("s"."t"."c""d" IS NULL)) DO NOTHING RETURNING "a"."b.c"."id" @> "a"."b.c"."n" | [NaiveDateTime(2024-11-10T03:56:31.000000005), Timestamp(2018-11-23T21:32:43Z), Text("ü🦀")] | [] false
 67 Sqlite OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), (LOWER(?) LIKE LOWER("t"."n")) IS CAST(? AS TEXT)) DO UPDATE SET  RETURNING substr(TRUE, ?, length(?)) = ?, "users"."title" IS NOT NULL | [Text("a"), I64(9), I32(1), Text("a"), Text("a")] | [] false
 67 Postgres OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), ($1 ILIKE "t"."n") IS NOT DISTINCT FROM CAST($2 AS TEXT)) DO UPDATE SET  RETURNING left(TRUE, length($3)) = $4, "users"."title" IS NOT NULL | [Text("a"), I64(9), Text("a"), Text("a")] | [] false
 68 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
@@ -197,4 +197,4 @@
 98 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 98 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
 99 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-99 Postgres OK INSERT INTO "users" DEFAULT VALUES ON CONFLICT ("c""d", "title", (NOT $1) = ANY("users"."id" IN ("we""ird", "we""ird"."n"))) DO UPDATE SET "c""d" = $2 FILTER (WHERE ($3 @> $4) + ("users"."title" << (TRUE))) WHERE CAST((CAST(($5 / "s"."t"."n") AS jsonb) @> ("t"."id" NOT LIKE $6)) AS BIGINT) RETURNING "a"."b.c"."id", CAST(CAST($7 AS DOUBLE PRECISION) AS DOUBLE PRECISION) | [I64(2), Bytes([1, 2, 3]), F32(1.5), I64(6), I16(7106), Bytes([1, 2, 3]), I64(1999580138430843932)] | [] false
+99 Postgres OK INSERT INTO "users" DEFAULT VALUES ON CONFLICT ("c""d", "title", (NOT $1) = ANY("users"."id" IN ("we""ird", "we""ird"."n"))) DO UPDATE SET "c""d" = $2 FILTER (WHERE ($3 @> $4) + ("users"."title" << (TRUE))) WHERE CAST((($5 / "s"."t"."n") @> ("t"."id" NOT LIKE $6)) AS BIGINT) RETURNING "a"."b.c"."id", CAST(CAST($7 AS DOUBLE PRECISION) AS DOUBLE PRECISION) | [I64(2), Bytes([1, 2, 3]), F32(1.5), I64(6), I16(7106), Bytes([1, 2, 3]), I64(1999580138430843932)] | [] false

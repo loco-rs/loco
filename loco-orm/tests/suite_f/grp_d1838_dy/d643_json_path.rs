@@ -155,15 +155,16 @@ async fn postgres() -> Result<()> {
         raw::execute(ddl).run(&db).await?;
     }
     checks(&db).await?;
-    // A `json` (not `jsonb`) column, which `t.json` creates: the path reads and `@>` cast the
-    // document to `jsonb`, so neither is a missing-function error (42883).
+    // A `json` (not `jsonb`) column, which `t.json` creates: the path reads cast the document to
+    // `jsonb`, so they are not a missing-function error (42883). `@>` is left as written, as in
+    // Rails: `json` has no containment operator.
     raw::execute("DROP TABLE d643_jobs").run(&db).await?;
     raw::execute(&POSTGRES_DDL[1].replace("jsonb", "json"))
         .run(&db)
         .await?;
     checks(&db).await?;
     let held = Job::filter(Job::args.contains(Json(json!({"name": "42"}))));
-    assert_eq!(held.select(Job::label).all(&db).await?, ["other"]);
+    assert!(held.select(Job::label).all(&db).await.is_err());
     json_text_through_jsonb(&db).await?;
     raw::execute("DROP TABLE d643_jobs").run(&db).await?;
     Ok(())

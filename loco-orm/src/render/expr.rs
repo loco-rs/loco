@@ -1171,17 +1171,15 @@ fn inline_arithmetic<D: SqlDialect, S: Sink>(
     )
 }
 
-/// The left side cast to meet the right. `varchar[] @> text[]` has no operator, so a column
-/// (a `varchar[]` from `e.string()` or a `text[]`) is compared as `text[]`; `json @> jsonb`
-/// has none either, so a `json` (or `jsonb`) document is compared as `jsonb`.
-fn cast_left<D: SqlDialect, S: Sink>(
+/// `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so the
+/// column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
+fn text_array_operator<D: SqlDialect, S: Sink>(
     left: &Node,
     op: BinOp,
-    to: LogicalType,
     right: &Node,
     out: &mut S,
 ) -> R {
-    let cast = Node::Cast(Box::new(left.clone()), to);
+    let cast = Node::Cast(Box::new(left.clone()), LogicalType::Array(Element::Text));
     binary(
         out,
         bin_op(op),
@@ -1214,9 +1212,8 @@ fn binary_node<D: SqlDialect, S: Sink>(left: &Node, op: BinOp, right: &Node, out
         BinOp::ArrayContains | BinOp::ArrayOverlaps
             if matches!(right, Node::Bind(Bind::Array(Element::Text, _))) =>
         {
-            cast_left::<D, S>(left, op, LogicalType::Array(Element::Text), right, out)
+            text_array_operator::<D, S>(left, op, right, out)
         }
-        BinOp::JsonContains => cast_left::<D, S>(left, op, LogicalType::Json, right, out),
         BinOp::Or if matches!(left, Node::NoRows) || matches!(right, Node::NoRows) => {
             or_with_none::<D, S>(left, right, out)
         }

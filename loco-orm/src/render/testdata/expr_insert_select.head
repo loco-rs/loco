@@ -59,7 +59,7 @@
 29 Sqlite OK INSERT INTO "we""ird" ("c""d", "id") SELECT (NOT ?) IS NOT NULL, "we""ird"."title" FROM "s"."t" | [NaiveDateTime(2022-03-23T16:35:47.000000005)] | [] false
 29 Postgres OK INSERT INTO "we""ird" ("c""d", "id") SELECT (NOT $1) IS NOT NULL, "we""ird"."title" FROM "s"."t" | [NaiveDateTime(2022-03-23T16:35:47.000000005)] | [] false
 30 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-30 Postgres OK INSERT INTO "posts" ("n", "c""d") SELECT TRUE, (TRUE) LIKE (CAST("a"."b.c"."title" AS jsonb) @> (*)) FROM "s"."t" WHERE left(($1 BETWEEN "we""ird"."title" AND (FALSE)) << ((COUNT(*)) # (TRUE)), length($2)) = $3 | [I16(-9669), Text("50%_"), Text("50%_")] | [] false
+30 Postgres OK INSERT INTO "posts" ("n", "c""d") SELECT TRUE, (TRUE) LIKE ("a"."b.c"."title" @> (*)) FROM "s"."t" WHERE left(($1 BETWEEN "we""ird"."title" AND (FALSE)) << ((COUNT(*)) # (TRUE)), length($2)) = $3 | [I16(-9669), Text("50%_"), Text("50%_")] | [] false
 31 Sqlite ERR configuration Configuration("function called without an argument")
 31 Postgres ERR configuration Configuration("function called without an argument")
 32 Sqlite OK INSERT INTO "s.t" ("title", "id", "n") SELECT "we""ird"."c""d", "t"."n", instr(?, ?) > ? FROM "we""ird" WHERE CAST((~?) AS BIGINT) IS NOT NULL | [Uuid(00000000-0000-0000-adf1-658cc89aa3db), Text("ü🦀"), I32(0), I64(9)] | [] false
@@ -101,9 +101,9 @@
 50 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 50 Postgres ERR configuration Configuration("nope")
 51 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-51 Postgres OK INSERT INTO "we""ird" ("n") SELECT (CAST($1 AS jsonb) @> $2) IS NULL FROM "t" WHERE CAST(($3 FILTER (WHERE $4)) AS DOUBLE PRECISION) >> "users"."title" | [I64(5537207594387517253), Decimal(434.93), I64(9), Bool(false)] | [] false
+51 Postgres OK INSERT INTO "we""ird" ("n") SELECT ($1 @> $2) IS NULL FROM "t" WHERE CAST(($3 FILTER (WHERE $4)) AS DOUBLE PRECISION) >> "users"."title" | [I64(5537207594387517253), Decimal(434.93), I64(9), Bool(false)] | [] false
 52 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-52 Postgres OK INSERT INTO "t" ("c""d") SELECT (CAST("posts"."title" AS jsonb) @> "we""ird"."id") / ("t"."n" = ANY("__k77")) FROM "we""ird" WHERE "posts"."title" | [] | [] false
+52 Postgres OK INSERT INTO "t" ("c""d") SELECT ("posts"."title" @> "we""ird"."id") / ("t"."n" = ANY("__k77")) FROM "we""ird" WHERE "posts"."title" | [] | [] false
 53 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 53 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
 54 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
