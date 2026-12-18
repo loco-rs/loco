@@ -62,7 +62,7 @@ async fn ck02(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .title("gamma2")
+        .set(Note::title, "gamma2")
         .update(db)
         .await
         .unwrap();
@@ -78,7 +78,7 @@ async fn ck02(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .title("epsilon2")
+        .set(Note::title, "epsilon2")
         .update(db)
         .await
         .unwrap();

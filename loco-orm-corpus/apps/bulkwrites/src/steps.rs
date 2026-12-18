@@ -73,29 +73,29 @@ async fn topics(db: &Db) -> Value {
 async fn b01(db: &Db) -> Value {
     let hash = Account::filter(Account::kind.eq("std"))
         .change()
-        .kind("standard")
+        .set(Account::kind, "standard")
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let expr = Account::filter(Account::kind.eq("vip"))
         .change()
-        .balance(Account::balance + 10)
+        .set(Account::balance, Account::balance + 10)
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let both = Account::filter(Account::id.le(Id::new(2)))
         .change()
-        .balance(Account::balance * 2)
-        .kind("both")
+        .set(Account::balance, Account::balance * 2)
+        .set(Account::kind, "both")
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let none = Account::filter(Account::kind.eq("missing"))
         .change()
-        .balance(0)
+        .set(Account::balance, 0)
         .no_touch()
         .update_all(db)
         .await
@@ -109,7 +109,7 @@ async fn b02(db: &Db) -> Value {
         .order(Account::balance)
         .limit(2)
         .change()
-        .kind("poorest")
+        .set(Account::kind, "poorest")
         .no_touch()
         .update_all(db)
         .await
@@ -120,7 +120,7 @@ async fn b02(db: &Db) -> Value {
         .limit(1)
         .offset(1)
         .change()
-        .kind("second richest")
+        .set(Account::kind, "second richest")
         .no_touch()
         .update_all(db)
         .await
@@ -134,7 +134,7 @@ async fn b03(db: &Db) -> Value {
         .joins(Order::account)
         .filter(Account::kind.eq("vip"))
         .change()
-        .status("vip order")
+        .set(Order::status, "vip order")
         .no_touch()
         .update_all(db)
         .await
@@ -145,7 +145,7 @@ async fn b03(db: &Db) -> Value {
         .order(Order::total.desc())
         .limit(1)
         .change()
-        .total(0)
+        .set(Order::total, 0)
         .no_touch()
         .update_all(db)
         .await
@@ -228,14 +228,14 @@ async fn b06(db: &Db) -> Value {
 async fn b07(db: &Db) -> Value {
     let same = Account::filter(Account::id.le(Id::new(3)))
         .change()
-        .kind("same")
+        .set(Account::kind, "same")
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let again = Account::filter(Account::id.le(Id::new(3)))
         .change()
-        .kind("same")
+        .set(Account::kind, "same")
         .no_touch()
         .update_all(db)
         .await
@@ -252,7 +252,7 @@ async fn b07(db: &Db) -> Value {
 async fn b08(db: &Db) -> Value {
     let n = Topic::filter(Topic::id.eq(Id::new(1)))
         .change()
-        .views(7)
+        .set(Topic::views, 7)
         .update_all(db)
         .await
         .unwrap();

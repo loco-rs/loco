@@ -38,24 +38,54 @@ fn s(v: &str) -> Option<String> {
 }
 
 async fn v01(_: &Db) -> Value {
-    let name = |v: Option<&str>| show(Member::new().name(v.map(str::to_owned)).validate());
-    let role = |v: Option<&str>| show(Member::new().role(v.map(str::to_owned)).validate());
-    let age = |v: Option<i32>| show(Member::new().age(v).validate());
+    let name = |v: Option<&str>| {
+        show(
+            Member::new()
+                .set(Member::name, v.map(str::to_owned))
+                .validate(),
+        )
+    };
+    let role = |v: Option<&str>| {
+        show(
+            Member::new()
+                .set(Member::role, v.map(str::to_owned))
+                .validate(),
+        )
+    };
+    let age = |v: Option<i32>| show(Member::new().set(Member::age, v).validate());
     json!({"nil": name(None), "empty": name(Some("")), "blank": name(Some(" ")), "short": name(Some("ab")), "ok": name(Some("abc")),
            "role_nil": role(None), "role_empty": role(Some("")), "age_nil": age(None), "age_zero": age(Some(0))})
 }
 
 async fn v02(_: &Db) -> Value {
-    let nick = |v: Option<&str>| show(Member::new().nick(v.map(str::to_owned)).validate());
-    let email = |v: Option<&str>| show(Member::new().email(v.map(str::to_owned)).validate());
+    let nick = |v: Option<&str>| {
+        show(
+            Member::new()
+                .set(Member::nick, v.map(str::to_owned))
+                .validate(),
+        )
+    };
+    let email = |v: Option<&str>| {
+        show(
+            Member::new()
+                .set(Member::email, v.map(str::to_owned))
+                .validate(),
+        )
+    };
     json!({"nil": nick(None), "empty": nick(Some("")), "blank": nick(Some("  ")), "short": nick(Some("ab")), "ok": nick(Some("abc")),
            "email_nil": email(None), "email_empty": email(Some("")), "email_blank": email(Some(" ")), "email_bad": email(Some("nope")), "email_ok": email(Some("a@b.c"))})
 }
 
 async fn v03(_: &Db) -> Value {
-    let role = |v: Option<&str>| show(Member::new().role(v.map(str::to_owned)).validate());
+    let role = |v: Option<&str>| {
+        show(
+            Member::new()
+                .set(Member::role, v.map(str::to_owned))
+                .validate(),
+        )
+    };
     json!({"root": role(Some("root")), "admin": role(Some("admin")), "nil": role(None),
-           "both": show(Member::new().role(s("root")).name(s("ab")).validate())})
+           "both": show(Member::new().set(Member::role, s("root")).set(Member::name, s("ab")).validate())})
 }
 
 async fn v04(db: &Db) -> Value {
@@ -64,7 +94,7 @@ async fn v04(db: &Db) -> Value {
     let other = show(Member::new().context(MemberContext::Other).validate());
     let named = show(
         Member::new()
-            .name(s("abc"))
+            .set(Member::name, s("abc"))
             .context(MemberContext::Ctx)
             .validate(),
     );
@@ -93,14 +123,24 @@ async fn v06(db: &Db) -> Value {
             None => json!({"raised": null}),
         },
     };
-    let name_blank = try_it(Strict::new().name(None::<String>).validate());
-    let name_ok = try_it(Strict::new().name(s("x")).validate());
-    let bio_long = try_it(Strict::new().name(s("x")).bio(s("toolong")).validate());
-    let bio_ok = try_it(Strict::new().name(s("x")).bio(s("ok")).validate());
+    let name_blank = try_it(Strict::new().set(Strict::name, None::<String>).validate());
+    let name_ok = try_it(Strict::new().set(Strict::name, s("x")).validate());
+    let bio_long = try_it(
+        Strict::new()
+            .set(Strict::name, s("x"))
+            .set(Strict::bio, s("toolong"))
+            .validate(),
+    );
+    let bio_ok = try_it(
+        Strict::new()
+            .set(Strict::name, s("x"))
+            .set(Strict::bio, s("ok"))
+            .validate(),
+    );
     let both = try_it(
         Strict::new()
-            .name(None::<String>)
-            .bio(s("toolong"))
+            .set(Strict::name, None::<String>)
+            .set(Strict::bio, s("toolong"))
             .validate(),
     );
     let write = |r: Result<Strict>| match r {
@@ -109,18 +149,23 @@ async fn v06(db: &Db) -> Value {
         }
         other => json!(format!("{:?}", other.map(|_| ()))),
     };
-    let save = write(Strict::new().name(None::<String>).create(db).await);
+    let save = write(
+        Strict::new()
+            .set(Strict::name, None::<String>)
+            .create(db)
+            .await,
+    );
     let rows = Member::query().count(db).await.unwrap();
     json!({"name_blank": name_blank, "name_ok": name_ok, "bio_long": bio_long, "bio_ok": bio_ok, "both": both, "save": save, "create_bang": save, "rows": rows})
 }
 
 async fn v07(db: &Db) -> Value {
     let team = |name: &str, member: &str| {
-        let mut e = Graph::create(Team::new().name(name))
-            .has_many(Team::members, Member::new().name(member))
+        let mut e = Graph::create(Team::new().set(Team::name, name))
+            .has_many(Team::members, Member::new().set(Member::name, member))
             .validate();
         if let Err(ref mut errs) = e {
-            let bad = Member::new().name(member).validate();
+            let bad = Member::new().set(Member::name, member).validate();
             errs.associated(Team::members, [bad]);
         }
         e
@@ -130,7 +175,7 @@ async fn v07(db: &Db) -> Value {
     let both = show(team("", "ab"));
     let loaded = show(Team::find(Id::new(1), db).await.unwrap().valid());
     let child = Member::new()
-        .name(s("ab"))
+        .set(Member::name, s("ab"))
         .validate()
         .err()
         .map(|e| e.full_messages())
@@ -140,9 +185,9 @@ async fn v07(db: &Db) -> Value {
 
 async fn v08(_: &Db) -> Value {
     let mut e = Member::new()
-        .name(s("ab"))
-        .role(s("x"))
-        .age(-1)
+        .set(Member::name, s("ab"))
+        .set(Member::role, s("x"))
+        .set(Member::age, -1)
         .validate()
         .unwrap_err();
     let before = e.full_messages();
@@ -150,13 +195,16 @@ async fn v08(_: &Db) -> Value {
     let after = e.full_messages();
     // `valid?` again: the errors are recomputed, not added to.
     let mut e = Member::new()
-        .name(s("abc"))
-        .role(s("x"))
-        .age(-1)
+        .set(Member::name, s("abc"))
+        .set(Member::role, s("x"))
+        .set(Member::age, -1)
         .validate()
         .unwrap_err();
     let again = show(Err(e.clone()));
-    let other = Member::new().nick(s("ab")).validate().unwrap_err();
+    let other = Member::new()
+        .set(Member::nick, s("ab"))
+        .validate()
+        .unwrap_err();
     e.merge(&other);
     let merged = e.full_messages();
     let cleared = ValidationErrors::new();
@@ -168,14 +216,14 @@ async fn v09(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .name(s("x"))
+        .set(Member::name, s("x"))
         .validate();
     let first = show(first_try);
     let saved = Member::find(Id::new(1), db)
         .await
         .unwrap()
         .change()
-        .name(s("x"))
+        .set(Member::name, s("x"))
         .update(db)
         .await
         .is_ok();
@@ -184,7 +232,7 @@ async fn v09(db: &Db) -> Value {
             .await
             .unwrap()
             .change()
-            .name(s("xyz"))
+            .set(Member::name, s("xyz"))
             .validate(),
     );
     let stored = Member::find(Id::new(1), db).await.unwrap().name;
@@ -192,7 +240,7 @@ async fn v09(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .age(-5)
+        .set(Member::age, -5)
         .update(db)
         .await
         .is_ok();
@@ -200,7 +248,7 @@ async fn v09(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .age(6)
+        .set(Member::age, 6)
         .update(db)
         .await
         .is_ok();
@@ -209,7 +257,7 @@ async fn v09(db: &Db) -> Value {
 }
 
 async fn v10(db: &Db) -> Value {
-    let email = |v: Option<&str>| Unique::new().email(v.map(str::to_owned));
+    let email = |v: Option<&str>| Unique::new().set(Unique::email, v.map(str::to_owned));
     let r = |q: loco_orm::Result<()>| match q {
         Ok(()) => json!({"ok": true, "details": [], "full": []}),
         Err(LocoError::Validation(e)) => {
@@ -225,11 +273,11 @@ async fn v10(db: &Db) -> Value {
 
 async fn v11(_: &Db) -> Value {
     json!({
-        "named_short": show(Unique::new().name(s("n")).bio(s("ab")).validate()),
-        "named_blank": show(Unique::new().name(s("n")).bio(s(" ")).validate()),
-        "unnamed_short": show(Unique::new().bio(s("ab")).validate()),
-        "role_root_named": show(Unique::new().name(s("n")).role(s("root")).validate()),
-        "role_root_unnamed": show(Unique::new().role(s("root")).validate()),
-        "role_nil": show(Unique::new().name(s("n")).role(None::<String>).validate()),
+        "named_short": show(Unique::new().set(Unique::name, s("n")).set(Unique::bio, s("ab")).validate()),
+        "named_blank": show(Unique::new().set(Unique::name, s("n")).set(Unique::bio, s(" ")).validate()),
+        "unnamed_short": show(Unique::new().set(Unique::bio, s("ab")).validate()),
+        "role_root_named": show(Unique::new().set(Unique::name, s("n")).set(Unique::role, s("root")).validate()),
+        "role_root_unnamed": show(Unique::new().set(Unique::role, s("root")).validate()),
+        "role_nil": show(Unique::new().set(Unique::name, s("n")).set(Unique::role, None::<String>).validate()),
     })
 }

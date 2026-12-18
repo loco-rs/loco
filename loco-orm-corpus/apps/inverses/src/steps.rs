@@ -215,7 +215,7 @@ async fn v09(db: &Db) -> Value {
     let before = selects(db);
     let built = author
         .assoc(Author::books)
-        .build(Book::new().title("Built").year(2024));
+        .build(Book::new().set(Book::title, "Built").set(Book::year, 2024));
     let _ = &built;
     json!({"statements": selects(db) - before})
 }

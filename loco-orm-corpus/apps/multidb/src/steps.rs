@@ -70,7 +70,11 @@ async fn extra(admin: Option<&Db>, name: &str, dir: &std::path::Path, names: &[&
     .await
     .unwrap();
     for n in names {
-        Widget::new().name(*n).create(&db).await.unwrap();
+        Widget::new()
+            .set(Widget::name, *n)
+            .create(&db)
+            .await
+            .unwrap();
     }
     db.close().await;
     url
@@ -128,7 +132,7 @@ fn refusal(result: Result<Widget>) -> Value {
 
 async fn create(scope: &Scope, name: &str) -> Value {
     let routed = registry().route(PRIMARY, scope).unwrap();
-    refusal(Widget::new().name(name).create(&routed).await)
+    refusal(Widget::new().set(Widget::name, name).create(&routed).await)
 }
 
 fn writing() -> Scope {
@@ -207,7 +211,11 @@ async fn md07(_db: &Db) -> Value {
     // The replica is read-only to the app; the "replication" is a write to its own database.
     let own = Db::connect(&crate::steps::replica_url()).await.unwrap();
     for n in rows.iter().filter(|n| !have.contains(n)) {
-        Widget::new().name(n.as_str()).create(&own).await.unwrap();
+        Widget::new()
+            .set(Widget::name, n.as_str())
+            .create(&own)
+            .await
+            .unwrap();
     }
     own.close().await;
     let _ = replica;

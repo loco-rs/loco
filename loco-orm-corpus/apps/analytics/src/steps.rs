@@ -872,16 +872,16 @@ pub static DB_PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 async fn a22(db: &Db) -> Value {
     let t = now();
     let r = Event::new()
-        .property_id(1)
-        .visit_id(Id::new(1))
-        .visitor_id(Id::new(1))
-        .name("pageview")
-        .occurred_at(t)
-        .occurred_on(t.date_naive())
-        .received_at(t)
-        .path("/replica")
-        .device("desktop")
-        .is_bot(false);
+        .set(Event::property_id, 1)
+        .set(Event::visit_id, Id::new(1))
+        .set(Event::visitor_id, Id::new(1))
+        .set(Event::name, "pageview")
+        .set(Event::occurred_at, t)
+        .set(Event::occurred_on, t.date_naive())
+        .set(Event::received_at, t)
+        .set(Event::path, "/replica")
+        .set(Event::device, "desktop")
+        .set(Event::is_bot, false);
     let r = r.create(&db.preventing_writes()).await;
     json!({"error": r.unwrap_err().label()})
 }
@@ -1104,19 +1104,19 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
             *by_path.entry(format!("path:{path}")).or_default() += r;
         }
         let mut rows = vec![Rollup::new()
-            .property_id(1)
-            .day(day)
-            .metric("revenue")
-            .dimension("")
-            .value(scaled(total))];
+            .set(Rollup::property_id, 1)
+            .set(Rollup::day, day)
+            .set(Rollup::metric, "revenue")
+            .set(Rollup::dimension, "")
+            .set(Rollup::value, scaled(total))];
         for (dim, r) in by_path {
             rows.push(
                 Rollup::new()
-                    .property_id(1)
-                    .day(day)
-                    .metric("revenue")
-                    .dimension(dim)
-                    .value(scaled(r)),
+                    .set(Rollup::property_id, 1)
+                    .set(Rollup::day, day)
+                    .set(Rollup::metric, "revenue")
+                    .set(Rollup::dimension, dim)
+                    .set(Rollup::value, scaled(r)),
             );
         }
         inserted += Rollup::insert_all(rows).run(tx).await?;
@@ -1153,11 +1153,11 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
 async fn bump(db: &Db, day: Date, metric: &str, dim: &str, by: i64) -> Result<(), E> {
     Rollup::upsert(
         Rollup::new()
-            .property_id(1)
-            .day(day)
-            .metric(metric)
-            .dimension(dim)
-            .value(by),
+            .set(Rollup::property_id, 1)
+            .set(Rollup::day, day)
+            .set(Rollup::metric, metric)
+            .set(Rollup::dimension, dim)
+            .set(Rollup::value, by),
     )
     .on_conflict((
         Rollup::property_id,
@@ -1194,12 +1194,12 @@ async fn a32(db: &Db) -> Value {
         .into_iter()
         .map(|a| {
             Visitor::new()
-                .property_id(1)
-                .anonymous_id(a)
-                .first_seen_at(now())
-                .last_seen_at(now())
-                .device("unknown")
-                .visits_count(0)
+                .set(Visitor::property_id, 1)
+                .set(Visitor::anonymous_id, a)
+                .set(Visitor::first_seen_at, now())
+                .set(Visitor::last_seen_at, now())
+                .set(Visitor::device, "unknown")
+                .set(Visitor::visits_count, 0)
         })
         .collect();
     Visitor::upsert_all(rows)
@@ -1340,12 +1340,12 @@ async fn a43(db: &Db) -> Value {
             let last = seen.iter().map(|s| s.1).max().unwrap();
             let visits = Visit::filter(Visit::visitor_id.eq(Id::new(3)))
                 .change()
-                .visitor_id(Id::new(2))
+                .set(Visit::visitor_id, Id::new(2))
                 .update_all(tx)
                 .await?;
             let events = Event::filter(Event::visitor_id.eq(Id::new(3)))
                 .change()
-                .visitor_id(Id::new(2))
+                .set(Event::visitor_id, Id::new(2))
                 .update_all(tx)
                 .await?;
             let count = Visit::filter(Visit::visitor_id.eq(Id::new(2)))
@@ -1353,9 +1353,9 @@ async fn a43(db: &Db) -> Value {
                 .await? as i64;
             Visitor::filter(Visitor::id.eq(Id::new(2)))
                 .change()
-                .first_seen_at(first)
-                .last_seen_at(last)
-                .visits_count(count as i32)
+                .set(Visitor::first_seen_at, first)
+                .set(Visitor::last_seen_at, last)
+                .set(Visitor::visits_count, count as i32)
                 .update_all(tx)
                 .await?;
             Visitor::filter(Visitor::id.eq(Id::new(3)))
@@ -1417,13 +1417,13 @@ async fn a45(db: &Db) -> Value {
     db.transaction(async |tx| {
         FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .change()
-            .position(val(0i32) - FunnelStep::position)
+            .set(FunnelStep::position, val(0i32) - FunnelStep::position)
             .update_all(tx)
             .await?;
         for (i, id) in [3i64, 1, 2].into_iter().enumerate() {
             FunnelStep::filter(FunnelStep::id.eq(Id::new(id)))
                 .change()
-                .position(i as i32 + 1)
+                .set(FunnelStep::position, i as i32 + 1)
                 .update_all(tx)
                 .await?;
         }
@@ -1446,14 +1446,14 @@ async fn a46(db: &Db) -> Value {
         for (id, position) in steps {
             FunnelStep::filter(FunnelStep::id.eq(id))
                 .change()
-                .position(position + 1)
+                .set(FunnelStep::position, position + 1)
                 .update_all(tx)
                 .await?;
         }
         FunnelStep::new()
-            .funnel_id(1)
-            .position(2)
-            .goal_id(5)
+            .set(FunnelStep::funnel_id, 1)
+            .set(FunnelStep::position, 2)
+            .set(FunnelStep::goal_id, 5)
             .create(tx)
             .await?;
         Ok::<_, E>(())
@@ -1474,7 +1474,7 @@ async fn a47(db: &Db) -> Value {
         }
         let r = Visitor::filter(Visitor::id.eq(Id::new(1)))
             .change()
-            .screen_scale(Some(v))
+            .set(Visitor::screen_scale, Some(v))
             .update_all(db)
             .await;
         out.push(match r {
@@ -1505,12 +1505,13 @@ async fn a36(db: &Db) -> Value {
     let closed = Visit::filter(Visit::ended_at.is_null())
         .filter(last_event().lt(cutoff))
         .change()
-        .ended_at(last_event())
-        .duration_s(cast::<i32, _>(seconds_between(
-            last_event(),
-            Visit::started_at,
-        )))
-        .bounced(
+        .set(Visit::ended_at, last_event())
+        .set(
+            Visit::duration_s,
+            cast::<i32, _>(seconds_between(last_event(), Visit::started_at)),
+        )
+        .set(
+            Visit::bounced,
             case()
                 .when(
                     Visit::pageviews.eq(1) & Visit::events_count.eq(1),
@@ -1562,15 +1563,18 @@ async fn a37(db: &Db) -> Value {
             .unwrap();
         Visitor::filter(Visitor::property_id.eq(property))
             .change()
-            .visits_count(coalesce_of(
-                cast::<i32, _>(
-                    Visit::query()
-                        .correlate::<Visitor>()
-                        .filter(Visit::visitor_id.eq(Visitor::id))
-                        .scalar(count()),
+            .set(
+                Visitor::visits_count,
+                coalesce_of(
+                    cast::<i32, _>(
+                        Visit::query()
+                            .correlate::<Visitor>()
+                            .filter(Visit::visitor_id.eq(Visitor::id))
+                            .scalar(count()),
+                    ),
+                    val(0i32),
                 ),
-                val(0i32),
-            ))
+            )
             .update_all(db)
             .await
             .unwrap();
@@ -1611,34 +1615,37 @@ async fn import_chunk(
         let width = i16::try_from(width).map_err(|_| ImportErr::OutOfRange)?;
         let path = format!("/imp/{r}");
         let visit = Visit::new()
-            .property_id(2)
-            .visitor_id(Id::<Visitor>::new(5))
-            .started_at(at)
-            .landing_path(path.clone())
-            .pageviews(1)
-            .events_count(1)
-            .revenue(Decimal::ZERO)
+            .set(Visit::property_id, 2)
+            .set(Visit::visitor_id, Id::<Visitor>::new(5))
+            .set(Visit::started_at, at)
+            .set(Visit::landing_path, path.clone())
+            .set(Visit::pageviews, 1)
+            .set(Visit::events_count, 1)
+            .set(Visit::revenue, Decimal::ZERO)
             .create(tx)
             .await?;
         Event::new()
-            .property_id(2)
-            .visit_id(visit.id)
-            .visitor_id(Id::<Visitor>::new(5))
-            .name("pageview")
-            .occurred_at(at)
-            .occurred_on(at.date_naive())
-            .received_at(at)
-            .path(path)
-            .device("desktop")
-            .screen_width(Some(width))
-            .is_bot(false)
+            .set(Event::property_id, 2)
+            .set(Event::visit_id, visit.id)
+            .set(Event::visitor_id, Id::<Visitor>::new(5))
+            .set(Event::name, "pageview")
+            .set(Event::occurred_at, at)
+            .set(Event::occurred_on, at.date_naive())
+            .set(Event::received_at, at)
+            .set(Event::path, path)
+            .set(Event::device, "desktop")
+            .set(Event::screen_width, Some(width))
+            .set(Event::is_bot, false)
             .create(tx)
             .await?;
     }
     ImportJob::filter(ImportJob::id.eq(Id::new(2)))
         .change()
-        .cursor(Some(to.to_string()))
-        .imported_rows(ImportJob::imported_rows + (to - from + 1) as i32)
+        .set(ImportJob::cursor, Some(to.to_string()))
+        .set(
+            ImportJob::imported_rows,
+            ImportJob::imported_rows + (to - from + 1) as i32,
+        )
         .update_all(tx)
         .await?;
     Ok(())
@@ -1665,8 +1672,8 @@ async fn a40(db: &Db) -> Value {
     let chunks = import_run(db, None).await.unwrap();
     ImportJob::filter(ImportJob::id.eq(Id::new(2)))
         .change()
-        .status("completed")
-        .finished_at(Some(now()))
+        .set(ImportJob::status, "completed")
+        .set(ImportJob::finished_at, Some(now()))
         .update_all(db)
         .await
         .unwrap();
@@ -1678,8 +1685,8 @@ async fn a41(db: &Db) -> Value {
     if let Err((n, label)) = import_run(db, Some(7500)).await {
         ImportJob::filter(ImportJob::id.eq(Id::new(2)))
             .change()
-            .status("failed")
-            .error(Some(format!("chunk {n}: {label}")))
+            .set(ImportJob::status, "failed")
+            .set(ImportJob::error, Some(format!("chunk {n}: {label}")))
             .update_all(db)
             .await
             .unwrap();
@@ -1696,13 +1703,13 @@ async fn a42(db: &Db) -> Value {
         .transaction(async |tx| {
             let at = now();
             let visit = Visit::new()
-                .property_id(2)
-                .visitor_id(Id::<Visitor>::new(5))
-                .started_at(at)
-                .landing_path("/sp/0")
-                .pageviews(0)
-                .events_count(0)
-                .revenue(Decimal::ZERO)
+                .set(Visit::property_id, 2)
+                .set(Visit::visitor_id, Id::<Visitor>::new(5))
+                .set(Visit::started_at, at)
+                .set(Visit::landing_path, "/sp/0")
+                .set(Visit::pageviews, 0)
+                .set(Visit::events_count, 0)
+                .set(Visit::revenue, Decimal::ZERO)
                 .create(tx)
                 .await?;
             let (mut inserted, mut errors) = (0i64, Vec::new());
@@ -1723,18 +1730,18 @@ async fn a42(db: &Db) -> Value {
                             return Err(ImportErr::OutOfRange);
                         };
                         Event::new()
-                            .property_id(2)
-                            .visit_id(visit.id)
-                            .visitor_id(Id::<Visitor>::new(5))
-                            .name("pageview")
-                            .occurred_at(at)
-                            .occurred_on(at.date_naive())
-                            .received_at(at)
-                            .path(format!("/sp/{i}"))
-                            .device("desktop")
-                            .value_int(Some(value_int))
-                            .scroll_depth(Some(scroll))
-                            .is_bot(false)
+                            .set(Event::property_id, 2)
+                            .set(Event::visit_id, visit.id)
+                            .set(Event::visitor_id, Id::<Visitor>::new(5))
+                            .set(Event::name, "pageview")
+                            .set(Event::occurred_at, at)
+                            .set(Event::occurred_on, at.date_naive())
+                            .set(Event::received_at, at)
+                            .set(Event::path, format!("/sp/{i}"))
+                            .set(Event::device, "desktop")
+                            .set(Event::value_int, Some(value_int))
+                            .set(Event::scroll_depth, Some(scroll))
+                            .set(Event::is_bot, false)
                             .create(sp)
                             .await?;
                         Ok::<_, ImportErr>(())
@@ -1750,8 +1757,8 @@ async fn a42(db: &Db) -> Value {
             }
             Visit::filter(Visit::id.eq(visit.id))
                 .change()
-                .events_count(inserted as i32)
-                .pageviews(inserted as i32)
+                .set(Visit::events_count, inserted as i32)
+                .set(Visit::pageviews, inserted as i32)
                 .update_all(tx)
                 .await?;
             Ok::<_, E>((inserted, errors))
@@ -1811,13 +1818,13 @@ async fn a31(db: &Db) -> Value {
                     id
                 } else {
                     let v = Visit::new()
-                        .property_id(1)
-                        .visitor_id(Id::<Visitor>::new(visitor))
-                        .started_at(at)
-                        .landing_path(path.clone())
-                        .pageviews(0)
-                        .events_count(0)
-                        .revenue(Decimal::ZERO)
+                        .set(Visit::property_id, 1)
+                        .set(Visit::visitor_id, Id::<Visitor>::new(visitor))
+                        .set(Visit::started_at, at)
+                        .set(Visit::landing_path, path.clone())
+                        .set(Visit::pageviews, 0)
+                        .set(Visit::events_count, 0)
+                        .set(Visit::revenue, Decimal::ZERO)
                         .create(tx)
                         .await?;
                     *new_visits.entry(visitor).or_default() += 1;
@@ -1839,17 +1846,20 @@ async fn a31(db: &Db) -> Value {
                     .iter()
                     .map(|e| {
                         Event::new()
-                            .property_id(1)
-                            .visit_id(e.visit)
-                            .visitor_id(Id::<Visitor>::new(e.visitor))
-                            .name(if e.purchase { "purchase" } else { "pageview" })
-                            .occurred_at(e.at)
-                            .occurred_on(e.at.date_naive())
-                            .received_at(e.at)
-                            .path(e.path.clone())
-                            .device("desktop")
-                            .revenue(e.revenue)
-                            .is_bot(false)
+                            .set(Event::property_id, 1)
+                            .set(Event::visit_id, e.visit)
+                            .set(Event::visitor_id, Id::<Visitor>::new(e.visitor))
+                            .set(
+                                Event::name,
+                                if e.purchase { "purchase" } else { "pageview" },
+                            )
+                            .set(Event::occurred_at, e.at)
+                            .set(Event::occurred_on, e.at.date_naive())
+                            .set(Event::received_at, e.at)
+                            .set(Event::path, e.path.clone())
+                            .set(Event::device, "desktop")
+                            .set(Event::revenue, e.revenue)
+                            .set(Event::is_bot, false)
                     })
                     .collect();
                 inserted += Event::insert_all(rows).run(tx).await?;
@@ -1866,9 +1876,9 @@ async fn a31(db: &Db) -> Value {
             for (id, (pv, n, rev)) in &per_visit {
                 Visit::filter(Visit::id.eq(Id::<Visit>::new(*id)))
                     .change()
-                    .pageviews(Visit::pageviews + *pv)
-                    .events_count(Visit::events_count + *n)
-                    .revenue(Visit::revenue + *rev)
+                    .set(Visit::pageviews, Visit::pageviews + *pv)
+                    .set(Visit::events_count, Visit::events_count + *n)
+                    .set(Visit::revenue, Visit::revenue + *rev)
                     .update_all(tx)
                     .await?;
             }
@@ -1881,8 +1891,11 @@ async fn a31(db: &Db) -> Value {
                     .unwrap();
                 Visitor::filter(Visitor::id.eq(Id::<Visitor>::new(v)))
                     .change()
-                    .visits_count(Visitor::visits_count + new_visits.get(&v).copied().unwrap_or(0))
-                    .last_seen_at(latest)
+                    .set(
+                        Visitor::visits_count,
+                        Visitor::visits_count + new_visits.get(&v).copied().unwrap_or(0),
+                    )
+                    .set(Visitor::last_seen_at, latest)
                     .update_all(tx)
                     .await?;
             }
@@ -1916,8 +1929,16 @@ async fn a48(db: &Db) -> Value {
                 .select(Event::occurred_on)
                 .all(tx)
                 .await?;
-            let visitors = chosen().change().device("bot").update_all(tx).await?;
-            let events = theirs().change().is_bot(true).update_all(tx).await?;
+            let visitors = chosen()
+                .change()
+                .set(Visitor::device, "bot")
+                .update_all(tx)
+                .await?;
+            let events = theirs()
+                .change()
+                .set(Event::is_bot, true)
+                .update_all(tx)
+                .await?;
             for d in &days {
                 rebuild_day(tx, *d).await?;
             }
@@ -1941,23 +1962,26 @@ async fn a49(db: &Db) -> Value {
                 .await?;
             for e in &originals {
                 Event::new()
-                    .property_id(e.property_id)
-                    .visit_id(e.visit_id)
-                    .visitor_id(e.visitor_id)
-                    .name(e.name.clone())
-                    .occurred_at(e.occurred_at)
-                    .occurred_on(e.occurred_on)
-                    .received_at(e.received_at)
-                    .path(e.path.clone())
-                    .device(e.device.clone())
-                    .is_bot(false)
+                    .set(Event::property_id, e.property_id)
+                    .set(Event::visit_id, e.visit_id)
+                    .set(Event::visitor_id, e.visitor_id)
+                    .set(Event::name, e.name.clone())
+                    .set(Event::occurred_at, e.occurred_at)
+                    .set(Event::occurred_on, e.occurred_on)
+                    .set(Event::received_at, e.received_at)
+                    .set(Event::path, e.path.clone())
+                    .set(Event::device, e.device.clone())
+                    .set(Event::is_bot, false)
                     .create(tx)
                     .await?;
                 // the retrying client also counted the duplicate on its visit
                 Visit::filter(Visit::id.eq(e.visit_id))
                     .change()
-                    .events_count(Visit::events_count + 1)
-                    .pageviews(Visit::pageviews + i32::from(e.name == "pageview"))
+                    .set(Visit::events_count, Visit::events_count + 1)
+                    .set(
+                        Visit::pageviews,
+                        Visit::pageviews + i32::from(e.name == "pageview"),
+                    )
                     .update_all(tx)
                     .await?;
             }
@@ -2001,8 +2025,8 @@ async fn a49(db: &Db) -> Value {
                     .await? as i32;
                 Visit::filter(Visit::id.eq(Id::new(*v)))
                     .change()
-                    .events_count(events_count)
-                    .pageviews(pageviews)
+                    .set(Visit::events_count, events_count)
+                    .set(Visit::pageviews, pageviews)
                     .update_all(tx)
                     .await?;
             }

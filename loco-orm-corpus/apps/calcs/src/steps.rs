@@ -343,11 +343,11 @@ async fn c11(db: &Db) -> Value {
 
 async fn c12(db: &Db) -> Value {
     Product::new()
-        .name("huge")
-        .category("office")
-        .big(Some(9_000_000_000_000))
-        .qty(Some(2_000_000_000))
-        .active(true)
+        .set(Product::name, "huge")
+        .set(Product::category, "office")
+        .set(Product::big, Some(9_000_000_000_000))
+        .set(Product::qty, Some(2_000_000_000))
+        .set(Product::active, true)
         .create(db)
         .await
         .unwrap();

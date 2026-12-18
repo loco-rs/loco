@@ -85,9 +85,9 @@ async fn raw_row(db: &Db, id: i64) -> Value {
 /// The price a create shape holds for an assignment.
 fn price_of(price: Option<Decimal>) -> Option<Decimal> {
     Line::new()
-        .name("x")
-        .qty(0)
-        .price(price)
+        .set(Line::name, "x")
+        .set(Line::qty, 0)
+        .set(Line::price, price)
         .changes()
         .iter()
         .find(|c| c.column().is(Line::price))
@@ -95,9 +95,9 @@ fn price_of(price: Option<Decimal>) -> Option<Decimal> {
 }
 fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
     Line::new()
-        .name("x")
-        .qty(0)
-        .rate(rate)
+        .set(Line::name, "x")
+        .set(Line::qty, 0)
+        .set(Line::rate, rate)
         .changes()
         .iter()
         .find(|c| c.column().is(Line::rate))
@@ -122,9 +122,9 @@ async fn c01(db: &Db) -> Value {
     ];
     for (k, v) in inputs {
         let l = Line::new()
-            .name("c01")
-            .qty(0)
-            .price(v)
+            .set(Line::name, "c01")
+            .set(Line::qty, 0)
+            .set(Line::price, v)
             .skip_validation()
             .create(db)
             .await
@@ -132,9 +132,9 @@ async fn c01(db: &Db) -> Value {
         out.insert(k.to_owned(), tv(l.price));
     }
     let l = Line::new()
-        .name("c01")
-        .qty(0)
-        .rate(cast::decimal("1234567.8912345"))
+        .set(Line::name, "c01")
+        .set(Line::qty, 0)
+        .set(Line::rate, cast::decimal("1234567.8912345"))
         .skip_validation()
         .create(db)
         .await
@@ -145,11 +145,11 @@ async fn c01(db: &Db) -> Value {
 
 async fn c02(db: &Db) -> Value {
     let l = Line::new()
-        .name("c02")
-        .price(cast::decimal("12.345"))
-        .rate(cast::decimal("3.1415926535"))
-        .qty(1)
-        .ratio(0.1 + 0.2)
+        .set(Line::name, "c02")
+        .set(Line::price, cast::decimal("12.345"))
+        .set(Line::rate, cast::decimal("3.1415926535"))
+        .set(Line::qty, 1)
+        .set(Line::ratio, 0.1 + 0.2)
         .create(db)
         .await
         .unwrap();
@@ -242,7 +242,12 @@ async fn c05(db: &Db) -> Value {
 async fn c06(_: &Db) -> Value {
     let r = |v: Option<Decimal>, text: Option<&str>| -> Value {
         let _ = text;
-        match Line::new().name("c06").qty(1).price(v).validate() {
+        match Line::new()
+            .set(Line::name, "c06")
+            .set(Line::qty, 1)
+            .set(Line::price, v)
+            .validate()
+        {
             Ok(()) => json!([true, []]),
             Err(e) => json!([false, e.full_messages()]),
         }
@@ -269,9 +274,9 @@ async fn c07(db: &Db) -> Value {
         ("neg_half", Some("-0.005")),
     ] {
         let l = Line::new()
-            .name("c07")
-            .qty(0)
-            .price(v.and_then(cast::decimal))
+            .set(Line::name, "c07")
+            .set(Line::qty, 0)
+            .set(Line::price, v.and_then(cast::decimal))
             .skip_validation()
             .create(db)
             .await
@@ -284,21 +289,25 @@ async fn c07(db: &Db) -> Value {
 async fn c08(db: &Db) -> Value {
     Line::filter(Line::id.eq(Id::new(1)))
         .change()
-        .price(Line::price * d("1.1"))
+        .set(Line::price, Line::price * d("1.1"))
         .update_all(db)
         .await
         .unwrap();
     let a = tv(line(db, 1).await.price);
     Line::filter(Line::id.eq(Id::new(2)))
         .change()
-        .price(Line::price + d("0.005"))
+        .set(Line::price, Line::price + d("0.005"))
         .update_all(db)
         .await
         .unwrap();
     let b = tv(line(db, 2).await.price);
     let l = line(db, 3).await;
     let tripled = l.price.unwrap() * Decimal::from(3);
-    l.change().price(Some(tripled)).update(db).await.unwrap();
+    l.change()
+        .set(Line::price, Some(tripled))
+        .update(db)
+        .await
+        .unwrap();
     json!({"times": a, "plus": b, "ruby": tv(line(db, 3).await.price), "raw": [raw_row(db, 1).await, raw_row(db, 2).await]})
 }
 

@@ -78,9 +78,9 @@ async fn event(db: &Db, id: i64) -> Event {
 /// TK01: create at NOW.
 async fn tk01(db: &Db) -> Value {
     let e = Event::new()
-        .name("launch")
-        .starts_at(at_s("2026-12-11T10:00:00.123456Z"))
-        .starts_at0(at_s("2026-12-11T10:00:00Z"))
+        .set(Event::name, "launch")
+        .set(Event::starts_at, at_s("2026-12-11T10:00:00.123456Z"))
+        .set(Event::starts_at0, at_s("2026-12-11T10:00:00Z"))
         .create(db)
         .await
         .unwrap();
@@ -91,7 +91,12 @@ async fn tk01(db: &Db) -> Value {
 async fn tk02(db: &Db) -> Value {
     let later = at(90).await;
     let e = event(db, 4).await;
-    let e = e.change().name("launch day").update(&later).await.unwrap();
+    let e = e
+        .change()
+        .set(Event::name, "launch day")
+        .update(&later)
+        .await
+        .unwrap();
     json!({"updated": ev(&e), "reloaded": ev(&event(db, 4).await)})
 }
 
@@ -99,7 +104,12 @@ async fn tk02(db: &Db) -> Value {
 async fn tk03(db: &Db) -> Value {
     let later = at(120).await;
     let e = event(db, 4).await;
-    let same = e.change().name("launch day").update(&later).await.unwrap();
+    let same = e
+        .change()
+        .set(Event::name, "launch day")
+        .update(&later)
+        .await
+        .unwrap();
     let e2 = event(db, 4).await;
     json!({"same_updated_at": ts(&same.updated_at), "reloaded": ts(&e2.updated_at), "unchanged": same.updated_at == e.updated_at})
 }
@@ -129,17 +139,27 @@ async fn tk05(db: &Db) -> Value {
     let before = chain(db).await;
     let d1 = at(180).await;
     let c = Comment::new()
-        .task_id(Id::<Task>::new(1))
-        .body("first")
+        .set(Comment::task_id, Id::<Task>::new(1))
+        .set(Comment::body, "first")
         .create(&d1)
         .await
         .unwrap();
     let after_create = chain(db).await;
     let d2 = at(200).await;
-    let same = c.change().body("first").update(&d2).await.unwrap();
+    let same = c
+        .change()
+        .set(Comment::body, "first")
+        .update(&d2)
+        .await
+        .unwrap();
     let after_noop = chain(db).await;
     let d3 = at(210).await;
-    let changed = same.change().body("second").update(&d3).await.unwrap();
+    let changed = same
+        .change()
+        .set(Comment::body, "second")
+        .update(&d3)
+        .await
+        .unwrap();
     let after_change = chain(db).await;
     let d4 = at(240).await;
     changed.destroy(&d4).await.unwrap();
@@ -150,9 +170,9 @@ async fn tk05(db: &Db) -> Value {
 /// TK06: precision 6 vs 0.
 async fn tk06(db: &Db) -> Value {
     let e = Event::new()
-        .name("prec")
-        .starts_at(at_s("2026-12-12T10:00:00.987654Z"))
-        .starts_at0(at_s("2026-12-12T10:00:00.987654Z"))
+        .set(Event::name, "prec")
+        .set(Event::starts_at, at_s("2026-12-12T10:00:00.987654Z"))
+        .set(Event::starts_at0, at_s("2026-12-12T10:00:00.987654Z"))
         .create(db)
         .await
         .unwrap();
@@ -172,10 +192,10 @@ async fn tk07(db: &Db) -> Value {
         ("d4", "2026-11-30"),
     ] {
         Event::new()
-            .name(n)
-            .starts_at(at_s("2026-12-20T00:00:00Z"))
-            .starts_at0(at_s("2026-12-20T00:00:00Z"))
-            .on_date(Some(d(day)))
+            .set(Event::name, n)
+            .set(Event::starts_at, at_s("2026-12-20T00:00:00Z"))
+            .set(Event::starts_at0, at_s("2026-12-20T00:00:00Z"))
+            .set(Event::on_date, Some(d(day)))
             .create(db)
             .await
             .unwrap();
@@ -215,10 +235,10 @@ async fn tk08(db: &Db) -> Value {
         ("t4", "08:00:00"),
     ] {
         Event::new()
-            .name(n)
-            .starts_at(at_s("2026-12-21T00:00:00Z"))
-            .starts_at0(at_s("2026-12-21T00:00:00Z"))
-            .at_time(Some(t(s)))
+            .set(Event::name, n)
+            .set(Event::starts_at, at_s("2026-12-21T00:00:00Z"))
+            .set(Event::starts_at0, at_s("2026-12-21T00:00:00Z"))
+            .set(Event::at_time, Some(t(s)))
             .create(db)
             .await
             .unwrap();
@@ -296,8 +316,8 @@ async fn tk11(db: &Db) -> Value {
 
 /// TK12: record_timestamps = false.
 async fn tk12(db: &Db) -> Value {
-    let l = Log::new().msg("hello").create(db).await.unwrap();
-    let l = l.change().msg("again").update(db).await.unwrap();
+    let l = Log::new().set(Log::msg, "hello").create(db).await.unwrap();
+    let l = l.change().set(Log::msg, "again").update(db).await.unwrap();
     let r = Log::find(l.id, db).await.unwrap();
     json!({"created_at": ots(&r.created_at), "updated_at": ots(&r.updated_at), "msg": r.msg})
 }
@@ -308,7 +328,7 @@ async fn tk13(db: &Db) -> Value {
     let later = at(330).await;
     let n = Event::filter(Event::id.eq(Id::<Event>::new(2)))
         .change()
-        .name("standup2")
+        .set(Event::name, "standup2")
         .update_all(&later)
         .await
         .unwrap();
@@ -319,10 +339,10 @@ async fn tk13(db: &Db) -> Value {
 /// TK14: explicit created_at kept.
 async fn tk14(db: &Db) -> Value {
     let e = Event::new()
-        .name("backdated")
-        .starts_at(at_s("2026-12-22T00:00:00Z"))
-        .starts_at0(at_s("2026-12-22T00:00:00Z"))
-        .created_at(at_s("2020-01-02T03:04:05.678901Z"))
+        .set(Event::name, "backdated")
+        .set(Event::starts_at, at_s("2026-12-22T00:00:00Z"))
+        .set(Event::starts_at0, at_s("2026-12-22T00:00:00Z"))
+        .set(Event::created_at, at_s("2020-01-02T03:04:05.678901Z"))
         .create(db)
         .await
         .unwrap();
@@ -358,16 +378,16 @@ async fn tk16(db: &Db) -> Value {
 /// stored text is the process zone's wall time under `CORPUS_TZ_LOCAL=1`, UTC otherwise.
 async fn tk17(db: &Db) -> Value {
     let winter = Event::new()
-        .name("tz-winter")
-        .starts_at(at_s("2026-01-15T12:00:00Z"))
-        .starts_at0(at_s("2026-01-15T12:00:00Z"))
+        .set(Event::name, "tz-winter")
+        .set(Event::starts_at, at_s("2026-01-15T12:00:00Z"))
+        .set(Event::starts_at0, at_s("2026-01-15T12:00:00Z"))
         .create(db)
         .await
         .unwrap();
     let summer = Event::new()
-        .name("tz-summer")
-        .starts_at(at_s("2026-07-15T12:00:00.250000Z"))
-        .starts_at0(at_s("2026-07-15T12:00:00Z"))
+        .set(Event::name, "tz-summer")
+        .set(Event::starts_at, at_s("2026-07-15T12:00:00.250000Z"))
+        .set(Event::starts_at0, at_s("2026-07-15T12:00:00Z"))
         .create(db)
         .await
         .unwrap();
@@ -404,9 +424,9 @@ async fn tk18(db: &Db) -> Value {
         ("tz-fold", "2026-11-01 01:30:00.000000"),
     ] {
         let e = Event::new()
-            .name(name)
-            .starts_at(at_s("2026-01-01T00:00:00Z"))
-            .starts_at0(at_s("2026-01-01T00:00:00Z"))
+            .set(Event::name, name)
+            .set(Event::starts_at, at_s("2026-01-01T00:00:00Z"))
+            .set(Event::starts_at0, at_s("2026-01-01T00:00:00Z"))
             .create(db)
             .await
             .unwrap();

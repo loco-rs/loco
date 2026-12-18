@@ -485,33 +485,39 @@ async fn counts(db: &Db) -> Value {
 /// franchise.10 create over a composite key, through an association, a duplicate key, the counter cache.
 async fn f10(db: &Db) -> Value {
     let s = Store::new()
-        .franchise_id(2)
-        .number(3)
-        .name("Pier")
-        .city("Miami")
+        .set(Store::franchise_id, 2)
+        .set(Store::number, 3)
+        .set(Store::name, "Pier")
+        .set(Store::city, "Miami")
         .create(db)
         .await
         .unwrap();
     let e = s
         .assoc(Store::employees)
-        .create(Employee::new().name("Jo").role("clerk").salary(40), db)
+        .create(
+            Employee::new()
+                .set(Employee::name, "Jo")
+                .set(Employee::role, "clerk")
+                .set(Employee::salary, 40),
+            db,
+        )
         .await
         .unwrap();
     let e2 = Employee::new()
-        .franchise_id(2)
-        .store_number(3)
-        .name("Kit")
-        .role("cook")
-        .salary(45)
+        .set(Employee::franchise_id, 2)
+        .set(Employee::store_number, 3)
+        .set(Employee::name, "Kit")
+        .set(Employee::role, "cook")
+        .set(Employee::salary, 45)
         .create(db)
         .await
         .unwrap();
     let _ = e;
     let dup = match Store::new()
-        .franchise_id(1)
-        .number(1)
-        .name("Dup")
-        .city("X")
+        .set(Store::franchise_id, 1)
+        .set(Store::number, 1)
+        .set(Store::name, "Dup")
+        .set(Store::city, "X")
         .create(db)
         .await
     {
@@ -541,13 +547,13 @@ async fn f11(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .city("Cambridge")
+        .set(Store::city, "Cambridge")
         .update(db)
         .await
         .unwrap();
     let n = Store::filter(Store::franchise_id.eq(2))
         .change()
-        .city("Aurora")
+        .set(Store::city, "Aurora")
         .no_touch()
         .update_all(db)
         .await
@@ -556,13 +562,13 @@ async fn f11(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .name("Bazaar")
+        .set(Store::name, "Bazaar")
         .no_touch()
         .update(db)
         .await
         .unwrap();
     let k = Store::find((1, 3), db).await.unwrap();
-    let moved_to = k.change().number(7).update(db).await.unwrap();
+    let moved_to = k.change().set(Store::number, 7).update(db).await.unwrap();
     let denver: Vec<Value> = Store::filter(Store::franchise_id.eq(2))
         .order(Store::number)
         .select((Store::number, Store::city, Store::name))
@@ -837,19 +843,31 @@ async fn f15(db: &Db) -> Value {
 /// franchise.16 insert_many and upsert_many over a composite key, and query_constraints on update and destroy.
 async fn f16(db: &Db) -> Value {
     let a = Store::insert_all([
-        Store::new().franchise_id(3).number(1).name("X").city("Y"),
-        Store::new().franchise_id(3).number(2).name("X2").city("Y2"),
+        Store::new()
+            .set(Store::franchise_id, 3)
+            .set(Store::number, 1)
+            .set(Store::name, "X")
+            .set(Store::city, "Y"),
+        Store::new()
+            .set(Store::franchise_id, 3)
+            .set(Store::number, 2)
+            .set(Store::name, "X2")
+            .set(Store::city, "Y2"),
     ])
     .run(db)
     .await
     .unwrap();
     let b = Store::upsert_all([
         Store::new()
-            .franchise_id(3)
-            .number(1)
-            .name("Xnew")
-            .city("Z"),
-        Store::new().franchise_id(3).number(3).name("X3").city("Q"),
+            .set(Store::franchise_id, 3)
+            .set(Store::number, 1)
+            .set(Store::name, "Xnew")
+            .set(Store::city, "Z"),
+        Store::new()
+            .set(Store::franchise_id, 3)
+            .set(Store::number, 3)
+            .set(Store::name, "X3")
+            .set(Store::city, "Q"),
     ])
     .on_conflict((Store::franchise_id, Store::number))
     .update((Store::name, Store::city))
@@ -857,15 +875,15 @@ async fn f16(db: &Db) -> Value {
     .await
     .unwrap();
     let c = Shift::insert_all([Shift::new()
-        .id(Id::new(50))
-        .franchise_id(1)
-        .label("split")
-        .hours(3)])
+        .set(Shift::id, Id::new(50))
+        .set(Shift::franchise_id, 1)
+        .set(Shift::label, "split")
+        .set(Shift::hours, 3)])
     .run(db)
     .await
     .unwrap();
     let sh = Shift::find(50, db).await.unwrap();
-    sh.change().hours(9).update(db).await.unwrap();
+    sh.change().set(Shift::hours, 9).update(db).await.unwrap();
     let moved = Shift::filter(Shift::franchise_id.eq(1))
         .sum(Shift::hours, db)
         .await

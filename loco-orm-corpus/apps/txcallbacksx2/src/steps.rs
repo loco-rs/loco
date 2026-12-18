@@ -36,7 +36,11 @@ async fn titles(db: &Db) -> Vec<String> {
 }
 
 async fn make(db: &impl Transact, title: &str) -> Note {
-    Note::new().title(title).create(db).await.unwrap()
+    Note::new()
+        .set(Note::title, title)
+        .create(db)
+        .await
+        .unwrap()
 }
 
 /// A block's outcome as Rails returns it: the value, or nil after `ActiveRecord::Rollback`.
@@ -53,7 +57,7 @@ async fn z01(db: &Db) -> Value {
     take_log();
     let n = make(db, "a").await;
     let created = take_log();
-    let n = n.change().title("a2").update(db).await.unwrap();
+    let n = n.change().set(Note::title, "a2").update(db).await.unwrap();
     let updated = take_log();
     n.destroy(db).await.unwrap();
     let destroyed = take_log();
@@ -66,7 +70,7 @@ async fn z02(db: &Db) -> Value {
     take_log();
     db.transaction(async |tx| {
         let n = make(tx, "b").await;
-        n.change().title("b2").update(tx).await.unwrap();
+        n.change().set(Note::title, "b2").update(tx).await.unwrap();
         Ok::<_, Error>(())
     })
     .await
@@ -76,7 +80,7 @@ async fn z02(db: &Db) -> Value {
     db.transaction(async |tx| {
         let n = existing
             .change()
-            .title("seed one b")
+            .set(Note::title, "seed one b")
             .update(tx)
             .await
             .unwrap();
@@ -103,7 +107,7 @@ async fn z03(db: &Db) -> Value {
         .transaction(async |tx| {
             existing
                 .change()
-                .title("seed two b")
+                .set(Note::title, "seed two b")
                 .update(tx)
                 .await
                 .unwrap();
@@ -206,7 +210,7 @@ async fn z07(db: &Db) -> Value {
         .transaction(async |tx| {
             let a = make(tx, "d1").await;
             let b = make(tx, "d2").await;
-            b.change().title("d2b").update(tx).await.unwrap();
+            b.change().set(Note::title, "d2b").update(tx).await.unwrap();
             a.destroy(tx).await.unwrap();
             Err(Error::RolledBack)
         })

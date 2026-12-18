@@ -115,15 +115,26 @@ async fn k02(db: &Db) -> Value {
     let cy = writer(db, "w3").await;
     let articles = cy.assoc(Writer::articles);
     let made = articles
-        .create(Article::new().title("c1").position(1).published(true), db)
+        .create(
+            Article::new()
+                .set(Article::title, "c1")
+                .set(Article::position, 1)
+                .set(Article::published, true),
+            db,
+        )
         .await
         .unwrap();
-    let built = articles.build(Article::new().title("c2").position(2).published(false));
+    let built = articles.build(
+        Article::new()
+            .set(Article::title, "c2")
+            .set(Article::position, 2)
+            .set(Article::published, false),
+    );
     let pushed = Article::new()
-        .writer_uid(None::<String>)
-        .title("c3")
-        .position(3)
-        .published(true)
+        .set(Article::writer_uid, None::<String>)
+        .set(Article::title, "c3")
+        .set(Article::position, 3)
+        .set(Article::published, true)
         .create(db)
         .await
         .unwrap();
@@ -212,10 +223,10 @@ async fn k05(db: &Db) -> Value {
         one!(ann, Writer::top_published, db)
     ]);
     Article::new()
-        .writer_uid(Some("w1".to_owned()))
-        .title("a9")
-        .position(9)
-        .published(false)
+        .set(Article::writer_uid, Some("w1".to_owned()))
+        .set(Article::title, "a9")
+        .set(Article::position, 9)
+        .set(Article::published, false)
         .create(db)
         .await
         .unwrap();
@@ -257,10 +268,10 @@ async fn k06(db: &Db) -> Value {
         .map(|a| (*a).clone())
         .collect::<Vec<Article>>());
     Article::new()
-        .writer_uid(Some("w1".to_owned()))
-        .title("a10")
-        .position(10)
-        .published(true)
+        .set(Article::writer_uid, Some("w1".to_owned()))
+        .set(Article::title, "a10")
+        .set(Article::position, 10)
+        .set(Article::published, true)
         .create(db)
         .await
         .unwrap();
@@ -276,10 +287,10 @@ async fn k06(db: &Db) -> Value {
     c.load(db).await.unwrap();
     let after_reset = titles!(c.iter().cloned().collect::<Vec<Article>>());
     Article::new()
-        .writer_uid(Some("w1".to_owned()))
-        .title("a11")
-        .position(11)
-        .published(true)
+        .set(Article::writer_uid, Some("w1".to_owned()))
+        .set(Article::title, "a11")
+        .set(Article::position, 11)
+        .set(Article::published, true)
         .create(db)
         .await
         .unwrap();

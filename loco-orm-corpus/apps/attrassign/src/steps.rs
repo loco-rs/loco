@@ -101,14 +101,14 @@ fn raised(e: &Error) -> Value {
 /// attrassign.01 assign_attributes on a new record, then save.
 async fn a01(db: &Db) -> Value {
     let shape = Account::new()
-        .name("New")
-        .age(Some(30))
-        .email(Some("new@x.io".to_owned()));
+        .set(Account::name, "New")
+        .set(Account::age, Some(30))
+        .set(Account::email, Some("new@x.io".to_owned()));
     let built = Account::query().build(
         Account::new()
-            .name("New")
-            .age(Some(30))
-            .email(Some("new@x.io".to_owned())),
+            .set(Account::name, "New")
+            .set(Account::age, Some(30))
+            .set(Account::email, Some("new@x.io".to_owned())),
     );
     let before = json!([
         null,
@@ -153,7 +153,11 @@ macro_rules! changes {
 /// attrassign.02 assign on a loaded record: dirty reads before the save.
 async fn a02(db: &Db) -> Value {
     let row = find(db, 1).await;
-    let c = row.change().name("Ada L").age(Some(37)).bio(None);
+    let c = row
+        .change()
+        .set(Account::name, "Ada L")
+        .set(Account::age, Some(37))
+        .set(Account::bio, None);
     let mut names: Vec<&str> = c.changed().iter().map(|c| c.name()).collect();
     names.sort_unstable();
     let pending = json!({
@@ -186,14 +190,17 @@ async fn a03(db: &Db) -> Value {
     let row = find(db, 2).await;
     let c = row
         .change()
-        .name("Bo")
-        .age(Some(28))
-        .bio(Some(String::new()));
+        .set(Account::name, "Bo")
+        .set(Account::age, Some(28))
+        .set(Account::bio, Some(String::new()));
     let (is, ch) = (c.has_changes_to_save(), changes!(c));
     let (r, v) = logged(db, c.update(db)).await;
     let noop = json!({"changed": is, "changes": ch, "save": pair(json!(true), v), "row": acct(&r.unwrap())});
     let row = find(db, 2).await;
-    let c = row.change().nickname(Some("bo".to_owned())).nickname(None);
+    let c = row
+        .change()
+        .set(Account::nickname, Some("bo".to_owned()))
+        .set(Account::nickname, None);
     let is = c.has_changes_to_save();
     let (r, v) = logged(db, c.update(db)).await;
     r.unwrap();
@@ -203,7 +210,10 @@ async fn a03(db: &Db) -> Value {
 /// attrassign.04 write_attribute / []= and the reads after them.
 async fn a04(db: &Db) -> Value {
     let row = find(db, 3).await;
-    let c = row.change().age(Some(41)).bio(Some("hello".to_owned()));
+    let c = row
+        .change()
+        .set(Account::age, Some(41))
+        .set(Account::bio, Some("hello".to_owned()));
     let reads = json!([
         c.attribute(Account::age),
         c.attribute(Account::bio),
@@ -224,17 +234,24 @@ async fn a04(db: &Db) -> Value {
 /// attrassign.05 update / update! and the class-level update.
 async fn a05(db: &Db) -> Value {
     let row = find(db, 4).await;
-    let (r, v) = logged(db, row.change().name("Dee").score(10).update(db)).await;
+    let (r, v) = logged(
+        db,
+        row.change()
+            .set(Account::name, "Dee")
+            .set(Account::score, 10)
+            .update(db),
+    )
+    .await;
     let row = r.unwrap();
     let updated = pair(json!(true), v);
-    let (r, v) = logged(db, row.change().score(10).update(db)).await;
+    let (r, v) = logged(db, row.change().set(Account::score, 10).update(db)).await;
     let row = r.unwrap();
     let bang = pair(json!(true), v);
     let (r, v) = logged(db, async {
         find(db, 5)
             .await
             .change()
-            .nickname(Some("e".to_owned()))
+            .set(Account::nickname, Some("e".to_owned()))
             .update(db)
             .await
     })
@@ -407,7 +424,11 @@ async fn a11(db: &Db) -> Value {
 
 /// attrassign.12 constructors and column defaults.
 async fn a12(db: &Db) -> Value {
-    let new = Account::query().build(Account::new().name("Ctor").age(Some(3)));
+    let new = Account::query().build(
+        Account::new()
+            .set(Account::name, "Ctor")
+            .set(Account::age, Some(3)),
+    );
     let built = Account::query().build(Account::new());
     let ctor = json!([
         new.get(Account::name),
@@ -427,13 +448,17 @@ async fn a12(db: &Db) -> Value {
     let (r, v) = logged(
         db,
         Account::new()
-            .name("Made")
-            .nickname(Some("m".to_owned()))
+            .set(Account::name, "Made")
+            .set(Account::nickname, Some("m".to_owned()))
             .create(db),
     )
     .await;
     let create = json!([acct(&r.unwrap()), v]);
-    let d = Account::new().name("Dflt").create(db).await.unwrap();
+    let d = Account::new()
+        .set(Account::name, "Dflt")
+        .create(db)
+        .await
+        .unwrap();
     json!({"ctor": ctor, "defaults": defaults, "create": create, "create_default": [d.active, d.score], "attributes_eq": true})
 }
 
@@ -443,8 +468,8 @@ async fn a13(db: &Db) -> Value {
     let (r, v) = logged(
         db,
         row.change()
-            .score(4)
-            .nickname(Some("flo".to_owned()))
+            .set(Account::score, 4)
+            .set(Account::nickname, Some("flo".to_owned()))
             .update_saved(db),
     )
     .await;
@@ -466,12 +491,12 @@ async fn a14(db: &Db) -> Value {
     let row = find(db, 1).await;
     let c = row
         .change()
-        .name("X")
-        .age(Some(1))
-        .name("Ada")
-        .age(Some(36));
+        .set(Account::name, "X")
+        .set(Account::age, Some(1))
+        .set(Account::name, "Ada")
+        .set(Account::age, Some(36));
     let reverted = json!({"changed": c.has_changes_to_save(), "changes": changes!(c)});
-    let c = row.change().name("Y");
+    let c = row.change().set(Account::name, "Y");
     drop(c);
     json!({"reverted": reverted, "restored": [row.name, false], "row": acct(&find(db, 1).await)})
 }

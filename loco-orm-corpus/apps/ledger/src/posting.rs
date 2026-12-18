@@ -170,24 +170,24 @@ pub async fn post<E: Primary + InTransaction>(
     }
     // write
     let journal = Journal::new()
-        .book_id(book)
-        .period_id(*period.id.get())
-        .external_ref(external_ref.map(str::to_string))
-        .description(description.to_string())
-        .effective_date(effective)
-        .status("posted".to_string())
-        .posted_at(Some(now()))
-        .reverses_id(reverses)
+        .set(Journal::book_id, book)
+        .set(Journal::period_id, *period.id.get())
+        .set(Journal::external_ref, external_ref.map(str::to_string))
+        .set(Journal::description, description.to_string())
+        .set(Journal::effective_date, effective)
+        .set(Journal::status, "posted".to_string())
+        .set(Journal::posted_at, Some(now()))
+        .set(Journal::reverses_id, reverses)
         .create(tx)
         .await?;
     for (i, (code, amt)) in legs.iter().enumerate() {
         let a = &accts[*code];
         Entry::new()
-            .journal_id(*journal.id.get())
-            .line_no((i + 1) as i16)
-            .account_id(*a.id.get())
-            .amount(*amt)
-            .currency(a.currency.clone())
+            .set(Entry::journal_id, *journal.id.get())
+            .set(Entry::line_no, (i + 1) as i16)
+            .set(Entry::account_id, *a.id.get())
+            .set(Entry::amount, *amt)
+            .set(Entry::currency, a.currency.clone())
             .create(tx)
             .await?;
     }
@@ -195,8 +195,8 @@ pub async fn post<E: Primary + InTransaction>(
         let id = *a.id.get();
         let (balance, n) = (a.balance + delta[&id], a.entries_count + count[&id]);
         a.change()
-            .balance(balance)
-            .entries_count(n)
+            .set(Account::balance, balance)
+            .set(Account::entries_count, n)
             .update(tx)
             .await?;
     }

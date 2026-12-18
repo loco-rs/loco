@@ -493,9 +493,9 @@ async fn g13(db: &Db) -> Value {
 /// G14 destroying a record removes its habtm join rows.
 async fn g14(db: &Db) -> Value {
     let t = Member::new()
-        .guild_id(Id::<Guild>::new(3))
-        .name("Temp")
-        .rank(1)
+        .set(Member::guild_id, Id::<Guild>::new(3))
+        .set(Member::name, "Temp")
+        .set(Member::rank, 1)
         .create(db)
         .await
         .unwrap();
@@ -520,19 +520,19 @@ async fn g14(db: &Db) -> Value {
 /// G15 has_one replace with dependent destroy, and destroy of the owner.
 async fn g15(db: &Db) -> Value {
     let m = Member::new()
-        .guild_id(Id::<Guild>::new(3))
-        .name("Nova")
-        .rank(2)
+        .set(Member::guild_id, Id::<Guild>::new(3))
+        .set(Member::name, "Nova")
+        .set(Member::rank, 2)
         .create(db)
         .await
         .unwrap();
     let b = m
         .assoc(Member::badge)
-        .create(Badge::new().title("Tin"), db)
+        .create(Badge::new().set(Badge::title, "Tin"), db)
         .await
         .unwrap();
     b.assoc(Badge::crest)
-        .create(Crest::new().motto("Dust"), db)
+        .create(Crest::new().set(Crest::motto, "Dust"), db)
         .await
         .unwrap();
     let before = json!([
@@ -540,7 +540,7 @@ async fn g15(db: &Db) -> Value {
         Crest::query().count(db).await.unwrap()
     ]);
     m.assoc(Member::badge)
-        .set_new(Badge::new().title("Tungsten"), db)
+        .set_new(Badge::new().set(Badge::title, "Tungsten"), db)
         .await
         .unwrap();
     let badge = m.related(Member::badge).first(db).await.unwrap().unwrap();

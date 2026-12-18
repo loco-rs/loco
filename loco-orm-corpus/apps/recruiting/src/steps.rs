@@ -91,10 +91,10 @@ async fn r01(db: &Db) -> Value {
 /// recruiting.02 counter_cache: create and destroy applications, then corrupt and reset the counter.
 async fn r02(db: &Db) -> Value {
     let a = Application::new()
-        .candidate_id(Id::from(3))
-        .job_id(Id::from(3))
-        .status("open")
-        .applied_at(now())
+        .set(Application::candidate_id, Id::from(3))
+        .set(Application::job_id, Id::from(3))
+        .set(Application::status, "open")
+        .set(Application::applied_at, now())
         .create(db)
         .await
         .unwrap();
@@ -108,7 +108,7 @@ async fn r02(db: &Db) -> Value {
     let after_delete = job_counts(db).await;
     Job::filter(Job::id.eq(Id::from(1)))
         .change()
-        .applications_count(99)
+        .set(Job::applications_count, 99)
         .update_all(db)
         .await
         .unwrap();
@@ -172,9 +172,9 @@ async fn r05(db: &Db) -> Value {
         .find_or_create_by(
             Candidate::email.eq("ada@x.io"),
             Candidate::new()
-                .name("Ada Dup")
-                .email("ada@x.io")
-                .stage("applied"),
+                .set(Candidate::name, "Ada Dup")
+                .set(Candidate::email, "ada@x.io")
+                .set(Candidate::stage, "applied"),
             db,
         )
         .await
@@ -183,9 +183,9 @@ async fn r05(db: &Db) -> Value {
         .find_or_create_by(
             Candidate::email.eq("zed@x.io"),
             Candidate::new()
-                .name("Zed")
-                .email("zed@x.io")
-                .stage("applied"),
+                .set(Candidate::name, "Zed")
+                .set(Candidate::email, "zed@x.io")
+                .set(Candidate::stage, "applied"),
             db,
         )
         .await
@@ -246,12 +246,12 @@ async fn r08(db: &Db) -> Value {
     let t = now();
     Candidate::upsert(
         Candidate::new()
-            .name("Ada B")
-            .email("ada@x.io")
-            .stage("offer")
-            .score(Some(99))
-            .created_at(t)
-            .updated_at(t),
+            .set(Candidate::name, "Ada B")
+            .set(Candidate::email, "ada@x.io")
+            .set(Candidate::stage, "offer")
+            .set(Candidate::score, Some(99))
+            .set(Candidate::created_at, t)
+            .set(Candidate::updated_at, t),
     )
     .on_conflict(Candidate::email)
     .update_all_columns()
@@ -260,11 +260,11 @@ async fn r08(db: &Db) -> Value {
     .unwrap();
     Candidate::upsert(
         Candidate::new()
-            .name("Ida")
-            .email("ida@x.io")
-            .stage("applied")
-            .created_at(t)
-            .updated_at(t),
+            .set(Candidate::name, "Ida")
+            .set(Candidate::email, "ida@x.io")
+            .set(Candidate::stage, "applied")
+            .set(Candidate::created_at, t)
+            .set(Candidate::updated_at, t),
     )
     .on_conflict(Candidate::email)
     .update_all_columns()
@@ -299,7 +299,7 @@ async fn r09(db: &Db) -> Value {
             & Candidate::id.in_query(strong),
     )
     .change()
-    .stage("offer")
+    .set(Candidate::stage, "offer")
     .update_all(db)
     .await
     .unwrap();

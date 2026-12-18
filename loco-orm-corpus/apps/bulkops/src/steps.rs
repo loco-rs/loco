@@ -89,7 +89,7 @@ async fn settle(db: &Db) -> i64 {
         .unwrap();
     Member::filter(Member::updated_at.ne(seed))
         .change()
-        .updated_at(seed)
+        .set(Member::updated_at, seed)
         .update_all(db)
         .await
         .unwrap();
@@ -99,12 +99,12 @@ async fn settle(db: &Db) -> i64 {
 macro_rules! new_member {
     ($team:expr, $email:expr, $name:expr, $score:expr) => {
         Member::new()
-            .team_id(team($team))
-            .email($email)
-            .name($name)
-            .score($score)
-            .visits(0)
-            .active(true)
+            .set(Member::team_id, team($team))
+            .set(Member::email, $email)
+            .set(Member::name, $name)
+            .set(Member::score, $score)
+            .set(Member::visits, 0)
+            .set(Member::active, true)
     };
 }
 
@@ -131,7 +131,7 @@ async fn b01(db: &Db) -> Value {
         .all(|m| m.created_at > seed && m.created_at == m.updated_at);
     Member::filter(Member::id.in_list(keys))
         .change()
-        .created_at(seed)
+        .set(Member::created_at, seed)
         .update_all(db)
         .await
         .unwrap();
@@ -141,8 +141,8 @@ async fn b01(db: &Db) -> Value {
 /// B02 `insert_all(record_timestamps: false)` with the timestamps given: they are kept as given.
 async fn b02(db: &Db) -> Value {
     let n = Member::insert_all([new_member!(3, "m@x.io", "max", 4)
-        .created_at(at("2026-01-15"))
-        .updated_at(at("2026-01-16"))])
+        .set(Member::created_at, at("2026-01-15"))
+        .set(Member::updated_at, at("2026-01-16"))])
     .record_timestamps(false)
     .run(db)
     .await
@@ -241,7 +241,7 @@ async fn b07(db: &Db) -> Value {
 async fn b08(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(3)))
         .change()
-        .score(1)
+        .set(Member::score, 1)
         .update_all(db)
         .await
         .unwrap();
@@ -252,7 +252,7 @@ async fn b08(db: &Db) -> Value {
 async fn b09(db: &Db) -> Value {
     let u = Member::filter(Member::score.gt(10_000))
         .change()
-        .score(0)
+        .set(Member::score, 0)
         .update_all(db)
         .await
         .unwrap();
@@ -269,7 +269,7 @@ async fn b10(db: &Db) -> Value {
         .join_on::<Team, _, _>(Team::id.eq(Member::team_id))
         .filter(Team::name.eq("red"))
         .change()
-        .score(0)
+        .set(Member::score, 0)
         .update_all(db)
         .await
         .unwrap();
@@ -282,7 +282,7 @@ async fn b11(db: &Db) -> Value {
         .order(Member::id)
         .limit(2)
         .change()
-        .active(false)
+        .set(Member::active, false)
         .update_all(db)
         .await
         .unwrap();
@@ -366,7 +366,7 @@ async fn b16(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(2)))
         .batch_size(2)
         .in_batches()
-        .update_all(db, |c| c.score(7))
+        .update_all(db, |c| c.set(Member::score, 7))
         .await
         .unwrap();
     json!({"updated": n, "rows": rows(db, Member::team_id.eq(team(2))).await})
@@ -397,12 +397,12 @@ async fn b19(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     Member::upsert_all([Member::new()
-        .team_id(same.team_id)
-        .email("a@x.io")
-        .name(same.name.as_str())
-        .score(same.score)
-        .visits(same.visits)
-        .active(same.active)])
+        .set(Member::team_id, same.team_id)
+        .set(Member::email, "a@x.io")
+        .set(Member::name, same.name.as_str())
+        .set(Member::score, same.score)
+        .set(Member::visits, same.visits)
+        .set(Member::active, same.active)])
     .on_conflict(Member::email)
     .update_all_columns()
     .run(db)

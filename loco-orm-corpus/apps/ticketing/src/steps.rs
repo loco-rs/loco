@@ -142,14 +142,14 @@ fn noteable_json(n: &Noteable) -> Value {
 /// T05 polymorphic notes: create on three target types, filter by type, by exact target, preload.
 async fn t05(db: &Db) -> Value {
     Note::new()
-        .noteable(Id::<Event>::new(2))
-        .body("Sound check at 5")
+        .set_morph(Note::noteable, Id::<Event>::new(2))
+        .set(Note::body, "Sound check at 5")
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .noteable(Noteable::Customer(Id::new(1)))
-        .body("VIP")
+        .set_morph(Note::noteable, Noteable::Customer(Id::new(1)))
+        .set(Note::body, "VIP")
         .create(db)
         .await
         .unwrap();
@@ -272,11 +272,14 @@ async fn t08(db: &Db) -> Value {
     let before = ev.meta.0.clone();
     let ev = ev
         .change()
-        .meta(Json(EventMeta {
-            age: 18,
-            doors: "21:00".into(),
-            tags: vec!["club".into(), "late".into()],
-        }))
+        .set(
+            Event::meta,
+            Json(EventMeta {
+                age: 18,
+                doors: "21:00".into(),
+                tags: vec!["club".into(), "late".into()],
+            }),
+        )
         .update(db)
         .await
         .unwrap();
@@ -285,17 +288,20 @@ async fn t08(db: &Db) -> Value {
     let was_none = bob.prefs.is_none();
     let bob = bob
         .change()
-        .prefs(Some(Json(Prefs {
-            news: true,
-            seat: "back".into(),
-        })))
+        .set(
+            Customer::prefs,
+            Some(Json(Prefs {
+                news: true,
+                seat: "back".into(),
+            })),
+        )
         .update(db)
         .await
         .unwrap();
     let ann = Customer::find(Id::new(1), db).await.unwrap();
     let ann = ann
         .change()
-        .prefs(None::<Json<Prefs>>)
+        .set(Customer::prefs, None::<Json<Prefs>>)
         .update(db)
         .await
         .unwrap();
@@ -307,9 +313,9 @@ async fn t08(db: &Db) -> Value {
 async fn t09(db: &Db) -> Value {
     let mk = |e: i64, s: i64, v: i32| {
         SectionStat::new()
-            .event_id(Id::<Event>::new(e))
-            .section_id(Id::<Section>::new(s))
-            .views(v)
+            .set(SectionStat::event_id, Id::<Event>::new(e))
+            .set(SectionStat::section_id, Id::<Section>::new(s))
+            .set(SectionStat::views, v)
     };
     SectionStat::upsert(mk(1, 1, 5))
         .on_conflict((SectionStat::event_id, SectionStat::section_id))
@@ -342,9 +348,9 @@ async fn t09(db: &Db) -> Value {
         .await
         .unwrap();
     let c = Customer::new()
-        .email("ann@example.com")
-        .name("Ann Renamed")
-        .prefs(None::<Json<Prefs>>);
+        .set(Customer::email, "ann@example.com")
+        .set(Customer::name, "Ann Renamed")
+        .set(Customer::prefs, None::<Json<Prefs>>);
     Customer::upsert(c)
         .on_conflict(Customer::email)
         .update(Customer::name)
@@ -370,7 +376,7 @@ async fn claim<E: Writes<Seat> + Writes<Ticket> + Writes<Event>>(
 ) -> Result<Decimal, loco_orm::Error> {
     let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
         .change()
-        .status("sold")
+        .set(Seat::status, "sold")
         .update_all(tx)
         .await?;
     if n == 0 {
@@ -378,9 +384,9 @@ async fn claim<E: Writes<Seat> + Writes<Ticket> + Writes<Event>>(
     }
     let s = Seat::find(Id::new(seat), tx).await?;
     Ticket::new()
-        .order_id(order)
-        .seat_id(s.id)
-        .price(s.price)
+        .set(Ticket::order_id, order)
+        .set(Ticket::seat_id, s.id)
+        .set(Ticket::price, s.price)
         .create(tx)
         .await?;
     Ok(s.price)
@@ -392,10 +398,10 @@ async fn t10(db: &Db) -> Value {
     let out: Result<Value, loco_orm::Error> = db
         .transaction(async |tx| {
             let order = Order::new()
-                .customer_id(Id::<Customer>::new(3))
-                .event_id(Id::<Event>::new(1))
-                .placed_at(now)
-                .total(Decimal::ZERO)
+                .set(Order::customer_id, Id::<Customer>::new(3))
+                .set(Order::event_id, Id::<Event>::new(1))
+                .set(Order::placed_at, now)
+                .set(Order::total, Decimal::ZERO)
                 .create(tx)
                 .await?;
             let mut got = vec![];
@@ -416,9 +422,9 @@ async fn t10(db: &Db) -> Value {
             let dup: Result<(), loco_orm::Error> = tx
                 .transaction(async |sp| {
                     Ticket::new()
-                        .order_id(order.id)
-                        .seat_id(Id::<Seat>::new(2))
-                        .price(Decimal::ONE)
+                        .set(Ticket::order_id, order.id)
+                        .set(Ticket::seat_id, Id::<Seat>::new(2))
+                        .set(Ticket::price, Decimal::ONE)
                         .create(sp)
                         .await?;
                     Ok(())
@@ -427,12 +433,12 @@ async fn t10(db: &Db) -> Value {
             got.push(json!(["dup", dup.err().map(|e| e.label())]));
             Order::filter(Order::id.eq(order.id))
                 .change()
-                .total(total)
+                .set(Order::total, total)
                 .update_all(tx)
                 .await?;
             Event::filter(Event::id.eq(Id::<Event>::new(1)))
                 .change()
-                .sold_count(Event::sold_count + 2)
+                .set(Event::sold_count, Event::sold_count + 2)
                 .update_all(tx)
                 .await?;
             Ok(json!({"steps": got, "total": dec(total, 2)}))
@@ -461,7 +467,7 @@ async fn buyer(db: Db, gate: Arc<Barrier>, event: i64, seat: i64) -> String {
             .transaction(async |tx| {
                 let n = Seat::filter(Seat::id.eq(Id::<Seat>::new(seat)) & Seat::status.eq("open"))
                     .change()
-                    .status("sold")
+                    .set(Seat::status, "sold")
                     .update_all(tx)
                     .await?;
                 if n == 0 {
@@ -469,21 +475,21 @@ async fn buyer(db: Db, gate: Arc<Barrier>, event: i64, seat: i64) -> String {
                 }
                 let s = Seat::find(Id::new(seat), tx).await?;
                 let o = Order::new()
-                    .customer_id(Id::<Customer>::new(5))
-                    .event_id(Id::<Event>::new(event))
-                    .placed_at(now)
-                    .total(s.price)
+                    .set(Order::customer_id, Id::<Customer>::new(5))
+                    .set(Order::event_id, Id::<Event>::new(event))
+                    .set(Order::placed_at, now)
+                    .set(Order::total, s.price)
                     .create(tx)
                     .await?;
                 Ticket::new()
-                    .order_id(o.id)
-                    .seat_id(s.id)
-                    .price(s.price)
+                    .set(Ticket::order_id, o.id)
+                    .set(Ticket::seat_id, s.id)
+                    .set(Ticket::price, s.price)
                     .create(tx)
                     .await?;
                 Event::filter(Event::id.eq(Id::<Event>::new(event)))
                     .change()
-                    .sold_count(Event::sold_count + 1)
+                    .set(Event::sold_count, Event::sold_count + 1)
                     .update_all(tx)
                     .await?;
                 Ok(())
@@ -537,7 +543,7 @@ async fn t12(db: &Db) -> Value {
             match ev
                 .clone()
                 .change()
-                .title("Jazz Evening (moved)")
+                .set(Event::title, "Jazz Evening (moved)")
                 .update(&db)
                 .await
             {
@@ -574,9 +580,9 @@ async fn t13(db: &Db) -> Value {
                 let mut tries = 0;
                 loop {
                     let one = SectionStat::new()
-                        .event_id(Id::<Event>::new(3))
-                        .section_id(Id::<Section>::new(4))
-                        .views(1);
+                        .set(SectionStat::event_id, Id::<Event>::new(3))
+                        .set(SectionStat::section_id, Id::<Section>::new(4))
+                        .set(SectionStat::views, 1);
                     match SectionStat::upsert(one)
                         .on_conflict((SectionStat::event_id, SectionStat::section_id))
                         .set(

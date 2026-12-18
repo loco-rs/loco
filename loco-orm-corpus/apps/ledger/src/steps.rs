@@ -768,17 +768,17 @@ async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError
         let n = rows.len() as i64;
         for (account, balance, entries) in rows {
             BalanceSnapshot::new()
-                .account_id(account)
-                .as_of(period.ends_on)
-                .balance(z(balance))
-                .entries_count(entries as i32)
+                .set(BalanceSnapshot::account_id, account)
+                .set(BalanceSnapshot::as_of, period.ends_on)
+                .set(BalanceSnapshot::balance, z(balance))
+                .set(BalanceSnapshot::entries_count, entries as i32)
                 .create(tx)
                 .await?;
         }
         period
             .change()
-            .status("closed".to_string())
-            .closed_at(Some(posting::now()))
+            .set(Period::status, "closed".to_string())
+            .set(Period::closed_at, Some(posting::now()))
             .update(tx)
             .await?;
         Ok::<_, PostError>(n)
@@ -818,11 +818,11 @@ async fn place_hold(db: &Db, book: i64, code: &str, reference: &str, amount: Dec
                 return Err(PostError::Validation("insufficient_funds"));
             }
             Hold::new()
-                .reference(reference.to_string())
-                .account_id(*a.id.get())
-                .amount(amount)
-                .status("active".to_string())
-                .expires_at(posting::now() + chrono::Duration::days(7))
+                .set(Hold::reference, reference.to_string())
+                .set(Hold::account_id, *a.id.get())
+                .set(Hold::amount, amount)
+                .set(Hold::status, "active".to_string())
+                .set(Hold::expires_at, posting::now() + chrono::Duration::days(7))
                 .create(tx)
                 .await?;
             Ok::<_, PostError>(avail - amount)
@@ -866,8 +866,8 @@ async fn g28(db: &Db) -> Value {
             )
             .await?;
             hold.change()
-                .status("captured".to_string())
-                .journal_id(Some(p.journal_id))
+                .set(Hold::status, "captured".to_string())
+                .set(Hold::journal_id, Some(p.journal_id))
                 .update(tx)
                 .await?;
             Ok::<_, PostError>(())
@@ -902,7 +902,7 @@ async fn g29(db: &Db) -> Value {
     refs.sort();
     let n = due
         .change()
-        .status("expired".to_string())
+        .set(Hold::status, "expired".to_string())
         .update_all(db)
         .await
         .unwrap();
@@ -919,7 +919,7 @@ async fn g30(db: &Db) -> Value {
     for copy in [first, second] {
         let outcome = match copy
             .change()
-            .name("Cost centre A (North)".to_string())
+            .set(Account::name, "Cost centre A (North)".to_string())
             .update(db)
             .await
         {
@@ -942,23 +942,23 @@ async fn write_journal<E: Primary + InTransaction>(
     legs: &[(&Account, Decimal)],
 ) -> Result<i64> {
     let journal = Journal::new()
-        .book_id(book)
-        .period_id(period)
-        .external_ref(Some(ext_ref.to_string()))
-        .description("import".to_string())
-        .effective_date(day("2026-03-01"))
-        .status("posted".to_string())
-        .posted_at(Some(posting::now()))
-        .reverses_id(None)
+        .set(Journal::book_id, book)
+        .set(Journal::period_id, period)
+        .set(Journal::external_ref, Some(ext_ref.to_string()))
+        .set(Journal::description, "import".to_string())
+        .set(Journal::effective_date, day("2026-03-01"))
+        .set(Journal::status, "posted".to_string())
+        .set(Journal::posted_at, Some(posting::now()))
+        .set(Journal::reverses_id, None)
         .create(tx)
         .await?;
     for (i, (a, amt)) in legs.iter().enumerate() {
         Entry::new()
-            .journal_id(*journal.id.get())
-            .line_no((i + 1) as i16)
-            .account_id(*a.id.get())
-            .amount(*amt)
-            .currency(a.currency.clone())
+            .set(Entry::journal_id, *journal.id.get())
+            .set(Entry::line_no, (i + 1) as i16)
+            .set(Entry::account_id, *a.id.get())
+            .set(Entry::amount, *amt)
+            .set(Entry::currency, a.currency.clone())
             .create(tx)
             .await?;
     }
@@ -1025,14 +1025,14 @@ async fn g31(db: &Db) -> Value {
                         }
                         let (cb, cn) = (cash.balance + debit, cash.entries_count + 1);
                         cash.change()
-                            .balance(cb)
-                            .entries_count(cn)
+                            .set(Account::balance, cb)
+                            .set(Account::entries_count, cn)
                             .update(sp)
                             .await?;
                         let (rb, rn) = (rev.balance - credit, rev.entries_count + 1);
                         rev.change()
-                            .balance(rb)
-                            .entries_count(rn)
+                            .set(Account::balance, rb)
+                            .set(Account::entries_count, rn)
                             .update(sp)
                             .await?;
                         Ok::<_, PostError>(())
@@ -1084,11 +1084,11 @@ async fn g32(db: &Db) -> Value {
         .await
         .unwrap();
     let bad = Entry::new()
-        .journal_id(p5.journal_id)
-        .line_no(3)
-        .account_id(-1)
-        .amount(Decimal::ONE)
-        .currency("USD".to_string())
+        .set(Entry::journal_id, p5.journal_id)
+        .set(Entry::line_no, 3)
+        .set(Entry::account_id, -1)
+        .set(Entry::amount, Decimal::ONE)
+        .set(Entry::currency, "USD".to_string())
         .create(&s5)
         .await;
     let bad = bad.unwrap_err();
@@ -1186,14 +1186,14 @@ async fn g34(db: &Db) -> Value {
                     .iter()
                     .map(|i| {
                         Journal::new()
-                            .book_id(book)
-                            .period_id(period)
-                            .external_ref(Some(format!("bf-{i}")))
-                            .description("backfill".to_string())
-                            .effective_date(day("2026-03-01"))
-                            .status("posted".to_string())
-                            .posted_at(Some(posting::now()))
-                            .reverses_id(None)
+                            .set(Journal::book_id, book)
+                            .set(Journal::period_id, period)
+                            .set(Journal::external_ref, Some(format!("bf-{i}")))
+                            .set(Journal::description, "backfill".to_string())
+                            .set(Journal::effective_date, day("2026-03-01"))
+                            .set(Journal::status, "posted".to_string())
+                            .set(Journal::posted_at, Some(posting::now()))
+                            .set(Journal::reverses_id, None)
                     })
                     .collect();
                 journals += Journal::insert_all(rows).run(tx).await?;
@@ -1216,34 +1216,34 @@ async fn g34(db: &Db) -> Value {
                     let jid = ids[&format!("bf-{i}")];
                     rows.push(
                         Entry::new()
-                            .journal_id(jid)
-                            .line_no(1)
-                            .account_id(a5000)
-                            .amount(amt)
-                            .currency("USD".to_string()),
+                            .set(Entry::journal_id, jid)
+                            .set(Entry::line_no, 1)
+                            .set(Entry::account_id, a5000)
+                            .set(Entry::amount, amt)
+                            .set(Entry::currency, "USD".to_string()),
                     );
                     rows.push(
                         Entry::new()
-                            .journal_id(jid)
-                            .line_no(2)
-                            .account_id(a1000)
-                            .amount(-amt)
-                            .currency("USD".to_string()),
+                            .set(Entry::journal_id, jid)
+                            .set(Entry::line_no, 2)
+                            .set(Entry::account_id, a1000)
+                            .set(Entry::amount, -amt)
+                            .set(Entry::currency, "USD".to_string()),
                     );
                 }
                 entries += Entry::insert_all(rows).run(tx).await?;
             }
             code("5000")
                 .change()
-                .balance(Account::balance + delta)
-                .entries_count(Account::entries_count + 5000)
+                .set(Account::balance, Account::balance + delta)
+                .set(Account::entries_count, Account::entries_count + 5000)
                 .keep_version()
                 .update_all(tx)
                 .await?;
             code("1000")
                 .change()
-                .balance(Account::balance - delta)
-                .entries_count(Account::entries_count + 5000)
+                .set(Account::balance, Account::balance - delta)
+                .set(Account::entries_count, Account::entries_count + 5000)
                 .keep_version()
                 .update_all(tx)
                 .await?;
@@ -1277,8 +1277,8 @@ async fn g35(db: &Db) -> Value {
             let (balance, n) = sums.get(&id).copied().unwrap_or((Decimal::ZERO, 0));
             if a.balance != balance || i64::from(a.entries_count) != n {
                 a.change()
-                    .balance(balance)
-                    .entries_count(n as i32)
+                    .set(Account::balance, balance)
+                    .set(Account::entries_count, n as i32)
                     .update(tx)
                     .await?;
                 changed += 1;
@@ -1296,18 +1296,18 @@ async fn g36(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     for code in ["X-MIN", "X-MAX"] {
         Account::new()
-            .book_id(book)
-            .code(code.to_string())
-            .name(code.to_string())
-            .kind("asset".to_string())
-            .currency("USD".to_string())
-            .parent_id(None)
-            .is_header(false)
-            .allow_negative(false)
-            .overdraft_group(None)
-            .balance(Decimal::ZERO)
-            .entries_count(0)
-            .closed_at(None)
+            .set(Account::book_id, book)
+            .set(Account::code, code.to_string())
+            .set(Account::name, code.to_string())
+            .set(Account::kind, "asset".to_string())
+            .set(Account::currency, "USD".to_string())
+            .set(Account::parent_id, None)
+            .set(Account::is_header, false)
+            .set(Account::allow_negative, false)
+            .set(Account::overdraft_group, None)
+            .set(Account::balance, Decimal::ZERO)
+            .set(Account::entries_count, 0)
+            .set(Account::closed_at, None)
             .create(db)
             .await
             .unwrap();

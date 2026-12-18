@@ -58,8 +58,8 @@ async fn v01(db: &Db) -> Value {
     )
     .unwrap();
     let p = Profile::new()
-        .name("v01")
-        .prefs(AsText(Serialized(doc)))
+        .set(Profile::name, "v01")
+        .set(Profile::prefs, AsText(Serialized(doc)))
         .create(db)
         .await
         .unwrap();
@@ -72,8 +72,8 @@ async fn v02(db: &Db) -> Value {
     let doc: Map =
         serde_json::from_value(json!({"a": 1, "b": ["x", "z"], "c": {"d": "e"}})).unwrap();
     let p = Profile::new()
-        .name("v02")
-        .notes(Coded(doc))
+        .set(Profile::name, "v02")
+        .set(Profile::notes, Coded(doc))
         .create(db)
         .await
         .unwrap();
@@ -88,7 +88,11 @@ async fn v02(db: &Db) -> Value {
 
 /// V03 a stored document of the wrong type: Rails raises `SerializationTypeMismatch` on the read.
 async fn v03(db: &Db) -> Value {
-    let p = Profile::new().name("v03").create(db).await.unwrap();
+    let p = Profile::new()
+        .set(Profile::name, "v03")
+        .create(db)
+        .await
+        .unwrap();
     raw::execute(&format!(
         "UPDATE profiles SET prefs = '[1,2]' WHERE id = {}",
         p.id.get()
@@ -102,8 +106,16 @@ async fn v03(db: &Db) -> Value {
 
 /// V04 the default of a serialized column is a new value each time: no state is shared.
 async fn v04(db: &Db) -> Value {
-    let a = Profile::new().name("v04a").create(db).await.unwrap();
-    let b = Profile::new().name("v04b").create(db).await.unwrap();
+    let a = Profile::new()
+        .set(Profile::name, "v04a")
+        .create(db)
+        .await
+        .unwrap();
+    let b = Profile::new()
+        .set(Profile::name, "v04b")
+        .create(db)
+        .await
+        .unwrap();
     let mut first = Profile::find(a.id, db).await.unwrap();
     let second = Profile::find(b.id, db).await.unwrap();
     let mut tags = first.tags.take().map(|t| t.0 .0).unwrap_or_default();
@@ -118,15 +130,18 @@ async fn v05(db: &Db) -> Value {
     let original = p.prefs.clone().unwrap().0 .0;
     let mut edited = original.clone();
     edited.insert("n".to_owned(), json!(2));
-    let mutated = p.clone().change().prefs(AsText(Serialized(edited.clone())));
+    let mutated = p
+        .clone()
+        .change()
+        .set(Profile::prefs, AsText(Serialized(edited.clone())));
     let reverted = p
         .clone()
         .change()
-        .prefs(AsText(Serialized(edited)))
-        .prefs(AsText(Serialized(original)));
+        .set(Profile::prefs, AsText(Serialized(edited)))
+        .set(Profile::prefs, AsText(Serialized(original)));
     let mut nested = p.prefs.clone().unwrap().0 .0;
     nested.insert("deep".to_owned(), json!({"a": [1]}));
-    let nested = p.change().prefs(AsText(Serialized(nested)));
+    let nested = p.change().set(Profile::prefs, AsText(Serialized(nested)));
     json!({"mutated": mutated.has_changes_to_save(), "reverted": reverted.has_changes_to_save(), "nested": nested.has_changes_to_save(),
            "was": mutated.attribute_was(Profile::prefs).map(|p| p.0 .0)})
 }
@@ -146,7 +161,7 @@ async fn v07(db: &Db) -> Value {
     let doc: Map = serde_json::from_value(json!({"bulk": true, "n": [1, 2]})).unwrap();
     let n = Profile::filter(Profile::name.eq("blank"))
         .change()
-        .prefs(AsText(Serialized(doc)))
+        .set(Profile::prefs, AsText(Serialized(doc)))
         .update_all(db)
         .await
         .unwrap();
@@ -166,14 +181,14 @@ async fn v07(db: &Db) -> Value {
 /// V08 a custom coder: an empty list is stored as the empty string, not NULL; both read back `[]`.
 async fn v08(db: &Db) -> Value {
     let empty = Profile::new()
-        .name("v08e")
-        .csv(Coded(Vec::new()))
+        .set(Profile::name, "v08e")
+        .set(Profile::csv, Coded(Vec::new()))
         .create(db)
         .await
         .unwrap();
     let many = Profile::new()
-        .name("v08m")
-        .csv(Coded(vec!["a".to_owned(), "b c".to_owned()]))
+        .set(Profile::name, "v08m")
+        .set(Profile::csv, Coded(vec!["a".to_owned(), "b c".to_owned()]))
         .create(db)
         .await
         .unwrap();

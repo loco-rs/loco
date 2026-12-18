@@ -5,7 +5,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use loco_orm::__private::Set;
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
@@ -108,10 +107,14 @@ async fn d03(db: &Db) -> Value {
 async fn d04(db: &Db) -> Value {
     let orig = find(db, 1).await;
     // The unsaved state of a record is a changeset; its dup is the create shape with those values.
-    let pending = orig.clone().change().title("unsaved").views(99);
+    let pending = orig
+        .clone()
+        .change()
+        .set(Article::title, "unsaved")
+        .set(Article::views, 99);
     let d = Article::new_from(&orig)
-        .title(pending.attribute(Article::title).unwrap())
-        .views(pending.attribute(Article::views).unwrap());
+        .set(Article::title, pending.attribute(Article::title).unwrap())
+        .set(Article::views, pending.attribute(Article::views).unwrap());
     let mut changed: Vec<&str> = [
         ("body", d.will_save_change_to(Article::body)),
         ("kind", d.will_save_change_to(Article::kind)),
@@ -138,11 +141,11 @@ async fn d04(db: &Db) -> Value {
 }
 
 /// `initialize_dup(other)`: a hook the model writes once.
-fn dup(other: &Article) -> crate::schema::ArticleDraft<(Set, Set, Set)> {
+fn dup(other: &Article) -> loco_orm::Build<Article> {
     let d = Article::new_from(other);
     if HOOK.load(Ordering::Relaxed) {
-        d.slug(format!("{}-copy", other.slug))
-            .title(format!("Copy of {}", other.title))
+        d.set(Article::slug, format!("{}-copy", other.slug))
+            .set(Article::title, format!("Copy of {}", other.title))
     } else {
         d
     }
@@ -215,7 +218,7 @@ async fn d07(db: &Db) -> Value {
         return json!({"error": "not featured"});
     };
     let d = FeaturedArticle::new_from(&f)
-        .slug("beta-copy")
+        .set(FeaturedArticle::slug, "beta-copy")
         .create(db)
         .await
         .unwrap();
@@ -263,15 +266,18 @@ async fn d08(db: &Db) -> Value {
 /// D09 dup of a destroyed record, and of a dup.
 async fn d09(db: &Db) -> Value {
     let x = Article::new()
-        .title("gone")
-        .slug("gone")
-        .views(0)
+        .set(Article::title, "gone")
+        .set(Article::slug, "gone")
+        .set(Article::views, 0)
         .create(db)
         .await
         .unwrap();
     let title = x.title.clone();
     x.destroy(db).await.unwrap();
-    let d = Article::new().title(title.clone()).slug("gone2").views(0);
+    let d = Article::new()
+        .set(Article::title, title.clone())
+        .set(Article::slug, "gone2")
+        .set(Article::views, 0);
     let dd = d.clone();
     json!({"destroyed_dup_new": true, "destroyed_dup_frozen": false, "dup_of_dup_new": true,
            "dup_id": null, "orig_frozen": true, "title": dd.attribute(Article::title)})

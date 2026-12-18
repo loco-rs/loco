@@ -89,7 +89,7 @@ async fn q02(db: &Db) -> Value {
         Item::query().count(c).await.unwrap();
         Item::filter(Item::code.eq("c"))
             .change()
-            .qty(9)
+            .set(Item::qty, 9)
             .update_all(c)
             .await
             .unwrap();
@@ -122,7 +122,7 @@ async fn q04(db: &Db) -> Value {
     watch(db);
     db.clear_schema_cache();
     reset();
-    Item::upsert(Item::new().code("q4a").qty(4))
+    Item::upsert(Item::new().set(Item::code, "q4a").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
         .run(db)
@@ -133,7 +133,7 @@ async fn q04(db: &Db) -> Value {
     db.clear_schema_cache();
     db.load_schema_cache(&dump).unwrap();
     reset();
-    Item::upsert(Item::new().code("q4b").qty(4))
+    Item::upsert(Item::new().set(Item::code, "q4b").set(Item::qty, 4))
         .on_conflict(Item::code)
         .update_all_columns()
         .run(db)
@@ -161,7 +161,7 @@ async fn q05(db: &Db) -> Value {
 /// `code`: Rails' silently ignored assignment is a compile error here.)
 async fn q06(db: &Db) -> Value {
     let item = Item::filter(Item::code.eq("b")).sole(db).await.unwrap();
-    item.change().qty(7).update(db).await.unwrap();
+    item.change().set(Item::qty, 7).update(db).await.unwrap();
     let after = Item::find(item.id, db).await.unwrap();
     json!({"code": after.code, "qty": after.qty})
 }

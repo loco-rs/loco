@@ -83,16 +83,16 @@ impl S {
     }
     async fn validate(self, db: &Db) -> Result<(), Error> {
         let b = Item::new()
-            .title(self.title)
-            .pages(self.pages)
-            .copies(self.copies)
-            .rating(self.rating)
-            .code(self.code)
-            .tag(self.tag)
-            .slug(self.slug)
-            .status(self.status)
-            .reason(self.reason)
-            .note(self.note);
+            .set(Item::title, self.title)
+            .set(Item::pages, self.pages)
+            .set(Item::copies, self.copies)
+            .set(Item::rating, self.rating)
+            .set(Item::code, self.code)
+            .set(Item::tag, self.tag)
+            .set(Item::slug, self.slug)
+            .set(Item::status, self.status)
+            .set(Item::reason, self.reason)
+            .set(Item::note, self.note);
         match self.ctx {
             Some(c) => b.context(c).validate_with(db).await,
             None => b.validate_with(db).await,
@@ -207,7 +207,7 @@ async fn v09(db: &Db) -> Value {
         &stored
             .clone()
             .change()
-            .title("updated")
+            .set(Item::title, "updated")
             .update(db)
             .await
             .map(|_| ()),
@@ -215,7 +215,7 @@ async fn v09(db: &Db) -> Value {
     let update_clear = outcome(
         &stored
             .change()
-            .note(None::<String>)
+            .set(Item::note, None::<String>)
             .update(db)
             .await
             .map(|_| ()),

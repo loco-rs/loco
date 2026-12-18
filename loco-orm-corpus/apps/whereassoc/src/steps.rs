@@ -622,25 +622,25 @@ async fn w12(db: &Db) -> Value {
 async fn w13(db: &Db) -> Value {
     let bo = Author::find(2, db).await.unwrap();
     let new_book = Book::new()
-        .author_id(bo.id)
-        .title("Lambda")
-        .year(2020)
-        .status("draft")
+        .set(Book::author_id, bo.id)
+        .set(Book::title, "Lambda")
+        .set(Book::year, 2020)
+        .set(Book::status, "draft")
         .create(db)
         .await
         .unwrap();
     let extra = Book::new()
-        .author_id(a(5))
-        .publisher_id(Some(Id::<Publisher>::new(3)))
-        .title("Mu")
-        .year(2021)
-        .status("in_print")
+        .set(Book::author_id, a(5))
+        .set(Book::publisher_id, Some(Id::<Publisher>::new(3)))
+        .set(Book::title, "Mu")
+        .set(Book::year, 2021)
+        .set(Book::status, "in_print")
         .create(db)
         .await
         .unwrap();
     Comment::new()
-        .commentable(new_book.id)
-        .body("new")
+        .set_morph(Comment::commentable, new_book.id)
+        .set(Comment::body, "new")
         .create(db)
         .await
         .unwrap();
@@ -669,7 +669,7 @@ async fn w14(db: &Db) -> Value {
         .unwrap();
     Book::filter(Book::id.eq(Id::<Book>::new(3)))
         .change()
-        .publisher_id(Some(Id::<Publisher>::new(1)))
+        .set(Book::publisher_id, Some(Id::<Publisher>::new(1)))
         .no_touch()
         .update_all(db)
         .await

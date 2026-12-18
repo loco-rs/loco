@@ -74,9 +74,12 @@ async fn birds(db: &Db) -> Vec<String> {
 
 /// A01 a new parent with a has_one and a has_many (autosave): all saved, the children carry the parent's key.
 async fn a01(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("Smee"))
-        .has_one(Captain::ship, Ship::new().name("Revenge"))
-        .has_many(Captain::birds, Bird::new().name("Sam").color("red"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Smee"))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, "Revenge"))
+        .has_many(
+            Captain::birds,
+            Bird::new().set(Bird::name, "Sam").set(Bird::color, "red"),
+        )
         .save(db)
         .await;
     let c = r.as_ref().ok().map(|c| *c.id.get());
@@ -91,9 +94,12 @@ async fn a01(db: &Db) -> Value {
 
 /// A02 an invalid child of a new parent (autosave): nothing is saved; the error is `birds.name` / `ship.name`.
 async fn a02(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("Bad"))
-        .has_one(Captain::ship, Ship::new().name(""))
-        .has_many(Captain::birds, Bird::new().name("").color("red"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Bad"))
+        .has_one(Captain::ship, Ship::new().set(Ship::name, ""))
+        .has_many(
+            Captain::birds,
+            Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+        )
         .save(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
@@ -101,9 +107,15 @@ async fn a02(db: &Db) -> Value {
 
 /// A03 `index_errors`: the position of the invalid one in the key.
 async fn a03(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("Idx"))
-        .has_many(Captain::indexed_birds, Bird::new().name("ok").color("red"))
-        .has_many(Captain::indexed_birds, Bird::new().name("").color("red"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Idx"))
+        .has_many(
+            Captain::indexed_birds,
+            Bird::new().set(Bird::name, "ok").set(Bird::color, "red"),
+        )
+        .has_many(
+            Captain::indexed_birds,
+            Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+        )
         .index_errors()
         .save(db)
         .await;
@@ -117,7 +129,7 @@ async fn a04(db: &Db) -> Value {
     let r = Graph::of(&c)
         .has_many(
             Captain::birds,
-            Graph::update(polly.change().name("polly 2")),
+            Graph::update(polly.change().set(Bird::name, "polly 2")),
         )
         .save(db)
         .await;
@@ -131,11 +143,13 @@ async fn a05(db: &Db) -> Value {
     let r = Graph::of(&c)
         .has_many(
             Captain::plain_birds,
-            Graph::update(kiwi.change().name("kiwi 2")),
+            Graph::update(kiwi.change().set(Bird::name, "kiwi 2")),
         )
         .has_many(
             Captain::plain_birds,
-            Bird::new().name("newbie").color("blue"),
+            Bird::new()
+                .set(Bird::name, "newbie")
+                .set(Bird::color, "blue"),
         )
         .save(db)
         .await;
@@ -155,8 +169,8 @@ async fn a06(db: &Db) -> Value {
 
 /// A07 `autosave: false`: an attached ship is not written.
 async fn a07(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("Flint"))
-        .has_one(Captain::manual_ship, Ship::new().name("Walrus"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Flint"))
+        .has_one(Captain::manual_ship, Ship::new().set(Ship::name, "Walrus"))
         .save(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
@@ -164,8 +178,11 @@ async fn a07(db: &Db) -> Value {
 
 /// A08 `validate: false`: an invalid child is not checked and is written (the columns allow NULL).
 async fn a08(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("Lax"))
-        .has_many(Captain::unchecked_birds, Bird::new().name("").color("red"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Lax"))
+        .has_many(
+            Captain::unchecked_birds,
+            Bird::new().set(Bird::name, "").set(Bird::color, "red"),
+        )
         .save(db)
         .await;
     json!({"result": outcome(&r), "counts": counts(db).await})
@@ -173,8 +190,8 @@ async fn a08(db: &Db) -> Value {
 
 /// A09 a `belongs_to` with autosave: the new parent is saved first and its key lands on the child.
 async fn a09(db: &Db) -> Value {
-    let r = Graph::create(Ship::new().name("Pearl"))
-        .belongs_to(Ship::captain, Captain::new().name("Jack"))
+    let r = Graph::create(Ship::new().set(Ship::name, "Pearl"))
+        .belongs_to(Ship::captain, Captain::new().set(Captain::name, "Jack"))
         .save(db)
         .await;
     let linked = match &r {
@@ -189,7 +206,10 @@ async fn a10(db: &Db) -> Value {
     let c = hook(db).await;
     let kiwi = bird(db, "kiwi").await;
     let r = Graph::of(&c)
-        .has_many(Captain::birds, Graph::update(kiwi.change().name("")))
+        .has_many(
+            Captain::birds,
+            Graph::update(kiwi.change().set(Bird::name, "")),
+        )
         .save(db)
         .await;
     json!({"result": outcome(&r), "birds": birds(db).await})

@@ -126,11 +126,11 @@ async fn p04(db: &Db) -> Value {
     // `level_high!` and the others: assign, then save.
     let saved = g
         .change()
-        .level(Some(Level::High))
-        .tier(Some(Tier::Paid))
-        .stage(Some(Stage::Late))
-        .grade(Some(Grade::Silver))
-        .tag(Some(Tag::Blue))
+        .set(Gadget::level, Some(Level::High))
+        .set(Gadget::tier, Some(Tier::Paid))
+        .set(Gadget::stage, Some(Stage::Late))
+        .set(Gadget::grade, Some(Grade::Silver))
+        .set(Gadget::tag, Some(Tag::Blue))
         .update(db)
         .await
         .is_ok();
@@ -148,7 +148,11 @@ async fn raw_tag(db: &Db, sql: &str) -> Value {
 async fn p05(db: &Db) -> Value {
     let g = by_id(db, 3).await;
     let before = json!([lab(&g.level), lab(&g.lane)]);
-    g.change().lane(Some(Lane::Low)).update(db).await.unwrap();
+    g.change()
+        .set(Gadget::lane, Some(Lane::Low))
+        .update(db)
+        .await
+        .unwrap();
     let g = by_id(db, 3).await;
     json!({
         "before": before,
@@ -185,7 +189,7 @@ async fn p06(db: &Db) -> Value {
     });
     Gadget::filter(Gadget::tag.eq(Tag::Red))
         .change()
-        .tag(Some(Tag::Blue))
+        .set(Gadget::tag, Some(Tag::Blue))
         .update_all(db)
         .await
         .unwrap();
@@ -195,7 +199,11 @@ async fn p06(db: &Db) -> Value {
 }
 
 async fn p07(db: &Db) -> Value {
-    let n = Gadget::new().name("p07").create(db).await.unwrap();
+    let n = Gadget::new()
+        .set(Gadget::name, "p07")
+        .create(db)
+        .await
+        .unwrap();
     json!({
         "map": Sw::LABELS.iter().map(|l| ((*l).to_owned(), json!(Sw::from_label(l).map(|v| v as i64)))).collect::<serde_json::Map<_, _>>(),
         "default": n.sw.label(),
@@ -207,11 +215,15 @@ async fn p07(db: &Db) -> Value {
 }
 
 async fn p08(db: &Db) -> Value {
-    let a = Gadget::new().name("p08a").create(db).await.unwrap();
+    let a = Gadget::new()
+        .set(Gadget::name, "p08a")
+        .create(db)
+        .await
+        .unwrap();
     let b = Gadget::new()
-        .name("p08b")
-        .strictv(Strictv::Y)
-        .level(Some(Level::High))
+        .set(Gadget::name, "p08b")
+        .set(Gadget::strictv, Strictv::Y)
+        .set(Gadget::level, Some(Level::High))
         .create(db)
         .await
         .unwrap();
@@ -241,8 +253,8 @@ async fn p09(db: &Db) -> Value {
     let c = attempt(Strictv::from_label("z"));
     let saved = if a.0 {
         Gadget::new()
-            .name("p09a")
-            .strictv(Strictv::X)
+            .set(Gadget::name, "p09a")
+            .set(Gadget::strictv, Strictv::X)
             .create(db)
             .await
             .is_ok()
@@ -342,7 +354,7 @@ async fn p13(db: &Db) -> Value {
 
 async fn p14(db: &Db) -> Value {
     let g = by_id(db, 1).await;
-    let c = g.clone().change().level(Some(Level::High));
+    let c = g.clone().change().set(Gadget::level, Some(Level::High));
     let now = c.attribute(Gadget::level);
     let mem = json!([
         now == Some(Level::High),
@@ -352,7 +364,7 @@ async fn p14(db: &Db) -> Value {
         c.attribute_change(Gadget::level)
             .map(|(a, b)| json!([lab(&a), lab(&b)]))
     ]);
-    let c2 = c.stage(Stage::from_label("late"));
+    let c2 = c.set(Gadget::stage, Stage::from_label("late"));
     let mut changed: Vec<String> = c2.changed().iter().map(|x| x.name().to_owned()).collect();
     changed.sort();
     let stage = c2.attribute(Gadget::stage);
@@ -367,12 +379,13 @@ async fn p14(db: &Db) -> Value {
 
 async fn p15(db: &Db) -> Value {
     let high = || Gadget::filter(Gadget::level.eq(Level::High));
-    let a = high().build(Gadget::new().name("p15a"));
+    let a = high().build(Gadget::new().set(Gadget::name, "p15a"));
     let b = Gadget::filter(Gadget::level.eq(Level::High) & Gadget::tier.eq(Tier::Paid))
-        .create(Gadget::new().name("p15b"), db)
+        .create(Gadget::new().set(Gadget::name, "p15b"), db)
         .await
         .unwrap();
-    let c = Gadget::filter(Gadget::level.ne(Level::High)).build(Gadget::new().name("p15c"));
+    let c = Gadget::filter(Gadget::level.ne(Level::High))
+        .build(Gadget::new().set(Gadget::name, "p15c"));
     json!({
         "a": [lab(&a.get(Gadget::level)), true],
         "b": [lab(&b.level), lab(&b.tier), true],
@@ -386,26 +399,26 @@ async fn p16(db: &Db) -> Value {
     let mut out = serde_json::Map::new();
     let g = g
         .change()
-        .level(Level::from_label("low"))
+        .set(Gadget::level, Level::from_label("low"))
         .update(db)
         .await
         .unwrap();
     out.insert("sym".into(), lab(&g.level));
     let g = g
         .change()
-        .level(Level::from_label("high"))
+        .set(Gadget::level, Level::from_label("high"))
         .update(db)
         .await
         .unwrap();
     out.insert("str".into(), lab(&g.level));
     let g = g
         .change()
-        .level(Level::from_int(0))
+        .set(Gadget::level, Level::from_int(0))
         .update(db)
         .await
         .unwrap();
     out.insert("int".into(), lab(&g.level));
-    let c = g.clone().change().level(Some(Level::Low));
+    let c = g.clone().change().set(Gadget::level, Some(Level::Low));
     out.insert(
         "noop".into(),
         json!([

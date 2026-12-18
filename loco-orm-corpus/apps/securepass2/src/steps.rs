@@ -33,13 +33,17 @@ fn na(why: &str) -> Value {
 
 async fn make(email: &str, db: &Db) -> User {
     User::new()
-        .email(email)
-        .password_digest(Some(User::password_digest.digest("abc123").unwrap()))
-        .recovery_password_digest(Some(
-            User::recovery_password_digest.digest("recover").unwrap(),
-        ))
-        .created_at(now())
-        .updated_at(now())
+        .set(User::email, email)
+        .set(
+            User::password_digest,
+            Some(User::password_digest.digest("abc123").unwrap()),
+        )
+        .set(
+            User::recovery_password_digest,
+            Some(User::recovery_password_digest.digest("recover").unwrap()),
+        )
+        .set(User::created_at, now())
+        .set(User::updated_at, now())
         .create(db)
         .await
         .unwrap()
@@ -94,12 +98,17 @@ async fn p01(db: &Db) -> Value {
 async fn p02(db: &Db) -> Value {
     let u = make("p02@x", db).await;
     let token = User::password_digest.reset_token(&u, db).unwrap();
-    let u = u.change().email("p02-new@x").update(db).await.unwrap();
+    let u = u
+        .change()
+        .set(User::email, "p02-new@x")
+        .update(db)
+        .await
+        .unwrap();
     let after_email = found(&token, db).await;
     let same_pw = User::password_digest.digest("abc123").unwrap();
     let u = u
         .change()
-        .password_digest(Some(same_pw))
+        .set(User::password_digest, Some(same_pw))
         .update(db)
         .await
         .unwrap();
@@ -147,7 +156,10 @@ async fn p05(db: &Db) -> Value {
     let expired = at(901, bang(token.clone())).await;
     let u = u
         .change()
-        .password_digest(Some(User::password_digest.digest("other").unwrap()))
+        .set(
+            User::password_digest,
+            Some(User::password_digest.digest("other").unwrap()),
+        )
         .update(db)
         .await
         .unwrap();

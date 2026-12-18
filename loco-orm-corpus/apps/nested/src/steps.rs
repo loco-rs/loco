@@ -62,12 +62,16 @@ fn bird(name: &str, color: &str) -> BirdParams {
 }
 
 async fn captain(db: &Db, name: &str) -> Captain {
-    Captain::new().name(name).create(db).await.unwrap()
+    Captain::new()
+        .set(Captain::name, name)
+        .create(db)
+        .await
+        .unwrap()
 }
 
 /// N01 `Captain.create!(birds_attributes: [..])`: the nested records are created with the owner.
 async fn n01(db: &Db) -> Value {
-    let made = Graph::create(Captain::new().name("Hook"))
+    let made = Graph::create(Captain::new().set(Captain::name, "Hook"))
         .nested(
             Captain::birds,
             vec![bird("Polly", "green"), bird("Kea", "gray")],
@@ -143,9 +147,9 @@ async fn n05(db: &Db) -> Value {
         .unwrap();
     let other = captain(db, "Other").await;
     let theirs = Bird::new()
-        .name("Theirs")
-        .color("red")
-        .captain_id(other.id)
+        .set(Bird::name, "Theirs")
+        .set(Bird::color, "red")
+        .set(Bird::captain_id, other.id)
         .create(db)
         .await
         .unwrap();
@@ -164,7 +168,7 @@ async fn n05(db: &Db) -> Value {
 /// (`index_errors`), nothing saved.
 async fn n06(db: &Db) -> Value {
     let before = Bird::query().count(db).await.unwrap();
-    let r = Graph::create(Captain::new().name("Bad"))
+    let r = Graph::create(Captain::new().set(Captain::name, "Bad"))
         .nested(Captain::birds, vec![bird("ok", "red"), bird("", "red")])
         .save(db)
         .await;
@@ -175,7 +179,7 @@ async fn n06(db: &Db) -> Value {
 
 /// N07 the same without `index_errors` (`toys`): the attribute is `toys.name`.
 async fn n07(db: &Db) -> Value {
-    let r = Graph::create(Captain::new().name("BadToys"))
+    let r = Graph::create(Captain::new().set(Captain::name, "BadToys"))
         .nested(
             Captain::toys,
             vec![ToyParams::new().name("fine"), ToyParams::new().name("")],
@@ -330,7 +334,7 @@ async fn n15(db: &Db) -> Value {
 
 /// N16 `belongs_to` with nested attributes: `Ship.create!(captain_attributes: {..})` creates the owner.
 async fn n16(db: &Db) -> Value {
-    let ship = Graph::create(Ship::new().name("Adrift"))
+    let ship = Graph::create(Ship::new().set(Ship::name, "Adrift"))
         .nested(Ship::captain, CaptainParams::new().name("Auto"))
         .save(db)
         .await
@@ -402,7 +406,7 @@ fn part(name: &str) -> PartParams {
 
 /// N19 attributes of nested attributes: `birds_attributes: [{ parts_attributes: [..] }]`, one transaction.
 async fn n19(db: &Db) -> Value {
-    let made = Graph::create(Captain::new().name("Deep"))
+    let made = Graph::create(Captain::new().set(Captain::name, "Deep"))
         .nested(
             Captain::birds,
             vec![
@@ -454,7 +458,7 @@ async fn n21(db: &Db) -> Value {
         Bird::query().count(db).await.unwrap(),
         Part::query().count(db).await.unwrap(),
     );
-    let r = Graph::create(Captain::new().name("DeepBad"))
+    let r = Graph::create(Captain::new().set(Captain::name, "DeepBad"))
         .nested(
             Captain::birds,
             vec![bird("Ok", "red").parts_attributes(vec![part("fine"), part("")])],
@@ -530,16 +534,20 @@ async fn n24(db: &Db) -> Value {
 /// N25 `dependent: :destroy_async` (Rails with the `:inline` queue): the children are destroyed once the
 /// owner's transaction has committed.
 async fn n25(db: &Db) -> Value {
-    let y = Yard::new().name("async").create(db).await.unwrap();
-    Peg::new()
-        .name("a1")
-        .yard_id(y.id)
+    let y = Yard::new()
+        .set(Yard::name, "async")
         .create(db)
         .await
         .unwrap();
     Peg::new()
-        .name("a2")
-        .yard_id(y.id)
+        .set(Peg::name, "a1")
+        .set(Peg::yard_id, y.id)
+        .create(db)
+        .await
+        .unwrap();
+    Peg::new()
+        .set(Peg::name, "a2")
+        .set(Peg::yard_id, y.id)
         .create(db)
         .await
         .unwrap();
@@ -551,16 +559,20 @@ async fn n25(db: &Db) -> Value {
 
 /// N26 an owner whose destroy is rolled back enqueues nothing: its children stay.
 async fn n26(db: &Db) -> Value {
-    let y = Yard::new().name("rolled").create(db).await.unwrap();
-    Peg::new()
-        .name("keep-1")
-        .yard_id(y.id)
+    let y = Yard::new()
+        .set(Yard::name, "rolled")
         .create(db)
         .await
         .unwrap();
     Peg::new()
-        .name("keep-2")
-        .yard_id(y.id)
+        .set(Peg::name, "keep-1")
+        .set(Peg::yard_id, y.id)
+        .create(db)
+        .await
+        .unwrap();
+    Peg::new()
+        .set(Peg::name, "keep-2")
+        .set(Peg::yard_id, y.id)
         .create(db)
         .await
         .unwrap();

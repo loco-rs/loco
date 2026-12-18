@@ -67,7 +67,10 @@ async fn close_one(tx: &impl loco_orm::Primary, a: Auction) -> loco_orm::Result<
         None => a.bids_count > 0,
     };
     let status = if met { "sold" } else { "unsold" };
-    a.change().status(status.to_string()).update(tx).await?;
+    a.change()
+        .set(Auction::status, status.to_string())
+        .update(tx)
+        .await?;
     Ok(status)
 }
 
@@ -123,14 +126,14 @@ async fn place_optimistic(
             return Ok(Placed::TooLow);
         }
         a.change()
-            .current_price_cents(amount)
-            .high_bidder_id(Some(Id::new(bidder)))
+            .set(Auction::current_price_cents, amount)
+            .set(Auction::high_bidder_id, Some(Id::new(bidder)))
             .update(tx)
             .await?;
         Bid::new()
-            .auction_id(Id::new(auction))
-            .bidder_id(Id::new(bidder))
-            .amount_cents(amount)
+            .set(Bid::auction_id, Id::new(auction))
+            .set(Bid::bidder_id, Id::new(bidder))
+            .set(Bid::amount_cents, amount)
             .create(tx)
             .await?;
         Ok(Placed::Ok)
@@ -152,14 +155,14 @@ async fn place_locked(db: &Db, auction: i64, bidder: i64, amount: i64) -> loco_o
             return Ok(Placed::TooLow);
         }
         a.change()
-            .current_price_cents(amount)
-            .high_bidder_id(Some(Id::new(bidder)))
+            .set(Auction::current_price_cents, amount)
+            .set(Auction::high_bidder_id, Some(Id::new(bidder)))
             .update(tx)
             .await?;
         Bid::new()
-            .auction_id(Id::new(auction))
-            .bidder_id(Id::new(bidder))
-            .amount_cents(amount)
+            .set(Bid::auction_id, Id::new(auction))
+            .set(Bid::bidder_id, Id::new(bidder))
+            .set(Bid::amount_cents, amount)
             .create(tx)
             .await?;
         Ok(Placed::Ok)
@@ -199,12 +202,12 @@ async fn a05(db: &Db) -> Value {
     let a2 = Auction::find(Id::new(8), db).await.unwrap();
     let r1 = a1
         .change()
-        .title("lot 8 (relisted)".to_string())
+        .set(Auction::title, "lot 8 (relisted)".to_string())
         .update(db)
         .await;
     let r2 = a2
         .change()
-        .title("lot 8 (other)".to_string())
+        .set(Auction::title, "lot 8 (other)".to_string())
         .update(db)
         .await;
     let l = |r: &loco_orm::Result<Auction>| match r {
@@ -226,8 +229,8 @@ async fn a06(db: &Db) -> Value {
         a.watchers_count,
     );
     Watching::new()
-        .auction_id(Id::new(9))
-        .user_id(Id::new(1))
+        .set(Watching::auction_id, Id::new(9))
+        .set(Watching::user_id, Id::new(1))
         .create(db)
         .await
         .unwrap();
@@ -416,8 +419,8 @@ async fn r03(db: &Db) -> Value {
                 let r = db
                     .transaction(async |tx| -> loco_orm::Result<()> {
                         Watching::new()
-                            .auction_id(Id::new(5))
-                            .user_id(Id::new(k as i64 + 1))
+                            .set(Watching::auction_id, Id::new(5))
+                            .set(Watching::user_id, Id::new(k as i64 + 1))
                             .create(tx)
                             .await?;
                         Ok(())

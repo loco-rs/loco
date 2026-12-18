@@ -54,10 +54,10 @@ async fn ids(q: Query<User>, db: &Db) -> Vec<i64> {
 /// N01 create with messy input, read back.
 async fn n01(db: &Db) -> Value {
     let u = User::new()
-        .email(" ANN2@Example.COM ")
-        .phone(Some("(555) 100-5".to_owned()))
-        .nickname(Some("  Nick ".to_owned()))
-        .code("z9")
+        .set(User::email, " ANN2@Example.COM ")
+        .set(User::phone, Some("(555) 100-5".to_owned()))
+        .set(User::nickname, Some("  Nick ".to_owned()))
+        .set(User::code, "z9")
         .create(db)
         .await
         .unwrap();
@@ -67,10 +67,10 @@ async fn n01(db: &Db) -> Value {
 /// N02 an assignment is normalized at once.
 async fn n02(_db: &Db) -> Value {
     let u = User::new()
-        .email("  X@Y.Z ")
-        .phone(Some("1-2-3".to_owned()))
-        .nickname(Some(" nn ".to_owned()))
-        .code("ab");
+        .set(User::email, "  X@Y.Z ")
+        .set(User::phone, Some("1-2-3".to_owned()))
+        .set(User::nickname, Some(" nn ".to_owned()))
+        .set(User::code, "ab");
     json!({
         "email": u.attribute(User::email), "phone": u.attribute(User::phone),
         "nickname": u.attribute(User::nickname), "code": u.attribute(User::code),
@@ -92,10 +92,10 @@ async fn n03(_db: &Db) -> Value {
 /// N04 a value that normalizes to nothing is NULL.
 async fn n04(db: &Db) -> Value {
     let u = User::new()
-        .email("n4@x")
-        .phone(Some("---".to_owned()))
-        .nickname(Some("n".to_owned()))
-        .code("c")
+        .set(User::email, "n4@x")
+        .set(User::phone, Some("---".to_owned()))
+        .set(User::nickname, Some("n".to_owned()))
+        .set(User::code, "c")
         .create(db)
         .await
         .unwrap();
@@ -105,10 +105,10 @@ async fn n04(db: &Db) -> Value {
 /// N05 `apply_to_nil` off: a nil is not normalized.
 async fn n05(db: &Db) -> Value {
     let u = User::new()
-        .email("n5@x")
-        .phone(None::<String>)
-        .nickname(Some("n".to_owned()))
-        .code("c")
+        .set(User::email, "n5@x")
+        .set(User::phone, None::<String>)
+        .set(User::nickname, Some("n".to_owned()))
+        .set(User::code, "c")
         .create(db)
         .await
         .unwrap();
@@ -118,15 +118,15 @@ async fn n05(db: &Db) -> Value {
 /// N06 `apply_to_nil` on: an assigned nil is normalized; a column never assigned stays NULL.
 async fn n06(db: &Db) -> Value {
     let explicit = User::new()
-        .email("n6@x")
-        .nickname(None::<String>)
-        .code("c")
+        .set(User::email, "n6@x")
+        .set(User::nickname, None::<String>)
+        .set(User::code, "c")
         .create(db)
         .await
         .unwrap();
     let omitted = User::new()
-        .email("n6b@x")
-        .code("c")
+        .set(User::email, "n6b@x")
+        .set(User::code, "c")
         .create(db)
         .await
         .unwrap();
@@ -179,8 +179,8 @@ async fn n11(db: &Db) -> Value {
     find(2, db)
         .await
         .change()
-        .email("  NEW@X.Org ")
-        .code("zz")
+        .set(User::email, "  NEW@X.Org ")
+        .set(User::code, "zz")
         .update(db)
         .await
         .unwrap();
@@ -190,8 +190,11 @@ async fn n11(db: &Db) -> Value {
 /// N12 an assignment that normalizes to the stored value is no change.
 async fn n12(db: &Db) -> Value {
     let u = find(1, db).await;
-    let same = u.change().email(" ANN@example.com ").has_changes_to_save();
-    let c = u.change().email(" other@example.com ");
+    let same = u
+        .change()
+        .set(User::email, " ANN@example.com ")
+        .has_changes_to_save();
+    let c = u.change().set(User::email, " other@example.com ");
     let changes: Vec<Value> = c
         .changes()
         .iter()
@@ -203,9 +206,9 @@ async fn n12(db: &Db) -> Value {
 /// N13 an encrypted attribute, normalized: stored encrypted, found by the plain or the dashed value.
 async fn n13(db: &Db) -> Value {
     let u = User::new()
-        .email("ssn@x")
-        .code("s")
-        .ssn(Some(Encrypted::<Ssn>::new("111-22-3333")))
+        .set(User::email, "ssn@x")
+        .set(User::code, "s")
+        .set(User::ssn, Some(Encrypted::<Ssn>::new("111-22-3333")))
         .create(db)
         .await
         .unwrap();
@@ -223,8 +226,8 @@ async fn n13(db: &Db) -> Value {
 async fn n14(db: &Db) -> Value {
     User::filter(User::id.eq(Id::from(3)))
         .change()
-        .code("lower")
-        .email("  UP@X ")
+        .set(User::code, "lower")
+        .set(User::email, "  UP@X ")
         .update_all(db)
         .await
         .unwrap();

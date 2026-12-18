@@ -150,12 +150,22 @@ async fn e07(db: &Db) -> Value {
 
 /// E08 autosave creates new children and a new has_one with the new owner.
 async fn e08(db: &Db) -> Value {
-    let e = Graph::create(Estate::new().name("Newhall").status("idle"))
-        .has_many(Estate::parcels, Parcel::new().label("N1").acres(4))
-        .has_many(Estate::parcels, Parcel::new().label("N2").acres(6))
-        .has_one(Estate::deed, Deed::new().title("New deed"))
-        .save(db)
-        .await;
+    let e = Graph::create(
+        Estate::new()
+            .set(Estate::name, "Newhall")
+            .set(Estate::status, "idle"),
+    )
+    .has_many(
+        Estate::parcels,
+        Parcel::new().set(Parcel::label, "N1").set(Parcel::acres, 4),
+    )
+    .has_many(
+        Estate::parcels,
+        Parcel::new().set(Parcel::label, "N2").set(Parcel::acres, 6),
+    )
+    .has_one(Estate::deed, Deed::new().set(Deed::title, "New deed"))
+    .save(db)
+    .await;
     let saved = e.is_ok();
     let e = e.unwrap();
     let parcels: Vec<(String, i32)> = e
@@ -190,8 +200,14 @@ async fn e09(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let saved = Graph::of(&e)
-        .has_many(Estate::parcels, Graph::update(p1.change().acres(99)))
-        .has_many(Estate::liens, Graph::update(l.change().amount(1)))
+        .has_many(
+            Estate::parcels,
+            Graph::update(p1.change().set(Parcel::acres, 99)),
+        )
+        .has_many(
+            Estate::liens,
+            Graph::update(l.change().set(Lien::amount, 1)),
+        )
         .save(db)
         .await
         .is_ok();
@@ -229,7 +245,10 @@ async fn e11(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     let before = Parcel::query().count(db).await.unwrap();
     let r = Graph::of(&e)
-        .has_many(Estate::parcels, Parcel::new().label("").acres(0))
+        .has_many(
+            Estate::parcels,
+            Parcel::new().set(Parcel::label, "").set(Parcel::acres, 0),
+        )
         .save(db)
         .await;
     json!({
@@ -241,10 +260,14 @@ async fn e11(db: &Db) -> Value {
 
 /// E12 validates_associated on a has_one.
 async fn e12(db: &Db) -> Value {
-    let r = Graph::create(Estate::new().name("Bare").status("idle"))
-        .has_one(Estate::deed, Deed::new().title(""))
-        .save(db)
-        .await;
+    let r = Graph::create(
+        Estate::new()
+            .set(Estate::name, "Bare")
+            .set(Estate::status, "idle"),
+    )
+    .has_one(Estate::deed, Deed::new().set(Deed::title, ""))
+    .save(db)
+    .await;
     json!({
         "saved": r.is_ok(),
         "messages": r.as_ref().err().map(messages).unwrap_or_default(),
@@ -254,8 +277,13 @@ async fn e12(db: &Db) -> Value {
 
 /// E13 a new belongs_to parent is saved first.
 async fn e13(db: &Db) -> Value {
-    let r = Graph::create(Parcel::new().label("Z1").acres(2))
-        .belongs_to(Parcel::estate, Estate::new().name("Zeta").status("idle"))
+    let r = Graph::create(Parcel::new().set(Parcel::label, "Z1").set(Parcel::acres, 2))
+        .belongs_to(
+            Parcel::estate,
+            Estate::new()
+                .set(Estate::name, "Zeta")
+                .set(Estate::status, "idle"),
+        )
         .save(db)
         .await;
     let p = Parcel::filter(Parcel::label.eq("Z1"))
@@ -268,11 +296,21 @@ async fn e13(db: &Db) -> Value {
 
 /// E14 the second child is invalid: nothing is written, not even the owner or the first child.
 async fn e14(db: &Db) -> Value {
-    let r = Graph::create(Estate::new().name("Atomic").status("idle"))
-        .has_many(Estate::parcels, Parcel::new().label("G").acres(1))
-        .has_many(Estate::parcels, Parcel::new().label("").acres(1))
-        .save(db)
-        .await;
+    let r = Graph::create(
+        Estate::new()
+            .set(Estate::name, "Atomic")
+            .set(Estate::status, "idle"),
+    )
+    .has_many(
+        Estate::parcels,
+        Parcel::new().set(Parcel::label, "G").set(Parcel::acres, 1),
+    )
+    .has_many(
+        Estate::parcels,
+        Parcel::new().set(Parcel::label, "").set(Parcel::acres, 1),
+    )
+    .save(db)
+    .await;
     json!({
         "saved": r.is_ok(),
         "estate": Estate::filter(Estate::name.eq("Atomic")).exists(db).await.unwrap(),
@@ -285,7 +323,7 @@ async fn e14(db: &Db) -> Value {
 async fn e15(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     e.assoc(Estate::deed)
-        .set_new(Deed::new().title("Second deed"), db)
+        .set_new(Deed::new().set(Deed::title, "Second deed"), db)
         .await
         .unwrap();
     json!({
@@ -311,8 +349,8 @@ async fn e17(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     for a in [7, 8] {
         Lien::new()
-            .estate_id(e.id)
-            .amount(a)
+            .set(Lien::estate_id, e.id)
+            .set(Lien::amount, a)
             .create(db)
             .await
             .unwrap();
@@ -332,8 +370,8 @@ async fn e17(db: &Db) -> Value {
     let log = norm(take_history());
     for a in [9, 10] {
         Lien::new()
-            .estate_id(e.id)
-            .amount(a)
+            .set(Lien::estate_id, e.id)
+            .set(Lien::amount, a)
             .create(db)
             .await
             .unwrap();

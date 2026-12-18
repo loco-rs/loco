@@ -50,8 +50,8 @@ fn t(n: i64) -> Id<Topic> {
 
 async fn reply(db: &Db, topic: i64, body: &str) -> Reply {
     Reply::new()
-        .topic_id(t(topic))
-        .body(body)
+        .set(Reply::topic_id, t(topic))
+        .set(Reply::body, body)
         .create(db)
         .await
         .unwrap()
@@ -83,7 +83,11 @@ async fn k03(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    r.change().topic_id(t(2)).update(db).await.unwrap();
+    r.change()
+        .set(Reply::topic_id, t(2))
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
@@ -121,14 +125,14 @@ async fn k06(db: &Db) -> Value {
 /// K07 notes: a custom counter column (`notes_total`) and `touch: true` on the owner.
 async fn k07(db: &Db) -> Value {
     Note::new()
-        .topic_id(t(1))
-        .body("n1")
+        .set(Note::topic_id, t(1))
+        .set(Note::body, "n1")
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .topic_id(t(1))
-        .body("n2")
+        .set(Note::topic_id, t(1))
+        .set(Note::body, "n2")
         .create(db)
         .await
         .unwrap();
@@ -149,20 +153,20 @@ async fn k08(db: &Db) -> Value {
 /// K09 polymorphic comments on a topic and on a photo.
 async fn k09(db: &Db) -> Value {
     Comment::new()
-        .commentable(t(1))
-        .body("c1")
+        .set_morph(Comment::commentable, t(1))
+        .set(Comment::body, "c1")
         .create(db)
         .await
         .unwrap();
     Comment::new()
-        .commentable(t(1))
-        .body("c2")
+        .set_morph(Comment::commentable, t(1))
+        .set(Comment::body, "c2")
         .create(db)
         .await
         .unwrap();
     Comment::new()
-        .commentable(Id::<Photo>::new(1))
-        .body("c3")
+        .set_morph(Comment::commentable, Id::<Photo>::new(1))
+        .set(Comment::body, "c3")
         .create(db)
         .await
         .unwrap();
@@ -177,7 +181,7 @@ async fn k10(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     c.change()
-        .commentable(Id::<Photo>::new(1))
+        .set_morph(Comment::commentable, Id::<Photo>::new(1))
         .update(db)
         .await
         .unwrap();
@@ -267,8 +271,8 @@ async fn k15(db: &Db) -> Value {
 /// K16 a reply for a topic that does not exist: the foreign key refuses, no counter moves.
 async fn k16(db: &Db) -> Value {
     let r = Reply::new()
-        .topic_id(t(999))
-        .body("orphan")
+        .set(Reply::topic_id, t(999))
+        .set(Reply::body, "orphan")
         .create(db)
         .await;
     json!({"error": r.err().map(|e| e.label().to_string())})
@@ -279,8 +283,8 @@ async fn k17(db: &Db) -> Value {
     let r: Result<()> = db
         .transaction(async |tx| {
             Reply::new()
-                .topic_id(t(1))
-                .body("rolled")
+                .set(Reply::topic_id, t(1))
+                .set(Reply::body, "rolled")
                 .create(tx)
                 .await?;
             Err(Error::Configuration("rollback".into()))

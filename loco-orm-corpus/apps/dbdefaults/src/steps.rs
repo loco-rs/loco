@@ -57,16 +57,16 @@ async fn g02(db: &Db) -> Value {
 /// refused on a NOT NULL one.
 async fn g03(db: &Db) -> Value {
     let given = Thing::new()
-        .label("given")
-        .rank(7)
-        .code(Some("zz".to_owned()))
-        .ratio(Some(2.5))
+        .set(Thing::label, "given")
+        .set(Thing::rank, 7)
+        .set(Thing::code, Some("zz".to_owned()))
+        .set(Thing::ratio, Some(2.5))
         .create(db)
         .await
         .unwrap();
     let nil_code = Thing::new()
-        .code(None)
-        .ratio(None)
+        .set(Thing::code, None)
+        .set(Thing::ratio, None)
         .create(db)
         .await
         .unwrap();
@@ -76,7 +76,13 @@ async fn g03(db: &Db) -> Value {
 /// G04 an update to nil is NULL, not the default; a reload sees the stored row.
 async fn g04(db: &Db) -> Value {
     let t = Thing::new().create(db).await.unwrap();
-    let t = t.change().ratio(None).code(None).update(db).await.unwrap();
+    let t = t
+        .change()
+        .set(Thing::ratio, None)
+        .set(Thing::code, None)
+        .update(db)
+        .await
+        .unwrap();
     let after = view(&t);
     let reloaded = view(&t.reload(db).await.unwrap());
     json!({"after": after, "reloaded": reloaded})
@@ -115,9 +121,9 @@ async fn g07(db: &Db) -> Value {
     let rows = Thing::query()
         .create_all(
             vec![
-                Thing::new().label("a"),
-                Thing::new().label("b"),
-                Thing::new().label("c"),
+                Thing::new().set(Thing::label, "a"),
+                Thing::new().set(Thing::label, "b"),
+                Thing::new().set(Thing::label, "c"),
             ],
             db,
         )

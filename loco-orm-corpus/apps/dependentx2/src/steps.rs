@@ -80,7 +80,11 @@ async fn counts(db: &Db) -> Value {
 }
 
 async fn person(db: &Db, name: &str) -> Person {
-    Person::new().name(name).create(db).await.unwrap()
+    Person::new()
+        .set(Person::name, name)
+        .create(db)
+        .await
+        .unwrap()
 }
 
 /// The text of the refusal, without the `Validation failed: ` Rails puts only on `errors.full_messages` of a raise.
@@ -96,45 +100,45 @@ async fn z01(db: &Db) -> Value {
     let p = person(db, "ann").await;
     for n in ["p1", "p2"] {
         let post = Post::new()
-            .name(n)
-            .person_id(p.id)
+            .set(Post::name, n)
+            .set(Post::person_id, p.id)
             .create(db)
             .await
             .unwrap();
         Comment::new()
-            .name(format!("c-{n}"))
-            .commentable(CommentCommentable::Post(post.id))
+            .set(Comment::name, format!("c-{n}"))
+            .set_morph(Comment::commentable, CommentCommentable::Post(post.id))
             .create(db)
             .await
             .unwrap();
     }
     Note::new()
-        .name("n")
-        .person_id(p.id)
+        .set(Note::name, "n")
+        .set(Note::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Tag::new()
-        .name("t")
-        .person_id(p.id)
+        .set(Tag::name, "t")
+        .set(Tag::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Profile::new()
-        .name("pr")
-        .person_id(p.id)
+        .set(Profile::name, "pr")
+        .set(Profile::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Avatar::new()
-        .name("av")
-        .person_id(p.id)
+        .set(Avatar::name, "av")
+        .set(Avatar::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Badge::new()
-        .name("bd")
-        .person_id(p.id)
+        .set(Badge::name, "bd")
+        .set(Badge::person_id, p.id)
         .create(db)
         .await
         .unwrap();
@@ -147,8 +151,8 @@ async fn z01(db: &Db) -> Value {
 async fn z02(db: &Db) -> Value {
     let p = person(db, "bob").await;
     Lock::new()
-        .name("l")
-        .person_id(p.id)
+        .set(Lock::name, "l")
+        .set(Lock::person_id, p.id)
         .create(db)
         .await
         .unwrap();
@@ -161,8 +165,8 @@ async fn z02(db: &Db) -> Value {
 async fn z03(db: &Db) -> Value {
     let p = person(db, "cy").await;
     Guard::new()
-        .name("g")
-        .person_id(p.id)
+        .set(Guard::name, "g")
+        .set(Guard::person_id, p.id)
         .create(db)
         .await
         .unwrap();
@@ -175,8 +179,8 @@ async fn z03(db: &Db) -> Value {
 async fn z04(db: &Db) -> Value {
     let p = person(db, "dee").await;
     Seal::new()
-        .name("s")
-        .person_id(p.id)
+        .set(Seal::name, "s")
+        .set(Seal::person_id, p.id)
         .create(db)
         .await
         .unwrap();
@@ -189,8 +193,8 @@ async fn z04(db: &Db) -> Value {
 async fn z05(db: &Db) -> Value {
     let p = person(db, "eve").await;
     Stamp::new()
-        .name("st")
-        .person_id(p.id)
+        .set(Stamp::name, "st")
+        .set(Stamp::person_id, p.id)
         .create(db)
         .await
         .unwrap();
@@ -203,10 +207,10 @@ async fn z05(db: &Db) -> Value {
 async fn z06(db: &Db) -> Value {
     let p = person(db, "fay").await;
     for n in ["g1", "g2"] {
-        let g = Group::new().name(n).create(db).await.unwrap();
+        let g = Group::new().set(Group::name, n).create(db).await.unwrap();
         Membership::new()
-            .person_id(p.id)
-            .group_id(g.id)
+            .set(Membership::person_id, p.id)
+            .set(Membership::group_id, g.id)
             .create(db)
             .await
             .unwrap();
@@ -218,8 +222,12 @@ async fn z06(db: &Db) -> Value {
 
 /// Z07 a polymorphic `has_many`: `:destroy` for a post, `:delete_all` for a photo; only its own comments go.
 async fn z07(db: &Db) -> Value {
-    let post = Post::new().name("pp").create(db).await.unwrap();
-    let photo = Photo::new().name("ph").create(db).await.unwrap();
+    let post = Post::new().set(Post::name, "pp").create(db).await.unwrap();
+    let photo = Photo::new()
+        .set(Photo::name, "ph")
+        .create(db)
+        .await
+        .unwrap();
     for (n, who) in [
         ("a", CommentCommentable::Post(post.id)),
         ("b", CommentCommentable::Post(post.id)),
@@ -227,16 +235,20 @@ async fn z07(db: &Db) -> Value {
         ("d", CommentCommentable::Photo(photo.id)),
     ] {
         Comment::new()
-            .name(n)
-            .commentable(who)
+            .set(Comment::name, n)
+            .set_morph(Comment::commentable, who)
             .create(db)
             .await
             .unwrap();
     }
-    let other = Post::new().name("keep").create(db).await.unwrap();
+    let other = Post::new()
+        .set(Post::name, "keep")
+        .create(db)
+        .await
+        .unwrap();
     Comment::new()
-        .name("k")
-        .commentable(CommentCommentable::Post(other.id))
+        .set(Comment::name, "k")
+        .set_morph(Comment::commentable, CommentCommentable::Post(other.id))
         .create(db)
         .await
         .unwrap();
@@ -254,20 +266,20 @@ async fn z07(db: &Db) -> Value {
 async fn z08(db: &Db) -> Value {
     let p = person(db, "gus").await;
     Post::new()
-        .name("px")
-        .person_id(p.id)
+        .set(Post::name, "px")
+        .set(Post::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .name("nx")
-        .person_id(p.id)
+        .set(Note::name, "nx")
+        .set(Note::person_id, p.id)
         .create(db)
         .await
         .unwrap();
     Guard::new()
-        .name("gx")
-        .person_id(p.id)
+        .set(Guard::name, "gx")
+        .set(Guard::person_id, p.id)
         .create(db)
         .await
         .unwrap();

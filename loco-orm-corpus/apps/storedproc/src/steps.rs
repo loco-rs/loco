@@ -93,10 +93,10 @@ async fn s04(db: &Db) -> Value {
 async fn s05(db: &Db) -> Value {
     let before = PublishedPost::query().count(db).await.unwrap();
     let post = Post::new()
-        .author_id(Id::<Author>::from(3))
-        .title("tmp")
-        .status("published")
-        .views(5)
+        .set(Post::author_id, Id::<Author>::from(3))
+        .set(Post::title, "tmp")
+        .set(Post::status, "published")
+        .set(Post::views, 5)
         .create(db)
         .await
         .unwrap();

@@ -142,7 +142,7 @@ async fn d07(db: &Db) -> Value {
     let bad = db
         .transaction::<_, (), Error>(async |tx| {
             KidDeferred::new()
-                .parent_id(Id::new(999))
+                .set(KidDeferred::parent_id, Id::new(999))
                 .create(tx)
                 .await?;
             Ok(())
@@ -150,8 +150,15 @@ async fn d07(db: &Db) -> Value {
         .await;
     let fixed = db
         .transaction::<_, (), Error>(async |tx| {
-            KidDeferred::new().parent_id(Id::new(77)).create(tx).await?;
-            Parent::new().name("p77").id(Id::new(77)).create(tx).await?;
+            KidDeferred::new()
+                .set(KidDeferred::parent_id, Id::new(77))
+                .create(tx)
+                .await?;
+            Parent::new()
+                .set(Parent::name, "p77")
+                .set(Parent::id, Id::new(77))
+                .create(tx)
+                .await?;
             Ok(())
         })
         .await;
@@ -163,7 +170,7 @@ async fn d08(db: &Db) -> Value {
     // The pinned form: the block's statements share the connection whose switch was flipped.
     let inside = disable_referential_integrity_pinned::<_, Error, _>(db, async |conn| {
         KidRestrict::new()
-            .parent_id(Id::new(555))
+            .set(KidRestrict::parent_id, Id::new(555))
             .create(conn)
             .await?;
         Ok(())
@@ -171,13 +178,19 @@ async fn d08(db: &Db) -> Value {
     .await;
     let check = check_all_foreign_keys_valid(db).await;
     // enforcement is back
-    let after = KidRestrict::new().parent_id(Id::new(556)).create(db).await;
+    let after = KidRestrict::new()
+        .set(KidRestrict::parent_id, Id::new(556))
+        .create(db)
+        .await;
     json!({"inside": label(inside), "check": label(check), "after": label(after)})
 }
 
 /// D09 the class of an orphan insert and of a parent key change under each action.
 async fn d09(db: &Db) -> Value {
-    let orphan = KidCascade::new().parent_id(Id::new(888)).create(db).await;
+    let orphan = KidCascade::new()
+        .set(KidCascade::parent_id, Id::new(888))
+        .create(db)
+        .await;
     let key_change = Parent::find(4, db)
         .await
         .unwrap()

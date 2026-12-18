@@ -632,30 +632,30 @@ async fn try_send(
         let seq = c.last_message_seq + 1;
         let now = crate::r#gen::now();
         let m = Message::new()
-            .id(id)
-            .conversation_id(conv)
-            .seq(seq)
-            .sender_id(sender)
-            .parent_id(parent)
-            .body(body.to_string())
-            .client_msg_id(client_msg_id.to_string())
-            .reply_count(0)
-            .created_at(now)
+            .set(Message::id, id)
+            .set(Message::conversation_id, conv)
+            .set(Message::seq, seq)
+            .set(Message::sender_id, sender)
+            .set(Message::parent_id, parent)
+            .set(Message::body, body.to_string())
+            .set(Message::client_msg_id, client_msg_id.to_string())
+            .set(Message::reply_count, 0)
+            .set(Message::created_at, now)
             .create(tx)
             .await?;
         Conversation::filter(Conversation::id.eq(conv))
             .change()
-            .last_message_seq(seq)
-            .last_message_at(now)
-            .message_count(c.message_count + 1)
-            .updated_at(now)
+            .set(Conversation::last_message_seq, seq)
+            .set(Conversation::last_message_at, now)
+            .set(Conversation::message_count, c.message_count + 1)
+            .set(Conversation::updated_at, now)
             .update_all(tx)
             .await?;
         if let Some(p) = parent {
             let root = Message::find(p, tx).await?;
             Message::filter(Message::id.eq(p))
                 .change()
-                .reply_count(root.reply_count + 1)
+                .set(Message::reply_count, root.reply_count + 1)
                 .update_all(tx)
                 .await?;
         }
@@ -678,8 +678,8 @@ async fn try_send(
             for user in users {
                 if members.contains(&user.id) {
                     Mention::new()
-                        .message_id(id)
-                        .user_id(user.id)
+                        .set(Mention::message_id, id)
+                        .set(Mention::user_id, user.id)
                         .create(tx)
                         .await?;
                     mentioned.push(user.handle);
@@ -766,16 +766,19 @@ async fn m20(db: &Db) -> Value {
         {
             let cur = Message::find(id, tx).await?;
             MessageEdit::new()
-                .message_id(id)
-                .edit_no(i32::try_from(n).unwrap() + 1)
-                .previous_body(cur.body.clone().unwrap_or_default())
-                .edited_at(at)
+                .set(MessageEdit::message_id, id)
+                .set(MessageEdit::edit_no, i32::try_from(n).unwrap() + 1)
+                .set(
+                    MessageEdit::previous_body,
+                    cur.body.clone().unwrap_or_default(),
+                )
+                .set(MessageEdit::edited_at, at)
                 .create(tx)
                 .await?;
             Message::filter(Message::id.eq(id))
                 .change()
-                .body(body.to_string())
-                .edited_at(at)
+                .set(Message::body, body.to_string())
+                .set(Message::edited_at, at)
                 .update_all(tx)
                 .await?;
         }
@@ -803,8 +806,8 @@ async fn m21(db: &Db) -> Value {
         let m = Message::find(id, tx).await?;
         Message::filter(Message::id.eq(id))
             .change()
-            .deleted_at(now)
-            .body(None::<String>)
+            .set(Message::deleted_at, now)
+            .set(Message::body, None::<String>)
             .update_all(tx)
             .await?;
         Mention::filter(Mention::message_id.eq(id))
@@ -817,7 +820,7 @@ async fn m21(db: &Db) -> Value {
             let parent = Message::find(p, tx).await?;
             Message::filter(Message::id.eq(p))
                 .change()
-                .reply_count(parent.reply_count - 1)
+                .set(Message::reply_count, parent.reply_count - 1)
                 .update_all(tx)
                 .await?;
         }
@@ -852,10 +855,10 @@ async fn m22(db: &Db) -> Value {
     for add in [true, true, false, false] {
         if add {
             Reaction::upsert_all([Reaction::new()
-                .message_id(msg)
-                .user_id(bob)
-                .emoji("\u{1f389}")
-                .created_at(now)])
+                .set(Reaction::message_id, msg)
+                .set(Reaction::user_id, bob)
+                .set(Reaction::emoji, "\u{1f389}")
+                .set(Reaction::created_at, now)])
             .on_conflict((Reaction::message_id, Reaction::user_id, Reaction::emoji))
             .ignore()
             .run(db)
@@ -885,7 +888,7 @@ async fn m23(db: &Db) -> Value {
             .filter(Membership::user_id.eq(alice))
             .filter(Membership::last_read_seq.lt(n))
             .change()
-            .last_read_seq(n)
+            .set(Membership::last_read_seq, n)
             .update_all(db)
             .await
             .unwrap();
@@ -903,27 +906,27 @@ async fn m23(db: &Db) -> Value {
 async fn make_import_conv(db: &Db, id: Uuid) {
     let now = crate::r#gen::now();
     Conversation::new()
-        .id(id)
-        .workspace_id(2)
-        .kind("channel")
-        .title("import")
-        .dm_key(None::<String>)
-        .last_message_seq(0)
-        .last_message_at(None::<chrono::NaiveDateTime>)
-        .message_count(0)
-        .archived(false)
-        .created_at(now)
-        .updated_at(now)
+        .set(Conversation::id, id)
+        .set(Conversation::workspace_id, 2)
+        .set(Conversation::kind, "channel")
+        .set(Conversation::title, "import")
+        .set(Conversation::dm_key, None::<String>)
+        .set(Conversation::last_message_seq, 0)
+        .set(Conversation::last_message_at, None::<chrono::NaiveDateTime>)
+        .set(Conversation::message_count, 0)
+        .set(Conversation::archived, false)
+        .set(Conversation::created_at, now)
+        .set(Conversation::updated_at, now)
         .create(db)
         .await
         .unwrap();
     Membership::new()
-        .conversation_id(id)
-        .user_id(uuid(&a(101)))
-        .role("owner")
-        .last_read_seq(0)
-        .muted(false)
-        .joined_at(now)
+        .set(Membership::conversation_id, id)
+        .set(Membership::user_id, uuid(&a(101)))
+        .set(Membership::role, "owner")
+        .set(Membership::last_read_seq, 0)
+        .set(Membership::muted, false)
+        .set(Membership::joined_at, now)
         .create(db)
         .await
         .unwrap();
@@ -943,13 +946,13 @@ async fn import_chunk(db: &Db, conv: Uuid, id_base: u64, from: i64, to: i64) {
     let rows: Vec<_> = (from..=to)
         .map(|i| {
             Message::new()
-                .id(uuid(&u(id_base + u64::try_from(i).unwrap())))
-                .conversation_id(conv)
-                .seq(i)
-                .sender_id(if i % 2 == 1 { bob } else { alice })
-                .body(format!("imported {i}"))
-                .reply_count(0)
-                .created_at(import_time(i))
+                .set(Message::id, uuid(&u(id_base + u64::try_from(i).unwrap())))
+                .set(Message::conversation_id, conv)
+                .set(Message::seq, i)
+                .set(Message::sender_id, if i % 2 == 1 { bob } else { alice })
+                .set(Message::body, format!("imported {i}"))
+                .set(Message::reply_count, 0)
+                .set(Message::created_at, import_time(i))
         })
         .collect();
     db.transaction(async |tx| -> loco_orm::Result<()> {
@@ -967,9 +970,12 @@ async fn recount(db: &Db, conv: Uuid) {
     let last = q().order(Message::seq.desc()).first(db).await.unwrap();
     Conversation::filter(Conversation::id.eq(conv))
         .change()
-        .message_count(i32::try_from(count).unwrap())
-        .last_message_seq(last.as_ref().map_or(0, |m| m.seq))
-        .last_message_at(last.map(|m| m.created_at))
+        .set(Conversation::message_count, i32::try_from(count).unwrap())
+        .set(
+            Conversation::last_message_seq,
+            last.as_ref().map_or(0, |m| m.seq),
+        )
+        .set(Conversation::last_message_at, last.map(|m| m.created_at))
         .update_all(db)
         .await
         .unwrap();
@@ -1004,12 +1010,12 @@ async fn m25(db: &Db) -> Value {
         .iter()
         .map(|t| {
             Device::new()
-                .user_id(erin)
-                .token(t.clone())
-                .platform("ios")
-                .last_seen_at(now)
-                .created_at(now)
-                .updated_at(now)
+                .set(Device::user_id, erin)
+                .set(Device::token, t.clone())
+                .set(Device::platform, "ios")
+                .set(Device::last_seen_at, now)
+                .set(Device::created_at, now)
+                .set(Device::updated_at, now)
         })
         .collect();
     Device::upsert_all(rows)
@@ -1054,12 +1060,12 @@ async fn m26(db: &Db) -> Value {
         .iter()
         .map(|user| {
             Membership::new()
-                .conversation_id(conv)
-                .user_id(user.id)
-                .role("member")
-                .last_read_seq(0)
-                .muted(false)
-                .joined_at(now)
+                .set(Membership::conversation_id, conv)
+                .set(Membership::user_id, user.id)
+                .set(Membership::role, "member")
+                .set(Membership::last_read_seq, 0)
+                .set(Membership::muted, false)
+                .set(Membership::joined_at, now)
         })
         .collect();
     Membership::upsert_all(rows)
@@ -1122,7 +1128,7 @@ async fn promote_earliest<E: loco_orm::exec::Primary>(tx: &E, conv: Uuid) {
         Membership::filter(Membership::conversation_id.eq(conv))
             .filter(Membership::user_id.eq(m.user_id))
             .change()
-            .role("owner")
+            .set(Membership::role, "owner")
             .update_all(tx)
             .await
             .unwrap();
@@ -1164,8 +1170,8 @@ async fn m29(db: &Db) -> Value {
     db.transaction(async |tx| -> loco_orm::Result<()> {
         User::filter(User::id.eq(dave))
             .change()
-            .deactivated_at(now)
-            .updated_at(now)
+            .set(User::deactivated_at, now)
+            .set(User::updated_at, now)
             .update_all(tx)
             .await?;
         Device::filter(Device::user_id.eq(dave))
@@ -1270,27 +1276,27 @@ async fn dm_get_or_create(db: &Db, x: Uuid, y: Uuid, candidate: Uuid) -> (Uuid, 
     let res = db
         .transaction(async |tx| -> loco_orm::Result<()> {
             Conversation::new()
-                .id(candidate)
-                .workspace_id(2)
-                .kind("dm")
-                .title(None::<String>)
-                .dm_key(key.clone())
-                .last_message_seq(0)
-                .last_message_at(None::<chrono::NaiveDateTime>)
-                .message_count(0)
-                .archived(false)
-                .created_at(now)
-                .updated_at(now)
+                .set(Conversation::id, candidate)
+                .set(Conversation::workspace_id, 2)
+                .set(Conversation::kind, "dm")
+                .set(Conversation::title, None::<String>)
+                .set(Conversation::dm_key, key.clone())
+                .set(Conversation::last_message_seq, 0)
+                .set(Conversation::last_message_at, None::<chrono::NaiveDateTime>)
+                .set(Conversation::message_count, 0)
+                .set(Conversation::archived, false)
+                .set(Conversation::created_at, now)
+                .set(Conversation::updated_at, now)
                 .create(tx)
                 .await?;
             for u in [x, y] {
                 Membership::new()
-                    .conversation_id(candidate)
-                    .user_id(u)
-                    .role("member")
-                    .last_read_seq(0)
-                    .muted(false)
-                    .joined_at(now)
+                    .set(Membership::conversation_id, candidate)
+                    .set(Membership::user_id, u)
+                    .set(Membership::role, "member")
+                    .set(Membership::last_read_seq, 0)
+                    .set(Membership::muted, false)
+                    .set(Membership::joined_at, now)
                     .create(tx)
                     .await?;
             }
@@ -1328,17 +1334,17 @@ async fn m31(db: &Db) -> Value {
 async fn m32(db: &Db) -> Value {
     let now = crate::r#gen::now();
     let r = Conversation::new()
-        .id(uuid(&u(0x21)))
-        .workspace_id(2)
-        .kind("dm")
-        .title(None::<String>)
-        .dm_key(dm_key(&a(101), &a(102)))
-        .last_message_seq(0)
-        .last_message_at(None::<chrono::NaiveDateTime>)
-        .message_count(0)
-        .archived(false)
-        .created_at(now)
-        .updated_at(now)
+        .set(Conversation::id, uuid(&u(0x21)))
+        .set(Conversation::workspace_id, 2)
+        .set(Conversation::kind, "dm")
+        .set(Conversation::title, None::<String>)
+        .set(Conversation::dm_key, dm_key(&a(101), &a(102)))
+        .set(Conversation::last_message_seq, 0)
+        .set(Conversation::last_message_at, None::<chrono::NaiveDateTime>)
+        .set(Conversation::message_count, 0)
+        .set(Conversation::archived, false)
+        .set(Conversation::created_at, now)
+        .set(Conversation::updated_at, now)
         .create(db)
         .await;
     json!({"error": r.err().map(|e| e.label())})
@@ -1365,9 +1371,9 @@ async fn m33(db: &Db) -> Value {
                 {
                     Conversation::filter(Conversation::id.eq(c.id))
                         .change()
-                        .message_count(count)
-                        .last_message_seq(seq)
-                        .last_message_at(at)
+                        .set(Conversation::message_count, count)
+                        .set(Conversation::last_message_seq, seq)
+                        .set(Conversation::last_message_at, at)
                         .update_all(tx)
                         .await?;
                     out.push(c.id.to_string());
@@ -1418,15 +1424,15 @@ async fn m35(db: &Db) -> Value {
         .await
         .unwrap();
     let r = Attachment::new()
-        .id(uuid(&u(0x30)))
-        .message_id(msg)
-        .filename("dup.pdf")
-        .content_type("application/pdf")
-        .byte_size(report.byte_size)
-        .sha256(report.sha256.clone())
-        .metadata(None::<Json<Value>>)
-        .thumbnail(None::<Vec<u8>>)
-        .created_at(crate::r#gen::now())
+        .set(Attachment::id, uuid(&u(0x30)))
+        .set(Attachment::message_id, msg)
+        .set(Attachment::filename, "dup.pdf")
+        .set(Attachment::content_type, "application/pdf")
+        .set(Attachment::byte_size, report.byte_size)
+        .set(Attachment::sha256, report.sha256.clone())
+        .set(Attachment::metadata, None::<Json<Value>>)
+        .set(Attachment::thumbnail, None::<Vec<u8>>)
+        .set(Attachment::created_at, crate::r#gen::now())
         .create(db)
         .await;
     json!({"error": r.err().map(|e| e.label())})
@@ -1466,15 +1472,15 @@ async fn m37(db: &Db) -> Value {
     ];
     for (k, b) in blobs.iter().enumerate() {
         Attachment::new()
-            .id(uuid(&u(0x31 + k as u64)))
-            .message_id(msg)
-            .filename(format!("blob{k}.bin"))
-            .content_type("application/octet-stream")
-            .byte_size(i64::try_from(b.len()).unwrap())
-            .sha256(sha_hex(b))
-            .metadata(None::<Json<Value>>)
-            .thumbnail(b.clone())
-            .created_at(crate::r#gen::now())
+            .set(Attachment::id, uuid(&u(0x31 + k as u64)))
+            .set(Attachment::message_id, msg)
+            .set(Attachment::filename, format!("blob{k}.bin"))
+            .set(Attachment::content_type, "application/octet-stream")
+            .set(Attachment::byte_size, i64::try_from(b.len()).unwrap())
+            .set(Attachment::sha256, sha_hex(b))
+            .set(Attachment::metadata, None::<Json<Value>>)
+            .set(Attachment::thumbnail, b.clone())
+            .set(Attachment::created_at, crate::r#gen::now())
             .create(db)
             .await
             .unwrap();
@@ -1583,10 +1589,10 @@ async fn m39(db: &Db) -> Value {
 
 async fn react(db: &Db, msg: Uuid, user: Uuid, emoji: &str) {
     Reaction::upsert_all([Reaction::new()
-        .message_id(msg)
-        .user_id(user)
-        .emoji(emoji.to_string())
-        .created_at(crate::r#gen::now())])
+        .set(Reaction::message_id, msg)
+        .set(Reaction::user_id, user)
+        .set(Reaction::emoji, emoji.to_string())
+        .set(Reaction::created_at, crate::r#gen::now())])
     .on_conflict((Reaction::message_id, Reaction::user_id, Reaction::emoji))
     .ignore()
     .run(db)
@@ -1632,7 +1638,7 @@ async fn m41(db: &Db) -> Value {
                 .filter(Membership::user_id.eq(alice))
                 .filter(Membership::last_read_seq.lt(n))
                 .change()
-                .last_read_seq(n)
+                .set(Membership::last_read_seq, n)
                 .update_all(&db)
                 .await
                 .unwrap();
@@ -1689,17 +1695,20 @@ async fn m43(db: &Db) -> Value {
             let rows: Vec<_> = (2001..=3000i64)
                 .map(|i| {
                     Message::new()
-                        .id(uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
-                        .conversation_id(conv)
-                        .seq(i)
-                        .sender_id(if i % 2 == 1 {
-                            uuid(&a(102))
-                        } else {
-                            uuid(&a(101))
-                        })
-                        .body(format!("imported {i}"))
-                        .reply_count(0)
-                        .created_at(import_time(i))
+                        .set(Message::id, uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
+                        .set(Message::conversation_id, conv)
+                        .set(Message::seq, i)
+                        .set(
+                            Message::sender_id,
+                            if i % 2 == 1 {
+                                uuid(&a(102))
+                            } else {
+                                uuid(&a(101))
+                            },
+                        )
+                        .set(Message::body, format!("imported {i}"))
+                        .set(Message::reply_count, 0)
+                        .set(Message::created_at, import_time(i))
                 })
                 .collect();
             let _: loco_orm::Result<()> = db

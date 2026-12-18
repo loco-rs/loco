@@ -97,9 +97,9 @@ async fn dy01(db: &Db) -> Value {
     let c = g
         .clone()
         .change()
-        .name(Some("rooster".to_owned()))
-        .legs(2)
-        .color("red");
+        .set(Gadget::name, Some("rooster".to_owned()))
+        .set(Gadget::legs, 2)
+        .set(Gadget::color, "red");
     json!({"changed": names(&c.changed()), "has_changes_to_save": c.has_changes_to_save(),
            "will_name": c.will_save_change_to(Gadget::name), "will_legs": c.will_save_change_to(Gadget::legs),
            "name_was": c.attribute_was(Gadget::name),
@@ -113,9 +113,14 @@ async fn dy02(db: &Db) -> Value {
     let c = g
         .clone()
         .change()
-        .name(Some("x".to_owned()))
-        .name(g.name.clone());
-    let d = g.clone().change().legs(3).color("blue").legs(g.legs);
+        .set(Gadget::name, Some("x".to_owned()))
+        .set(Gadget::name, g.name.clone());
+    let d = g
+        .clone()
+        .change()
+        .set(Gadget::legs, 3)
+        .set(Gadget::color, "blue")
+        .set(Gadget::legs, g.legs);
     json!({"name_back": c.has_changes_to_save(), "name_changed": names(&c.changed()), "legs_back": names(&d.changed())})
 }
 
@@ -125,8 +130,8 @@ async fn dy03(db: &Db) -> Value {
     take();
     g.clone()
         .change()
-        .legs(4)
-        .name(Some("hen2".to_owned()))
+        .set(Gadget::legs, 4)
+        .set(Gadget::name, Some("hen2".to_owned()))
         .update(db)
         .await
         .unwrap();
@@ -134,7 +139,7 @@ async fn dy03(db: &Db) -> Value {
     gadget(db, 1)
         .await
         .change()
-        .legs(4)
+        .set(Gadget::legs, 4)
         .update(db)
         .await
         .unwrap();
@@ -147,15 +152,15 @@ async fn dy04(db: &Db) -> Value {
     let g = gadget(db, 1).await;
     let saved = g
         .change()
-        .color("red")
-        .price(dec("2.50"))
+        .set(Gadget::color, "red")
+        .set(Gadget::price, dec("2.50"))
         .update_saved(db)
         .await
         .unwrap();
     let again = (*saved)
         .clone()
         .change()
-        .color("red")
+        .set(Gadget::color, "red")
         .update_saved(db)
         .await
         .unwrap();
@@ -170,7 +175,12 @@ async fn dy04(db: &Db) -> Value {
 /// DY05: restore.
 async fn dy05(db: &Db) -> Value {
     let g = gadget(db, 2).await;
-    let c = g.clone().change().color("pink").legs(8).price(dec("9.00"));
+    let c = g
+        .clone()
+        .change()
+        .set(Gadget::color, "pink")
+        .set(Gadget::legs, 8)
+        .set(Gadget::price, dec("9.00"));
     let one = c.clone().restore(Gadget::color);
     let all = c.clone().restore_all();
     json!({"before": names(&c.changed()), "restore_color": names(&one.changed()), "restore_all": all.has_changes_to_save()})
@@ -179,7 +189,7 @@ async fn dy05(db: &Db) -> Value {
 /// DY06: reload.
 async fn dy06(db: &Db) -> Value {
     let g = gadget(db, 2).await;
-    let c = g.clone().change().color("pink");
+    let c = g.clone().change().set(Gadget::color, "pink");
     let was = c.has_changes_to_save();
     let fresh = gadget(db, 2).await;
     json!({"dirty": was, "after_reload": fresh.change().has_changes_to_save(), "color": gadget(db, 2).await.color})
@@ -188,9 +198,9 @@ async fn dy06(db: &Db) -> Value {
 /// DY07: decimal.
 async fn dy07(db: &Db) -> Value {
     let g = gadget(db, 1).await;
-    let same = g.clone().change().price(g.price);
-    let spelled = g.clone().change().price(dec("2.500"));
-    let other = g.clone().change().price(dec("2.51"));
+    let same = g.clone().change().set(Gadget::price, g.price);
+    let spelled = g.clone().change().set(Gadget::price, dec("2.500"));
+    let other = g.clone().change().set(Gadget::price, dec("2.51"));
     json!({"same": same.has_changes_to_save(), "same_value_other_scale": spelled.has_changes_to_save(), "other": other.has_changes_to_save(), "price": format!("{:.2}", g.price)})
 }
 
@@ -199,8 +209,8 @@ async fn dy08(db: &Db) -> Value {
     let g = gadget(db, 3).await;
     let mut tags = g.tags.clone().unwrap();
     tags.0.as_array_mut().unwrap().push(json!(3));
-    let c = g.clone().change().tags(Some(tags));
-    let same = g.clone().change().tags(g.tags.clone());
+    let c = g.clone().change().set(Gadget::tags, Some(tags));
+    let same = g.clone().change().set(Gadget::tags, g.tags.clone());
     json!({"in_place": c.has_changes_to_save(), "will_tags": c.will_save_change_to(Gadget::tags), "same": same.has_changes_to_save()})
 }
 
@@ -217,7 +227,7 @@ async fn dy10(db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2)))
         .change()
-        .color("teal")
+        .set(Gadget::color, "teal")
         .update_all(db)
         .await
         .unwrap();
@@ -229,8 +239,8 @@ async fn dy11(db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3)))
         .change()
-        .legs(6)
-        .active(false)
+        .set(Gadget::legs, 6)
+        .set(Gadget::active, false)
         .update_all(db)
         .await
         .unwrap();
@@ -241,11 +251,11 @@ async fn dy11(db: &Db) -> Value {
 async fn dy12(db: &Db) -> Value {
     take();
     let saved = Gadget::new()
-        .name(Some("new".to_owned()))
-        .color("white")
-        .legs(1)
-        .price(dec("3.00"))
-        .active(true)
+        .set(Gadget::name, Some("new".to_owned()))
+        .set(Gadget::color, "white")
+        .set(Gadget::legs, 1)
+        .set(Gadget::price, dec("3.00"))
+        .set(Gadget::active, true)
         .create_saved(db)
         .await
         .unwrap();
@@ -267,7 +277,7 @@ async fn dy13(db: &Db) -> Value {
             gadget(tx, 1)
                 .await
                 .change()
-                .color("rolled")
+                .set(Gadget::color, "rolled")
                 .update(tx)
                 .await?;
             Err(Error::NotFound {
@@ -282,10 +292,13 @@ async fn dy13(db: &Db) -> Value {
 /// DY14: dates and booleans.
 async fn dy14(db: &Db) -> Value {
     let g = gadget(db, 1).await;
-    let same_date = g.clone().change().born(g.born);
-    let other_date = g.clone().change().born(Some("2020-05-02".parse().unwrap()));
-    let same_bool = g.clone().change().active(g.active);
-    let flip = g.clone().change().active(!g.active);
+    let same_date = g.clone().change().set(Gadget::born, g.born);
+    let other_date = g
+        .clone()
+        .change()
+        .set(Gadget::born, Some("2020-05-02".parse().unwrap()));
+    let same_bool = g.clone().change().set(Gadget::active, g.active);
+    let flip = g.clone().change().set(Gadget::active, !g.active);
     json!({"same_date": same_date.has_changes_to_save(), "other_date": other_date.has_changes_to_save(),
            "same_bool": same_bool.has_changes_to_save(), "flipped": flip.has_changes_to_save()})
 }

@@ -99,7 +99,7 @@ async fn f01(db: &Db) -> Value {
 
 /// F02 create: schema defaults apply, function defaults and generated columns come back.
 async fn f02(db: &Db) -> Value {
-    let i = Item::new().name("a").create(db).await.unwrap();
+    let i = Item::new().set(Item::name, "a").create(db).await.unwrap();
     let again = Item::find(i.id, db).await.unwrap();
     json!({"created": item_view(&i), "reread": item_view(&again), "raw": raw_row(db, *i.id.get()).await})
 }
@@ -107,9 +107,9 @@ async fn f02(db: &Db) -> Value {
 /// F03 an explicit nil beats the default.
 async fn f03(db: &Db) -> Value {
     let i = Item::new()
-        .name("b")
-        .qty(None)
-        .status(None)
+        .set(Item::name, "b")
+        .set(Item::qty, None)
+        .set(Item::status, None)
         .create(db)
         .await
         .unwrap();
@@ -119,15 +119,24 @@ async fn f03(db: &Db) -> Value {
 /// F04 an attribute default overrides the schema default.
 async fn f04(db: &Db) -> Value {
     let n = BigItem::query().build(BigItem::new());
-    let b = BigItem::new().name("c").create(db).await.unwrap();
+    let b = BigItem::new()
+        .set(BigItem::name, "c")
+        .create(db)
+        .await
+        .unwrap();
     json!({"new_qty": n.get(BigItem::qty), "created": [b.qty, b.status, b.total], "raw": raw_row(db, *b.id.get()).await})
 }
 
 /// F05 an update does not refresh a generated column; a reload does.
 async fn f05(db: &Db) -> Value {
-    let i = Item::new().name("d").qty(Some(3)).create(db).await.unwrap();
+    let i = Item::new()
+        .set(Item::name, "d")
+        .set(Item::qty, Some(3))
+        .create(db)
+        .await
+        .unwrap();
     let before = i.total;
-    let updated = i.change().qty(Some(4)).update(db).await.unwrap();
+    let updated = i.change().set(Item::qty, Some(4)).update(db).await.unwrap();
     let stale = updated.total;
     let reloaded = Item::find(updated.id, db).await.unwrap();
     json!({"before": before, "after_update": stale, "after_reload": reloaded.total, "raw": raw_row(db, *reloaded.id.get()).await})
@@ -136,7 +145,7 @@ async fn f05(db: &Db) -> Value {
 /// F06 new does not save; save does.
 async fn f06(db: &Db) -> Value {
     let n0 = Item::query().count(db).await.unwrap();
-    let draft = Item::new().name("e");
+    let draft = Item::new().set(Item::name, "e");
     let n1 = Item::query().count(db).await.unwrap();
     let i = draft.create(db).await.unwrap();
     let n2 = Item::query().count(db).await.unwrap();

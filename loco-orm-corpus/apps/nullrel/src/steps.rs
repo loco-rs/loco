@@ -129,7 +129,7 @@ async fn nr03(db: &Db) -> Value {
 async fn nr04(db: &Db) -> Value {
     let updated = none()
         .change()
-        .qty(9)
+        .set(Thing::qty, 9)
         .no_touch()
         .update_all(db)
         .await

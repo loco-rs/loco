@@ -51,7 +51,12 @@ async fn titles(db: &Db) -> Vec<String> {
 
 /// A fresh post without its callbacks noise: written, then the log cleared.
 async fn make(db: &Db, title: &str) -> Post {
-    let p = Post::new().title(title).hits(0).create(db).await.unwrap();
+    let p = Post::new()
+        .set(Post::title, title)
+        .set(Post::hits, 0)
+        .create(db)
+        .await
+        .unwrap();
     take_log();
     p
 }
@@ -59,21 +64,25 @@ async fn make(db: &Db, title: &str) -> Post {
 /// C01 `create`: validation, save, create, around halves nested, then commit callbacks.
 async fn c01(db: &Db) -> Value {
     take_log();
-    let p = Post::new().title("one").hits(0).create(db).await;
+    let p = Post::new()
+        .set(Post::title, "one")
+        .set(Post::hits, 0)
+        .create(db)
+        .await;
     json!({"log": take_log(), "ok": p.is_ok()})
 }
 
 /// C02 `update` that changes a value.
 async fn c02(db: &Db) -> Value {
     let p = make(db, "two").await;
-    let r = p.change().title("two b").update(db).await;
+    let r = p.change().set(Post::title, "two b").update(db).await;
     json!({"log": take_log(), "ok": r.is_ok()})
 }
 
 /// C03 `save` with nothing changed: callbacks run, no UPDATE, no `after_commit on: :update`.
 async fn c03(db: &Db) -> Value {
     let p = make(db, "three").await;
-    let r = p.change().title("three").update(db).await;
+    let r = p.change().set(Post::title, "three").update(db).await;
     json!({"log": take_log(), "ok": r.is_ok()})
 }
 
@@ -94,8 +103,8 @@ async fn c05(db: &Db) -> Value {
 async fn halted(db: &Db, stage: &str) -> Value {
     take_log();
     let r = Post::new()
-        .title(format!("halt:{stage}"))
-        .hits(0)
+        .set(Post::title, format!("halt:{stage}"))
+        .set(Post::hits, 0)
         .create(db)
         .await;
     let log = take_log();
@@ -120,7 +129,11 @@ async fn c08(db: &Db) -> Value {
 /// C09 `throw(:abort)` in `before_update`: the row keeps its title.
 async fn c09(db: &Db) -> Value {
     let p = make(db, "nine").await;
-    let r = p.change().title("halt:before_update").update(db).await;
+    let r = p
+        .change()
+        .set(Post::title, "halt:before_update")
+        .update(db)
+        .await;
     let log = take_log();
     json!({"log": log, "failed": r.is_err(), "title": post(db, "nine").await.title})
 }
@@ -143,8 +156,8 @@ async fn c11(db: &Db) -> Value {
         .and_utc();
     let n = Post::filter(Post::title.eq("eleven"))
         .change()
-        .hits(9)
-        .updated_at(stamp)
+        .set(Post::hits, 9)
+        .set(Post::updated_at, stamp)
         .update_all(db)
         .await
         .unwrap();
@@ -161,8 +174,12 @@ async fn c12(db: &Db) -> Value {
     let b = make(db, "twelve-b").await;
     let r: Result<()> = db
         .transaction(async |tx| {
-            Post::new().title("twelve-new").hits(0).create(tx).await?;
-            b.change().title("twelve-b2").update(tx).await?;
+            Post::new()
+                .set(Post::title, "twelve-new")
+                .set(Post::hits, 0)
+                .create(tx)
+                .await?;
+            b.change().set(Post::title, "twelve-b2").update(tx).await?;
             a.destroy(tx).await?;
             Ok(())
         })
@@ -176,8 +193,15 @@ async fn c13(db: &Db) -> Value {
     let b = make(db, "thirteen-b").await;
     let r: Result<()> = db
         .transaction(async |tx| {
-            Post::new().title("thirteen-new").hits(0).create(tx).await?;
-            b.change().title("thirteen-b2").update(tx).await?;
+            Post::new()
+                .set(Post::title, "thirteen-new")
+                .set(Post::hits, 0)
+                .create(tx)
+                .await?;
+            b.change()
+                .set(Post::title, "thirteen-b2")
+                .update(tx)
+                .await?;
             a.destroy(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
@@ -191,15 +215,15 @@ async fn c14(db: &Db) -> Value {
     let r: Result<()> = db
         .transaction(async |tx| {
             Post::new()
-                .title("fourteen-outer")
-                .hits(0)
+                .set(Post::title, "fourteen-outer")
+                .set(Post::hits, 0)
                 .create(tx)
                 .await?;
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     Post::new()
-                        .title("fourteen-inner")
-                        .hits(0)
+                        .set(Post::title, "fourteen-inner")
+                        .set(Post::hits, 0)
                         .create(sp)
                         .await?;
                     Err(Error::Configuration("inner".into()))
@@ -216,16 +240,30 @@ async fn c14(db: &Db) -> Value {
 /// C15 an exception in `after_save`: the write and its transaction roll back, `after_rollback` runs.
 async fn c15(db: &Db) -> Value {
     take_log();
-    let r = Post::new().title("raise").hits(0).create(db).await;
+    let r = Post::new()
+        .set(Post::title, "raise")
+        .set(Post::hits, 0)
+        .create(db)
+        .await;
     json!({"log": take_log(), "failed": r.is_err(), "stored": titles(db).await.iter().any(|t| t == "raise")})
 }
 
 /// C16 conditional callbacks: `if:` and `unless:` on a `before_save`.
 async fn c16(db: &Db) -> Value {
     take_log();
-    Post::new().title("cond").hits(0).create(db).await.unwrap();
+    Post::new()
+        .set(Post::title, "cond")
+        .set(Post::hits, 0)
+        .create(db)
+        .await
+        .unwrap();
     let a = take_log();
-    Post::new().title("plain").hits(0).create(db).await.unwrap();
+    Post::new()
+        .set(Post::title, "plain")
+        .set(Post::hits, 0)
+        .create(db)
+        .await
+        .unwrap();
     let b = take_log();
     json!({"cond": a, "plain": b})
 }
@@ -233,7 +271,12 @@ async fn c16(db: &Db) -> Value {
 /// C17 `around_*` callbacks wrap the write, nested in registration order (create, update, destroy).
 async fn c17(db: &Db) -> Value {
     let p = make(db, "seventeen").await;
-    let p = p.change().title("seventeen b").update(db).await.unwrap();
+    let p = p
+        .change()
+        .set(Post::title, "seventeen b")
+        .update(db)
+        .await
+        .unwrap();
     let u = take_log();
     p.destroy(db).await.unwrap();
     json!({"update": u, "destroy": take_log()})
@@ -245,14 +288,18 @@ async fn c18(db: &Db) -> Value {
     let before = Entry::query().count(db).await.unwrap();
     let fail: Result<()> = db
         .transaction(async |tx| {
-            Post::new().title("eighteen-a").hits(0).create(tx).await?;
+            Post::new()
+                .set(Post::title, "eighteen-a")
+                .set(Post::hits, 0)
+                .create(tx)
+                .await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;
     let after_fail = Entry::query().count(db).await.unwrap();
     Post::new()
-        .title("eighteen-b")
-        .hits(0)
+        .set(Post::title, "eighteen-b")
+        .set(Post::hits, 0)
         .create(db)
         .await
         .unwrap();

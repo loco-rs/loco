@@ -86,7 +86,7 @@ async fn w02(db: &Db) -> Value {
     let n = Post::query()
         .batch_size(4)
         .in_batches()
-        .update_all(db, |c| c.title("renamed"))
+        .update_all(db, |c| c.set(Post::title, "renamed"))
         .await
         .unwrap();
     let titles = Post::query()
@@ -135,9 +135,9 @@ async fn w03(db: &Db) -> Value {
 async fn w04(db: &Db) -> Value {
     let alpha = Post::find(id(100, 1), db).await.unwrap();
     let made = Comment::new()
-        .id(id(400, 9))
-        .subject(CommentSubject::Post(alpha.id))
-        .body("new")
+        .set(Comment::id, id(400, 9))
+        .set_morph(Comment::subject, CommentSubject::Post(alpha.id))
+        .set(Comment::body, "new")
         .create(db)
         .await
         .unwrap();
@@ -207,19 +207,19 @@ async fn w06(db: &Db) -> Value {
 /// W07 create with a given key, then touch / update_columns / destroy with dependent rows.
 async fn w07(db: &Db) -> Value {
     let a = Account::new()
-        .id(id(0, 9))
-        .name("zed")
-        .created_at(now())
-        .updated_at(now())
+        .set(Account::id, id(0, 9))
+        .set(Account::name, "zed")
+        .set(Account::created_at, now())
+        .set(Account::updated_at, now())
         .create(db)
         .await
         .unwrap();
     let p = Post::new()
-        .id(id(100, 9))
-        .account_id(a.id)
-        .title("zp")
-        .created_at(now())
-        .updated_at(now())
+        .set(Post::id, id(100, 9))
+        .set(Post::account_id, a.id)
+        .set(Post::title, "zp")
+        .set(Post::created_at, now())
+        .set(Post::updated_at, now())
         .create(db)
         .await
         .unwrap();

@@ -133,8 +133,8 @@ async fn c06(db: &Db) -> Value {
 
 /// C07 new: after_initialize with new_record, nothing else.
 async fn c07(_db: &Db) -> Value {
-    let w = Widget::new().name("fresh").qty(1);
-    let p = Part::new().label("p");
+    let w = Widget::new().set(Widget::name, "fresh").set(Widget::qty, 1);
+    let p = Part::new().set(Part::label, "p");
     let _ = (&w, &p);
     json!({"name": "fresh", "label": "p"})
 }
@@ -142,9 +142,9 @@ async fn c07(_db: &Db) -> Value {
 /// C08 create: every callback that applies, in order.
 async fn c08(db: &Db) -> Value {
     let w = Widget::new()
-        .name("  one   two  ")
-        .qty(4)
-        .status("open")
+        .set(Widget::name, "  one   two  ")
+        .set(Widget::qty, 4)
+        .set(Widget::status, "open")
         .create(db)
         .await
         .unwrap();
@@ -154,9 +154,9 @@ async fn c08(db: &Db) -> Value {
 /// C09 create with qty 0 and a blank name: unless/if filters.
 async fn c09(db: &Db) -> Value {
     let w = Widget::new()
-        .name("")
-        .qty(0)
-        .status("open")
+        .set(Widget::name, "")
+        .set(Widget::qty, 0)
+        .set(Widget::status, "open")
         .create(db)
         .await
         .unwrap();
@@ -171,10 +171,14 @@ async fn c10(db: &Db) -> Value {
     let l1 = take_history();
     let w = widget(1, db).await;
     take_history();
-    let r2 = w.change().qty(9).update(db).await;
+    let r2 = w.change().set(Widget::qty, 9).update(db).await;
     let l2 = take_history();
     let w = r2.as_ref().unwrap().clone();
-    let r3 = w.change().name("  alpha   beta ").update(db).await;
+    let r3 = w
+        .change()
+        .set(Widget::name, "  alpha   beta ")
+        .update(db)
+        .await;
     let l3 = take_history();
     json!({
         "no_change": [r1.is_ok(), l1],
@@ -186,7 +190,7 @@ async fn c10(db: &Db) -> Value {
 
 /// C11 valid? runs the validation callbacks of the record's own context.
 async fn c11(db: &Db) -> Value {
-    let fresh = Widget::new().name("v").qty(1);
+    let fresh = Widget::new().set(Widget::name, "v").set(Widget::qty, 1);
     let a = fresh.validate().is_ok();
     let l1 = take_history();
     let stored = widget(2, db).await;
@@ -220,7 +224,7 @@ async fn c13(db: &Db) -> Value {
     let w = widget(2, db).await;
     take_history();
     w.change()
-        .qty(3)
+        .set(Widget::qty, 3)
         .skip_validation()
         .update(db)
         .await
@@ -228,14 +232,14 @@ async fn c13(db: &Db) -> Value {
     let l1 = take_history();
     Widget::filter(Widget::id.eq(Id::<Widget>::new(2)))
         .change()
-        .qty(4)
+        .set(Widget::qty, 4)
         .update_all(db)
         .await
         .unwrap();
     let l2 = take_history();
     let n = Widget::filter(Widget::id.eq(Id::<Widget>::new(2)))
         .change()
-        .qty(5)
+        .set(Widget::qty, 5)
         .update_all(db)
         .await
         .unwrap();
@@ -246,17 +250,31 @@ async fn c13(db: &Db) -> Value {
 /// C14 first_or_create / find_or_create_by / first_or_initialize.
 async fn c14(db: &Db) -> Value {
     let (a, _) = Widget::filter(Widget::name.eq("beta"))
-        .first_or_create_with(|| Widget::new().qty(1).status("open"), db)
+        .first_or_create_with(
+            || {
+                Widget::new()
+                    .set(Widget::qty, 1)
+                    .set(Widget::status, "open")
+            },
+            db,
+        )
         .await
         .unwrap();
     let l1 = take_history();
     let (b, _) = Widget::filter(Widget::name.eq("omega"))
-        .first_or_create_with(|| Widget::new().qty(2).status("open"), db)
+        .first_or_create_with(
+            || {
+                Widget::new()
+                    .set(Widget::qty, 2)
+                    .set(Widget::status, "open")
+            },
+            db,
+        )
         .await
         .unwrap();
     let l2 = take_history();
     let c = Widget::filter(Widget::name.eq("psi"))
-        .first_or_initialize_with(|| Widget::new().qty(3), db)
+        .first_or_initialize_with(|| Widget::new().set(Widget::qty, 3), db)
         .await
         .unwrap();
     let l3 = take_history();
@@ -315,18 +333,23 @@ async fn c18(db: &Db) -> Value {
             .collect()
     };
     let w = Widget::new()
-        .name("sc")
-        .qty(2)
-        .status("open")
+        .set(Widget::name, "sc")
+        .set(Widget::qty, 2)
+        .set(Widget::status, "open")
         .create(db)
         .await
         .unwrap();
     let l1 = keep(take_history());
-    let w = w.change().qty(3).update(db).await.unwrap();
+    let w = w.change().set(Widget::qty, 3).update(db).await.unwrap();
     let l2 = keep(take_history());
-    let w = w.change().name("sc2").update(db).await.unwrap();
+    let w = w
+        .change()
+        .set(Widget::name, "sc2")
+        .update(db)
+        .await
+        .unwrap();
     let l3 = keep(take_history());
-    w.change().qty(3).update(db).await.unwrap();
+    w.change().set(Widget::qty, 3).update(db).await.unwrap();
     let l4 = keep(take_history());
     json!({"create": l1, "qty": l2, "name": l3, "noop": l4})
 }
@@ -334,16 +357,21 @@ async fn c18(db: &Db) -> Value {
 /// C19 a subclass takes the callbacks of its parent and skips one by name: create, update, no-op.
 async fn c19(db: &Db) -> Value {
     let g = Gadget::new()
-        .name(" gad  get ")
-        .qty(2)
-        .status("open")
+        .set(Gadget::name, " gad  get ")
+        .set(Gadget::qty, 2)
+        .set(Gadget::status, "open")
         .create(db)
         .await
         .unwrap();
     let l1 = take_history();
-    let g = g.change().qty(3).update(db).await.unwrap();
+    let g = g.change().set(Gadget::qty, 3).update(db).await.unwrap();
     let l2 = take_history();
-    let g = g.change().name("gadget").update(db).await.unwrap();
+    let g = g
+        .change()
+        .set(Gadget::name, "gadget")
+        .update(db)
+        .await
+        .unwrap();
     let l3 = take_history();
     json!({"kind": "Gadget", "name": g.name, "create": l1, "qty": l2, "name_only": l3})
 }
@@ -366,9 +394,9 @@ async fn c20(db: &Db) -> Value {
         .collect();
     let l2 = take_history();
     Widget::new()
-        .name("plain")
-        .qty(1)
-        .status("open")
+        .set(Widget::name, "plain")
+        .set(Widget::qty, 1)
+        .set(Widget::status, "open")
         .create(db)
         .await
         .unwrap();

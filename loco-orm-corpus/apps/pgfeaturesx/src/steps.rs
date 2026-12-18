@@ -39,13 +39,17 @@ fn label<T>(r: &Result<T>) -> Value {
 
 /// F01 the partial unique index.
 async fn f01(db: &Db) -> Value {
-    let dup_active = Account::new().email("a@x").create(db).await;
-    let dup_deleted = Account::new().email("b@x").deleted(true).create(db).await;
+    let dup_active = Account::new().set(Account::email, "a@x").create(db).await;
+    let dup_deleted = Account::new()
+        .set(Account::email, "b@x")
+        .set(Account::deleted, true)
+        .create(db)
+        .await;
     let revive = Account::find(3, db)
         .await
         .unwrap()
         .change()
-        .deleted(false)
+        .set(Account::deleted, false)
         .update(db)
         .await;
     let rows: Vec<(String, bool)> = Account::query()
@@ -60,8 +64,8 @@ async fn f01(db: &Db) -> Value {
 
 /// F02 the expression unique index.
 async fn f02(db: &Db) -> Value {
-    let lower = Person::new().email("ann@x").create(db).await;
-    let other = Person::new().email("Bob@x").create(db).await;
+    let lower = Person::new().set(Person::email, "ann@x").create(db).await;
+    let other = Person::new().set(Person::email, "Bob@x").create(db).await;
     json!({"lower": label(&lower), "other": label(&other)})
 }
 
@@ -108,14 +112,18 @@ async fn f04(db: &Db) -> Value {
     }
     let ordered = db
         .transaction(async |tx| {
-            Child::new().parent_id(7).create(tx).await?;
-            Parent::new().name("late").id(Id::new(7)).create(tx).await?;
+            Child::new().set(Child::parent_id, 7).create(tx).await?;
+            Parent::new()
+                .set(Parent::name, "late")
+                .set(Parent::id, Id::new(7))
+                .create(tx)
+                .await?;
             Ok::<_, Error>(())
         })
         .await;
     let broken = db
         .transaction(async |tx| {
-            Child::new().parent_id(99).create(tx).await?;
+            Child::new().set(Child::parent_id, 99).create(tx).await?;
             Ok::<_, Error>(())
         })
         .await;
@@ -129,11 +137,14 @@ async fn f05(db: &Db) -> Value {
         return na();
     }
     Label::new()
-        .name(Citext::new("abc"))
+        .set(Label::name, Citext::new("abc"))
         .create(db)
         .await
         .unwrap();
-    let dup = Label::new().name(Citext::new("ABC")).create(db).await;
+    let dup = Label::new()
+        .set(Label::name, Citext::new("ABC"))
+        .create(db)
+        .await;
     let found = Label::filter(Label::name.eq(Citext::new("ABC")))
         .all(db)
         .await
@@ -148,7 +159,7 @@ async fn f06(db: &Db) -> Value {
     }
     for p in ["top", "top.science", "top.science.astronomy", "top.hobbies"] {
         Node::new()
-            .path(Ltree::parse(p).unwrap())
+            .set(Node::path, Ltree::parse(p).unwrap())
             .create(db)
             .await
             .unwrap();

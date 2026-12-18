@@ -125,8 +125,8 @@ async fn c05(db: &Db) -> Value {
 /// C06 a post created for an author: the author counts it and `bumped_at` is the touch column.
 async fn c06(db: &Db) -> Value {
     let post = Post::new()
-        .author_id(Some(a(2)))
-        .title("P5")
+        .set(Post::author_id, Some(a(2)))
+        .set(Post::title, "P5")
         .create(db)
         .await
         .unwrap();
@@ -136,9 +136,14 @@ async fn c06(db: &Db) -> Value {
 /// C07 a post moved: from one author to none, then to another.
 async fn c07(db: &Db) -> Value {
     let post = Post::find(p(1), db).await.unwrap();
-    let post = post.change().author_id(None).update(db).await.unwrap();
+    let post = post
+        .change()
+        .set(Post::author_id, None)
+        .update(db)
+        .await
+        .unwrap();
     post.change()
-        .author_id(Some(a(2)))
+        .set(Post::author_id, Some(a(2)))
         .update(db)
         .await
         .unwrap();
@@ -148,8 +153,8 @@ async fn c07(db: &Db) -> Value {
 /// C08 the join model: creating and destroying `PostTag` moves `post_tags_count`.
 async fn c08(db: &Db) -> Value {
     let made = PostTag::new()
-        .post_id(p(3))
-        .tag_id(Id::<Tag>::new(3))
+        .set(PostTag::post_id, p(3))
+        .set(PostTag::tag_id, Id::<Tag>::new(3))
         .create(db)
         .await
         .unwrap();
@@ -160,7 +165,11 @@ async fn c08(db: &Db) -> Value {
 
 /// C09 a comment with no post counts nowhere; destroying a post's comment counts it down.
 async fn c09(db: &Db) -> Value {
-    Comment::new().body("orphan").create(db).await.unwrap();
+    Comment::new()
+        .set(Comment::body, "orphan")
+        .create(db)
+        .await
+        .unwrap();
     let c = Comment::find(Id::<Comment>::new(3), db).await.unwrap();
     c.destroy(db).await.unwrap();
     json!(null)
@@ -170,7 +179,7 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let post = Post::find(p(4), db).await.unwrap();
     post.change()
-        .author_id(Some(a(1)))
+        .set(Post::author_id, Some(a(1)))
         .update(db)
         .await
         .unwrap();

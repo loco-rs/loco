@@ -79,12 +79,12 @@ macro_rules! fresh {
     ($model:ident, $p:expr) => {{
         let p = $p;
         $model::new()
-            .email(p.email)
-            .org(p.org)
-            .handle(p.handle)
-            .nick(p.nick)
-            .code(p.code.map(str::to_string))
-            .race_key(p.race_key.map(str::to_string))
+            .set($model::email, p.email)
+            .set($model::org, p.org)
+            .set($model::handle, p.handle)
+            .set($model::nick, p.nick)
+            .set($model::code, p.code.map(str::to_string))
+            .set($model::race_key, p.race_key.map(str::to_string))
     }};
 }
 
@@ -95,7 +95,7 @@ async fn u01(db: &Db) -> Value {
         "duplicate": check(fresh!(ByEmail, P { email: "ann@example.com", ..P::new() }).validate_with(db).await),
         "fresh": check(fresh!(ByEmail, P::new()).validate_with(db).await),
         "self_update": check(ByEmail::find(Id::new(1), db).await.unwrap().change().validate_with(db).await),
-        "changed_to_taken": check(bob.change().email("ann@example.com").validate_with(db).await),
+        "changed_to_taken": check(bob.change().set(ByEmail::email, "ann@example.com").validate_with(db).await),
         "case_differs": check(fresh!(ByEmail, P { email: "ANN@example.com", ..P::new() }).validate_with(db).await),
     })
 }
@@ -136,7 +136,7 @@ async fn u05(db: &Db) -> Value {
     json!({
         "among_active": check(fresh!(ByActive, P { handle: "ann", ..P::new() }).validate_with(db).await),
         "only_inactive": check(fresh!(ByActive, P { handle: "bob", ..P::new() }).validate_with(db).await),
-        "inactive_dup": check(ByActive::find(Id::new(3), db).await.unwrap().change().handle("ann").validate_with(db).await),
+        "inactive_dup": check(ByActive::find(Id::new(3), db).await.unwrap().change().set(ByActive::handle, "ann").validate_with(db).await),
     })
 }
 
@@ -145,7 +145,7 @@ async fn u06(db: &Db) -> Value {
     let existing = OnCreate::find(Id::new(2), db).await.unwrap();
     json!({
         "on_create_new": check(fresh!(OnCreate, P { email: "ann@example.com", ..P::new() }).validate_with(db).await),
-        "on_create_update": check(existing.change().email("ann@example.com").validate_with(db).await),
+        "on_create_update": check(existing.change().set(OnCreate::email, "ann@example.com").validate_with(db).await),
     })
 }
 
