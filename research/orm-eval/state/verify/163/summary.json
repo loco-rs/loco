@@ -1,22 +1,41 @@
 {
- "f8_claim": true,
- "kpi12_apps": "pass (54/54 kpi12_apps tests, sqlite and pg); full corpus 172/181 apps agree on both dialects, see kpi12-corpus/",
- "mutation": {
-  "caught": 38,
-  "missed": 0,
-  "shard": "0/50",
-  "timeout": 0,
-  "total": 38,
-  "unviable": 12
- },
- "repeat_identical": true,
- "sha": "910e7d4a9 (integration 8976a67a6)",
- "strict_clippy": "pass (rc 0: loco-orm --all-features, loco-orm-conformance, loco-rs, loco-gen, loco-gen --all-features)",
- "tiers": {
-  "V0": "pass",
-  "V1": "pass",
-  "V2": "pass",
-  "V3": "pass",
-  "V4": "pass"
- }
+  "f8": "gate met (V0-V5, strict clippy 5/5, kpi12_apps 54/54, callbacksx3 and sqllog pass); F8b on run 164",
+  "f8_claim": true,
+  "full_corpus": {
+    "agree": 172,
+    "apps": 181,
+    "note": "not part of the 163 gate; CORE fixing, APPS widening kpi12 to all 181",
+    "open_defects": [
+      "arrayjson pg",
+      "geodata pg",
+      "guild pg",
+      "scopesx2 pg",
+      "wherex sqlite+pg",
+      "callbackscope sqlite+pg",
+      "errorsapi sqlite+pg",
+      "shards sqlite+pg",
+      "migrationsx pg (stale expected diff)"
+    ],
+    "runs": 362,
+    "runs_pass": 349
+  },
+  "kpi12_apps": "pass (54/54 kpi12_apps tests, sqlite and pg); full corpus 172/181 apps agree on both dialects, see kpi12-corpus/",
+  "mutation": {
+    "caught": 38,
+    "missed": 0,
+    "shard": "0/50",
+    "timeout": 0,
+    "total": 38,
+    "unviable": 12
+  },
+  "repeat_identical": true,
+  "sha": "910e7d4a9 (integration 8976a67a6)",
+  "strict_clippy": "pass (rc 0: loco-orm --all-features, loco-orm-conformance, loco-rs, loco-gen, loco-gen --all-features)",
+  "tiers": {
+    "V0": "pass",
+    "V1": "pass",
+    "V2": "pass",
+    "V3": "pass",
+    "V4": "pass"
+  }
 }
