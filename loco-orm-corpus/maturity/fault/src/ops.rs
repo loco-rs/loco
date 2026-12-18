@@ -196,15 +196,7 @@ pub async fn run(db: &Db, op: &Op) -> Result<usize, Error> {
             let stmts = op.stmts.clone();
             db.transaction::<_, _, Error>(async move |tx| {
                 for s in &stmts {
-                    let t = std::time::Instant::now();
                     let r = raw::execute(s).run(tx).await;
-                    if std::env::var_os("FAULT_TRACE").is_some() {
-                        eprintln!(
-                            "  trace: {s} -> {:?} after {:?}",
-                            r.as_ref().map(|_| ()).map_err(|e| e.label()),
-                            t.elapsed()
-                        );
-                    }
                     r?;
                 }
                 Ok(())

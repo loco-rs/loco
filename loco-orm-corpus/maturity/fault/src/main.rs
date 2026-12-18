@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod cancel;
+mod extras;
 mod fixture;
 mod judge;
 mod migrations;
@@ -226,6 +227,71 @@ async fn main() {
     out.matrix = matrix_path.to_string_lossy().into_owned();
     let mut index = 0usize;
     let mut truncated = false;
+    let dl = dialect_of(&a.dialect);
+    let ceiling = fault
+        .get("rss_ceiling_mib")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(256.0);
+    let schedules = fault
+        .get("random_schedules_per_dialect")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .max(0) as usize;
+    let seed_n = u64::from_str_radix(&a.seed, 16).unwrap_or(0);
+    let over = |started: &Instant| {
+        a.budget
+            .is_some_and(|b| started.elapsed().as_secs_f64() >= b)
+    };
+    let push = |out: &mut Out,
+                index: &mut usize,
+                id: &str,
+                e: Option<String>,
+                repeat: usize,
+                r: scenarios::Result| {
+        *index += 1;
+        eprintln!(
+            "{} {id} r{repeat} -> {}",
+            if r.findings.fails.is_empty() {
+                "PASS"
+            } else {
+                "FAIL"
+            },
+            r.observed
+        );
+        out.case(Case {
+            id: id.to_owned(),
+            e,
+            cancel: false,
+            index: *index,
+            repeat,
+            fails: r.findings.fails.clone(),
+            notes: r.findings.notes.clone(),
+            observed: r.observed.clone(),
+        });
+    };
+    // Resident set first, while the process is still small.
+    if "FLT.X.rss".contains(&a.filter) || a.filter.contains("rss") {
+        let dn = &a.dialect;
+        for (name, streamed) in [("streamed_read", true), ("bulk_write", false)] {
+            if over(&started) {
+                truncated = true;
+                break;
+            }
+            let r = if streamed {
+                extras::rss_streamed_read(&env, dl, ceiling).await
+            } else {
+                extras::rss_bulk_write(&env, dl, ceiling).await
+            };
+            push(
+                &mut out,
+                &mut index,
+                &format!("FLT.X.rss.{name}.{dn}"),
+                None,
+                0,
+                r,
+            );
+        }
+    }
     'rows: for row in table
         .rows
         .iter()
@@ -307,6 +373,33 @@ async fn main() {
             });
         }
     }
+    if "FLT.X.panic_in_tx_body".contains(&a.filter) {
+        for e in table.extras.iter().filter(|x| x.d.contains(&a.dialect)) {
+            if e.id != "FLT.X.panic_in_tx_body" {
+                eprintln!("fault: {} is not implemented yet", e.id);
+                continue;
+            }
+            for repeat in 0..repeats {
+                if over(&started) {
+                    truncated = true;
+                    break;
+                }
+                let r = extras::panic_in_tx_body(&env, dl).await;
+                push(&mut out, &mut index, &e.id, None, repeat, r);
+            }
+        }
+    }
+    if "FLT.X.random_schedule".contains(&a.filter) {
+        for i in 0..schedules {
+            if over(&started) {
+                truncated = true;
+                break;
+            }
+            let (r, _) = extras::random_case(&env, &table.rows, dl, seed_n, i).await;
+            let id = format!("FLT.X.random_schedule.{}", a.dialect);
+            push(&mut out, &mut index, &id, None, i, r);
+        }
+    }
     let seconds = started.elapsed().as_secs_f64();
     let failed = out.write(VERSION, volume, seconds, truncated);
     if let Some(s) = scratch {
@@ -331,6 +424,44 @@ async fn replay(a: &Args, file: &PathBuf) -> i32 {
         .as_str()
         .unwrap_or("loco-orm-corpus/maturity/faults.toml");
     let table = rows::load(matrix);
+    if id.starts_with("FLT.X.") {
+        let d = dialect_of(&a.dialect);
+        let scratch_dir = std::env::temp_dir().join(format!("mi_fault_{}", std::process::id()));
+        std::fs::create_dir_all(&scratch_dir).unwrap();
+        let scratch = match (d, &a.pg_url) {
+            (Dialect::Postgres, Some(u)) => Some(Scratch::create(u).await),
+            (Dialect::Postgres, None) => usage("--pg-url is required for --dialect postgres"),
+            _ => None,
+        };
+        let env = rig::Env {
+            pg_url: scratch.as_ref().map(|s| s.url.clone()),
+            dir: scratch_dir.clone(),
+            bound: Duration::from_secs(table.bound_seconds),
+            seq: Default::default(),
+        };
+        let r = if id == "FLT.X.panic_in_tx_body" {
+            extras::panic_in_tx_body(&env, d).await
+        } else if id.starts_with("FLT.X.random_schedule") {
+            let seed = u64::from_str_radix(case["seed"].as_str().unwrap_or("0"), 16).unwrap_or(0);
+            let at = case["repeat"].as_u64().unwrap_or(0) as usize;
+            extras::random_case(&env, &table.rows, d, seed, at).await.0
+        } else if id.starts_with("FLT.X.rss.streamed_read") {
+            extras::rss_streamed_read(&env, d, 256.0).await
+        } else if id.starts_with("FLT.X.rss.bulk_write") {
+            extras::rss_bulk_write(&env, d, 256.0).await
+        } else {
+            eprintln!("fault: row {id} is not known");
+            return 2;
+        };
+        for m in &r.findings.fails {
+            println!("{m}");
+        }
+        if let Some(s) = scratch {
+            s.finish().await;
+        }
+        std::fs::remove_dir_all(scratch_dir).ok();
+        return i32::from(!r.findings.fails.is_empty());
+    }
     if let Some(c) = table.cancels.iter().find(|r| r.id == id) {
         let d = dialect_of(&a.dialect);
         let scratch_dir = std::env::temp_dir().join(format!("mi_fault_{}", std::process::id()));

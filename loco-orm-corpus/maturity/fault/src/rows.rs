@@ -28,6 +28,12 @@ pub struct Cancel {
     pub state: String,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+pub struct Extra {
+    pub id: String,
+    pub d: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct Faults {
     rows: Vec<Row>,
@@ -41,6 +47,8 @@ struct File {
     faults: Faults,
     cancellation: Cancellation,
     #[serde(default)]
+    extra: Vec<Extra>,
+    #[serde(default)]
     meta: Meta,
 }
 #[derive(Default, Deserialize)]
@@ -52,6 +60,7 @@ struct Meta {
 pub struct Table {
     pub rows: Vec<Row>,
     pub cancels: Vec<Cancel>,
+    pub extras: Vec<Extra>,
     pub bound_seconds: u64,
 }
 
@@ -61,6 +70,7 @@ pub fn load(path: &str) -> Table {
     Table {
         rows: f.faults.rows,
         cancels: f.cancellation.rows,
+        extras: f.extra,
         bound_seconds: f.meta.default_bound_seconds.unwrap_or(10),
     }
 }

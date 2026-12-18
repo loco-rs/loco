@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use loco_orm::error::Dialect;
 use serde_json::{json, Value};
 
 pub struct Case {
@@ -196,6 +197,39 @@ pub async fn self_test() -> i32 {
         let r = crate::scenarios::run(&env, row).await;
         if !r.findings.fails.is_empty() {
             eprintln!("fault self-test: {} failed: {:?}", row.id, r.findings.fails);
+            failed += 1;
+        }
+    }
+    // Same seed and case index give the same schedule; the extra rows run.
+    let (a, b) = (crate::extras::schedule(7, 3), crate::extras::schedule(7, 3));
+    if a.parties != b.parties || a.jitter != b.jitter || !(2..=8).contains(&a.parties.len()) {
+        eprintln!("fault self-test: random schedules are not deterministic");
+        failed += 1;
+    }
+    let r = crate::extras::panic_in_tx_body(&env, Dialect::Sqlite).await;
+    if !r.findings.fails.is_empty() {
+        eprintln!(
+            "fault self-test: panic_in_tx_body failed: {:?}",
+            r.findings.fails
+        );
+        failed += 1;
+    }
+    let (r, _) = crate::extras::random_case(&env, &table.rows, Dialect::Sqlite, 7, 3).await;
+    if !r.findings.fails.is_empty() {
+        eprintln!(
+            "fault self-test: random schedule failed: {:?}",
+            r.findings.fails
+        );
+        failed += 1;
+    }
+    for c in table
+        .cancels
+        .iter()
+        .filter(|c| c.d == "sqlite" && c.op == "single_write")
+    {
+        let r = crate::cancel::scenario(&env, c, "selftest_cancel", Dialect::Sqlite).await;
+        if !r.findings.fails.is_empty() {
+            eprintln!("fault self-test: {} failed: {:?}", c.id, r.findings.fails);
             failed += 1;
         }
     }
