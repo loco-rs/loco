@@ -1998,7 +1998,8 @@ mod tests {
         }
 
         // Register worker
-        let handler = crate::bgworker::erase_worker(TestWorker);
+        let handler =
+            crate::bgworker::erase_worker(TestWorker, crate::bgworker::JobScope::default());
         assert!(registry
             .insert_handler("TestJob".to_string(), handler)
             .is_ok());

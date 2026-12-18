@@ -16,6 +16,8 @@ use loco_orm::{
 };
 
 mod clock;
+#[cfg(test)]
+mod scope_tests;
 
 pub use clock::OrmClock;
 
