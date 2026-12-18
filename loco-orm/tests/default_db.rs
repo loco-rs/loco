@@ -58,15 +58,15 @@ async fn default_is_weak_and_a_scope_overrides_it() {
     let out: Result<(), Error> = loco_orm::transaction(async |_| Ok(())).await;
     assert!(matches!(out, Err(Error::Configuration(_))), "{out:?}");
 
-    // A scoped future cancelled mid-flight drops without panicking, outside the scope, and
-    // leaves no scope behind (D3837).
+    // A scoped future cancelled mid-flight drops without panicking, inside its scope, and
+    // leaves no scope behind (D3837, D3838).
     struct Probe;
     impl Drop for Probe {
         fn drop(&mut self) {
-            assert!(matches!(Current::get(), Err(Error::Configuration(_))));
+            assert!(Current::get().is_ok());
         }
     }
-    let mut cancelled = Box::pin(first.scope(async {
+    let mut cancelled = Box::pin(first.scope_with(|| async {
         let _probe = Probe;
         assert_eq!(tag().await.unwrap(), "first");
         std::future::pending::<()>().await;
