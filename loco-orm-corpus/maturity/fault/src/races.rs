@@ -125,7 +125,7 @@ fn claim_sql(d: Dialect, who: usize) -> String {
 /// One party's work. `tx` selects the transaction variant of the row's op.
 pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc<Barrier>) -> Out {
     let mut out = Out::default();
-    let mut note = |r: std::result::Result<(), Error>, out: &mut Out| match r {
+    let note = |r: std::result::Result<(), Error>, out: &mut Out| match r {
         Ok(()) => out.oks += 1,
         Err(e) => out.errs.push(e),
     };

@@ -17,6 +17,7 @@ pub struct Env {
     pub seq: std::sync::atomic::AtomicUsize,
 }
 
+#[allow(dead_code)]
 pub struct Rig {
     pub dialect: Dialect,
     pub direct: Db,
