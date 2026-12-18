@@ -14,6 +14,9 @@ A is set when the app name is an A value. E defaults to E.none (the corpus injec
 applicability.toml excludes are dropped. Ids that are not in taxonomy.toml are reported on
 stderr and not emitted. A log without its summary line yields no lines for that app.
 
+Exit 1 when no trace line is written, when any `Cov:` id is not a taxonomy id, or when an app is
+skipped (no summary line or no SPEC.md) and is not listed in SKIP_OK. Exit 0 otherwise.
+
   corpus_traces.py --logs DIR --apps DIR --run round-N --out-dir DIR
   corpus_traces.py --self-test
 """
@@ -22,6 +25,7 @@ import collections
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -30,6 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAT = os.path.dirname(HERE)
 ROOT = os.path.abspath(os.path.join(MAT, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "orm"))
+
+# Apps whose step-1 log may lack a summary line without failing the step: "<app>" -> reason.
+SKIP_OK = {}
 
 LOG = re.compile(r"^corpus-(sqlite|postgres)-(.+)\.log$")
 LINE = re.compile(r"^(ok  |DIFF|XDIFF|XPASS) (\S+?):?(?:\s|$)")
@@ -107,7 +114,7 @@ def build(logs, apps, run, T, ok):
         res = parse_log(os.path.join(logs, name))
         spec = os.path.join(apps, app, "SPEC.md")
         if res is None or not os.path.exists(spec):
-            skipped.append(f"{app} ({dialect})")
+            skipped.append((app, dialect))
             continue
         common, steps = spec_tags(spec, app)
         d = f"D.{dialect}"
@@ -127,6 +134,13 @@ def build(logs, apps, run, T, ok):
                 line["A"] = [f"A.{app}"]
             lines.append(line)
     return lines, unknown, skipped
+
+
+def problems(lines, unknown, skipped):
+    errs = [] if lines else ["no trace lines written"]
+    errs += [f"unknown id {t} ({n} lines)" for t, n in sorted(unknown.items())]
+    errs += [f"no summary line or SPEC: {a} ({d})" for a, d in skipped if a not in SKIP_OK]
+    return errs
 
 
 def write(out_dir, lines):
@@ -157,8 +171,26 @@ def self_test():
         assert [l["outcome"] for l in lines] == ["pass", "fail"], lines
         assert lines[0]["S"] == ["S.rows.empty"] and lines[0]["C"] == ["C.replica"], lines[0]
         assert "S" not in lines[1] and lines[1]["A"] == ["A.saas"] and lines[1]["E"] == ["E.none"], lines[1]
-        assert unknown == {"S.nope": 1} and skipped == ["saas (postgres)"], (unknown, skipped)
+        assert unknown == {"S.nope": 1} and skipped == [("saas", "postgres")], (unknown, skipped)
         assert write(os.path.join(tmp, "t"), lines) == {"sqlite": 2}
+        errs = problems(lines, unknown, skipped)
+        assert errs == ["unknown id S.nope (1 lines)", "no summary line or SPEC: saas (postgres)"], errs
+        assert problems(lines, {}, []) == []
+        assert problems([], {}, []) == ["no trace lines written"]
+        SKIP_OK["saas"] = "self-test"
+        try:
+            assert problems(lines, {}, skipped) == []
+        finally:
+            del SKIP_OK["saas"]
+        empty = os.path.join(tmp, "empty")
+        os.makedirs(empty)
+        assert build(empty, apps, "round-0", T, lambda *_: True) == ([], {}, [])
+        r = subprocess.run([sys.executable, __file__, "--logs", logs, "--apps", apps, "--run", "round-0",
+                            "--out-dir", os.path.join(tmp, "o")], capture_output=True, text=True)
+        assert r.returncode == 1 and "unknown id S.nope" in r.stderr, (r.returncode, r.stderr)
+        r = subprocess.run([sys.executable, __file__, "--logs", empty, "--apps", apps, "--run", "round-0",
+                            "--out-dir", os.path.join(tmp, "o2")], capture_output=True, text=True)
+        assert r.returncode == 1 and "no trace lines" in r.stderr, (r.returncode, r.stderr)
     assert number("A05") == 5 and number("cms.12") == 12 and number("07") == 7
     print("corpus_traces self-test: ok")
 
@@ -180,10 +212,13 @@ def main():
     counts = write(a.out_dir, lines)
     tagged = sum(1 for l in lines if any(k in l for k in "SC"))
     print(f"corpus traces: {counts} lines, {tagged} with S/C tags")
-    for t, n in sorted(unknown.items()):
-        print(f"unknown id {t} ({n} lines)", file=sys.stderr)
-    for s in skipped:
-        print(f"no summary line or SPEC: {s}", file=sys.stderr)
+    for a, d in skipped:
+        if a in SKIP_OK:
+            print(f"skipped (SKIP_OK: {SKIP_OK[a]}): {a} ({d})", file=sys.stderr)
+    errs = problems(lines, unknown, skipped)
+    for e in errs:
+        print(e, file=sys.stderr)
+    sys.exit(1 if errs else 0)
 
 
 if __name__ == "__main__":
