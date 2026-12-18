@@ -1064,7 +1064,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::query().group(keys)
     }
 
-    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
+    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); zero over no rows, as Rails.
     fn sum<X, I, E>(
         expr: X,
         db: &E,

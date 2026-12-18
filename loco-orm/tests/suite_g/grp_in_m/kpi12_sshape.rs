@@ -222,7 +222,7 @@ async fn s_rows_empty() {
         assert!(Row::query().first(&db).await.unwrap().is_none());
         assert!(Row::query().last(&db).await.unwrap().is_none());
         assert!(!Row::query().exists(&db).await.unwrap());
-        assert_eq!(Row::query().sum(Row::n, &db).await.unwrap(), None);
+        assert_eq!(Row::query().sum(Row::n, &db).await.unwrap(), Some(0));
         assert_eq!(Row::query().minimum(Row::n, &db).await.unwrap(), None);
         assert_eq!(Row::query().maximum(Row::n, &db).await.unwrap(), None);
         assert_eq!(Row::query().average(Row::n, &db).await.unwrap(), None);
@@ -278,7 +278,7 @@ async fn s_rows_empty() {
         assert_eq!(none().count(&db).await.unwrap(), 0);
         assert!(none().all(&db).await.unwrap().is_empty());
         assert!(!none().exists(&db).await.unwrap());
-        assert_eq!(none().sum(Row::n, &db).await.unwrap(), None);
+        assert_eq!(none().sum(Row::n, &db).await.unwrap(), Some(0));
         assert_eq!(Row::query().count(&db).await.unwrap(), 5);
     }
 }
