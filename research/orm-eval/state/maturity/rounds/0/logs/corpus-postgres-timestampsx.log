@@ -1,0 +1,12 @@
+ok   S01
+ok   S02
+ok   S03
+ok   S04
+ok   S05
+ok   S06
+ok   S07
+XDIFF table entries (expected until D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants)
+  row 0
+  loco: [1, 'first', 9, '2026-02-01 08:00:00+00:00', '2026-03-06 17:00:00+00:00', '2026-02-01', '2026-03-06']
+  ar:   [1, 'first', 9, '2026-02-01 08:00:00+00:00', '2026-12-18 03:42:47.262515+00:00', '2026-02-01', '2026-12-18']
+timestampsx: 7 steps, 0 differences
