@@ -1,6 +1,9 @@
 //! Conference seed over raw sqlx: two conferences, five tracks, ten talks, seven speakers, fifteen appearances,
 //! six attendees, eight registrations, nine ratings.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const CONFS: &[(&str, &str, i32)] = &[("RustConf", "Portland", 2025), ("RubyConf", "Denver", 2025)];
@@ -86,6 +89,21 @@ const RATINGS: &[(i64, i64, i32)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(
+        url,
+        &[
+            "speakers",
+            "appearances",
+            "attendees",
+            "registrations",
+            "ratings",
+        ],
+    )
+    .await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

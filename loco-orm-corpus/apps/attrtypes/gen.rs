@@ -1,5 +1,8 @@
 //! Attrtypes seed over raw sqlx: five items. `price` holds cents, `tags` a comma list, `code` any case.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (id, price, tags, weight, code)
@@ -12,6 +15,11 @@ const ITEMS: &[(i64, i64, &str, Option<f64>, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, price, tags, weight, code) in ITEMS {

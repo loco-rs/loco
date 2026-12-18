@@ -1,8 +1,16 @@
 //! Attrtypes2 seed over raw sqlx (D2803): three things.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, price, flag, born, cfg) in [

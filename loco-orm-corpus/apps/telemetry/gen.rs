@@ -1,6 +1,9 @@
 //! Telemetry seed over raw sqlx. Five devices; 144 readings (every 10 minutes for 24 hours) for
 //! devices 1 to 3, two metrics each alternating. Timestamps `YYYY-MM-DD HH:MM:SS.ffffff`.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
@@ -39,6 +42,11 @@ const DEVICES: &[DeviceRow] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(url, &["devices"]).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

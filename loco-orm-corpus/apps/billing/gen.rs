@@ -2,6 +2,9 @@
 //! Follows SPEC section 5. Money is kept in integer cents (usage quantities in thousandths) so the
 //! generator never touches a float. Timestamps are written in the text form `NOW` uses.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
@@ -73,6 +76,23 @@ fn e4(v: i64) -> String {
 }
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, scale).await?;
+    seedvary::vary_tables(
+        url,
+        &[
+            "plans",
+            "tenants",
+            "subscriptions",
+            "invoices",
+            "invoice_items",
+            "usage_events",
+            "payments",
+        ],
+    )
+    .await
+}
+
+async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

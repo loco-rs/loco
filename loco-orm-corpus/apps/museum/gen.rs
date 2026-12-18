@@ -1,6 +1,9 @@
 //! Museum seed over raw sqlx: three galleries, ten artworks, four loans, six notes. Rows are stamped
 //! `OLD` so a `touch` at `NOW` is visible. Timestamps `YYYY-MM-DD HH:MM:SS.ffffff`.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const OLD: &str = "2024-06-01 12:00:00.000000";
@@ -38,6 +41,11 @@ const NOTES: &[(&str, i64, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(url, &["galleries", "artworks"]).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

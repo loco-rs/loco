@@ -1,6 +1,9 @@
 //! Deterministic seed generator over raw sqlx (CONVENTIONS section 1): `(seed, scale)`.
 //! Timestamps are written in the text form ActiveRecord reads; NOW is 2026-03-01 12:00 UTC (a Sunday).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Datelike, Duration, NaiveDate};
 use sqlx::{Connection, SqliteConnection};
 
@@ -37,6 +40,11 @@ const REASONS: &[&str] = &[
 ];
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

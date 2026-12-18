@@ -1,10 +1,18 @@
 //! Encrypt seed over raw sqlx: two clear-text people (the data from before encryption).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_796_860_800;
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

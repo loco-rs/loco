@@ -1,5 +1,8 @@
 //! Enumprefix seed over raw sqlx (D2801): five gadgets over every label and a few NULLs.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 #[allow(clippy::type_complexity)]
@@ -72,6 +75,11 @@ const ROWS: &[(
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (i, r) in ROWS.iter().enumerate() {

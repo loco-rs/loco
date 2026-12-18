@@ -1,6 +1,9 @@
 //! Deterministic hand-written seed over raw sqlx (CONVENTIONS section 1). Fixed uuids, fixed
 //! timestamps; accounts are created in reverse id order so `created_at` order differs from key order.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
@@ -32,6 +35,11 @@ const POSTS: &[(u32, u32, &str)] = &[
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

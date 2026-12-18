@@ -1,6 +1,9 @@
 //! Deterministic seed generator over raw sqlx (CONVENTIONS section 1): `(seed, scale)`.
 //! Periods 1 and 2 are closed with payslips, 3-6 are open (a backlog of late closes). NOW is 2026-03-01 12:00 UTC.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use rust_decimal::{Decimal, RoundingStrategy};
 use sqlx::{Connection, SqliteConnection};
@@ -50,6 +53,11 @@ fn pay(
 }
 
 pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, _seed, scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

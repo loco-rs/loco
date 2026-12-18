@@ -1,8 +1,15 @@
 //! Aggregatesx seed over raw sqlx: eight entries, with NULL quantities and labels.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     // (id, grp, sub, qty, price, ratio, born, label)

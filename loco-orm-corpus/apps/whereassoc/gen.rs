@@ -1,6 +1,9 @@
 //! Whereassoc seed over raw sqlx: five authors (one without books), three publishers, ten books (two without a publisher), twelve
 //! reviews, three profiles, nine comments on books and authors.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (name, country)
@@ -56,6 +59,11 @@ const COMMENTS: &[(&str, i64, &str)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

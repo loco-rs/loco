@@ -1,6 +1,9 @@
 //! Throughx seed over raw sqlx: three doctors, six patients (two vip), nine appointments (one patient seen twice by a doctor),
 //! two countries, four cities, seven people, eight pets, three tags on three posts and two videos.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const DOCTORS: &[&str] = &["House", "Grey", "Who"];
@@ -64,6 +67,26 @@ const TAGGINGS: &[(i64, &str, i64)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary_tables(
+        url,
+        &[
+            "doctors",
+            "patients",
+            "countries",
+            "cities",
+            "people",
+            "pets",
+            "tags",
+            "posts",
+            "videos",
+            "taggings",
+        ],
+    )
+    .await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,10 +1,18 @@
 //! Secrets seed over raw sqlx: two clear-text accounts (the data from before encryption). Raw sqlx cannot encrypt.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_796_860_800; // 2026-12-10T00:00:00Z
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

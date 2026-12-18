@@ -3,6 +3,9 @@
 //! 5.4 that the reads need (ties, deep reply chain, sixth-digit precision, LIKE metacharacters).
 //! Timestamps are written as `YYYY-MM-DD HH:MM:SS.ffffff` (CONVENTIONS section 7).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, NaiveDate, NaiveDateTime};
@@ -90,6 +93,11 @@ struct P {
 }
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,5 +1,8 @@
 //! Storedproc seed over raw sqlx: three authors, nine posts, a six-node category tree.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const AUTHORS: &[(i64, &str)] = &[(1, "Ann"), (2, "Bob"), (3, "Cleo")];
@@ -26,6 +29,11 @@ const CATEGORIES: &[(i64, &str, Option<i64>)] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (id, name) in AUTHORS {

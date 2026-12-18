@@ -2,6 +2,9 @@
 //! Anchors of SPEC 5.1 plus the generated rows of 5.2 (scale 1 sizes; larger scales multiply the
 //! generated counts). Timestamps are written in the text form ActiveRecord reads.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
@@ -92,6 +95,11 @@ const EMOJI: &[&str] = &["👍", "🎉", "❤️", ":+1:", "😀", "👩‍💻"
 type Conn = SqliteConnection;
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, seed, scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

@@ -1,5 +1,8 @@
 //! Attrassign seed over raw sqlx: six accounts; the bios cover NULL, empty, blank and text.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const NOW: &str = "2025-01-01 00:30:00.000000";
@@ -39,6 +42,11 @@ const ACCOUNTS: &[Row] = &[
 ];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for (i, (n, e, k, b, a, act, s)) in ACCOUNTS.iter().enumerate() {

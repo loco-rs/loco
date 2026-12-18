@@ -2,6 +2,9 @@
 //! ten reviews, four tags, ten taggings. Counter columns match the rows. updated_at is 00:00, the run clock is 00:30,
 //! so a touch is visible.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 const TS: &str = "2025-01-01 00:00:00.000000";
@@ -56,6 +59,11 @@ fn count_p(t: &str, id: i64, f: impl Fn(&(&str, i64, i32, &str)) -> bool) -> i32
 }
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+    seed_base(url, _scale, _seed).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

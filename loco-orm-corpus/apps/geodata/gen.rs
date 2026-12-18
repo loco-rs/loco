@@ -1,5 +1,8 @@
 //! Geodata seed over raw sqlx. Two regions per kind except peak; the PostgreSQL-only `sites` table starts empty.
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 /// (id, name, kind, population, meta)
@@ -21,6 +24,11 @@ const REGIONS: &[(i64, &str, &str, i32, &str)] = &[
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
+    seed_base(url).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
         .execute(&mut c)

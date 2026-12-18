@@ -1,9 +1,17 @@
 //! rentals seed (SPEC section 5): anchors only. Raw sqlx so the generator never depends on the
 //! ORM under test. SQLite only (the PG tier loads this snapshot, D646).
 
+#[path = "../seedvary.rs"]
+mod seedvary;
+
 use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
+    seed_base(url, _seed, _scale).await?;
+    seedvary::vary(url).await
+}
+
+async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys=ON")
         .execute(&mut c)
