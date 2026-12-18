@@ -131,7 +131,7 @@ impl RetryPolicy {
 /// This closure body used to be duplicated byte-for-byte between the
 /// Postgres/`SQLite` registry (`sql.rs`) and the Redis registry (`redis.rs`);
 /// it now lives here once.
-pub(crate) fn erase_worker<Args, W>(worker: W) -> JobHandler
+pub(crate) fn erase_worker<Args, W>(worker: W, scope: JobScope) -> JobHandler
 where
     Args: Send + Serialize + Sync + 'static + for<'de> Deserialize<'de>,
     W: BackgroundWorker<Args> + 'static,
@@ -139,12 +139,13 @@ where
     let worker = Arc::new(worker);
     Box::new(move |_job_id: JobId, job_data: JobData| {
         let w = worker.clone();
+        let scope = scope.clone();
         Box::pin(async move {
             let args = serde_json::from_value::<Args>(job_data);
             match args {
                 Ok(args) => {
                     // Wrap the perform call in catch_unwind to handle panics
-                    match std::panic::AssertUnwindSafe(w.perform(args))
+                    match std::panic::AssertUnwindSafe(scope.run(w.perform(args)))
                         .catch_unwind()
                         .await
                     {
@@ -165,6 +166,25 @@ where
         })
             as std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), crate::Error>> + Send>>
     })
+}
+
+/// What a queued job runs inside of: the app's database as the one loco-orm
+/// statements use when none is named (`loco_orm::Current`), once boot has
+/// given the queue one ([`Queue::scope_jobs_to`]).
+#[derive(Clone, Default)]
+pub(crate) struct JobScope {
+    #[cfg(loco_db)]
+    db: Option<loco_orm::Db>,
+}
+
+impl JobScope {
+    async fn run<F: std::future::Future>(&self, fut: F) -> F::Output {
+        #[cfg(loco_db)]
+        if let Some(db) = &self.db {
+            return db.scope(fut).await;
+        }
+        fut.await
+    }
 }
 
 /// Object-safe interface implemented by every queue backend (Postgres,
@@ -544,20 +564,50 @@ impl QueueProvider for NoopQueue {
 /// Newtype facade over `Arc<dyn QueueProvider>`: every operation is a thin
 /// delegate to the configured provider (Postgres, `SQLite`, Redis, or
 /// [`Queue::empty`]'s no-op).
-pub struct Queue(Arc<dyn QueueProvider>);
+pub struct Queue(
+    Arc<dyn QueueProvider>,
+    /// The database jobs registered from now on run scoped to.
+    #[cfg(loco_db)]
+    std::sync::OnceLock<loco_orm::Db>,
+);
 
 impl Queue {
     /// Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`].
     #[must_use]
     pub fn from_provider(provider: Arc<dyn QueueProvider>) -> Self {
-        Self(provider)
+        Self(
+            provider,
+            #[cfg(loco_db)]
+            std::sync::OnceLock::new(),
+        )
     }
 
     /// A [`Queue`] with no configured provider. Replaces the old
     /// `Queue::None` enum variant.
     #[must_use]
     pub fn empty() -> Self {
-        Self(Arc::new(NoopQueue))
+        Self(
+            Arc::new(NoopQueue),
+            #[cfg(loco_db)]
+            std::sync::OnceLock::new(),
+        )
+    }
+
+    /// Runs every job of a worker registered from now on with `db` as the
+    /// database loco-orm statements use when none is named. Boot calls it
+    /// with the app's database before any worker registers; only the first
+    /// call counts.
+    #[cfg(loco_db)]
+    pub(crate) fn scope_jobs_to(&self, db: &loco_orm::Db) {
+        let _ = self.1.set(db.clone());
+    }
+
+    /// What a job registered now runs inside of.
+    pub(crate) fn job_scope(&self) -> JobScope {
+        JobScope {
+            #[cfg(loco_db)]
+            db: self.1.get().cloned(),
+        }
     }
 
     /// Add a job to the queue.
@@ -647,7 +697,7 @@ impl Queue {
         tracing::info!(worker = W::class_name(), "Registering background worker");
         crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
-        let handler = erase_worker(worker);
+        let handler = erase_worker(worker, self.job_scope());
         self.0.register_handler(name.clone(), handler).await?;
         if W::max_retries() > 0 {
             let policy = RetryPolicy {
@@ -682,7 +732,7 @@ impl Queue {
         crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
         self.0
-            .register_handler(name.clone(), erase_worker(worker))
+            .register_handler(name.clone(), erase_worker(worker, self.job_scope()))
             .await?;
         if policy.max_retries > 0
             && let Err(err) = self.0.set_retry_policy(name.clone(), policy).await
@@ -1134,7 +1184,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     if let Ok(wait) = (run_at - Utc::now()).to_std() {
                         tokio::time::sleep(wait).await;
                     }
-                    if let Err(err) = Self::build(&dx).perform(args).await {
+                    if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1191,7 +1241,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
             WorkerMode::BackgroundAsync => {
                 let dx = ctx.clone();
                 tokio::spawn(async move {
-                    if let Err(err) = Self::build(&dx).perform(args).await {
+                    if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
                         tracing::error!(err = err.to_string(), "worker failed to perform job");
                     }
                 });
@@ -1277,7 +1327,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
                     .map(|(args, _priority)| {
                         let dx = ctx.clone();
                         tokio::spawn(async move {
-                            if let Err(err) = Self::build(&dx).perform(args).await {
+                            if let Err(err) = dx.db_scope(Self::build(&dx).perform(args)).await {
                                 tracing::error!(
                                     err = err.to_string(),
                                     "worker failed to perform job"

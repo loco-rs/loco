@@ -85,7 +85,7 @@ fn abs_and_merge_unscope_sql() {
                 .select((Item::name, count()));
             q.to_sql(d)
         },
-        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING ((COUNT(*)) > ? OR substr("r3_items"."name", ?, length(?)) = ?)"#,
+        r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING ((COUNT(*)) > ? OR substr(CAST("r3_items"."name" AS BLOB), ?, length(?)) = ?)"#,
         r#"SELECT "r3_items"."name", COUNT(*) FROM "r3_items" GROUP BY "r3_items"."name" HAVING ((COUNT(*)) > $1 OR left("r3_items"."name", length($2)) = $3)"#,
     );
 }
@@ -156,6 +156,42 @@ async fn sqlite() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_composition(&db).await
+}
+
+/// `starts_with` / `ends_with` compare bytes on SQLite: a NUL inside the value or the pattern
+/// does not cut either short (D3833), and a multi-byte character still matches whole.
+#[tokio::test]
+async fn sqlite_affix_with_nul() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    for statement in SQLITE_DDL {
+        raw::execute(statement).run(&db).await?;
+    }
+    for name in ["a\0b", "a", "\u{e9}t\u{e9}"] {
+        Item::new()
+            .set(Item::name, name)
+            .set(Item::delta, 0)
+            .create(&db)
+            .await?;
+    }
+    for (cond, want) in [
+        (Item::name.starts_with("a\0b"), vec!["a\0b"]),
+        (Item::name.ends_with("a\0b"), vec!["a\0b"]),
+        (Item::name.ends_with("\0b"), vec!["a\0b"]),
+        (Item::name.starts_with("a"), vec!["a\0b", "a"]),
+        (Item::name.ends_with("t\u{e9}"), vec!["\u{e9}t\u{e9}"]),
+    ] {
+        let mut got: Vec<String> = Item::filter(cond)
+            .all(&db)
+            .await?
+            .into_iter()
+            .map(|i| i.name)
+            .collect();
+        got.sort();
+        let mut want: Vec<String> = want.into_iter().map(str::to_owned).collect();
+        want.sort();
+        assert_eq!(got, want);
+    }
+    Ok(())
 }
 
 #[tokio::test]

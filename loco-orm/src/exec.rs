@@ -3824,14 +3824,17 @@ impl Connection {
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
-        self.conn.lock().await.retire();
+        self.conn.lock().await.retire(None);
     }
 
-    /// `retire` for a caller that cannot await (a `Drop`): a connection a dropped future still
-    /// holds is free by then; one that is not is left to the pool.
-    pub(crate) fn retire_now(&self) {
+    pub(crate) async fn cancel_key(&self) -> Option<i64> {
+        self.conn.lock().await.cancel_key().await
+    }
+
+    /// `retire` for a `Drop` (D3832); a connection still locked is left to the pool.
+    pub(crate) fn cancel_now(&self, key: Option<i64>) {
         if let Ok(mut conn) = self.conn.try_lock() {
-            conn.retire();
+            conn.retire(key);
         }
     }
 }
