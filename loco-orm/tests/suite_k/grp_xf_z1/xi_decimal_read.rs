@@ -174,3 +174,92 @@ async fn drift(db: &Db) -> Result<()> {
     );
     Ok(())
 }
+
+/// A sum on a decimal column is cast with the column type, as Rails casts a calculation (`type_cast_calculated_value`): on
+/// SQLite the float sum goes through the float cast, so `9.99 * 3` in a `decimal(3, 2)` reads `30.0` and `12.25` reads `12.2`
+/// (`BigDecimal(12.25, 3)` takes the tie to even). The expected values are ActiveRecord 8.1's output on the same rows.
+#[model(table_name = "xi_decimal_sums")]
+pub struct Tally {
+    pub id: Id<Tally>,
+    pub g: i64,
+    #[column(decimal(3, 2))]
+    pub small: Option<Decimal>,
+    #[column(decimal(8, 2))]
+    pub price: Option<Decimal>,
+    #[column(decimal(18, 8))]
+    pub rate: Option<Decimal>,
+}
+
+#[tokio::test]
+async fn sqlite_sums() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    let db = &db;
+    raw::execute("CREATE TABLE xi_decimal_sums (id INTEGER PRIMARY KEY AUTOINCREMENT, g INTEGER NOT NULL, small DECIMAL(3,2), price DECIMAL(8,2), rate DECIMAL(18,8))").run(db).await?;
+    raw::execute(
+        "INSERT INTO xi_decimal_sums (g, small, price, rate) VALUES \
+         (1, 9.99, 0.1, 1.23456789), (1, 9.99, 0.1, 0.00000001), (1, 9.99, 0.1, 2.5), \
+         (2, 10, 999999.99, 0.33333333), (2, 2.25, 999999.99, 0.33333333), (2, NULL, 0.07, 0.33333334), \
+         (3, 1.05, 5.55, 12345678.12345678), (3, 1.0, 5.55, 0.1), (3, NULL, 5.55, 0.2)",
+    )
+    .run(db)
+    .await?;
+    macro_rules! sums {
+        ($col:expr, [$all:literal, $distinct:literal, $g1:literal, $g2:literal, $g3:literal]) => {
+            assert_eq!(Tally::sum($col, db).await?, Some(d($all)));
+            assert_eq!(
+                Tally::query().distinct().sum($col, db).await?,
+                Some(d($distinct))
+            );
+            let groups = Tally::query().group(Tally::g).sum($col, db).await?;
+            assert_eq!(
+                [groups[&1], groups[&2], groups[&3]],
+                [Some(d($g1)), Some(d($g2)), Some(d($g3))]
+            );
+        };
+    }
+    sums!(Tally::small, ["44.3", "24.3", "30.0", "12.2", "2.05"]);
+    sums!(
+        Tally::price,
+        ["2000017.0", "1000005.7", "0.3", "2000000.0", "16.65"]
+    );
+    sums!(
+        Tally::rate,
+        [
+            "12345683.15802468",
+            "12345682.82469135",
+            "3.7345679",
+            "1.0",
+            "12345678.42345678"
+        ]
+    );
+    // Rails sums no rows to zero.
+    assert_eq!(
+        Tally::filter(Tally::g.eq(9)).sum(Tally::small, db).await?,
+        Some(Decimal::ZERO)
+    );
+    Ok(())
+}
+
+/// PostgreSQL sums a `numeric` exactly and Rails does not cut a BigDecimal to the precision: `9.99 * 3` stays `29.97`.
+#[tokio::test]
+async fn postgres_sums() -> Result<()> {
+    let Ok(url) = crate::common::pg_url() else {
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    raw::execute("DROP TABLE IF EXISTS xi_decimal_sums")
+        .run(&db)
+        .await?;
+    raw::execute("CREATE TABLE xi_decimal_sums (id bigserial PRIMARY KEY, g bigint NOT NULL, small numeric(3,2), price numeric(8,2), rate numeric(18,8))").run(&db).await?;
+    raw::execute("INSERT INTO xi_decimal_sums (g, small) VALUES (1, 9.99), (1, 9.99), (1, 9.99)")
+        .run(&db)
+        .await?;
+    assert_eq!(Tally::sum(Tally::small, &db).await?, Some(d("29.97")));
+    let groups = Tally::query()
+        .group(Tally::g)
+        .sum(Tally::small, &db)
+        .await?;
+    assert_eq!(groups[&1], Some(d("29.97")));
+    raw::execute("DROP TABLE xi_decimal_sums").run(&db).await?;
+    Ok(())
+}

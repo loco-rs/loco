@@ -39,8 +39,12 @@ async fn run(url: &str) {
         Some(6),
         "a limit above zero keeps every row"
     );
-    assert_eq!(q().limit(0).sum(AggItem::grp, &db).await.unwrap(), None);
-    assert_eq!(q().offset(1).sum(AggItem::grp, &db).await.unwrap(), None);
+    assert_eq!(
+        q().limit(0).sum(AggItem::grp, &db).await.unwrap(),
+        Some(0),
+        "Rails sums no row to zero"
+    );
+    assert_eq!(q().offset(1).sum(AggItem::grp, &db).await.unwrap(), Some(0));
     assert_eq!(
         q().offset(0).maximum(AggItem::grp, &db).await.unwrap(),
         Some(3)
