@@ -33,13 +33,15 @@ where
     #[cfg(loco_db)]
     let db = loco_orm::Current::db();
     tokio::spawn(async move {
+        #[cfg(loco_db)]
         let run = async move {
-            #[cfg(loco_db)]
-            if let Some(db) = db {
-                return db.scope(fut).await;
+            match db {
+                Some(db) => db.scope(fut).await,
+                None => fut.await,
             }
-            fut.await
         };
+        #[cfg(not(loco_db))]
+        let run = fut;
         match clock {
             Some(clock) => clock.scope(run).await,
             None => run.await,
