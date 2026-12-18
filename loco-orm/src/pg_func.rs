@@ -49,8 +49,18 @@ column_values! {
 // ----- operators -------------------------------------------------------------------------
 
 use crate::ast::{BinOp, Func, Node};
-use crate::expr::{Cond, Expr, IntoExpr, Operand};
+use crate::expr::{func_expr, Cond, Expr, IntoExpr, Operand};
 use crate::types::Nullable;
+
+/// `lhs <op> rhs` as a typed expression.
+fn pg_binary<S, T, N>(lhs: Node, op: &'static str, rhs: Node) -> Expr<S, T, N> {
+    Expr::from_node(lhs.binary(BinOp::Pg(op), rhs))
+}
+
+/// `name(args)` as a typed expression.
+fn pg_call<S, T, N>(name: &'static str, args: Vec<Node>) -> Expr<S, T, N> {
+    func_expr(Func::Pg(name), args)
+}
 
 fn op<X: IntoExpr, V: Operand<X, X::Type>>(left: X, op: &'static str, right: V) -> Cond<V::Out> {
     Cond::from_node(
@@ -119,37 +129,28 @@ where
     }
     /// `self + other`: the union of two ranges that touch or overlap.
     fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "+", other.operand_node().0)
     }
     /// `self * other`: the part both ranges share.
     fn intersection<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("*"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "*", other.operand_node().0)
     }
     /// `self - other`: this range without the part `other` covers.
     fn difference<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "-", other.operand_node().0)
     }
     /// `range_merge(self, other)`: the smallest range holding both.
     fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("range_merge"),
+        pg_call(
+            "range_merge",
             vec![self.into_node(), other.operand_node().0],
-        ))
+        )
     }
     /// `isempty(self)`: the range holds no point.
     #[allow(
@@ -184,11 +185,11 @@ where
     }
     /// `lower(self)`: the lower bound, NULL when unbounded or empty.
     fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangePoint>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
+        pg_call("lower", vec![self.into_node()])
     }
     /// `upper(self)`: the upper bound, NULL when unbounded or empty.
     fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangePoint>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
+        pg_call("upper", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> RangePointOps for X where X::Type: RangePoint {}
@@ -276,30 +277,21 @@ where
     }
     /// `self + other`: every point of either.
     fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "+", other.operand_node().0)
     }
     /// `self * other`: the points both share.
     fn intersection<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("*"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "*", other.operand_node().0)
     }
     /// `self - other`: this multirange without the points `other` covers.
     fn difference<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "-", other.operand_node().0)
     }
     /// `isempty(self)`: the multirange holds no point.
     #[allow(clippy::wrong_self_convention)]
@@ -308,21 +300,21 @@ where
     }
     /// `lower(self)`: the lowest bound, NULL when unbounded or empty.
     fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
+        pg_call("lower", vec![self.into_node()])
     }
     /// `upper(self)`: the highest bound, NULL when unbounded or empty.
     fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
+        pg_call("upper", vec![self.into_node()])
     }
     /// `range_merge(self)`: the smallest single range holding every member.
     fn merged(self) -> Expr<Self::Scope, <Self::Type as MultirangeType>::Member, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("range_merge"), vec![self.into_node()]))
+        pg_call("range_merge", vec![self.into_node()])
     }
     /// How many member ranges there are: `cardinality` of the unnested array (PostgreSQL has no
     /// `cardinality(multirange)`).
     fn range_count(self) -> Expr<Self::Scope, i32, Self::Null> {
         let members = Node::Func(Func::MultirangeRead, vec![self.into_node()]);
-        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![members]))
+        pg_call("cardinality", vec![members])
     }
 }
 impl<X: IntoExpr> MultirangeOps for X where X::Type: MultirangeType {}
@@ -390,10 +382,7 @@ where
     }
     /// `self || other`: the keys of `other` win. Use it in `update_all` to set keys in place.
     fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("||"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "||", other.operand_node().0)
     }
     /// `self - key`: the store without a key.
     fn without_key(self, key: &str) -> Expr<Self::Scope, Self::Type, Self::Null> {
@@ -422,10 +411,7 @@ where
 {
     /// `self <-> other`: the distance between the two.
     fn distance<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, f64, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("<->"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "<->", other.operand_node().0)
     }
     /// `self @> other`: this shape holds the whole of `other`.
     fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
@@ -491,7 +477,7 @@ where
 {
     /// The area.
     fn area(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("area"), vec![self.into_node()]))
+        pg_call("area", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> AreaOps for X where X::Type: AreaShape {}
@@ -503,7 +489,7 @@ where
 {
     /// The length (a path's, closed or open, a segment's).
     fn shape_length(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("length"), vec![self.into_node()]))
+        pg_call("length", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> LengthOps for X where X::Type: LengthShape {}
@@ -515,7 +501,7 @@ where
 {
     /// `npoints(self)`: the number of vertices.
     fn npoints(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("npoints"), vec![self.into_node()]))
+        pg_call("npoints", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> VertexOps for X where X::Type: VertexShape {}
@@ -544,7 +530,7 @@ where
 {
     /// `@@ self`: the centre point (`center(self)`).
     fn center(self) -> Expr<Self::Scope, Point, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("@@"), vec![self.into_node()]))
+        pg_call("@@", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> CenterOps for X where X::Type: CenterShape {}
@@ -553,11 +539,11 @@ impl<X: IntoExpr> CenterOps for X where X::Type: CenterShape {}
 pub trait CircleOps: IntoExpr<Type = Circle> {
     /// `radius(self)`.
     fn radius(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("radius"), vec![self.into_node()]))
+        pg_call("radius", vec![self.into_node()])
     }
     /// `diameter(self)`.
     fn diameter(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("diameter"), vec![self.into_node()]))
+        pg_call("diameter", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr<Type = Circle>> CircleOps for X {}
@@ -566,11 +552,11 @@ impl<X: IntoExpr<Type = Circle>> CircleOps for X {}
 pub trait BoxOps: IntoExpr<Type = Box2D> {
     /// `width(self)`.
     fn width(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("width"), vec![self.into_node()]))
+        pg_call("width", vec![self.into_node()])
     }
     /// `height(self)`.
     fn height(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("height"), vec![self.into_node()]))
+        pg_call("height", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr<Type = Box2D>> BoxOps for X {}
@@ -601,10 +587,7 @@ where
         self,
         offset: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), offset.operand_node().0),
-        )
+        pg_binary(self.into_node(), "+", offset.operand_node().0)
     }
 }
 impl<X: IntoExpr> ShapeRelations for X where X::Type: Geometric {}
@@ -640,10 +623,10 @@ pub trait XmlOps: IntoExpr<Type = Xml> {
     }
     /// `xpath(path, self)`: the selected nodes, one `xml` value each.
     fn xpath(self, path: &str) -> Expr<Self::Scope, Vec<Xml>, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("xpath"),
+        pg_call(
+            "xpath",
             vec![Node::Bind(Bind::Text(path.to_owned())), self.into_node()],
-        ))
+        )
     }
 }
 impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
@@ -718,89 +701,77 @@ where
     }
     /// `family(self)`: 4 or 6.
     fn family(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("family"), vec![self.into_node()]))
+        pg_call("family", vec![self.into_node()])
     }
     /// `masklen(self)`: the prefix length.
     fn masklen(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("masklen"), vec![self.into_node()]))
+        pg_call("masklen", vec![self.into_node()])
     }
     /// `host(self)`: the address as text, without the prefix length.
     fn host_text(self) -> Expr<Self::Scope, String, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("host"), vec![self.into_node()]))
+        pg_call("host", vec![self.into_node()])
     }
     /// `abbrev(self)`: the short text form.
     fn abbrev(self) -> Expr<Self::Scope, String, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("abbrev"), vec![self.into_node()]))
+        pg_call("abbrev", vec![self.into_node()])
     }
     /// `network(self)`: the network this address lies in, as a `cidr`.
     fn network(self) -> Expr<Self::Scope, Cidr, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("network"), vec![self.into_node()]))
+        pg_call("network", vec![self.into_node()])
     }
     /// `netmask(self)`.
     fn netmask(self) -> Expr<Self::Scope, Inet, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("netmask"), vec![self.into_node()]))
+        pg_call("netmask", vec![self.into_node()])
     }
     /// `hostmask(self)`.
     fn hostmask(self) -> Expr<Self::Scope, Inet, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("hostmask"), vec![self.into_node()]))
+        pg_call("hostmask", vec![self.into_node()])
     }
     /// `broadcast(self)`: the broadcast address of the network.
     fn broadcast(self) -> Expr<Self::Scope, Inet, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("broadcast"), vec![self.into_node()]))
+        pg_call("broadcast", vec![self.into_node()])
     }
     /// `set_masklen(self, bits)`: the same address under a new prefix length.
     fn set_masklen<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
         self,
         bits: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("set_masklen"),
-            vec![self.into_node(), bits.operand_node().0],
-        ))
+        pg_call("set_masklen", vec![self.into_node(), bits.operand_node().0])
     }
     /// `self & mask`: bitwise AND of two addresses.
     fn bit_and<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
         self,
         mask: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("&"), mask.operand_node().0),
-        )
+        pg_binary(self.into_node(), "&", mask.operand_node().0)
     }
     /// `self | mask`: bitwise OR of two addresses.
     fn bit_or<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
         self,
         mask: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("|"), mask.operand_node().0),
-        )
+        pg_binary(self.into_node(), "|", mask.operand_node().0)
     }
     /// `self + n`: the address `n` steps up.
     fn plus<V: Operand<Expr<Self::Scope, i64, Self::Null>, i64>>(
         self,
         n: V,
     ) -> Expr<V::Out, Inet, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg("+"), n.operand_node().0))
+        pg_binary(self.into_node(), "+", n.operand_node().0)
     }
     /// `self - n`: the address `n` steps down.
     fn minus<V: Operand<Expr<Self::Scope, i64, Self::Null>, i64>>(
         self,
         n: V,
     ) -> Expr<V::Out, Inet, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg("-"), n.operand_node().0))
+        pg_binary(self.into_node(), "-", n.operand_node().0)
     }
     /// `self - other`: how many addresses apart the two are.
     fn diff<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
         self,
         other: V,
     ) -> Expr<V::Out, i64, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "-", other.operand_node().0)
     }
 }
 impl<X: IntoExpr> NetFuncs for X where X::Type: NetType {}
@@ -816,66 +787,48 @@ where
 {
     /// `self + other`.
     fn plus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "+", other.operand_node().0)
     }
     /// `self - other`.
     fn minus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "-", other.operand_node().0)
     }
     /// `self * factor`: each part scaled.
     fn times<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
         self,
         factor: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("*"), factor.operand_node().0),
-        )
+        pg_binary(self.into_node(), "*", factor.operand_node().0)
     }
     /// `self / divisor`.
     fn divided_by<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
         self,
         divisor: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("/"), divisor.operand_node().0),
-        )
+        pg_binary(self.into_node(), "/", divisor.operand_node().0)
     }
     /// `- self`.
     fn negate(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("-"), vec![self.into_node()]))
+        pg_call("-", vec![self.into_node()])
     }
     /// `justify_hours(self)`: 24 hours become a day.
     fn justify_hours(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("justify_hours"),
-            vec![self.into_node()],
-        ))
+        pg_call("justify_hours", vec![self.into_node()])
     }
     /// `justify_days(self)`: 30 days become a month.
     fn justify_days(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("justify_days"), vec![self.into_node()]))
+        pg_call("justify_days", vec![self.into_node()])
     }
     /// `justify_interval(self)`: both of the above, with signs aligned.
     fn justify(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("justify_interval"),
-            vec![self.into_node()],
-        ))
+        pg_call("justify_interval", vec![self.into_node()])
     }
     /// `EXTRACT(EPOCH FROM self)`: the length in seconds (a month counts as 30 days).
     fn epoch_seconds(self) -> Expr<Self::Scope, f64, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("date_part"),
+        pg_call(
+            "date_part",
             vec![Node::Bind(Bind::Text("epoch".to_owned())), self.into_node()],
-        ))
+        )
     }
 }
 impl<X: IntoExpr> IntervalOps for X where X::Type: IntervalType {}
@@ -887,14 +840,14 @@ pub trait TimestampShift: IntoExpr<Type = crate::types::Timestamp> {
         self,
         by: V,
     ) -> Expr<V::Out, crate::types::Timestamp, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg("+"), by.operand_node().0))
+        pg_binary(self.into_node(), "+", by.operand_node().0)
     }
     /// `self - interval`.
     fn shifted_back_by<V: Operand<Expr<Self::Scope, PgInterval, Self::Null>, PgInterval>>(
         self,
         by: V,
     ) -> Expr<V::Out, crate::types::Timestamp, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg("-"), by.operand_node().0))
+        pg_binary(self.into_node(), "-", by.operand_node().0)
     }
 }
 impl<X: IntoExpr<Type = crate::types::Timestamp>> TimestampShift for X {}
@@ -910,48 +863,33 @@ where
 {
     /// `self + other`.
     fn plus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "+", other.operand_node().0)
     }
     /// `self - other`.
     fn minus<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "-", other.operand_node().0)
     }
     /// `self * factor`, rounded to whole cents.
     fn times<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
         self,
         factor: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("*"), factor.operand_node().0),
-        )
+        pg_binary(self.into_node(), "*", factor.operand_node().0)
     }
     /// `self / divisor`, rounded to whole cents.
     fn divided_by<V: Operand<Expr<Self::Scope, f64, Self::Null>, f64>>(
         self,
         divisor: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("/"), divisor.operand_node().0),
-        )
+        pg_binary(self.into_node(), "/", divisor.operand_node().0)
     }
     /// `self / other`: how many times `other` fits, as a double.
     fn ratio<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, f64, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("/"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "/", other.operand_node().0)
     }
     /// `cash_words(self)`: the amount spelled out, `One hundred dollars and five cents`.
     fn cash_words(self) -> Expr<Self::Scope, String, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("cash_words"), vec![self.into_node()]))
+        pg_call("cash_words", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> MoneyOps for X where X::Type: MoneyType {}
@@ -971,76 +909,61 @@ where
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("&"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "&", other.operand_node().0)
     }
     /// `self | other`.
     fn bit_or<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("|"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "|", other.operand_node().0)
     }
     /// `self # other`: exclusive or.
     fn bit_xor<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("#"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "#", other.operand_node().0)
     }
     /// `~ self`: every bit flipped.
     fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("~"), vec![self.into_node()]))
+        pg_call("~", vec![self.into_node()])
     }
     /// `self << n`: shifted left, the length kept.
     fn shift_left<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
         self,
         n: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg("<<"), n.operand_node().0))
+        pg_binary(self.into_node(), "<<", n.operand_node().0)
     }
     /// `self >> n`: shifted right, the length kept.
     fn shift_right<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
         self,
         n: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(self.into_node().binary(BinOp::Pg(">>"), n.operand_node().0))
+        pg_binary(self.into_node(), ">>", n.operand_node().0)
     }
     /// `self || other`: concatenated.
     fn concat_bits<V: Operand<Self, Self::Type>>(
         self,
         other: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("||"), other.operand_node().0),
-        )
+        pg_binary(self.into_node(), "||", other.operand_node().0)
     }
     /// `bit_length(self)`: the number of bits.
     fn bit_length(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("bit_length"), vec![self.into_node()]))
+        pg_call("bit_length", vec![self.into_node()])
     }
     /// `bit_count(self)`: the number of set bits (PostgreSQL 14 and later).
     fn bit_count(self) -> Expr<Self::Scope, i64, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("bit_count"), vec![self.into_node()]))
+        pg_call("bit_count", vec![self.into_node()])
     }
     /// `get_bit(self, n)`: bit `n` (counted from the left, from 0) as 0 or 1.
     fn get_bit<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
         self,
         n: V,
     ) -> Expr<V::Out, i32, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("get_bit"),
-            vec![self.into_node(), n.operand_node().0],
-        ))
+        pg_call("get_bit", vec![self.into_node(), n.operand_node().0])
     }
     /// `set_bit(self, n, value)`: a copy with bit `n` set to 0 or 1.
     fn set_bit<
@@ -1051,10 +974,10 @@ where
         n: N,
         value: B,
     ) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("set_bit"),
+        pg_call(
+            "set_bit",
             vec![self.into_node(), n.operand_node().0, value.operand_node().0],
-        ))
+        )
     }
 }
 impl<X: IntoExpr> BitOps for X where X::Type: BitType {}
@@ -1070,28 +993,22 @@ where
 {
     /// `trunc(self)`: the last three bytes set to zero (the manufacturer prefix).
     fn trunc(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("trunc"), vec![self.into_node()]))
+        pg_call("trunc", vec![self.into_node()])
     }
     /// `self & mask`.
     fn bit_and<V: Operand<Self, Self::Type>>(
         self,
         mask: V,
     ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("&"), mask.operand_node().0),
-        )
+        pg_binary(self.into_node(), "&", mask.operand_node().0)
     }
     /// `self | mask`.
     fn bit_or<V: Operand<Self, Self::Type>>(self, mask: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("|"), mask.operand_node().0),
-        )
+        pg_binary(self.into_node(), "|", mask.operand_node().0)
     }
     /// `~ self`: every bit flipped.
     fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("~"), vec![self.into_node()]))
+        pg_call("~", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr> MacOps for X where X::Type: MacType {}
@@ -1110,10 +1027,7 @@ impl crate::expr::Summable for Money {
 pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
     key: X,
 ) -> Expr<X::Scope, bool, crate::types::NotNull> {
-    Expr::from_node(Node::Func(
-        Func::Pg("pg_try_advisory_lock"),
-        vec![key.into_node()],
-    ))
+    pg_call("pg_try_advisory_lock", vec![key.into_node()])
 }
 
 /// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
@@ -1121,10 +1035,7 @@ pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
 pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
     key: X,
 ) -> Expr<X::Scope, bool, crate::types::NotNull> {
-    Expr::from_node(Node::Func(
-        Func::Pg("pg_advisory_unlock"),
-        vec![key.into_node()],
-    ))
+    pg_call("pg_advisory_unlock", vec![key.into_node()])
 }
 
 #[doc(hidden)]
@@ -1154,7 +1065,7 @@ impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
 mod fulltext {
     #![allow(clippy::wildcard_imports)]
     use crate::ast::{BinOp, Func, Node};
-    use crate::expr::{cast, Cond, Expr, IntoExpr};
+    use crate::expr::{cast, func_expr, Cond, Expr, IntoExpr};
     use crate::pg_value::{TsQuery, Tsvector};
     use crate::types::{Bind, NotNull};
 
@@ -1168,20 +1079,20 @@ mod fulltext {
     where
         X: IntoExpr<Type = String>,
     {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::TsConfig("to_tsvector"),
             vec![config_node(config), doc.into_node()],
-        ))
+        )
     }
 
     fn query(func: &'static str, config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::TsConfig(func),
             vec![
                 config_node(config),
                 Node::Bind(Bind::Text(text.to_string())),
             ],
-        ))
+        )
     }
 
     /// `to_tsquery(config, text)`: `text` is tsquery syntax (`rust & (db | database)`).
@@ -1221,7 +1132,7 @@ mod fulltext {
         X: IntoExpr<Type = String>,
         Q: IntoExpr<Type = TsQuery>,
     {
-        Expr::from_node(Node::Func(
+        func_expr(
             Func::TsConfig("ts_headline"),
             vec![
                 config_node(config),
@@ -1229,7 +1140,7 @@ mod fulltext {
                 query.into_node(),
                 Node::Bind(Bind::Text(options.to_string())),
             ],
-        ))
+        )
     }
 
     /// A lexeme weight for [`TsvectorOps::set_weight`].
@@ -1326,7 +1237,7 @@ pub trait TsQueryOps: IntoExpr<Type = TsQuery> {
     }
     /// `!! self`: the query must not match.
     fn negate(self) -> Expr<Self::Scope, TsQuery, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("!!"), vec![self.into_node()]))
+        pg_call("!!", vec![self.into_node()])
     }
     /// `self @> other`: every document `other` matches, this query matches too.
     fn contains<V: IntoExpr<Type = TsQuery>>(self, other: V) -> Cond<(Self::Scope, V::Scope)> {
@@ -1339,11 +1250,11 @@ impl<X: IntoExpr<Type = TsQuery>> TsQueryOps for X {}
 pub trait TsvectorMore: IntoExpr<Type = Tsvector> {
     /// `strip(self)`: the lexemes without positions or weights.
     fn strip(self) -> Expr<Self::Scope, Tsvector, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("strip"), vec![self.into_node()]))
+        pg_call("strip", vec![self.into_node()])
     }
     /// `length(self)`: the number of lexemes.
     fn lexeme_count(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(Func::Pg("length"), vec![self.into_node()]))
+        pg_call("length", vec![self.into_node()])
     }
 }
 impl<X: IntoExpr<Type = Tsvector>> TsvectorMore for X {}
