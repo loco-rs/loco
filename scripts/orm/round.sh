@@ -6,12 +6,12 @@
 # step, instrument, dialect, status, rc, seconds, units), corpus-results.txt,
 # round.json and summary.json (the keys kpi.py reads for KPIs 13-15).
 #
-# Steps 2-4 (D3829) run loco-orm-corpus/maturity/instruments/<qgen|fault|edge>/run per
+# Steps 2-4 (D3830) run loco-orm-corpus/maturity/instruments/<qgen|fault|edge>/run per
 # maturity/INSTRUMENTS.md. An instrument not built yet (no executable run) is recorded as
 # status "missing", never as "pass". A round with a missing step is "incomplete": it
 # cannot count as clean, and the exit code is 3.
 #
-# Step 1 data seeds (D3829): [corpus].data_seeds_per_app - 1 derived seeds (seeds.json
+# Step 1 data seeds (D3830): [corpus].data_seeds_per_app - 1 derived seeds (seeds.json
 # corpus_data_seeds); apps whose setup varies with the seed are diffed once per extra seed.
 #
 # --calibrate (M1): same steps; additionally writes calibration.json with the
@@ -99,7 +99,7 @@ else
     rec 1 corpus "$d" $st $rc $(( $(now) - t )) $n
   done
 fi
-# Data seeds (D3829). An app is seed-sensitive when its setup builds different tables from
+# Data seeds (D3830). An app is seed-sensitive when its setup builds different tables from
 # seed 1 and from the first derived seed (corpus_diff --seed-check, sqlite). Only those apps
 # are diffed again, once per derived seed and dialect: an insensitive app would repeat the
 # seed-1 run. The sensitive count goes to summary.json, so insensitive apps stay visible.
@@ -133,7 +133,7 @@ else
   done
 fi
 
-# Steps 2-4: instruments, per maturity/INSTRUMENTS.md (D3829). An instrument without an
+# Steps 2-4: instruments, per maturity/INSTRUMENTS.md (D3830). An instrument without an
 # executable run stays missing; so does the postgres leg without ORM_PG_URL. Each gets an
 # equal share of [budget].max_hours: 3 instruments x 2 dialects, plus the corpus step.
 echo "== steps 2-4"
