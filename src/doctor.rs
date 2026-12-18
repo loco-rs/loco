@@ -11,6 +11,7 @@
 //! When you run `cargo loco doctor`, any initializers that implement the `check` method
 //! will have their health checks executed and displayed in the output.
 
+mod spawn;
 mod wiring;
 
 use colored::Colorize;
@@ -112,6 +113,10 @@ pub enum Resource {
     Routes,
     /// A toolchain that links slowly on this platform.
     Linker,
+    /// A bare `tokio::spawn` whose future reaches the ORM.
+    ///
+    /// The spawned task loses the database scope it was spawned from.
+    Spawn,
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -240,6 +245,8 @@ pub async fn run_all<H: crate::app::Hooks>(
         );
     } else {
         checks.insert(Resource::Deps, check_deps()?);
+        #[cfg(loco_db)]
+        checks.insert(Resource::Spawn, check_spawn(&dir));
         if let Some(check) = check_linker() {
             checks.insert(Resource::Linker, check);
         }
@@ -293,6 +300,20 @@ pub(crate) fn record_task(type_name: &str) {
 /// Does nothing outside `check_wiring`.
 pub(crate) fn record_routes_file(file: &str) {
     wiring::record(|recorded| recorded.route_files.push(file.to_string()));
+}
+
+/// Finds each bare `tokio::spawn` whose future reaches the ORM.
+///
+/// The spawned task loses the database scope of the request, job or task that
+/// spawned it. Each one is listed as `file:line`, with `loco_rs::spawn` as the
+/// fix.
+///
+/// A source scan of `root/src` (`root` is the app directory): it sees a
+/// future that names the database, `Current`, a transaction or a model, not
+/// one that reaches the ORM only through a function it calls.
+#[must_use]
+pub fn check_spawn(root: &std::path::Path) -> Check {
+    spawn::check(root)
 }
 
 /// Flags configuration that is fine in development and harmful in production.

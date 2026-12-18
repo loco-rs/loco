@@ -8,6 +8,36 @@ use crate::error::Dialect;
 use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation};
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
+/// Hands the array getters to a getter macro.
+macro_rules! arrays {
+    ($m:ident) => {
+        $m! {
+            get_array_bool -> Vec<bool>;
+            get_array_i16 -> Vec<i16>;
+            get_array_i32 -> Vec<i32>;
+            get_array_i64 -> Vec<i64>;
+            get_array_f64 -> Vec<f64>;
+            get_array_string -> Vec<String>;
+            get_array_uuid -> Vec<Uuid>;
+            get_array_naive_datetime -> Vec<NaiveDateTime>;
+            get_array_timestamp -> Vec<Timestamp>;
+            get_array_decimal -> Vec<Decimal>;
+            get_array_json -> Vec<serde_json::Value>;
+            get_array_opt_bool -> Vec<Option<bool>>;
+            get_array_opt_i16 -> Vec<Option<i16>>;
+            get_array_opt_i32 -> Vec<Option<i32>>;
+            get_array_opt_i64 -> Vec<Option<i64>>;
+            get_array_opt_f64 -> Vec<Option<f64>>;
+            get_array_opt_string -> Vec<Option<String>>;
+            get_array_opt_uuid -> Vec<Option<Uuid>>;
+            get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
+            get_array_opt_timestamp -> Vec<Option<Timestamp>>;
+            get_array_opt_decimal -> Vec<Option<Decimal>>;
+            get_array_opt_json -> Vec<Option<serde_json::Value>>;
+        }
+    };
+}
+
 #[cfg(feature = "postgres")]
 mod copy;
 mod opentx;
@@ -374,6 +404,7 @@ pub struct PgOpts {
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
     /// What to do with a server warning (D1987); shared by every handle on the pool.
     pub(crate) warnings: self::warnings::Slot,
+    pub(crate) url: std::sync::Arc<str>,
 }
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
@@ -474,6 +505,7 @@ impl Pool {
                         lost,
                         types: std::sync::Arc::default(),
                         warnings: std::sync::Arc::default(),
+                        url: config.url.as_str().into(),
                     },
                 ))
             }
@@ -820,15 +852,54 @@ impl Conn {
     }
 
     /// Close this connection when it goes back to the pool instead of keeping it (Rails
-    /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
-    pub(crate) fn retire(&mut self) {
+    /// `pool.recycle!` / `retire_old_connections`). With a [`Conn::cancel_key`], first stop the
+    /// statement a dropped future left running, the connection still checked out (D3832).
+    pub(crate) fn retire(&mut self, cancel: Option<i64>) {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(conn) => conn.discard(),
+            Self::Sqlite(conn) => {
+                if let Some(token) = cancel {
+                    loco_orm_sqlite_ffi::interrupt::interrupt(token);
+                }
+                conn.discard();
+            }
             #[cfg(feature = "postgres")]
-            Self::Postgres(Some(conn), _) => conn.discard(),
+            Self::Postgres(slot, o) => {
+                let (Some(pid), Ok(rt)) = (cancel, tokio::runtime::Handle::try_current()) else {
+                    return slot.iter_mut().for_each(|conn| conn.discard());
+                };
+                let Some(mut conn) = slot.take() else { return };
+                conn.discard();
+                let (url, limit) = (o.url.clone(), o.timeout.unwrap_or(Duration::from_secs(5)));
+                rt.spawn(async move {
+                    let _ = tokio::time::timeout(limit, postgres::cancel(&url, pid)).await;
+                    drop(conn);
+                });
+            }
+        }
+    }
+
+    /// The backend pid (PostgreSQL) or interrupt token (SQLite) `retire` cancels with, untraced.
+    pub(crate) async fn cancel_key(&mut self) -> Option<i64> {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => {
+                let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
+                key.fetch_one(&mut **conn).await.ok()
+            }
             #[cfg(feature = "postgres")]
-            Self::Postgres(None, _) => {}
+            Self::Postgres(Some(conn), o) => {
+                let key =
+                    sqlx::query_scalar("SELECT pg_backend_pid()::int8").fetch_one(&mut **conn);
+                let out = bounded(o.timeout, Phase::BeforeSend, async {
+                    key.await.map_err(|_| gone())
+                });
+                let out = out.await;
+                discard_if_lost(conn, &out);
+                out.ok()
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(None, _) => None,
         }
     }
 
@@ -1455,29 +1526,9 @@ getters! {
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
     get_raw -> Vec<u8>;
-    get_array_bool -> Vec<bool>;
-    get_array_i16 -> Vec<i16>;
-    get_array_i32 -> Vec<i32>;
-    get_array_i64 -> Vec<i64>;
-    get_array_f64 -> Vec<f64>;
-    get_array_string -> Vec<String>;
-    get_array_uuid -> Vec<Uuid>;
-    get_array_naive_datetime -> Vec<NaiveDateTime>;
-    get_array_timestamp -> Vec<Timestamp>;
-    get_array_decimal -> Vec<Decimal>;
-    get_array_json -> Vec<serde_json::Value>;
-    get_array_opt_bool -> Vec<Option<bool>>;
-    get_array_opt_i16 -> Vec<Option<i16>>;
-    get_array_opt_i32 -> Vec<Option<i32>>;
-    get_array_opt_i64 -> Vec<Option<i64>>;
-    get_array_opt_f64 -> Vec<Option<f64>>;
-    get_array_opt_string -> Vec<Option<String>>;
-    get_array_opt_uuid -> Vec<Option<Uuid>>;
-    get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
-    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
-    get_array_opt_decimal -> Vec<Option<Decimal>>;
-    get_array_opt_json -> Vec<Option<serde_json::Value>>;
 }
+
+arrays!(getters);
 
 impl Row {
     /// An array of any dimension: each dimension's length and the elements row-major as raw

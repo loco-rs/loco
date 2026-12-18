@@ -537,3 +537,81 @@ async fn two_runners_apply_once() {
         );
     }
 }
+
+struct Sql(Vec<&'static str>);
+
+impl Change for Sql {
+    fn up(&self, s: &mut Schema) {
+        for q in &self.0 {
+            s.execute(q);
+        }
+    }
+}
+
+/// One-connection pools: a SQLite file (removed when the guard drops), and Postgres in a schema
+/// of its own.
+async fn one_connection(name: &str) -> (scratch::Scratch, Vec<(Db, &'static str)>) {
+    let path = scratch::path(format!("{name}_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let url = format!("sqlite://{}?mode=rwc", path.display());
+    let mut out = vec![(
+        Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(1))
+            .await
+            .unwrap(),
+        "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 300000000) \
+         SELECT count(*) FROM c",
+    )];
+    if let Some(db) = common::pg(name).await {
+        db.close().await;
+        let url = common::pg_server_url().unwrap();
+        let sep = if url.contains('?') { '&' } else { '?' };
+        let url = format!("{url}{sep}options=-c%20search_path%3D{name}");
+        let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(1))
+            .await
+            .unwrap();
+        out.push((db, "SELECT pg_sleep(30)"));
+    }
+    (path, out)
+}
+
+/// A run dropped mid-statement stops that statement (D3832): the next borrower of the one
+/// connection runs a query the cancel must not reach, and the next runner takes the lock at once
+/// instead of waiting for the dead run's statement to end.
+#[tokio::test]
+async fn dropped_run_stops_its_statement() {
+    let (_file, dbs) = one_connection("w4_run_dropped").await;
+    for (db, slow) in dbs {
+        let m = Migrations::new()
+            .add(1, "slow", Sql(vec!["CREATE TABLE fm_1 (id bigint)", slow]))
+            .add(2, "next", Sql(vec!["CREATE TABLE fm_2 (id bigint)"]));
+        let run = tokio::spawn({
+            let db = db.clone();
+            async move { Migrator::new(&db, m).up().await.map(|_| ()) }
+        });
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        run.abort();
+        let _ = run.await;
+        let started = std::time::Instant::now();
+        let probe = match db.dialect() {
+            Dialect::Postgres => "SELECT CAST(pg_sleep(0.3) AS text) IS NULL",
+            _ => "SELECT 1",
+        };
+        raw::execute(probe).run(&db).await.unwrap();
+        let rerun = Migrations::new()
+            .add(1, "slow", Sql(vec!["CREATE TABLE fm_1 (id bigint)"]))
+            .add(2, "next", Sql(vec!["CREATE TABLE fm_2 (id bigint)"]));
+        let applied = Migrator::new(&db, rerun)
+            .lock_timeout(Duration::from_secs(10))
+            .up()
+            .await
+            .unwrap();
+        assert_eq!(applied.len(), 2, "{:?}", db.dialect());
+        let waited = started.elapsed();
+        assert!(
+            waited < Duration::from_secs(1),
+            "{:?}: the next runner waited {waited:?}",
+            db.dialect()
+        );
+        db.close().await;
+    }
+}

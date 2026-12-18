@@ -214,7 +214,9 @@ pub async fn run_task<H: Hooks>(
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
-        tasks.run(app_context, task, vars).await?;
+        app_context
+            .db_scope(tasks.run(app_context, task, vars))
+            .await?;
     } else {
         let list = tasks.list();
         for item in &list {
@@ -392,6 +394,10 @@ pub async fn create_context<H: Hooks>(
     let clock = crate::clock::Clock::system();
     #[cfg(loco_db)]
     let db = db::connect(&config.database, &clock).await?;
+    // The app's database is the one loco-orm statements use when none is
+    // named and no request, task or job scope is open.
+    #[cfg(loco_db)]
+    db.set_default();
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -581,6 +587,8 @@ async fn setup_routes<H: Hooks>(
 async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
+            #[cfg(loco_db)]
+            queue.scope_jobs_to(&app_context.db);
             #[cfg(feature = "mailer")]
             queue.register(MailerWorker::build(app_context)).await?;
             #[cfg(feature = "notifications")]

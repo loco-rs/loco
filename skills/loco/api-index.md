@@ -1363,6 +1363,7 @@ since they restate the trait's own API.
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
 - `fn` **check_routes**`(app_context: &AppContext) -> Check` — The boot-time route check, without booting: every conflict the router
+- `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
 - `fn` **check_wiring**`(ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
 - `fn` **run_all**`(app_context: &AppContext, production: bool) -> Result<BTreeMap<Resource, Check>>` — Runs checks for all configured resources
 
@@ -1388,6 +1389,7 @@ since they restate the trait's own API.
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
+- `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Wiring** — Hand-written code that exists but is never reached
 ## `environment`
 

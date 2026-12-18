@@ -14,6 +14,17 @@ use crate::types::{
     Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
 };
 
+/// `pg_cancel_backend(pid)` over a connection of its own (not the pool's); errors are ignored.
+pub(super) async fn cancel(url: &str, pid: i64) {
+    let Ok(mut conn) = <sqlx::PgConnection as sqlx::Connection>::connect(url).await else {
+        return;
+    };
+    let _ = sqlx::query("SELECT pg_cancel_backend($1::integer)")
+        .bind(pid)
+        .execute(&mut conn)
+        .await;
+}
+
 pub(super) async fn connect(
     config: &PoolConfig,
     lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -787,29 +798,9 @@ exact! {
     get_time -> Time;
     get_uuid -> Uuid;
     get_decimal -> Decimal;
-    get_array_bool -> Vec<bool>;
-    get_array_i16 -> Vec<i16>;
-    get_array_i32 -> Vec<i32>;
-    get_array_i64 -> Vec<i64>;
-    get_array_f64 -> Vec<f64>;
-    get_array_string -> Vec<String>;
-    get_array_uuid -> Vec<Uuid>;
-    get_array_naive_datetime -> Vec<NaiveDateTime>;
-    get_array_timestamp -> Vec<Timestamp>;
-    get_array_decimal -> Vec<Decimal>;
-    get_array_json -> Vec<serde_json::Value>;
-    get_array_opt_bool -> Vec<Option<bool>>;
-    get_array_opt_i16 -> Vec<Option<i16>>;
-    get_array_opt_i32 -> Vec<Option<i32>>;
-    get_array_opt_i64 -> Vec<Option<i64>>;
-    get_array_opt_f64 -> Vec<Option<f64>>;
-    get_array_opt_string -> Vec<Option<String>>;
-    get_array_opt_uuid -> Vec<Option<Uuid>>;
-    get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
-    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
-    get_array_opt_decimal -> Vec<Option<Decimal>>;
-    get_array_opt_json -> Vec<Option<serde_json::Value>>;
 }
+
+arrays!(exact);
 
 /// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
 /// compatibility rules.

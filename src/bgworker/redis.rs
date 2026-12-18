@@ -1301,9 +1301,11 @@ pub async fn create_provider(qcfg: &RedisQueueConfig) -> Result<Queue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{bgworker::BackgroundWorker, tests_cfg::redis::setup_redis_container};
+    use crate::{
+        bgworker::BackgroundWorker,
+        tests_cfg::redis::{setup_redis_container, TestRedis},
+    };
     use chrono::Utc;
-    use testcontainers::{ContainerAsync, GenericImage};
 
     /// Every queue the built-in workers enqueue on is polled without being
     /// listed in `queue.queues`, or its jobs would sit unread.
@@ -1368,7 +1370,7 @@ mod tests {
         );
     }
 
-    async fn setup_redis() -> (RedisPool, ContainerAsync<GenericImage>) {
+    async fn setup_redis() -> (RedisPool, TestRedis) {
         let (redis_url, container) = setup_redis_container().await;
         let client = connect(&redis_url).expect("connect to redis");
         (client, container)
@@ -1998,7 +2000,8 @@ mod tests {
         }
 
         // Register worker
-        let handler = crate::bgworker::erase_worker(TestWorker);
+        let handler =
+            crate::bgworker::erase_worker(TestWorker, crate::bgworker::JobScope::default());
         assert!(registry
             .insert_handler("TestJob".to_string(), handler)
             .is_ok());

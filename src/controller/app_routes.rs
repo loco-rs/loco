@@ -404,6 +404,8 @@ where
             clock: ctx.clock.clone(),
             errors: Arc::new(ctx.config.errors.clone()),
             routes: ctx.routes.clone(),
+            #[cfg(loco_db)]
+            db: ctx.db.clone(),
         },
         scope_request,
     ))
@@ -415,19 +417,23 @@ struct RequestScope {
     clock: Clock,
     errors: Arc<Errors>,
     routes: RouteTable,
+    #[cfg(loco_db)]
+    db: loco_orm::Db,
 }
 
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
-/// reads, the app's `errors:` config as the one error responses follow, and
-/// the app's route table as the one [`path`](route_table::path) reads.
+/// reads, the app's `errors:` config as the one error responses follow, the
+/// app's route table as the one [`path`](route_table::path) reads, and the
+/// app's database as the one loco-orm statements use when none is named
+/// (`loco_orm::Current`).
 async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
-    scope
-        .clock
-        .scope(scope::with_routes(
-            scope.routes,
-            scope::with_errors(scope.errors, next.run(req)),
-        ))
-        .await
+    let run = scope::with_routes(
+        scope.routes,
+        scope::with_errors(scope.errors, next.run(req)),
+    );
+    #[cfg(loco_db)]
+    let run = scope.db.scope(run);
+    scope.clock.scope(run).await
 }
 
 #[cfg(test)]
