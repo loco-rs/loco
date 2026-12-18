@@ -808,3 +808,7 @@ path = "apps/decimalx/src/main.rs"
 [[bin]]
 name = "validatesx3"
 path = "apps/validatesx3/src/main.rs"
+
+[[bin]]
+name = "qgen-loco"
+path = "qgen/loco/main.rs"
