@@ -44,22 +44,22 @@ fn row(u: &User) -> Value {
 /// N01 every normalizer runs on create (several attributes, nullable ones included).
 async fn n01(db: &Db) -> Value {
     let u = User::new()
-        .email("  Grace@Example.ORG ")
-        .name("  Grace   Brewster\tHopper ")
-        .phone("+1 (555) 010-0101")
-        .first_name("  gRACE ")
-        .last_name("hopper")
-        .country(" us ")
+        .set(User::email, "  Grace@Example.ORG ")
+        .set(User::name, "  Grace   Brewster\tHopper ")
+        .set(User::phone, "+1 (555) 010-0101")
+        .set(User::first_name, "  gRACE ")
+        .set(User::last_name, "hopper")
+        .set(User::country, " us ")
         .create(db)
         .await
         .unwrap();
     let blank = User::new()
-        .email("blank@example.org")
-        .name("B")
-        .phone("no digits")
-        .first_name("b")
-        .last_name("b")
-        .country("   ")
+        .set(User::email, "blank@example.org")
+        .set(User::name, "B")
+        .set(User::phone, "no digits")
+        .set(User::first_name, "b")
+        .set(User::last_name, "b")
+        .set(User::country, "   ")
         .create(db)
         .await
         .unwrap();
@@ -71,11 +71,16 @@ async fn n02(db: &Db) -> Value {
     let ada = User::find(Id::new(1), db).await.unwrap();
     let same = ada
         .change()
-        .email("  ADA@example.org ")
+        .set(User::email, "  ADA@example.org ")
         .update(db)
         .await
         .unwrap();
-    let moved = same.change().name(" Ada   King ").update(db).await.unwrap();
+    let moved = same
+        .change()
+        .set(User::name, " Ada   King ")
+        .update(db)
+        .await
+        .unwrap();
     json!({"same_updated_at": ts(same.updated_at), "same_email": same.email, "moved": row(&moved), "moved_updated_at": ts(moved.updated_at)})
 }
 
@@ -117,19 +122,19 @@ async fn n04(_db: &Db) -> Value {
 /// N05 uniqueness is checked on the normalized value; a row nobody normalized is not matched.
 async fn n05(db: &Db) -> Value {
     let dup = User::new()
-        .email(" ADA@example.org")
-        .name("x")
-        .first_name("x")
-        .last_name("x")
+        .set(User::email, " ADA@example.org")
+        .set(User::name, "x")
+        .set(User::first_name, "x")
+        .set(User::last_name, "x")
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let legacy = User::new()
-        .email("legacy@example.org")
-        .name("x")
-        .first_name("x")
-        .last_name("x")
+        .set(User::email, "legacy@example.org")
+        .set(User::name, "x")
+        .set(User::first_name, "x")
+        .set(User::last_name, "x")
         .create(db)
         .await
         .map(|u| *u.id.get())
@@ -141,16 +146,16 @@ async fn n05(db: &Db) -> Value {
 async fn n06(db: &Db) -> Value {
     let n = User::filter(User::id.eq(Id::new(3)))
         .change()
-        .country("  de ")
+        .set(User::country, "  de ")
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let ins = User::insert_all([User::new()
-        .email(" BULK@Example.org ")
-        .name(" b  k ")
-        .first_name("bulk")
-        .last_name("k")])
+        .set(User::email, " BULK@Example.org ")
+        .set(User::name, " b  k ")
+        .set(User::first_name, "bulk")
+        .set(User::last_name, "k")])
     .run(db)
     .await
     .unwrap();
@@ -176,20 +181,20 @@ async fn n07(db: &Db) -> Value {
 /// so a differently written equal value finds the row and the stored text is one ciphertext.
 async fn n09(db: &Db) -> Value {
     let a = User::new()
-        .email("tax1@example.org")
-        .name("t")
-        .first_name("t")
-        .last_name("t")
-        .tax_id(Encrypted::<Det>::new("12-34-56"))
+        .set(User::email, "tax1@example.org")
+        .set(User::name, "t")
+        .set(User::first_name, "t")
+        .set(User::last_name, "t")
+        .set(User::tax_id, Encrypted::<Det>::new("12-34-56"))
         .create(db)
         .await
         .unwrap();
     let b = User::new()
-        .email("tax2@example.org")
-        .name("t")
-        .first_name("t")
-        .last_name("t")
-        .tax_id(Encrypted::<Det>::new("123456"))
+        .set(User::email, "tax2@example.org")
+        .set(User::name, "t")
+        .set(User::first_name, "t")
+        .set(User::last_name, "t")
+        .set(User::tax_id, Encrypted::<Det>::new("123456"))
         .create(db)
         .await
         .unwrap();
@@ -216,23 +221,32 @@ async fn n09(db: &Db) -> Value {
 
 /// N08 `apply_to_nil: true`: an explicit nil goes through the normalizer, an unset attribute does not.
 async fn n08(db: &Db) -> Value {
-    let base = || User::new().name("n").first_name("n").last_name("n");
-    let unset = base().email("n1@example.org").create(db).await.unwrap();
+    let base = || {
+        User::new()
+            .set(User::name, "n")
+            .set(User::first_name, "n")
+            .set(User::last_name, "n")
+    };
+    let unset = base()
+        .set(User::email, "n1@example.org")
+        .create(db)
+        .await
+        .unwrap();
     let nil = base()
-        .email("n2@example.org")
-        .nickname(None::<String>)
+        .set(User::email, "n2@example.org")
+        .set(User::nickname, None::<String>)
         .create(db)
         .await
         .unwrap();
     let padded = base()
-        .email("n3@example.org")
-        .nickname("  x ")
+        .set(User::email, "n3@example.org")
+        .set(User::nickname, "  x ")
         .create(db)
         .await
         .unwrap();
     let cleared = padded
         .change()
-        .nickname(None::<String>)
+        .set(User::nickname, None::<String>)
         .update(db)
         .await
         .unwrap();

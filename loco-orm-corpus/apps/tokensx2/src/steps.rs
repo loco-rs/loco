@@ -49,7 +49,11 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
 }
 
 async fn make(email: &str, db: &Db) -> User {
-    User::new().email(email).create(db).await.unwrap()
+    User::new()
+        .set(User::email, email)
+        .create(db)
+        .await
+        .unwrap()
 }
 
 /// `travel(n)` for the length of `f`, then back.
@@ -170,7 +174,12 @@ async fn x06(db: &Db) -> Value {
     };
     let now_found = find().await;
     let later = at(10 * 365 * 86_400, find()).await;
-    let u = u.change().email("x06-new@x").update(db).await.unwrap();
+    let u = u
+        .change()
+        .set(User::email, "x06-new@x")
+        .update(db)
+        .await
+        .unwrap();
     json!({
         "now": now_found,
         "ten_years": later,
@@ -181,26 +190,32 @@ async fn x06(db: &Db) -> Value {
 /// X07 secure tokens on create and on initialize.
 async fn x07(db: &Db) -> Value {
     let blank = User::new()
-        .email("x07a@x")
-        .token("")
+        .set(User::email, "x07a@x")
+        .set(User::token, "")
         .create(db)
         .await
         .unwrap();
-    User::new().email("x07b@x").create(db).await.unwrap();
+    User::new()
+        .set(User::email, "x07b@x")
+        .create(db)
+        .await
+        .unwrap();
     let kept = User::new()
-        .email("x07c@x")
-        .token("k".repeat(24))
+        .set(User::email, "x07c@x")
+        .set(User::token, "k".repeat(24))
         .create(db)
         .await
         .unwrap();
-    let fresh = User::new().email("x07d@x");
+    let fresh = User::new().set(User::email, "x07d@x");
     let init_blank = User::new()
-        .email("x07e@x")
-        .init_token("")
+        .set(User::email, "x07e@x")
+        .set(User::init_token, "")
         .create(db)
         .await
         .unwrap();
-    let init_kept = User::new().email("x07f@x").init_token("mine");
+    let init_kept = User::new()
+        .set(User::email, "x07f@x")
+        .set(User::init_token, "mine");
     let fresh_init = fresh.attribute(User::init_token);
     let saved = fresh.create(db).await.unwrap();
     json!({
@@ -251,7 +266,12 @@ async fn x09(db: &Db) -> Value {
     let token_expired = at(2 * 86_400, token(tok.clone())).await;
     let token_other_purpose =
         outcome(User::find_by_token_for_or_fail::<Forever, _>(&tok, db).await);
-    let u = u.change().email("x09-new@x").update(db).await.unwrap();
+    let u = u
+        .change()
+        .set(User::email, "x09-new@x")
+        .update(db)
+        .await
+        .unwrap();
     let token_data_changed = token(tok.clone()).await;
     let fresh = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     u.destroy(db).await.unwrap();

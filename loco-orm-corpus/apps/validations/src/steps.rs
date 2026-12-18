@@ -48,20 +48,20 @@ macro_rules! mk {
     ($s:expr) => {{
         let s = $s;
         User::new()
-            .email(s.email)
-            .org_id(s.org_id)
-            .handle(s.handle)
-            .nick(s.nick)
-            .code(s.code)
-            .slug(s.slug)
-            .age(s.age)
-            .kind(s.kind)
-            .role(s.role)
-            .bio(s.bio)
-            .password(s.password)
-            .note(s.note)
-            .source(s.source)
-            .status(s.status)
+            .set(User::email, s.email)
+            .set(User::org_id, s.org_id)
+            .set(User::handle, s.handle)
+            .set(User::nick, s.nick)
+            .set(User::code, s.code)
+            .set(User::slug, s.slug)
+            .set(User::age, s.age)
+            .set(User::kind, s.kind)
+            .set(User::role, s.role)
+            .set(User::bio, s.bio)
+            .set(User::password, s.password)
+            .set(User::note, s.note)
+            .set(User::source, s.source)
+            .set(User::status, s.status)
     }};
 }
 
@@ -177,7 +177,7 @@ async fn vl05(db: &Db) -> Value {
     let ann = User::find(Id::<User>::new(1), db).await.unwrap();
     let again = outcome(
         &ann.change()
-            .email("ann@example.com")
+            .set(User::email, "ann@example.com")
             .update(db)
             .await
             .map(|_| ()),
@@ -245,14 +245,14 @@ async fn vl13(db: &Db) -> Value {
     let update_no_note = outcome(
         &ann.clone()
             .change()
-            .bio(Some("hi".to_owned()))
+            .set(User::bio, Some("hi".to_owned()))
             .update(db)
             .await
             .map(|_| ()),
     );
     let update_note = outcome(
         &ann.change()
-            .note(Some("n".to_owned()))
+            .set(User::note, Some("n".to_owned()))
             .update(db)
             .await
             .map(|_| ()),
@@ -276,22 +276,28 @@ async fn vl13(db: &Db) -> Value {
 
 /// VL14: required belongs_to and has_many presence.
 async fn vl14(db: &Db) -> Value {
-    let no_org = outcome(&Member::new().name("m").org_id(None).create(db).await);
+    let no_org = outcome(
+        &Member::new()
+            .set(Member::name, "m")
+            .set(Member::org_id, None)
+            .create(db)
+            .await,
+    );
     let bad_org = outcome(
         &Member::new()
-            .name("m")
-            .org_id(Some(Id::<Org>::new(999)))
+            .set(Member::name, "m")
+            .set(Member::org_id, Some(Id::<Org>::new(999)))
             .create(db)
             .await,
     );
     let ok = outcome(
         &Member::new()
-            .name("m")
-            .org_id(Some(Id::<Org>::new(1)))
+            .set(Member::name, "m")
+            .set(Member::org_id, Some(Id::<Org>::new(1)))
             .create(db)
             .await,
     );
-    let no_players = outcome(&Team::new().name("empty").validate_with(db).await);
+    let no_players = outcome(&Team::new().set(Team::name, "empty").validate_with(db).await);
     let _ = (Player::query(), Org::query());
     json!({"no_org": no_org, "missing_org": bad_org, "ok": ok, "team_without_players": no_players})
 }

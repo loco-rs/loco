@@ -128,7 +128,13 @@ async fn names(scope: &Scope) -> Vec<String> {
 
 async fn add(scope: &Scope, name: &str) -> i64 {
     let r = reg().route(APP, scope).expect("route");
-    *Item::new().name(name).create(&r).await.unwrap().id.get() as i64
+    *Item::new()
+        .set(Item::name, name)
+        .create(&r)
+        .await
+        .unwrap()
+        .id
+        .get() as i64
 }
 
 /// H01 `current_shard` outside, inside `connected_to(shard:)` and after.
@@ -169,7 +175,7 @@ async fn h05() -> Value {
     let scope = Scope::new().role(Role::Reading).shard(TWO);
     let r = reg().route(APP, &scope).expect("route");
     let count = Item::query().count(&r).await.unwrap();
-    let write = Item::new().name("nope").create(&r).await;
+    let write = Item::new().set(Item::name, "nope").create(&r).await;
     json!({"count": count, "write": write.map(|_| "ok".to_owned()).unwrap_or_else(|e| e.label().to_owned()),
            "shard": shard_name(&scope), "role": role_name(&scope)})
 }
@@ -201,7 +207,7 @@ async fn h09() -> Value {
     let two = reg().route(APP, &Scope::new().shard(TWO)).expect("route");
     two.db()
         .transaction::<_, _, Error>(async |tx| {
-            Item::new().name("tx-two").create(tx).await?;
+            Item::new().set(Item::name, "tx-two").create(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })

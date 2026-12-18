@@ -146,27 +146,27 @@ async fn l02(db: &Db) -> Value {
     arm(db);
     let day = chrono::NaiveDate::from_ymd_opt(2026, 3, 2).unwrap();
     let made = Item::new()
-        .title("made")
-        .body("text".to_string())
-        .data(vec![1u8, 2, 3])
-        .day(day)
-        .at(db.now())
-        .qty(5)
-        .price("1.50".parse::<Decimal>().unwrap())
-        .flag(true)
+        .set(Item::title, "made")
+        .set(Item::body, "text".to_string())
+        .set(Item::data, vec![1u8, 2, 3])
+        .set(Item::day, day)
+        .set(Item::at, db.now())
+        .set(Item::qty, 5)
+        .set(Item::price, "1.50".parse::<Decimal>().unwrap())
+        .set(Item::flag, true)
         .create(db)
         .await
         .unwrap();
     let _ = Item::new()
-        .title("plain")
-        .at(db.now())
+        .set(Item::title, "plain")
+        .set(Item::at, db.now())
         .create(db)
         .await
         .unwrap();
     let _ = made
         .change()
-        .title("renamed")
-        .qty(6)
+        .set(Item::title, "renamed")
+        .set(Item::qty, 6)
         .update(db)
         .await
         .unwrap();
@@ -185,7 +185,7 @@ async fn l03(db: &Db) -> Value {
         .collect();
     let _ = Item::filter(Item::qty.ge(100))
         .change()
-        .flag(true)
+        .set(Item::flag, true)
         .update_all(db)
         .await;
     let writes: Vec<Value> = take_seen()
@@ -215,7 +215,7 @@ async fn l05(db: &Db) -> Value {
     }
     arm(db);
     let _ = ItemTags::new()
-        .tags(vec!["a".to_string(), "b c".to_string()])
+        .set(ItemTags::tags, vec!["a".to_string(), "b c".to_string()])
         .create(db)
         .await;
     json!(take_lines())
@@ -227,13 +227,13 @@ async fn l06(db: &Db) -> Value {
     arm(db);
     let day = chrono::NaiveDate::from_ymd_opt(2026, 3, 2).unwrap();
     let _ = Item::new()
-        .title("cast")
-        .body("b".to_string())
-        .day(day)
-        .at(db.now())
-        .qty(2)
-        .price("2.00".parse::<Decimal>().unwrap())
-        .flag(true)
+        .set(Item::title, "cast")
+        .set(Item::body, "b".to_string())
+        .set(Item::day, day)
+        .set(Item::at, db.now())
+        .set(Item::qty, 2)
+        .set(Item::price, "2.00".parse::<Decimal>().unwrap())
+        .set(Item::flag, true)
         .create(db)
         .await
         .unwrap();

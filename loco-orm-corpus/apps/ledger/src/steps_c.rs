@@ -319,11 +319,11 @@ async fn g41(db: &Db) -> Value {
                     return Err(PostError::Validation("insufficient_funds"));
                 }
                 Hold::new()
-                    .reference(format!("race-{k}"))
-                    .account_id(*a.id.get())
-                    .amount(d("150.0000"))
-                    .status("active".to_string())
-                    .expires_at(posting::now() + chrono::Duration::days(7))
+                    .set(Hold::reference, format!("race-{k}"))
+                    .set(Hold::account_id, *a.id.get())
+                    .set(Hold::amount, d("150.0000"))
+                    .set(Hold::status, "active".to_string())
+                    .set(Hold::expires_at, posting::now() + chrono::Duration::days(7))
                     .create(tx)
                     .await?;
                 Ok(())
@@ -539,31 +539,31 @@ async fn g44(db: &Db) -> Value {
     let r = through
         .transaction(async |tx| -> loco_orm::Result<()> {
             let j = Journal::new()
-                .book_id(book)
-                .period_id(period)
-                .external_ref(Some("kill-1".to_string()))
-                .description("G44".to_string())
-                .effective_date(day("2026-03-01"))
-                .status("posted".to_string())
-                .posted_at(Some(posting::now()))
-                .reverses_id(None)
+                .set(Journal::book_id, book)
+                .set(Journal::period_id, period)
+                .set(Journal::external_ref, Some("kill-1".to_string()))
+                .set(Journal::description, "G44".to_string())
+                .set(Journal::effective_date, day("2026-03-01"))
+                .set(Journal::status, "posted".to_string())
+                .set(Journal::posted_at, Some(posting::now()))
+                .set(Journal::reverses_id, None)
                 .create(tx)
                 .await?;
             Entry::new()
-                .journal_id(*j.id.get())
-                .line_no(1)
-                .account_id(*alice.id.get())
-                .amount(d("5.00"))
-                .currency("USD".to_string())
+                .set(Entry::journal_id, *j.id.get())
+                .set(Entry::line_no, 1)
+                .set(Entry::account_id, *alice.id.get())
+                .set(Entry::amount, d("5.00"))
+                .set(Entry::currency, "USD".to_string())
                 .create(tx)
                 .await?;
             proxy.close_all();
             Entry::new()
-                .journal_id(*j.id.get())
-                .line_no(2)
-                .account_id(*carol.id.get())
-                .amount(d("-5.00"))
-                .currency("USD".to_string())
+                .set(Entry::journal_id, *j.id.get())
+                .set(Entry::line_no, 2)
+                .set(Entry::account_id, *carol.id.get())
+                .set(Entry::amount, d("-5.00"))
+                .set(Entry::currency, "USD".to_string())
                 .create(tx)
                 .await?;
             Ok(())
@@ -604,14 +604,14 @@ async fn g45(db: &Db) -> Value {
     let bad = db
         .transaction(async |tx| -> loco_orm::Result<()> {
             let j = Journal::new()
-                .book_id(book)
-                .period_id(period)
-                .external_ref(Some("def-bad".to_string()))
-                .description("G45".to_string())
-                .effective_date(day("2026-03-01"))
-                .status("posted".to_string())
-                .posted_at(Some(posting::now()))
-                .reverses_id(None)
+                .set(Journal::book_id, book)
+                .set(Journal::period_id, period)
+                .set(Journal::external_ref, Some("def-bad".to_string()))
+                .set(Journal::description, "G45".to_string())
+                .set(Journal::effective_date, day("2026-03-01"))
+                .set(Journal::status, "posted".to_string())
+                .set(Journal::posted_at, Some(posting::now()))
+                .set(Journal::reverses_id, None)
                 .create(tx)
                 .await?;
             for (i, (a, amt)) in [(&alice, d("10.00")), (&carol, d("-5.00"))]
@@ -619,11 +619,11 @@ async fn g45(db: &Db) -> Value {
                 .enumerate()
             {
                 Entry::new()
-                    .journal_id(*j.id.get())
-                    .line_no(i as i16 + 1)
-                    .account_id(*a.id.get())
-                    .amount(*amt)
-                    .currency("USD".to_string())
+                    .set(Entry::journal_id, *j.id.get())
+                    .set(Entry::line_no, i as i16 + 1)
+                    .set(Entry::account_id, *a.id.get())
+                    .set(Entry::amount, *amt)
+                    .set(Entry::currency, "USD".to_string())
                     .create(tx)
                     .await?;
             }
@@ -745,10 +745,10 @@ async fn g46_transfer(
 macro_rules! rate {
     ($n:expr, $r:expr) => {
         ExchangeRate::new()
-            .base("GBP".to_string())
-            .quote("USD".to_string())
-            .as_of(day(&format!("2030-01-{:02}", $n)))
-            .rate(d($r))
+            .set(ExchangeRate::base, "GBP".to_string())
+            .set(ExchangeRate::quote, "USD".to_string())
+            .set(ExchangeRate::as_of, day(&format!("2030-01-{:02}", $n)))
+            .set(ExchangeRate::rate, d($r))
     };
 }
 
@@ -804,20 +804,20 @@ async fn g48(db: &Db) -> Value {
         .get();
     let entry = |line: i16, account: i64, amount: &str| {
         Entry::new()
-            .journal_id(jid)
-            .line_no(line)
-            .account_id(account)
-            .amount(d(amount))
-            .currency("USD".to_string())
+            .set(Entry::journal_id, jid)
+            .set(Entry::line_no, line)
+            .set(Entry::account_id, account)
+            .set(Entry::amount, d(amount))
+            .set(Entry::currency, "USD".to_string())
     };
     let hold = |reference: &str, amount: &str, status: &str| {
         Hold::new()
-            .reference(reference.to_string())
-            .account_id(aid)
-            .amount(d(amount))
-            .status(status.to_string())
-            .expires_at(posting::now())
-            .journal_id(None)
+            .set(Hold::reference, reference.to_string())
+            .set(Hold::account_id, aid)
+            .set(Hold::amount, d(amount))
+            .set(Hold::status, status.to_string())
+            .set(Hold::expires_at, posting::now())
+            .set(Hold::journal_id, None)
     };
     let (e0, h0, r0) = (
         Entry::count(db).await.unwrap(),
@@ -963,12 +963,12 @@ async fn g51(db: &Db) -> Value {
     let aid = *crate::steps::wallet(db, book, "W-ALICE").await.id.get();
     let hold = |reference: &str| {
         Hold::new()
-            .reference(reference.to_string())
-            .account_id(aid)
-            .amount(d("1.00"))
-            .status("active".to_string())
-            .expires_at(posting::now())
-            .journal_id(Some(888_888))
+            .set(Hold::reference, reference.to_string())
+            .set(Hold::account_id, aid)
+            .set(Hold::amount, d("1.00"))
+            .set(Hold::status, "active".to_string())
+            .set(Hold::expires_at, posting::now())
+            .set(Hold::journal_id, Some(888_888))
     };
     let repaired = db
         .transaction(async |tx| -> loco_orm::Result<()> {

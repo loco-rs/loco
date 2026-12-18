@@ -87,16 +87,32 @@ async fn i02(db: &Db) -> Value {
 
 /// I03 create through a subtype writes its own kind; the base writes none.
 async fn i03(db: &Db) -> Value {
-    let img = Image::new().name("new.png").create(db).await.unwrap();
-    let clip = Clip::new()
-        .name("new.mp4")
-        .size(10)
+    let img = Image::new()
+        .set(Image::name, "new.png")
         .create(db)
         .await
         .unwrap();
-    let vid = Video::new().name("plain.mp4").create(db).await.unwrap();
-    let base = Asset::new().name("untyped").create(db).await.unwrap();
-    let doc = Document::new().name("new.pdf").create(db).await.unwrap();
+    let clip = Clip::new()
+        .set(Clip::name, "new.mp4")
+        .set(Clip::size, 10)
+        .create(db)
+        .await
+        .unwrap();
+    let vid = Video::new()
+        .set(Video::name, "plain.mp4")
+        .create(db)
+        .await
+        .unwrap();
+    let base = Asset::new()
+        .set(Asset::name, "untyped")
+        .create(db)
+        .await
+        .unwrap();
+    let doc = Document::new()
+        .set(Document::name, "new.pdf")
+        .create(db)
+        .await
+        .unwrap();
     json!({"image": img.kind.as_db(), "clip": clip.kind.as_db(), "video": vid.kind.as_db(), "base": kname(base.kind),
            "document": doc.kind.as_db(), "ids": [img.id.get(), clip.id.get(), vid.id.get(), base.id.get(), doc.id.get()]})
 }
@@ -136,7 +152,7 @@ async fn i05(db: &Db) -> Value {
     banner
         .becomes_as_changes::<Document>()
         .unwrap()
-        .name("banner.pdf")
+        .set(Document::name, "banner.pdf")
         .update(db)
         .await
         .unwrap();
@@ -149,7 +165,7 @@ async fn i05(db: &Db) -> Value {
 async fn i06(db: &Db) -> Value {
     let n = Video::filter(Video::size.gt(1000))
         .change()
-        .size(Video::size + 1)
+        .set(Video::size, Video::size + 1)
         .update_all(db)
         .await
         .unwrap();
@@ -261,10 +277,26 @@ async fn i11(db: &Db) -> Value {
 
 /// I12 delegated_type writes.
 async fn i12(db: &Db) -> Value {
-    let m = Message::new().subject("third").create(db).await.unwrap();
-    let e = Entry::new().entryable(m.id).create(db).await.unwrap();
-    let r = Remark::new().body("second!").create(db).await.unwrap();
-    let e2 = Entry::new().entryable(r.id).create(db).await.unwrap();
+    let m = Message::new()
+        .set(Message::subject, "third")
+        .create(db)
+        .await
+        .unwrap();
+    let e = Entry::new()
+        .set_morph(Entry::entryable, m.id)
+        .create(db)
+        .await
+        .unwrap();
+    let r = Remark::new()
+        .set(Remark::body, "second!")
+        .create(db)
+        .await
+        .unwrap();
+    let e2 = Entry::new()
+        .set_morph(Entry::entryable, r.id)
+        .create(db)
+        .await
+        .unwrap();
     let built = Entry::build_entryable(EntryEntryableClass::Remark);
     let counts: Vec<(String, i64)> = raw::query::<(String, i64)>("SELECT entryable_type, COUNT(*) FROM entries GROUP BY entryable_type ORDER BY entryable_type").all(db).await.unwrap();
     json!({"e1": e.entryable_class().name(), "e2": e2.entryable_class().name(), "built": built.class().name(), "stored": counts})
@@ -293,8 +325,8 @@ async fn i13(db: &Db) -> Value {
 async fn i14(db: &Db) -> Value {
     let clip = Clip::find(Id::new(5), db).await.unwrap();
     let n = Note::new()
-        .subject(Id::<Asset>::new(*clip.id.get()))
-        .body("on a clip")
+        .set_morph(Note::subject, Id::<Asset>::new(*clip.id.get()))
+        .set(Note::body, "on a clip")
         .create(db)
         .await
         .unwrap();
@@ -344,7 +376,7 @@ async fn i16(db: &Db) -> Value {
 /// I17 a subtype column and the kind of an update.
 async fn i17(db: &Db) -> Value {
     let clip = Clip::find(Id::new(5), db).await.unwrap();
-    let c = clip.change().size(1).update(db).await.unwrap();
+    let c = clip.change().set(Clip::size, 1).update(db).await.unwrap();
     let again = Asset::find(Id::new(*c.id.get()), db).await.unwrap();
     json!({"kind": c.kind.as_db(), "size": again.size, "name": again.name})
 }
@@ -353,8 +385,8 @@ async fn i17(db: &Db) -> Value {
 async fn i18(db: &Db) -> Value {
     let doc = Document::find(Id::new(7), db).await.unwrap();
     Note::new()
-        .subject(Id::<Asset>::new(*doc.id.get()))
-        .body("on readme")
+        .set_morph(Note::subject, Id::<Asset>::new(*doc.id.get()))
+        .set(Note::body, "on readme")
         .create(db)
         .await
         .unwrap();

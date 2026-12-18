@@ -113,11 +113,11 @@ async fn o01(db: &Db) -> Value {
     let rows: Vec<_> = (0..24)
         .map(|n| {
             Sample::new()
-                .station_id(sid(4))
-                .metric("ph")
-                .value(Decimal::new(7_000 + n * 11, 3))
-                .taken_at(hours_ago(n))
-                .meta(Some(Json(json!({"q": 1 + n % 3, "seq": n}))))
+                .set(Sample::station_id, sid(4))
+                .set(Sample::metric, "ph")
+                .set(Sample::value, Decimal::new(7_000 + n * 11, 3))
+                .set(Sample::taken_at, hours_ago(n))
+                .set(Sample::meta, Some(Json(json!({"q": 1 + n % 3, "seq": n}))))
         })
         .collect();
     Sample::insert_all(rows).run(db).await.unwrap();
@@ -167,22 +167,25 @@ async fn o03(db: &Db) -> Value {
     ];
     for i in 0..8i64 {
         Bucket::new()
-            .station_id(sid(1))
-            .label(format!("w{i}"))
-            .span(PgRange::new(
-                Included(hours_ago(48 - 6 * i)),
-                Excluded(hours_ago(42 - 6 * i)),
-            ))
-            .band(bands[(i % 3) as usize].clone())
+            .set(Bucket::station_id, sid(1))
+            .set(Bucket::label, format!("w{i}"))
+            .set(
+                Bucket::span,
+                PgRange::new(
+                    Included(hours_ago(48 - 6 * i)),
+                    Excluded(hours_ago(42 - 6 * i)),
+                ),
+            )
+            .set(Bucket::band, bands[(i % 3) as usize].clone())
             .create(db)
             .await
             .unwrap();
     }
     Bucket::new()
-        .station_id(sid(1))
-        .label("void")
-        .span(PgRange::Empty)
-        .band(PgRange::Empty)
+        .set(Bucket::station_id, sid(1))
+        .set(Bucket::label, "void")
+        .set(Bucket::span, PgRange::Empty)
+        .set(Bucket::band, PgRange::Empty)
         .create(db)
         .await
         .unwrap();
@@ -216,8 +219,8 @@ async fn o04(db: &Db) -> Value {
         .unwrap();
         let w = w
             .change()
-            .n(Some(n as i32))
-            .total(total)
+            .set(Bucket::n, Some(n as i32))
+            .set(Bucket::total, total)
             .update(db)
             .await
             .unwrap();
@@ -336,10 +339,10 @@ async fn o08(db: &Db) -> Value {
     ];
     for (id, labels, attrs, loc) in rows {
         StationTag::new()
-            .station_id(sid(id))
-            .labels(labels)
-            .attrs(Json(attrs))
-            .loc(loc)
+            .set(StationTag::station_id, sid(id))
+            .set(StationTag::labels, labels)
+            .set(StationTag::attrs, Json(attrs))
+            .set(StationTag::loc, loc)
             .create(db)
             .await
             .unwrap();
@@ -393,7 +396,12 @@ async fn o09(db: &Db) -> Value {
                 .with("checked", "2026-06-01"),
         )
         .without("note");
-    let t = t.change().labels(edited).update(db).await.unwrap();
+    let t = t
+        .change()
+        .set(StationTag::labels, edited)
+        .update(db)
+        .await
+        .unwrap();
     let stored = StationTag::find(sid(2), db).await.unwrap();
     assert_eq!(t.labels, stored.labels);
     let labels: serde_json::Map<String, Value> = stored

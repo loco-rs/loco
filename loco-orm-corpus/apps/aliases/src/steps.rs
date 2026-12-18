@@ -33,17 +33,21 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 /// A01 create and update through the alias names: the columns are written.
 async fn a01(db: &Db) -> Value {
     let a = Article::new()
-        .heading("Hello")
-        .blurb("b")
-        .reads(3)
+        .set(Article::heading, "Hello")
+        .set(Article::blurb, "b")
+        .set(Article::reads, 3)
         .create(db)
         .await
         .unwrap();
-    let b = Article::new().heading("Only").create(db).await.unwrap();
+    let b = Article::new()
+        .set(Article::heading, "Only")
+        .create(db)
+        .await
+        .unwrap();
     let c = a
         .change()
-        .heading("Bye")
-        .reads(Article::reads + 1)
+        .set(Article::heading, "Bye")
+        .set(Article::reads, Article::reads + 1)
         .update(db)
         .await
         .unwrap();
@@ -123,7 +127,7 @@ async fn a03(db: &Db) -> Value {
 async fn a04(db: &Db) -> Value {
     let n = Article::filter(Article::heading.eq("Delta"))
         .change()
-        .blurb("changed")
+        .set(Article::blurb, "changed")
         .no_touch()
         .update_all(db)
         .await
@@ -140,13 +144,17 @@ async fn a05(_db: &Db) -> Value {
 /// A06 errors are keyed by the column the rule is on (Rails keys by the name the rule was written
 /// with, so the Ruby side writes the rule on the column too).
 async fn a06(db: &Db) -> Value {
-    let e = Article::new().heading("").create(db).await.unwrap_err();
+    let e = Article::new()
+        .set(Article::heading, "")
+        .create(db)
+        .await
+        .unwrap_err();
     let on_title = match &e {
         Error::Validation(v) => v.on(Article::title).len(),
         _ => 0,
     };
     let long = Article::new()
-        .heading("way too long a heading")
+        .set(Article::heading, "way too long a heading")
         .create(db)
         .await
         .unwrap_err();
@@ -160,13 +168,22 @@ async fn a06(db: &Db) -> Value {
 /// A07 dirty tracking through the alias: the same column, so the same answers.
 async fn a07(db: &Db) -> Value {
     let a = Article::find(Id::new(1), db).await.unwrap();
-    let ch = a.clone().change().heading("Bye");
+    let ch = a.clone().change().set(Article::heading, "Bye");
     let before = ch.will_save_change_to(Article::heading);
     let was = ch.attribute_was(Article::heading);
     let change = ch.attribute_change(Article::heading);
     let title_changed = ch.will_save_change_to(Article::title);
-    let same = a.clone().change().heading("Alpha").has_changes_to_save();
-    let saved = a.change().heading("Bye").update_saved(db).await.unwrap();
+    let same = a
+        .clone()
+        .change()
+        .set(Article::heading, "Alpha")
+        .has_changes_to_save();
+    let saved = a
+        .change()
+        .set(Article::heading, "Bye")
+        .update_saved(db)
+        .await
+        .unwrap();
     json!({"changed": before, "was": was, "change": change, "title_changed": title_changed, "same_value": same,
            "saved": saved.saved_change_to(Article::heading), "saved_flag": saved.has_saved_changes(),
            "before_last_save": saved.attribute_before_last_save(Article::heading)})

@@ -90,22 +90,22 @@ macro_rules! details {
 macro_rules! good {
     () => {
         Member::new()
-            .name("carol")
-            .email("carol@example.com")
-            .age(Some(30))
-            .role("user")
-            .handle("carrie")
+            .set(Member::name, "carol")
+            .set(Member::email, "carol@example.com")
+            .set(Member::age, Some(30))
+            .set(Member::role, "user")
+            .set(Member::handle, "carrie")
     };
 }
 
 macro_rules! all_bad {
     () => {
         Member::new()
-            .name("ab")
-            .email("nope")
-            .age(Some(5))
-            .role("boss")
-            .handle("root")
+            .set(Member::name, "ab")
+            .set(Member::email, "nope")
+            .set(Member::age, Some(5))
+            .set(Member::role, "boss")
+            .set(Member::handle, "root")
     };
 }
 
@@ -113,15 +113,15 @@ macro_rules! all_bad {
 async fn e01(db: &Db) -> Value {
     json!({
         "valid": details!(good!(), db),
-        "blank_name": details!(good!().name(""), db),
-        "short_name": details!(good!().name("ab"), db),
-        "long_name": details!(good!().name("abcdefghi"), db),
-        "bad_email": details!(good!().email("nope"), db),
-        "young": details!(good!().age(Some(5)), db),
-        "old": details!(good!().age(Some(200)), db),
-        "no_age": details!(good!().age(None), db),
-        "bad_role": details!(good!().role("boss"), db),
-        "reserved": details!(good!().handle("root"), db),
+        "blank_name": details!(good!().set(Member::name, ""), db),
+        "short_name": details!(good!().set(Member::name, "ab"), db),
+        "long_name": details!(good!().set(Member::name, "abcdefghi"), db),
+        "bad_email": details!(good!().set(Member::email, "nope"), db),
+        "young": details!(good!().set(Member::age, Some(5)), db),
+        "old": details!(good!().set(Member::age, Some(200)), db),
+        "no_age": details!(good!().set(Member::age, None), db),
+        "bad_role": details!(good!().set(Member::role, "boss"), db),
+        "reserved": details!(good!().set(Member::handle, "root"), db),
         "all_bad": details!(all_bad!(), db),
     })
 }
@@ -168,9 +168,15 @@ async fn e04(db: &Db) -> Value {
 
 /// E05 the rule's own message, with `%{value}` / `%{count}`.
 async fn e05(db: &Db) -> Value {
-    let bad = Custom::new().name("ab").role("boss").handle("x");
+    let bad = Custom::new()
+        .set(Custom::name, "ab")
+        .set(Custom::role, "boss")
+        .set(Custom::handle, "x");
     let e = errors_of(bad.validate_with(db).await).unwrap();
-    let ok = Custom::new().name("carol").role("user").handle("xyz");
+    let ok = Custom::new()
+        .set(Custom::name, "carol")
+        .set(Custom::role, "user")
+        .set(Custom::handle, "xyz");
     json!({"details": details_of(&e), "messages": messages_of(&e), "full_messages": e.full_messages(),
            "valid": errors_of(ok.validate_with(db).await).is_none()})
 }
@@ -193,9 +199,16 @@ async fn e06(db: &Db) -> Value {
 
 /// E07 an error on `base` from a model-level validator.
 async fn e07(db: &Db) -> Value {
-    let spam = good!().name("spam");
+    let spam = good!().set(Member::name, "spam");
     let e = errors_of(spam.validate_with(db).await).unwrap();
-    let both = errors_of(good!().name("spam").age(Some(5)).validate_with(db).await).unwrap();
+    let both = errors_of(
+        good!()
+            .set(Member::name, "spam")
+            .set(Member::age, Some(5))
+            .validate_with(db)
+            .await,
+    )
+    .unwrap();
     json!({"details": details_of(&e), "messages": messages_of(&e), "full_messages": e.full_messages(),
            "both_full": both.full_messages(), "both_details": details_of(&both)})
 }

@@ -53,10 +53,14 @@ async fn by_id(db: &Db, id: i64) -> Post {
 
 /// S01 the attribute default of an integer enum, and what an insert stores.
 async fn s01(db: &Db) -> Value {
-    let a = Post::new().title("s01a").create(db).await.unwrap();
+    let a = Post::new()
+        .set(Post::title, "s01a")
+        .create(db)
+        .await
+        .unwrap();
     let b = Post::new()
-        .title("s01b")
-        .state(Some(State::Published))
+        .set(Post::title, "s01b")
+        .set(Post::state, Some(State::Published))
         .create(db)
         .await
         .unwrap();
@@ -75,21 +79,21 @@ async fn s02(db: &Db) -> Value {
     by_id(db, 1)
         .await
         .change()
-        .state(Some(State::Archived))
+        .set(Post::state, Some(State::Archived))
         .update(db)
         .await
         .unwrap();
     by_id(db, 2)
         .await
         .change()
-        .state(State::from_label("draft"))
+        .set(Post::state, State::from_label("draft"))
         .update(db)
         .await
         .unwrap();
     by_id(db, 3)
         .await
         .change()
-        .state(State::from_int(1))
+        .set(Post::state, State::from_int(1))
         .update(db)
         .await
         .unwrap();
@@ -107,14 +111,14 @@ async fn s03(db: &Db) -> Value {
     by_id(db, 3)
         .await
         .change()
-        .kind(Some(Kind::Memo))
+        .set(Post::kind, Some(Kind::Memo))
         .update(db)
         .await
         .unwrap();
     by_id(db, 4)
         .await
         .change()
-        .kind(None)
+        .set(Post::kind, None)
         .update(db)
         .await
         .unwrap();
@@ -158,7 +162,7 @@ async fn s05(db: &Db) -> Value {
     let before = preds(&p);
     let p = p
         .change()
-        .state(Some(State::Archived))
+        .set(Post::state, Some(State::Archived))
         .update(db)
         .await
         .unwrap();
@@ -168,7 +172,7 @@ async fn s05(db: &Db) -> Value {
     );
     let p = p
         .change()
-        .state(Some(State::Published))
+        .set(Post::state, Some(State::Published))
         .update(db)
         .await
         .unwrap();
@@ -185,7 +189,7 @@ async fn s06(db: &Db) -> Value {
     let not_low = titles(db, Post::filter(Post::level.ne(Level::Low))).await;
     let p = p
         .change()
-        .level(Some(Level::High))
+        .set(Post::level, Some(Level::High))
         .update(db)
         .await
         .unwrap();
@@ -211,9 +215,9 @@ async fn s07(db: &Db) -> Value {
     });
     let p = p
         .change()
-        .tier(Some(Tier::Paid))
-        .stage(Some(Stage::Late))
-        .grade(Some(Grade::Silver))
+        .set(Post::tier, Some(Tier::Paid))
+        .set(Post::stage, Some(Stage::Late))
+        .set(Post::grade, Some(Grade::Silver))
         .update(db)
         .await
         .unwrap();
@@ -229,7 +233,7 @@ async fn s08(db: &Db) -> Value {
     let p = find(db, "alpha").await;
     let p = p
         .change()
-        .visibility(Some(Visibility::Priv))
+        .set(Post::visibility, Some(Visibility::Priv))
         .update(db)
         .await
         .unwrap();
@@ -250,8 +254,8 @@ async fn s09(db: &Db) -> Value {
     // A failed validation saves nothing.
     let saved = match bad {
         Ok(review) => Post::new()
-            .title("s09")
-            .review(review)
+            .set(Post::title, "s09")
+            .set(Post::review, review)
             .create(db)
             .await
             .is_ok(),
@@ -381,8 +385,8 @@ async fn s11(db: &Db) -> Value {
 /// S12 an enum on a PostgreSQL enum type (a checked text column on SQLite).
 async fn s12(db: &Db) -> Value {
     Post::new()
-        .title("s12")
-        .mood(Some(Mood::Calm))
+        .set(Post::title, "s12")
+        .set(Post::mood, Some(Mood::Calm))
         .create(db)
         .await
         .unwrap();
@@ -421,15 +425,15 @@ async fn s12(db: &Db) -> Value {
 async fn s13(db: &Db) -> Value {
     let moved = Post::filter(Post::state.eq(State::Published))
         .change()
-        .state(Some(State::Archived))
+        .set(Post::state, Some(State::Archived))
         .update_all(db)
         .await
         .unwrap();
     let alpha = find(db, "alpha").await;
     let cols = alpha
         .change()
-        .kind(Some(Kind::Note))
-        .level(Some(Level::Low))
+        .set(Post::kind, Some(Kind::Note))
+        .set(Post::level, Some(Level::Low))
         .update(db)
         .await
         .is_ok();
@@ -440,8 +444,9 @@ async fn s13(db: &Db) -> Value {
     .await
     .unwrap();
     // A scope that pins the state builds with it; `not_` scopes pin nothing, so the default stands.
-    let built = Post::filter(Post::state.eq(State::Published)).build(Post::new().title("b"));
-    let made = Post::filter(Post::state.ne(State::Draft)).build(Post::new().title("m"));
+    let built =
+        Post::filter(Post::state.eq(State::Published)).build(Post::new().set(Post::title, "b"));
+    let made = Post::filter(Post::state.ne(State::Draft)).build(Post::new().set(Post::title, "m"));
     json!({"moved": moved, "cols": cols,
            "stored": stored.iter().map(|(i, s, k, l)| json!([i, s, k, l])).collect::<Vec<_>>(),
            "built": lab(&built.get(Post::state)), "not_scope_build": lab(&made.get(Post::state))})

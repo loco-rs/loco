@@ -46,16 +46,16 @@ async fn u01(db: &Db) -> Value {
         return json!({"skipped": "postgres-only"});
     }
     let a = Account::new()
-        .name("gen-a")
-        .created_at(now())
-        .updated_at(now())
+        .set(Account::name, "gen-a")
+        .set(Account::created_at, now())
+        .set(Account::updated_at, now())
         .create(db)
         .await
         .unwrap();
     let b = Account::new()
-        .name("gen-b")
-        .created_at(now())
-        .updated_at(now())
+        .set(Account::name, "gen-b")
+        .set(Account::created_at, now())
+        .set(Account::updated_at, now())
         .create(db)
         .await
         .unwrap();
@@ -147,23 +147,23 @@ async fn u05(db: &Db) -> Value {
     let ann = uuid_of(&account_id(1));
     let rows = vec![
         Post::new()
-            .id(uuid_of(&post_id(1)))
-            .account_id(ann)
-            .title("dup")
-            .created_at(now())
-            .updated_at(now()),
+            .set(Post::id, uuid_of(&post_id(1)))
+            .set(Post::account_id, ann)
+            .set(Post::title, "dup")
+            .set(Post::created_at, now())
+            .set(Post::updated_at, now()),
         Post::new()
-            .id(uuid_of(&post_id(7)))
-            .account_id(ann)
-            .title("eta")
-            .created_at(now())
-            .updated_at(now()),
+            .set(Post::id, uuid_of(&post_id(7)))
+            .set(Post::account_id, ann)
+            .set(Post::title, "eta")
+            .set(Post::created_at, now())
+            .set(Post::updated_at, now()),
         Post::new()
-            .id(uuid_of(&post_id(8)))
-            .account_id(ann)
-            .title("theta")
-            .created_at(now())
-            .updated_at(now()),
+            .set(Post::id, uuid_of(&post_id(8)))
+            .set(Post::account_id, ann)
+            .set(Post::title, "theta")
+            .set(Post::created_at, now())
+            .set(Post::updated_at, now()),
     ];
     // Rails `insert_all` skips the duplicate; `insert_all!` raises (`insert_all` without the flag).
     let raising: Vec<_> = rows.iter().take(1).cloned().collect();
@@ -219,25 +219,28 @@ async fn u07(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .name("dee2")
+        .set(Account::name, "dee2")
         .update(db)
         .await
         .unwrap();
     let dup = Account::new()
-        .id(dee)
-        .name("clash")
-        .created_at(now())
-        .updated_at(now())
+        .set(Account::id, dee)
+        .set(Account::name, "clash")
+        .set(Account::created_at, now())
+        .set(Account::updated_at, now())
         .create(db)
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(label);
     let orphan = Post::new()
-        .id(uuid_of(&post_id(9)))
-        .account_id(uuid_of("00000000-0000-4000-8000-00000000ffff"))
-        .title("orphan")
-        .created_at(now())
-        .updated_at(now())
+        .set(Post::id, uuid_of(&post_id(9)))
+        .set(
+            Post::account_id,
+            uuid_of("00000000-0000-4000-8000-00000000ffff"),
+        )
+        .set(Post::title, "orphan")
+        .set(Post::created_at, now())
+        .set(Post::updated_at, now())
         .create(db)
         .await
         .map(|_| "ok".to_string())

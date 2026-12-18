@@ -54,9 +54,9 @@ fn ids(rows: &[Doc]) -> Vec<i64> {
 
 async fn put(db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
     Doc::new()
-        .title(title)
-        .body(body)
-        .data(data)
+        .set(Doc::title, title)
+        .set(Doc::body, body)
+        .set(Doc::data, data)
         .create(db)
         .await
         .unwrap()

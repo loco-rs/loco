@@ -169,12 +169,12 @@ async fn f03(db: &Db) -> Value {
                 total = total * 90 / 100;
             }
             let r = Reservation::new()
-                .vehicle_id(v.id)
-                .customer_id(c.id)
-                .starts_at(from)
-                .ends_at(to)
-                .status("confirmed")
-                .total_cents(total)
+                .set(Reservation::vehicle_id, v.id)
+                .set(Reservation::customer_id, c.id)
+                .set(Reservation::starts_at, from)
+                .set(Reservation::ends_at, to)
+                .set(Reservation::status, "confirmed")
+                .set(Reservation::total_cents, total)
                 .create(tx)
                 .await?;
             Ok({
@@ -234,8 +234,8 @@ async fn f05(db: &Db) -> Value {
             merging.clone()
         };
         VehicleWindows::new()
-            .vehicle_id(vid(v))
-            .open(open)
+            .set(VehicleWindows::vehicle_id, vid(v))
+            .set(VehicleWindows::open, open)
             .create(db)
             .await
             .unwrap();
@@ -326,9 +326,9 @@ async fn f08(db: &Db) -> Value {
     }
     async fn book(db: &Db, v: i64, c: i64, a: &str, b: &str) -> Value {
         match Booking::new()
-            .vehicle_id(vid(v))
-            .customer_id(Id::new(c))
-            .period(span(a, b))
+            .set(Booking::vehicle_id, vid(v))
+            .set(Booking::customer_id, Id::new(c))
+            .set(Booking::period, span(a, b))
             .create(db)
             .await
         {
@@ -479,10 +479,13 @@ async fn f10(db: &Db) -> Value {
     ];
     for (v, tags, km, attrs) in profiles {
         VehicleProfile::new()
-            .vehicle_id(vid(v))
-            .tags(tags.into_iter().map(String::from).collect::<Vec<String>>())
-            .km_band(km)
-            .attrs(Json(attrs))
+            .set(VehicleProfile::vehicle_id, vid(v))
+            .set(
+                VehicleProfile::tags,
+                tags.into_iter().map(String::from).collect::<Vec<String>>(),
+            )
+            .set(VehicleProfile::km_band, km)
+            .set(VehicleProfile::attrs, Json(attrs))
             .create(db)
             .await
             .unwrap();

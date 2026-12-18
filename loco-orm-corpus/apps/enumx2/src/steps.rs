@@ -53,9 +53,9 @@ async fn x01(db: &Db) -> Value {
     let p1 = by_id(db, 1).await;
     let change = p1
         .change()
-        .state(Some(State::Published))
-        .kind(Some(Kind::Note))
-        .mood(Some(Mood::Sad));
+        .set(Post::state, Some(State::Published))
+        .set(Post::kind, Some(Kind::Note))
+        .set(Post::mood, Some(Mood::Sad));
     let mut changed: Vec<String> = change
         .changed()
         .iter()
@@ -97,8 +97,8 @@ async fn x02(db: &Db) -> Value {
     let p1 = by_id(db, 1).await;
     let saved = p1
         .change()
-        .state(Some(State::Archived))
-        .mood(Some(Mood::Calm))
+        .set(Post::state, Some(State::Archived))
+        .set(Post::mood, Some(Mood::Calm))
         .update_saved(db)
         .await
         .unwrap();
@@ -122,19 +122,19 @@ async fn x03(db: &Db) -> Value {
     let a = p2
         .clone()
         .change()
-        .state(State::from_label("published"))
+        .set(Post::state, State::from_label("published"))
         .has_changes_to_save();
     let b = p2
         .clone()
         .change()
-        .state(Some(State::Published))
+        .set(Post::state, Some(State::Published))
         .has_changes_to_save();
     let c = p2
         .clone()
         .change()
-        .state(State::from_int(1))
+        .set(Post::state, State::from_int(1))
         .has_changes_to_save();
-    let d = p2.clone().change().state(Some(State::Draft));
+    let d = p2.clone().change().set(Post::state, Some(State::Draft));
     json!({"same": [a, b, c],
            "different": [d.has_changes_to_save(), lab(&d.attribute_was(Post::state)), "draft"]})
 }
@@ -192,8 +192,8 @@ async fn x05(db: &Db) -> Value {
     let (c, _) = Post::query()
         .create_with(
             Post::new()
-                .kind(Some(Kind::Memo))
-                .state(Some(State::Archived)),
+                .set(Post::kind, Some(Kind::Memo))
+                .set(Post::state, Some(State::Archived)),
         )
         .find_or_create_by(Post::title.eq("fresh2"), Post::new(), db)
         .await
@@ -228,25 +228,25 @@ async fn x06(db: &Db) -> Value {
 async fn x07(db: &Db) -> Value {
     Post::insert_all([
         Post::new()
-            .title("ia1")
-            .state(Some(State::Published))
-            .kind(Some(Kind::Memo))
-            .mood(None::<Mood>),
+            .set(Post::title, "ia1")
+            .set(Post::state, Some(State::Published))
+            .set(Post::kind, Some(Kind::Memo))
+            .set(Post::mood, None::<Mood>),
         Post::new()
-            .title("ia2")
-            .state(State::from_int(2))
-            .kind(Some(Kind::Note))
-            .mood(Some(Mood::Sad)),
+            .set(Post::title, "ia2")
+            .set(Post::state, State::from_int(2))
+            .set(Post::kind, Some(Kind::Note))
+            .set(Post::mood, Some(Mood::Sad)),
     ])
     .run(db)
     .await
     .unwrap();
     Post::upsert_all([Post::new()
-        .id(Id::new(1))
-        .title("alpha")
-        .state(Some(State::Draft))
-        .kind(Some(Kind::Article))
-        .mood(Some(Mood::Happy))])
+        .set(Post::id, Id::new(1))
+        .set(Post::title, "alpha")
+        .set(Post::state, Some(State::Draft))
+        .set(Post::kind, Some(Kind::Article))
+        .set(Post::mood, Some(Mood::Happy))])
     .on_conflict(Post::id)
     .update((Post::title, Post::state, Post::kind, Post::mood))
     .run(db)
@@ -320,10 +320,14 @@ async fn x09(db: &Db) -> Value {
 
 /// X10 an explicit nil is stored as NULL, the default only fills what was not given.
 async fn x10(db: &Db) -> Value {
-    let a = Post::new().title("x10a").create(db).await.unwrap();
+    let a = Post::new()
+        .set(Post::title, "x10a")
+        .create(db)
+        .await
+        .unwrap();
     let b = Post::new()
-        .title("x10b")
-        .state(None::<State>)
+        .set(Post::title, "x10b")
+        .set(Post::state, None::<State>)
         .create(db)
         .await
         .unwrap();
@@ -363,17 +367,21 @@ async fn x12(db: &Db) -> Value {
     let p = by_id(db, 3).await;
     let p = p
         .change()
-        .state(Some(State::Published))
+        .set(Post::state, Some(State::Published))
         .update(db)
         .await
         .unwrap();
     let p = p
         .change()
-        .state(Some(State::Published))
+        .set(Post::state, Some(State::Published))
         .update(db)
         .await
         .unwrap();
-    p.change().mood(Some(Mood::Happy)).update(db).await.unwrap();
+    p.change()
+        .set(Post::mood, Some(Mood::Happy))
+        .update(db)
+        .await
+        .unwrap();
     json!({"log": take_history()})
 }
 
@@ -383,14 +391,14 @@ async fn x13(db: &Db) -> Value {
     let p = by_id(db, 4).await;
     Post::filter(Post::id.eq(p.id))
         .change()
-        .state(Some(State::Archived))
+        .set(Post::state, Some(State::Archived))
         .update_all(db)
         .await
         .unwrap();
     let l1 = take_history();
     let p = by_id(db, 4).await;
     p.change()
-        .state(Some(State::Draft))
+        .set(Post::state, Some(State::Draft))
         .skip_validation()
         .update(db)
         .await
@@ -398,7 +406,7 @@ async fn x13(db: &Db) -> Value {
     let l2 = take_history();
     Post::filter(Post::id.eq(Id::<Post>::new(4)))
         .change()
-        .state(State::from_int(2))
+        .set(Post::state, State::from_int(2))
         .update_all(db)
         .await
         .unwrap();
@@ -450,11 +458,11 @@ async fn x15(db: &Db) -> Value {
     let a = published().build(Post::new());
     let b = Post::filter(Post::state.ne(State::Published)).build(Post::new());
     let c = published()
-        .create(Post::new().title("x15"), db)
+        .create(Post::new().set(Post::title, "x15"), db)
         .await
         .unwrap();
     let d = Post::filter(Post::state.eq(State::Archived) & Post::kind.eq(Kind::Note))
-        .build(Post::new().title("x15b"));
+        .build(Post::new().set(Post::title, "x15b"));
     json!({"a": [lab(&a.get(Post::state)), lab(&a.get(Post::kind))],
            "b": [lab(&b.get(Post::state))],
            "c": [lab(&c.state), c.title],

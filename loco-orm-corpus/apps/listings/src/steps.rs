@@ -128,11 +128,14 @@ async fn r04(db: &Db) -> Value {
             if l.status != "active" {
                 return Ok(false);
             }
-            l.change().price_cents(price).update(tx).await?;
+            l.change()
+                .set(Listing::price_cents, price)
+                .update(tx)
+                .await?;
             PriceChange::new()
-                .listing_id(lid(id))
-                .price_cents(price)
-                .changed_at(now())
+                .set(PriceChange::listing_id, lid(id))
+                .set(PriceChange::price_cents, price)
+                .set(PriceChange::changed_at, now())
                 .create(tx)
                 .await?;
             Ok(true)
@@ -190,12 +193,13 @@ async fn r05(db: &Db) -> Value {
 async fn r06(db: &Db) -> Value {
     let make = |name: &str| {
         SavedSearch::new()
-            .owner("ines")
-            .name(name.to_owned())
-            .criteria(Json(
-                json!({"city": "Lisbon", "min_beds": 2, "tags": ["terrace"]}),
-            ))
-            .created_at(now())
+            .set(SavedSearch::owner, "ines")
+            .set(SavedSearch::name, name.to_owned())
+            .set(
+                SavedSearch::criteria,
+                Json(json!({"city": "Lisbon", "min_beds": 2, "tags": ["terrace"]})),
+            )
+            .set(SavedSearch::created_at, now())
             .create(db)
     };
     let first = make("lisbon-big").await;
@@ -330,9 +334,9 @@ async fn r09(db: &Db) -> Value {
         (3, "booked", "2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z"),
     ] {
         Availability::new()
-            .listing_id(lid(l))
-            .kind(k)
-            .period(span(a, b))
+            .set(Availability::listing_id, lid(l))
+            .set(Availability::kind, k)
+            .set(Availability::period, span(a, b))
             .create(db)
             .await
             .unwrap();
@@ -374,21 +378,30 @@ async fn r11(db: &Db) -> Value {
         return n_a();
     }
     let clash = Availability::new()
-        .listing_id(lid(1))
-        .kind("booked")
-        .period(span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"))
+        .set(Availability::listing_id, lid(1))
+        .set(Availability::kind, "booked")
+        .set(
+            Availability::period,
+            span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"),
+        )
         .create(db)
         .await;
     let adjacent = Availability::new()
-        .listing_id(lid(1))
-        .kind("booked")
-        .period(span("2026-05-20T00:00:00Z", "2026-05-25T00:00:00Z"))
+        .set(Availability::listing_id, lid(1))
+        .set(Availability::kind, "booked")
+        .set(
+            Availability::period,
+            span("2026-05-20T00:00:00Z", "2026-05-25T00:00:00Z"),
+        )
         .create(db)
         .await;
     let other = Availability::new()
-        .listing_id(lid(4))
-        .kind("booked")
-        .period(span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"))
+        .set(Availability::listing_id, lid(4))
+        .set(Availability::kind, "booked")
+        .set(
+            Availability::period,
+            span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z"),
+        )
         .create(db)
         .await;
     let label = |r: Result<Availability, loco_orm::Error>| match r {
@@ -435,12 +448,15 @@ async fn r13(db: &Db) -> Value {
     let all: Vec<Listing> = Listing::query().order(Listing::id).all(db).await.unwrap();
     for l in &all {
         ListingGeo::new()
-            .listing_id(l.id)
-            .loc(Point::new(l.lon, l.lat))
-            .area(Box2D {
-                upper_right: Point::new(l.lon + 0.02, l.lat + 0.02),
-                lower_left: Point::new(l.lon - 0.02, l.lat - 0.02),
-            })
+            .set(ListingGeo::listing_id, l.id)
+            .set(ListingGeo::loc, Point::new(l.lon, l.lat))
+            .set(
+                ListingGeo::area,
+                Box2D {
+                    upper_right: Point::new(l.lon + 0.02, l.lat + 0.02),
+                    lower_left: Point::new(l.lon - 0.02, l.lat - 0.02),
+                },
+            )
             .create(db)
             .await
             .unwrap();

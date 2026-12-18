@@ -76,7 +76,7 @@ async fn z01(db: &Db) -> Value {
     let mut s = settings_of(&a);
     s.color = Some("blue".to_owned());
     a.change()
-        .settings(AsText(Serialized(s)))
+        .set(Account::settings, AsText(Serialized(s)))
         .update(db)
         .await
         .unwrap();
@@ -86,7 +86,7 @@ async fn z01(db: &Db) -> Value {
     let mut s = settings_of(&b);
     s.size = Some("S".to_owned());
     b.change()
-        .settings(AsText(Serialized(s)))
+        .set(Account::settings, AsText(Serialized(s)))
         .update(db)
         .await
         .unwrap();
@@ -100,12 +100,21 @@ async fn z02(db: &Db) -> Value {
     let a = named(db, "seeded").await;
     let mut o = options_of(&a);
     o.language = Some("en".to_owned());
-    a.change().options(Json(o)).update(db).await.unwrap();
+    a.change()
+        .set(Account::options, Json(o))
+        .update(db)
+        .await
+        .unwrap();
     let again = named(db, "seeded").await;
     let raw = parsed(&raw_of(db, *a.id.get()).await.1);
     let mut o = options_of(&again);
     o.sound = Some(false);
-    again.change().options(Json(o)).update(db).await.unwrap();
+    again
+        .change()
+        .set(Account::options, Json(o))
+        .update(db)
+        .await
+        .unwrap();
     let last = named(db, "seeded").await;
     json!({"language": options_of(&again).language, "sound": options_of(&again).sound, "raw": raw,
            "sound_false": [options_of(&last).sound, parsed(&raw_of(db, *a.id.get()).await.1)]})
@@ -116,7 +125,7 @@ async fn z03(db: &Db) -> Value {
     let a = named(db, "seeded").await;
     let mut s = settings_of(&a);
     s.color = Some("blue".to_owned());
-    let c = a.change().settings(AsText(Serialized(s)));
+    let c = a.change().set(Account::settings, AsText(Serialized(s)));
     let changed = json!([
         c.will_save_change_to_key(COLOR),
         c.attribute_was_key(COLOR),
@@ -134,7 +143,7 @@ async fn z03(db: &Db) -> Value {
     let same = named(db, "seeded").await;
     let same_c = same
         .change()
-        .settings(AsText(Serialized(settings_of(&same))));
+        .set(Account::settings, AsText(Serialized(settings_of(&same))));
     json!({"changed": changed, "saved": saved_json,
            "same_value": [same_c.will_save_change_to_key(COLOR), same_c.will_save_change_to(Account::settings), same_c.has_changes_to_save()]})
 }
@@ -146,7 +155,7 @@ async fn z04(db: &Db) -> Value {
     extras.insert("c".to_owned(), json!(true));
     extras.shift_remove("a");
     a.change()
-        .extras(AsText(Serialized(extras)))
+        .set(Account::extras, AsText(Serialized(extras)))
         .update(db)
         .await
         .unwrap();
@@ -154,7 +163,7 @@ async fn z04(db: &Db) -> Value {
     let b = named(db, "seeded").await;
     let mut e = b.extras.clone().unwrap().0 .0;
     e.insert("b".to_owned(), json!("y"));
-    let c = b.change().extras(AsText(Serialized(e)));
+    let c = b.change().set(Account::extras, AsText(Serialized(e)));
     json!({"extras": again.extras.map(|e| e.0 .0), "raw": parsed(&raw_of(db, *a.id.get()).await.2),
            "blank": named(db, "blank").await.extras.map(|e| e.0 .0).unwrap_or_default(),
            "dirty_in_place": [c.will_save_change_to(Account::extras), c.has_changes_to_save()]})
@@ -164,10 +173,13 @@ async fn z04(db: &Db) -> Value {
 async fn z05(db: &Db) -> Value {
     let a = named(db, "seeded").await;
     a.change()
-        .settings(AsText(Serialized(Settings {
-            color: Some("green".to_owned()),
-            size: None,
-        })))
+        .set(
+            Account::settings,
+            AsText(Serialized(Settings {
+                color: Some("green".to_owned()),
+                size: None,
+            })),
+        )
         .update(db)
         .await
         .unwrap();
@@ -178,7 +190,7 @@ async fn z05(db: &Db) -> Value {
         parsed(&raw_of(db, *a.id.get()).await.0)
     ]);
     r.change()
-        .settings(AsText(Serialized(Settings::default())))
+        .set(Account::settings, AsText(Serialized(Settings::default())))
         .update(db)
         .await
         .unwrap();

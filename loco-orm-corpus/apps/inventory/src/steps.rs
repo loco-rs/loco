@@ -71,10 +71,10 @@ fn level(w: i64, p: i64) -> Cond<StockLevel> {
 async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
     StockLevel::upsert(
         StockLevel::new()
-            .warehouse_id(wh(w))
-            .product_id(pr(p))
-            .on_hand(qty)
-            .reserved(0),
+            .set(StockLevel::warehouse_id, wh(w))
+            .set(StockLevel::product_id, pr(p))
+            .set(StockLevel::on_hand, qty)
+            .set(StockLevel::reserved, 0),
     )
     .on_conflict((StockLevel::warehouse_id, StockLevel::product_id))
     .set(
@@ -84,13 +84,13 @@ async fn receive(tx: &Transaction<'_>, w: i64, p: i64, qty: i32) -> Result<()> {
     .run(tx)
     .await?;
     StockMove::new()
-        .warehouse_id(wh(w))
-        .product_id(pr(p))
-        .kind("receipt")
-        .qty(qty)
-        .reason(None::<String>)
-        .moved_at(now())
-        .transfer_id(None::<Id<Transfer>>)
+        .set(StockMove::warehouse_id, wh(w))
+        .set(StockMove::product_id, pr(p))
+        .set(StockMove::kind, "receipt")
+        .set(StockMove::qty, qty)
+        .set(StockMove::reason, None::<String>)
+        .set(StockMove::moved_at, now())
+        .set(StockMove::transfer_id, None::<Id<Transfer>>)
         .create(tx)
         .await?;
     Ok(())
@@ -160,18 +160,18 @@ async fn w04(db: &Db) -> Value {
     let r: Result<(), Error> = db
         .transaction(async |tx| {
             StockMove::new()
-                .warehouse_id(wh(1))
-                .product_id(pr(1))
-                .kind("issue")
-                .qty(-100)
-                .reason("oversell")
-                .moved_at(now())
-                .transfer_id(None::<Id<Transfer>>)
+                .set(StockMove::warehouse_id, wh(1))
+                .set(StockMove::product_id, pr(1))
+                .set(StockMove::kind, "issue")
+                .set(StockMove::qty, -100)
+                .set(StockMove::reason, "oversell")
+                .set(StockMove::moved_at, now())
+                .set(StockMove::transfer_id, None::<Id<Transfer>>)
                 .create(tx)
                 .await?;
             StockLevel::filter(level(1, 1))
                 .change()
-                .on_hand(StockLevel::on_hand - 100)
+                .set(StockLevel::on_hand, StockLevel::on_hand - 100)
                 .update_all(tx)
                 .await?;
             Ok(())
@@ -191,18 +191,18 @@ async fn w05(db: &Db) -> Value {
                 return Ok(Err("conflict".to_string()));
             }
             let r = Reservation::new()
-                .order_ref(order)
-                .product_id(pr(p))
-                .warehouse_id(wh(w))
-                .qty(qty)
-                .status("active")
-                .created_at(now())
-                .expires_at(now() + chrono::Duration::days(2))
+                .set(Reservation::order_ref, order)
+                .set(Reservation::product_id, pr(p))
+                .set(Reservation::warehouse_id, wh(w))
+                .set(Reservation::qty, qty)
+                .set(Reservation::status, "active")
+                .set(Reservation::created_at, now())
+                .set(Reservation::expires_at, now() + chrono::Duration::days(2))
                 .create(tx)
                 .await?;
             StockLevel::filter(level(w, p))
                 .change()
-                .reserved(StockLevel::reserved + qty)
+                .set(StockLevel::reserved, StockLevel::reserved + qty)
                 .update_all(tx)
                 .await?;
             Ok(Ok(*r.id.get()))
@@ -232,11 +232,14 @@ async fn w06(db: &Db) -> Value {
             for r in due {
                 StockLevel::filter(level(*r.warehouse_id.get(), *r.product_id.get()))
                     .change()
-                    .reserved(StockLevel::reserved - r.qty)
+                    .set(StockLevel::reserved, StockLevel::reserved - r.qty)
                     .update_all(tx)
                     .await?;
                 refs.push(r.order_ref.clone());
-                r.change().status("released").update(tx).await?;
+                r.change()
+                    .set(Reservation::status, "released")
+                    .update(tx)
+                    .await?;
             }
             Ok(refs)
         })
@@ -266,21 +269,24 @@ async fn w07(db: &Db) -> Value {
             for l in &lines {
                 StockLevel::filter(level(*t.from_wh_id.get(), *l.product_id.get()))
                     .change()
-                    .on_hand(StockLevel::on_hand - l.qty)
+                    .set(StockLevel::on_hand, StockLevel::on_hand - l.qty)
                     .update_all(tx)
                     .await?;
                 StockMove::new()
-                    .warehouse_id(t.from_wh_id)
-                    .product_id(l.product_id)
-                    .kind("transfer_out")
-                    .qty(-l.qty)
-                    .reason(None::<String>)
-                    .moved_at(now())
-                    .transfer_id(Some(t.id))
+                    .set(StockMove::warehouse_id, t.from_wh_id)
+                    .set(StockMove::product_id, l.product_id)
+                    .set(StockMove::kind, "transfer_out")
+                    .set(StockMove::qty, -l.qty)
+                    .set(StockMove::reason, None::<String>)
+                    .set(StockMove::moved_at, now())
+                    .set(StockMove::transfer_id, Some(t.id))
                     .create(tx)
                     .await?;
             }
-            t.change().status("in_transit").update(tx).await?;
+            t.change()
+                .set(Transfer::status, "in_transit")
+                .update(tx)
+                .await?;
             // receive transfer 2
             let t = Transfer::find(Id::new(2), tx).await?;
             let lines = TransferLine::filter(TransferLine::transfer_id.eq(t.id))
@@ -291,8 +297,8 @@ async fn w07(db: &Db) -> Value {
                 receive(tx, *t.to_wh_id.get(), *l.product_id.get(), l.qty).await?;
             }
             t.change()
-                .status("received")
-                .received_at(Some(now()))
+                .set(Transfer::status, "received")
+                .set(Transfer::received_at, Some(now()))
                 .update(tx)
                 .await?;
             Ok(())
@@ -320,7 +326,7 @@ async fn w08(db: &Db) -> Value {
             for (p, q) in [(1_i64, 2_i32), (2, 10_000)] {
                 StockLevel::filter(level(1, p))
                     .change()
-                    .on_hand(StockLevel::on_hand - q)
+                    .set(StockLevel::on_hand, StockLevel::on_hand - q)
                     .update_all(tx)
                     .await?;
             }
@@ -411,13 +417,13 @@ async fn w09(db: &Db) -> Value {
     // Break two levels first so there is something to find.
     StockLevel::filter(level(1, 1))
         .change()
-        .on_hand(StockLevel::on_hand + 1)
+        .set(StockLevel::on_hand, StockLevel::on_hand + 1)
         .update_all(db)
         .await
         .unwrap();
     StockLevel::filter(level(3, 3))
         .change()
-        .on_hand(StockLevel::on_hand - 2)
+        .set(StockLevel::on_hand, StockLevel::on_hand - 2)
         .update_all(db)
         .await
         .unwrap();
@@ -443,11 +449,11 @@ async fn w09(db: &Db) -> Value {
 /// W13 transfers with their line counts, zero included; then those with no lines at all.
 async fn w13(db: &Db) -> Value {
     Transfer::new()
-        .from_wh_id(wh(3))
-        .to_wh_id(wh(1))
-        .status("draft")
-        .created_at(now())
-        .received_at(None::<Timestamp>)
+        .set(Transfer::from_wh_id, wh(3))
+        .set(Transfer::to_wh_id, wh(1))
+        .set(Transfer::status, "draft")
+        .set(Transfer::created_at, now())
+        .set(Transfer::received_at, None::<Timestamp>)
         .create(db)
         .await
         .unwrap();
@@ -501,10 +507,14 @@ async fn w16(db: &Db) -> Value {
 async fn w17(db: &Db) -> Value {
     let a = Product::find(pr(1), db).await.unwrap();
     let b = Product::find(pr(1), db).await.unwrap();
-    a.change().reorder_point(99).update(db).await.unwrap();
+    a.change()
+        .set(Product::reorder_point, 99)
+        .update(db)
+        .await
+        .unwrap();
     let lost = b
         .change()
-        .perishable(true)
+        .set(Product::perishable, true)
         .update(db)
         .await
         .err()
@@ -517,9 +527,9 @@ async fn w17(db: &Db) -> Value {
 async fn w18(db: &Db) -> Value {
     let line = |t: i64, p: i64, q: i32| {
         TransferLine::new()
-            .transfer_id(Id::new(t))
-            .product_id(pr(p))
-            .qty(q)
+            .set(TransferLine::transfer_id, Id::new(t))
+            .set(TransferLine::product_id, pr(p))
+            .set(TransferLine::qty, q)
     };
     let dup = line(1, 1, 1)
         .create(db)
@@ -537,31 +547,31 @@ async fn w18(db: &Db) -> Value {
         .err()
         .map(|e| e.label().to_string());
     let code = Warehouse::new()
-        .code("EAST")
-        .name("again")
-        .region("x")
+        .set(Warehouse::code, "EAST")
+        .set(Warehouse::name, "again")
+        .set(Warehouse::region, "x")
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let selfmove = Transfer::new()
-        .from_wh_id(wh(1))
-        .to_wh_id(wh(1))
-        .status("draft")
-        .created_at(now())
-        .received_at(None::<Timestamp>)
+        .set(Transfer::from_wh_id, wh(1))
+        .set(Transfer::to_wh_id, wh(1))
+        .set(Transfer::status, "draft")
+        .set(Transfer::created_at, now())
+        .set(Transfer::received_at, None::<Timestamp>)
         .create(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let badkind = StockMove::new()
-        .warehouse_id(wh(1))
-        .product_id(pr(1))
-        .kind("teleport")
-        .qty(1)
-        .reason(None::<String>)
-        .moved_at(now())
-        .transfer_id(None::<Id<Transfer>>)
+        .set(StockMove::warehouse_id, wh(1))
+        .set(StockMove::product_id, pr(1))
+        .set(StockMove::kind, "teleport")
+        .set(StockMove::qty, 1)
+        .set(StockMove::reason, None::<String>)
+        .set(StockMove::moved_at, now())
+        .set(StockMove::transfer_id, None::<Id<Transfer>>)
         .create(db)
         .await
         .err()
@@ -589,13 +599,13 @@ async fn w20(db: &Db) -> Value {
     let rows: Vec<_> = (1..=4_i64)
         .map(|p| {
             StockMove::new()
-                .warehouse_id(wh(1))
-                .product_id(pr(p))
-                .kind("adjust")
-                .qty(p as i32 * 3)
-                .reason("cycle count")
-                .moved_at(now())
-                .transfer_id(None::<Id<Transfer>>)
+                .set(StockMove::warehouse_id, wh(1))
+                .set(StockMove::product_id, pr(p))
+                .set(StockMove::kind, "adjust")
+                .set(StockMove::qty, p as i32 * 3)
+                .set(StockMove::reason, "cycle count")
+                .set(StockMove::moved_at, now())
+                .set(StockMove::transfer_id, None::<Id<Transfer>>)
         })
         .collect();
     let n = StockMove::insert_all(rows).run(db).await.unwrap();

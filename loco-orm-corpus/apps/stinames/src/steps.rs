@@ -75,26 +75,26 @@ async fn i03(db: &Db) -> Value {
 /// I04 a create writes the class's own stored name.
 async fn i04(db: &Db) -> Value {
     let car = Car::new()
-        .name("new car")
-        .wheels(4)
+        .set(Car::name, "new car")
+        .set(Car::wheels, 4)
         .create(db)
         .await
         .unwrap();
     let sports = SportsCar::new()
-        .name("new sports")
-        .wheels(4)
+        .set(SportsCar::name, "new sports")
+        .set(SportsCar::wheels, 4)
         .create(db)
         .await
         .unwrap();
     let boat = Boat::new()
-        .name("new boat")
-        .wheels(0)
+        .set(Boat::name, "new boat")
+        .set(Boat::wheels, 0)
         .create(db)
         .await
         .unwrap();
     let truck = Truck::new()
-        .name("new truck")
-        .wheels(8)
+        .set(Truck::name, "new truck")
+        .set(Truck::wheels, 8)
         .create(db)
         .await
         .unwrap();
@@ -128,7 +128,11 @@ async fn i06(db: &Db) -> Value {
     let kept: Truck = car.becomes().unwrap();
     let as_truck = car.becomes_as_changes::<Truck>().unwrap();
     let before = raw_kind(6, db).await;
-    as_truck.name("coupe-t").update(db).await.unwrap();
+    as_truck
+        .set(Truck::name, "coupe-t")
+        .update(db)
+        .await
+        .unwrap();
     json!({
         "becomes_kind": match kept.kind {
             Kind::Car => "Fleet::Car",
@@ -170,7 +174,7 @@ async fn i08(db: &Db) -> Value {
         .unwrap();
     let changed = Car::filter(Car::wheels.eq(4))
         .change()
-        .wheels(5)
+        .set(Car::wheels, 5)
         .update_all(db)
         .await
         .unwrap();

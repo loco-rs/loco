@@ -25,10 +25,10 @@ steps! {
 
 fn item(sku: &str, code: &str, qty: i32) -> impl loco_orm::write::NewRow<Item> {
     Item::new()
-        .sku(Some(sku.to_owned()))
-        .code(code)
-        .qty(qty)
-        .active(true)
+        .set(Item::sku, Some(sku.to_owned()))
+        .set(Item::code, code)
+        .set(Item::qty, qty)
+        .set(Item::active, true)
 }
 
 fn rails_class(e: &Error) -> &'static str {
@@ -148,10 +148,13 @@ async fn x08(db: &Db) -> Value {
 
 /// X09 columns the rows leave out take the column default.
 async fn x09(db: &Db) -> Value {
-    let keys = Item::insert_all([Item::new().code("c50"), Item::new().code("c51")])
-        .returning_keys(db)
-        .await
-        .unwrap();
+    let keys = Item::insert_all([
+        Item::new().set(Item::code, "c50"),
+        Item::new().set(Item::code, "c51"),
+    ])
+    .returning_keys(db)
+    .await
+    .unwrap();
     let rows = Item::filter(Item::id.in_list(keys))
         .order(Item::id)
         .all(db)
@@ -180,17 +183,17 @@ async fn x10(db: &Db) -> Value {
 async fn x11(db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
     Stamped::insert_all([Stamped::new()
-        .name("kept")
-        .created_at(given)
-        .updated_at(given)])
+        .set(Stamped::name, "kept")
+        .set(Stamped::created_at, given)
+        .set(Stamped::updated_at, given)])
     .record_timestamps(false)
     .run(db)
     .await
     .unwrap();
     Stamped::insert_all([Stamped::new()
-        .name("stamped")
-        .created_at(given)
-        .updated_at(given)])
+        .set(Stamped::name, "stamped")
+        .set(Stamped::created_at, given)
+        .set(Stamped::updated_at, given)])
     .run(db)
     .await
     .unwrap();
@@ -211,9 +214,9 @@ async fn x11(db: &Db) -> Value {
 async fn x12(db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_600_000_000, 0).unwrap();
     Stamped::upsert_all([Stamped::new()
-        .name("kept")
-        .created_at(given)
-        .updated_at(given)])
+        .set(Stamped::name, "kept")
+        .set(Stamped::created_at, given)
+        .set(Stamped::updated_at, given)])
     .on_conflict(Stamped::name)
     .update_all_columns()
     .record_timestamps(false)

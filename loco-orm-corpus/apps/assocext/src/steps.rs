@@ -148,8 +148,11 @@ async fn a04(db: &Db) -> Value {
 async fn a05(db: &Db) -> Value {
     let cy = Author::find(3, db).await.unwrap();
     let published = cy.assoc(Author::published_posts);
-    let built = published.build(Post::new().title("b1"));
-    let created = published.create(Post::new().title("c1"), db).await.unwrap();
+    let built = published.build(Post::new().set(Post::title, "b1"));
+    let created = published
+        .create(Post::new().set(Post::title, "c1"), db)
+        .await
+        .unwrap();
     let stored: Vec<(String, String)> = Post::query()
         .filter(Post::author_id.eq(Id::<Author>::new(3)))
         .order(Post::id)

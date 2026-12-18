@@ -176,8 +176,8 @@ async fn state(db: &Db) -> Value {
 async fn tc01(db: &Db) -> Value {
     let later = at(10).await;
     let c = Comment::new()
-        .post_id(Id::<Post>::new(1))
-        .body("yo")
+        .set(Comment::post_id, Id::<Post>::new(1))
+        .set(Comment::body, "yo")
         .create(&later)
         .await
         .unwrap();
@@ -190,7 +190,7 @@ async fn tc02(db: &Db) -> Value {
     let p = post(db, 2)
         .await
         .change()
-        .title("second!")
+        .set(Post::title, "second!")
         .update(&later)
         .await
         .unwrap();
@@ -201,7 +201,12 @@ async fn tc02(db: &Db) -> Value {
 async fn tc03(db: &Db) -> Value {
     let later = at(30).await;
     let p = post(db, 2).await;
-    let same = p.change().title("second!").update(&later).await.unwrap();
+    let same = p
+        .change()
+        .set(Post::title, "second!")
+        .update(&later)
+        .await
+        .unwrap();
     let noop = json!({"updated_at": ts(&same.updated_at), "sql": take(), "state": state(db).await});
     let later = at(40).await;
     let c = Comment::find(Id::<Comment>::new(2), db).await.unwrap();
@@ -264,16 +269,16 @@ async fn tc07(db: &Db) -> Value {
     let later = at(80).await;
     let guarded = later.no_touching::<Post>();
     let c = Comment::new()
-        .post_id(Id::<Post>::new(1))
-        .body("quiet")
+        .set(Comment::post_id, Id::<Post>::new(1))
+        .set(Comment::body, "quiet")
         .create(&guarded)
         .await
         .unwrap();
     let on_model = json!({"id": c.id.into_inner(), "sql": take(), "state": state(db).await});
     let all = later.no_touching_all();
     let c = Comment::new()
-        .post_id(Id::<Post>::new(2))
-        .body("silent")
+        .set(Comment::post_id, Id::<Post>::new(2))
+        .set(Comment::body, "silent")
         .create(&all)
         .await
         .unwrap();
@@ -285,18 +290,24 @@ async fn tc07(db: &Db) -> Value {
 /// stamps are checked for presence and then fixed to one value on both sides); `record_timestamps:` overrides.
 async fn tc08(db: &Db) -> Value {
     let later = at(90).await;
-    let n = Author::insert_all([Author::new().name("cy"), Author::new().name("di")])
-        .run(&later)
-        .await
-        .unwrap();
+    let n = Author::insert_all([
+        Author::new().set(Author::name, "cy"),
+        Author::new().set(Author::name, "di"),
+    ])
+    .run(&later)
+    .await
+    .unwrap();
     let ins = json!({"n": n, "sql": take()});
     let old = at_s("2026-12-02T00:00:00Z");
-    let n = Stamp::insert_all([Stamp::new().label("a").created_at(old).updated_at(old)])
-        .run(&later)
-        .await
-        .unwrap();
+    let n = Stamp::insert_all([Stamp::new()
+        .set(Stamp::label, "a")
+        .set(Stamp::created_at, old)
+        .set(Stamp::updated_at, old)])
+    .run(&later)
+    .await
+    .unwrap();
     let plain = json!({"n": n, "sql": take()});
-    let n = Stamp::insert_all([Stamp::new().label("b")])
+    let n = Stamp::insert_all([Stamp::new().set(Stamp::label, "b")])
         .record_timestamps(true)
         .run(&later)
         .await
@@ -304,8 +315,12 @@ async fn tc08(db: &Db) -> Value {
     let forced = json!({"n": n, "sql": take()});
     let up = at(100).await;
     Author::upsert_all([
-        Author::new().id(Id::<Author>::new(1)).name("ann"),
-        Author::new().id(Id::<Author>::new(2)).name("bobby"),
+        Author::new()
+            .set(Author::id, Id::<Author>::new(1))
+            .set(Author::name, "ann"),
+        Author::new()
+            .set(Author::id, Id::<Author>::new(2))
+            .set(Author::name, "bobby"),
     ])
     .on_conflict(Author::id)
     .update_all_columns()
@@ -322,21 +337,21 @@ async fn tc08(db: &Db) -> Value {
     let fixed = at_s("2026-12-10T13:30:00Z");
     Author::filter(Author::id.in_list(vec![Id::<Author>::new(3), Id::<Author>::new(4)]))
         .change()
-        .created_at(fixed)
-        .updated_at(fixed)
+        .set(Author::created_at, fixed)
+        .set(Author::updated_at, fixed)
         .update_all(db)
         .await
         .unwrap();
     Author::filter(Author::id.eq(Id::<Author>::new(2)))
         .change()
-        .updated_at(fixed)
+        .set(Author::updated_at, fixed)
         .update_all(db)
         .await
         .unwrap();
     Stamp::filter(Stamp::id.eq(Id::<Stamp>::new(2)))
         .change()
-        .created_at(fixed)
-        .updated_at(fixed)
+        .set(Stamp::created_at, fixed)
+        .set(Stamp::updated_at, fixed)
         .update_all(db)
         .await
         .unwrap();
@@ -349,14 +364,19 @@ async fn tc09(_db: &Db) -> Value {
     let later = at(110).await;
     let old = at_s("2026-12-02T00:00:00Z");
     let s = Stamp::new()
-        .label("c")
-        .created_at(old)
-        .updated_at(old)
+        .set(Stamp::label, "c")
+        .set(Stamp::created_at, old)
+        .set(Stamp::updated_at, old)
         .create(&later)
         .await
         .unwrap();
     let created = json!({"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]});
-    let s = s.change().label("c2").update(&later).await.unwrap();
+    let s = s
+        .change()
+        .set(Stamp::label, "c2")
+        .update(&later)
+        .await
+        .unwrap();
     let updated = json!({"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]});
     let s = s.touch(&later).await.unwrap();
     json!({"create": created, "update": updated, "touch": {"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]}, "key": s.cache_key()})
@@ -387,14 +407,14 @@ async fn tc11(db: &Db) -> Value {
     let later = at(130).await;
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
-        .title("first!")
+        .set(Post::title, "first!")
         .update_all(&later)
         .await
         .unwrap();
     let all = json!({"n": n, "sql": take()});
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
-        .seen_at(at_s("2026-12-13T00:00:00Z"))
+        .set(Post::seen_at, at_s("2026-12-13T00:00:00Z"))
         .update_all(&later)
         .await
         .unwrap();
@@ -421,7 +441,7 @@ async fn tc12(db: &Db) -> Value {
     let p = post(db, 1)
         .await
         .change()
-        .author_id(Id::<Author>::new(2))
+        .set(Post::author_id, Id::<Author>::new(2))
         .update(&later)
         .await
         .unwrap();

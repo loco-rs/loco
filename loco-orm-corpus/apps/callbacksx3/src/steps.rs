@@ -57,7 +57,11 @@ async fn task_titles(db: &Db) -> Vec<String> {
 
 /// A task without the log noise.
 async fn make_task(db: &Db, title: &str) -> Task {
-    let t = Task::new().title(title).create(db).await.unwrap();
+    let t = Task::new()
+        .set(Task::title, title)
+        .create(db)
+        .await
+        .unwrap();
     take_log();
     t
 }
@@ -65,28 +69,41 @@ async fn make_task(db: &Db, title: &str) -> Task {
 /// X01 `around_save` that does not yield, the outer one: nothing after it runs, nothing is stored.
 async fn x01(db: &Db) -> Value {
     take_log();
-    let r = Task::new().title("halt:around_save_1").create(db).await;
+    let r = Task::new()
+        .set(Task::title, "halt:around_save_1")
+        .create(db)
+        .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
 /// X02 the inner `around_save` does not yield: the outer one's after half still runs, nothing is stored.
 async fn x02(db: &Db) -> Value {
     take_log();
-    let r = Task::new().title("halt:around_save_2").create(db).await;
+    let r = Task::new()
+        .set(Task::title, "halt:around_save_2")
+        .create(db)
+        .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
 /// X03 `around_create` that does not yield: the `around_save` halves close around it, no `after_save`.
 async fn x03(db: &Db) -> Value {
     take_log();
-    let r = Task::new().title("halt:around_create").create(db).await;
+    let r = Task::new()
+        .set(Task::title, "halt:around_create")
+        .create(db)
+        .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
 /// X04 `around_update` that does not yield: the row keeps its title.
 async fn x04(db: &Db) -> Value {
     let t = make_task(db, "four").await;
-    let r = t.change().title("halt:around_update").update(db).await;
+    let r = t
+        .change()
+        .set(Task::title, "halt:around_update")
+        .update(db)
+        .await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
@@ -121,8 +138,8 @@ async fn x06(db: &Db) -> Value {
 async fn x07(db: &Db) -> Value {
     take_log();
     let book = Book::new()
-        .author_id(Id::from(1))
-        .title("second")
+        .set(Book::author_id, Id::from(1))
+        .set(Book::title, "second")
         .create(db)
         .await
         .unwrap();
@@ -130,7 +147,7 @@ async fn x07(db: &Db) -> Value {
     let changed = book
         .clone()
         .change()
-        .title("second b")
+        .set(Book::title, "second b")
         .update(db)
         .await
         .unwrap();
@@ -138,7 +155,7 @@ async fn x07(db: &Db) -> Value {
     let _ = changed
         .clone()
         .change()
-        .title("second b")
+        .set(Book::title, "second b")
         .update(db)
         .await
         .unwrap();
@@ -172,26 +189,34 @@ async fn counts(db: &Db) -> Value {
 /// X09 a `before_destroy` declared before the dependents halts: no book is destroyed, and one that does not halt
 /// destroys its books after the hook.
 async fn x09(db: &Db) -> Value {
-    let guard = Author::new().name("guard").create(db).await.unwrap();
+    let guard = Author::new()
+        .set(Author::name, "guard")
+        .create(db)
+        .await
+        .unwrap();
     Book::new()
-        .author_id(guard.id)
-        .title("g1")
+        .set(Book::author_id, guard.id)
+        .set(Book::title, "g1")
         .create(db)
         .await
         .unwrap();
     take_log();
     let r = guard.destroy(db).await;
     let halted = take_log();
-    let plain = Author::new().name("plain").create(db).await.unwrap();
-    Book::new()
-        .author_id(plain.id)
-        .title("p1")
+    let plain = Author::new()
+        .set(Author::name, "plain")
         .create(db)
         .await
         .unwrap();
     Book::new()
-        .author_id(plain.id)
-        .title("p2")
+        .set(Book::author_id, plain.id)
+        .set(Book::title, "p1")
+        .create(db)
+        .await
+        .unwrap();
+    Book::new()
+        .set(Book::author_id, plain.id)
+        .set(Book::title, "p2")
         .create(db)
         .await
         .unwrap();
@@ -203,16 +228,20 @@ async fn x09(db: &Db) -> Value {
 /// X10 a `before_destroy` declared after the dependents halts: the parcels were destroyed first, and the
 /// transaction rolls them back.
 async fn x10(db: &Db) -> Value {
-    let guard = Owner::new().name("guard").create(db).await.unwrap();
-    Parcel::new()
-        .owner_id(guard.id)
-        .label("a")
+    let guard = Owner::new()
+        .set(Owner::name, "guard")
         .create(db)
         .await
         .unwrap();
     Parcel::new()
-        .owner_id(guard.id)
-        .label("b")
+        .set(Parcel::owner_id, guard.id)
+        .set(Parcel::label, "a")
+        .create(db)
+        .await
+        .unwrap();
+    Parcel::new()
+        .set(Parcel::owner_id, guard.id)
+        .set(Parcel::label, "b")
         .create(db)
         .await
         .unwrap();

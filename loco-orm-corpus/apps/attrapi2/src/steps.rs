@@ -82,7 +82,10 @@ async fn y01(db: &Db) -> Value {
 async fn y02(db: &Db) -> Value {
     watch(db);
     let d = doc(db, 1).await;
-    let c = d.change().title("changed").clear_change(Doc::title);
+    let c = d
+        .change()
+        .set(Doc::title, "changed")
+        .clear_change(Doc::title);
     let title = c.attribute(Doc::title);
     let changed = c.has_changes_to_save();
     c.update(db).await.unwrap();
@@ -95,9 +98,9 @@ async fn y02(db: &Db) -> Value {
 async fn y03(db: &Db) -> Value {
     watch(db);
     let created = Doc::new()
-        .title("new")
-        .body("x")
-        .qty(5)
+        .set(Doc::title, "new")
+        .set(Doc::body, "x")
+        .set(Doc::qty, 5)
         .create(db)
         .await
         .unwrap();
@@ -113,7 +116,12 @@ async fn y03(db: &Db) -> Value {
         }
         Value::Object(m)
     };
-    let updated = created.change().qty(6).update_saved(db).await.unwrap();
+    let updated = created
+        .change()
+        .set(Doc::qty, 6)
+        .update_saved(db)
+        .await
+        .unwrap();
     let on_update: Vec<Value> = updated
         .saved_changes()
         .iter()
@@ -137,7 +145,7 @@ async fn y03(db: &Db) -> Value {
 /// Y04 `restore_attributes`.
 async fn y04(db: &Db) -> Value {
     let d = doc(db, 2).await;
-    let c = d.change().title("x").will_change(Doc::qty);
+    let c = d.change().set(Doc::title, "x").will_change(Doc::qty);
     let before = (
         names(&c.changed()),
         c.attribute(Doc::title),
@@ -154,7 +162,7 @@ async fn y04(db: &Db) -> Value {
 async fn y05(db: &Db) -> Value {
     watch(db);
     let d = doc(db, 2).await;
-    let saved = d.change().qty(9).update_saved(db).await.unwrap();
+    let saved = d.change().set(Doc::qty, 9).update_saved(db).await.unwrap();
     let after = (
         saved.saved_changes().len(),
         (*saved).clone().change().has_changes_to_save(),

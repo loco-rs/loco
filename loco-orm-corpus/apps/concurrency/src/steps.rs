@@ -45,10 +45,14 @@ async fn version(db: &Db, id: i64) -> i32 {
 async fn c01(db: &Db) -> Value {
     let one = Account::find(Id::new(1), db).await.unwrap();
     let two = Account::find(Id::new(1), db).await.unwrap();
-    one.change().balance(101).update(db).await.unwrap();
+    one.change()
+        .set(Account::balance, 101)
+        .update(db)
+        .await
+        .unwrap();
     let upd = two
         .change()
-        .balance(102)
+        .set(Account::balance, 102)
         .update(db)
         .await
         .map(|_| ())
@@ -61,7 +65,11 @@ async fn c01(db: &Db) -> Value {
 async fn c02(db: &Db) -> Value {
     let one = Account::find(Id::new(6), db).await.unwrap();
     let two = Account::find(Id::new(6), db).await.unwrap();
-    one.change().balance(1).update(db).await.unwrap();
+    one.change()
+        .set(Account::balance, 1)
+        .update(db)
+        .await
+        .unwrap();
     let del = two.destroy(db).await.unwrap_err();
     let still = Account::find_by(Account::id.eq(Id::new(6)), db)
         .await
@@ -86,12 +94,17 @@ async fn c03(db: &Db) -> Value {
             let rival = Account::find(Id::new(2), db).await.unwrap();
             rival
                 .change()
-                .balance(rival.balance + 10)
+                .set(Account::balance, rival.balance + 10)
                 .update(db)
                 .await
                 .unwrap();
         }
-        match rec.change().balance(rec.balance + 5).update(db).await {
+        match rec
+            .change()
+            .set(Account::balance, rec.balance + 5)
+            .update(db)
+            .await
+        {
             Ok(done) => break done,
             Err(Error::Stale { .. }) if attempts < 5 => continue,
             Err(e) => panic!("{e}"),
@@ -107,7 +120,7 @@ async fn c04(db: &Db) -> Value {
     // `update_columns`: no callbacks, no version
     Account::filter(Account::id.eq(id))
         .change()
-        .balance(5)
+        .set(Account::balance, 5)
         .keep_version()
         .no_touch()
         .update_all(db)
@@ -125,7 +138,7 @@ async fn c04(db: &Db) -> Value {
     seen.push(("increment", version(db, 3).await));
     Account::filter(Account::id.eq(id))
         .change()
-        .balance(9)
+        .set(Account::balance, 9)
         .no_touch()
         .update_all(db)
         .await
@@ -133,7 +146,7 @@ async fn c04(db: &Db) -> Value {
     seen.push(("update_all_hash", version(db, 3).await));
     Account::filter(Account::id.eq(id))
         .change()
-        .balance(Account::balance + 1)
+        .set(Account::balance, Account::balance + 1)
         .keep_version()
         .no_touch()
         .update_all(db)
@@ -141,7 +154,12 @@ async fn c04(db: &Db) -> Value {
         .unwrap();
     seen.push(("update_all_sql", version(db, 3).await));
     let fresh = Account::find(id, db).await.unwrap();
-    fresh.change().balance(11).update(db).await.unwrap();
+    fresh
+        .change()
+        .set(Account::balance, 11)
+        .update(db)
+        .await
+        .unwrap();
     seen.push(("update", version(db, 3).await));
     json!(seen)
 }
@@ -151,7 +169,7 @@ async fn c05(db: &Db) -> Value {
     let rec = Account::find(Id::new(4), db).await.unwrap();
     let wrong = rec
         .change()
-        .balance(1)
+        .set(Account::balance, 1)
         .expect_lock_version(99)
         .update(db)
         .await
@@ -160,7 +178,7 @@ async fn c05(db: &Db) -> Value {
     let after_wrong = version(db, 4).await;
     let ok = rec
         .change()
-        .balance(2)
+        .set(Account::balance, 2)
         .expect_lock_version(i64::from(rec.lock_version))
         .update(db)
         .await
@@ -173,12 +191,16 @@ async fn c06(db: &Db) -> Value {
     async fn task(db: &Db) {
         for _ in 0..10 {
             for name in ["hot", "existing"] {
-                Setting::upsert(Setting::new().name(name).hits(1))
-                    .on_conflict(Setting::name)
-                    .set(Setting::hits, Setting::hits + excluded(Setting::hits))
-                    .run(db)
-                    .await
-                    .unwrap();
+                Setting::upsert(
+                    Setting::new()
+                        .set(Setting::name, name)
+                        .set(Setting::hits, 1),
+                )
+                .on_conflict(Setting::name)
+                .set(Setting::hits, Setting::hits + excluded(Setting::hits))
+                .run(db)
+                .await
+                .unwrap();
             }
         }
     }
@@ -194,12 +216,17 @@ async fn c06(db: &Db) -> Value {
 async fn c07(db: &Db) -> Value {
     let mem = Account::find(Id::new(5), db).await.unwrap();
     let other = Account::find(Id::new(5), db).await.unwrap();
-    other.change().balance(77).update(db).await.unwrap();
+    other
+        .change()
+        .set(Account::balance, 77)
+        .update(db)
+        .await
+        .unwrap();
     let seen: Result<(i32, i32)> = db
         .with_lock(&mem, immediate(), async |tx, locked: Account| {
             let updated = locked
                 .change()
-                .balance(locked.balance + 1)
+                .set(Account::balance, locked.balance + 1)
                 .update(tx)
                 .await?;
             Ok((locked.balance, updated.balance))
@@ -221,7 +248,7 @@ async fn c08(db: &Db) -> Value {
                     async |tx, locked: Account| {
                         locked
                             .change()
-                            .balance(locked.balance + 1)
+                            .set(Account::balance, locked.balance + 1)
                             .update(tx)
                             .await?;
                         Ok(())

@@ -65,11 +65,11 @@ macro_rules! reading {
     ($device:expr, $metric:expr, $n:expr, $milli:expr) => {{
         let (device, metric, n, milli): (i64, &str, i64, i64) = ($device, $metric, $n, $milli);
         Reading::new()
-        .device_id(dev_id(device))
-        .metric(metric)
-        .value(Decimal::new(milli, 3))
-        .recorded_at(now() + Duration::minutes(10 * (n + 1)))
-        .payload(Some(Json(json!({"unit": "C", "seq": n}))))
+        .set(Reading::device_id, dev_id(device))
+        .set(Reading::metric, metric)
+        .set(Reading::value, Decimal::new(milli, 3))
+        .set(Reading::recorded_at, now() + Duration::minutes(10 * (n + 1)))
+        .set(Reading::payload, Some(Json(json!({"unit": "C", "seq": n}))))
     }};
 }
 
@@ -98,15 +98,15 @@ async fn t02(db: &Db) -> Value {
     let rows: Vec<_> = (0..40)
         .map(|n| {
             let r = Reading::new()
-                .device_id(dev_id(2))
-                .metric("humidity")
-                .value(Decimal::new(41_500 + n, 3))
-                .recorded_at(now() + Duration::minutes(n + 1));
+                .set(Reading::device_id, dev_id(2))
+                .set(Reading::metric, "humidity")
+                .set(Reading::value, Decimal::new(41_500 + n, 3))
+                .set(Reading::recorded_at, now() + Duration::minutes(n + 1));
             // Rails' `insert_all` wants the same keys in every row: the missing payload is an explicit NULL.
             if n % 3 == 0 {
-                r.payload(None)
+                r.set(Reading::payload, None)
             } else {
-                r.payload(Some(Json(json!({"unit": "%", "n": n}))))
+                r.set(Reading::payload, Some(Json(json!({"unit": "%", "n": n}))))
             }
         })
         .collect();
@@ -130,10 +130,13 @@ async fn t03(db: &Db) -> Value {
         for dev in 1..=3i64 {
             DeviceState::upsert(
                 DeviceState::new()
-                    .device_id(dev_id(dev))
-                    .last_value(Some(Decimal::new(1_000 * (round + 1) + dev, 3)))
-                    .last_seen_at(now() + Duration::minutes(round))
-                    .readings_count(1),
+                    .set(DeviceState::device_id, dev_id(dev))
+                    .set(
+                        DeviceState::last_value,
+                        Some(Decimal::new(1_000 * (round + 1) + dev, 3)),
+                    )
+                    .set(DeviceState::last_seen_at, now() + Duration::minutes(round))
+                    .set(DeviceState::readings_count, 1),
             )
             .on_conflict(DeviceState::device_id)
             .set(
@@ -166,11 +169,11 @@ async fn t03(db: &Db) -> Value {
 async fn t04(db: &Db) -> Value {
     let mk = |serial: &str, name: &str, fw: Option<&str>| {
         Device::new()
-            .serial(serial)
-            .name(name)
-            .kind("meter")
-            .firmware(fw.map(str::to_owned))
-            .online(true)
+            .set(Device::serial, serial)
+            .set(Device::name, name)
+            .set(Device::kind, "meter")
+            .set(Device::firmware, fw.map(str::to_owned))
+            .set(Device::online, true)
     };
     Device::upsert_all([
         mk("M-0001", "Main meter v2", Some("3.0.0")),
@@ -277,9 +280,9 @@ async fn t08(db: &Db) -> Value {
 async fn t09(db: &Db) -> Value {
     DeviceState::upsert(
         DeviceState::new()
-            .device_id(dev_id(2))
-            .last_seen_at(now())
-            .readings_count(3),
+            .set(DeviceState::device_id, dev_id(2))
+            .set(DeviceState::last_seen_at, now())
+            .set(DeviceState::readings_count, 3),
     )
     .on_conflict(DeviceState::device_id)
     .update_all_columns()
@@ -321,11 +324,11 @@ async fn t11(db: &Db) -> Value {
     // The seeded reading at NOW - 10 minutes for device 1 is humidity; temp at NOW exists.
     rows.push(
         Reading::new()
-            .device_id(dev_id(1))
-            .metric("temp")
-            .value(Decimal::new(1, 0))
-            .recorded_at(now())
-            .payload(None),
+            .set(Reading::device_id, dev_id(1))
+            .set(Reading::metric, "temp")
+            .set(Reading::value, Decimal::new(1, 0))
+            .set(Reading::recorded_at, now())
+            .set(Reading::payload, None),
     );
     let r = Reading::insert_all(rows).run(db).await;
     let after = Reading::count(db).await.unwrap();
@@ -336,10 +339,10 @@ async fn t11(db: &Db) -> Value {
 async fn t12(db: &Db) -> Value {
     let a = Reading::upsert(
         Reading::new()
-            .device_id(dev_id(1))
-            .metric("temp")
-            .value(Decimal::new(9, 0))
-            .recorded_at(now()),
+            .set(Reading::device_id, dev_id(1))
+            .set(Reading::metric, "temp")
+            .set(Reading::value, Decimal::new(9, 0))
+            .set(Reading::recorded_at, now()),
     )
     .on_conflict((Reading::device_id, Reading::metric, Reading::recorded_at))
     .ignore()
@@ -348,10 +351,10 @@ async fn t12(db: &Db) -> Value {
     .unwrap();
     let b = Reading::upsert(
         Reading::new()
-            .device_id(dev_id(1))
-            .metric("temp")
-            .value(Decimal::new(9, 0))
-            .recorded_at(now() + Duration::days(1)),
+            .set(Reading::device_id, dev_id(1))
+            .set(Reading::metric, "temp")
+            .set(Reading::value, Decimal::new(9, 0))
+            .set(Reading::recorded_at, now() + Duration::days(1)),
     )
     .on_conflict((Reading::device_id, Reading::metric, Reading::recorded_at))
     .ignore()

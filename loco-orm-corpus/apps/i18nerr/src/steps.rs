@@ -22,8 +22,8 @@ pub const ALL: &[(&str, Step)] = &[
 
 fn broken(title: &str, views: i32) -> ValidationErrors {
     Post::new()
-        .title(title)
-        .views(views)
+        .set(Post::title, title)
+        .set(Post::views, views)
         .validate()
         .unwrap_err()
 }

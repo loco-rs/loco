@@ -172,7 +172,11 @@ async fn y05(db: &Db) -> Value {
 
 /// Y06 `update_only` with no ship yet creates one.
 async fn y06(db: &Db) -> Value {
-    let c = Captain::new().name("Smee").create(db).await.unwrap();
+    let c = Captain::new()
+        .set(Captain::name, "Smee")
+        .create(db)
+        .await
+        .unwrap();
     Graph::of(&c)
         .nested(Captain::ship, ShipParams::new().name("Skiff"))
         .save(db)
@@ -189,7 +193,7 @@ async fn y06(db: &Db) -> Value {
 async fn y07(db: &Db) -> Value {
     let r = db
         .transaction(async |tx| {
-            Graph::create(Captain::new().name("Nibs"))
+            Graph::create(Captain::new().set(Captain::name, "Nibs"))
                 .nested(
                     Captain::toys,
                     vec![ToyParams::new().name("kite"), ToyParams::new().name("kite")],
@@ -205,7 +209,7 @@ async fn y07(db: &Db) -> Value {
 /// Y08 the nested save succeeds, then the outer transaction rolls back: the owner and the rows go.
 async fn y08(db: &Db) -> Value {
     let tx = db.begin().await.unwrap();
-    Graph::create(Captain::new().name("Tootles"))
+    Graph::create(Captain::new().set(Captain::name, "Tootles"))
         .nested(Captain::toys, vec![ToyParams::new().name("drum")])
         .save(&tx)
         .await

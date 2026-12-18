@@ -91,9 +91,10 @@ async fn i01(db: &Db) -> Value {
         .unwrap();
     let ham = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
     ham.change()
-        .attrs(Json(
-            json!({"color":"green","tags":["steel","hand","new"],"dims":{"w":31,"h":4}}),
-        ))
+        .set(
+            Item::attrs,
+            Json(json!({"color":"green","tags":["steel","hand","new"],"dims":{"w":31,"h":4}})),
+        )
         .update(db)
         .await
         .unwrap();
@@ -213,45 +214,50 @@ async fn i05(db: &Db) -> Value {
         .transaction(async |tx| {
             let items = Item::insert_all([
                 Item::new()
-                    .sku("TAP-1")
-                    .name("Tape")
-                    .kind(Kind::Packaging)
-                    .price(Decimal::new(325, 2))
-                    .qty(80)
-                    .attrs(Json(
-                        json!({"color":"brown","tags":["sticky"],"weight":0.2}),
-                    )),
+                    .set(Item::sku, "TAP-1")
+                    .set(Item::name, "Tape")
+                    .set(Item::kind, Kind::Packaging)
+                    .set(Item::price, Decimal::new(325, 2))
+                    .set(Item::qty, 80)
+                    .set(
+                        Item::attrs,
+                        Json(json!({"color":"brown","tags":["sticky"],"weight":0.2})),
+                    ),
                 Item::new()
-                    .sku("DRL-1")
-                    .name("Drill")
-                    .kind(Kind::Tool)
-                    .price(Decimal::new(8999, 2))
-                    .qty(5)
-                    .attrs(Json(
-                        json!({"color":"red","tags":[],"dims":{"w":22,"h":8},"hazard":false}),
-                    )),
+                    .set(Item::sku, "DRL-1")
+                    .set(Item::name, "Drill")
+                    .set(Item::kind, Kind::Tool)
+                    .set(Item::price, Decimal::new(8999, 2))
+                    .set(Item::qty, 5)
+                    .set(
+                        Item::attrs,
+                        Json(json!({"color":"red","tags":[],"dims":{"w":22,"h":8},"hazard":false})),
+                    ),
                 Item::new()
-                    .sku("WSH-8")
-                    .name("Washer M8")
-                    .kind(Kind::Part)
-                    .price(Decimal::new(5, 2))
-                    .qty(5000)
-                    .attrs(Json(json!({"tags":["m8"],"weight":0.01}))),
+                    .set(Item::sku, "WSH-8")
+                    .set(Item::name, "Washer M8")
+                    .set(Item::kind, Kind::Part)
+                    .set(Item::price, Decimal::new(5, 2))
+                    .set(Item::qty, 5000)
+                    .set(Item::attrs, Json(json!({"tags":["m8"],"weight":0.01}))),
             ])
             .returning(tx)
             .await?;
             let moves = StockMove::insert_all(items.iter().enumerate().map(|(n, i)| {
                 let m = StockMove::new()
-                    .item_id(i.id)
-                    .location_id(shelf.id)
-                    .delta(i.qty)
-                    .unit_cost(i.price * Decimal::new(6, 1))
-                    .moved_at(now());
+                    .set(StockMove::item_id, i.id)
+                    .set(StockMove::location_id, shelf.id)
+                    .set(StockMove::delta, i.qty)
+                    .set(StockMove::unit_cost, i.price * Decimal::new(6, 1))
+                    .set(StockMove::moved_at, now());
                 // The same keys in every row (Rails' `insert_all`): the others carry an explicit NULL.
                 if n == 1 {
-                    m.meta(Some(Json(json!({"po":"P9","batch":{"id":9,"ok":false}}))))
+                    m.set(
+                        StockMove::meta,
+                        Some(Json(json!({"po":"P9","batch":{"id":9,"ok":false}}))),
+                    )
                 } else {
-                    m.meta(None)
+                    m.set(StockMove::meta, None)
                 }
             }))
             .returning(tx)
@@ -278,19 +284,19 @@ async fn i05(db: &Db) -> Value {
 async fn i06(db: &Db) -> Value {
     let rows = [
         Item::new()
-            .sku("HAM-1")
-            .name("Hammer")
-            .kind(Kind::Tool)
-            .price(Decimal::new(1300, 2))
-            .qty(10)
-            .attrs(Json(json!({"color":"x"}))),
+            .set(Item::sku, "HAM-1")
+            .set(Item::name, "Hammer")
+            .set(Item::kind, Kind::Tool)
+            .set(Item::price, Decimal::new(1300, 2))
+            .set(Item::qty, 10)
+            .set(Item::attrs, Json(json!({"color":"x"}))),
         Item::new()
-            .sku("LMP-1")
-            .name("Lamp")
-            .kind(Kind::Tool)
-            .price(Decimal::new(2450, 2))
-            .qty(3)
-            .attrs(Json(json!({"color":"white","tags":["led"]}))),
+            .set(Item::sku, "LMP-1")
+            .set(Item::name, "Lamp")
+            .set(Item::kind, Kind::Tool)
+            .set(Item::price, Decimal::new(2450, 2))
+            .set(Item::qty, 3)
+            .set(Item::attrs, Json(json!({"color":"white","tags":["led"]}))),
     ];
     let back = Item::upsert_all(rows)
         .on_conflict(Item::sku)
@@ -310,7 +316,7 @@ async fn i07(db: &Db) -> Value {
         .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
         .change()
-        .unit_cost(joined::<StockMove, _>(Item::price))
+        .set(StockMove::unit_cost, joined::<StockMove, _>(Item::price))
         .update_all(db)
         .await
         .unwrap();
@@ -322,7 +328,7 @@ async fn i07(db: &Db) -> Value {
         .unwrap();
     let bumped = Item::filter(Item::kind.eq(Kind::Part))
         .change()
-        .qty(Item::qty + 5)
+        .set(Item::qty, Item::qty + 5)
         .update_all(db)
         .await
         .unwrap();
@@ -360,17 +366,17 @@ async fn i08(db: &Db) -> Value {
         .transaction(async |tx| {
             Item::filter(Item::sku.eq("HAM-1"))
                 .change()
-                .qty(Item::qty - 1)
+                .set(Item::qty, Item::qty - 1)
                 .update_all(tx)
                 .await?;
             let ok = tx
                 .transaction(async |sp| {
                     StockMove::new()
-                        .item_id(saw.id)
-                        .location_id(shelf.id)
-                        .delta(-3)
-                        .unit_cost(Decimal::new(1700, 2))
-                        .moved_at(now())
+                        .set(StockMove::item_id, saw.id)
+                        .set(StockMove::location_id, shelf.id)
+                        .set(StockMove::delta, -3)
+                        .set(StockMove::unit_cost, Decimal::new(1700, 2))
+                        .set(StockMove::moved_at, now())
                         .insert(sp)
                         .await?;
                     Ok::<_, Error>(())
@@ -380,16 +386,16 @@ async fn i08(db: &Db) -> Value {
                 .transaction(async |sp| {
                     Item::filter(Item::sku.eq("HAM-1"))
                         .change()
-                        .qty(0)
+                        .set(Item::qty, 0)
                         .update_all(sp)
                         .await?;
                     Item::new()
-                        .sku("HAM-1")
-                        .name("Dup")
-                        .kind(Kind::Tool)
-                        .price(Decimal::new(1, 0))
-                        .qty(1)
-                        .attrs(Json(json!({})))
+                        .set(Item::sku, "HAM-1")
+                        .set(Item::name, "Dup")
+                        .set(Item::kind, Kind::Tool)
+                        .set(Item::price, Decimal::new(1, 0))
+                        .set(Item::qty, 1)
+                        .set(Item::attrs, Json(json!({})))
                         .insert(sp)
                         .await?;
                     Ok::<_, Error>(())
@@ -403,7 +409,7 @@ async fn i08(db: &Db) -> Value {
     db.transaction(async |tx| {
         Item::filter(Item::sku.eq("SAW-1"))
             .change()
-            .qty(0)
+            .set(Item::qty, 0)
             .update_all(tx)
             .await?;
         StockMove::filter(StockMove::item_id.eq(saw.id))
@@ -447,7 +453,7 @@ async fn i09(db: &Db) -> Value {
         .unwrap();
     let moved = Item::filter(Item::kind.eq(Kind::Fluid) & Item::qty.gt(30))
         .change()
-        .kind(Kind::Part)
+        .set(Item::kind, Kind::Part)
         .update_all(db)
         .await
         .unwrap();

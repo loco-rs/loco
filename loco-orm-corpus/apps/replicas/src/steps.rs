@@ -81,7 +81,12 @@ async fn r01(_db: &Db) -> Value {
     let r = registry().await;
     let w = r.route(APP, &writing()).unwrap();
     let rd = r.route(APP, &reading()).unwrap();
-    Item::new().name("fig").qty(1).create(&w).await.unwrap();
+    Item::new()
+        .set(Item::name, "fig")
+        .set(Item::qty, 1)
+        .create(&w)
+        .await
+        .unwrap();
     json!({"reading_sees": qty(&rd, "fig").await, "names": names(&rd).await})
 }
 
@@ -103,7 +108,11 @@ async fn r02(_db: &Db) -> Value {
 async fn r03(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
-    let made = Item::new().name("kiwi").qty(1).create(&rd).await;
+    let made = Item::new()
+        .set(Item::name, "kiwi")
+        .set(Item::qty, 1)
+        .create(&rd)
+        .await;
     json!({"error": failed(&made), "stored": qty(&r.route(APP, &writing()).unwrap(), "kiwi").await})
 }
 
@@ -117,7 +126,7 @@ async fn r04(_db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let done = apple.change().qty(99).update(&rd).await;
+    let done = apple.change().set(Item::qty, 99).update(&rd).await;
     json!({"error": failed(&done), "qty": qty(&w, "apple").await})
 }
 
@@ -142,7 +151,7 @@ async fn r06(_db: &Db) -> Value {
     let rd = r.route(APP, &reading()).unwrap();
     let u = Item::filter(Item::qty.gt(0))
         .change()
-        .qty(0)
+        .set(Item::qty, 0)
         .update_all(&rd)
         .await;
     let d = Item::filter(Item::qty.gt(0)).delete_all(&rd).await;
@@ -166,13 +175,13 @@ async fn r08(_db: &Db) -> Value {
     let outer = reading();
     let inner = outer.role(Role::Writing);
     let a = Item::new()
-        .name("lime")
-        .qty(1)
+        .set(Item::name, "lime")
+        .set(Item::qty, 1)
         .create(&r.route(APP, &outer).unwrap())
         .await;
     let b = Item::new()
-        .name("lime")
-        .qty(1)
+        .set(Item::name, "lime")
+        .set(Item::qty, 1)
         .create(&r.route(APP, &inner).unwrap())
         .await;
     json!({"outer": failed(&a), "inner": failed(&b), "stored": qty(&r.route(APP, &writing()).unwrap(), "lime").await})
@@ -184,13 +193,13 @@ async fn r09(_db: &Db) -> Value {
     let outer = writing();
     let inner = outer.role(Role::Reading);
     let a = Item::new()
-        .name("date")
-        .qty(1)
+        .set(Item::name, "date")
+        .set(Item::qty, 1)
         .create(&r.route(APP, &inner).unwrap())
         .await;
     let b = Item::new()
-        .name("date")
-        .qty(1)
+        .set(Item::name, "date")
+        .set(Item::qty, 1)
         .create(&r.route(APP, &outer).unwrap())
         .await;
     json!({"inner": failed(&a), "outer": failed(&b)})
@@ -202,11 +211,15 @@ async fn r10(_db: &Db) -> Value {
     let guard = writing().preventing_writes(true);
     let g = r.route(APP, &guard).unwrap();
     let read = Item::query().count(&g).await;
-    let write = Item::new().name("nut").qty(1).create(&g).await;
+    let write = Item::new()
+        .set(Item::name, "nut")
+        .set(Item::qty, 1)
+        .create(&g)
+        .await;
     let lifted = guard.preventing_writes(false);
     let ok = Item::new()
-        .name("nut")
-        .qty(1)
+        .set(Item::name, "nut")
+        .set(Item::qty, 1)
         .create(&r.route(APP, &lifted).unwrap())
         .await;
     json!({"read": failed(&read), "write": failed(&write), "nested_false": failed(&ok)})
@@ -221,7 +234,11 @@ async fn r11(db: &Db) -> Value {
     let out = rd
         .transaction(async |tx| {
             let n = Item::query().count(tx).await?;
-            Item::new().name("tx").qty(1).create(tx).await?;
+            Item::new()
+                .set(Item::name, "tx")
+                .set(Item::qty, 1)
+                .create(tx)
+                .await?;
             Ok::<_, Error>(n)
         })
         .await;
@@ -250,7 +267,11 @@ async fn r13(db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
     db.transaction(async |tx| {
-        Item::new().name("mango").qty(2).create(tx).await?;
+        Item::new()
+            .set(Item::name, "mango")
+            .set(Item::qty, 2)
+            .create(tx)
+            .await?;
         Ok::<_, Error>(())
     })
     .await
@@ -285,7 +306,11 @@ async fn r15(_db: &Db) -> Value {
 async fn r16(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
-    let made = Item::new().name("pecan").qty(0).create(&rd).await;
+    let made = Item::new()
+        .set(Item::name, "pecan")
+        .set(Item::qty, 0)
+        .create(&rd)
+        .await;
     json!({"error": failed(&made), "stored": qty(&r.route(APP, &writing()).unwrap(), "pecan").await})
 }
 
@@ -305,8 +330,8 @@ async fn r17(_db: &Db) -> Value {
     {
         Some(_) => Ok(()),
         None => Item::new()
-            .name("quince")
-            .qty(1)
+            .set(Item::name, "quince")
+            .set(Item::qty, 1)
             .create(&rd)
             .await
             .map(|_| ()),

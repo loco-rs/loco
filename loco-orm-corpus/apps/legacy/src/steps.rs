@@ -674,16 +674,16 @@ async fn l28(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
         let no = ctr.value_n;
-        ctr.change().value_n(no + 1).update(tx).await?;
+        ctr.change().set(NextNum::value_n, no + 1).update(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
         let total: Decimal = lines.iter().map(|l| ext(l.2, l.3)).sum();
-        Order::new().order_no(no).cust_no("C0000001".to_owned()).order_date(today()).total(total).entered_by("JSMITH")
+        Order::new().set(Order::order_no, no).set(Order::cust_no, "C0000001".to_owned()).set(Order::order_date, today()).set(Order::total, total).set(Order::entered_by, "JSMITH")
             .create(tx).await?;
         for (n, item, q, p) in &lines {
-            OrdLine::new().order_no(no).line_no(*n).itemno(*item).qty(*q).price(*p).ext(ext(*q, *p)).create(tx).await?;
+            OrdLine::new().set(OrdLine::order_no, no).set(OrdLine::line_no, *n).set(OrdLine::itemno, *item).set(OrdLine::qty, *q).set(OrdLine::price, *p).set(OrdLine::ext, ext(*q, *p)).create(tx).await?;
         }
-        AuditLog::new().ts_date(today()).ts_time("120000").user_id("JSMITH").table_name("order").action("A")
-            .keyval(no.to_string()).insert(tx).await?;
+        AuditLog::new().set(AuditLog::ts_date, today()).set(AuditLog::ts_time, "120000").set(AuditLog::user_id, "JSMITH").set(AuditLog::table_name, "order").set(AuditLog::action, "A")
+            .set(AuditLog::keyval, no.to_string()).insert(tx).await?;
         Ok(json!({"order_no": no, "total": dec2(total),
             "lines": lines.iter().map(|l| json!({"LINE_NO": l.0, "EXT": dec2(ext(l.2, l.3))})).collect::<Vec<_>>(),
             "next_value": no + 1}))
@@ -701,7 +701,7 @@ async fn recompute_total(tx: &impl loco_orm::exec::Primary, order_no: i32) -> Re
     Order::find(order_no, tx)
         .await?
         .change()
-        .total(t)
+        .set(Order::total, t)
         .update(tx)
         .await?;
     Ok(t)
@@ -717,12 +717,12 @@ async fn l29(db: &Db) -> Value {
         let n = m.unwrap_or(0) + 1;
         let (q, p) = (d("1.000"), d("9.9950"));
         OrdLine::new()
-            .order_no(100003)
-            .line_no(n)
-            .itemno("WIDGET-01")
-            .qty(q)
-            .price(p)
-            .ext(ext(q, p))
+            .set(OrdLine::order_no, 100003)
+            .set(OrdLine::line_no, n)
+            .set(OrdLine::itemno, "WIDGET-01")
+            .set(OrdLine::qty, q)
+            .set(OrdLine::price, p)
+            .set(OrdLine::ext, ext(q, p))
             .create(tx)
             .await?;
         let total = recompute_total(tx, 100003).await?;
@@ -737,7 +737,11 @@ async fn l30(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         let l = OrdLine::find((100001, 2i16), tx).await?;
         let e = ext(d("7.500"), l.price);
-        l.change().qty(d("7.500")).ext(e).update(tx).await?;
+        l.change()
+            .set(OrdLine::qty, d("7.500"))
+            .set(OrdLine::ext, e)
+            .update(tx)
+            .await?;
         let total = recompute_total(tx, 100001).await?;
         Ok(json!({"EXT": dec2(e), "total": dec2(total)}))
     })
@@ -772,11 +776,11 @@ async fn l32(db: &Db) -> Value {
     let row = |w: &str, b: &str, q: &str| {
         let (i, w, b) = wkey("WIDGET-01", w, b);
         WhseStock::new()
-            .itemno(i)
-            .whse(w)
-            .bin(b)
-            .qty(d(q))
-            .lastcount(today())
+            .set(WhseStock::itemno, i)
+            .set(WhseStock::whse, w)
+            .set(WhseStock::bin, b)
+            .set(WhseStock::qty, d(q))
+            .set(WhseStock::lastcount, today())
     };
     WhseStock::upsert_all([
         row("MAI", "A01-01", "55.000"),
@@ -798,7 +802,7 @@ async fn transfer(db: &Db, n: Decimal) -> Result<()> {
         let moved =
             WhseStock::filter(stock_cond("WIDGET-01", "MAI", "A01-01") & WhseStock::qty.ge(n))
                 .change()
-                .qty(WhseStock::qty - n)
+                .set(WhseStock::qty, WhseStock::qty - n)
                 .update_all(tx)
                 .await?;
         if moved == 0 {
@@ -807,11 +811,17 @@ async fn transfer(db: &Db, n: Decimal) -> Result<()> {
             return Err(Error::Validation(v));
         }
         let (i, w, b) = wkey("WIDGET-01", "EST", "B02-01");
-        WhseStock::upsert(WhseStock::new().itemno(i).whse(w).bin(b).qty(n))
-            .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
-            .set(WhseStock::qty, WhseStock::qty + excluded(WhseStock::qty))
-            .run(tx)
-            .await?;
+        WhseStock::upsert(
+            WhseStock::new()
+                .set(WhseStock::itemno, i)
+                .set(WhseStock::whse, w)
+                .set(WhseStock::bin, b)
+                .set(WhseStock::qty, n),
+        )
+        .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
+        .set(WhseStock::qty, WhseStock::qty + excluded(WhseStock::qty))
+        .run(tx)
+        .await?;
         Ok(())
     })
     .await
@@ -844,12 +854,12 @@ async fn l34(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
         let customers = Customer::filter(Customer::rep.eq("OLD"))
             .change()
-            .rep(None::<String>)
+            .set(Customer::rep, None::<String>)
             .update_all(tx)
             .await?;
         let orders = Order::filter(Order::rep.eq("OLD"))
             .change()
-            .rep(None::<String>)
+            .set(Order::rep, None::<String>)
             .update_all(tx)
             .await?;
         SalesRep::find("OLD".to_owned(), tx)
@@ -894,40 +904,40 @@ async fn l37(db: &Db) -> Value {
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let old = Item::find("GADGET-10".to_owned(), tx).await?;
             Item::new()
-                .itemno("GADGET-010")
-                .descr(old.descr.clone())
-                .group_code(old.group_code.clone())
-                .unitcost(old.unitcost)
-                .listprice(old.listprice)
-                .weight(old.weight)
-                .uom(old.uom.clone())
-                .active(old.active.clone())
-                .key_text(old.key_text.clone())
+                .set(Item::itemno, "GADGET-010")
+                .set(Item::descr, old.descr.clone())
+                .set(Item::group_code, old.group_code.clone())
+                .set(Item::unitcost, old.unitcost)
+                .set(Item::listprice, old.listprice)
+                .set(Item::weight, old.weight)
+                .set(Item::uom, old.uom.clone())
+                .set(Item::active, old.active.clone())
+                .set(Item::key_text, old.key_text.clone())
                 .create(tx)
                 .await?;
             let lines = OrdLine::filter(OrdLine::itemno.eq("GADGET-10"))
                 .change()
-                .itemno("GADGET-010")
+                .set(OrdLine::itemno, "GADGET-010")
                 .update_all(tx)
                 .await?;
             let stock = WhseStock::filter(WhseStock::itemno.eq("GADGET-10"))
                 .change()
-                .itemno("GADGET-010")
+                .set(WhseStock::itemno, "GADGET-010")
                 .update_all(tx)
                 .await?;
             Note::filter(Note::note_type.eq("I") & Note::note_key.eq("GADGET-10"))
                 .change()
-                .note_key("GADGET-010")
+                .set(Note::note_key, "GADGET-010")
                 .update_all(tx)
                 .await?;
             old.destroy(tx).await?;
             AuditLog::new()
-                .ts_date(today())
-                .ts_time("120000")
-                .user_id("ADMIN")
-                .table_name("ITEM")
-                .action("C")
-                .keyval("GADGET-10/GADGET-010")
+                .set(AuditLog::ts_date, today())
+                .set(AuditLog::ts_time, "120000")
+                .set(AuditLog::user_id, "ADMIN")
+                .set(AuditLog::table_name, "ITEM")
+                .set(AuditLog::action, "C")
+                .set(AuditLog::keyval, "GADGET-10/GADGET-010")
                 .insert(tx)
                 .await?;
             Ok((lines, stock))
@@ -943,12 +953,12 @@ async fn l37(db: &Db) -> Value {
 async fn l38(db: &Db) -> Value {
     let rows = ["120001", "120002", "120003"].map(|t| {
         AuditLog::new()
-            .ts_date(today())
-            .ts_time(t)
-            .user_id("ADMIN")
-            .table_name("ITEM")
-            .action("C")
-            .keyval("WIDGET-01")
+            .set(AuditLog::ts_date, today())
+            .set(AuditLog::ts_time, t)
+            .set(AuditLog::user_id, "ADMIN")
+            .set(AuditLog::table_name, "ITEM")
+            .set(AuditLog::action, "C")
+            .set(AuditLog::keyval, "WIDGET-01")
     });
     let inserted = rows.len();
     AuditLog::insert_all(rows).run(db).await.unwrap();
@@ -970,7 +980,7 @@ async fn l39(db: &Db) -> Value {
         Customer::find("C0000001".to_owned(), tx)
             .await?
             .change()
-            .status("H")
+            .set(Customer::status, "H")
             .update(tx)
             .await?;
         let updated = Order::filter(
@@ -979,7 +989,7 @@ async fn l39(db: &Db) -> Value {
                     .in_query(Customer::filter(Customer::status.eq("H")).select(Customer::custno)),
         )
         .change()
-        .status("HD")
+        .set(Order::status, "HD")
         .update_all(tx)
         .await?;
         let st: Vec<String> = Order::filter(Order::cust_no.eq("C0000001".to_owned()))
@@ -999,7 +1009,7 @@ async fn l40(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .last_login(today())
+        .set(User::last_login, today())
         .update(db)
         .await
         .unwrap();
@@ -1016,8 +1026,8 @@ async fn l41(db: &Db) -> Value {
         .await
         .unwrap()
         .change()
-        .bal03(d("1234.56"))
-        .udf17("ROUTE-9")
+        .set(Customer::bal03, d("1234.56"))
+        .set(Customer::udf17, "ROUTE-9")
         .update(db)
         .await
         .unwrap();
@@ -1038,22 +1048,25 @@ async fn l42(db: &Db) -> Value {
                         async |tx| {
                             let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
                             let no = ctr.value_n;
-                            ctr.change().value_n(no + 1).update(tx).await?;
+                            ctr.change()
+                                .set(NextNum::value_n, no + 1)
+                                .update(tx)
+                                .await?;
                             Order::new()
-                                .order_no(no)
-                                .cust_no("C0000003".to_owned())
-                                .order_date(today())
-                                .total(d("1.00"))
-                                .entered_by("JSMITH")
+                                .set(Order::order_no, no)
+                                .set(Order::cust_no, "C0000003".to_owned())
+                                .set(Order::order_date, today())
+                                .set(Order::total, d("1.00"))
+                                .set(Order::entered_by, "JSMITH")
                                 .create(tx)
                                 .await?;
                             OrdLine::new()
-                                .order_no(no)
-                                .line_no(1)
-                                .itemno("WIDGET-01")
-                                .qty(d("1.000"))
-                                .price(d("1.0000"))
-                                .ext(d("1.00"))
+                                .set(OrdLine::order_no, no)
+                                .set(OrdLine::line_no, 1)
+                                .set(OrdLine::itemno, "WIDGET-01")
+                                .set(OrdLine::qty, d("1.000"))
+                                .set(OrdLine::price, d("1.0000"))
+                                .set(OrdLine::ext, d("1.00"))
                                 .create(tx)
                                 .await?;
                             Ok(no)
@@ -1082,12 +1095,18 @@ async fn l42(db: &Db) -> Value {
 /// database lock): dialect skip here; the real PostgreSQL deadlock is `loco-orm/tests/sr_deadlock.rs` (D789). So the step reports the outcome of two opposing transfers run one after another.
 async fn l43(db: &Db) -> Value {
     let (i, w, b) = wkey("WIDGET-01", "EST", "B02-01");
-    WhseStock::upsert(WhseStock::new().itemno(i).whse(w).bin(b).qty(d("5.000")))
-        .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
-        .set(WhseStock::qty, excluded(WhseStock::qty))
-        .run(db)
-        .await
-        .unwrap();
+    WhseStock::upsert(
+        WhseStock::new()
+            .set(WhseStock::itemno, i)
+            .set(WhseStock::whse, w)
+            .set(WhseStock::bin, b)
+            .set(WhseStock::qty, d("5.000")),
+    )
+    .on_conflict((WhseStock::itemno, WhseStock::whse, WhseStock::bin))
+    .set(WhseStock::qty, excluded(WhseStock::qty))
+    .run(db)
+    .await
+    .unwrap();
     let mv = |from: (&'static str, &'static str), to: (&'static str, &'static str)| {
         let db = db.clone();
         async move {
@@ -1099,12 +1118,12 @@ async fn l43(db: &Db) -> Value {
                             let one = d("1.000");
                             WhseStock::filter(stock_cond("WIDGET-01", from.0, from.1))
                                 .change()
-                                .qty(WhseStock::qty - one)
+                                .set(WhseStock::qty, WhseStock::qty - one)
                                 .update_all(tx)
                                 .await?;
                             WhseStock::filter(stock_cond("WIDGET-01", to.0, to.1))
                                 .change()
-                                .qty(WhseStock::qty + one)
+                                .set(WhseStock::qty, WhseStock::qty + one)
                                 .update_all(tx)
                                 .await?;
                             Ok(())

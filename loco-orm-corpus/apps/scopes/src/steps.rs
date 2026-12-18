@@ -255,23 +255,23 @@ async fn s17(db: &Db) -> Value {
     let a = Article::query()
         .create(
             Article::new()
-                .author_id(aid(1))
-                .title("Kilo")
-                .status("draft")
-                .views(0)
-                .created_at(now()),
+                .set(Article::author_id, aid(1))
+                .set(Article::title, "Kilo")
+                .set(Article::status, "draft")
+                .set(Article::views, 0)
+                .set(Article::created_at, now()),
             db,
         )
         .await
         .unwrap();
     let b = Article::query()
         .filter(Article::status.eq("draft"))
-        .create_with(Article::new().views(7))
+        .create_with(Article::new().set(Article::views, 7))
         .create(
             Article::new()
-                .author_id(aid(2))
-                .title("Lima")
-                .created_at(now()),
+                .set(Article::author_id, aid(2))
+                .set(Article::title, "Lima")
+                .set(Article::created_at, now()),
             db,
         )
         .await
@@ -287,7 +287,7 @@ async fn s17(db: &Db) -> Value {
 async fn s18(db: &Db) -> Value {
     Article::filter(Article::status.eq("archived"))
         .change()
-        .views(1)
+        .set(Article::views, 1)
         .update_all(db)
         .await
         .unwrap();

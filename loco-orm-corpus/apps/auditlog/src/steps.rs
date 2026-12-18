@@ -184,9 +184,9 @@ async fn rebuild(db: &Db) -> Value {
                     [balance, last.seq]
                 ]));
                 s.change()
-                    .balance(balance)
-                    .version(last.seq)
-                    .updated_at(now())
+                    .set(Snapshot::balance, balance)
+                    .set(Snapshot::version, last.seq)
+                    .set(Snapshot::updated_at, now())
                     .update(db)
                     .await
                     .unwrap();
@@ -194,10 +194,10 @@ async fn rebuild(db: &Db) -> Value {
             None => {
                 changed.push(json!([stream.get().to_owned(), null, [balance, last.seq]]));
                 Snapshot::new()
-                    .stream_id(stream)
-                    .balance(balance)
-                    .version(last.seq)
-                    .updated_at(now())
+                    .set(Snapshot::stream_id, stream)
+                    .set(Snapshot::balance, balance)
+                    .set(Snapshot::version, last.seq)
+                    .set(Snapshot::updated_at, now())
                     .create(db)
                     .await
                     .unwrap();
@@ -407,14 +407,14 @@ async fn append(
     let r: Result<i64, Error> = db
         .transaction(async |tx| {
             let mut ev = Event::new()
-                .stream_id(Id::new(stream))
-                .seq(seq)
-                .kind(kind)
-                .payload(Json(payload))
-                .actor(actor)
-                .occurred_at(now());
+                .set(Event::stream_id, Id::new(stream))
+                .set(Event::seq, seq)
+                .set(Event::kind, kind)
+                .set(Event::payload, Json(payload))
+                .set(Event::actor, actor)
+                .set(Event::occurred_at, now());
             if let Some(c) = caused_by {
-                ev = ev.caused_by(Id::new(c));
+                ev = ev.set(Event::caused_by, Id::new(c));
             }
             Ok(ev.create(tx).await?.id.get().to_owned())
         })
@@ -510,7 +510,7 @@ async fn e14(db: &Db) -> Value {
     let before = Event::query().count(db).await.unwrap();
     let upd = Event::filter(Event::id.eq(Id::new(1)))
         .change()
-        .kind("hacked")
+        .set(Event::kind, "hacked")
         .update_all(db)
         .await
         .err()

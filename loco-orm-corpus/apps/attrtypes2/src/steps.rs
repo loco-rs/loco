@@ -98,7 +98,7 @@ async fn b01(_: &Db) -> Value {
 
 async fn b02(db: &Db) -> Value {
     let t = Thing::new()
-        .price(cast::<D>("99.999"))
+        .set(Thing::price, cast::<D>("99.999"))
         .create(db)
         .await
         .unwrap();
@@ -106,7 +106,7 @@ async fn b02(db: &Db) -> Value {
     let changed = r
         .clone()
         .change()
-        .price(r.price.clone())
+        .set(Thing::price, r.price.clone())
         .will_save_change_to(Thing::price);
     json!({"saved": dec(&t.price.as_ref().map(|a| a.0)), "read": dec(&r.price.as_ref().map(|a| a.0)),
            "raw": raw_row(db, t.id.into_inner()).await[0], "changed": changed})
@@ -156,12 +156,12 @@ async fn b04(_: &Db) -> Value {
 
 async fn b05(db: &Db) -> Value {
     let a = Thing::new()
-        .flag(cast::<BooleanAttr>("f"))
+        .set(Thing::flag, cast::<BooleanAttr>("f"))
         .create(db)
         .await
         .unwrap();
     let b = Thing::new()
-        .flag(cast::<BooleanAttr>("1"))
+        .set(Thing::flag, cast::<BooleanAttr>("1"))
         .create(db)
         .await
         .unwrap();
@@ -169,7 +169,7 @@ async fn b05(db: &Db) -> Value {
     let changed = thing(db, a.id.into_inner())
         .await
         .change()
-        .flag(cast::<BooleanAttr>(0i64))
+        .set(Thing::flag, cast::<BooleanAttr>(0i64))
         .will_save_change_to(Thing::flag);
     json!({
         "a": [a.flag.as_ref().map(|x| x.0), raw_row(db, a.id.into_inner()).await[1]],
@@ -208,9 +208,12 @@ async fn b06(_: &Db) -> Value {
 
 async fn b07(db: &Db) -> Value {
     let t = thing(db, 1).await;
-    let c = t.clone().change().born(cast::<DateAttr>("2026-01-15"));
+    let c = t
+        .clone()
+        .change()
+        .set(Thing::born, cast::<DateAttr>("2026-01-15"));
     let a = c.will_save_change_to(Thing::born);
-    let c = c.born(cast::<DateAttr>("2026-01-16"));
+    let c = c.set(Thing::born, cast::<DateAttr>("2026-01-16"));
     let ch = c
         .attribute_change(Thing::born)
         .map(|(x, y)| json!([iso(x.map(|v| v.0)), iso(y.map(|v| v.0))]));
@@ -241,7 +244,7 @@ async fn b08(_: &Db) -> Value {
 
 async fn b09(db: &Db) -> Value {
     let a = Thing::new()
-        .cfg(cast::<JsonAttr>(json!({"k": [1, {"z": null}]})))
+        .set(Thing::cfg, cast::<JsonAttr>(json!({"k": [1, {"z": null}]})))
         .create(db)
         .await
         .unwrap();
@@ -255,16 +258,16 @@ async fn b10(db: &Db) -> Value {
     let c = t
         .clone()
         .change()
-        .cfg(cast::<JsonAttr>(json!({"b": [1, 2], "a": 1})));
+        .set(Thing::cfg, cast::<JsonAttr>(json!({"b": [1, 2], "a": 1})));
     let a = c.will_save_change_to(Thing::cfg);
-    let c = c.cfg(cast::<JsonAttr>(json!({"a": 1, "b": [2, 1]})));
+    let c = c.set(Thing::cfg, cast::<JsonAttr>(json!({"a": 1, "b": [2, 1]})));
     let ch = c
         .attribute_change(Thing::cfg)
         .map(|(x, y)| json!([x.map(|v| v.0), y.map(|v| v.0)]));
     let b = json!([c.will_save_change_to(Thing::cfg), ch]);
     let mut doc = t.cfg.clone().unwrap().0;
     doc["c"] = json!(3);
-    let c = t.change().cfg(cast::<JsonAttr>(doc));
+    let c = t.change().set(Thing::cfg, cast::<JsonAttr>(doc));
     json!({"reordered": a, "other": b, "in_place": c.will_save_change_to(Thing::cfg)})
 }
 
@@ -286,10 +289,10 @@ async fn b12(db: &Db) -> Value {
     let t = thing(db, 3).await;
     let saved = t
         .change()
-        .price(cast::<D>("5.555"))
-        .flag(cast::<BooleanAttr>("t"))
-        .born(cast::<DateAttr>("2026-06-07"))
-        .cfg(cast::<JsonAttr>(json!([1, 2])))
+        .set(Thing::price, cast::<D>("5.555"))
+        .set(Thing::flag, cast::<BooleanAttr>("t"))
+        .set(Thing::born, cast::<DateAttr>("2026-06-07"))
+        .set(Thing::cfg, cast::<JsonAttr>(json!([1, 2])))
         .update_saved(db)
         .await
         .unwrap();

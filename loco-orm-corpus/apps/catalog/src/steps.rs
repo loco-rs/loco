@@ -679,34 +679,34 @@ async fn c07(db: &Db) -> Value {
 async fn c08(db: &Db) -> Value {
     let before = json!([dept_state(db, 3).await, counts(db).await]);
     let b = Book::new()
-        .department_id(Id::new(3))
-        .name("Fresh")
-        .price(5)
-        .stock(1)
+        .set(Book::department_id, Id::new(3))
+        .set(Book::name, "Fresh")
+        .set(Book::price, 5)
+        .set(Book::stock, 1)
         .create(db)
         .await
         .unwrap();
     let m = Media::new()
-        .department_id(Id::new(3))
-        .name("Zine")
-        .price(2)
-        .stock(9)
+        .set(Media::department_id, Id::new(3))
+        .set(Media::name, "Zine")
+        .set(Media::price, 2)
+        .set(Media::stock, 9)
         .create(db)
         .await
         .unwrap();
     let base = Product::new()
-        .department_id(Id::new(3))
-        .name("Misc")
-        .price(1)
-        .stock(1)
+        .set(Product::department_id, Id::new(3))
+        .set(Product::name, "Misc")
+        .set(Product::price, 1)
+        .set(Product::stock, 1)
         .create(db)
         .await
         .unwrap();
     let ph = Phone::new()
-        .department_id(Id::new(3))
-        .name("Flip")
-        .price(99)
-        .stock(2)
+        .set(Phone::department_id, Id::new(3))
+        .set(Phone::name, "Flip")
+        .set(Phone::price, 99)
+        .set(Phone::stock, 2)
         .create(db)
         .await
         .unwrap();
@@ -757,9 +757,9 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let before = json!([prod_state(db, 6).await, dept_state(db, 1).await]);
     let r = Review::new()
-        .reviewable(Id::<Product>::new(6))
-        .rating(4)
-        .body("Rewatched")
+        .set_morph(Review::reviewable, Id::<Product>::new(6))
+        .set(Review::rating, 4)
+        .set(Review::body, "Rewatched")
         .create(db)
         .await
         .unwrap();
@@ -769,9 +769,12 @@ async fn c10(db: &Db) -> Value {
         dept_state(db, 2).await
     ]);
     let d = Review::new()
-        .reviewable(ReviewReviewable::from(Id::<Department>::new(2)))
-        .rating(5)
-        .body("Love it")
+        .set_morph(
+            Review::reviewable,
+            ReviewReviewable::from(Id::<Department>::new(2)),
+        )
+        .set(Review::rating, 5)
+        .set(Review::body, "Love it")
         .create(db)
         .await
         .unwrap();
@@ -788,20 +791,26 @@ async fn c11(db: &Db) -> Value {
     let r = Review::find(5, db).await.unwrap();
     let r = r
         .change()
-        .reviewable(ReviewReviewable::from(Id::<Department>::new(3)))
+        .set_morph(
+            Review::reviewable,
+            ReviewReviewable::from(Id::<Department>::new(3)),
+        )
         .update(db)
         .await
         .unwrap();
     let mid = json!([prod_state(db, 11).await, dept_state(db, 3).await]);
     let r = r
         .change()
-        .reviewable(ReviewReviewable::from(Id::<Product>::new(12)))
+        .set_morph(
+            Review::reviewable,
+            ReviewReviewable::from(Id::<Product>::new(12)),
+        )
         .update(db)
         .await
         .unwrap();
     let p = Product::find(8, db).await.unwrap();
     p.change()
-        .department_id(Id::new(3))
+        .set(Product::department_id, Id::new(3))
         .update(db)
         .await
         .unwrap();
@@ -865,13 +874,13 @@ async fn c12(db: &Db) -> Value {
 async fn c13(db: &Db) -> Value {
     let p = Product::find(9, db).await.unwrap();
     let before = json!([prod_state(db, 9).await, dept_state(db, 2).await]);
-    p.change().price(45).update(db).await.unwrap();
+    p.change().set(Product::price, 45).update(db).await.unwrap();
     let same = json!([prod_state(db, 9).await, dept_state(db, 2).await]);
     Product::find(9, db)
         .await
         .unwrap()
         .change()
-        .price(46)
+        .set(Product::price, 46)
         .update(db)
         .await
         .unwrap();
@@ -891,14 +900,14 @@ async fn c13(db: &Db) -> Value {
 async fn c14(db: &Db) -> Value {
     let n = Media::filter(Media::stock.eq(0))
         .change()
-        .stock(1)
+        .set(Media::stock, 1)
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let m = Phone::filter(Phone::stock.le(1))
         .change()
-        .price(Phone::price + 1)
+        .set(Phone::price, Phone::price + 1)
         .no_touch()
         .update_all(db)
         .await
@@ -1011,7 +1020,7 @@ async fn c17(db: &Db) -> Value {
 async fn c18(db: &Db) -> Value {
     Department::filter(Department::id.eq(Id::<Department>::new(1)))
         .change()
-        .products_count(99)
+        .set(Department::products_count, 99)
         .update_all(db)
         .await
         .unwrap();

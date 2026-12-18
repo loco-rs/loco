@@ -92,23 +92,23 @@ async fn st02(db: &Db) -> Value {
 /// ST03: create through a subclass.
 async fn st03(db: &Db) -> Value {
     Car::new()
-        .name("coupe")
-        .doors(Some(2))
-        .speed(Some(180))
+        .set(Car::name, "coupe")
+        .set(Car::doors, Some(2))
+        .set(Car::speed, Some(180))
         .create(db)
         .await
         .unwrap();
     SportsCar::new()
-        .name("gt")
-        .doors(Some(2))
-        .speed(Some(300))
+        .set(SportsCar::name, "gt")
+        .set(SportsCar::doors, Some(2))
+        .set(SportsCar::speed, Some(300))
         .create(db)
         .await
         .unwrap();
     Truck::new()
-        .name("big")
-        .payload(Some(12000))
-        .speed(Some(80))
+        .set(Truck::name, "big")
+        .set(Truck::payload, Some(12000))
+        .set(Truck::speed, Some(80))
         .create(db)
         .await
         .unwrap();
@@ -142,11 +142,11 @@ async fn st04(db: &Db) -> Value {
 
 /// ST05: validations.
 async fn st05(db: &Db) -> Value {
-    json!({"car_no_doors": outcome(&Car::new().name("x").create(db).await),
-           "truck_no_payload": outcome(&Truck::new().name("x").create(db).await),
-           "truck_zero_payload": outcome(&Truck::new().name("x").payload(Some(0)).create(db).await),
-           "vehicle_anything": outcome(&Vehicle::new().name("x").create(db).await),
-           "sports_no_doors": outcome(&SportsCar::new().name("x").create(db).await)})
+    json!({"car_no_doors": outcome(&Car::new().set(Car::name, "x").create(db).await),
+           "truck_no_payload": outcome(&Truck::new().set(Truck::name, "x").create(db).await),
+           "truck_zero_payload": outcome(&Truck::new().set(Truck::name, "x").set(Truck::payload, Some(0)).create(db).await),
+           "vehicle_anything": outcome(&Vehicle::new().set(Vehicle::name, "x").create(db).await),
+           "sports_no_doors": outcome(&SportsCar::new().set(SportsCar::name, "x").create(db).await)})
 }
 
 /// ST06: becomes keeps the stored type.
@@ -162,7 +162,7 @@ async fn st07(db: &Db) -> Value {
     // `becomes!` then `save!`: the changeset holds the new type as a pending change.
     car.becomes_as_changes::<Truck>()
         .unwrap()
-        .payload(Some(500))
+        .set(Truck::payload, Some(500))
         .update(db)
         .await
         .unwrap();
@@ -213,19 +213,23 @@ async fn st10(db: &Db) -> Value {
 
 /// ST11: insert_all and the type column.
 async fn st11(db: &Db) -> Value {
-    Car::insert_all([Car::new().name("bulk-car").doors(Some(5))])
-        .run(db)
-        .await
-        .unwrap();
-    Truck::insert_all([Truck::new().name("bulk-truck").payload(Some(100))])
-        .run(db)
-        .await
-        .unwrap();
+    Car::insert_all([Car::new()
+        .set(Car::name, "bulk-car")
+        .set(Car::doors, Some(5))])
+    .run(db)
+    .await
+    .unwrap();
+    Truck::insert_all([Truck::new()
+        .set(Truck::name, "bulk-truck")
+        .set(Truck::payload, Some(100))])
+    .run(db)
+    .await
+    .unwrap();
     Vehicle::insert_all([
         Vehicle::new()
-            .name("bulk-base")
-            .r#type(Some(Kind::SportsCar)),
-        Vehicle::new().name("bulk-untyped"),
+            .set(Vehicle::name, "bulk-base")
+            .set(Vehicle::r#type, Some(Kind::SportsCar)),
+        Vehicle::new().set(Vehicle::name, "bulk-untyped"),
     ])
     .run(db)
     .await
@@ -246,7 +250,7 @@ async fn st11(db: &Db) -> Value {
 async fn st12(db: &Db) -> Value {
     let n = Car::query()
         .change()
-        .speed(Some(111))
+        .set(Car::speed, Some(111))
         .update_all(db)
         .await
         .unwrap();

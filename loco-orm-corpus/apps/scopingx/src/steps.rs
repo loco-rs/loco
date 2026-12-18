@@ -56,9 +56,9 @@ async fn titles(q: Query<Ticket>, db: &Db) -> Vec<String> {
 /// W01 all_queries: a record's own UPDATE carries the default scope.
 async fn w01(db: &Db) -> Value {
     let b1 = account(db, 3).await;
-    let outside = b1.change().name("b1x").update(db).await;
+    let outside = b1.change().set(Account::name, "b1x").update(db).await;
     let a1 = Account::find(Id::new(1), db).await.unwrap();
-    let inside = a1.change().name("a1x").update(db).await;
+    let inside = a1.change().set(Account::name, "a1x").update(db).await;
     assert!(
         matches!(outside, Err(Error::NotFound { .. })),
         "{outside:?}"
@@ -91,14 +91,14 @@ async fn w03(db: &Db) -> Value {
 async fn w04(db: &Db) -> Value {
     let scoped = Account::query()
         .change()
-        .balance(Account::balance + 1)
+        .set(Account::balance, Account::balance + 1)
         .update_all(db)
         .await
         .unwrap();
     let all = Account::unscoped()
         .all_rows()
         .change()
-        .balance(Account::balance + 1000)
+        .set(Account::balance, Account::balance + 1000)
         .update_all(db)
         .await
         .unwrap();
@@ -117,14 +117,24 @@ async fn w04(db: &Db) -> Value {
 async fn w05(db: &Db) -> Value {
     let new = Ticket::query().scope_for_create().get(Ticket::open);
     let created = Ticket::query()
-        .create(Ticket::new().owner_id(Id::new(1)).title("w05"), db)
+        .create(
+            Ticket::new()
+                .set(Ticket::owner_id, Id::new(1))
+                .set(Ticket::title, "w05"),
+            db,
+        )
         .await
         .unwrap();
-    let closed = Ticket::new().open(false).attribute(Ticket::open);
+    let closed = Ticket::new()
+        .set(Ticket::open, false)
+        .attribute(Ticket::open);
     let unscoped = Ticket::unscoped().scope_for_create().get(Ticket::open);
     let closed_created = Ticket::unscoped()
         .create(
-            Ticket::new().owner_id(Id::new(1)).title("w05b").open(false),
+            Ticket::new()
+                .set(Ticket::owner_id, Id::new(1))
+                .set(Ticket::title, "w05b")
+                .set(Ticket::open, false),
             db,
         )
         .await
@@ -140,7 +150,7 @@ async fn w06(db: &Db) -> Value {
     let scope = Ticket::filter(Ticket::title.eq("scoped")).scoping();
     let made = scope
         .all()
-        .create(Ticket::new().owner_id(Id::new(2)), db)
+        .create(Ticket::new().set(Ticket::owner_id, Id::new(2)), db)
         .await
         .unwrap();
     let outer = Ticket::filter(Ticket::title.eq("outer")).scoping();

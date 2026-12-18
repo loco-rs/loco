@@ -70,16 +70,16 @@ fn settings_json(s: &Settings) -> Value {
 /// A01 normalizers run on assignment.
 async fn a01(db: &Db) -> Value {
     let p = Product::new()
-        .name("  Widget   Pro ")
-        .sku(" wp-9 ")
-        .price(money("12.34"))
-        .tags(tags(&["x"]))
-        .settings(Json(Settings::default()))
-        .status(Status::Draft)
-        .kind(Kind::Physical)
-        .code("C-100")
-        .created_at(now())
-        .updated_at(now())
+        .set(Product::name, "  Widget   Pro ")
+        .set(Product::sku, " wp-9 ")
+        .set(Product::price, money("12.34"))
+        .set(Product::tags, tags(&["x"]))
+        .set(Product::settings, Json(Settings::default()))
+        .set(Product::status, Status::Draft)
+        .set(Product::kind, Kind::Physical)
+        .set(Product::code, "C-100")
+        .set(Product::created_at, now())
+        .set(Product::updated_at, now())
         .create(db)
         .await
         .unwrap();
@@ -99,7 +99,7 @@ async fn a02(db: &Db) -> Value {
 async fn a03(db: &Db) -> Value {
     let p = find(1, db).await;
     let before = p.price.0;
-    let change = p.change().price(money("5.5"));
+    let change = p.change().set(Product::price, money("5.5"));
     let changed = change.will_save_change_to(Product::price);
     let saved = change.update(db).await.unwrap();
     json!({"before": before, "after": saved.price.0, "changed": changed, "stored": raw_int(1, "price", db).await})
@@ -121,7 +121,11 @@ async fn a05(db: &Db) -> Value {
     let before = p.tags.0.clone();
     let mut list = p.tags.0.clone();
     list.push("hd".to_owned());
-    p.change().tags(Attr(list)).update(db).await.unwrap();
+    p.change()
+        .set(Product::tags, Attr(list))
+        .update(db)
+        .await
+        .unwrap();
     json!({"before": before, "stored": raw_text(3, "tags", db).await, "now": find(3, db).await.tags.0})
 }
 
@@ -140,7 +144,7 @@ async fn a07(db: &Db) -> Value {
     let before = json!({"color": p.settings.0.color, "size": p.settings.0.size});
     let mut next = p.settings.0.clone();
     next.color = Some("red".to_owned());
-    let change = p.change().settings(Json(next));
+    let change = p.change().set(Product::settings, Json(next));
     let color_changed = change.will_save_change_to(Product::settings);
     change.update(db).await.unwrap();
     let now = find(1, db).await;
@@ -157,7 +161,11 @@ async fn a08(db: &Db) -> Value {
     let before = json!({"color": p.settings.0.color, "size": p.settings.0.size, "settings": settings_json(&p.settings.0)});
     let mut next = p.settings.0.clone();
     next.size = Some("s".to_owned());
-    p.change().settings(Json(next)).update(db).await.unwrap();
+    p.change()
+        .set(Product::settings, Json(next))
+        .update(db)
+        .await
+        .unwrap();
     json!({"before": before, "stored": serde_json::from_str::<Value>(&raw_text(2, "settings", db).await).unwrap()})
 }
 
@@ -183,9 +191,19 @@ async fn a10(db: &Db) -> Value {
         .await
         .unwrap();
     let a = find(1, db).await;
-    let a = a.change().kind(Kind::Digital).update(db).await.unwrap();
+    let a = a
+        .change()
+        .set(Product::kind, Kind::Digital)
+        .update(db)
+        .await
+        .unwrap();
     let after_bang = json!([a.kind.name(), raw_int(1, "kind", db).await]);
-    let a = a.change().kind(Kind::Physical).update(db).await.unwrap();
+    let a = a
+        .change()
+        .set(Product::kind, Kind::Physical)
+        .update(db)
+        .await
+        .unwrap();
     json!({
         "digital": c.kind == Kind::Digital, "physical": c.kind == Kind::Physical, "digital_count": digital_count,
         "after_bang": after_bang, "reverted": [a.kind.name(), raw_int(1, "kind", db).await],
@@ -211,7 +229,7 @@ async fn a12(db: &Db) -> Value {
 /// A13 other columns still update.
 async fn a13(db: &Db) -> Value {
     let p = find(1, db).await;
-    p.change().stock(6).update(db).await.unwrap();
+    p.change().set(Product::stock, 6).update(db).await.unwrap();
     let now = find(1, db).await;
     json!({"stock": now.stock, "code": now.code})
 }
@@ -219,7 +237,10 @@ async fn a13(db: &Db) -> Value {
 /// A14 dirty tracking before a save.
 async fn a14(db: &Db) -> Value {
     let p = find(2, db).await;
-    let change = p.change().name("Balloon Pro").stock(3);
+    let change = p
+        .change()
+        .set(Product::name, "Balloon Pro")
+        .set(Product::stock, 3);
     let mut changes = serde_json::Map::new();
     for c in change.changes() {
         match c.column().name() {
@@ -245,7 +266,10 @@ async fn a14(db: &Db) -> Value {
 /// A15 dirty tracking after a save.
 async fn a15(db: &Db) -> Value {
     let p = find(2, db).await;
-    let change = p.change().name("Balloon Pro").stock(3);
+    let change = p
+        .change()
+        .set(Product::name, "Balloon Pro")
+        .set(Product::stock, 3);
     let saved = change.update_saved(db).await.unwrap();
     let mut keys: Vec<&str> = saved
         .saved_changes()
@@ -282,7 +306,11 @@ async fn a15(db: &Db) -> Value {
 /// A16 restore_attributes.
 async fn a16(db: &Db) -> Value {
     let p = find(2, db).await;
-    let change = p.change().name("Other").stock(99).restore(Product::stock);
+    let change = p
+        .change()
+        .set(Product::name, "Other")
+        .set(Product::stock, 99)
+        .restore(Product::stock);
     let mid = json!({"name": "Other", "stock": p.stock});
     let change = change.restore(Product::name);
     json!({"mid": mid, "after": {"name": p.name, "stock": p.stock}, "changed": change.has_changes_to_save()})
@@ -291,7 +319,7 @@ async fn a16(db: &Db) -> Value {
 /// A17 a normalized assignment equal to the stored value is not a change.
 async fn a17(db: &Db) -> Value {
     let p = find(1, db).await;
-    let change = p.change().name("  Anvil  ");
+    let change = p.change().set(Product::name, "  Anvil  ");
     json!({"changed": change.has_changes_to_save(), "will": change.will_save_change_to(Product::name)})
 }
 
@@ -300,8 +328,8 @@ async fn a18(db: &Db) -> Value {
     let p = find(2, db).await;
     let saved = p
         .change()
-        .status(Status::Live)
-        .price(money("3.00"))
+        .set(Product::status, Status::Live)
+        .set(Product::price, money("3.00"))
         .update_saved(db)
         .await
         .unwrap();

@@ -73,9 +73,9 @@ async fn names(db: &Db, cond: Cond<Stamp>) -> Value {
 async fn x01(db: &Db) -> Value {
     let at = t(2026, 3, 10, 9, 30, 0, 123_456_000);
     let s = Stamp::new()
-        .name("one")
-        .plain(Some(at.naive_utc()))
-        .zoned(Some(at))
+        .set(Stamp::name, "one")
+        .set(Stamp::plain, Some(at.naive_utc()))
+        .set(Stamp::zoned, Some(at))
         .create(db)
         .await
         .unwrap();
@@ -90,9 +90,9 @@ async fn x02(db: &Db) -> Value {
         .unwrap()
         .with_timezone(&Utc);
     let s = Stamp::new()
-        .name("offset")
-        .plain(Some(at.naive_utc()))
-        .zoned(Some(at))
+        .set(Stamp::name, "offset")
+        .set(Stamp::plain, Some(at.naive_utc()))
+        .set(Stamp::zoned, Some(at))
         .create(db)
         .await
         .unwrap();
@@ -105,13 +105,13 @@ async fn x02(db: &Db) -> Value {
 async fn x03(db: &Db) -> Value {
     let at = t(2026, 3, 10, 9, 30, 59, 999_999_999);
     let s = Stamp::new()
-        .name("cut")
-        .plain(Some(at.naive_utc()))
-        .plain3(Some(at.naive_utc()))
-        .plain0(Some(at.naive_utc()))
-        .zoned(Some(at))
-        .zoned3(Some(at))
-        .zoned0(Some(at))
+        .set(Stamp::name, "cut")
+        .set(Stamp::plain, Some(at.naive_utc()))
+        .set(Stamp::plain3, Some(at.naive_utc()))
+        .set(Stamp::plain0, Some(at.naive_utc()))
+        .set(Stamp::zoned, Some(at))
+        .set(Stamp::zoned3, Some(at))
+        .set(Stamp::zoned0, Some(at))
         .create(db)
         .await
         .unwrap();
@@ -124,9 +124,9 @@ async fn x03(db: &Db) -> Value {
 async fn x04(db: &Db) -> Value {
     for h in 8..=13 {
         Stamp::new()
-            .name(format!("h{h}"))
-            .plain(Some(t(2026, 3, 11, h, 0, 0, 0).naive_utc()))
-            .zoned(Some(t(2026, 3, 11, h, 0, 0, 0)))
+            .set(Stamp::name, format!("h{h}"))
+            .set(Stamp::plain, Some(t(2026, 3, 11, h, 0, 0, 0).naive_utc()))
+            .set(Stamp::zoned, Some(t(2026, 3, 11, h, 0, 0, 0)))
             .create(db)
             .await
             .unwrap();
@@ -170,8 +170,8 @@ async fn x05(db: &Db) -> Value {
         ("d5", 2025, 12, 31),
     ] {
         Stamp::new()
-            .name(n)
-            .day(Some(NaiveDate::from_ymd_opt(y, m, d).unwrap()))
+            .set(Stamp::name, n)
+            .set(Stamp::day, Some(NaiveDate::from_ymd_opt(y, m, d).unwrap()))
             .create(db)
             .await
             .unwrap();
@@ -205,8 +205,8 @@ async fn x06(db: &Db) -> Value {
         ("c4", c(8, 0, 0, 0)),
     ] {
         Stamp::new()
-            .name(n)
-            .clock(Some(tm))
+            .set(Stamp::name, n)
+            .set(Stamp::clock, Some(tm))
             .create(db)
             .await
             .unwrap();
@@ -253,26 +253,26 @@ async fn x07(db: &Db) -> Value {
     let fin = t(2026, 3, 10, 0, 0, 0, 0);
     let fin_day = NaiveDate::from_ymd_opt(2026, 3, 10).unwrap();
     Limit::new()
-        .name("fin")
-        .day(Some(Infinitable::Finite(fin_day)))
-        .plain(Some(Infinitable::Finite(fin.naive_utc())))
-        .zoned(Some(Infinitable::Finite(fin)))
+        .set(Limit::name, "fin")
+        .set(Limit::day, Some(Infinitable::Finite(fin_day)))
+        .set(Limit::plain, Some(Infinitable::Finite(fin.naive_utc())))
+        .set(Limit::zoned, Some(Infinitable::Finite(fin)))
         .create(db)
         .await
         .unwrap();
     Limit::new()
-        .name("pos")
-        .day(Some(Infinitable::Infinity))
-        .plain(Some(Infinitable::Infinity))
-        .zoned(Some(Infinitable::Infinity))
+        .set(Limit::name, "pos")
+        .set(Limit::day, Some(Infinitable::Infinity))
+        .set(Limit::plain, Some(Infinitable::Infinity))
+        .set(Limit::zoned, Some(Infinitable::Infinity))
         .create(db)
         .await
         .unwrap();
     Limit::new()
-        .name("neg")
-        .day(Some(Infinitable::NegInfinity))
-        .plain(Some(Infinitable::NegInfinity))
-        .zoned(Some(Infinitable::NegInfinity))
+        .set(Limit::name, "neg")
+        .set(Limit::day, Some(Infinitable::NegInfinity))
+        .set(Limit::plain, Some(Infinitable::NegInfinity))
+        .set(Limit::zoned, Some(Infinitable::NegInfinity))
         .create(db)
         .await
         .unwrap();

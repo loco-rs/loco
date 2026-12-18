@@ -30,7 +30,12 @@ fn messages<T>(r: &Result<T>) -> Vec<String> {
 }
 
 async fn make(db: &Db, title: &str) -> Post {
-    let p = Post::new().title(title).hits(0).create(db).await.unwrap();
+    let p = Post::new()
+        .set(Post::title, title)
+        .set(Post::hits, 0)
+        .create(db)
+        .await
+        .unwrap();
     take_log();
     p
 }
@@ -38,7 +43,11 @@ async fn make(db: &Db, title: &str) -> Post {
 /// O01 a valid create: initialization, validation callbacks, save, create, commit.
 async fn o01(db: &Db) -> Value {
     take_log();
-    let p = Post::new().title("one").hits(0).create(db).await;
+    let p = Post::new()
+        .set(Post::title, "one")
+        .set(Post::hits, 0)
+        .create(db)
+        .await;
     let title = p.as_ref().map(|p| p.title.clone()).ok();
     json!({"log": take_log(), "ok": p.is_ok(), "title": title})
 }
@@ -47,8 +56,8 @@ async fn o01(db: &Db) -> Value {
 async fn o02(db: &Db) -> Value {
     take_log();
     let p = Post::new()
-        .title("  spaced out ")
-        .hits(0)
+        .set(Post::title, "  spaced out ")
+        .set(Post::hits, 0)
         .create(db)
         .await
         .unwrap();
@@ -61,7 +70,11 @@ async fn o02(db: &Db) -> Value {
 /// O03 a create that fails validation: no save callbacks, nothing stored.
 async fn o03(db: &Db) -> Value {
     take_log();
-    let p = Post::new().title("bad").hits(0).create(db).await;
+    let p = Post::new()
+        .set(Post::title, "bad")
+        .set(Post::hits, 0)
+        .create(db)
+        .await;
     let log = take_log();
     json!({"log": log, "ok": p.is_ok(), "errors": messages(&p), "count": Post::query().count(db).await.unwrap()})
 }
@@ -69,14 +82,14 @@ async fn o03(db: &Db) -> Value {
 /// O04 an update that fails validation keeps the stored title.
 async fn o04(db: &Db) -> Value {
     let p = make(db, "four").await;
-    let r = p.clone().change().title("bad").update(db).await;
+    let r = p.clone().change().set(Post::title, "bad").update(db).await;
     let log = take_log();
     json!({"log": log, "ok": r.is_ok(), "errors": messages(&r), "stored": Post::find(p.id, db).await.unwrap().title})
 }
 
 /// O05 `valid?` alone runs the validation callbacks and nothing else.
 async fn o05(_db: &Db) -> Value {
-    let shape = Post::new().title(" check ").hits(0);
+    let shape = Post::new().set(Post::title, " check ").set(Post::hits, 0);
     take_log();
     let r = shape.validate();
     json!({"log": take_log(), "ok": r.is_ok()})
@@ -100,7 +113,12 @@ async fn o06(db: &Db) -> Value {
 /// O07 an update through the changeset: the callback rewrites the title it was given.
 async fn o07(db: &Db) -> Value {
     let p = make(db, "seven").await;
-    let r = p.clone().change().title("  changed ").update(db).await;
+    let r = p
+        .clone()
+        .change()
+        .set(Post::title, "  changed ")
+        .update(db)
+        .await;
     let log = take_log();
     let title = r.as_ref().map(|p| p.title.clone()).ok();
     json!({"log": log, "ok": r.is_ok(), "title": title, "stored": Post::find(p.id, db).await.unwrap().title})

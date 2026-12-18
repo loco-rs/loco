@@ -339,7 +339,7 @@ async fn t09(db: &Db) -> Value {
         db,
         house
             .assoc(Doctor::patients)
-            .create(Patient::new().name("Gus"), db),
+            .create(Patient::new().set(Patient::name, "Gus"), db),
     )
     .await;
     let gus = r.unwrap();
@@ -347,16 +347,19 @@ async fn t09(db: &Db) -> Value {
         doctor(db, 2)
             .await
             .assoc(Doctor::vip_patients)
-            .create(Patient::new().name("Hal"), db)
+            .create(Patient::new().set(Patient::name, "Hal"), db)
             .await
     })
     .await;
     let hal = r.unwrap();
     let (r, bang) = logged(
         db,
-        house
-            .assoc(Doctor::patients)
-            .create(Patient::new().name("Ivy").vip(false), db),
+        house.assoc(Doctor::patients).create(
+            Patient::new()
+                .set(Patient::name, "Ivy")
+                .set(Patient::vip, false),
+            db,
+        ),
     )
     .await;
     let ivy = r.unwrap();
@@ -364,7 +367,7 @@ async fn t09(db: &Db) -> Value {
         tag(db, 1)
             .await
             .assoc(Tag::videos)
-            .create(Video::new().title("Clip"), db)
+            .create(Video::new().set(Video::title, "Clip"), db)
             .await
     })
     .await;

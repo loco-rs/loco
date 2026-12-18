@@ -151,8 +151,8 @@ impl Issue {
             None
         };
         self.change()
-            .state(to)
-            .closed_at(closed_at)
+            .set(Issue::state, to)
+            .set(Issue::closed_at, closed_at)
             .update(db)
             .await
     }
@@ -229,16 +229,16 @@ async fn t06(db: &Db) -> Value {
 /// T07 comments and the counter cache. Order: total by issue id.
 async fn t07(db: &Db) -> Value {
     let c1 = Comment::new()
-        .issue_id(Id::new(3))
-        .author_id(Id::new(2))
-        .body("first")
+        .set(Comment::issue_id, Id::new(3))
+        .set(Comment::author_id, Id::new(2))
+        .set(Comment::body, "first")
         .create(db)
         .await
         .unwrap();
     let _c2 = Comment::new()
-        .issue_id(Id::new(3))
-        .author_id(Id::new(4))
-        .body("second")
+        .set(Comment::issue_id, Id::new(3))
+        .set(Comment::author_id, Id::new(4))
+        .set(Comment::body, "second")
         .create(db)
         .await
         .unwrap();
@@ -309,12 +309,17 @@ async fn t09(db: &Db) -> Value {
     let i3 = Issue::find(Id::new(3), db).await.unwrap();
     let i3 = i3
         .change()
-        .assignee_id(Some(Id::new(2)))
+        .set(Issue::assignee_id, Some(Id::new(2)))
         .update(db)
         .await
         .unwrap();
     let i1 = Issue::find(Id::new(1), db).await.unwrap();
-    let i1 = i1.change().assignee_id(None).update(db).await.unwrap();
+    let i1 = i1
+        .change()
+        .set(Issue::assignee_id, None)
+        .update(db)
+        .await
+        .unwrap();
     let per: Vec<(Option<Id<User>>, i64)> = Issue::query()
         .group(Issue::assignee_id)
         .select((Issue::assignee_id, count()))
@@ -352,46 +357,46 @@ async fn t09(db: &Db) -> Value {
 /// T10 constraint and validation errors, as labels.
 async fn t10(db: &Db) -> Value {
     let dup_code = Project::new()
-        .code("WEB")
-        .name("Again")
+        .set(Project::code, "WEB")
+        .set(Project::name, "Again")
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let dup_email = User::new()
-        .name("X")
-        .email("ada@example.org")
+        .set(User::name, "X")
+        .set(User::email, "ada@example.org")
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let dup_label = Label::new()
-        .name("bug")
-        .color("000000")
+        .set(Label::name, "bug")
+        .set(Label::color, "000000")
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let bad_fk = Issue::new()
-        .project_id(Id::new(999))
-        .title("orphan")
-        .state(IssueState::Open)
+        .set(Issue::project_id, Id::new(999))
+        .set(Issue::title, "orphan")
+        .set(Issue::state, IssueState::Open)
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let blank = Issue::new()
-        .project_id(Id::new(1))
-        .title("")
-        .state(IssueState::Open)
+        .set(Issue::project_id, Id::new(1))
+        .set(Issue::title, "")
+        .set(Issue::state, IssueState::Open)
         .create(db)
         .await
         .map(|_| ())
         .map_err(|e| label(&e));
     let long = Issue::new()
-        .project_id(Id::new(1))
-        .title("x".repeat(201))
-        .state(IssueState::Open)
+        .set(Issue::project_id, Id::new(1))
+        .set(Issue::title, "x".repeat(201))
+        .set(Issue::state, IssueState::Open)
         .create(db)
         .await
         .map(|_| ())
@@ -419,7 +424,7 @@ async fn t11(db: &Db) -> Value {
     let start = counts(db).await;
     let nine = Issue::find(Id::new(9), db).await.unwrap();
     nine.change()
-        .project_id(Id::new(3))
+        .set(Issue::project_id, Id::new(3))
         .update(db)
         .await
         .unwrap();
@@ -439,9 +444,9 @@ async fn t11(db: &Db) -> Value {
     let rolled: Result<()> = db
         .transaction(async |tx| {
             Issue::new()
-                .project_id(Id::new(3))
-                .title("temp")
-                .state(IssueState::Open)
+                .set(Issue::project_id, Id::new(3))
+                .set(Issue::title, "temp")
+                .set(Issue::state, IssueState::Open)
                 .create(tx)
                 .await?;
             tx.set_rollback_only();
@@ -456,9 +461,9 @@ async fn t11(db: &Db) -> Value {
 async fn t12(db: &Db) -> Value {
     let one = Issue::find(Id::new(1), db).await.unwrap();
     let wide = Issue::new()
-        .project_id(Id::new(2))
-        .title("w".repeat(150))
-        .state(IssueState::Open)
+        .set(Issue::project_id, Id::new(2))
+        .set(Issue::title, "w".repeat(150))
+        .set(Issue::state, IssueState::Open)
         .create(db)
         .await
         .unwrap();
@@ -470,20 +475,20 @@ async fn t12(db: &Db) -> Value {
 async fn t13(db: &Db) -> Value {
     let a = Issue::filter(Issue::project_id.eq(Id::new(2)) & Issue::state.eq(IssueState::Open))
         .change()
-        .priority(Issue::priority + 1)
+        .set(Issue::priority, Issue::priority + 1)
         .no_touch()
         .update_all(db)
         .await
         .unwrap();
     let b = Issue::filter(Issue::state.eq(IssueState::InProgress))
         .change()
-        .priority(Issue::priority + 10)
+        .set(Issue::priority, Issue::priority + 10)
         .update_all(db)
         .await
         .unwrap();
     let unfiltered = Issue::query()
         .change()
-        .priority(0)
+        .set(Issue::priority, 0)
         .update_all(db)
         .await
         .map_err(|e| format!("{e}"));

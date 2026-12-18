@@ -226,20 +226,26 @@ async fn v09(db: &Db) -> Value {
     let ann = by_name(db, "ann").await;
     let ann = ann
         .change()
-        .location(Attr::<GpsType>(Gps { lat: 1.5, lon: 2.5 }))
+        .set(
+            Customer::location,
+            Attr::<GpsType>(Gps { lat: 1.5, lon: 2.5 }),
+        )
         .update(db)
         .await
         .unwrap();
     let cat = by_name(db, "cat").await;
     let cast = Attr::<GpsType>::cast("3,4").unwrap().unwrap();
-    let change = cat.change().location(cast);
+    let change = cat.change().set(Customer::location, cast);
     let changed = change.has_changes_to_save();
     let cat = change.update(db).await.unwrap();
     let again = reread(db, &cat).await;
     let same = again
         .clone()
         .change()
-        .location(Attr::<GpsType>(Gps { lat: 3.0, lon: 4.0 }))
+        .set(
+            Customer::location,
+            Attr::<GpsType>(Gps { lat: 3.0, lon: 4.0 }),
+        )
         .has_changes_to_save();
     let gps = |c: &Customer| c.location.as_ref().map(|l| json!([l.0.lat, l.0.lon]));
     json!({"ann": gps(&reread(db, &ann).await), "raw_ann": raw(db, *ann.id.get()).await[4],

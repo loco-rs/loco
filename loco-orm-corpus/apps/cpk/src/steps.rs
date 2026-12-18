@@ -172,8 +172,8 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let o = Order::find((1, 3), db).await.unwrap();
     o.change()
-        .status("paid")
-        .total(45)
+        .set(Order::status, "paid")
+        .set(Order::total, 45)
         .update(db)
         .await
         .unwrap();
@@ -189,7 +189,7 @@ async fn c11(db: &Db) -> Value {
     let n = Order::query()
         .filter_keys([(2, 1)])
         .change()
-        .total(80)
+        .set(Order::total, 80)
         .update_all(db)
         .await
         .unwrap();
@@ -203,7 +203,7 @@ async fn c12(db: &Db) -> Value {
     Order::query()
         .filter(Order::shop_id.eq(3) & Order::id.eq(1))
         .change()
-        .status("shipped")
+        .set(Order::status, "shipped")
         .update_all(db)
         .await
         .unwrap();
@@ -243,10 +243,10 @@ async fn c14(db: &Db) -> Value {
 macro_rules! order_row {
     ($shop:expr, $id:expr, $status:expr, $total:expr) => {
         Order::new()
-            .shop_id($shop)
-            .id($id)
-            .status($status)
-            .total($total)
+            .set(Order::shop_id, $shop)
+            .set(Order::id, $id)
+            .set(Order::status, $status)
+            .set(Order::total, $total)
     };
 }
 
@@ -293,11 +293,11 @@ async fn c17(db: &Db) -> Value {
     let item = Item::find(Id::from(1), db).await.unwrap();
     Item::filter(Item::id.eq(Id::from(1)))
         .change()
-        .shop_id(9)
+        .set(Item::shop_id, 9)
         .update_all(db)
         .await
         .unwrap();
-    let _ = item.change().name("changed").update(db).await;
+    let _ = item.change().set(Item::name, "changed").update(db).await;
     let now = Item::find(Id::from(1), db).await.unwrap();
     json!({
         "name": now.name,

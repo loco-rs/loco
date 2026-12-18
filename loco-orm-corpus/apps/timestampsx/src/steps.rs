@@ -80,8 +80,8 @@ async fn by_title(db: &Db, title: &str) -> Entry {
 /// S01 create stamps the four managed columns.
 async fn s01(db: &Db) -> Value {
     let e = Entry::new()
-        .title("third")
-        .hits(0)
+        .set(Entry::title, "third")
+        .set(Entry::hits, 0)
         .create(db)
         .await
         .unwrap();
@@ -92,7 +92,12 @@ async fn s01(db: &Db) -> Value {
 async fn s02(_: &Db) -> Value {
     let later = at(1500).await;
     let e = by_title(&later, "third").await;
-    let e = e.change().title("third!").update(&later).await.unwrap();
+    let e = e
+        .change()
+        .set(Entry::title, "third!")
+        .update(&later)
+        .await
+        .unwrap();
     json!({"updated": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
 }
 
@@ -100,7 +105,13 @@ async fn s02(_: &Db) -> Value {
 async fn s03(_: &Db) -> Value {
     let later = at(3000).await;
     let e = by_title(&later, "third!").await;
-    let e = e.change().hits(5).no_touch().update(&later).await.unwrap();
+    let e = e
+        .change()
+        .set(Entry::hits, 5)
+        .no_touch()
+        .update(&later)
+        .await
+        .unwrap();
     json!({"saved": row(&e), "reloaded": row(&by_title(&later, "third!").await)})
 }
 
@@ -110,7 +121,7 @@ async fn s04(_: &Db) -> Value {
     let id = by_title(&later, "third!").await.id;
     Entry::filter(Entry::id.eq(id))
         .change()
-        .hits(7)
+        .set(Entry::hits, 7)
         .update_all(&later)
         .await
         .unwrap();
@@ -121,15 +132,15 @@ async fn s04(_: &Db) -> Value {
 async fn s05(_: &Db) -> Value {
     let later = at(6000).await;
     Entry::insert_all([
-        Entry::new().title("a").hits(1),
-        Entry::new().title("b").hits(2),
+        Entry::new().set(Entry::title, "a").set(Entry::hits, 1),
+        Entry::new().set(Entry::title, "b").set(Entry::hits, 2),
     ])
     .run(&later)
     .await
     .unwrap();
     Entry::insert_all([
-        Entry::new().title("c").hits(3),
-        Entry::new().title("d").hits(4),
+        Entry::new().set(Entry::title, "c").set(Entry::hits, 3),
+        Entry::new().set(Entry::title, "d").set(Entry::hits, 4),
     ])
     .record_timestamps(false)
     .run(&later)
@@ -146,9 +157,9 @@ async fn s05(_: &Db) -> Value {
 async fn s06(_: &Db) -> Value {
     let later = at(7500).await;
     Entry::upsert_all([
-        Entry::new().title("first").hits(9),
-        Entry::new().title("second").hits(0),
-        Entry::new().title("fifth").hits(1),
+        Entry::new().set(Entry::title, "first").set(Entry::hits, 9),
+        Entry::new().set(Entry::title, "second").set(Entry::hits, 0),
+        Entry::new().set(Entry::title, "fifth").set(Entry::hits, 1),
     ])
     .on_conflict(Entry::title)
     .update_all_columns()

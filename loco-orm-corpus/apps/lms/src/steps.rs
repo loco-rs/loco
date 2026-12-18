@@ -82,10 +82,10 @@ async fn l01(db: &Db) -> Value {
 async fn l02(db: &Db) -> Value {
     let make = |user: i64| {
         Enrollment::new()
-            .user_id(Id::new(user))
-            .course_id(cid(1))
-            .status("active")
-            .enrolled_at(now())
+            .set(Enrollment::user_id, Id::new(user))
+            .set(Enrollment::course_id, cid(1))
+            .set(Enrollment::status, "active")
+            .set(Enrollment::enrolled_at, now())
             .create(db)
     };
     let first = make(6).await;
@@ -120,11 +120,11 @@ async fn progress_of(db: &Db, enrollment: i64) -> Value {
 macro_rules! row {
     ($e:expr, $m:expr, $p:expr, $a:expr) => {
         Progress::new()
-            .enrollment_id(eid($e))
-            .module_id(mid($m))
-            .points($p)
-            .attempts($a)
-            .touched_at(now())
+            .set(Progress::enrollment_id, eid($e))
+            .set(Progress::module_id, mid($m))
+            .set(Progress::points, $p)
+            .set(Progress::attempts, $a)
+            .set(Progress::touched_at, now())
     };
 }
 
@@ -188,11 +188,11 @@ async fn l06(db: &Db) -> Value {
     ] {
         let score = grade(&doc);
         Attempt::new()
-            .enrollment_id(eid(e))
-            .module_id(mid(m))
-            .answers(Json(doc))
-            .score(score)
-            .submitted_at(now())
+            .set(Attempt::enrollment_id, eid(e))
+            .set(Attempt::module_id, mid(m))
+            .set(Attempt::answers, Json(doc))
+            .set(Attempt::score, score)
+            .set(Attempt::submitted_at, now())
             .create(db)
             .await
             .unwrap();
@@ -298,15 +298,15 @@ async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
         }
         let (id, course, user) = (e.id, e.course_id, e.user_id);
         e.change()
-            .status("completed")
-            .completed_at(now())
+            .set(Enrollment::status, "completed")
+            .set(Enrollment::completed_at, now())
             .update(tx)
             .await?;
         let code = format!("CERT-{}-{}", course.into_inner(), user.into_inner());
         Certificate::new()
-            .enrollment_id(id)
-            .code(code.clone())
-            .issued_at(now())
+            .set(Certificate::enrollment_id, id)
+            .set(Certificate::code, code.clone())
+            .set(Certificate::issued_at, now())
             .create(tx)
             .await?;
         Ok(json!({"result": "completed", "code": code}))
@@ -337,14 +337,14 @@ async fn l10(db: &Db) -> Value {
                 .sole(tx)
                 .await?;
             e.change()
-                .status("completed")
-                .completed_at(now())
+                .set(Enrollment::status, "completed")
+                .set(Enrollment::completed_at, now())
                 .update(tx)
                 .await?;
             Certificate::new()
-                .enrollment_id(eid(5))
-                .code("CERT-1-1")
-                .issued_at(now())
+                .set(Certificate::enrollment_id, eid(5))
+                .set(Certificate::code, "CERT-1-1")
+                .set(Certificate::issued_at, now())
                 .create(tx)
                 .await?;
             Ok(())
@@ -426,7 +426,7 @@ async fn l13(db: &Db) -> Value {
         .await
         .unwrap();
     c1.change()
-        .prerequisite_id(Some(cid(3)))
+        .set(Course::prerequisite_id, Some(cid(3)))
         .update(db)
         .await
         .unwrap();

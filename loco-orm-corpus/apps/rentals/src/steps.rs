@@ -272,14 +272,14 @@ async fn book(db: &Db, listing: i64, guest: i64, from: &str, to: &str) -> Result
         let deposit = deposit
             .round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero);
         let bk = Booking::new()
-            .listing_id(Id::new(listing))
-            .guest_id(Id::new(guest))
-            .check_in(ci)
-            .check_out(co)
-            .nights(nights)
-            .nightly_rate(l.nightly_rate)
-            .deposit(deposit)
-            .status(BookingStatus::Confirmed)
+            .set(Booking::listing_id, Id::new(listing))
+            .set(Booking::guest_id, Id::new(guest))
+            .set(Booking::check_in, ci)
+            .set(Booking::check_out, co)
+            .set(Booking::nights, nights)
+            .set(Booking::nightly_rate, l.nightly_rate)
+            .set(Booking::deposit, deposit)
+            .set(Booking::status, BookingStatus::Confirmed)
             .create(tx)
             .await?;
         Ok(json!({"nights": bk.nights, "deposit": dec(bk.deposit, 2), "rate": dec(bk.nightly_rate, 2),
@@ -325,7 +325,7 @@ async fn s10(db: &Db) -> Value {
             let b = Booking::find(Id::new(6), tx).await?;
             let b = b
                 .change()
-                .status(BookingStatus::Cancelled)
+                .set(Booking::status, BookingStatus::Cancelled)
                 .update(tx)
                 .await?;
             let after = unavailable(tx, 4, d("2025-07-01"), d("2025-07-04")).await?;
@@ -340,18 +340,18 @@ async fn s11(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             Review::new()
-                .booking_id(Id::new(11))
-                .listing_id(Id::new(1))
-                .guest_id(Id::new(3))
-                .rating(4)
-                .body(Some("Solid".to_string()))
+                .set(Review::booking_id, Id::new(11))
+                .set(Review::listing_id, Id::new(1))
+                .set(Review::guest_id, Id::new(3))
+                .set(Review::rating, 4)
+                .set(Review::body, Some("Solid".to_string()))
                 .create(tx)
                 .await?;
             let l = Listing::find(Id::new(1), tx).await?;
             let (cnt, tot) = (l.rating_count + 1, l.rating_sum + 4);
             l.change()
-                .rating_count(cnt)
-                .rating_sum(tot)
+                .set(Listing::rating_count, cnt)
+                .set(Listing::rating_sum, tot)
                 .update(tx)
                 .await?;
             let n = Review::filter(Review::listing_id.eq(Id::new(1)))
@@ -378,10 +378,10 @@ async fn s12(db: &Db) -> Value {
     let mut out = Vec::new();
     for (bk, l, g, rating) in [(1i64, 1i64, 1i64, 5i16), (11, 1, 3, 6), (999, 1, 3, 3)] {
         let r = Review::new()
-            .booking_id(Id::new(bk))
-            .listing_id(Id::new(l))
-            .guest_id(Id::new(g))
-            .rating(rating)
+            .set(Review::booking_id, Id::new(bk))
+            .set(Review::listing_id, Id::new(l))
+            .set(Review::guest_id, Id::new(g))
+            .set(Review::rating, rating)
             .create(db)
             .await;
         out.push(match r {
