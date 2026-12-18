@@ -81,6 +81,10 @@ def spec_tags(path, app):
             cur = None
         i = line.find("Cov:")
         if i < 0:
+            cell = line.split("|")[2] if row and line.count("|") > 2 else ""
+            toks = [t.strip() for t in cell.split(",")]
+            if row and cell.strip() and all(re.fullmatch(ID.pattern, t) for t in toks):
+                steps[int(row.group(1))].extend(toks)  # `| B01 | S.x, S.y | pool | |`
             continue
         found = ids(line[i + 4:])
         if row and not m:
