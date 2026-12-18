@@ -21,20 +21,20 @@ Rules: an appointment overlaps another of the same provider when `start < other.
 | id | step |
 |---|---|
 | C01 | provider 1's 2026-03-04 schedule in time order |
-| C02 | overlap counts for four windows that day |
-| C03 | bookings: ok, same start, half-overlap, inactive provider, Sunday, past slot end, unknown patient |
-| C04 | cancel a booked visit, cancel again (`conflict`), unknown id, rebook the freed slot |
-| C05 | duplicate live start, cancelled twin at the same start, reversed span, bad status, orphan patient |
-| C06 | appointments per status |
+| C02 | overlap counts for four windows that day Cov: S.time.range |
+| C03 | bookings: ok, same start, half-overlap, inactive provider, Sunday, past slot end, unknown patient Cov: S.time.range, E.violation.fk, E.violation.check |
+| C04 | cancel a booked visit, cancel again (`conflict`), unknown id, rebook the freed slot Cov: E.race.stale |
+| C05 | duplicate live start, cancelled twin at the same start, reversed span, bad status, orphan patient Cov: E.violation.unique, E.violation.check, E.violation.fk |
+| C06 | appointments per status Cov: S.enum.values |
 | C07 | providers with at least ten kept visits, busiest first |
-| C08 | patients with no appointment (`NOT IN`) |
-| C09 | sweep past `booked` to `no_show`: swept, left, total |
-| C10 | free 30-minute starts for five provider-days |
-| C11 | live appointments per month of the start |
-| C12 | upsert patients by `mrn` (`updated_at` set explicitly) |
-| C13 | provider 1's next five live visits with a position |
-| C14 | reschedule: to a free slot, a 15-minute shift into a neighbour, onto a taken start, unknown id |
-| C15 | free slots per weekday of one week, providers 2 and 4 |
-| C16 | delete a patient with visits, an idle patient, a provider with slots |
+| C08 | patients with no appointment (`NOT IN`) Cov: S.in.null_member, S.null.in_predicate |
+| C09 | sweep past `booked` to `no_show`: swept, left, total Cov: S.time.precision, S.bulk.sizes |
+| C10 | free 30-minute starts for five provider-days Cov: S.time.range |
+| C11 | live appointments per month of the start Cov: S.time.range |
+| C12 | upsert patients by `mrn` (`updated_at` set explicitly) Cov: S.str.case, E.race.unique |
+| C13 | provider 1's next five live visits with a position Cov: S.sort.ties |
+| C14 | reschedule: to a free slot, a 15-minute shift into a neighbour, onto a taken start, unknown id Cov: E.violation.unique |
+| C15 | free slots per weekday of one week, providers 2 and 4 Cov: S.time.dst, S.time.range |
+| C16 | delete a patient with visits, an idle patient, a provider with slots Cov: E.violation.fk |
 
 Order rules: every list ends in a unique key or a total order. SQLite timestamp text: the Ruby side prepends the booking app's six-digit-fraction shim. Invariants: [`invariants.sql`](invariants.sql).

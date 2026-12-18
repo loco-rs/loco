@@ -7,8 +7,8 @@ Not in `inheritance` apps (XJ's trial_xj is an issue tracker; museum has one pol
 | step | covers |
 |---|---|
 | P01 | stored type values: default, `polymorphic_name` override, custom `foreign_type` |
-| P02 | `includes(:subject)` across three types: records and one SELECT per type |
-| P03 | `where(subject: record)` and `where(subject: [a, b])` across types |
+| P02 | `includes(:subject)` across three types: records and one SELECT per type Cov: S.rel.poly_unknown |
+| P03 | `where(subject: record)` and `where(subject: [a, b])` across types Cov: S.rel.poly_unknown |
 | P04 | `has_many as:` read, inverse set without a query |
 | P05 | `has_one as:` with `dependent: :destroy`, `has_many as:` dependent |
 | P06 | `joins(:subject)` is refused (`EagerLoadPolymorphicError`; no typed form, compile error) |

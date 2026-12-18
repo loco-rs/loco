@@ -19,4 +19,4 @@ Loco returns `Err` where Rails returns `false`; a step prints `failed`/`ok` for 
 | H07-H08 | `prepend: true` on `before_validation`, `before_save`, `around_save`, `before_destroy`; an `after_save` with `prepend: true` keeps its place |
 | H09-H10 | `update_columns` / `update_column`: no callbacks, no validation, no `updated_at`; a halting title is written |
 | H11 | an exception in `after_save` unwinds through the `around_save` callbacks |
-| H12 | a halted create inside an outer transaction does not roll the outer one back |
+| H12 | a halted create inside an outer transaction does not roll the outer one back Cov: C.tx |

@@ -174,6 +174,9 @@ Related compile errors, all from the `#[model]` struct:
 | ``column `X` is `T`; it cannot be compared with `U` `` | a non-null column compares with the value itself (`.eq(id)`), not `Some(id)`; `None` is `.is_null()` |
 | `` `From<i32>` is not implemented for `Id<Post>` `` | ids are `i64`. Take `Path(id): Path<i64>` (or `Path<Id<Post>>`) |
 | `` `X` is not part of this query `` | a condition reads a model the query does not join; use a relation condition (`Post::tags.any(Tag::slug.eq(..))`) or join it |
+| `` missing field `x` in initializer of `NewPost` `` (E0063) | a required column was left out of `Post::create(..)`; set it. A `None` in a nullable field of `NewPost` is left out of the INSERT |
+| ``no method named `title` found`` on `Post::new()` / `.change()` | per-field setters are gone: `.set(Post::title, v)`, and `.set(Comment::post, &post)` for a relation |
+| ``cannot write column `x` of `M`: it has no setter`` (E0277) | the column is `readonly` or the `lock_version` column; the ORM writes it, you do not |
 
 ## 8. A private module path that looks public
 

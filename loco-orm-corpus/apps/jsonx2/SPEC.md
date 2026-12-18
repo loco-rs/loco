@@ -9,9 +9,9 @@ Steps print the `to_json` text parsed, plus `keys` (the top-level key order) whe
 | step | covers |
 |---|---|
 | X01 | key order: a model whose struct declares its fields in another order than the table's columns |
-| X02 | every column type: bigint, float, decimal, date, timestamp, boolean, NULL of each |
+| X02 | every column type: bigint, float, decimal, date, timestamp, boolean, NULL of each Cov: S.null.heavy, S.dec.precision, S.time.precision |
 | X03 | `only` in a different order than the columns, a name that is not a column, `except` of the key, `only` + `except` |
 | X04 | nested include, three levels, an `only`, an `except` and a `methods` at each level |
-| X05 | `has_one` include, present and absent |
+| X05 | `has_one` include, present and absent Cov: S.null.heavy |
 | X06 | `root`: a record, a record with a nested include (the include has no root), a list |
 | X07 | `methods` and `only`: the computed key stays, in the order methods then includes |

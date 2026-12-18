@@ -147,7 +147,7 @@ async fn comments_for_post(
     // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
     let post = Post::find(Id::new(id), &ctx.db).await?;
     let comments = Comment::filter(Comment::post_id.eq(post.id))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(&ctx.db)
         .await?;
 

@@ -9,7 +9,7 @@ and the loaded rows show instead of the refusal.
 | step | covers |
 |---|---|
 | Q01 | hit counts inside `cache { }` |
-| Q02 | any write empties the cache |
+| Q02 | any write empties the cache Cov: E.schema.changed_under_cache |
 | Q03 | `uncached { }` inside `cache { }` |
 | Q04 | a dumped and loaded schema cache avoids reflection statements |
 | Q05 | `ignored_columns`: not listed, not selected |

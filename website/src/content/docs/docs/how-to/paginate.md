@@ -36,15 +36,15 @@ pub async fn list(
 ) -> Result<Response> {
     let page = Post::query()
         .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
-        .order_by(Post::id)
+        .order(Post::id)
         .paginate(params.pagination.page, params.pagination.page_size, &ctx.db)
         .await?;
 
-    format::json(Pager::from(page))
+    format::json(Pager::from(page.map(PostDto::from)))
 }
 ```
 
-`filter` takes an `Option<Cond<_>>`, so an absent `?title=` adds no condition. Always give the query an `order_by` — without one, the database is free to return rows in a different order on each page.
+`filter` takes an `Option<Cond<_>>`, so an absent `?title=` adds no condition. Always give the query an `order` — without one, the database is free to return rows in a different order on each page.
 
 ## 3. Paginate a pre-built query
 
@@ -52,7 +52,7 @@ Because `paginate` is just a terminal, there is nothing special about a query yo
 
 ```rust
 let page = Post::filter(Post::user_id.eq(user_id))
-    .order_by(Post::created_at.desc())
+    .order(Post::created_at.desc())
     .paginate(2, 25, &ctx.db)
     .await?;
 ```
@@ -100,7 +100,7 @@ The metadata field names are `PagerMeta`'s, so there is one pagination vocabular
 
 ```rust
 let page = Post::query()
-    .order_by(Post::id)
+    .order(Post::id)
     .paginate(pagination.page, pagination.page_size, &ctx.db)
     .await?;
 

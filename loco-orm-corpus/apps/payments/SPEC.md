@@ -12,18 +12,18 @@ doubles see the same ties as exact decimals (the caveat on `round_mode`). The CH
 
 | step | covers |
 |---|---|
-| P01 | per-currency `count`, `sum`, `min`, `max`, `avg_decimal` over `Decimal(18,4)` |
-| P02 | the rate that applies on a weekend: newest on or before the day, `row_number() = 1` in a derived table; a day before any rate gives nothing |
-| P03 | USD value of each payment: `Payment::amount * FxRate::usd_per_unit` over a join, rounded in SQL by `round`, `round_mode(HalfEven)`, `round_mode(Floor)` |
-| P04 | per-currency digits (exponent − 1, so `.x5` amounts tie): half away vs half even vs toward zero |
-| P05 | rounding drift: `sum(round(x))` vs `round(sum(x))` vs the half-even sum |
-| P06 | idempotent capture: a replayed key returns the first row, nothing is captured twice, `captured` rebuilt from `sum(captures)` |
-| P07 | an over-capture trips the CHECK inside a transaction and rolls back whole (`check_violation`) |
-| P08 | split 45.50 into three cent-exact captures (floor share, remainder to the first) |
+| P01 | per-currency `count`, `sum`, `min`, `max`, `avg_decimal` over `Decimal(18,4)` Cov: S.dec.precision |
+| P02 | the rate that applies on a weekend: newest on or before the day, `row_number() = 1` in a derived table; a day before any rate gives nothing Cov: S.time.range |
+| P03 | USD value of each payment: `Payment::amount * FxRate::usd_per_unit` over a join, rounded in SQL by `round`, `round_mode(HalfEven)`, `round_mode(Floor)` Cov: S.dec.precision |
+| P04 | per-currency digits (exponent − 1, so `.x5` amounts tie): half away vs half even vs toward zero Cov: S.dec.precision |
+| P05 | rounding drift: `sum(round(x))` vs `round(sum(x))` vs the half-even sum Cov: S.dec.precision |
+| P06 | idempotent capture: a replayed key returns the first row, nothing is captured twice, `captured` rebuilt from `sum(captures)` Cov: E.violation.unique |
+| P07 | an over-capture trips the CHECK inside a transaction and rolls back whole (`check_violation`) Cov: C.tx, C.tx.failed, E.violation.check |
+| P08 | split 45.50 into three cent-exact captures (floor share, remainder to the first) Cov: S.dec.precision |
 | P09 | bulk status transitions with `update_all` over column-to-column comparisons |
 | P10 | running captured total per payment: `sum(..).over(partition by payment order by id)` |
-| P11 | a currency with no rate converts to NULL through a LEFT JOIN, never zero |
-| P12 | database refusals by label: foreign key, zero capture, duplicate rate, negative rate, `captured > amount` |
+| P11 | a currency with no rate converts to NULL through a LEFT JOIN, never zero Cov: S.null.heavy |
+| P12 | database refusals by label: foreign key, zero capture, duplicate rate, negative rate, `captured > amount` Cov: E.violation.fk, E.violation.check, E.violation.unique |
 
 ## Gaps
 

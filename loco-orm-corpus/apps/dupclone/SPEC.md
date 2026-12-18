@@ -5,12 +5,12 @@ Rails: `dup`, `clone`, `becomes`, `becomes!`, an `initialize_dup` hook that copi
 
 | step | covers |
 |---|---|
-| D01 | `dup`: no id, timestamps nil, lock version 0, the rest copied, not equal to the original |
+| D01 | `dup`: no id, timestamps nil, lock version 0, the rest copied, not equal to the original Cov: S.null.heavy |
 | D02 | `clone`: same id, persisted, equal to the original |
 | D03 | a clone shares its attributes with the original (n_a, below) |
 | D04 | a dup of a record with unsaved changes holds them and is dirty against the column defaults |
 | D05 | `initialize_dup` |
-| D06 | saving a dup: the unique slug refuses the plain dup (`taken`), the hooked dup saves with a new id, `created_at` = NOW, lock 0; comments are not copied |
+| D06 | saving a dup: the unique slug refuses the plain dup (`taken`), the hooked dup saves with a new id, `created_at` = NOW, lock 0; comments are not copied Cov: E.violation.unique |
 | D07 | an STI record dups as its own class and keeps its kind |
 | D08 | `becomes`, `becomes!` and its `kind_change`; saved |
 | D09 | a dup of a destroyed record and of a dup |

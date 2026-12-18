@@ -1,16 +1,41 @@
 # qgen, ActiveRecord side: same JSON trees as qgen/loco, one result per line.
 # usage: ruby ar.rb <sqlite-path | postgres-url> < trees.jsonl
 require "json"
+require "time"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
-class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
+class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id, dependent: :destroy; has_many :comments, through: :posts; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id, dependent: :destroy
+  enum :status, %w[draft review published archived].index_by(&:itself)
+end
 class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
-COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status],
+COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
+
+def jv(x)
+  x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
+end
+
+# N7 (applied only when QGEN_N7=1, to classify a finding): Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
+# stores and binds "2024-06-15 12:00:00.000000", so a string compare between the two misses. The oracle
+# binds loco's format; see NORMALISE.md.
+TS_COLS = %w[published_at].freeze
+def tsv(c, v)
+  return v unless ENV["QGEN_N7"] == "1" && TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  Arel::Nodes::Quoted.new(Time.iso8601(v).utc.strftime("%Y-%m-%d %H:%M:%S.%6N"))  # Quoted: skip AR's own cast
+end
+
+# AR writes whole-second SQLite timestamps without the fraction; widen them to loco's text format so both
+# sides hold and compare the same bytes (N7).
+def ts_fixup
+  return unless ENV["QGEN_N7"] == "1" && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  TS_COLS.each do |c|
+    ActiveRecord::Base.connection.execute("UPDATE posts SET #{c} = #{c} || '.000000' WHERE #{c} IS NOT NULL AND #{c} NOT LIKE '%.%'")
+  end
+end
 
 # Arel node for a filter. Comparison nodes go through Arel so the quoting is AR's own.
 def node(t, f)
@@ -22,12 +47,12 @@ def node(t, f)
   when "not" then Arel::Nodes::Not.new(node(t, v))
   when "cmp"
     c = at[v["col"]]
-    val = v["val"]
+    val = tsv(v["col"], v["val"])
     case v["op"]
     when "eq" then c.eq(val) when "ne" then c.not_eq(val) when "lt" then c.lt(val)
     when "le" then c.lteq(val) when "gt" then c.gt(val) when "ge" then c.gteq(val)
     end
-  when "in" then at[v["col"]].in(v["vals"])
+  when "in" then at[v["col"]].in(v["vals"].map { |x| tsv(v["col"], x) })
   when "like" then Arel::Nodes::Matches.new(at[v["col"]], Arel::Nodes.build_quoted(v["pat"]), nil, true)
   when "null" then v["is"] ? at[v["col"]].eq(nil) : at[v["col"]].not_eq(nil)
   when "rel" then rel_node(t, v)
@@ -95,10 +120,21 @@ def run(tree)
     g = rel.group(t.arel_table[tree["group"]])
     g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
     return g.count.map { |k, n| [k, n] }
+  when "agg", "gagg"
+    col = t.arel_table[tree["col"]]
+    fn = {"sum" => :sum, "min" => :minimum, "max" => :maximum, "avg" => :average}.fetch(tree["fn"])
+    norm = ->(v) { v.nil? ? nil : (tree["fn"] == "avg" ? (v.to_f * 1e6).round / 1e6 : v.to_i) }
+    if tree["op"] == "agg"
+      v = rel.except(:order).public_send(fn, tree["col"])
+      return norm.(v)
+    end
+    g = rel.group(t.arel_table[tree["group"]])
+    g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
+    return g.public_send(fn, tree["col"]).map { |k, v| [k, norm.(v)] }
   when "preload"
     reflection = t.reflect_on_association(tree["rel"].to_sym)
     return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
-  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] } }
+  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, jv(r[c])] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }
   when "exists" then rel.exists?
@@ -107,7 +143,7 @@ def run(tree)
 end
 
 def row_json(table, r)
-  COLS[table].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] }
+  COLS[table].to_h { |c| [c, jv(r[c])] }
 end
 
 def refv(v, made)
@@ -123,6 +159,7 @@ def step(s, made)
     attrs = (s["vals"] || {}).to_h { |c, v| [c, refv(v, made)] }
     r = t.create!(attrs)
     made[s["as"]] = r.id if s["as"]
+    ts_fixup
     "created"
   when "update"
     sets, binds = [], []
@@ -130,8 +167,12 @@ def step(s, made)
       if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
       else sets << "#{c} = ?"; binds << v end
     end
-    t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    n = t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    ts_fixup
+    n
   when "delete" then t.where(node(t, s["where"])).delete_all
+  when "destroy" then t.where(node(t, s["where"])).destroy_all.size
+  when "assoc" then t.where(node(t, s["where"])).order(:id).map { |r| r.public_send(s["rel"]).count }
   when "count" then t.where(node(t, s["where"])).count
   else raise "step #{s["w"]}"
   end

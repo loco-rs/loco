@@ -33,6 +33,14 @@ impl<'a> Erased<'a> {
     pub(crate) fn new(inner: &'a dyn DynExec) -> Self {
         Self { inner }
     }
+
+    fn exec(&self) -> &dyn DynExec {
+        self.inner
+    }
+
+    fn direct(&self) -> Option<&Db> {
+        self.inner.dyn_as_db()
+    }
 }
 
 impl sealed::Sealed for Erased<'_> {}
@@ -42,13 +50,29 @@ impl sealed::Sealed for Erased<'_> {}
 /// [`Db::connect`] opened). Resolved once, by [`Current::get`]; answers every call as that
 /// executor does.
 #[derive(Clone)]
-pub struct Current {
-    inner: Arc<dyn DynExec>,
+pub struct Current(pub(crate) Slot);
+
+/// The default database is held as itself: resolving it allocates nothing.
+#[derive(Clone)]
+pub(crate) enum Slot {
+    Db(Db),
+    Shared(Arc<dyn DynExec>),
 }
 
 impl Current {
-    pub(crate) fn new(inner: Arc<dyn DynExec>) -> Self {
-        Self { inner }
+    /// A bare database (not a wrapper around one) answers the async calls unboxed.
+    fn direct(&self) -> Option<&Db> {
+        match &self.0 {
+            Slot::Db(db) => Some(db),
+            Slot::Shared(inner) => inner.dyn_as_db(),
+        }
+    }
+
+    fn exec(&self) -> &dyn DynExec {
+        match &self.0 {
+            Slot::Db(db) => db,
+            Slot::Shared(inner) => &**inner,
+        }
     }
 }
 
@@ -92,12 +116,17 @@ macro_rules! dyn_exec {
     };
     (@to_dyn sync $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $name(&self, $($arg: $t),*) -> $ret {
-            self.inner.$dyn($($arg),*)
+            self.exec().$dyn($($arg),*)
         }
     };
     (@to_dyn async $name:ident $dyn:ident ($($arg:ident: $t:ty),*) -> $ret:ty) => {
         fn $name(&self, $($arg: $t),*) -> impl Future<Output = Result<$ret>> + Send {
-            self.inner.$dyn($($arg),*)
+            async move {
+                match self.direct() {
+                    Some(db) => db.$name($($arg),*).await,
+                    None => self.exec().$dyn($($arg),*).await,
+                }
+            }
         }
     };
 }
@@ -130,5 +159,6 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __dirty_cache dyn_dirty_cache() -> ();
     sync __hooks dyn_hooks() -> Option<&Arc<Hooks>>;
     sync __pool dyn_pool() -> Option<&Db>;
+    sync __as_db dyn_as_db() -> Option<&Db>;
     sync __bulk_pool dyn_bulk_pool() -> Option<&Db>;
 });

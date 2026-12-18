@@ -16,4 +16,4 @@ Not repeated here, because `callbackscope` (D1925) has them: `after_initialize` 
 | X07 | create, update (changed and unchanged) and destroy of a book touch the author and the publisher |
 | X08 | `touch` of a named column and of an explicit time |
 | X09 | `before_destroy` halt declared before the dependents: the books survive, none is destroyed |
-| X10 | `before_destroy` halt declared after the dependents: the parcels were destroyed, the transaction rolls them back |
+| X10 | `before_destroy` halt declared after the dependents: the parcels were destroyed, the transaction rolls them back Cov: C.tx, C.tx.failed |

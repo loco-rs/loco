@@ -162,8 +162,8 @@ impl<T: validator::Validate> ValidatorTrait for T {
     }
 }
 
-/// Implement `Validatable` for `ActiveModel` when you want it to have a
-/// `validate()` function.
+/// Implement `Validatable` for a model or params struct when you want it to
+/// have a `validate()` function backed by the `validator` crate.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Validatable`",
     label = "this type must implement `Validatable`",

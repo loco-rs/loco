@@ -8,10 +8,10 @@ Cov: `belongs_to touch: true` and `touch: :column` cascading through two levels 
 | TC02 | `touch: :edited_at`: the named column and `updated_at` |
 | TC03 | update that changes, no-op save, destroy: which parents move |
 | TC04 | `touch(time:)`, touch with an extra column |
-| TC05 | `touch_later` coalesced in a transaction |
-| TC06 | `touch_later` rolled back with its savepoint |
+| TC05 | `touch_later` coalesced in a transaction Cov: C.tx |
+| TC06 | `touch_later` rolled back with its savepoint Cov: C.savepoint.d1, C.tx.failed |
 | TC07 | `no_touching` on a model and global |
-| TC08 | `record_timestamps` on `insert_all` / `upsert_all` |
+| TC08 | `record_timestamps` on `insert_all` / `upsert_all` Cov: S.bulk.sizes |
 | TC09 | `record_timestamps = false` on a model |
 | TC10 | `cache_key`, `cache_version`, `cache_key_with_version` |
 | TC11 | `update_all` and `updated_at` |

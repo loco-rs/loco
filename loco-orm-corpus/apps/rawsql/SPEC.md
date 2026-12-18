@@ -10,6 +10,6 @@ per adapter, `exec_update` / `exec_delete` / `insert` counts. Table `items`. Rai
 | R02 | `select_all`: columns and rows | `{columns, rows}` |
 | R03 | `select_value`, `select_values`, `select_rows` | values |
 | R04 | `exec_query` on an empty result keeps its columns | `{columns, rows}` |
-| R05 | `sanitize_sql_array`, `sanitize_sql_like` | text |
-| R06 | `quote` of a string, integers, floats (incl. NaN), nil, booleans, a decimal, a date, a time | literals |
-| R07 | `exec_update`, `exec_delete`, `insert` | counts, new id |
+| R05 | `sanitize_sql_array`, `sanitize_sql_like` Cov: S.str.like_meta, S.str.quoting | text |
+| R06 | `quote` of a string, integers, floats (incl. NaN), nil, booleans, a decimal, a date, a time Cov: S.str.quoting, S.float.special, S.time.precision, S.bool.repr | literals |
+| R07 | `exec_update`, `exec_delete`, `insert` Cov: S.rows.single | counts, new id |

@@ -9,8 +9,8 @@ foreground one.
 |---|---|
 | R01 | `select` with computed columns (`pages * 2`, `upper(title)`) read back |
 | R02 | `pluck` over a join with qualified names (`authors.name`, `books.title`) |
-| R03 | `pick`: one column, two columns, no row |
-| R04 | `ids` over a join: duplicated, then `distinct` |
-| R05 | `distinct` pluck of one column, of two |
+| R03 | `pick`: one column, two columns, no row Cov: S.rows.empty |
+| R04 | `ids` over a join: duplicated, then `distinct` Cov: S.dup.values, S.rel.fanout |
+| R05 | `distinct` pluck of one column, of two Cov: S.dup.values |
 | R06 | an async read inline equals the foreground read |
-| R07 | `select` and `count`: `select(:genre).count`, `distinct.count`, `select(:genre).distinct.count` |
+| R07 | `select` and `count`: `select(:genre).count`, `distinct.count`, `select(:genre).distinct.count` Cov: S.dup.values |

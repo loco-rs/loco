@@ -14,13 +14,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCHEMA = json.load(open(os.path.join(HERE, "schema.json")))
 REGRESSIONS = os.environ.get("QGEN_REGRESSIONS") or os.path.join(ROOT, "loco-orm-corpus", "maturity", "regressions")
-# Columns the Loco model declares (published_at is not mapped yet).
-COLS = {t: {c: k for c, k in d["columns"].items() if c != "published_at"} for t, d in SCHEMA["tables"].items()}
+COLS = {t: dict(d["columns"]) for t, d in SCHEMA["tables"].items()}
 POOL = {"int": [0, 1, 2, 3, 5, 17, 18, 30, 100, 2**31 - 1], "text": ["Ada", "Bo", "alpha", "Gamma", "", "100%", "x y", "published", "draft", "Oslo", "naïve"],
-        "bool": [True, False]}
+        "bool": [True, False],
+        "ts": ["2024-01-01T00:00:00.000000Z", "2024-03-05T07:00:00.000000Z", "2024-06-15T12:00:00.000000Z", "2024-06-15T12:00:00.000001Z", "2024-12-28T23:00:00.000000Z", "2025-01-01T00:00:00.000000Z", "1999-12-31T23:59:59.999999Z"]}
 LIKE_PATS = ["%a%", "A%", "%o", "_o", "%", "", "a_b", "%\\%%", "x y", "%ï%"]
 
+ENUMS = SCHEMA.get("enums", {})
 def kind(k): return k.rstrip("?")
+def enum_vals(table, c): return ENUMS[f"{table}.{c}"]
 def nullable(k): return k.endswith("?")
 
 def gen_pred(r, table):
@@ -31,11 +33,12 @@ def gen_pred(r, table):
     if b == "pk": b = "int"
     def val():
         if c == "id" or c.endswith("_id"): return r.randint(0, 30)
+        if b == "enum": return r.choice(enum_vals(table, c))
         return r.choice(POOL[b])
     if w == "null": return {"null": {"col": c, "is": r.random() < .5}}
     if w == "like": return {"like": {"col": c, "pat": r.choice(LIKE_PATS)}}
     if w == "in": return {"in": {"col": c, "vals": [val() for _ in range(r.randint(0, 4))]}}
-    ops = ["eq", "ne"] if b in ("bool", "text") and r.random() < .6 else ["eq", "ne", "lt", "le", "gt", "ge"]
+    ops = ["eq", "ne"] if b == "enum" or (b in ("bool", "text") and r.random() < .6) else ["eq", "ne", "lt", "le", "gt", "ge"]
     return {"cmp": {"col": c, "op": r.choice(ops), "val": val()}}
 
 # insub: (table, via) -> (own column, target table, target column)
@@ -47,7 +50,7 @@ def gen_sub(r, table, depth, subs, ctx):
     # in Loco and Rails), "free" (under or/not: an EXISTS subquery) or "subtop" (top of a sub-filter,
     # where lifting is not modelled, so only `any`)
     if r.random() < .5:
-        rel = r.choice(sorted(SCHEMA["assocs"][table]))
+        rel = r.choice(sorted(k for k, a in SCHEMA["assocs"][table].items() if "through" not in a))  # no fk to correlate on: sub-filters skip through
         tgt = SCHEMA["assocs"][table][rel]["table"]
         node = {"rel": rel, "kind": r.choice(["any"] if ctx == "subtop" else ["exists", "missing", "any"])}
     else:
@@ -86,9 +89,21 @@ def gen_tree(r):
     elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
-        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id")]
-        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
+        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
+        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {}),
+             **({"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .3 else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
+    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:  # (distinct is added below)
+        icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
+        if icols:
+            w = {"where": t["where"]} if "where" in t else {}
+            jn = {"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .35 else {}  # aggregate over a join
+            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w, **jn}
+            if r.random() < .35: t["distinct"] = True  # SUM/AVG/MIN/MAX(DISTINCT col)
+            if r.random() < .65:
+                gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
+                t["op"] = "gagg"; t["group"] = r.choice(gcols)
+                if r.random() < .7: t["having"] = r.randint(2, 6)
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -115,8 +130,10 @@ def binary(*envs):
 
 def loco_cmd(): return [binary("QGEN_LOCO")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
+N7_NORM = False  # set while re-running a case to classify it as N7
 def ar_env(target=""):
     e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
+    if N7_NORM: e["QGEN_N7"] = "1"
     if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
@@ -141,7 +158,23 @@ def metamorphic(t):
     if t["op"] == "group" and "having" in t:
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
-        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {}), **({"join": t["join"]} if "join" in t else {})}))
+    if t["op"] == "gagg" and "having" not in t:
+        d.append(("aggwhole", {k: v for k, v in t.items() if k not in ("group", "having")} | {"op": "agg"}))
+    if t["op"] == "gagg" and "having" in t:
+        d.append(("aggnohaving", {k: v for k, v in t.items() if k != "having"}))
+        d.append(("aggcount", {k: v for k, v in t.items() if k not in ("fn", "col")} | {"op": "group"}))
+    if t["op"] in ("rows", "ids") and total(t) and t.get("limit") and not t.get("distinct") and not t.get("join"):
+        lim = t["limit"]; whole = {k: v for k, v in t.items() if k not in ("limit", "offset")}
+        d.append(("whole", whole))
+        for i in range(4): d.append((f"page{i}", {**whole, "limit": lim, "offset": t.get("offset", 0) + i * lim}))
+    wj = json.dumps(t.get("where"))
+    if t["op"] in ("rows", "ids") and not t.get("join") and '"exists"' not in wj and '"missing"' not in wj and sum(map(ord, json.dumps(t, sort_keys=True))) % 3 == 0:
+        # walking the filtered table in batches or by keyset cursor visits the id-ordered rows once each
+        w = {"table": t["table"], **({"where": t["where"]} if "where" in t else {})}
+        size = 1 + sum(map(ord, json.dumps(t, sort_keys=True))) % 7
+        d += [("walkref", {**w, "op": "ids", "order": [{"col": "id", "dir": "asc"}]}), ("batched", {**w, "op": "batched", "size": size}),
+              ("keyset_asc", {**w, "op": "keyset", "size": size, "dir": "asc"}), ("keyset_desc", {**w, "op": "keyset", "size": size, "dir": "desc"})]
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -163,6 +196,18 @@ def check_meta(t, res):
     if "nohaving" in res and "ok" in base and "ok" in res["nohaving"]:
         want = [x for x in res["nohaving"]["ok"] if x[1] >= t["having"]]
         if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having != filtered groups")
+    if "aggwhole" in res and "ok" in base and "ok" in res["aggwhole"]:
+        vals = [v for _, v in base["ok"] if v is not None]
+        whole = res["aggwhole"]["ok"]
+        if t["fn"] == "sum": want = sum(vals)
+        elif t["fn"] == "min": want = min(vals) if vals else None
+        elif t["fn"] == "max": want = max(vals) if vals else None
+        else: want = "skip"
+        if want != "skip" and want != whole: out.append(f"group {t['fn']}s combine to {want}, whole is {whole}")
+    if "aggnohaving" in res and "ok" in base and "ok" in res["aggnohaving"] and "aggcount" in res and "ok" in res["aggcount"]:
+        keep = {json.dumps(k) for k, n in res["aggcount"]["ok"]}
+        want = [x for x in res["aggnohaving"]["ok"] if json.dumps(x[0]) in keep]
+        if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having drops the wrong groups")
     if "count" in res and "ok" in base and "ok" in res["count"]:
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
@@ -170,6 +215,14 @@ def check_meta(t, res):
     if "joincount" in res and "ok" in base and "ok" in res["joincount"] and not (t.get("limit") is not None or t.get("offset")):
         n = sum(len(x["ids"]) for x in base["ok"])
         if n != res["joincount"]["ok"]: out.append(f"preload children {n} != inner-join count {res['joincount']['ok']}")
+    if "whole" in res and all("ok" in res[k] for k in ("whole", "page0", "page1", "page2", "page3")):
+        lim, off = t["limit"], t.get("offset", 0)
+        got = [x for i in range(4) for x in res[f"page{i}"]["ok"]]
+        if got != res["whole"]["ok"][off:off + 4 * lim]: out.append("pages concatenated != whole")
+    if "walkref" in res and "ok" in res["walkref"]:
+        ref = res["walkref"]["ok"]
+        for role, want in (("batched", ref), ("keyset_asc", ref), ("keyset_desc", ref[::-1])):
+            if "ok" in res[role] and res[role]["ok"] != want: out.append(f"{role} walk != id-ordered ids")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
@@ -181,6 +234,20 @@ def likes(f):
     if k == "not": return likes(v)
     if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
+
+# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case matching one is only a
+# candidate: the run classifies it as an xfail ("known_divergences" in result.json) only if it passes when rerun with the
+# divergence normalised away (QGEN_N7=1); otherwise it stays a finding. Delete the entry when the fix lands.
+def _n7(t, dialect):
+    # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
+    return dialect == "sqlite" and '"published_at"' in json.dumps(t)
+def _n8(t, dialect):
+    # grouped distinct.sum / distinct.average: Rails sends SUM/AVG(DISTINCT col), loco-orm sums every row
+    return t.get("op") == "gagg" and t.get("distinct") is True and t.get("fn") in ("sum", "avg")
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N8", "CORE-2", _n8)]
+
+def known_divergence(t, dialect):
+    return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
 
 def cross_rule(t):
     """Closed list of known native differences between sqlite and postgres (qgen/NORMALISE.md).
@@ -234,7 +301,7 @@ def shrinks(t):
     if t["op"] == "group" and "having" in t:
         u = copy.deepcopy(t); del u["having"]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("fn", None); u.pop("col", None); u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u
