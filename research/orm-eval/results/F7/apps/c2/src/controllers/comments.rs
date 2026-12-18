@@ -20,9 +20,9 @@ async fn create(
 ) -> Result<Response> {
     let post = Post::find(Id::new(post_id), &ctx.db).await?;
     let comment = Comment::new()
-        .post_id(post.id)
-        .author_id(Id::new(new.author_id))
-        .body(new.body)
+        .set(Comment::post_id, post.id)
+        .set(Comment::author_id, Id::new(new.author_id))
+        .set(Comment::body, new.body)
         .create(&ctx.db)
         .await?;
     let author = User::find(comment.author_id, &ctx.db).await?;
