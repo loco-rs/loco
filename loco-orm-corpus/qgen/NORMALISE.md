@@ -63,3 +63,7 @@ through the table dump after every sequence. Steps that move it: `create` and
 `destroy` on posts, and `reassign` (per-row `author_id` update, so the cache is
 decremented on the old author and incremented on the new one). Nothing is
 normalised: any difference in the cache value is a finding.
+
+## has_one through
+
+`comments.post_author` is `has_one :post_author, through: :post, source: :author` (loco-orm: `has_one(post_author: Author, through = post, source = author)`). It is joined (inner/left), preloaded (`includes`) and read after writes through `assoc`. A comment without a reachable author yields no id on both sides (loco-orm `Option`, Rails `nil`); nothing else is normalised.

@@ -40,6 +40,7 @@ def cells_seq(qgen, t):
         if w == "reassign" or (w in ("create", "destroy") and x["table"] == "posts"): F.add("F.rel.counter_cache")
         if w == "destroy": F.add("F.rel.dependent_delete")
         if w == "assoc" and (x["table"], x["rel"]) == ("authors", "comments"): F.add("F.rel.has_many_through")
+        if w == "assoc" and x["rel"] == "post_author": F.add("F.rel.has_one_through")
         if w == "update" and any(isinstance(v, dict) for v in x["set"].values()): F.add("F.write.increment")
         if x.get("where"):
             f2 = set(); S.update("S." + z for z in walk(qgen, x["table"], x["where"], f2)); F.update("F." + z for z in f2)
@@ -58,8 +59,9 @@ def cells(qgen, t):
     j = t.get("join")
     if j:
         F.add("join.inner" if j["kind"] == "inner" else "join.left"); F.add("join.relation")
+        if j["rel"] == "post_author": F.add("rel.has_one_through")
     if t["op"] == "preload":
-        F.add("preload.with"); F.add("rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
+        F.add("preload.with"); F.add("rel.has_one_through" if t.get("rel") == "post_author" else "rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
     if t["op"] == "group":
         F.discard("find.exists"); F.add("agg.count"); F.add("agg.group_by")
         if "having" in t: F.add("agg.having")
