@@ -292,26 +292,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         pool.set_activated(true);
         pool.prepopulate().await.ok();
     }
-    // Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`, `keepalive`;
-    // `nil`: none).
-    let every = match config.reaping {
-        Some(every) => every,
-        None => Some(
-            [
-                Some(Duration::from_secs(20)),
-                config.idle_timeout,
-                config.max_lifetime,
-                config.keepalive,
-            ]
-            .into_iter()
-            .flatten()
-            .min()
-            .unwrap_or(Duration::from_secs(20)),
-        ),
-    };
-    if let Some(every) = every {
-        pool.start_reaper(every);
-    }
+    pool.start_reaper(config);
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);

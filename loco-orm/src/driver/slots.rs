@@ -586,10 +586,19 @@ impl<C: SlotConn> SlotPool<C> {
         *lock(&self.inner.after_release) = Some(hook);
     }
 
-    /// Rails' `Reaper`: every `every`, return abandoned leases and close old and idle slots, keep
+    /// Rails' `Reaper`: every `reaping_frequency` (unset: the least of 20 s, `idle_timeout`, `max_age`,
+    /// `keepalive`; `nil`: none), return abandoned leases and close old and idle slots, keep
     /// the minimum, connect the ones that may, and ping the quiet ones. The pool is registered with the
     /// reaper of its frequency, which forgets it when the pool is gone or discarded.
-    pub(crate) fn start_reaper(&self, every: Duration) {
+    pub(crate) fn start_reaper(&self, config: &super::PoolConfig) {
+        let idle = [config.idle_timeout, config.max_lifetime, config.keepalive];
+        let least = idle
+            .into_iter()
+            .flatten()
+            .fold(Duration::from_secs(20), Duration::min);
+        let Some(every) = config.reaping.unwrap_or(Some(least)) else {
+            return;
+        };
         let reaper = Reaper::new(Arc::clone(&self.inner.maint), Some(every.as_secs_f64()));
         reaper.run();
         *lock(&self.inner.reaper) = Some(reaper);
