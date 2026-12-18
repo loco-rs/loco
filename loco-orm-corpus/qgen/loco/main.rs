@@ -44,7 +44,9 @@ fn as_i64(v: &Value) -> Res<i64> {
     v.as_i64().ok_or_else(|| format!("expected int, got {v}"))
 }
 fn as_str(v: &Value) -> Res<String> {
-    v.as_str().map(str::to_owned).ok_or_else(|| format!("expected text, got {v}"))
+    v.as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| format!("expected text, got {v}"))
 }
 fn as_bool(v: &Value) -> Res<bool> {
     v.as_bool().ok_or_else(|| format!("expected bool, got {v}"))
@@ -134,12 +136,24 @@ macro_rules! tables {
 }
 
 macro_rules! conv {
-    (pk, $v:expr) => { Id::from(as_i64($v)?) };
-    (int, $v:expr) => { as_i64($v)? };
-    (intn, $v:expr) => { as_i64($v)? };
-    (text, $v:expr) => { as_str($v)? };
-    (textn, $v:expr) => { as_str($v)? };
-    (bool, $v:expr) => { as_bool($v)? };
+    (pk, $v:expr) => {
+        Id::from(as_i64($v)?)
+    };
+    (int, $v:expr) => {
+        as_i64($v)?
+    };
+    (intn, $v:expr) => {
+        as_i64($v)?
+    };
+    (text, $v:expr) => {
+        as_str($v)?
+    };
+    (textn, $v:expr) => {
+        as_str($v)?
+    };
+    (bool, $v:expr) => {
+        as_bool($v)?
+    };
 }
 
 macro_rules! cmp_arm {
@@ -167,18 +181,42 @@ macro_rules! in_arm {
     }};
 }
 macro_rules! like_arm {
-    ($m:ident, $c:ident, text, $p:expr) => { Ok(super::$m::$c.like($p)) };
-    ($m:ident, $c:ident, textn, $p:expr) => { Ok(super::$m::$c.like($p)) };
-    ($m:ident, $c:ident, $k:ident, $p:expr) => { Err(format!("like on non-text column {}", stringify!($c))) };
+    ($m:ident, $c:ident, text, $p:expr) => {
+        Ok(super::$m::$c.like($p))
+    };
+    ($m:ident, $c:ident, textn, $p:expr) => {
+        Ok(super::$m::$c.like($p))
+    };
+    ($m:ident, $c:ident, $k:ident, $p:expr) => {
+        Err(format!("like on non-text column {}", stringify!($c)))
+    };
 }
 macro_rules! null_arm {
-    ($m:ident, $c:ident, intn, $is:expr) => { Ok(if $is { super::$m::$c.is_null() } else { super::$m::$c.is_not_null() }) };
-    ($m:ident, $c:ident, textn, $is:expr) => { Ok(if $is { super::$m::$c.is_null() } else { super::$m::$c.is_not_null() }) };
-    ($m:ident, $c:ident, $k:ident, $is:expr) => { Err(format!("null test on NOT NULL column {}", stringify!($c))) };
+    ($m:ident, $c:ident, intn, $is:expr) => {
+        Ok(if $is {
+            super::$m::$c.is_null()
+        } else {
+            super::$m::$c.is_not_null()
+        })
+    };
+    ($m:ident, $c:ident, textn, $is:expr) => {
+        Ok(if $is {
+            super::$m::$c.is_null()
+        } else {
+            super::$m::$c.is_not_null()
+        })
+    };
+    ($m:ident, $c:ident, $k:ident, $is:expr) => {
+        Err(format!("null test on NOT NULL column {}", stringify!($c)))
+    };
 }
 macro_rules! row_arm {
-    ($e:expr, pk) => { json!($e.into_inner()) };
-    ($e:expr, $k:ident) => { json!($e) };
+    ($e:expr, pk) => {
+        json!($e.into_inner())
+    };
+    ($e:expr, $k:ident) => {
+        json!($e)
+    };
 }
 
 tables! {
@@ -189,12 +227,20 @@ tables! {
 
 #[tokio::main]
 async fn main() {
-    let target = std::env::args().nth(1).expect("usage: qgen-loco <sqlite-path|postgres-url>");
-    let url = if target.starts_with("postgres") { target } else { format!("sqlite:{target}") };
+    let target = std::env::args()
+        .nth(1)
+        .expect("usage: qgen-loco <sqlite-path|postgres-url>");
+    let url = if target.starts_with("postgres") {
+        target
+    } else {
+        format!("sqlite:{target}")
+    };
     let db = Db::connect(&url).await.expect("connect");
     for line in std::io::stdin().lock().lines() {
         let line = line.expect("stdin");
-        if line.trim().is_empty() { continue; }
+        if line.trim().is_empty() {
+            continue;
+        }
         let t: Value = serde_json::from_str(&line).expect("tree json");
         let r = match t["table"].as_str().unwrap_or("") {
             "authors" => authors::run(&t, &db).await,
@@ -202,6 +248,12 @@ async fn main() {
             "comments" => comments::run(&t, &db).await,
             other => Err(format!("table {other}")),
         };
-        println!("{}", match r { Ok(v) => json!({"ok": v}), Err(e) => json!({"err": e}) });
+        println!(
+            "{}",
+            match r {
+                Ok(v) => json!({"ok": v}),
+                Err(e) => json!({"err": e}),
+            }
+        );
     }
 }
