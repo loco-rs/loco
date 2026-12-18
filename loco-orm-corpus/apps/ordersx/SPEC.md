@@ -4,10 +4,10 @@ Cov: `nulls_first` / `nulls_last`; order by hash with direction; order by an ass
 
 | id | what |
 |---|---|
-| OR01 | NULLS FIRST / LAST on a nullable column, with a tie-break |
-| OR02 | several columns, each with a direction |
-| OR03 | order by a column of the joined table |
-| OR04 | `in_order_of` with a nil, with and without the filter |
-| OR05 | `reverse_order`: over terms, NULL placement, no order (primary key), a keyless table (error) |
-| OR06 | order by `lower(title)`, `length(title)` |
+| OR01 | NULLS FIRST / LAST on a nullable column, with a tie-break Cov: S.sort.nulls, S.sort.ties |
+| OR02 | several columns, each with a direction Cov: S.sort.ties |
+| OR03 | order by a column of the joined table Cov: S.sort.ties |
+| OR04 | `in_order_of` with a nil, with and without the filter Cov: S.null.in_predicate |
+| OR05 | `reverse_order`: over terms, NULL placement, no order (primary key), a keyless table (error) Cov: S.sort.nulls, S.key.none |
+| OR06 | order by `lower(title)`, `length(title)` Cov: S.str.case |
 | OR07 | the table |

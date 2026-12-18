@@ -18,13 +18,13 @@ interop check between the two implementations.
 | step | covers |
 |---|---|
 | V01 | create through the model; reads decrypt, `email` keeps the case written |
-| V02 | deterministic `eq`, `in_list` over candidates, a miss, a clear-text legacy row found by its clear value |
-| V03 | `ignore_case` lookups in any casing; legacy rows (no `original_email`) |
-| V04 | duplicate `ssn` / differently cased `email` / `handle` are `unique_violation`; nothing is created |
+| V02 | deterministic `eq`, `in_list` over candidates, a miss, a clear-text legacy row found by its clear value Cov: S.str.case |
+| V03 | `ignore_case` lookups in any casing; legacy rows (no `original_email`) Cov: S.str.case, S.null.heavy |
+| V04 | duplicate `ssn` / differently cased `email` / `handle` are `unique_violation`; nothing is created Cov: E.violation.unique, S.str.case |
 | V05 | stored forms: deterministic ciphertext (raw, compared), random ciphertext differs for equal values |
-| V06 | rewriting a random column changes its ciphertext; NULL and empty values |
-| V07 | reading and querying clear-text rows (`support_unencrypted_data`) |
-| V08 | `encrypt` converts rows in place; they stay findable |
-| V09 | key rotation: rows under the old keys read and found through previous schemes, `encrypt` re-keys them |
+| V06 | rewriting a random column changes its ciphertext; NULL and empty values Cov: S.null.heavy, S.str.empty_ws |
+| V07 | reading and querying clear-text rows (`support_unencrypted_data`) Cov: S.schema.drift |
+| V08 | `encrypt` converts rows in place; they stay findable Cov: S.ddl.populated |
+| V09 | key rotation: rows under the old keys read and found through previous schemes, `encrypt` re-keys them Cov: S.ddl.populated |
 | V10 | `without_encryption`: raw read, clear-text write read back under `support_unencrypted_data` |
 | V11 | the table as the application sees it |

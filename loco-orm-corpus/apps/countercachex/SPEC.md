@@ -8,7 +8,7 @@ belongs_to with `touch: true` beside its counter. Tables: `posts` (taggings_coun
 | Step | Does | Out |
 |---|---|---|
 | M01 | create taggings; counters after each | `[{op, posts, tags}]` |
-| M02 | destroy one, `delete` (a callbacks-free row delete) another, `delete_all` a relation | counters per op |
-| M03 | reassign a tagging's post and tag | counters |
-| M04 | corrupt counters with SQL, `reset_counters(:taggings)` / through `:tags` | counters |
+| M02 | destroy one, `delete` (a callbacks-free row delete) another, `delete_all` a relation Cov: S.bulk.sizes | counters per op |
+| M03 | reassign a tagging's post and tag Cov: S.null.heavy | counters |
+| M04 | corrupt counters with SQL, `reset_counters(:taggings)` / through `:tags` Cov: S.rel.fanout | counters |
 | M05 | `update_counters`, `increment_counter`/`decrement_counter` | counters |

@@ -15,19 +15,19 @@ A learning platform. Courses hold ordered modules; users enrol (once per course)
 ## Steps
 | id | what |
 |---|---|
-| L01 | catalogue: per-course module count and point sum, prerequisite slug |
-| L02 | enrol: new, duplicate (unique_violation), unknown user (foreign_key_violation) |
-| L03 | upsert, update all columns |
-| L04 | upsert, `attempts = attempts + excluded.attempts` |
-| L05 | upsert, ignore on conflict |
-| L06 | quiz attempts with JSON answers, graded in the app; best score per (enrollment, module) |
-| L07 | leaderboard: sum, rank, dense_rank over the sum |
-| L08 | top two per module: row_number over partition |
-| L09 | complete enrollments in a transaction (incomplete / completed / already) |
-| L10 | certificate unique violation rolls the enrollment update back |
-| L11 | prerequisite ancestors and descendants (recursive CTE) |
-| L12 | missing prerequisites per user |
-| L13 | introduce a cycle, walk it with UNION |
-| L14 | completion stats per course (count FILTER) |
+| L01 | catalogue: per-course module count and point sum, prerequisite slug Cov: S.rel.fanout |
+| L02 | enrol: new, duplicate (unique_violation), unknown user (foreign_key_violation) Cov: E.violation.unique, E.violation.fk |
+| L03 | upsert, update all columns Cov: S.bulk.dup_in_batch |
+| L04 | upsert, `attempts = attempts + excluded.attempts` Cov: S.bulk.dup_in_batch |
+| L05 | upsert, ignore on conflict Cov: S.bulk.dup_in_batch |
+| L06 | quiz attempts with JSON answers, graded in the app; best score per (enrollment, module) Cov: S.json.structure |
+| L07 | leaderboard: sum, rank, dense_rank over the sum Cov: S.sort.ties |
+| L08 | top two per module: row_number over partition Cov: S.sort.ties |
+| L09 | complete enrollments in a transaction (incomplete / completed / already) Cov: C.tx |
+| L10 | certificate unique violation rolls the enrollment update back Cov: C.tx, C.tx.failed, E.violation.unique |
+| L11 | prerequisite ancestors and descendants (recursive CTE) Cov: S.tree.self_ref_50 |
+| L12 | missing prerequisites per user Cov: S.rel.fanout |
+| L13 | introduce a cycle, walk it with UNION Cov: S.tree.self_ref_50 |
+| L14 | completion stats per course (count FILTER) Cov: S.rel.fanout |
 
 `invariants.sql`: lms.inv01 (certificate only for a completed enrollment), lms.inv02 (points within max_points).

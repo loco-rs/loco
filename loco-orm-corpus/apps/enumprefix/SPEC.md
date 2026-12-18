@@ -20,14 +20,14 @@ Enum prefixes, suffixes and the options around them, on one table `gadgets` (fiv
 | P03 | a named prefix and a named suffix |
 | P04 | the bang setters (assign and save) of five columns |
 | P05 | two columns with the same labels move independently |
-| P06 | a key that is not its stored text: where, mapping, raw text, `update_all` |
-| P07 | the array form: mapping, default, scopes |
+| P06 | a key that is not its stored text: where, mapping, raw text, `update_all` Cov: S.enum.values |
+| P07 | the array form: mapping, default, scopes Cov: S.enum.values |
 | P08 | `default:` and what an insert stores |
-| P09 | `validate: true`: unknown label and integer are attribute errors, nothing is saved |
-| P10 | `validate: { allow_nil: true }` |
-| P11 | without `validate`: an unknown label raises; `scopes: false` still allows `where` |
+| P09 | `validate: true`: unknown label and integer are attribute errors, nothing is saved Cov: S.enum.values |
+| P10 | `validate: { allow_nil: true }` Cov: S.enum.values, S.null.heavy |
+| P11 | without `validate`: an unknown label raises; `scopes: false` still allows `where` Cov: S.enum.values |
 | P12 | chains across prefixes, groups, plucks, `exists?` |
-| P13 | `where` with symbol, string, integer, array, nil, `not` |
+| P13 | `where` with symbol, string, integer, array, nil, `not` Cov: S.enum.values, S.in.empty, S.null.in_predicate |
 | P14 | unsaved state: predicates, `changed`, `_was`, `_change`; reload |
 | P15 | building and creating through a prefixed scope |
 | P16 | `update!` with label, string and integer; assigning the held value |

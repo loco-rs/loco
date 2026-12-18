@@ -5,14 +5,14 @@ Loco: `#[column(default, initial = f)]` states a static default (Rails reads it 
 
 | step | covers |
 |---|---|
-| G01 | `new`: static defaults present, function and sequence defaults nil |
-| G02 | `create`: function defaults (`CURRENT_DATE`, `upper('abc')`) come back |
-| G03 | an explicit value beats the default; an explicit nil on a function-default column is no change, so the column is left out of the `INSERT` and the default fills it (Rails partial inserts); on a column with a static default it is NULL |
-| G04 | an update to nil is NULL, not the default; reload |
+| G01 | `new`: static defaults present, function and sequence defaults nil Cov: S.col.db_default |
+| G02 | `create`: function defaults (`CURRENT_DATE`, `upper('abc')`) come back Cov: S.col.db_default |
+| G03 | an explicit value beats the default; an explicit nil on a function-default column is no change, so the column is left out of the `INSERT` and the default fills it (Rails partial inserts); on a column with a static default it is NULL Cov: S.col.db_default, S.null.heavy |
+| G04 | an update to nil is NULL, not the default; reload Cov: S.col.db_default, S.null.heavy |
 | G05 | a reload picks up an outside change |
-| G06 | a rolled-back transaction still consumes a sequence value (PostgreSQL; SQLite has none) |
-| G07 | `create_many`: every omitted column takes its default |
-| G08 | NOT NULL with an explicit NULL is refused by the database |
+| G06 | a rolled-back transaction still consumes a sequence value (PostgreSQL; SQLite has none) Cov: C.tx, C.tx.failed |
+| G07 | `create_many`: every omitted column takes its default Cov: S.col.db_default, S.bulk.sizes |
+| G08 | NOT NULL with an explicit NULL is refused by the database Cov: E.violation.not_null |
 
 Unrepresentable (`{"n_a": ..}`): assigning nil to a NOT NULL column (a `String`).
 Built (G03): a `#[column(default_function)]` column (a function or sequence the database fills) holds nil until given a value, so `.code(None)` leaves it out of the `INSERT` (Rails' partial inserts: nil to nil is no change, `attribute_names_for_partial_inserts`).

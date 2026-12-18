@@ -8,7 +8,7 @@ locks); `with_lock` nested inside `with_lock` (the statements it sends); an opti
 | Step | Does | Out |
 |---|---|---|
 | L01 | the lock clause at the end of the SELECT, per adapter | `{clause: text or null}` per mode |
-| L02 | SKIP LOCKED while another connection holds row 1 | ids (PG), unsupported (SQLite) |
-| L03 | NOWAIT while another connection holds row 1 | error label (PG) |
-| L04 | nested `with_lock`: the statements sent | head of each statement |
-| L05 | `locking_column = :rev`: bump on update, stale second writer, delete | `{rev, label}` |
+| L02 | SKIP LOCKED while another connection holds row 1 Cov: C.conc.2, E.race.double_claim | ids (PG), unsupported (SQLite) |
+| L03 | NOWAIT while another connection holds row 1 Cov: C.conc.2, E.lock_timeout | error label (PG) |
+| L04 | nested `with_lock`: the statements sent Cov: C.tx | head of each statement |
+| L05 | `locking_column = :rev`: bump on update, stale second writer, delete Cov: E.race.stale, E.race.lost_update | `{rev, label}` |

@@ -10,12 +10,12 @@ Cov: change tracking and partial writes. `changed`, `changes`, `attribute_was`, 
 | DY04 | saved_changes, saved_change_to, before_last_save; a second save with no change |
 | DY05 | restore one attribute and all of them |
 | DY06 | reload |
-| DY07 | decimal: 1.5 and 1.50 are the same value |
-| DY08 | JSON changed in place |
+| DY07 | decimal: 1.5 and 1.50 are the same value Cov: S.dec.precision |
+| DY08 | JSON changed in place Cov: S.json.structure |
 | DY09 | touch: the column list |
 | DY10 | update_columns: the column list and no timestamp |
 | DY11 | update_all: the column list |
 | DY12 | create: the INSERT column list and the saved changes |
-| DY13 | a rolled-back transaction leaves the row |
-| DY14 | dates and booleans: equal values are no change |
+| DY13 | a rolled-back transaction leaves the row Cov: C.tx, C.tx.failed |
+| DY14 | dates and booleans: equal values are no change Cov: S.bool.repr, S.time.range |
 | DY15 | the table |

@@ -7,17 +7,17 @@ Keys: primary `encrypt-primary`, deterministic `encrypt-det`, salt `encrypt-salt
 | id | what |
 |---|---|
 | EN01 | create through the model; reads decrypt |
-| EN02 | stored message shape: top-level keys, header keys, compression flag |
-| EN03 | decoded payload length of a short, a unicode and a long value |
-| EN04 | where / find_by on deterministic columns, downcase, clear-text rows, misses |
-| EN05 | uniqueness validations: ssn, downcased email, nick, nil, the record itself |
-| EN06 | uniqueness against a previous-scheme row and a clear-text row |
+| EN02 | stored message shape: top-level keys, header keys, compression flag Cov: S.json.structure, S.blob.edge |
+| EN03 | decoded payload length of a short, a unicode and a long value Cov: S.uni.astral, S.str.large_1mb |
+| EN04 | where / find_by on deterministic columns, downcase, clear-text rows, misses Cov: S.str.case |
+| EN05 | uniqueness validations: ssn, downcased email, nick, nil, the record itself Cov: S.str.case, S.null.heavy, E.violation.unique |
+| EN06 | uniqueness against a previous-scheme row and a clear-text row Cov: E.violation.unique |
 | EN07 | key rotation: old rows read, found, re-encrypted under the new key |
 | EN08 | dirty tracking: same value is no change, a new value is |
-| EN09 | nil, empty and blank values |
+| EN09 | nil, empty and blank values Cov: S.str.empty_ws, S.null.heavy |
 | EN10 | `without_encryption` and `protecting_encrypted_data` |
 | EN11 | `encrypted?` predicates and `ciphertext_for` |
-| EN12 | equal plaintext: deterministic ciphertext equal, random different |
+| EN12 | equal plaintext: deterministic ciphertext equal, random different Cov: S.dup.values |
 | EN13 | the people as the application sees them |
 | EN14 | counts |
 | EN15 | stored deterministic ciphertext of one person (EXPECTED_DIFF until D1838) |

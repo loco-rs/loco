@@ -4,12 +4,12 @@
 
 | step | covers |
 |---|---|
-| K01 | reads, counts, `joins`, a preload and `where(writer:)` over the custom key; `exists?` |
-| K02 | `create`, `build` and `<<` store the owner's uid, not its id |
-| K03 | optional belongs_to: linked, NULL and dangling keys, a preload of the mixture, assigning and clearing |
+| K01 | reads, counts, `joins`, a preload and `where(writer:)` over the custom key; `exists?` Cov: S.key.string |
+| K02 | `create`, `build` and `<<` store the owner's uid, not its id Cov: S.key.string |
+| K03 | optional belongs_to: linked, NULL and dangling keys, a preload of the mixture, assigning and clearing Cov: S.null.heavy, S.rel.poly_unknown |
 | K04 | `inverse_of`: the loaded child reads its owner with no statement; a fresh child costs a read (statements counted) |
-| K05 | `has_one` with an order and with a scope; an order change after a new row; preloaded |
-| K06 | a loaded collection stays stale until `reload`; `reset` unloads; `size` costs no statement when loaded, one when not |
+| K05 | `has_one` with an order and with a scope; an order change after a new row; preloaded Cov: S.sort.ties, S.null.heavy |
+| K06 | a loaded collection stays stale until `reload`; `reset` unloads; `size` costs no statement when loaded, one when not Cov: S.rows.empty |
 
 Unrepresentable (`{"n_a": ..}`, Rails checking its claim first): K04 `owner.equal?(ann)`: a loaded child holds a copy of its owner, never the same object.
 Result: 6 steps, 0 differences on SQLite and PostgreSQL. No library change was needed.

@@ -5,13 +5,13 @@ Digests as CONVENTIONS section 3 (`{"chars", "sha256"}` for text, `{"bytes", "sh
 
 | step | covers |
 |---|---|
-| D01 | text of 0, 1, 255, 65,535, 65,536 and 1,000,000 characters (1- to 4-byte characters) round trip |
-| D02 | every byte value, runs of NULs, a NUL inside, an empty blob, a 1 MB blob, a NULL blob; `where data = ..` |
-| D03 | a 200,000-character string in `where =`, `LIKE '%needle'` and `LIKE 'prefix%'`, SQL `length` |
-| D04 | unicode in `=`, `LIKE '%needle%'` and `length`: 4-byte emoji, combining marks, precomposed vs decomposed é, CJK, a zero-width space, a flag |
-| D05 | ordering of mixed-script titles: the default collation and `lower(title)` |
-| D06 | `like` on patterns differing only in ASCII case |
-| D07 | the case-insensitive match (Rails `matches`): `ilike` |
+| D01 | text of 0, 1, 255, 65,535, 65,536 and 1,000,000 characters (1- to 4-byte characters) round trip Cov: S.str.large_1mb, S.str.empty_ws, S.uni.astral |
+| D02 | every byte value, runs of NULs, a NUL inside, an empty blob, a 1 MB blob, a NULL blob; `where data = ..` Cov: S.blob.edge |
+| D03 | a 200,000-character string in `where =`, `LIKE '%needle'` and `LIKE 'prefix%'`, SQL `length` Cov: S.str.large_1mb, S.str.like_meta |
+| D04 | unicode in `=`, `LIKE '%needle%'` and `length`: 4-byte emoji, combining marks, precomposed vs decomposed é, CJK, a zero-width space, a flag Cov: S.uni.astral, S.uni.normalization |
+| D05 | ordering of mixed-script titles: the default collation and `lower(title)` Cov: S.str.case, S.sort.ties |
+| D06 | `like` on patterns differing only in ASCII case Cov: S.str.case, S.str.like_meta |
+| D07 | the case-insensitive match (Rails `matches`): `ilike` Cov: S.str.case |
 
 ## D06 and D08: `like` is the database's own LIKE (queue 79, D49 superseded on SQLite)
 
