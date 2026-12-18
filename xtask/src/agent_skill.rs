@@ -26,6 +26,10 @@
 //! Both are verified up front — a silently-skipped regeneration would let the
 //! index rot invisibly, which is the exact failure this module exists to
 //! prevent.
+//!
+//! The toolchain defaults to `nightly`; set `LOCO_RUSTDOC_TOOLCHAIN` to pin a
+//! dated one, e.g.
+//! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-01 cargo xtask agent-skill --check`.
 
 use std::{
     // Writing into a `String` is infallible — the `Result` exists only to
@@ -297,15 +301,17 @@ fn rustdoc_json(
     stem: &str,
     all_features: bool,
 ) -> eyre::Result<String> {
-    let version = duct::cmd!("rustc", "+nightly", "--version")
+    let toolchain =
+        std::env::var("LOCO_RUSTDOC_TOOLCHAIN").unwrap_or_else(|_| "nightly".to_string());
+    let version = duct::cmd!("rustc", format!("+{toolchain}"), "--version")
         .read()
         .map_err(|e| {
-            eyre::eyre!("nightly toolchain is required for rustdoc JSON: {e}. Run `rustup install nightly`.")
+            eyre::eyre!("the `{toolchain}` toolchain is required for rustdoc JSON: {e}. Run `rustup install {toolchain}`.")
         })?;
     println!("api-index: using {}", version.trim());
 
     let mut args = vec![
-        "+nightly".into(),
+        format!("+{toolchain}"),
         "rustdoc".into(),
         "-p".into(),
         package.to_string(),
