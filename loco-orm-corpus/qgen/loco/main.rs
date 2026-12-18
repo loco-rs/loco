@@ -130,6 +130,14 @@ macro_rules! tables {
                         other => Err(format!("{}: no relation {other}", $tname)),
                     };
                 }
+                if op == "group" {
+                    let col = t["group"].as_str().ok_or("group needs col")?;
+                    let min = t["having"].as_i64();
+                    return match col {
+                        $( stringify!($col) => group_arm!(q, db, super::$model::$col, $kind, min), )*
+                        other => Err(format!("{}: no column {other}", $tname)),
+                    };
+                }
                 if let Some(j) = t.get("join") {
                     let rel = j["rel"].as_str().ok_or("join needs rel")?;
                     let left = j["kind"] == "left";
@@ -286,6 +294,26 @@ macro_rules! row_arm {
     ($e:expr, $k:ident) => {
         json!($e)
     };
+}
+
+macro_rules! group_arm {
+    ($q:expr, $db:expr, $c:expr, pk, $m:expr) => {
+        Err("group by key".to_owned())
+    };
+    ($q:expr, $db:expr, $c:expr, fk, $m:expr) => {
+        Err("group by key".to_owned())
+    };
+    ($q:expr, $db:expr, $c:expr, $k:ident, $m:expr) => {{
+        let g = $q.group($c);
+        let counts = match $m {
+            Some(n) => g.having(loco_orm::expr::count().ge(n)).count($db).await,
+            None => g.count($db).await,
+        }
+        .map_err(|e| e.to_string())?;
+        let mut v: Vec<Value> = counts.into_iter().map(|(k, n)| json!([k, n])).collect();
+        v.sort_by_key(|x| x.to_string());
+        Ok(Value::Array(v))
+    }};
 }
 
 tables! {

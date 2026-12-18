@@ -40,6 +40,9 @@ def cells(qgen, t):
         F.add("join.inner" if j["kind"] == "inner" else "join.left"); F.add("join.relation")
     if t["op"] == "preload":
         F.add("preload.with"); F.add("rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
+    if t["op"] == "group":
+        F.discard("find.exists"); F.add("agg.count"); F.add("agg.group_by")
+        if "having" in t: F.add("agg.having")
     if t.get("distinct"): F.add("page.distinct")
     if "limit" in t: F.add("page.limit"); S.add("page.boundaries")
     if "offset" in t: F.add("page.offset"); S.add("page.boundaries")

@@ -46,6 +46,10 @@ def run(tree)
     rel = j["kind"] == "left" ? rel.left_joins(j["rel"].to_sym) : rel.joins(j["rel"].to_sym)
   end
   case tree["op"] || "rows"
+  when "group"
+    g = rel.group(t.arel_table[tree["group"]])
+    g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
+    return g.count.map { |k, n| [k, n] }
   when "preload"
     reflection = t.reflect_on_association(tree["rel"].to_sym)
     return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }

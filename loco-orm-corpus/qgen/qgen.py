@@ -65,6 +65,10 @@ def gen_tree(r):
         t["op"] = "preload"; t["rel"] = r.choice(rels)
     elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
+    if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
+        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id")]
+        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
+        if r.random() < .5: t["having"] = r.randint(1, 6)
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -100,6 +104,10 @@ def metamorphic(t):
     full = {k: v for k, v in t.items() if k not in ("limit", "offset", "order")}
     if t["op"] == "preload":
         d.append(("joincount", {"table": t["table"], **({"where": t["where"]} if "where" in t else {}), "op": "count", "join": {"rel": t["rel"], "kind": "inner"}}))
+    if t["op"] == "group" and "having" in t:
+        d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
+    if t["op"] == "group" and "having" not in t:
+        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -116,6 +124,11 @@ def check_meta(t, res):
     """Returns a failure string or None. `res` maps role -> result of the Loco side."""
     out = []
     base = res["base"]
+    if "rowcount" in res and "ok" in base and "ok" in res["rowcount"]:
+        if sum(n for _, n in base["ok"]) != res["rowcount"]["ok"]: out.append("group counts do not add up to the row count")
+    if "nohaving" in res and "ok" in base and "ok" in res["nohaving"]:
+        want = [x for x in res["nohaving"]["ok"] if x[1] >= t["having"]]
+        if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having != filtered groups")
     if "count" in res and "ok" in base and "ok" in res["count"]:
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
@@ -153,8 +166,10 @@ def shrinks(t):
     """Smaller candidates of a tree, simplest first."""
     for k in ("offset", "limit", "order", "join", "distinct"):
         if k in t: u = copy.deepcopy(t); del u[k]; yield u
+    if t["op"] == "group" and "having" in t:
+        u = copy.deepcopy(t); del u["having"]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("rel", None); yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u
