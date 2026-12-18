@@ -306,7 +306,7 @@ def cmd_selftest():
                 else: os.environ[k] = v
     if count({}): print("FAIL clean run found findings"); rc = 1
     else: print("ok   clean run")
-    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped", "keyset_dir_ignored", "agg_fn_swapped", "agg_having_dropped", "ts_cmp_negated", "enum_eq_swapped"]
+    found = 0; modes = ["ge_as_gt", "null_flip", "not_dropped", "in_first_dropped", "limit_off_by_one", "offset_ignored", "missing_as_exists", "insub_neg_dropped", "keyset_dir_ignored", "agg_fn_swapped", "agg_having_dropped", "ts_cmp_negated", "enum_eq_swapped", "join_left_as_inner"]
     def count_classified(env):
         old = {k: os.environ.get(k) for k in env}; os.environ.update(env)
         try:

@@ -12,6 +12,7 @@ use std::io::BufRead;
 
 #[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(comments: Comment, through = posts, source = comments)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -84,6 +85,21 @@ fn as_bool(v: &Value) -> Res<bool> {
 }
 
 /// Per column: how to turn a JSON value into the column's Rust value, plus the row field.
+/// Applies the tree's join (`inner` or `left`, on one of the model's relations) to `$q` and runs `$body` on it.
+macro_rules! with_join {
+    ($q:expr, $t:expr, $m:ty, $name:expr, [$($rname:literal : $rel:ident),*], |$jq:ident| $body:expr) => {{
+        let rel = $t["join"]["rel"].as_str().ok_or("join needs rel")?;
+        let left = $t["join"]["kind"] == "left";
+        match (rel, left) {
+            $(
+            ($rname, false) => { let $jq = $q.joins(<$m>::$rel); $body }
+            ($rname, true) => { let $jq = $q.left_joins(<$m>::$rel); $body }
+            )*
+            (other, _) => Err(format!("{}: no relation {other}", $name)),
+        }
+    }};
+}
+
 macro_rules! tables {
     ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] agg [ $( $aggc:ident : $aggk:ident ),* ] grp [ $( $grpc:ident ),* ] )*) => {
         $(
@@ -185,8 +201,19 @@ macro_rules! tables {
                         other => Err(format!("{}: no relation {other}", $tname)),
                     };
                 }
+                if (op == "agg" || op == "gagg") && t.get("join").is_some() {
+                    return with_join!(q, t, super::$model, $tname, [$( $rname : $rel ),*], |jq| agg_model!(super::$model, jq, db, t, $tname, [$($aggc : $aggk),*], [$($grpc),*]));
+                }
                 if op == "agg" || op == "gagg" {
                     return agg_model!(super::$model, q, db, t, $tname, [$($aggc : $aggk),*], [$($grpc),*]);
+                }
+                if op == "group" && t.get("join").is_some() {
+                    let col = t["group"].as_str().ok_or("group needs col")?;
+                    let min = t["having"].as_i64();
+                    return with_join!(q, t, super::$model, $tname, [$( $rname : $rel ),*], |jq| match col {
+                        $( stringify!($col) => group_arm!(jq, db, super::$model::$col, $kind, min), )*
+                        other => Err(format!("{}: no column {other}", $tname)),
+                    });
                 }
                 if op == "group" {
                     let col = t["group"].as_str().ok_or("group needs col")?;
@@ -711,7 +738,7 @@ impl SubFilter for Comment {
 }
 
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many] agg [age: intn] grp [name, age, active, city]
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many, "comments": comments / many] agg [age: intn] grp [name, age, active, city]
     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
 }
