@@ -109,6 +109,8 @@ macro_rules! tables {
                     "in" => in_list(as_str(&v["col"])?.as_str(), v["vals"].as_array().ok_or("vals")?),
                     "like" => like(as_str(&v["col"])?.as_str(), as_str(&v["pat"])?.as_str()),
                     "null" => null(as_str(&v["col"])?.as_str(), as_bool(&v["is"])?),
+                    "rel" => <super::$model as SubFilter>::rel(v),
+                    "insub" => <super::$model as SubFilter>::insub(v),
                     other => Err(format!("filter kind {other}")),
                 }
             }
@@ -414,6 +416,71 @@ macro_rules! group_arm {
         v.sort_by_key(|x| x.to_string());
         Ok(Value::Array(v))
     }};
+}
+
+/// Filters that reach another table: a related row exists, is missing, or matches; a key is in a select.
+trait SubFilter: Sized {
+    fn rel(v: &Value) -> Res<Cond<Self>>;
+    fn insub(v: &Value) -> Res<Cond<Self>>;
+}
+macro_rules! rel_cond {
+    ($v:expr, $rel:expr, $tm:ident) => {{
+        let r = $rel;
+        match $v["kind"].as_str() {
+            Some("exists") => Ok(r.exists()),
+            Some("missing") => Ok(r.missing()),
+            Some("any") => Ok(r.any($tm::filter_of(&$v["where"])?)),
+            other => Err(format!("rel kind {other:?}")),
+        }
+    }};
+}
+macro_rules! in_sub {
+    ($v:expr, $col:expr, $tm:ident, $tmodel:ident, $tcol:expr) => {{
+        let c = $col;
+        let q = $tmodel::filter($tm::filter_of(&$v["where"])?).select($tcol);
+        if $v["neg"] == true {
+            Ok(c.not_in_query(q))
+        } else {
+            Ok(c.in_query(q))
+        }
+    }};
+}
+impl SubFilter for Author {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("posts") => rel_cond!(v, Author::posts, posts),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        in_sub!(v, Author::id, posts, Post, Post::author_id)
+    }
+}
+impl SubFilter for Post {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("author") => rel_cond!(v, Post::author, authors),
+            Some("comments") => rel_cond!(v, Post::comments, comments),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        match v["via"].as_str() {
+            Some("author_id") => in_sub!(v, Post::author_id, authors, Author, Author::id),
+            _ => in_sub!(v, Post::id, comments, Comment, Comment::post_id),
+        }
+    }
+}
+impl SubFilter for Comment {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("post") => rel_cond!(v, Comment::post, posts),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        in_sub!(v, Comment::post_id, posts, Post, Post::id)
+    }
 }
 
 tables! {

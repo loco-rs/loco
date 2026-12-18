@@ -38,16 +38,36 @@ def gen_pred(r, table):
     ops = ["eq", "ne"] if b in ("bool", "text") and r.random() < .6 else ["eq", "ne", "lt", "le", "gt", "ge"]
     return {"cmp": {"col": c, "op": r.choice(ops), "val": val()}}
 
-def gen_filter(r, table, depth=0):
+# insub: (table, via) -> (own column, target table, target column)
+INSUB = {"authors": [(None, "id", "posts", "author_id")], "posts": [("author_id", "author_id", "authors", "id"), (None, "id", "comments", "post_id")],
+         "comments": [(None, "post_id", "posts", "id")]}
+
+def gen_sub(r, table, depth, subs, ctx):
+    # ctx: "top" (still on the `and` spine of the query's filter, where exists/missing become joins
+    # in Loco and Rails), "free" (under or/not: an EXISTS subquery) or "subtop" (top of a sub-filter,
+    # where lifting is not modelled, so only `any`)
+    if r.random() < .5:
+        rel = r.choice(sorted(SCHEMA["assocs"][table]))
+        tgt = SCHEMA["assocs"][table][rel]["table"]
+        node = {"rel": rel, "kind": r.choice(["any"] if ctx == "subtop" else ["exists", "missing", "any"])}
+    else:
+        via, _, tgt, _ = r.choice(INSUB[table])
+        node = {"neg": r.random() < .4, **({"via": via} if via else {})}
+    if node.get("kind", "any") == "any": node["where"] = gen_filter(r, tgt, depth + 1, subs - 1, "subtop")
+    return {"rel": node} if "rel" in node else {"insub": node}
+
+def gen_filter(r, table, depth=0, subs=0, ctx="top"):
+    if subs > 0 and r.random() < .3: return gen_sub(r, table, depth, subs, ctx)
     if depth >= 3 or r.random() < .45: return gen_pred(r, table)
     k = r.choice(["and", "or", "not"])
-    if k == "not": return {"not": gen_filter(r, table, depth + 1)}
-    return {k: [gen_filter(r, table, depth + 1) for _ in range(r.randint(0, 3))]}
+    c = ctx if k == "and" else "free"
+    if k == "not": return {"not": gen_filter(r, table, depth + 1, subs, c)}
+    return {k: [gen_filter(r, table, depth + 1, subs, c) for _ in range(r.randint(0, 3))]}
 
 def gen_tree(r):
     table = r.choice(list(COLS))
     t = {"table": table, "op": r.choice(["rows", "rows", "ids", "count", "exists"])}
-    if r.random() < .85: t["where"] = gen_filter(r, table)
+    if r.random() < .85: t["where"] = gen_filter(r, table, 0, 2 if r.random() < .35 else 0)
     if t["op"] in ("rows", "ids"):
         paged = r.random() < .4
         order = []
@@ -116,7 +136,7 @@ def metamorphic(t):
     """(role, derived-tree) list for a base tree; check() below says what must hold."""
     d = []
     full = {k: v for k, v in t.items() if k not in ("limit", "offset", "order")}
-    if t["op"] == "preload":
+    if t["op"] == "preload" and '"exists"' not in json.dumps(t.get("where")) and '"missing"' not in json.dumps(t.get("where")):  # a lifted join repeats the parent rows
         d.append(("joincount", {"table": t["table"], **({"where": t["where"]} if "where" in t else {}), "op": "count", "join": {"rel": t["rel"], "kind": "inner"}}))
     if t["op"] == "group" and "having" in t:
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
@@ -159,6 +179,7 @@ def likes(f):
     k, v = next(iter(f.items()))
     if k in ("and", "or"): return [p for x in v for p in likes(x)]
     if k == "not": return likes(v)
+    if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
 
 def cross_rule(t):
@@ -230,6 +251,12 @@ def filter_shrinks(f):
     elif k == "not":
         yield v
         for y in filter_shrinks(v): yield {"not": y}
+    elif k in ("rel", "insub"):
+        if "where" in v:
+            yield v["where"]
+            for y in filter_shrinks(v["where"]): yield {k: {**v, "where": y}}
+        if k == "rel" and v["kind"] == "any": yield {k: {"rel": v["rel"], "kind": "exists"}}
+        if k == "insub" and v.get("neg"): yield {k: {**v, "neg": False}}
     elif k == "in":
         for i in range(len(v["vals"])): yield {"in": {**v, "vals": v["vals"][:i] + v["vals"][i + 1:]}}
 

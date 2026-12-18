@@ -11,6 +11,8 @@ def mut(f):
         if mode == "ge_as_gt" and k == "cmp" and v["op"] == "ge": v = {**v, "op": "gt"}
         if mode == "null_flip" and k == "null": v = {**v, "is": not v["is"]}
         if mode == "not_dropped" and k == "not": return mut(v)
+        if mode == "missing_as_exists" and k == "rel" and isinstance(v, dict) and v.get("kind") == "missing": v = {**v, "kind": "exists"}
+        if mode == "insub_neg_dropped" and k == "insub" and isinstance(v, dict) and v.get("neg"): v = {**v, "neg": False}
         if mode == "in_first_dropped" and k == "in" and v["vals"]: v = {**v, "vals": v["vals"][1:]}
         out[k] = mut(v) if isinstance(v, (dict, list)) else v
     return out
