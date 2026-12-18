@@ -507,7 +507,11 @@ const LEGACY_CUTOFF: i64 = 153 * 86400;
 
 fn tsu(off: i64, micros: i64) -> String {
     let dt = chrono::DateTime::from_timestamp(NOW_SECS + off, 0).unwrap();
-    let frac = if micros == 0 { String::new() } else { format!(".{micros:06}") };
+    let frac = if micros == 0 {
+        String::new()
+    } else {
+        format!(".{micros:06}")
+    };
     format!("{}{frac}", dt.format("%Y-%m-%d %H:%M:%S"))
 }
 

@@ -590,11 +590,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         next[slot].1 += 1;
         let status = st_cycle[(i % 20) as usize];
         let group = i / 10;
-        let created = format!(
-            "2024-06-{:02} {:02}:00:00",
-            1 + group,
-            8 + (group % 8)
-        );
+        let created = format!("2024-06-{:02} {:02}:00:00", 1 + group, 8 + (group % 8));
         let closed = if status == "done" || status == "wontfix" {
             Some(created.clone())
         } else {

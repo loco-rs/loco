@@ -34,7 +34,11 @@ fn milli(q: i64) -> String {
 }
 
 fn ts(date: NaiveDate, h: u32, mi: u32, s: u32, us: u32) -> String {
-    let frac = if us == 0 { String::new() } else { format!(".{us:06}") };
+    let frac = if us == 0 {
+        String::new()
+    } else {
+        format!(".{us:06}")
+    };
     format!("{date} {h:02}:{mi:02}:{s:02}{frac}")
 }
 
@@ -314,14 +318,7 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     let anchors: &[AnchorRow] = &[
         (1, 1, 1, 3000, "2026-01-31 23:59:59.999999", None),
         (2, 1, 1, 5000, "2026-02-01 00:00:00", None),
-        (
-            3,
-            1,
-            1,
-            1000,
-            "2026-03-14 10:00:00",
-            Some("k-existing"),
-        ),
+        (3, 1, 1, 1000, "2026-03-14 10:00:00", Some("k-existing")),
         (4, 2, 2, 7000, "2026-02-28 23:59:59.999999", None),
         (5, 2, 2, 11000, "2026-03-01 00:00:00", None),
         (6, 2, 2, 13000, "2026-03-01 00:00:00.000001", None),

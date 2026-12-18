@@ -15,7 +15,12 @@ pub fn now() -> NaiveDateTime {
 }
 
 pub fn ts(t: NaiveDateTime) -> String {
-    t.format(if t.and_utc().timestamp_subsec_micros() == 0 { "%Y-%m-%d %H:%M:%S" } else { "%Y-%m-%d %H:%M:%S%.6f" }).to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 /// `U(k)` of SPEC 1.1.

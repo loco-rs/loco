@@ -115,12 +115,7 @@ async fn seed_base(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> 
                     if r.next(2) == 0 {
                         aid += 1;
                         let start = format!("{} {:02}:{:02}:00", day, m / 60, m % 60);
-                        let end = format!(
-                            "{} {:02}:{:02}:00",
-                            day,
-                            (m + 30) / 60,
-                            (m + 30) % 60
-                        );
+                        let end = format!("{} {:02}:{:02}:00", day, (m + 30) / 60, (m + 30) % 60);
                         let past = day < d(2026, 3, 1);
                         let roll = r.next(10);
                         let status = if past {

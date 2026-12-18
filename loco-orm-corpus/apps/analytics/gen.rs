@@ -17,7 +17,12 @@ pub fn ts(s: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(s, FMT).unwrap()
 }
 pub fn fmt(t: NaiveDateTime) -> String {
-    t.format(if t.and_utc().timestamp_subsec_micros() == 0 { "%Y-%m-%d %H:%M:%S" } else { "%Y-%m-%d %H:%M:%S%.6f" }).to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 {
+        "%Y-%m-%d %H:%M:%S"
+    } else {
+        "%Y-%m-%d %H:%M:%S%.6f"
+    })
+    .to_string()
 }
 
 /// (id, domain, time zone, retention days, archived_at)
@@ -68,22 +73,8 @@ const VISITORS: &[VisitorRow] = &[
         "2024-12-30 07:59:59.999999",
     ),
     (3, 1, "mobile", None, None, "2024-12-31 23:30:00"),
-    (
-        4,
-        1,
-        "bot",
-        Some("US"),
-        Some(1.0),
-        "2024-12-31 12:00:00",
-    ),
-    (
-        5,
-        2,
-        "tablet",
-        Some("JP"),
-        Some(1.5),
-        "2024-11-03 08:30:00",
-    ),
+    (4, 1, "bot", Some("US"), Some(1.0), "2024-12-31 12:00:00"),
+    (5, 2, "tablet", Some("JP"), Some(1.5), "2024-11-03 08:30:00"),
     (
         6,
         1,
