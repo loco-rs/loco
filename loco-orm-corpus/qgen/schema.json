@@ -7,7 +7,8 @@
     "comments": {"columns": {"id": "pk", "post_id": "int", "body": "text", "likes": "int", "flagged": "bool"}}
   },
   "assocs": {
-    "authors": {"posts": {"kind": "has_many", "table": "posts", "fk": "author_id"}},
+    "authors": {"posts": {"kind": "has_many", "table": "posts", "fk": "author_id"},
+                "comments": {"kind": "has_many", "table": "comments", "through": "posts"}},
     "posts": {"author": {"kind": "belongs_to", "table": "authors", "fk": "author_id"},
               "comments": {"kind": "has_many", "table": "comments", "fk": "post_id"}},
     "comments": {"post": {"kind": "belongs_to", "table": "posts", "fk": "post_id"}}

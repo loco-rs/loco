@@ -28,6 +28,14 @@ whose joins repeat the parent rows.
 - N8 (known divergence, not normalised; owner CORE-2, delete when fixed): a grouped `distinct` sum or average. Rails sends `SUM(DISTINCT col)` / `AVG(DISTINCT col)` per group; `Query::group(..).sum/average` in loco-orm ignores `distinct()` (the plain `Query::sum/average` honour it). A failing `gagg` case with `distinct` and fn sum or avg is an xfail only if the same tree without `distinct` agrees between the sides (and, for a loco/AR mismatch, Loco answers the distinct tree exactly as it answers the plain one); `distinct` is then the whole difference. Anything else stays a finding.
 - N7 (known divergence, not normalised; owner CORE-2, delete when fixed): SQLite timestamps compare as text. Rails writes a whole-second value as `2024-06-15 12:00:00` and loco-orm as `2024-06-15 12:00:00.000000`, so an equality or boundary filter written by one and read by the other can miss. A failing SQLite case that touches `published_at` is counted as an xfail in `result.json` (`known_divergences`) instead of a finding only if the same case passes when the AR side is rerun with the divergence normalised away (`QGEN_N7=1`: AR binds and stores loco-orm's format); any case that still fails is a finding; see `KNOWN_DIVERGENCES` in `qgen.py`. PostgreSQL is not affected.
 
+## Joins and `has_many :through`
+
+Nothing is normalised. `authors.comments` is a `has_many :through posts` (Loco `through = posts`,
+Rails `has_many :through`); it is used in joins, left joins and preloads, never in sub-filters (no
+foreign key to correlate on). Aggregates (`agg`, `gagg`) and grouped counts run over a join too: a
+has_many join repeats the parent row once per child, and both sides must count and sum the repeats.
+The `rowcount` role (group counts add up to the row count) carries the join.
+
 ## Enum columns
 
 `posts.status` is a `#[db_enum]` on the Loco side (stored text, `CHECK` in both DDLs) and a string-backed
