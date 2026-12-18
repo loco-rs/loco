@@ -2,6 +2,7 @@
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct Row {
     pub id: String,
     pub op: String,
@@ -21,6 +22,7 @@ pub struct Row {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct Cancel {
     pub id: String,
     pub op: String,

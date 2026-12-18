@@ -6,6 +6,7 @@ use std::time::Duration;
 use loco_orm::error::Dialect;
 use serde_json::{json, Value};
 
+#[allow(dead_code)]
 pub struct Case {
     pub id: String,
     /// The E value of a fault row; `None` for a cancellation row.

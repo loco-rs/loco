@@ -5,7 +5,6 @@ use std::time::Duration;
 
 use loco_orm::error::Dialect;
 use loco_orm::exec::SessionValue;
-use loco_orm::prelude::*;
 use loco_orm::raw;
 
 use crate::ops::{self, Kind, Op};

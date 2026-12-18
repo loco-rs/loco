@@ -1,7 +1,6 @@
 //! SQLite lock faults: `sqlite.busy` (a peer holds the write lock past busy_timeout) and
 //! `sqlite.busy_snapshot` (a deferred transaction that read tries to write after a peer committed).
 use std::sync::Arc;
-use std::time::Duration;
 
 use loco_orm::error::Dialect;
 use loco_orm::prelude::*;

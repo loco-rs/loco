@@ -4,13 +4,12 @@
 use std::future::Future;
 use std::pin::pin;
 use std::task::Poll;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use loco_orm::error::Dialect;
-use loco_orm::prelude::*;
 
 use crate::judge::{self, Findings};
-use crate::ops::{self, Op};
+use crate::ops::{self};
 use crate::rig::{self, Env};
 use crate::rows::Cancel;
 use crate::scenarios::{done, Result};
