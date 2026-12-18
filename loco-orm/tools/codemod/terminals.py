@@ -172,7 +172,7 @@ def find_sites(text, names):
         yield m.start(1), op, cl, args, m.group(1)
 
 
-def rewrite_text(text, names, rewrite_param, report, fname, line_of):
+def rewrite_text(text, names, rewrite_param, report, fname, line_of, drop_param=False):
     spans = tx_spans(text)
     edits = []  # (start, end, replacement)
     for ns, op, cl, args, name in find_sites(text, names):
@@ -190,7 +190,7 @@ def rewrite_text(text, names, rewrite_param, report, fname, line_of):
         report.append((cls, fname, line_of(ns), name, last.strip()))
         if cls == 'tx-escape':
             continue
-        if cls in ('ambient', 'tx'):
+        if cls in ('ambient', 'tx') or (cls == 'param' and drop_param):
             new_inner = before.rstrip() if had_other_args else ''
             # keep a trailing-newline layout tidy: `(\n a,\n)` -> `(\n a,\n)`
             if had_other_args and inner[li + len(last):].strip() == '' and '\n' in inner[li + len(last):]:
@@ -230,7 +230,7 @@ def code_regions(path, text):
     return [(0, len(text))]
 
 
-def process_file(path, rel, names, apply, rewrite_param, report):
+def process_file(path, rel, names, apply, rewrite_param, report, drop_param=False):
     try:
         text = open(path, encoding='utf-8').read()
     except (UnicodeDecodeError, OSError):
@@ -245,7 +245,7 @@ def process_file(path, rel, names, apply, rewrite_param, report):
     for a, b in code_regions(path, text):
         frag = text[a:b]
         fl = lambda off, a=a: line_of(a + off)
-        for s, e, r in rewrite_text(frag, names, rewrite_param, report, rel, fl):
+        for s, e, r in rewrite_text(frag, names, rewrite_param, report, rel, fl, drop_param):
             all_edits.append((a + s, a + e, r))
     if apply and all_edits:
         open(path, 'w', encoding='utf-8').write(apply_edits(text, all_edits))
@@ -273,6 +273,7 @@ def main():
     ap.add_argument('--index', default='skills/loco/orm-index.md')
     ap.add_argument('--apply', action='store_true', help='write the rewrites (default: dry run)')
     ap.add_argument('--rewrite-param', action='store_true', help='also rewrite bare `db`/`&db` params to `.on(&db)`')
+    ap.add_argument('--drop-param', action='store_true', help='drop a bare `db`/`&db` param argument too: the app opens a Db::scope around its steps')
     ap.add_argument('--area-depth', type=int, default=2)
     ap.add_argument('--list', action='store_true', help='print every site, not only the counts')
     ap.add_argument('--exts', default='.rs,.t,.md,.mdx')
@@ -297,7 +298,7 @@ def main():
                 ds[:] = [x for x in ds if x not in skip]
                 files += [os.path.join(d, f) for f in fs if f.endswith(exts)]
         for f in sorted(files):
-            changed += process_file(f, os.path.relpath(f, a.root), names, a.apply, a.rewrite_param, report)
+            changed += process_file(f, os.path.relpath(f, a.root), names, a.apply, a.rewrite_param, report, a.drop_param)
 
     counts = collections.defaultdict(lambda: collections.Counter())
     for cls, rel, line, name, arg in report:
