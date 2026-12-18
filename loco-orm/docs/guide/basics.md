@@ -1170,6 +1170,28 @@ An operation that sends several statements (`dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.
 
+Code with no executor in hand runs on `Current`: `Current::get()` resolves to the
+transaction or database of the enclosing block (`db.scope(..)`, or a `db.transaction(..)`
+block, which scopes its own transaction), else the default database (the first pool
+`Db::connect` opened, or `db.set_default()`'s), else `Error::Configuration`. A Loco app
+runs every request, task and worker job inside `ctx.db`'s scope, so a handler, and any
+helper it calls, gets one with `Current::get()?`. A `Current` is an executor like `db` or `tx`; resolve it once
+and pass `&Current` down. `loco_orm::transaction(async |cur| ..)` opens a transaction on it
+(joining the open one inside a block) and hands the closure a `&Current`; `Current::db()`
+is the pool behind it. Do not keep a `Current` taken inside a transaction block past the
+block: it holds the transaction, and ending it fails.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+async fn cheapest() -> Result<Option<Book>> {
+    Book::query().order(Book::price).first(&Current::get()?).await
+}
+# async fn run(db: &Db) -> Result<()> {
+let book = db.scope(cheapest()).await?; // the same call inside db.transaction(..) reads in it
+# let _ = book;
+# Ok(()) }
+```
+
 ## 11. Connecting
 
 In a Loco app the pool is `ctx.db` and is built from `config/<env>.yaml`. Outside one:
