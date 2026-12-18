@@ -163,7 +163,8 @@ def step(s, made)
     sets, binds = [], []
     s["set"].each do |c, v|
       if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
-      else sets << "#{c} = ?"; binds << v end
+      # A timestamp string is cast as a typed attribute would be, so it is stored as Rails quotes a Time
+      else sets << "#{c} = ?"; binds << (TS_COLS.include?(c) && v.is_a?(String) ? Time.iso8601(v) : v) end
     end
     n = t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
     ts_fixup
