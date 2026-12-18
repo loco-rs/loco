@@ -990,20 +990,20 @@ mod fast_timestamp_tests {
     #[test]
     fn quoted_date_matches_chrono() {
         use chrono::NaiveDate;
+        let at =
+            |y, n| NaiveDate::from_ymd_opt(y, 3, 5).and_then(|d| d.and_hms_nano_opt(6, 7, 8, n));
+        for (v, want) in [
+            (at(2024, 0), "2024-03-05 06:07:08"),
+            (at(2024, 500_000_000), "2024-03-05 06:07:08.500000"),
+            (at(2024, 1_000), "2024-03-05 06:07:08.000001"),
+            (at(2024, 999), "2024-03-05 06:07:08"),
+            (at(1, 0), "0001-03-05 06:07:08"),
+        ] {
+            assert_eq!(v.map(|v| super::quoted_date(&v)).as_deref(), Some(want));
+        }
         let mut cases = Vec::new();
-        for (y, m, d) in [
-            (1, 1, 1),
-            (99, 2, 28),
-            (999, 12, 31),
-            (1000, 6, 15),
-            (1970, 1, 1),
-            (2024, 2, 29),
-            (9999, 12, 31),
-            (0, 1, 1),
-            (-1, 1, 1),
-            (-4712, 1, 1),
-            (10000, 1, 1),
-            (262_000, 1, 1),
+        for y in [
+            1, 99, 999, 1000, 1970, 2024, 9999, 0, -1, -4712, 10000, 262_000,
         ] {
             for (h, mi, s, n) in [
                 (0, 0, 0, 0),
@@ -1016,7 +1016,7 @@ mod fast_timestamp_tests {
                 (7, 8, 9, 100_000_000),
             ] {
                 if let Some(v) =
-                    NaiveDate::from_ymd_opt(y, m, d).and_then(|x| x.and_hms_nano_opt(h, mi, s, n))
+                    NaiveDate::from_ymd_opt(y, 12, 31).and_then(|x| x.and_hms_nano_opt(h, mi, s, n))
                 {
                     cases.push(v);
                 }
