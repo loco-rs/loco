@@ -20,6 +20,9 @@ pub enum Param<'a> {
     Real(f64),
     Text(std::borrow::Cow<'a, str>),
     Blob(&'a [u8]),
+    /// Short text held in place, no allocation (a quoted timestamp): the first `len` bytes,
+    /// which must be valid UTF-8.
+    Inline([u8; 26], u8),
 }
 
 /// One result cell, by SQLite storage class; text and blob live in the [`Rows`] heaps.
@@ -382,7 +385,8 @@ impl ReadConn {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
         let out = run(stmt, params, &names, &p.reprepared, &p.sizes);
-        // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
+        // SAFETY: `stmt` is live; reset ends the implicit read transaction, and clearing the
+        // bindings drops the SQLITE_STATIC pointers into `params` before they can dangle.
         let changed = unsafe {
             ffi::sqlite3_reset(stmt);
             ffi::sqlite3_clear_bindings(stmt);
@@ -433,20 +437,15 @@ fn run(
     for (i, p) in params.iter().enumerate() {
         let idx = c_int::try_from(i + 1).map_err(|_| Fallback)?;
         // SAFETY: `stmt` is live; `idx` is within the parameter count checked above; text and
-        // blob are bound SQLITE_TRANSIENT so sqlite copies them before the call returns.
+        // blob are bound SQLITE_STATIC (no copy): `params` outlives every step, and `query`
+        // clears the bindings before it returns.
         let rc = unsafe {
             match p {
                 Param::Null => ffi::sqlite3_bind_null(stmt, idx),
                 Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, *v),
                 Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, *v),
-                Param::Text(s) => ffi::sqlite3_bind_text64(
-                    stmt,
-                    idx,
-                    s.as_ptr().cast::<c_char>(),
-                    s.len() as u64,
-                    ffi::SQLITE_TRANSIENT(),
-                    ffi::SQLITE_UTF8 as u8,
-                ),
+                Param::Text(s) => bind_text(stmt, idx, s.as_bytes()),
+                Param::Inline(b, n) => bind_text(stmt, idx, &b[..usize::from(*n).min(b.len())]),
                 Param::Blob(b) => {
                     if b.is_empty() {
                         ffi::sqlite3_bind_zeroblob(stmt, idx, 0)
@@ -456,7 +455,7 @@ fn run(
                             idx,
                             b.as_ptr().cast::<c_void>(),
                             b.len() as u64,
-                            ffi::SQLITE_TRANSIENT(),
+                            ffi::SQLITE_STATIC(),
                         )
                     }
                 }
@@ -511,6 +510,24 @@ fn run(
             }
             _ => return Err(Fallback),
         }
+    }
+}
+
+/// Bind `s` (UTF-8) without a copy.
+///
+/// # Safety
+/// `stmt` is live, `idx` is in range, and `s` outlives the binding (until `sqlite3_clear_bindings`).
+unsafe fn bind_text(stmt: *mut ffi::sqlite3_stmt, idx: c_int, s: &[u8]) -> c_int {
+    // SAFETY: per this function's contract.
+    unsafe {
+        ffi::sqlite3_bind_text64(
+            stmt,
+            idx,
+            s.as_ptr().cast::<c_char>(),
+            s.len() as u64,
+            ffi::SQLITE_STATIC(),
+            ffi::SQLITE_UTF8 as u8,
+        )
     }
 }
 

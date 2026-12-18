@@ -5,7 +5,6 @@
 //! parent rows, and the result type has an accessor for exactly the relations that
 //! were asked for.
 
-use std::collections::HashMap;
 use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
@@ -5375,13 +5374,12 @@ where
     }
 
     fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
-        let mut unique: Vec<R::Key> = Vec::new();
         let mut seen = crate::error::fx::FxHashSet::default();
-        for key in parents.iter().filter_map(R::source_key) {
-            if seen.insert(key.clone()) {
-                unique.push(key);
-            }
-        }
+        let unique: Vec<R::Key> = parents
+            .iter()
+            .filter_map(R::source_key)
+            .filter(|k| seen.insert(k.clone()))
+            .collect();
         let mut pooled: crate::error::fx::FxHashMap<R::Key, R::Target> = Default::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
@@ -6680,7 +6678,7 @@ pub struct There<I>(PhantomData<fn() -> I>);
 pub async fn load_by_keys<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     db: &E,
-) -> Result<HashMap<M::Key, M>> {
+) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
     load_by_keys_scoped::<M, E>(keys, |q| q, db).await
 }
 
@@ -6690,17 +6688,13 @@ pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     scope: fn(Query<M>) -> Query<M>,
     db: &E,
-) -> Result<HashMap<M::Key, M>> {
-    let mut unique: Vec<M::Key> = Vec::new();
-    {
-        let mut seen = crate::error::fx::FxHashSet::default();
-        for key in keys {
-            if seen.insert(key.clone()) {
-                unique.push(key);
-            }
-        }
-    }
-    let mut out = HashMap::new();
+) -> Result<crate::error::fx::FxHashMap<M::Key, M>> {
+    let mut seen = crate::error::fx::FxHashSet::default();
+    let unique: Vec<M::Key> = keys
+        .into_iter()
+        .filter(|k| seen.insert(k.clone()))
+        .collect();
+    let mut out = crate::error::fx::FxHashMap::default();
     if unique.is_empty() {
         return Ok(out);
     }
@@ -6723,17 +6717,13 @@ pub async fn load_by_column<M: Model, E: Executor>(
     value_of: fn(&M) -> String,
     keys: Vec<String>,
     db: &E,
-) -> Result<HashMap<String, M>> {
-    let mut unique: Vec<String> = Vec::new();
-    {
-        let mut seen = crate::error::fx::FxHashSet::default();
-        for key in keys {
-            if seen.insert(key.clone()) {
-                unique.push(key);
-            }
-        }
-    }
-    let mut out = HashMap::new();
+) -> Result<crate::error::fx::FxHashMap<String, M>> {
+    let mut seen = crate::error::fx::FxHashSet::default();
+    let unique: Vec<String> = keys
+        .into_iter()
+        .filter(|k| seen.insert(k.clone()))
+        .collect();
+    let mut out = crate::error::fx::FxHashMap::default();
     for chunk in unique.chunks(chunk_of(1)) {
         let mut ast = Query::<M>::new().into_ast();
         ast.and_filter(Node::In {
