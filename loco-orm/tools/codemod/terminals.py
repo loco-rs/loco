@@ -50,6 +50,9 @@ DB_NAME = re.compile(r'^(?:db|database|conn|connection|executor|exec|pool|[a-z_]
 IDENT_ROLE_TX = {'tx', 'txn', 'trx', 'transaction'}
 
 
+NOT_TERMINALS = {'connect', 'get'}
+
+
 def names_from_index(path):
     out = set()
     pat = re.compile(r'^- (?:`fn` )?\*\*([a-z_0-9]+)\*\*`\((.*?)\)(?: ->|`|$)')
@@ -64,7 +67,9 @@ def names_from_index(path):
         if re.match(r'^_?(db|tx|exec|executor)\s*:', last) and re.search(r':\s*&?\s*(E|Db|Transaction|impl)', last):
             out.add(m.group(1))
     # closure/callback tails (`each(db, f)`, `assert_*(db, fut)`) keep the executor first: not terminals here.
-    return out
+    # Not terminals: `Registry::connect(app, shard, db: Db)` takes the handle by value, and fixture
+    # `Fixtures::get(label, db)` is a fixture API (unchanged by e9).
+    return out - NOT_TERMINALS
 
 
 def split_top(s):
