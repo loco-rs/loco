@@ -36,7 +36,7 @@ const POSTS: &[(u32, u32, &str)] = &[
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     seed_base(url).await?;
-    seedvary::vary(url).await
+    seedvary::vary_synth_text_pk(url).await
 }
 
 async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
