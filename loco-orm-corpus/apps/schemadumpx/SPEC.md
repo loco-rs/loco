@@ -10,4 +10,4 @@ so the two syntaxes can be compared. Rails wins.
 |---|---|
 | D01 | the columns of `sink` |
 | D02 | the indexes of `sink` |
-| D03 | the foreign keys and check constraints |
+| D03 | the foreign keys and check constraints Cov: E.violation.fk, E.violation.check |

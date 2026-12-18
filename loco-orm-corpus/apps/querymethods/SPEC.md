@@ -12,7 +12,7 @@ Authors and books (the `ordering` data: NULLs in `rating` and `format`, `positio
 | Q10 | `in_order_of` after a where and after an order |
 | Q11, Q12 | `invert_where` over an AND, a NULL test, twice, and after an `or` |
 | Q13, Q14 | `merge` replaces a condition on the same column; `and` |
-| Q15 | `none` with `or`, and `count` |
+| Q15 | `none` with `or`, and `count` Cov: S.in.empty |
 | Q16, Q17 | `where.not` then `rewhere`; `unscope` of a column then a new where; `reorder` then `reverse_order`; `regroup` |
 | Q18 | `or` between relations that differ in more than their conditions is refused |
 

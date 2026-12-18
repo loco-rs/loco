@@ -11,8 +11,8 @@ built without an `id`) and a `has_one :ship` (`update_only`, `allow_destroy`).
 | Y01 | a `has_one` without `update_only`: a new boat replaces the current one (its key is set NULL) |
 | Y02 | `allow_destroy` on a `has_one`: `_destroy` removes the boat (and the ship with `update_only`) |
 | Y03 | `_destroy` with `reject_if`: a new record flagged `_destroy` is not built, an existing one is destroyed, `:all_blank` ignores the `_destroy` key |
-| Y04 | `index_errors` with several invalid records: `birds[0].name` and `birds[2].name` |
-| Y05 | `limit` counts the attributes sent (a `_destroy` one too), not the rows stored |
+| Y04 | `index_errors` with several invalid records: `birds[0].name` and `birds[2].name` Cov: S.rel.fanout |
+| Y05 | `limit` counts the attributes sent (a `_destroy` one too), not the rows stored Cov: S.rel.fanout |
 | Y06 | `update_only` with no ship yet creates one |
-| Y07 | an owner and its nested records saved in an outer transaction that fails halfway (a unique violation on the second toy): nothing stays |
-| Y08 | the same, then the outer transaction fails after the nested save: the owner and the nested rows are rolled back |
+| Y07 | an owner and its nested records saved in an outer transaction that fails halfway (a unique violation on the second toy): nothing stays Cov: C.tx, C.tx.failed, E.violation.unique |
+| Y08 | the same, then the outer transaction fails after the nested save: the owner and the nested rows are rolled back Cov: C.tx, C.tx.failed |

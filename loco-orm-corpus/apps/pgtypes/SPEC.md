@@ -7,12 +7,12 @@ Everything but `devices` is PostgreSQL only; on SQLite the steps print `{"n_a":"
 
 | step | covers |
 |---|---|
-| T01 | enum: values after both migrations (`sad, fine, happy, ecstatic`), round trip, order by enum position, filter |
-| T02 | arrays: `= ANY`, `= ALL`, `@>`, `&&` |
-| T03 | arrays: `array_append`/`array_prepend`/`array_remove`/`array_cat`/`cardinality` through `update_all` |
-| T04 | array of enums: round trip, `@>`, empty array |
-| T05 | `daterange` / `int4range`: `&&`, `@>`, bounds, exclusion constraint violation and its name |
-| T06 | `interval` write/read (ActiveSupport::Duration parity), ordering, comparison |
+| T01 | enum: values after both migrations (`sad, fine, happy, ecstatic`), round trip, order by enum position, filter Cov: S.enum.values |
+| T02 | arrays: `= ANY`, `= ALL`, `@>`, `&&` Cov: S.array.edge |
+| T03 | arrays: `array_append`/`array_prepend`/`array_remove`/`array_cat`/`cardinality` through `update_all` Cov: S.array.edge |
+| T04 | array of enums: round trip, `@>`, empty array Cov: S.array.edge, S.enum.values |
+| T05 | `daterange` / `int4range`: `&&`, `@>`, bounds, exclusion constraint violation and its name Cov: E.violation.exclusion, S.time.range |
+| T06 | `interval` write/read (ActiveSupport::Duration parity), ordering, comparison Cov: S.time.precision |
 | T07 | `money` write/read, order, `sum` through `::numeric` |
 | T08 | `inet` / `cidr`: containment (`<<=`, `>>=`, `<<`), family, masklen, order |
 | T09 | the value round trip of each type as database text |
