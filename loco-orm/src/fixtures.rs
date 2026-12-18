@@ -18,14 +18,17 @@
 //!   author: david        # the belongs_to's name; written as `author_id`
 //! ```
 //!
-//! ```ignore
+//! ```
+//! # use loco_orm::prelude::*; use loco_orm::fixtures::Fixtures; #[model] #[has_many(posts: Post)] pub struct Author { id: Id<Author> }
+//! # #[model] #[belongs_to(author: Author)] pub struct Post { id: Id<Post>, author_id: Id<Author> } fn main() {} async fn run(db: Db) -> Result<()> {
 //! let fx = Fixtures::new()
-//!     .table::<Author>(include_str!("fixtures/authors.yml"))?
-//!     .table::<Post>(include_str!("fixtures/posts.yml"))?
+//!     .table_file::<Author>("fixtures/authors.yml")?
+//!     .table_file::<Post>("fixtures/posts.yml")?
 //!     .refer(Post::author);
 //! let tx = db.begin().await?;           // rolled back when dropped: the test's rollback
 //! fx.load(&tx).await?;
 //! let david: Author = fx.get("david", &tx).await?;
+//! # Ok(()) }
 //! ```
 //!
 //! What it does, as `ActiveRecord::FixtureSet` does:
@@ -215,8 +218,7 @@ impl std::fmt::Debug for CommitHook {
     }
 }
 
-/// A set of fixture tables, built up by [`table`](Self::table) and written by
-/// [`load`](Self::load).
+/// A set of fixture tables, built up by [`table`](Self::table) and written by [`load`](Self::load).
 #[derive(Clone, Debug, Default)]
 pub struct Fixtures {
     tables: Vec<TableSet>,
@@ -410,13 +412,12 @@ impl Fixtures {
         Ok(count)
     }
 
-    /// Rails runs fixture files through ERB before reading the YAML. Here, every
-    /// `<%= expression %>` tag of a file given to [`table`](Self::table) (and
-    /// [`table_in`](Self::table_in), [`table_file`](Self::table_file)) after this call is
-    /// replaced by what `hook` returns for the trimmed expression text; the result is then
-    /// read as YAML, so a tag may expand to a single value or to whole rows. There is no
-    /// scripting: `<% .. %>` (no `=`) is refused, and an error from `hook` fails the table.
-    /// `$LABEL` still works inside the values and is replaced per row.
+    /// Rails runs fixture files through ERB before reading the YAML. Here, every `<%= expression
+    /// %>` tag of a file given to [`table`](Self::table) (and [`table_in`](Self::table_in),
+    /// [`table_file`](Self::table_file)) after this call is replaced by what `hook` returns for the
+    /// trimmed expression text; the result is then read as YAML, so a tag may expand to a single
+    /// value or to whole rows. There is no scripting: `<% .. %>` (no `=`) is refused, and an error
+    /// from `hook` fails the table. `$LABEL` still works inside the values and is replaced per row.
     #[must_use]
     pub fn with_template(
         mut self,
@@ -447,9 +448,8 @@ impl Fixtures {
         self
     }
 
-    /// Add `M`'s table from this YAML text: a map of label to a map of column to value. Reading
-    /// the YAML is the only thing done here; columns and values are checked at
-    /// [`load`](Self::load).
+    /// Add `M`'s table from this YAML text: a map of label to a map of column to value. Reading the
+    /// YAML is the only thing done here; columns and values are checked at [`load`](Self::load).
     pub fn table<M: Model>(self, yaml: &str) -> Result<Self> {
         let expanded = self.expand(M::TABLE, yaml)?;
         let yaml = expanded.as_str();
@@ -549,9 +549,8 @@ impl Fixtures {
         self.join_ref_to(relation, key, column)
     }
 
-    /// [`join_source_ref`](Self::join_source_ref) for the join column that points at the
-    /// relation's target (`cat_id` for `Post::cats`): `cat: general` writes it as
-    /// [`identify`]`("general")`.
+    /// [`join_source_ref`](Self::join_source_ref) for the join column that points at the relation's
+    /// target (`cat_id` for `Post::cats`): `cat: general` writes it as [`identify`]`("general")`.
     #[must_use]
     pub fn join_target_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
         let column = habtm_columns::<R>().1;
@@ -985,10 +984,9 @@ impl Fixtures {
     /// model turns timestamps off), `$LABEL` interpolated, a missing primary key appended as
     /// [`identify`] (or [`composite_identify`] / [`identify_uuid`]), enum names replaced by the
     /// stored value, a `refer`red label replaced by its foreign key(s) appended at the end (a
-    /// polymorphic one by its type and then its id), an inline `habtm` list removed. A join row
-    /// is `{target key, owner key}`; the timestamp columns a join table happens to have are only
-    /// known to the database and are filled at load. Values are JSON (a binary value is its
-    /// base64 text).
+    /// polymorphic one by its type and then its id), an inline `habtm` list removed. A join row is
+    /// `{target key, owner key}`; the timestamp columns a join table happens to have are only known
+    /// to the database and are filled at load. Values are JSON (a binary value is its base64 text).
     pub fn table_rows<M: Model>(
         &self,
         now: Timestamp,
@@ -1130,8 +1128,7 @@ impl Fixtures {
     /// `check_all_foreign_keys_valid!` under `verify_foreign_keys_for_fixtures`), or this is the
     /// `RuntimeError` Rails raises, an [`Error::Configuration`] reading "Foreign key violations
     /// found in your fixture data. Ensure you aren't referring to labels that don't exist on
-    /// associations. Error from database:" and then the database's finding, which names the
-    /// table.
+    /// associations. Error from database:" and then the database's finding, which names the table.
     async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
         let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
         match db.dialect() {
@@ -1317,11 +1314,14 @@ impl Fixtures {
 /// Fixture sets per named database (Rails' fixtures for a multi-database app: each connection
 /// pool gets the tables of its own models).
 ///
-/// ```ignore
+/// ```
+/// # use loco_orm::prelude::*; use loco_orm::fixtures::*; #[model] struct User { id: Id<User> } #[model] struct Dog { id: Id<Dog> }
+/// # fn main() {} async fn run(users: &str, dogs: &str, primary: Db, animals: Db) -> Result<()> {
 /// let sets = FixtureSets::new()
 ///     .on("primary", Fixtures::new().table::<User>(users)?)
 ///     .on("animals", Fixtures::new().table::<Dog>(dogs)?);
 /// sets.load(&[("primary", &primary), ("animals", &animals)]).await?;
+/// # Ok(()) }
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct FixtureSets {
@@ -1437,13 +1437,16 @@ impl FixtureCache {
 
 /// Rails' generated fixture accessors (`users(:david)`), typed.
 ///
-/// ```ignore
+/// ```
+/// # use loco_orm::prelude::*; use loco_orm::fixtures::Fixtures; #[model] struct User { id: Id<User> } #[model] struct Post { id: Id<Post> }
+/// # fn main() {} async fn run(fixtures: Fixtures, db: Db) -> Result<()> {
 /// loco_orm::fixture_accessors! {
 ///     pub struct Seeds { users: User, posts: Post }
 /// }
 /// let seeds = Seeds::new(fixtures);
 /// seeds.load(&db).await?;
 /// let david = seeds.users("david", &db).await?;
+/// # Ok(()) }
 /// ```
 ///
 /// Each accessor reads the row back from the database, so it reflects any
@@ -1950,9 +1953,8 @@ impl TableSet {
         Ok(joins)
     }
 
-    /// The value the row was written with in its key column `column`: what the row gives, else
-    /// the key the label generates ([`identify`], or the column's part of
-    /// [`composite_identify`]).
+    /// The value the row was written with in its key column `column`: what the row gives, else the
+    /// key the label generates ([`identify`], or the column's part of [`composite_identify`]).
     fn owner_bind(&self, row: &Row, column: &str) -> Result<Bind> {
         let keys: Vec<&ColumnInfo> = self.columns.iter().filter(|c| c.primary_key).collect();
         let info = self.columns.iter().find(|c| c.name == column);
@@ -2275,12 +2277,11 @@ impl TableSet {
     }
 }
 
-/// Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they
-/// are, with no labels, keys or timestamps generated (a key the rows leave out is the table's
-/// own, `AUTOINCREMENT` / a sequence). Inside one load with referential integrity off: delete
-/// every row of `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run
-/// of rows that fill the same columns. A list or map value is written as its YAML (Rails'
-/// `with_yaml_fallback`).
+/// Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they are,
+/// with no labels, keys or timestamps generated (a key the rows leave out is the table's own,
+/// `AUTOINCREMENT` / a sequence). Inside one load with referential integrity off: delete every row
+/// of `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
+/// fill the same columns. A list or map value is written as its YAML (Rails' `with_yaml_fallback`).
 ///
 /// # Errors
 /// A database error, or [`Error::Configuration`] for a value that cannot be written.
@@ -2753,11 +2754,10 @@ fn run_template(
     Ok(())
 }
 
-/// Standard base64 (padding optional, whitespace ignored), for `!binary` values.
-/// Rails' fixture ERB helper `binary(path)` (`FixtureSet::RenderContext#binary`): the file's
-/// bytes as a YAML binary scalar (Psych's `!binary` form; the YAML reader here resolves the core
-/// `!!binary` tag to a plain string), for a template hook to return
-/// (`data: <%= binary(ASSETS_ROOT + "/flowers.jpg") %>`).
+/// Standard base64 (padding optional, whitespace ignored), for `!binary` values. Rails' fixture ERB
+/// helper `binary(path)` (`FixtureSet::RenderContext#binary`): the file's bytes as a YAML binary
+/// scalar (Psych's `!binary` form; the YAML reader here resolves the core `!!binary` tag to a plain
+/// string), for a template hook to return (`data: <%= binary(ASSETS_ROOT + "/flowers.jpg") %>`).
 ///
 /// # Errors
 /// [`Error::Configuration`] when the file cannot be read.
