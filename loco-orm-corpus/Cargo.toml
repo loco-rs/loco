@@ -812,3 +812,7 @@ path = "apps/validatesx3/src/main.rs"
 [[bin]]
 name = "edge"
 path = "maturity/instruments/edge/src/main.rs"
+
+[[bin]]
+name = "qgen-loco"
+path = "qgen/loco/main.rs"

@@ -348,7 +348,6 @@ def _exp(app, key):
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
-EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 EXPECTED_DIFF.update({("callbacksx3", s): "D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt" for s in ("X01", "X02", "X03")})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
