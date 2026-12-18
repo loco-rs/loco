@@ -10,3 +10,5 @@
 2026-12-18T23:15:45Z   - repeat-3 8866 lines
 2026-12-18T23:15:45Z   - repeat identical
 2026-12-18T23:15:45Z part b end
+2026-12-18T23:15:53Z part c start at 3505c83ed
+2026-12-18T23:15:54Z   - redis check: LOCO_TEST_REDIS_SERVER=1, redis-server answered PING
