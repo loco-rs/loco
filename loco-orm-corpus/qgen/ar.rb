@@ -5,13 +5,13 @@ require "time"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
-class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id, dependent: :destroy; has_many :comments, through: :posts; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id, dependent: :destroy
+class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id, dependent: :destroy, counter_cache: :posts_count; has_many :comments, through: :posts; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true, counter_cache: :posts_count; has_many :comments, class_name: "Comment", foreign_key: :post_id, dependent: :destroy
   enum :status, %w[draft review published archived].index_by(&:itself)
 end
 class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
-COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
+COLS = { "authors" => %w[id name age active city posts_count], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
 
@@ -171,6 +171,11 @@ def step(s, made)
     ts_fixup
     n
   when "delete" then t.where(node(t, s["where"])).delete_all
+  when "reassign"
+    to = refv(s["to"], made)
+    rows = t.where(node(t, s["where"])).order(:id).to_a
+    rows.each { |r| r.update!(author_id: to) }
+    rows.size
   when "destroy" then t.where(node(t, s["where"])).destroy_all.size
   when "assoc" then t.where(node(t, s["where"])).order(:id).map { |r| r.public_send(s["rel"]).count }
   when "count" then t.where(node(t, s["where"])).count
