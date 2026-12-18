@@ -23,6 +23,7 @@ async fn scope_then_transaction() {
 
     db.scope(async {
         assert_eq!(count("cur_t").await.unwrap(), 0);
+        assert!(Current::db().is_some());
         // A transaction block scopes itself: a statement on `Current` joins it and rolls back with it.
         let out: Result<(), Error> = db
             .transaction(async |tx| {
@@ -30,6 +31,8 @@ async fn scope_then_transaction() {
                     .run(&Current::get()?)
                     .await?;
                 assert!(Current::get()?.transaction_uuid().is_some());
+                // `Current::db` is the pool the transaction came from, not the transaction.
+                assert!(Current::db().unwrap().transaction_uuid().is_none());
                 let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_t").one(tx).await?;
                 assert_eq!(n, 1);
                 Err(Error::RolledBack)

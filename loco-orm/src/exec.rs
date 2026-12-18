@@ -819,18 +819,10 @@ pub(crate) fn session_of(db: &impl Executor) -> Option<Arc<AtomicBool>> {
 /// Rails `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` when
 /// `async_enabled?` (the pool runs statements concurrently) and `current_transaction.joinable?`.
 pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
-    let (joinable, enabled) = match db.__tx_ref() {
-        Some(TxRef::Tx(t)) => (
-            t.is_joinable(),
-            t.core.pool.supports_concurrent_connections(),
-        ),
-        Some(TxRef::Savepoint(s)) => (
-            s.is_joinable(),
-            s.core.pool.supports_concurrent_connections(),
-        ),
-        None => return Ok(()),
+    let Some(tx) = db.__tx_ref() else {
+        return Ok(());
     };
-    if joinable && enabled {
+    if tx.is_joinable() && tx.core().pool.supports_concurrent_connections() {
         return Err(Error::AsynchronousQueryInsideTransaction);
     }
     Ok(())
@@ -995,7 +987,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __pool(&self) -> Option<&Db> {
         None
     }
-    /// This executor when it is a bare [`Db`], never a wrapper around one (D3834).
+    /// This executor when it is a bare [`Db`], never a wrapper around one (D3835).
     #[doc(hidden)]
     fn __as_db(&self) -> Option<&Db> {
         None
@@ -1471,6 +1463,16 @@ impl Current {
                     .into(),
             )),
         }
+    }
+
+    /// The database [`Current::get`] resolves to; in a transaction scope, the pool behind it.
+    #[must_use]
+    pub fn db() -> Option<Db> {
+        let current = Self::get().ok()?;
+        current
+            .__pool()
+            .cloned()
+            .or_else(|| Some(current.__tx_ref()?.core().pool.clone()))
     }
 }
 
@@ -3144,7 +3146,7 @@ impl Executor for Db {
         async move {
             let pool = self.pool_id(Role::Writing);
             if self.default_isolation.is_some() {
-                // Boxed so this rare path does not size every read (D3834).
+                // Boxed so this rare path does not size every read (D3835).
                 return Ok(Box::pin(self.__fetch(statement)).await?.into_iter().next());
             }
             self.inner.hooks.report(&statement.reports)?;
@@ -5071,6 +5073,12 @@ impl TxRef<'_> {
         match self {
             Self::Tx(t) => t.is_joinable(),
             Self::Savepoint(s) => s.is_joinable(),
+        }
+    }
+    fn core(&self) -> &TxCore {
+        match self {
+            Self::Tx(t) => &t.core,
+            Self::Savepoint(s) => &s.core,
         }
     }
 }

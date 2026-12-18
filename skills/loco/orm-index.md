@@ -1740,6 +1740,11 @@ since they restate the trait's own API.
 
 - `fn` **render**`(self: &Self) -> String` — The `WITH` clause (without the keyword): each given option as `NAME='value'`, values quoted as SQL…
 
+### `Current`
+
+- `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to, to carry into a spawned task: in a transaction scope, the pool the…
+- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database ([`Db::set_default`])
+
 ### `DatabaseSelector`
 
 - `fn` **after_write**`(self: Self, at: Timestamp) -> Self` — The session after a write request at `at` (Rails `update_last_write_timestamp`)
