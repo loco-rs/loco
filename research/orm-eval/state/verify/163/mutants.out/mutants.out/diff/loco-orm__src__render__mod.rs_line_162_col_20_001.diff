@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace + with - in dollar_number
+@@ -154,17 +154,17 @@
+ /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+ ///
+ /// # Errors
+ /// A value with no literal form; the caller then sends the statement as it was.
+ /// The digits after a `$` placeholder as a number; the iterator stops after them.
+ fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {
+     let mut n = 0usize;
+     while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
+-        n = n * 10 + d as usize;
++        n = n * 10 - /* ~ changed by cargo-mutants ~ */ d as usize;
+         chars.next();
+     }
+     n
+ }
+ 
+ pub(crate) fn inline_binds(
+     sql: &str,
+     binds: &[crate::types::Bind],
