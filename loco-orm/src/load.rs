@@ -5257,65 +5257,51 @@ where
             hops[last].to_col,
         )
         .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        let mut finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, R::Target)>> =
-            Default::default();
-        for (index, row) in fetched
-            .rows(&stage_select(
-                TargetMeta::of::<R::Target>(),
-                &hops,
-                last,
-                None,
-            ))
-            .enumerate()
-        {
+        // Every target the last stage read (and the pool holds), and the ones each key reaches.
+        let mut items: Vec<(usize, R::Target)> = Vec::new();
+        let mut reach: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
+        let shape = stage_select(TargetMeta::of::<R::Target>(), &hops, last, None);
+        for (index, row) in fetched.rows(&shape).enumerate() {
             if let Some(key) = decode_last(row, width)? {
-                let name = bkey(&key);
-                finals
-                    .entry(name)
-                    .or_default()
-                    .push((index, <R::Target as Model>::__found(row, 0)?));
+                reach.entry(bkey(&key)).or_default().push(items.len());
+                items.push((index, <R::Target as Model>::__found(row, 0)?));
             }
+        }
+        for (name, row) in self.pool_by_key(&hops[last]) {
+            reach.insert(name, vec![items.len()]);
+            items.push((0, row));
+        }
+        // Each middle stage, last first: a key reaches what its next keys reach, in walk order.
+        for pairs in levels.into_iter().rev() {
+            let mut up: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
+            for (m, n) in pairs {
+                if let Some(at) = reach.get(&bkey(&n)) {
+                    up.entry(bkey(&m)).or_default().extend_from_slice(at);
+                }
+            }
+            reach = up;
         }
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
         let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
         let distinct = hops.last().is_some_and(|h| h.scope.distinct);
-        let pooled = self.pool_by_key(&hops[last]);
-        let maps: Vec<crate::error::fx::FxHashMap<BindKey, Vec<Bind>>> = levels
-            .into_iter()
-            .map(|pairs| {
-                let mut map: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
-                for (m, n) in pairs {
-                    map.entry(bkey(&m)).or_default().push(n);
-                }
-                map
-            })
-            .collect();
         let mut rows = Vec::new();
         for (key, bind) in owner_keys {
-            let mut at: Vec<Bind> = match (&skipped, &self.middle) {
+            let name = bkey(&bind);
+            let starts: Vec<BindKey> = match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
                     .iter()
-                    .filter(|(k, _)| bkey(k) == bkey(&bind))
-                    .map(|(_, n)| n.clone())
+                    .filter(|(k, _)| bkey(k) == name)
+                    .map(|(_, n)| bkey(n))
                     .collect(),
-                _ => vec![bind],
+                _ => vec![name],
             };
-            for map in &maps {
-                at = at
-                    .iter()
-                    .flat_map(|b| map.get(&bkey(b)).cloned().unwrap_or_default())
-                    .collect();
-            }
-            let mut mine: Vec<(usize, R::Target)> = Vec::new();
-            for b in at {
-                let name = bkey(&b);
-                if let Some(row) = pooled.get(&name) {
-                    mine.push((0, row.clone()));
-                } else if let Some(list) = finals.get(&name) {
-                    mine.extend(list.iter().cloned());
-                }
-            }
+            let mut mine: Vec<&(usize, R::Target)> = starts
+                .iter()
+                .filter_map(|k| reach.get(k))
+                .flatten()
+                .map(|&i| &items[i])
+                .collect();
             if distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
                 let mut seen = crate::error::fx::FxHashSet::default();
@@ -5324,7 +5310,10 @@ where
             if ordered {
                 mine.sort_by_key(|(index, _)| *index);
             }
-            rows.extend(mine.into_iter().map(|(_, row)| (row, Some(key.clone()))));
+            rows.extend(
+                mine.into_iter()
+                    .map(|(_, row)| (row.clone(), Some(key.clone()))),
+            );
         }
         Ok(rows)
     }
