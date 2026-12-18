@@ -6,9 +6,13 @@
 # step, instrument, dialect, status, rc, seconds, units), corpus-results.txt,
 # round.json and summary.json (the keys kpi.py reads for KPIs 13-15).
 #
-# Steps whose instrument is not built yet (qgen, fault matrix, edge matrix) are
-# recorded as status "missing", never as "pass". A round with a missing step is
-# "incomplete": it cannot count as clean, and the exit code is 3.
+# Steps 2-4 (D3830) run loco-orm-corpus/maturity/instruments/<qgen|fault|edge>/run per
+# maturity/INSTRUMENTS.md. An instrument not built yet (no executable run) is recorded as
+# status "missing", never as "pass". A round with a missing step is "incomplete": it
+# cannot count as clean, and the exit code is 3.
+#
+# Step 1 data seeds (D3830): [corpus].data_seeds_per_app - 1 derived seeds (seeds.json
+# corpus_data_seeds); apps whose setup varies with the seed are diffed once per extra seed.
 #
 # --calibrate (M1): same steps; additionally writes calibration.json with the
 # measured throughput of each step that ran (units per second), for setting the
@@ -55,8 +59,13 @@ r = tomllib.load(open(toml, "rb"))
 base = r["seeds"]["base"]
 seeds = {f"{i}/{d}": hashlib.sha256(f"{base}{n}{i}{d}".encode()).hexdigest()[:16]
          for i in ("corpus", "qgen", "fault", "edge") for d in r["meta"]["dialects"]}
+# Corpus data seeds: the fixed snapshot (seed 1) plus data_seeds_per_app - 1 derived ones, the
+# same on both dialects. 60 bits, so the u64 seed parameter of every gen.rs takes it.
+data = [int(hashlib.sha256(f"{base}{n}corpus-data{k}".encode()).hexdigest()[:15], 16)
+        for k in range(1, int(r["corpus"]["data_seeds_per_app"]))]
 json.dump({"round": int(n), "round_toml_version": r["meta"]["version"], "frozen": r["meta"]["frozen"],
-           "taxonomy_version": r["meta"]["taxonomy_version"], "seeds": seeds},
+           "taxonomy_version": r["meta"]["taxonomy_version"], "seeds": seeds, "corpus_data_seeds": data,
+           "budget_seconds": int(float(r["budget"]["max_hours"]) * 3600)},
           open(f"{out}/seeds.json", "w"), indent=2)
 EOF
 
@@ -90,14 +99,62 @@ else
     rec 1 corpus "$d" $st $rc $(( $(now) - t )) $n
   done
 fi
-# corpus_diff.py takes no data seed: each app runs on its fixed gen.rs snapshot, so
-# round.toml data_seeds_per_app is not honoured yet. Recorded, not hidden.
-rec 1 corpus-data-seeds all missing 0 0 0
+# Data seeds (D3830). An app is seed-sensitive when its setup builds different tables from
+# seed 1 and from the first derived seed (corpus_diff --seed-check, sqlite). Only those apps
+# are diffed again, once per derived seed and dialect: an insensitive app would repeat the
+# seed-1 run. The sensitive count goes to summary.json, so insensitive apps stay visible.
+seedjs() { $PY -c 'import json,sys; print(*json.load(open(sys.argv[1]))[sys.argv[2]])' "$OUT/seeds.json" "$1"; }
+DSEEDS=$(seedjs corpus_data_seeds)
+if [ -z "$DSEEDS" ]; then
+  rec 1 corpus-data-seeds all pass 0 0 0
+elif [ ! -s "$OUT/corpus-results.txt" ]; then
+  rec 1 corpus-data-seeds all fail 1 0 0
+else
+  t=$(now); first=${DSEEDS%% *}; sens=""
+  for app in $(cut -d' ' -f1 "$OUT/corpus-results.txt" | sort -u); do
+    v=$($PY "$L/loco-orm-corpus/scripts/corpus_diff.py" "$app" --seed-check "$first" 2>>"$OUT/logs/corpus-seed-check.log" \
+      | sed -n "s/^$app: seed_sensitive \([a-z]*\).*/\1/p")
+    echo "$app ${v:-error}" >>"$OUT/corpus-seed-sensitive.txt"
+    case "$v" in no) ;; *) sens="$sens $app";; esac
+  done
+  rec 1 corpus-seed-check sqlite pass 0 $(( $(now) - t )) "$(wc -l <"$OUT/corpus-seed-sensitive.txt")"
+  for d in sqlite postgres; do
+    t=$(now); n=0; f=0
+    for s in $DSEEDS; do for app in $sens; do
+      n=$((n + 1)); extra=""; [ "$d" = postgres ] && extra="--pg $PG_ADMIN"
+      lg="$OUT/logs/corpus-$d-$app-seed$s.log"
+      # shellcheck disable=SC2086
+      if $PY "$L/loco-orm-corpus/scripts/corpus_diff.py" "$app" --seed "$s" $extra >"$lg" 2>&1 \
+        && grep -q " 0 differences" "$lg"; then echo "$app $d $s pass" >>"$OUT/corpus-seed-results.txt"
+      else f=$((f + 1)); echo "    diff: $app ($d, seed $s)"; echo "$app $d $s fail" >>"$OUT/corpus-seed-results.txt"; fi
+    done; done
+    st=pass; rc=0; [ $f -gt 0 ] && { st=fail; rc=1; }
+    rec 1 corpus-data-seeds "$d" $st $rc $(( $(now) - t )) $n
+  done
+fi
 
-# Steps 2-4: instruments not built yet (qgen/, faultproxy/, edge generators; PLAN §5A.5-5A.6).
+# Steps 2-4: instruments, per maturity/INSTRUMENTS.md (D3830). An instrument without an
+# executable run stays missing; so does the postgres leg without ORM_PG_URL. Each gets an
+# equal share of [budget].max_hours: 3 instruments x 2 dialects, plus the corpus step.
 echo "== steps 2-4"
+BUDGET=$(( $($PY -c 'import json,sys; print(json.load(open(sys.argv[1]))["budget_seconds"])' "$OUT/seeds.json") / 7 ))
 for x in "2 qgen" "3 fault" "4 edge"; do set -- $x
-  for d in sqlite postgres; do rec "$1" "$2" "$d" missing 0 0 0; done
+  for d in sqlite postgres; do
+    run="$M/instruments/$2/run"
+    if [ ! -x "$run" ] || { [ "$d" = postgres ] && [ -z "${ORM_PG_URL:-}" ]; }; then rec "$1" "$2" "$d" missing 0 0 0; continue; fi
+    t=$(now); od="$OUT/$2/$d"; mkdir -p "$od" "$OUT/traces"
+    seed=$($PY -c 'import json,sys; print(json.load(open(sys.argv[1]))["seeds"][sys.argv[2]])' "$OUT/seeds.json" "$2/$d")
+    extra=""; [ "$d" = postgres ] && extra="--pg-url $PG_ADMIN"; [ "$CAL" = 1 ] && extra="$extra --calibrate"
+    # shellcheck disable=SC2086
+    (cd "$L" && "$run" --round "$N" --dialect "$d" --seed "$seed" --out "$od" --round-toml "$M/round.toml" \
+      --budget-seconds "$BUDGET" $extra) >"$OUT/logs/$2-$d.log" 2>&1; irc=$?
+    units=$($PY -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["units"]))' "$od/result.json" 2>/dev/null || echo 0)
+    [ -f "$od/traces.jsonl" ] && cp "$od/traces.jsonl" "$OUT/traces/$2-$d.jsonl"
+    [ -f "$od/findings.jsonl" ] && cat "$od/findings.jsonl" >>"$OUT/findings.jsonl"
+    st=pass; rc=0; [ $irc -ne 0 ] && { st=fail; rc=$irc; }
+    [ $irc -eq 0 ] && [ ! -f "$od/result.json" ] && { st=fail; rc=2; echo "    $2 ($d): no result.json"; }
+    rec "$1" "$2" "$d" $st $rc $(( $(now) - t )) "$units"
+  done
 done
 
 # Step 5: novelty item, as declared by the caller (the item itself is agent work, not this script).
@@ -170,6 +227,14 @@ if rows:
     bad = sorted({a for a, _, v in rows if v != "pass"})
     summ.update(corpus_apps=len(apps), corpus_apps_agree=len(apps) - len(bad),
                 corpus_unexplained=len(bad), corpus_disagree=bad)
+try:
+    sens = [l.split() for l in open(f"{out}/corpus-seed-sensitive.txt") if l.strip()]
+except FileNotFoundError:
+    sens = []
+if sens:
+    summ.update(corpus_seed_sensitive=sum(v != "no" for _, v in sens),
+                corpus_seed_insensitive=sorted(a for a, v in sens if v == "no"),
+                corpus_seed_check_errors=sorted(a for a, v in sens if v not in ("yes", "no")))
 json.dump(summ, open(f"{out}/summary.json", "w"), indent=2)
 print(f"round verdict: {verdict}" + (f" (missing: {', '.join(missing)})" if missing else ""))
 sys.exit(1 if fail else (3 if missing else 0))
