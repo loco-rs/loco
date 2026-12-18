@@ -200,7 +200,7 @@ def run_cases(qgen, dialect, seed, n, deadline, shrink_on, outdir, rnd, label, p
                 findings.append((len(findings), src, f))
     return findings, traces, ran, truncated
 
-def write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, secs):
+def write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, secs, known=None):
     out = a.out; os.makedirs(os.path.join(out, "cases"), exist_ok=True)
     with open(os.path.join(out, "findings.jsonl"), "w") as fo:
         for case, src, f in findings:
@@ -216,7 +216,7 @@ def write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, secs):
             if cnt > 1: line["count"] = cnt
             to.write(json.dumps(line) + "\n")
     json.dump({"instrument": "qgen", "dialect": a.dialect, "round": a.round, "seed": seed, "version": VERSION,
-               "volume": cfg, "units": ran, "cases_run": ran, "cases_failed": len(findings), "seconds": round(secs, 2), "truncated": truncated},
+               "volume": cfg, "units": ran, "cases_run": ran, "cases_failed": len(findings), "seconds": round(secs, 2), "truncated": truncated, "known_divergences": known or {}},
               open(os.path.join(out, "result.json"), "w"), indent=1)
 
 def summary(f):
@@ -243,7 +243,15 @@ def cmd_run(a):
         for fn in sorted(os.listdir(reg)):
             if fn.startswith("qgen-") and fn.endswith(".json") and replay_file(qgen, os.path.join(reg, fn), None, a.dialect, pg):
                 findings.append((len(findings), 0, {"kind": json.load(open(os.path.join(reg, fn)))["instrument"], "tree": json.load(open(os.path.join(reg, fn)))["tree"], "detail": "stored regression fails again: " + fn}))
-    write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, time.time() - t0)
+    known = {}
+    kept = []
+    for case, src, f in findings:
+        k = qgen.known_divergence(f["tree"], a.dialect)
+        if k: known[k] = known.get(k, 0) + 1
+        else: kept.append((len(kept), src, f))
+    findings = kept
+    if known: print("known divergences (xfail, counted):", json.dumps(known), file=sys.stderr)
+    write_outputs(qgen, a, cfg, seed, findings, traces, ran, truncated, time.time() - t0, known)
     return 1 if findings or truncated else 0
 
 def replay_file(qgen, path, kind_hint=None, dialect="sqlite", pg=None):

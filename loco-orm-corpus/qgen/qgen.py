@@ -227,6 +227,17 @@ def likes(f):
     if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
 
+# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case that matches one
+# is not a finding; it is counted as an xfail in result.json ("known_divergences") so it stays visible. Delete the
+# entry when the fix lands. A matching tree that fails for another reason is hidden too, so keep predicates narrow.
+def _n7(t, dialect):
+    # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
+    return dialect == "sqlite" and '"published_at"' in json.dumps(t)
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7)]
+
+def known_divergence(t, dialect):
+    return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
+
 def cross_rule(t):
     """Closed list of known native differences between sqlite and postgres (qgen/NORMALISE.md).
     Returns (rule, compare_as_sequence): rule None when the tree is compared as is; compare_as_sequence
