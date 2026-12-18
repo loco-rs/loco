@@ -4,11 +4,11 @@
 
 | step | covers |
 |---|---|
-| Z01 | a key written through the store: the others survive, the stored document; writing into a NULL store |
-| Z02 | the same on a json column, including a `false` value |
+| Z01 | a key written through the store: the others survive, the stored document; writing into a NULL store Cov: S.json.null, S.json.structure |
+| Z02 | the same on a json column, including a `false` value Cov: S.json.structure, S.bool.repr |
 | Z03 | per-key dirty tracking: `color_changed?` / `_was` / `_change`, the other key unchanged, `settings_changed?`; the saved forms; assigning the same value is no change |
 | Z04 | a store with arbitrary keys: add a key, delete one, the stored document; an in-place edit is dirty |
-| Z05 | replacing a whole store, and clearing it (the empty store is stored as NULL) |
+| Z05 | replacing a whole store, and clearing it (the empty store is stored as NULL) Cov: S.json.null, S.null.heavy |
 | Z06 | `stored_attributes` and reading a store by key name (D2115) |
 
 Built (Z05, Rails wins): the empty store is NULL (`Serialized<T>` already did this for maps; typed stores use it too), and `Key::text_serialized` reads a key of an `AsText<Serialized<T>>` store (`Key::text_json` is the form that keeps `{}`).

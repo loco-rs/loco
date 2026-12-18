@@ -7,15 +7,15 @@ No clock. `members` (tenant_id, email, name; four rows over tenants 1 and 2), `a
 
 | step | covers |
 |---|---|
-| T01 | the default scope follows the tenant; `unscoped`; no tenant reads `tenant_id IS NULL` |
+| T01 | the default scope follows the tenant; `unscoped`; no tenant reads `tenant_id IS NULL` Cov: S.null.heavy |
 | T02 | a new row and a created row carry the tenant; `update_all` and `delete_all` stay inside it |
-| T03 | uniqueness scoped to the tenant: same email in two tenants, a duplicate and an update to a taken email in one |
+| T03 | uniqueness scoped to the tenant: same email in two tenants, a duplicate and an update to a taken email in one Cov: E.violation.unique |
 | T04 | a tenant block restores the previous tenant, also on failure and nested |
 | T05 | `find`, `exists`, `where` of another tenant's row: not found; `unscoped` finds it |
 | T06 | a table name prefix per tenant |
-| T07 | PostgreSQL: the same table in two schemas, `search_path` per tenant, schema names, a qualified name (n_a on SQLite) |
-| T08 | PostgreSQL: a block switches `search_path` and restores it, nested and after an error (n_a on SQLite) |
-| T09 | two tasks keep their own tenant |
+| T07 | PostgreSQL: the same table in two schemas, `search_path` per tenant, schema names, a qualified name (n_a on SQLite) Cov: C.pg.schema |
+| T08 | PostgreSQL: a block switches `search_path` and restores it, nested and after an error (n_a on SQLite) Cov: C.pg.schema |
+| T09 | two tasks keep their own tenant Cov: C.conc.2 |
 
 Rust-typed forms rather than new API: the table prefix is part of the model (`#[model(table_prefix)]`, one model per prefix, no run-time setter, guide section 68 area), so a tenant set known at
 compile time is a module per tenant; a run-time prefix is not expressible. A block-scoped `search_path` on a shared pool is a transaction with `SET LOCAL` (restored by the transaction, by hand for a nested block);

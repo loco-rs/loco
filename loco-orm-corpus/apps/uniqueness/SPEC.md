@@ -8,8 +8,8 @@ the same table). Each step prints `{valid, details, messages}` as `errors.detail
 |---|---|
 | U01 | `uniqueness: true`: a duplicate, a fresh value, the record itself, a change to a taken value, ASCII case |
 | U02 | `scope: :org`: same org, other org, a value taken elsewhere, an existing row |
-| U03 | `case_sensitive: false` |
-| U04 | `allow_nil` (and two nil codes) |
+| U03 | `case_sensitive: false` Cov: S.str.case |
+| U04 | `allow_nil` (and two nil codes) Cov: S.null.heavy |
 | U05 | `conditions: -> { where(active: true) }` |
 | U06 | `on: :create`: runs on a new record, not on an update |
-| U07 | the race: no rule, the unique index refuses; `RecordNotUnique` / `unique_violation` naming the column |
+| U07 | the race: no rule, the unique index refuses; `RecordNotUnique` / `unique_violation` naming the column Cov: E.race.unique, E.violation.unique |

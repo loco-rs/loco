@@ -12,7 +12,7 @@ a page `has_many :notes, dependent: :destroy`). Every step prints its own result
 | U02 | a note destroyed: counters down, both touched |
 | U03 | `touch(:edited_at, :reviewed_at)` on a page: both columns and `updated_at`, the site touched |
 | U04 | a page created: the counter, the touch, and the `after_commit` touching the site's `touched_at` |
-| U05 | `no_touching` on pages: a note is created, the counter moves, nothing is touched |
+| U05 | `no_touching` on pages: a note is created, the counter moves, nothing is touched Cov: S.rows.single |
 | U06 | a page destroyed with its notes: counters, touches, the `after_commit` |
 | U07 | a note moved to another page: both pages' counters and touches |
 | U08 | `touch` on a note: the chain page, site; no counter moves |

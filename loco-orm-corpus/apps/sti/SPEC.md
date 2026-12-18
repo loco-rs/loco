@@ -5,18 +5,18 @@ Cov: single table inheritance beyond museum: a three-level hierarchy (Vehicle, C
 | id | what |
 |---|---|
 | ST01 | reading through the base: each row as its subclass |
-| ST02 | `type IN` per class: counts for the base, Car (with SportsCar), SportsCar, Truck |
+| ST02 | `type IN` per class: counts for the base, Car (with SportsCar), SportsCar, Truck Cov: S.rel.fanout |
 | ST03 | create through a subclass: the stored type, `sti_name` override |
 | ST04 | subclass-only scope; a base scope through a subclass |
 | ST05 | subclass-only validations |
 | ST06 | `becomes` keeps the type |
 | ST07 | `becomes!` sets the type and saves it |
-| ST08 | an unknown stored type |
+| ST08 | an unknown stored type Cov: S.rel.poly_unknown |
 | ST09 | `find_sti_class` override |
 | ST10 | an abstract class in the middle |
-| ST11 | `insert_all` and the type column |
+| ST11 | `insert_all` and the type column Cov: S.bulk.sizes |
 | ST12 | update_all / delete_all through a subclass |
 | ST13 | destroy through the base |
 | ST14 | `where(type:)` is exact, a subclass query is not |
-| ST15 | group by type |
+| ST15 | group by type Cov: S.dup.values |
 | ST16 | tallies |

@@ -15,18 +15,18 @@ A real-estate site. Agents list properties in three cities; every price change i
 ## Steps
 | id | what |
 |---|---|
-| R01 | city stats over active listings (count, sum, min, max) |
-| R02 | search: city, beds, price cap, ordered by price, a page, and the unpaged total |
+| R01 | city stats over active listings (count, sum, min, max) Cov: S.dec.precision |
+| R02 | search: city, beds, price cap, ordered by price, a page, and the unpaged total Cov: S.page.boundaries |
 | R03 | latitude/longitude bounding box |
-| R04 | reprice in a transaction with its history row; a sold listing is refused (`conflict`) |
+| R04 | reprice in a transaction with its history row; a sold listing is refused (`conflict`) Cov: C.tx |
 | R05 | price drops: `lag` of the price per listing |
-| R06 | save a search (jsonb), a duplicate name (unique_violation), read back |
+| R06 | save a search (jsonb), a duplicate name (unique_violation), read back Cov: E.violation.unique, S.json.structure |
 | R07 | run every saved search: the criteria become filters |
-| R08 | search the criteria: text and number at a path, jsonb contains (PG) |
-| R09 | PG: insert availability ranges, back-to-back ranges accepted |
-| R10 | PG: `&&` against a requested stay; the listings still free |
-| R11 | PG: an overlapping range violates the exclusion constraint (`conflict`), an adjacent one does not |
-| R12 | PG: range operators (value in range, adjacent, contained, strictly left) |
+| R08 | search the criteria: text and number at a path, jsonb contains (PG) Cov: S.json.structure |
+| R09 | PG: insert availability ranges, back-to-back ranges accepted Cov: S.time.range |
+| R10 | PG: `&&` against a requested stay; the listings still free Cov: S.time.range |
+| R11 | PG: an overlapping range violates the exclusion constraint (`conflict`), an adjacent one does not Cov: E.violation.exclusion, S.time.range |
+| R12 | PG: range operators (value in range, adjacent, contained, strictly left) Cov: S.time.range |
 | R13 | PG: geo: area contains a point, point in a viewport box, overlapping box, nearest three |
 | R14 | final tallies |
 

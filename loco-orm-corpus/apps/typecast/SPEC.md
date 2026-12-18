@@ -7,11 +7,11 @@ float, decimal, date and time from strings, the value written to the database, `
 
 | step | covers |
 |---|---|
-| Y01 | integer: `"12abc"`, `" 12 "`, `"1e3"`, `""`, `"abc"`, `"1_000"`, the 4-byte range |
-| Y02 | boolean: `0 f F false FALSE off OFF` are false, `""` is nil, `"no"` is true |
-| Y03 | float |
-| Y04 | decimal, rounded to the column scale |
-| Y05 | date, invalid input is nil |
-| Y06 | time, invalid input is nil, offsets applied |
+| Y01 | integer: `"12abc"`, `" 12 "`, `"1e3"`, `""`, `"abc"`, `"1_000"`, the 4-byte range Cov: S.int.bounds, S.int.overflow, S.str.empty_ws |
+| Y02 | boolean: `0 f F false FALSE off OFF` are false, `""` is nil, `"no"` is true Cov: S.bool.repr, S.str.empty_ws |
+| Y03 | float Cov: S.float.special |
+| Y04 | decimal, rounded to the column scale Cov: S.dec.precision |
+| Y05 | date, invalid input is nil Cov: S.time.range |
+| Y06 | time, invalid input is nil, offsets applied Cov: S.time.offset |
 | Y07 | before_type_cast and came_from_user? before and after a save |
 | Y08 | `read_attribute` and the reader agree |
