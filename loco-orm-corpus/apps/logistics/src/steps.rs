@@ -261,7 +261,7 @@ async fn l08(db: &Db) -> Value {
         .unwrap();
     let ship = Shipment::find(5, db).await.unwrap();
     Event::new()
-        .set_morph(Event::subject, ship.id)
+        .set(Event::subject, ship.id)
         .set(Event::kind, "scan")
         .set(Event::note, Some("hub FRA".to_owned()))
         .set(Event::occurred_at, now())
@@ -269,7 +269,7 @@ async fn l08(db: &Db) -> Value {
         .await
         .unwrap();
     Event::new()
-        .set_morph(Event::subject, Subject::Location(loc(2)))
+        .set(Event::subject, Subject::Location(loc(2)))
         .set(Event::kind, "closure")
         .set(Event::occurred_at, now())
         .create(db)

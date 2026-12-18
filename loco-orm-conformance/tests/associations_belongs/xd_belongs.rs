@@ -353,7 +353,7 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
         .unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
-        .set_morph(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
+        .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
         .update_all(&tx)
         .await
         .unwrap();

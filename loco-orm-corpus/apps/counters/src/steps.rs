@@ -153,19 +153,19 @@ async fn k08(db: &Db) -> Value {
 /// K09 polymorphic comments on a topic and on a photo.
 async fn k09(db: &Db) -> Value {
     Comment::new()
-        .set_morph(Comment::commentable, t(1))
+        .set(Comment::commentable, t(1))
         .set(Comment::body, "c1")
         .create(db)
         .await
         .unwrap();
     Comment::new()
-        .set_morph(Comment::commentable, t(1))
+        .set(Comment::commentable, t(1))
         .set(Comment::body, "c2")
         .create(db)
         .await
         .unwrap();
     Comment::new()
-        .set_morph(Comment::commentable, Id::<Photo>::new(1))
+        .set(Comment::commentable, Id::<Photo>::new(1))
         .set(Comment::body, "c3")
         .create(db)
         .await
@@ -181,7 +181,7 @@ async fn k10(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     c.change()
-        .set_morph(Comment::commentable, Id::<Photo>::new(1))
+        .set(Comment::commentable, Id::<Photo>::new(1))
         .update(db)
         .await
         .unwrap();

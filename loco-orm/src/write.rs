@@ -88,13 +88,13 @@ use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, 
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{AsPrimary, Deferred, Erased, Executor, MultiStatement, Suits};
-use crate::expr::{AssignExpr, Operand};
+use crate::expr::morph_id_columns;
 use crate::model::{
     key_filter, Column, Draft, Keyed, Model, Morph, Op, Prepared, StaticKind, Writable,
 };
 use crate::query::Projection;
-use crate::scope::Within;
-use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
+use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+use crate::validate::DecimalInput;
 use dirty::{AttributeChange, ColumnRef, Key, Saved};
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
@@ -2830,29 +2830,6 @@ impl<M: Model, T> Changes<M, T> {
         self.put_node(C::NAME, Node::Bind(bind))
     }
 
-    /// Set a NOT NULL column of this model to a value or an expression that cannot
-    /// be NULL and reads no other table.
-    #[doc(hidden)]
-    pub fn __put<C, V, I>(self, value: V) -> Self
-    where
-        C: Column<Model = M>,
-        V: Operand<C, C::Type, Null = NotNull>,
-        V::Out: Within<M, I>,
-    {
-        self.put_node(C::NAME, value.operand_node().0)
-    }
-
-    /// Set a nullable column of this model.
-    #[doc(hidden)]
-    pub fn __assign<C, V, W, I>(self, value: V) -> Self
-    where
-        C: Column<Model = M>,
-        V: AssignExpr<C, W>,
-        V::Out: Within<M, I>,
-    {
-        self.put_node(C::NAME, value.assign_node())
-    }
-
     /// Write the columns of an aggregate's decomposition (`composed_of` assignment, D254).
     #[doc(hidden)]
     #[must_use]
@@ -2871,13 +2848,20 @@ impl<M: Model, T> Changes<M, T> {
         let Target::Record(record) = &self.target else {
             return None;
         };
-        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
-        for (name, node) in &self.sets {
-            if let Node::Bind(bind) = node {
-                binds.push((*name, bind.clone()));
-            }
-        }
-        Some(record.__with_binds(&binds))
+        let sets = self.sets.iter().filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        });
+        Some(
+            record.__with_binds(
+                &self
+                    .accepted
+                    .iter()
+                    .cloned()
+                    .chain(sets)
+                    .collect::<Vec<_>>(),
+            ),
+        )
     }
 
     /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
@@ -2885,85 +2869,75 @@ impl<M: Model, T> Changes<M, T> {
     #[doc(hidden)]
     #[must_use]
     pub fn __composed<V: crate::query::Composed<M>>(&self) -> Option<V> {
-        let Target::Record(record) = &self.target else {
-            return None;
-        };
-        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
-        for (name, node) in &self.sets {
-            if let Node::Bind(bind) = node {
-                binds.push((*name, bind.clone()));
-            }
-        }
-        V::compose(&record.__with_binds(&binds))
-    }
-
-    /// Set a polymorphic reference: its kind and its key.
-    #[doc(hidden)]
-    pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
-        let changes = self.put_node(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())));
-        crate::expr::morph_id_columns::<P>(id)
-            .into_iter()
-            .fold(changes, |changes, (column, part)| {
-                changes.put_node(column, Node::Bind(part))
-            })
+        V::compose(&self.unsaved()?)
     }
 
     /// Set a column of this model (Rails `post.title = ..` before `save`): a NOT NULL column
     /// takes a value or an expression that cannot be NULL, a nullable one also `Some(..)` and
-    /// `None`. The key, the lock version and a readonly column cannot be set.
+    /// `None`. A polymorphic reference takes its target (`None` clears kind and key), a decimal
+    /// column a [`DecimalInput`](crate::validate::DecimalInput) cast as Rails' decimal attribute.
+    /// The key, the lock version and a readonly column cannot be set.
     #[must_use]
-    pub fn set<C, V, W, I>(self, column: C, value: V) -> Self
-    where
-        C: Column<Model = M> + crate::col::Settable,
-        V: crate::upsert::SetValue<C, C::Null, W>,
-        V::Out: Within<M, I>,
-    {
-        let _ = column;
-        self.put_node(C::NAME, value.set_node())
+    pub fn set<K: ChangeKey<M, V, W>, V, W>(self, key: K, value: V) -> Self {
+        key.__change(value, self)
     }
+}
 
-    /// Set a polymorphic reference (Rails `comment.commentable = post`): its kind and its key;
-    /// an optional one also takes `None`, which clears both.
-    #[must_use]
-    pub fn set_morph<P, V, W>(self, field: P, value: V) -> Self
-    where
-        P: Morph<Model = M>,
-        V: crate::expr::MorphAssign<P::Key, W>,
-    {
-        let _ = field;
-        match value.into_morph() {
+/// What `Changes::set` takes: a settable column and a value, a `#[polymorphic]` reference and its
+/// target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
+/// inferred witness; its shapes differ per impl, which keeps the impls apart.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`.set` takes a settable column of `{M}` and a value for it",
+    label = "not a settable column of `{M}`, or not a value of its type",
+    note = "the key and the lock version have no setter, nor has a `#[column(readonly)]` column"
+)]
+pub trait ChangeKey<M: Model, V, W> {
+    #[doc(hidden)]
+    fn __change<T>(self, value: V, changes: Changes<M, T>) -> Changes<M, T>;
+}
+
+impl<C: Column + crate::col::Settable, V, W, O, I> ChangeKey<C::Model, V, (W, O, I)> for C
+where
+    V: crate::upsert::SetValue<C, C::Type, C::Null, (W, O)>,
+    O: crate::scope::Within<C::Model, I>,
+{
+    fn __change<T>(self, value: V, changes: Changes<C::Model, T>) -> Changes<C::Model, T> {
+        changes.put_node(C::NAME, value.set_node())
+    }
+}
+
+impl<P: Morph, V: crate::expr::MorphAssign<P::Key, W>, W> ChangeKey<P::Model, V, [W; 1]> for P {
+    fn __change<T>(self, value: V, changes: Changes<P::Model, T>) -> Changes<P::Model, T> {
+        // Kind and key together; `None` clears both.
+        let (kind, ids) = match value.into_morph() {
             Some(key) => {
                 let (stored, id) = P::__parts(key);
-                self.__morph::<P>(stored, id)
+                (Bind::Text(stored.to_string()), morph_id_columns::<P>(id))
             }
-            None => self.__morph_none::<P>(P::NULL_ID),
-        }
-    }
-
-    /// Set a `#[transient(decimal(..))]` attribute, cast as Rails' decimal attribute.
-    #[must_use]
-    pub fn set_decimal<C: Column<Model = M>>(
-        self,
-        column: C,
-        value: impl Into<crate::validate::DecimalInput>,
-    ) -> Self {
-        let _ = column;
-        self.put_node(
-            C::NAME,
-            Node::Bind(M::__cast_decimal(C::NAME, value.into())),
-        )
-    }
-
-    /// Clear an optional polymorphic reference: kind and key both NULL (`id` is the key's type).
-    #[doc(hidden)]
-    pub fn __morph_none<P: Morph<Model = M>>(self, id: crate::types::LogicalType) -> Self {
-        let changes = self.put_node(
-            P::TYPE_COLUMN,
-            Node::Bind(Bind::Null(crate::types::LogicalType::Text)),
-        );
-        P::ID_COLUMNS.iter().fold(changes, |changes, column| {
-            changes.put_node(column, Node::Bind(Bind::Null(id)))
+            None => (
+                Bind::Null(LogicalType::Text),
+                P::ID_COLUMNS
+                    .iter()
+                    .map(|c| (*c, Bind::Null(P::NULL_ID)))
+                    .collect(),
+            ),
+        };
+        let changes = changes.put_node(P::TYPE_COLUMN, Node::Bind(kind));
+        ids.into_iter().fold(changes, |changes, (column, part)| {
+            changes.put_node(column, Node::Bind(part))
         })
+    }
+}
+
+impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
+    ChangeKey<C::Model, DecimalInput, DecimalInput> for C
+{
+    fn __change<T>(self, value: DecimalInput, to: Changes<C::Model, T>) -> Changes<C::Model, T> {
+        to.put_node(
+            C::NAME,
+            Node::Bind(C::Model::__cast_decimal(C::NAME, value)),
+        )
     }
 }
 

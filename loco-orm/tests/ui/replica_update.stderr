@@ -13,10 +13,10 @@ error[E0277]: `Replica` cannot run this write
             NoTouch<'_, E>
             PreventWrites<'_, E>
             Routed
+            loco_orm::Current
             loco_orm::Db
             loco_orm::Savepoint<'_>
-            loco_orm::Suppressed<'_, E>
-            loco_orm::Transaction<'_>
+          and $N others
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `ChangeSetOne::update::{anon_assoc#0}`
  --> src/write/changeset.rs
@@ -37,10 +37,10 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             NoTouch<'_, E>
             PreventWrites<'_, E>
             Routed
+            loco_orm::Current
             loco_orm::Db
             loco_orm::Savepoint<'_>
-            loco_orm::Suppressed<'_, E>
-            loco_orm::Transaction<'_>
+          and $N others
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `loco_orm::write::ChangeSetOne::update`
  --> src/write/changeset.rs
@@ -64,10 +64,10 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             NoTouch<'_, E>
             PreventWrites<'_, E>
             Routed
+            loco_orm::Current
             loco_orm::Db
             loco_orm::Savepoint<'_>
-            loco_orm::Suppressed<'_, E>
-            loco_orm::Transaction<'_>
+          and $N others
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `loco_orm::write::ChangeSetOne::update`
  --> src/write/changeset.rs

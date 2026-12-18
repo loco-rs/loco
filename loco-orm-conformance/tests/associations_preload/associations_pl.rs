@@ -316,7 +316,7 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     let sponsor = groucho_sponsor(&tx).await;
     let sponsor = sponsor
         .change()
-        .set_morph(PlSponsor::sponsorable, None)
+        .set(PlSponsor::sponsorable, None)
         .update(&tx)
         .await
         .unwrap();
@@ -392,7 +392,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     let tx = cx.tx().await;
     let car = PlCarPoly::new().create(&tx).await.unwrap();
     let wheel = PlWheel::new()
-        .set_morph(PlWheel::wheelable, car.id)
+        .set(PlWheel::wheelable, car.id)
         .create(&tx)
         .await
         .unwrap();
@@ -402,7 +402,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     );
     wheel
         .change()
-        .set_morph(PlWheel::wheelable, None)
+        .set(PlWheel::wheelable, None)
         .update(&tx)
         .await
         .unwrap();
@@ -460,7 +460,7 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .unwrap();
     let comment = comment
         .change()
-        .set_morph(PlComment::author, author.id)
+        .set(PlComment::author, author.id)
         .update(&tx)
         .await
         .unwrap();

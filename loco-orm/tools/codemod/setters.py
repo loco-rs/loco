@@ -6,7 +6,7 @@ Compiler-driven: it reads E0599 errors ("no method `title` on `Build<Post>`" or
 that follow it in the same chain:
 
     Post::new().title("a").body("b")   ->  Post::new().set(Post::title, "a").set(Post::body, "b")
-    pic.change().imageable(x)          ->  pic.change().set_morph(Picture::imageable, x)
+    pic.change().imageable(x)          ->  pic.change().set(Picture::imageable, x)
 
 Usage (see README.md next to this file):
 
@@ -38,7 +38,7 @@ for line in open(args.dump):
         dump[(m, meth.replace('r#', ''))].add((kind, tgt))
 
 # Methods that end a setter chain (never rewritten by chain-following).
-BUILD = {'set', 'set_morph', 'set_decimal', 'set_some', 'context', 'skip_validation', 'will_change',
+BUILD = {'set', 'set_some', 'context', 'skip_validation', 'will_change',
          'create', 'create_saved', 'insert', 'validate', 'validate_with', 'update', 'save', 'compose',
          'lock_version'}
 # With --fallback, chain links on models missing from the dump are assumed to be setters
@@ -46,7 +46,7 @@ BUILD = {'set', 'set_morph', 'set_decimal', 'set_some', 'context', 'skip_validat
 NOT_SETTER = re.compile(r'^(?:(?:expect|with|without|on|skip|validate)_\w*|touch|no_touch|validate|lock|returning|update|create'
                         r'|insert|save|set|run|new_record|unsaved|all|within|get|map|related|first|count|reload|has_changes_to_save|attribute_change)$')
 KNOWN = {k for k in dump}
-FN = {'plain': 'set', 'morph': 'set_morph', 'decimal': 'set_decimal'}
+FN = {'plain': 'set', 'morph': 'set', 'decimal': 'set'}
 
 
 def close_paren(b, i):

@@ -639,7 +639,7 @@ async fn w13(db: &Db) -> Value {
         .await
         .unwrap();
     Comment::new()
-        .set_morph(Comment::commentable, new_book.id)
+        .set(Comment::commentable, new_book.id)
         .set(Comment::body, "new")
         .create(db)
         .await

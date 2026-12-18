@@ -166,7 +166,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let wheel = db
         .transaction(async |tx| {
             Wheel::new()
-                .set_morph(Wheel::wheelable, WheelWheelable::from(car_id))
+                .set(Wheel::wheelable, WheelWheelable::from(car_id))
                 .create(tx)
                 .await
         })
@@ -181,7 +181,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             wheel
                 .clone()
                 .change()
-                .set_morph(Wheel::wheelable, WheelWheelable::from(toy.id))
+                .set(Wheel::wheelable, WheelWheelable::from(toy.id))
                 .update(tx)
                 .await
         })

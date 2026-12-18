@@ -111,7 +111,7 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
     // more (`post.reload.tags_count` / `comment.reload.tags_count` after the write).
     let moved = tagging
         .change()
-        .set_morph(
+        .set(
             CountingTagging::taggable,
             CountingTaggingTaggable::CountedTaggedComment(comment.id),
         )
@@ -124,7 +124,7 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
     // `tagging.taggable_type = "Post"; tagging.taggable_id = post.id; tagging.save!`: back.
     moved
         .change()
-        .set_morph(
+        .set(
             CountingTagging::taggable,
             CountingTaggingTaggable::CountedTaggedPost(post.id),
         )
@@ -150,7 +150,7 @@ async fn associations__belongs_to_associations__test_destroying_polymorphic_chil
         .await
         .unwrap();
     let sponsor = SponsorWithTouchInverse::new()
-        .set_morph(SponsorWithTouchInverse::sponsorable, toy.toy_id)
+        .set(SponsorWithTouchInverse::sponsorable, toy.toy_id)
         .create(&tx)
         .await
         .unwrap();

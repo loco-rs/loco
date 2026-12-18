@@ -583,6 +583,51 @@ async fn blackhole_in_a_savepoint_applies_nothing() {
     drop_tables(&r.direct, &["kp_commit13"]).await;
 }
 
+/// The network goes dark between two uses of a warm connection: the transaction's `BEGIN`
+/// meets the blackhole, ends by the deadline, and the pool recovers.
+#[tokio::test]
+async fn blackhole_before_begin_ends_by_the_deadline() {
+    let Some(r) = rig_with("kp_commit16", Some(DEADLINE)).await else {
+        return;
+    };
+    let (proxy, via) = Proxy::start(&crate::common::pg_url().unwrap()).await;
+    let through = Db::connect_with(
+        ConnectOptions::new(&via)
+            .max_connections(2)
+            .acquire_timeout(Duration::from_secs(2))
+            .client_timeout(DEADLINE),
+    )
+    .await
+    .unwrap();
+    let r = Rig {
+        proxy,
+        through,
+        direct: r.direct,
+    };
+    count(&r.through, "kp_commit16").await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    r.proxy.mode(Mode::Blackhole);
+    let started = Instant::now();
+    let err = tokio::time::timeout(
+        DEADLINE * 8,
+        r.through.transaction::<_, _, Error>(async |tx| {
+            raw::execute("INSERT INTO kp_commit16 VALUES (1, 1)")
+                .run(tx)
+                .await?;
+            Ok(())
+        }),
+    )
+    .await
+    .expect("the transaction hung past its deadline")
+    .unwrap_err();
+    assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());
+    assert!(matches!(err, Error::ConnectionLost { .. }), "{err:?}");
+    r.proxy.pass();
+    recovered(&r.through, &r.direct).await;
+    assert_eq!(count(&r.direct, "kp_commit16").await, 0);
+    drop_tables(&r.direct, &["kp_commit16"]).await;
+}
+
 /// The COMMIT itself goes into the blackhole: the outcome is unknown, so it is not retryable.
 #[tokio::test]
 async fn blackhole_during_commit_is_unknown() {

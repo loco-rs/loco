@@ -81,7 +81,7 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
         .await
         .unwrap();
     let sponsor = XdOmgSponsor::new()
-        .set_morph(
+        .set(
             XdOmgSponsor::sponsorable,
             XdOmgSponsorable::XdStartup(startup.id),
         )

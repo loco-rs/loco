@@ -101,7 +101,7 @@ async fn s03(db: &Db) -> Value {
     let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
     let made = Toy::new()
         .set(Toy::name, "new")
-        .set_morph(Toy::owner, Id::<Animal>::new(2))
+        .set(Toy::owner, Id::<Animal>::new(2))
         .create(db)
         .await
         .unwrap();

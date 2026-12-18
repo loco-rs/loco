@@ -242,17 +242,17 @@ async fn battery(
     // rel.poly_has_many: comments on an owner and on a note, from the owning side.
     Comment::new()
         .set(Comment::body, "c1")
-        .set_morph(Comment::commentable, ann.id)
+        .set(Comment::commentable, ann.id)
         .create(ex)
         .await?;
     Comment::new()
         .set(Comment::body, "c2")
-        .set_morph(Comment::commentable, n1.id)
+        .set(Comment::commentable, n1.id)
         .create(ex)
         .await?;
     Comment::new()
         .set(Comment::body, "c3")
-        .set_morph(Comment::commentable, Commentable::Note(n2.id))
+        .set(Comment::commentable, Commentable::Note(n2.id))
         .create(ex)
         .await?;
     let on_ann = ann.related(Owner::comments).all(ex).await?;
@@ -295,7 +295,7 @@ async fn battery(
     // rel.poly_has_one
     Badge::new()
         .set(Badge::label, "gold")
-        .set_morph(Badge::badgeable, ann.id)
+        .set(Badge::badgeable, ann.id)
         .create(ex)
         .await?;
     let badge = ann.related(Owner::badge).first(ex).await?;

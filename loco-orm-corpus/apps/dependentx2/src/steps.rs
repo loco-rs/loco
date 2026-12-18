@@ -107,7 +107,7 @@ async fn z01(db: &Db) -> Value {
             .unwrap();
         Comment::new()
             .set(Comment::name, format!("c-{n}"))
-            .set_morph(Comment::commentable, CommentCommentable::Post(post.id))
+            .set(Comment::commentable, CommentCommentable::Post(post.id))
             .create(db)
             .await
             .unwrap();
@@ -236,7 +236,7 @@ async fn z07(db: &Db) -> Value {
     ] {
         Comment::new()
             .set(Comment::name, n)
-            .set_morph(Comment::commentable, who)
+            .set(Comment::commentable, who)
             .create(db)
             .await
             .unwrap();
@@ -248,7 +248,7 @@ async fn z07(db: &Db) -> Value {
         .unwrap();
     Comment::new()
         .set(Comment::name, "k")
-        .set_morph(Comment::commentable, CommentCommentable::Post(other.id))
+        .set(Comment::commentable, CommentCommentable::Post(other.id))
         .create(db)
         .await
         .unwrap();

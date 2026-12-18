@@ -126,7 +126,7 @@ Owned: everything else, including the pieces that today come from elsewhere:
 - Update takes a typed changeset and writes only changed columns plus `updated_at`. The model stays plain data; there is no hidden dirty state.
 
 **Execution and errors**
-- Every operation takes `&impl Executor` (pool, transaction, savepoint). No ambient connection.
+- Every operation takes `&impl Executor` (pool, transaction, savepoint). No ambient connection. Recorded exception (D3822, D3824): a terminal without `.on(..)` resolves a task-local `Db::scope` executor, then a process default held weakly (it never keeps a pool alive); explicit `.on(..)` always wins.
 - One `Result`-returning method per operation. One `#[non_exhaustive]` error enum with typed variants: not found, unique / foreign-key / not-null / check violation, validation, stale, unsupported on this backend, decode, database. No borrowed type is exposed.
 - All public futures are `Send`, so they work in axum handlers.
 - Rows decode by index through macro-generated code, not by name lookup.
@@ -721,7 +721,7 @@ All under `L/scripts/orm/`. Outputs go to `E/state/`.
 | `kpi.py` | Joins manifest and results; writes `state/KPI.md` (the owner's 12 rows with current values) and appends `state/kpi-history.jsonl` |
 | `ratchet.py` | Fails if any (area, dialect) pass count dropped, if n/a grew without matching decision ids, if `reasons.toml`, `mappings.toml`, traces or guard scripts changed without a decision id, or if the API index changed without one |
 | `api_scan.py` | From rustdoc JSON (nightly, as `L/xtask/src/agent_skill.rs` already does): fails on `sea_query`, `sea_orm`, `sqlx` types outside `raw`, on `dyn Any`/`TypeId`, on `&str`/`String` in column, table or relation positions, on `Deref` impls for relation types, and on verb-table violations |
-| `banned.sh` | Grep for `task_local!`, `thread_local!`, static connections, `Expr::cust` and `Alias::new` outside `render/` |
+| `banned.sh` | Grep for `task_local!`, `thread_local!`, static connections, `Expr::cust` and `Alias::new` outside `render/`; the D3824 exception covers exactly two declarations in `src/exec.rs` |
 | `guide_cov.py` | Checks `guide-coverage.toml`: every frozen Rails-guide heading maps to a Loco guide anchor or a closed-reason n/a, and anchors exist. Source guides: basics, migrations, validations, callbacks, associations, querying, composite keys, multiple databases (`X/rails/guides/source/`). |
 | `features.py` | Checks `features.toml`: each of the 33 features (`E/CRITERIA.md` §13) names passing tests and a guide anchor |
 | `mutants.sh` | Runs the sampled shard and writes the score |

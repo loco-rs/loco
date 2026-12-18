@@ -1,23 +1,15 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `&str`
- --> tests/ui/p1_change_setter_value.rs:5:13
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot take `&str`
+ --> tests/ui/p1_change_setter_value.rs:5:31
   |
 5 |     let _ = post.change().set(Post::votes, "x");
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
+  |                               ^^^^^^^^^^^ expected a `i32` value or an expression of that type
   |
-  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
-  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
-help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
- --> src/expr.rs
+  = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32, NotNull, (loco_orm::expr::Plain, (Post, _))>` is not implemented for `&str`
+  = note: a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`
+  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `loco_orm::write::ChangeKey<Post, &str, (loco_orm::expr::Plain, (Post, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+note: required by a bound in `PostChangeset::<T>::set`
+ --> tests/ui/support/models.rs
   |
-  |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
-  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-...
-  | / values! {
-  | |     bool => [bool];
-  | |     i16 => [i16];
-  | |     i32 => [i32];
-... |
-  | |     serde_json::Value => [serde_json::Value];
-  | | }
-  | |_- in this macro invocation
-  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChangeset::<T>::set`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

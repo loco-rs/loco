@@ -1,14 +1,15 @@
-error[E0277]: column `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
- --> tests/ui/p7_change_integer.rs:5:13
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot take `{integer}`
+ --> tests/ui/p7_change_integer.rs:5:31
   |
 5 |     let _ = post.change().set(Post::updated_at, 5);
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+  |                               ^^^^^^^^^^^^^^^^ expected a `chrono::datetime::DateTime<chrono::offset::utc::Utc>` value or an expression of that type
   |
-  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
-  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
-  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
-            `f32` implements `loco_orm::expr::Operand<X, f32>`
-            `f64` implements `loco_orm::expr::Operand<X, f64>`
-            `i16` implements `loco_orm::expr::Operand<X, i16>`
-            `i32` implements `loco_orm::expr::Operand<X, i32>`
-            `i64` implements `loco_orm::expr::Operand<X, i64>`
+  = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>, chrono::datetime::DateTime<chrono::offset::utc::Utc>, NotNull, (loco_orm::expr::Plain, (Post, _))>` is not implemented for `{integer}`
+  = note: a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`
+  = note: required for `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` to implement `loco_orm::write::ChangeKey<Post, {integer}, (loco_orm::expr::Plain, (Post, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+note: required by a bound in `PostChangeset::<T>::set`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChangeset::<T>::set`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

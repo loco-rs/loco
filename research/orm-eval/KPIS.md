@@ -23,7 +23,7 @@ Every number is computed by a script from test output. Terms used below:
 | # | KPI | How it is measured | Target | Checked |
 |---|---|---|---|---|
 | 5 | Mistakes are compile errors | ≥40 cases that must fail to compile. The first error line must name the column and the type. | 100% rejected; 0 silent wrong results; 0 panics | every verify |
-| 6 | No Ruby idioms or runtime typing | Scan of the public API and source for: `dyn Any`, column names as strings, an ambient connection, lazy loading, leaked sea-query or sqlx types, `unwrap` | 0 hits | every verify |
+| 6 | No Ruby idioms or runtime typing | Scan of the public API and source for: `dyn Any`, column names as strings, an ambient connection (except the D3824 scope and weak default), lazy loading, leaked sea-query or sqlx types, `unwrap` | 0 hits | every verify |
 | 7 | Features and guide | The 33-feature list, each with tests. The guide is mapped section by section to the Rails guides, and every guide example runs. | 33/33 features; 100% of sections; 100% of examples | final |
 | 8 | Tests catch bugs | A sample of deliberate bugs is injected into the ORM and the whole suite is run, including the maturity tests | ≥80% caught at each gate; ≥90% at the end | each gate; final |
 | 9 | A newcomer can use it | A fresh agent with only the guide solves 20 tasks it has never seen | ≥70% compile first try; ≥90% pass after one repair | final |

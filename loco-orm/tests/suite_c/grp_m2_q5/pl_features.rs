@@ -278,19 +278,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // With a reference, as a model key, the key enum or `Some(..)`.
     let on_post = Pin::new()
         .set(Pin::note, "post")
-        .set_morph(Pin::target, p_ann.id)
+        .set(Pin::target, p_ann.id)
         .create(db)
         .await?;
     assert_eq!(on_post.target, Some(Subject::Post(p_ann.id)));
     let on_book = Pin::new()
         .set(Pin::note, "book")
-        .set_morph(Pin::target, Some(Subject::Book(b_ann.id)))
+        .set(Pin::target, Some(Subject::Book(b_ann.id)))
         .create(db)
         .await?;
     assert_eq!(on_book.target, Some(Subject::Book(b_ann.id)));
     let cleared = Pin::new()
         .set(Pin::note, "cleared")
-        .set_morph(Pin::target, None)
+        .set(Pin::target, None)
         .create(db)
         .await?;
     assert_eq!(cleared.target, None);
@@ -299,15 +299,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let moved = Pin::find(on_post.id, db)
         .await?
         .change()
-        .set_morph(Pin::target, None)
+        .set(Pin::target, None)
         .update(db)
         .await?;
     assert_eq!(moved.target, None);
-    let back = moved
-        .change()
-        .set_morph(Pin::target, p_bob.id)
-        .update(db)
-        .await?;
+    let back = moved.change().set(Pin::target, p_bob.id).update(db).await?;
     assert_eq!(back.target, Some(Subject::Post(p_bob.id)));
     assert_eq!(
         Pin::find(on_post.id, db).await?.target,
@@ -382,7 +378,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
     Pin::new()
         .set(Pin::note, "again")
-        .set_morph(Pin::target, p_cy.id)
+        .set(Pin::target, p_cy.id)
         .create(db)
         .await?;
     p_cy.destroy(db).await?;
@@ -422,10 +418,10 @@ async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     Pin::new().set(Pin::note, "loose guide").create(db).await?;
     let pin = Pin::new()
         .set(Pin::note, "on a post guide")
-        .set_morph(Pin::target, post.id)
+        .set(Pin::target, post.id)
         .create(db)
         .await?;
-    let pin = pin.change().set_morph(Pin::target, None).update(db).await?;
+    let pin = pin.change().set(Pin::target, None).update(db).await?;
     assert_eq!(pin.target, None);
     let none = Pin::filter(Pin::target.none()).all(db).await?;
     assert!(none.iter().any(|p| p.note == "loose guide"));

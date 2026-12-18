@@ -142,13 +142,13 @@ fn noteable_json(n: &Noteable) -> Value {
 /// T05 polymorphic notes: create on three target types, filter by type, by exact target, preload.
 async fn t05(db: &Db) -> Value {
     Note::new()
-        .set_morph(Note::noteable, Id::<Event>::new(2))
+        .set(Note::noteable, Id::<Event>::new(2))
         .set(Note::body, "Sound check at 5")
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .set_morph(Note::noteable, Noteable::Customer(Id::new(1)))
+        .set(Note::noteable, Noteable::Customer(Id::new(1)))
         .set(Note::body, "VIP")
         .create(db)
         .await

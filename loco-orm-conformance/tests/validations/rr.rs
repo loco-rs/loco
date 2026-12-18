@@ -86,9 +86,9 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 async fn validations__numericality_validation__test_virtual_attribute() {
     let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
-    let subject = ViVirtual::new().set_decimal(
+    let subject = ViVirtual::new().set(
         ViVirtual::virtual_decimal_number,
-        1_000_000_000.123_454_5_f64,
+        loco_orm::validate::DecimalInput::from(1_000_000_000.123_454_5_f64),
     );
     check("L61", &subject.validate().is_ok());
 }
@@ -101,8 +101,10 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
         DecimalInput::from(99.994_f64),
         DecimalInput::from(Decimal::new(99_994, 3)),
     ] {
-        let subject =
-            ViPrecision4Scale2::new().set_decimal(ViPrecision4Scale2::virtual_decimal_number, raw);
+        let subject = ViPrecision4Scale2::new().set(
+            ViPrecision4Scale2::virtual_decimal_number,
+            loco_orm::validate::DecimalInput::from(raw),
+        );
         check(
             "L149",
             &subject
@@ -116,8 +118,10 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
         DecimalInput::from(99.999_f64),
         DecimalInput::from(Decimal::new(99_999, 3)),
     ] {
-        let subject =
-            ViPrecision4Scale2::new().set_decimal(ViPrecision4Scale2::virtual_decimal_number, raw);
+        let subject = ViPrecision4Scale2::new().set(
+            ViPrecision4Scale2::virtual_decimal_number,
+            loco_orm::validate::DecimalInput::from(raw),
+        );
         check(
             "L155",
             &subject
@@ -131,8 +135,10 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_down() {
     let _cx = Cx::new(&[]).await;
-    let subject =
-        ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.454_f64);
+    let subject = ViPrecision5::new().set(
+        ViPrecision5::virtual_decimal_number,
+        loco_orm::validate::DecimalInput::from(123.454_f64),
+    );
     check("L103", &subject.validate().is_ok());
 }
 
@@ -140,30 +146,40 @@ async fn validations__numericality_validation__test_virtual_attribute_with_preci
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even(
 ) {
     let _cx = Cx::new(&[]).await;
-    let subject =
-        ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.455_f64);
+    let subject = ViPrecision5::new().set(
+        ViPrecision5::virtual_decimal_number,
+        loco_orm::validate::DecimalInput::from(123.455_f64),
+    );
     check("L116", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_up() {
     let _cx = Cx::new(&[]).await;
-    let subject =
-        ViPrecision5::new().set_decimal(ViPrecision5::virtual_decimal_number, 123.456_f64);
+    let subject = ViPrecision5::new().set(
+        ViPrecision5::virtual_decimal_number,
+        loco_orm::validate::DecimalInput::from(123.456_f64),
+    );
     check("L127", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_scale() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViScale2::new().set_decimal(ViScale2::virtual_decimal_number, 1.001_f64);
+    let subject = ViScale2::new().set(
+        ViScale2::virtual_decimal_number,
+        loco_orm::validate::DecimalInput::from(1.001_f64),
+    );
     check("L138", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_without_precision() {
     let _cx = Cx::new(&[]).await;
-    let subject = ViNoPrecision::new().set_decimal(ViNoPrecision::virtual_decimal_number, 65.6_f64);
+    let subject = ViNoPrecision::new().set(
+        ViNoPrecision::virtual_decimal_number,
+        loco_orm::validate::DecimalInput::from(65.6_f64),
+    );
     check("L92", &subject.validate().is_ok());
 }
 

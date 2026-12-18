@@ -1,4 +1,4 @@
-error[E0277]: column `Expr<(Post, ()), std::string::String>` is `std::string::String`; it cannot be compared with `{integer}`
+error[E0277]: column `Expr<(Post, ()), std::string::String>` is `std::string::String`; `{integer}` is not a value or expression of that type
  --> tests/ui/q2_case_of_branch_types.rs:6:49
   |
 6 |     let _ = case_of(Post::votes).when(1, "one").otherwise(0);

@@ -1324,7 +1324,6 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but the job first looks the owner up again, and destroys the children only w |
 | `save_built` | See its rustdoc. |
 | `saved_into` | See its rustdoc. |
-| `set_decimal` | See its rustdoc. |
 | `set_tracked` | See its rustdoc. |
 | `stale_target` | See its rustdoc. |
 | `through_one` | See its rustdoc. |

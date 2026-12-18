@@ -223,13 +223,13 @@ async fn m03(db: &Db) -> Value {
 /// M04 polymorphic notes on a Patient (stored as its base class) and on a Visit.
 async fn m04(db: &Db) -> Value {
     let n1 = Note::new()
-        .set_morph(Note::noteable, NoteNoteable::Patient(pid(1)))
+        .set(Note::noteable, NoteNoteable::Patient(pid(1)))
         .set(Note::body, "fresh patient note")
         .create(db)
         .await
         .unwrap();
     let n2 = Note::new()
-        .set_morph(Note::noteable, NoteNoteable::Visit(vid(1)))
+        .set(Note::noteable, NoteNoteable::Visit(vid(1)))
         .set(Note::body, "fresh visit note")
         .create(db)
         .await
@@ -444,7 +444,7 @@ async fn m08(db: &Db) -> Value {
     let after = Visit::find(5, db).await.unwrap();
     let c = Visit::find(5, db).await.unwrap();
     Note::new()
-        .set_morph(Note::noteable, NoteNoteable::Visit(vid(5)))
+        .set(Note::noteable, NoteNoteable::Visit(vid(5)))
         .set(Note::body, "locks")
         .create(db)
         .await

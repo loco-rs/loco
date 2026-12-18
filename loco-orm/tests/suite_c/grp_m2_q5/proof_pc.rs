@@ -69,19 +69,19 @@ async fn setup() -> Result<(Db, Article, Photo)> {
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n1")
-        .set_morph(Note::subject, article.id)
+        .set(Note::subject, article.id)
         .create(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n2")
-        .set_morph(Note::subject, photo.id)
+        .set(Note::subject, photo.id)
         .create(&db)
         .await?;
     Note::new()
         .set(Note::author_id, ann.id)
         .set(Note::body, "n3")
-        .set_morph(Note::subject, Subject::Article(article.id))
+        .set(Note::subject, Subject::Article(article.id))
         .create(&db)
         .await?;
     Ok((db, article, photo))
@@ -181,7 +181,7 @@ async fn conditions_on_the_reference() -> Result<()> {
     let moved = photos[0]
         .clone()
         .change()
-        .set_morph(Note::subject, article.id)
+        .set(Note::subject, article.id)
         .update(&db)
         .await?;
     assert_eq!(moved.subject, Subject::Article(article.id));

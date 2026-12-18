@@ -1,30 +1,13 @@
-error[E0277]: column `loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>` is `Decimal` and NOT NULL; it cannot take `&str`
+error[E0277]: `.set` takes a column of `loco_orm_conformance::ar::BalancedNumeric` and a value, or a `belongs_to` of `loco_orm_conformance::ar::BalancedNumeric` and `&record`
  --> tests/ui/validations__numericality_validation__test_aliased_attribute.rs:8:40
   |
 8 |     let _ = BalancedNumeric::new().set(BalancedNumeric::bank_balance, "abcd");
-  |                                    --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a `Decimal` value
+  |                                    --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a column of `loco_orm_conformance::ar::BalancedNumeric`, nor a `belongs_to` given a `&` of its target
   |                                    |
   |                                    required by a bound introduced by this call
   |
-help: the trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, Decimal>` is not implemented for `&str`
-      but trait `Value<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, String>` is implemented for it
- --> $WORKSPACE/loco-orm/src/expr.rs
-  |
-  |               impl<X> Value<X, $t> for $v {
-  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-...
-  | / values! {
-  | |     bool => [bool];
-  | |     i16 => [i16];
-  | |     i32 => [i32];
-... |
-  | |     serde_json::Value => [serde_json::Value];
-  | | }
-  | |_- in this macro invocation
-  = help: for that trait implementation, expected `String`, found `Decimal`
-  = note: required for `&str` to implement `loco_orm::expr::Assign<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, loco_orm::expr::Plain>`
-  = note: required for `&str` to implement `loco_orm::write::build::BuildValue<loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>, loco_orm::types::Nullable, loco_orm::expr::Plain>`
-  = note: required for `loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>` to implement `loco_orm::write::build::SetKey<loco_orm_conformance::ar::BalancedNumeric, &str, (loco_orm::expr::Plain,)>`
+  = help: the trait `loco_orm::write::build::SetKey<loco_orm_conformance::ar::BalancedNumeric, &str, _>` is not implemented for `loco_orm::col::Col<loco_orm_conformance::ar::BalancedNumeric, loco_orm_conformance::ar::balanced_numeric::__names::bank_balance, 0, 1>`
+  = note: a `has_one` keeps its key on the other row
 note: required by a bound in `loco_orm::write::build::Build::<M>::set`
  --> $WORKSPACE/loco-orm/src/write/build.rs
   |
@@ -33,4 +16,3 @@ note: required by a bound in `loco_orm::write::build::Build::<M>::set`
   |     where
   |         K: SetKey<M, V, W>,
   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
-  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

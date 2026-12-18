@@ -223,7 +223,7 @@ mod poly {
             .await
             .unwrap();
         R4PriceEstimate::new()
-            .set_morph(R4PriceEstimate::estimate_of, treasure.id)
+            .set(R4PriceEstimate::estimate_of, treasure.id)
             .set(R4PriceEstimate::price, 2)
             .set(R4PriceEstimate::currency, "USD")
             .create(&tx)
@@ -363,7 +363,7 @@ mod rows {
         let tx = cx.tx().await;
         let designer = R4CakeDesigner::new().create(&tx).await.unwrap();
         let chef = R4Chef::new()
-            .set_morph(R4Chef::employable, designer.id)
+            .set(R4Chef::employable, designer.id)
             .create(&tx)
             .await
             .unwrap();

@@ -731,7 +731,7 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     };
     let before = wheels(&tx).await;
     CdWheel::new()
-        .set_morph(CdWheel::wheelable, CdWheelWheelable::from(aircraft.id))
+        .set(CdWheel::wheelable, CdWheelWheelable::from(aircraft.id))
         .create(&tx)
         .await
         .unwrap();

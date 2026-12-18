@@ -851,12 +851,9 @@ impl<'a> Generator<'a> {
                 .filter_map(|f| {
                     let (precision, scale) = f.decimal_cast?;
                     let (precision, scale) = (opt_u32(precision), opt_u32(scale));
-                    let (column, ty) = (format!("~{}", f.ident.unraw()), &f.ty);
+                    let column = format!("~{}", f.ident.unraw());
                     Some(quote! {
-                        #column => match #krate::validate::DecimalCast::new(#precision, #scale).cast(__input) {
-                            ::core::option::Option::Some(__cast) => #p::SqlType::to_bind(&__cast),
-                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
-                        },
+                        #column => #krate::validate::DecimalCast::new(#precision, #scale),
                     })
                 })
                 .collect();
@@ -865,8 +862,9 @@ impl<'a> Generator<'a> {
                     fn __cast_decimal(__column: &str, __input: #krate::validate::DecimalInput) -> #p::Bind {
                         match __column {
                             #(#decimal_arms)*
-                            _ => #p::Bind::Null(#p::LogicalType::Text),
+                            _ => #krate::validate::DecimalCast::new(None, None),
                         }
+                        .bind(__input)
                     }
                 }
             });

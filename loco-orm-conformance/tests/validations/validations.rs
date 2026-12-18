@@ -280,12 +280,18 @@ async fn validations__test_numericality_validation_checks_against_raw_value() {
         ]
     };
     for raw in raws("97.179", 97.179, Decimal::new(97_179, 3)) {
-        let subject = XnWibble::new().set_decimal(XnWibble::wibble, raw);
+        let subject = XnWibble::new().set(
+            XnWibble::wibble,
+            loco_orm::validate::DecimalInput::from(raw),
+        );
         check("L192", &subject.attribute(XnWibble::wibble).unwrap());
         check("L193", &subject.validate().is_ok());
     }
     for raw in raws("97.174", 97.174, Decimal::new(97_174, 3)) {
-        let subject = XnWibble::new().set_decimal(XnWibble::wibble, raw);
+        let subject = XnWibble::new().set(
+            XnWibble::wibble,
+            loco_orm::validate::DecimalInput::from(raw),
+        );
         check("L198", &subject.attribute(XnWibble::wibble).unwrap());
         check("L199", &subject.validate().is_err());
     }

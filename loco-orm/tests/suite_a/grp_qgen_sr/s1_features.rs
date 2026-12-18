@@ -585,7 +585,7 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
     for (tag, post) in [(&general, p1), (&general, p2), (&cooking, p3)] {
         Tagging::new()
             .set(Tagging::tag_id, tag.id)
-            .set_morph(Tagging::taggable, Taggable::from(post))
+            .set(Tagging::taggable, Taggable::from(post))
             .create(db)
             .await?;
     }
@@ -596,7 +596,7 @@ async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .unwrap();
     Tagging::new()
         .set(Tagging::tag_id, cooking.id)
-        .set_morph(Tagging::taggable, Taggable::from(comment.id))
+        .set(Tagging::taggable, Taggable::from(comment.id))
         .create(db)
         .await?;
 

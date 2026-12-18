@@ -10,5 +10,5 @@ error[E0599]: no associated function or constant named `non_existent_decimal` fo
 help: there is an associated function `__cast_decimal` with a similar name
   --> src/model.rs
    |
-   |     fn __cast_decimal(_column: &str, _input: crate::validate::DecimalInput) -> Bind {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     fn __cast_decimal(_column: &str, input: crate::validate::DecimalInput) -> Bind {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

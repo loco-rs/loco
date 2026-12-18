@@ -1946,12 +1946,12 @@ async fn s_rel_poly_unknown() {
             .await
             .unwrap();
         PolyNote::new()
-            .set_morph(PolyNote::subject, Some(Subject::from(a.id)))
+            .set(PolyNote::subject, Some(Subject::from(a.id)))
             .create(&db)
             .await
             .unwrap();
         PolyNote::new()
-            .set_morph(PolyNote::subject, Some(Subject::from(c.id)))
+            .set(PolyNote::subject, Some(Subject::from(c.id)))
             .create(&db)
             .await
             .unwrap();
@@ -1959,7 +1959,7 @@ async fn s_rel_poly_unknown() {
         // `morph-string-key`), so PostgreSQL refuses the write with a typed error; SQLite's weak
         // typing stores the text. Either way the row is removed before the integer cases.
         let uuid_note = PolyNote::new()
-            .set_morph(PolyNote::subject, Some(Subject::from(b.id)))
+            .set(PolyNote::subject, Some(Subject::from(b.id)))
             .create(&db)
             .await;
         eprintln!(

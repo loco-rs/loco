@@ -155,7 +155,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
         &comment.clone().change().morph_changed(PyComment::author),
     );
     // `comment.author = authors(:david)`.
-    let assigned = comment.clone().change().set_morph(
+    let assigned = comment.clone().change().set(
         PyComment::author,
         Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))),
     );
@@ -169,7 +169,7 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     // `companies(:first_firm)` has david's id: only the type column changes.
     check("L1779", &DAVID);
     let record = saved.into_record();
-    let moved = record.change().set_morph(
+    let moved = record.change().set(
         PyComment::author,
         Some(PyCommentAuthor::PyCompany(Id::new(FIRST_FIRM))),
     );

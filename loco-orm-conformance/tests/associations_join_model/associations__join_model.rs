@@ -339,7 +339,7 @@ async fn associations__join_model__test_create_polymorphic_has_many_with_scope()
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
-        .set_morph(PostTagging::taggable, welcome.id)
+        .set(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -360,7 +360,7 @@ async fn associations__join_model__test_create_bang_polymorphic_with_has_many_sc
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
-        .set_morph(PostTagging::taggable, welcome.id)
+        .set(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -381,7 +381,7 @@ async fn associations__join_model__test_create_polymorphic_has_one_with_scope() 
     let old_count = Tagging::query().count(&tx).await.unwrap();
     let tagging = PostTagging::new()
         .set(PostTagging::tag_id, id::<Tag>(MISC_TAG))
-        .set_morph(PostTagging::taggable, welcome.id)
+        .set(PostTagging::taggable, welcome.id)
         .create(&tx)
         .await
         .unwrap();
@@ -1497,7 +1497,7 @@ mod sti {
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
-            .set_morph(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
+            .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1513,7 +1513,7 @@ mod sti {
         // `create_tagging(taggable: ..)`: a has_one create is a tagging row of this tag.
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
-            .set_morph(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
+            .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1586,7 +1586,7 @@ mod sti {
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         let tagging = Tagging::new()
             .set(Tagging::tag_id, misc.id)
-            .set_morph(
+            .set(
                 Tagging::taggable,
                 TaggingTaggable::SubAbstractStiPost(post.id),
             )

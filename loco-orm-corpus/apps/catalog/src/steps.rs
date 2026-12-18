@@ -757,7 +757,7 @@ async fn c09(db: &Db) -> Value {
 async fn c10(db: &Db) -> Value {
     let before = json!([prod_state(db, 6).await, dept_state(db, 1).await]);
     let r = Review::new()
-        .set_morph(Review::reviewable, Id::<Product>::new(6))
+        .set(Review::reviewable, Id::<Product>::new(6))
         .set(Review::rating, 4)
         .set(Review::body, "Rewatched")
         .create(db)
@@ -769,7 +769,7 @@ async fn c10(db: &Db) -> Value {
         dept_state(db, 2).await
     ]);
     let d = Review::new()
-        .set_morph(
+        .set(
             Review::reviewable,
             ReviewReviewable::from(Id::<Department>::new(2)),
         )
@@ -791,7 +791,7 @@ async fn c11(db: &Db) -> Value {
     let r = Review::find(5, db).await.unwrap();
     let r = r
         .change()
-        .set_morph(
+        .set(
             Review::reviewable,
             ReviewReviewable::from(Id::<Department>::new(3)),
         )
@@ -801,7 +801,7 @@ async fn c11(db: &Db) -> Value {
     let mid = json!([prod_state(db, 11).await, dept_state(db, 3).await]);
     let r = r
         .change()
-        .set_morph(
+        .set(
             Review::reviewable,
             ReviewReviewable::from(Id::<Product>::new(12)),
         )

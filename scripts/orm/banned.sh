@@ -7,6 +7,9 @@
 #                  write/shapes.rs D3802: a memo of checked SQL text; render/mod.rs and write/probe.rs D3805: per-thread
 #                  caches of shared, deterministic results), lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
+#                  Exception D3824 (implements D3822), src/exec.rs only, those two declarations
+#                  exactly: `tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }` and
+#                  `static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);`.
 # Everywhere (D142 S7: sea-query is gone): `sea_query`, Expr::cust*, Alias::new.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -20,17 +23,21 @@ scan() {  # scan DIR...: print hits, comments (// ...) excluded
     [ -d "$d" ] || { echo "banned.sh: no such dir: $d" >&2; return 2; }
     grep -rnE --include='*.rs' "$ANY" "$d" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
       | grep -vE '(^|/)(encryption_context|locale|zone|unprepared)\.rs:[0-9]+:.*task_local!' \
-      | grep -vE '(^|/)(write/shapes|write/probe|render/mod)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' || true
+      | grep -vE '(^|/)(write/shapes|write/probe|render/mod)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' \
+      `# D3822: Db::scope / process default (Weak, holds no pool)` \
+      | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:tokio::task_local! \{ static SCOPED: Arc<dyn DynExec>; \}' \
+      `# D3822: Db::scope / process default (Weak, holds no pool)` \
+      | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new\(None\);' || true
     grep -rnE --include='*.rs' "$SEA_QUERY" "$d" \
       | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
   done | sort
 }
 
-if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0; fi
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0; fi
 if [ "${1:-}" = "--self-test" ]; then
   fx="$HERE/testdata/banned"
   got="$(cd "$fx" && scan src | cut -d: -f1,2)"
-  want="$(printf '%s\n' src/conn.rs:1 src/conn.rs:2 src/conn.rs:3 src/conn.rs:4 src/query.rs:2 src/render/mod.rs:1 src/render/mod.rs:2)"
+  want="$(printf '%s\n' src/conn.rs:1 src/conn.rs:2 src/conn.rs:3 src/conn.rs:4 src/query.rs:2 src/render/mod.rs:1 src/render/mod.rs:2 src/scope.rs:1 src/scope.rs:2 src/scope.rs:3)"
   [ "$got" = "$want" ] || { echo "banned.sh self-test FAILED"; diff <(echo "$want") <(echo "$got"); exit 1; }
   echo "banned.sh self-test: ok"; exit 0
 fi
