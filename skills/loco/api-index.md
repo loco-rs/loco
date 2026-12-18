@@ -24,7 +24,7 @@ since they restate the trait's own API.
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
-- `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database
+- `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
 ### `VersionCheckError`
 
