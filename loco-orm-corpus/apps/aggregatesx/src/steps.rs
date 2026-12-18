@@ -36,7 +36,14 @@ fn f(v: Option<f64>, n: usize) -> Value {
 
 /// A decimal at `n` digits; null stays null.
 fn d(v: Option<Decimal>, n: usize) -> Value {
-    v.map_or(Value::Null, |x| json!(format!("{x:.n$}")))
+    // `{:.n}` on a Decimal truncates; Ruby's `format("%.6f")` rounds half away from zero.
+    v.map_or(Value::Null, |x| {
+        let x = x.round_dp_with_strategy(
+            n as u32,
+            rust_decimal::RoundingStrategy::MidpointAwayFromZero,
+        );
+        json!(format!("{x:.n$}"))
+    })
 }
 
 /// AG01: `average` over an integer, a decimal and a float column.

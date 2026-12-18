@@ -7,6 +7,7 @@ use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     seed_base(url).await?;
+    seedvary::vary(url).await?;
     // CORPUS_SEED > 1: shift the integer quantities. The decimal columns are hand-picked precision
     // edge cases and stay as they are.
     let seed: i64 = std::env::var("CORPUS_SEED").map_or(1, |s| s.parse().expect("CORPUS_SEED"));
