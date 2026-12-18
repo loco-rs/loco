@@ -1,4 +1,4 @@
-//! callgrind driver: BENCH_CG=explicit|scoped  BENCH_ITERS=n  (sqlite, current-thread runtime)
+//! callgrind driver: BENCH_CG=explicit|scoped|scoped_with  BENCH_ITERS=n  (sqlite, current-thread runtime)
 use loco_orm::prelude::*;
 use loco_orm::{ConnectOptions, JournalMode, Synchronous};
 use loco_orm_eval_bench::{Post, User, SQLITE_DDL, SQLITE_INDEX};
@@ -33,8 +33,10 @@ async fn main() {
     let n: usize = std::env::var("BENCH_ITERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
     let mode = std::env::var("BENCH_CG").unwrap_or("explicit".into());
     // warm
-    for i in 0..3 { black_box(handler_find_explicit(&db, i).await); black_box(db.scope(handler_find(i)).await); }
-    if mode == "scoped" {
+    for i in 0..3 { black_box(handler_find_explicit(&db, i).await); black_box(db.scope(handler_find(i)).await); black_box(db.scope_with(|| handler_find(i)).await); }
+    if mode == "scoped_with" {
+        for i in 0..n { black_box(db.scope_with(|| handler_find(i)).await); }
+    } else if mode == "scoped" {
         for i in 0..n { black_box(db.scope(handler_find(i)).await); }
     } else {
         for i in 0..n { black_box(handler_find_explicit(&db, i).await); }
