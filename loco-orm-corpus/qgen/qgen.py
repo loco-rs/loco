@@ -83,8 +83,10 @@ def run_side(cmd, target, trees, env=None):
 
 def loco_cmd(): return [os.environ.get("QGEN_LOCO", "/var/tmp/uit/debug/qgen-loco")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
-def ar_env():
-    e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile"); e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
+def ar_env(target=""):
+    e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
+    if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
+    else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
 
 def canon(v, seq):
@@ -141,6 +143,28 @@ def check_meta(t, res):
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
     return "; ".join(out) or None
 
+def likes(f):
+    k, v = next(iter(f.items()))
+    if k in ("and", "or"): return [p for x in v for p in likes(x)]
+    if k == "not": return likes(v)
+    return [v["pat"]] if k == "like" else []
+
+def cross_rule(t):
+    """Closed list of known native differences between sqlite and postgres (qgen/NORMALISE.md).
+    Returns (rule, compare_as_sequence): rule None when the tree is compared as is; compare_as_sequence
+    False means rows compare as a set; rule with sequence None means the tree is not compared."""
+    pats = likes(t["where"]) if t.get("where") else []
+    if any("\\" in p or any(c.isascii() and c.isalpha() for c in p) for p in pats):
+        return "N3", None  # LIKE: case-sensitive on postgres, ASCII-insensitive on sqlite; backslash escapes on postgres only
+    cols = [COLS[t["table"]][o["col"]] for o in t.get("order", [])]
+    if any(nullable(k) for k in cols):
+        return "N1", None if ("limit" in t or "offset" in t) else False  # NULLs sort first on sqlite, last on postgres
+    if any(kind(k) == "text" for k in cols):
+        return "N2", None if ("limit" in t or "offset" in t) else False  # text collation: binary on sqlite, locale on postgres
+    return None, total(t)
+
+XDB = None  # set to a sqlite path to add the cross-dialect oracle on a postgres run
+
 def evaluate(trees, db):
     """Run trees through both sides; return the failures [{kind, tree, detail}]."""
     expanded, index = [], []
@@ -148,7 +172,7 @@ def evaluate(trees, db):
         expanded.append(t); index.append((i, "base"))
         for role, d in metamorphic(t): expanded.append(d); index.append((i, role))
     lo = run_side(loco_cmd(), db, expanded)
-    ar = run_side(ar_cmd(), db, expanded, ar_env())
+    ar = run_side(ar_cmd(), db, expanded, ar_env(db))
     fails, per = [], {}
     for (i, role), tr, a, b in zip(index, expanded, lo, ar):
         per.setdefault(i, {})[role] = a
@@ -156,6 +180,14 @@ def evaluate(trees, db):
             seq = total(tr) if role == "base" else False
             if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
                 fails.append({"kind": "qgen-ar", "tree": tr, "loco": a, "ar": b})
+    if XDB:  # cross-dialect: the same trees through Loco on the other dialect's copy of the data
+        other = run_side(loco_cmd(), XDB, list(trees))
+        for t, (i, role) in zip(trees, [(k, "base") for k in range(len(trees))]):
+            a, b = per[i]["base"], other[i]
+            rule, seq = cross_rule(t)
+            if rule and seq is None: continue
+            if canon(a, seq) != canon(b, seq) and not (("err" in a) and ("err" in b)):
+                fails.append({"kind": "qgen-dialect", "tree": t, "loco": a, "other": b})
     for i, res in per.items():
         m = check_meta(trees[i], res)
         if m: fails.append({"kind": "qgen-meta", "tree": trees[i], "detail": m})
