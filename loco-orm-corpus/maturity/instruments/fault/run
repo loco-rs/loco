@@ -1,11 +1,23 @@
 #!/bin/sh
-# Fault instrument entry point (INSTRUMENTS.md). Never invokes cargo: the `fault` binary of the
-# workspace must already be built. Run from the repository root.
-for d in "${CARGO_TARGET_DIR:-}" target; do
-  [ -n "$d" ] || continue
-  for p in release debug; do
-    if [ -x "$d/$p/fault" ]; then exec "$d/$p/fault" "$@"; fi
+# Fault instrument entry point (INSTRUMENTS.md). Finds the `fault` binary in $CARGO_TARGET_DIR, then
+# <repo>/target (debug/release), the way qgen's binary() does; if it is missing it builds loco-orm-fault
+# once through scripts/orm/cargo.sh (the only way ORM work invokes cargo) and looks again.
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../../../.." && pwd)
+find_bin() {
+  for d in "${CARGO_TARGET_DIR:-}" "$ROOT/target"; do
+    [ -n "$d" ] || continue
+    for p in debug release; do
+      if [ -x "$d/$p/fault" ]; then echo "$d/$p/fault"; return 0; fi
+    done
   done
-done
-echo "fault: binary not found (looked for target/{release,debug}/fault); build the workspace first" >&2
-exit 2
+  return 1
+}
+BIN=$(find_bin)
+if [ -z "$BIN" ]; then
+  echo "fault: binary not found; building loco-orm-fault via scripts/orm/cargo.sh" >&2
+  (cd "$ROOT" && scripts/orm/cargo.sh build -p loco-orm-fault >&2) || { echo "fault: build failed" >&2; exit 2; }
+  # cargo.sh builds into its own target dir (<worktree>/target), which may differ from $CARGO_TARGET_DIR
+  BIN=$(CARGO_TARGET_DIR= find_bin) || BIN=$(find_bin) || { echo "fault: binary still not found after build" >&2; exit 2; }
+fi
+exec "$BIN" "$@"
