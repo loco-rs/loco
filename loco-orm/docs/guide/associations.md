@@ -106,7 +106,7 @@ impl Change for Migration {
 }
 ```
 
-Assigning the parent is setting the key: `essay.change().author_id(other.id).update(db)`.
+Assigning the parent is setting the key: `essay.change().set(Essay::author_id, other.id).update(db)`.
 Rails `build_author` / `create_author` are `Author::new()…create(db)` followed by
 that.
 
@@ -160,8 +160,8 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 | Rails collection method | Loco |
 |---|---|
 | `author.books` | `author.related(Author::books).all(db)` |
-| `author.books << book`, `books.create`, `books.build` | `Book::new().author_id(author.id)…create(db)` |
-| `books.delete(book)`, `books.destroy(book)` | `book.destroy(db)` or `book.change().author_id(..)` |
+| `author.books << book`, `books.create`, `books.build` | `Book::new().set(Book::author_id, author.id)…create(db)` |
+| `books.delete(book)`, `books.destroy(book)` | `book.destroy(db)` or `book.change().set(Book::author_id, ..)` |
 | `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
 | `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
 | `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
@@ -766,7 +766,7 @@ Rails lets a new record hold a collection (`author.books << book`, `author.book_
 and answers reads without touching the database. Loco splits that in two, and neither sends a
 statement until the save:
 
-- **Reading a relation of a create shape.** `Author::new().name("David").related(Author::books)`
+- **Reading a relation of a create shape.** `Author::new().set(Author::name, "David").related(Author::books)`
   is the relation the database holds for the values the shape sets: one statement when the
   link's key is set, and none when it is not (the null relation, `WHERE key IS NULL AND (1=0)`;
   `.all`, `.count`, `.pluck`, `.sum` answer `[]`, `0`, `[]`, `0`, and `.first` answers `None`).

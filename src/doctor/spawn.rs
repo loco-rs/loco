@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn flags_a_spawn_that_reaches_the_orm() {
-        let src = "fn a(ctx: AppContext) {\n    tokio::spawn(async move { Post::find(&ctx.db, 1).await });\n}\n";
+        let src = "fn a(ctx: AppContext) {\n    tokio::spawn(async move { Post::find(1, &ctx.db).await });\n}\n";
         assert_eq!(spawns_in(src, &models(), false), vec![2]);
     }
 
