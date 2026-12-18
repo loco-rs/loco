@@ -9,10 +9,10 @@ warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
 error[E0308]: mismatched types
   --> tests/ui/ql_param_wrong_type.rs:15:20
    |
-15 |     cache.execute((1_i32,), db).await;
+15 |     cache.execute((1_i32,)).on(db).await;
    |                    ^^^^^ expected `String`, found `i32`
    |
 help: try using a conversion method
    |
-15 |     cache.execute((1_i32.to_string(),), db).await;
+15 |     cache.execute((1_i32.to_string(),)).on(db).await;
    |                         ++++++++++++

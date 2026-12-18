@@ -1,7 +1,7 @@
 error[E0277]: `.set` takes a settable column of `Ship` and a value for it
   --> tests/ui/rr_readonly_attribute.rs:12:23
    |
-12 |     ship.change().set(Ship::name, "changed name").update(db).await?;
+12 |     ship.change().set(Ship::name, "changed name").update().on(db).await?;
    |                   --- ^^^^^^^^^^ not a settable column of `Ship`, or not a value of its type
    |                   |
    |                   required by a bound introduced by this call
