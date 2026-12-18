@@ -193,3 +193,8 @@ pub async fn idle_in_tx(rig: &Rig) -> Result<(), String> {
         }
     }
 }
+
+/// What the scenarios do before arming a fault: one query, then let the pool settle.
+pub async fn warm_up(db: &Db) {
+    crate::scenarios::warm(db).await;
+}

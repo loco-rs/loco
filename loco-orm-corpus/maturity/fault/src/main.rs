@@ -2,8 +2,10 @@
 //! of PLAN 5A.5. The contract (CLI, outputs, exit codes) is maturity/INSTRUMENTS.md.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod cancel;
 mod fixture;
 mod judge;
+mod migrations;
 mod ops;
 mod output;
 mod proxy;
@@ -264,6 +266,47 @@ async fn main() {
             });
         }
     }
+    'cancels: for row in table
+        .cancels
+        .iter()
+        .filter(|r| r.d == a.dialect && r.id.contains(&a.filter))
+    {
+        for repeat in 0..repeats {
+            if a.budget
+                .is_some_and(|b| started.elapsed().as_secs_f64() >= b)
+            {
+                truncated = true;
+                break 'cancels;
+            }
+            let r =
+                cancel::scenario(&env, row, &row.id.replace('.', "_"), dialect_of(&row.d)).await;
+            if r.todo {
+                eprintln!("fault: {} is not implemented yet", row.id);
+                break;
+            }
+            index += 1;
+            eprintln!(
+                "{} {} r{repeat} -> {}",
+                if r.findings.fails.is_empty() {
+                    "PASS"
+                } else {
+                    "FAIL"
+                },
+                row.id,
+                r.observed
+            );
+            out.case(Case {
+                id: row.id.clone(),
+                e: None,
+                cancel: true,
+                index,
+                repeat,
+                fails: r.findings.fails.clone(),
+                notes: r.findings.notes.clone(),
+                observed: r.observed.clone(),
+            });
+        }
+    }
     let seconds = started.elapsed().as_secs_f64();
     let failed = out.write(VERSION, volume, seconds, truncated);
     if let Some(s) = scratch {
@@ -288,6 +331,31 @@ async fn replay(a: &Args, file: &PathBuf) -> i32 {
         .as_str()
         .unwrap_or("loco-orm-corpus/maturity/faults.toml");
     let table = rows::load(matrix);
+    if let Some(c) = table.cancels.iter().find(|r| r.id == id) {
+        let d = dialect_of(&a.dialect);
+        let scratch_dir = std::env::temp_dir().join(format!("mi_fault_{}", std::process::id()));
+        std::fs::create_dir_all(&scratch_dir).unwrap();
+        let scratch = match (d, &a.pg_url) {
+            (Dialect::Postgres, Some(u)) => Some(Scratch::create(u).await),
+            (Dialect::Postgres, None) => usage("--pg-url is required for --dialect postgres"),
+            _ => None,
+        };
+        let env = rig::Env {
+            pg_url: scratch.as_ref().map(|s| s.url.clone()),
+            dir: scratch_dir.clone(),
+            bound: Duration::from_secs(table.bound_seconds),
+            seq: Default::default(),
+        };
+        let r = cancel::scenario(&env, c, &c.id.replace('.', "_"), d).await;
+        for m in &r.findings.fails {
+            println!("{m}");
+        }
+        if let Some(s) = scratch {
+            s.finish().await;
+        }
+        std::fs::remove_dir_all(scratch_dir).ok();
+        return i32::from(!r.findings.fails.is_empty());
+    }
     let Some(row) = table.rows.iter().find(|r| r.id == id) else {
         eprintln!("fault: row {id} is not in {matrix}");
         return 2;

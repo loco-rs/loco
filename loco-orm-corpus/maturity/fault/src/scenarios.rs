@@ -212,6 +212,11 @@ pub async fn run(env: &Env, row: &Row) -> Result {
         e if races::kind(e).is_some() => {
             races::scenario(env, row, &key, d, races::kind(e).unwrap()).await
         }
+        "migration.failed_stmt" => crate::migrations::failed_stmt(env, row, &key, d).await,
+        "migration.concurrent_runner" => {
+            crate::migrations::concurrent_runner(env, row, &key, d).await
+        }
+        "migration.interrupted" => crate::migrations::interrupted(env, row, &key, d).await,
         other => todo(other),
     }
 }
