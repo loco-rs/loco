@@ -30,7 +30,7 @@ pub struct Post {
     pub views: i64,
     pub rating: Option<i64>,
     pub status: String,
-    pub published_at: Option<String>,
+    pub published_at: Option<loco_orm::types::Timestamp>,
 }
 
 #[model(table_name = "comments")]
@@ -53,13 +53,22 @@ fn as_str(v: &Value) -> Res<String> {
         .map(str::to_owned)
         .ok_or_else(|| format!("expected text, got {v}"))
 }
+fn as_ts(v: &Value) -> Res<loco_orm::types::Timestamp> {
+    let s = as_str(v)?;
+    chrono::DateTime::parse_from_rfc3339(&s)
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .map_err(|e| format!("bad timestamp {s}: {e}"))
+}
+fn ts_json(t: &loco_orm::types::Timestamp) -> Value {
+    json!(t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
+}
 fn as_bool(v: &Value) -> Res<bool> {
     v.as_bool().ok_or_else(|| format!("expected bool, got {v}"))
 }
 
 /// Per column: how to turn a JSON value into the column's Rust value, plus the row field.
 macro_rules! tables {
-    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] )*) => {
+    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] agg [ $( $aggc:ident : $aggk:ident ),* ] grp [ $( $grpc:ident ),* ] )*) => {
         $(
         #[allow(non_snake_case)]
         mod $modname {
@@ -109,6 +118,8 @@ macro_rules! tables {
                     "in" => in_list(as_str(&v["col"])?.as_str(), v["vals"].as_array().ok_or("vals")?),
                     "like" => like(as_str(&v["col"])?.as_str(), as_str(&v["pat"])?.as_str()),
                     "null" => null(as_str(&v["col"])?.as_str(), as_bool(&v["is"])?),
+                    "rel" => <super::$model as SubFilter>::rel(v),
+                    "insub" => <super::$model as SubFilter>::insub(v),
                     other => Err(format!("filter kind {other}")),
                 }
             }
@@ -124,12 +135,41 @@ macro_rules! tables {
                 if let Some(n) = t["offset"].as_u64() { q = q.offset(n); }
                 if t["distinct"] == true { q = q.distinct(); }
                 let op = t["op"].as_str().unwrap_or("rows");
+                if op == "batched" || op == "keyset" {
+                    // Walks of the whole filtered table in pages of `size`; the ids come back in walk order.
+                    let size = t["size"].as_u64().ok_or("walk needs size")?.max(1);
+                    let mk = || -> Res<Query<super::$model, _, _>> { match t.get("where") {
+                        Some(f) if !f.is_null() => Ok(super::$model::filter(filter_of(f)?)),
+                        _ => Ok(super::$model::query()),
+                    } };
+                    let mut ids: Vec<i64> = Vec::new();
+                    if op == "batched" {
+                        let q = mk()?.batch_size(size);
+                        q.find_in_batches(db, async |batch: Vec<super::$model>| {
+                            ids.extend(batch.iter().map(|r| r.id.into_inner()));
+                            Ok(())
+                        }).await.map_err(|e| e.to_string())?;
+                    } else {
+                        let ks = if t["dir"] == "desc" { Keyset::by((super::$model::id.desc(),)) } else { Keyset::by((super::$model::id.asc(),)) };
+                        let mut after = None;
+                        loop {
+                            let page = mk()?.keyset(&ks).after(after.clone()).limit(size)
+                                .page(db, |r: &super::$model| (r.id.clone(),)).await.map_err(|e| e.to_string())?;
+                            ids.extend(page.items.iter().map(|r| r.id.into_inner()));
+                            match page.next { Some(n) => after = Some(n), None => break }
+                        }
+                    }
+                    return Ok(json!(ids));
+                }
                 if op == "preload" {
                     let rel = t["rel"].as_str().ok_or("preload needs rel")?;
                     return match rel {
                         $( $rname => preload_arm!(q, db, super::$model, $rel, $rkind), )*
                         other => Err(format!("{}: no relation {other}", $tname)),
                     };
+                }
+                if op == "agg" || op == "gagg" {
+                    return agg_model!(super::$model, q, db, t, $tname, [$($aggc : $aggk),*], [$($grpc),*]);
                 }
                 if op == "group" {
                     let col = t["group"].as_str().ok_or("group needs col")?;
@@ -218,6 +258,15 @@ macro_rules! set_arm {
             } else {
                 Some(as_i64($v)?)
             },
+        ))
+    };
+    ($n:expr, $m:ident, $c:ident, ts, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(super::$m::$c, as_ts($v)?))
+    };
+    ($n:expr, $m:ident, $c:ident, tsn, $v:expr, $made:expr) => {
+        Ok::<_, String>($n.set(
+            super::$m::$c,
+            if $v.is_null() { None } else { Some(as_ts($v)?) },
         ))
     };
     ($n:expr, $m:ident, $c:ident, textn, $v:expr, $made:expr) => {
@@ -325,6 +374,12 @@ macro_rules! conv {
     (textn, $v:expr) => {
         as_str($v)?
     };
+    (ts, $v:expr) => {
+        as_ts($v)?
+    };
+    (tsn, $v:expr) => {
+        as_ts($v)?
+    };
     (bool, $v:expr) => {
         as_bool($v)?
     };
@@ -373,6 +428,13 @@ macro_rules! null_arm {
             super::$m::$c.is_not_null()
         })
     };
+    ($m:ident, $c:ident, tsn, $is:expr) => {
+        Ok(if $is {
+            super::$m::$c.is_null()
+        } else {
+            super::$m::$c.is_not_null()
+        })
+    };
     ($m:ident, $c:ident, textn, $is:expr) => {
         Ok(if $is {
             super::$m::$c.is_null()
@@ -391,11 +453,123 @@ macro_rules! row_arm {
     ($e:expr, fk) => {
         json!($e.into_inner())
     };
+    ($e:expr, ts) => {
+        ts_json(&$e)
+    };
+    ($e:expr, tsn) => {
+        $e.as_ref().map_or(Value::Null, ts_json)
+    };
     ($e:expr, $k:ident) => {
         json!($e)
     };
 }
 
+/// Rounds an average to six places: sqlite and postgres agree to far more than that.
+fn r6(x: f64) -> Value {
+    json!((x * 1e6).round() / 1e6)
+}
+trait Flat {
+    fn flat(self) -> Option<i64>;
+}
+impl Flat for Option<i64> {
+    fn flat(self) -> Option<i64> {
+        self
+    }
+}
+impl Flat for Option<Option<i64>> {
+    fn flat(self) -> Option<i64> {
+        self.flatten()
+    }
+}
+
+/// One aggregate over one int column: `fn` is sum, min, max or avg; `$g` is None or a grouped query.
+macro_rules! agg_plain {
+    ($q:expr, $db:expr, $c:expr, $f:expr) => {{
+        let e = |e: loco_orm::Error| e.to_string();
+        match $f {
+            "sum" => Ok(json!($q.sum($c, $db).await.map_err(e)?.unwrap_or(0))), // N6
+            "min" => Ok(json!(Flat::flat($q.minimum($c, $db).await.map_err(e)?))),
+            "max" => Ok(json!(Flat::flat($q.maximum($c, $db).await.map_err(e)?))),
+            "avg" => Ok($q
+                .average($c, $db)
+                .await
+                .map_err(e)?
+                .map_or(Value::Null, r6)),
+            other => Err(format!("agg fn {other}")),
+        }
+    }};
+}
+macro_rules! agg_grouped {
+    ($g:expr, $db:expr, $c:expr, $f:expr) => {{
+        let e = |e: loco_orm::Error| e.to_string();
+        let mut v: Vec<Value> = match $f {
+            "sum" => $g
+                .sum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, n.unwrap_or(0)]))
+                .collect(), // N6
+            "min" => $g
+                .minimum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .collect(),
+            "max" => $g
+                .maximum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .collect(),
+            "avg" => $g
+                .average($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, n.map_or(Value::Null, r6)]))
+                .collect(),
+            other => return Err(format!("agg fn {other}")),
+        };
+        v.sort_by_key(|x| x.to_string());
+        Ok(Value::Array(v))
+    }};
+}
+/// Picks the aggregated column from `$aggs` (`[name: kind, ..]`) and runs the plain or grouped form.
+macro_rules! agg_col {
+    ($q:expr, $db:expr, $m:ty, $t:expr, $name:expr, [$($a:ident : $ak:ident),*], $grp:tt) => {{
+        let f = $t["fn"].as_str().ok_or("agg needs fn")?;
+        match $t["col"].as_str().ok_or("agg needs col")? {
+            $( stringify!($a) => agg_col!(@go $q, $db, <$m>::$a, f, $grp), )*
+            other => Err(format!("{}: no aggregate column {other}", $name)),
+        }
+    }};
+    (@go $q:expr, $db:expr, $c:expr, $f:expr, none) => { agg_plain!($q, $db, $c, $f) };
+    (@go $q:expr, $db:expr, $c:expr, $f:expr, $g:ident) => { agg_grouped!($g, $db, $c, $f) };
+}
+
+macro_rules! agg_model {
+    ($m:ty, $q:expr, $db:expr, $t:expr, $name:expr, $aggs:tt, [$($g:ident),*]) => {{
+        if $t["op"] == "agg" {
+            agg_col!($q, $db, $m, $t, $name, $aggs, none)
+        } else {
+            let having = $t["having"].as_i64();
+            match $t["group"].as_str().ok_or("gagg needs group")? {
+                $( stringify!($g) => {
+                    let gq = $q.group(<$m>::$g);
+                    let gq = match having {
+                        Some(n) => gq.having(loco_orm::expr::count().ge(n)),
+                        None => gq,
+                    };
+                    agg_col!(gq, $db, $m, $t, $name, $aggs, gq)
+                } )*
+                other => Err(format!("{}: no group column {other}", $name)),
+            }
+        }
+    }};
+}
 macro_rules! group_arm {
     ($q:expr, $db:expr, $c:expr, pk, $m:expr) => {
         Err("group by key".to_owned())
@@ -416,10 +590,75 @@ macro_rules! group_arm {
     }};
 }
 
+/// Filters that reach another table: a related row exists, is missing, or matches; a key is in a select.
+trait SubFilter: Sized {
+    fn rel(v: &Value) -> Res<Cond<Self>>;
+    fn insub(v: &Value) -> Res<Cond<Self>>;
+}
+macro_rules! rel_cond {
+    ($v:expr, $rel:expr, $tm:ident) => {{
+        let r = $rel;
+        match $v["kind"].as_str() {
+            Some("exists") => Ok(r.exists()),
+            Some("missing") => Ok(r.missing()),
+            Some("any") => Ok(r.any($tm::filter_of(&$v["where"])?)),
+            other => Err(format!("rel kind {other:?}")),
+        }
+    }};
+}
+macro_rules! in_sub {
+    ($v:expr, $col:expr, $tm:ident, $tmodel:ident, $tcol:expr) => {{
+        let c = $col;
+        let q = $tmodel::filter($tm::filter_of(&$v["where"])?).select($tcol);
+        if $v["neg"] == true {
+            Ok(c.not_in_query(q))
+        } else {
+            Ok(c.in_query(q))
+        }
+    }};
+}
+impl SubFilter for Author {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("posts") => rel_cond!(v, Author::posts, posts),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        in_sub!(v, Author::id, posts, Post, Post::author_id)
+    }
+}
+impl SubFilter for Post {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("author") => rel_cond!(v, Post::author, authors),
+            Some("comments") => rel_cond!(v, Post::comments, comments),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        match v["via"].as_str() {
+            Some("author_id") => in_sub!(v, Post::author_id, authors, Author, Author::id),
+            _ => in_sub!(v, Post::id, comments, Comment, Comment::post_id),
+        }
+    }
+}
+impl SubFilter for Comment {
+    fn rel(v: &Value) -> Res<Cond<Self>> {
+        match v["rel"].as_str() {
+            Some("post") => rel_cond!(v, Comment::post, posts),
+            other => Err(format!("no relation {other:?}")),
+        }
+    }
+    fn insub(v: &Value) -> Res<Cond<Self>> {
+        in_sub!(v, Comment::post_id, posts, Post, Post::id)
+    }
+}
+
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many]
-    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text } rels ["author": author / one, "comments": comments / many]
-    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one]
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many] agg [age: intn] grp [name, age, active, city]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
+    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
 }
 
 /// One step of a write sequence. `made` maps a create step's `as` label to the id it got.

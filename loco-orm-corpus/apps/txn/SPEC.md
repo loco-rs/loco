@@ -10,13 +10,13 @@ value, so the steps print whether the row exists.
 
 | step | covers |
 |---|---|
-| X01 | `transaction` returns the block's value; `Rollback` gives nil |
-| X02 | commit and rollback callbacks of a create |
-| X03 | `requires_new` inner failure: inner rolled back, outer commits; callback order |
-| X04 | joined inner block that "rolls back" is swallowed: both rows kept |
-| X05 | `joinable: false` parent: inner `Rollback` rolls the inner back |
+| X01 | `transaction` returns the block's value; `Rollback` gives nil Cov: C.tx |
+| X02 | commit and rollback callbacks of a create Cov: C.tx |
+| X03 | `requires_new` inner failure: inner rolled back, outer commits; callback order Cov: C.savepoint.d1, C.tx.failed |
+| X04 | joined inner block that "rolls back" is swallowed: both rows kept Cov: C.tx |
+| X05 | `joinable: false` parent: inner `Rollback` rolls the inner back Cov: C.tx.failed |
 | X06 | commit order across nesting and records |
-| X07 | `touch` inside a transaction runs the commit callbacks |
-| X08 | an error leaves the block: rollback, callbacks, error propagates |
-| X09 | isolation level inside the transaction (PG; n/a on SQLite) |
-| X10 | destroy rolled back keeps the row |
+| X07 | `touch` inside a transaction runs the commit callbacks Cov: C.tx |
+| X08 | an error leaves the block: rollback, callbacks, error propagates Cov: C.tx.failed |
+| X09 | isolation level inside the transaction (PG; n/a on SQLite) Cov: C.tx.repeatable_read |
+| X10 | destroy rolled back keeps the row Cov: C.tx.failed |

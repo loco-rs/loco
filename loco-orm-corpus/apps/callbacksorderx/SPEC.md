@@ -12,10 +12,10 @@ stage `throw(:abort)`; `raise` raises in `after_save`; `cond` selects the `if:` 
 | C06-C10 | `throw(:abort)` in before_validation, before_save, before_create, before_update, before_destroy |
 | C11 | `update_all` / `delete_all` run no callbacks |
 | C12-C14 | several records in one transaction (commit order), a rolled back transaction (`after_rollback`), a rolled back savepoint inside a committed transaction |
-| C15 | an exception in `after_save` rolls back and runs `after_rollback` |
+| C15 | an exception in `after_save` rolls back and runs `after_rollback` Cov: C.tx, C.tx.failed |
 | C16 | conditional callbacks (`if:`, `unless:`) |
 | C17 | around callbacks nested around update and destroy |
-| C18 | the log table: rows of a rolled back transaction are gone |
+| C18 | the log table: rows of a rolled back transaction are gone Cov: C.tx, C.tx.failed |
 
 Note: Loco callbacks are synchronous closures with no connection, so the order is recorded in memory on
 both sides; only the `entries` table (written from `after_write_in`) is a database log.

@@ -13,19 +13,19 @@ index, created in `s.on(Dialect::Postgres, ..)`. The column is not mapped by any
 
 | step | covers |
 |---|---|
-| N01 | join + `group_by` + `count`, zero-filled per section |
-| N02 | scheduled publish filter: `publish_at.le(now)`, inclusive at NOW |
-| N03 | front page: join, typed tuple select, `desc().nulls_last()`, `limit` |
+| N01 | join + `group_by` + `count`, zero-filled per section Cov: S.rows.empty, S.rel.fanout |
+| N02 | scheduled publish filter: `publish_at.le(now)`, inclusive at NOW Cov: S.time.range |
+| N03 | front page: join, typed tuple select, `desc().nulls_last()`, `limit` Cov: S.sort.nulls |
 | N04, N05 | tag cloud: joins, `group_by`, `having`, counts; weight bucketing app-side |
-| N06 | per-author counts, `having` |
-| N07 | `paginate` (middle page, past the end) |
+| N06 | per-author counts, `having` Cov: S.rel.fanout |
+| N07 | `paginate` (middle page, past the end) Cov: S.page.boundaries |
 | N08–N10 | search: single term, two terms (AND), phrase, no hit |
 | N11 | revision history read |
-| N12 | `text_at(&["status","to"])` on `Json` (both dialects); `contains(Json(..))` (`@>`, PG; `Unsupported` on SQLite) |
-| N13 | unique, check and foreign-key errors |
-| N14 | edit in a transaction: JSON diff computed app-side, revision row, `revision_no` bump; second run is a no-op |
+| N12 | `text_at(&["status","to"])` on `Json` (both dialects); `contains(Json(..))` (`@>`, PG; `Unsupported` on SQLite) Cov: S.json.structure |
+| N13 | unique, check and foreign-key errors Cov: E.violation.unique, E.violation.fk, E.violation.check |
+| N14 | edit in a transaction: JSON diff computed app-side, revision row, `revision_no` bump; second run is a no-op Cov: C.tx, S.json.structure |
 | N15 | search after the edit |
-| N16 | scheduled publish: `.change().status(..).published_at(Article::publish_at).update_all(tx)`, run twice |
+| N16 | scheduled publish: `.change().status(..).published_at(Article::publish_at).update_all(tx)`, run twice Cov: S.time.range |
 | N17 | front page and cloud after the publish run |
 
 Search: on PostgreSQL the ranked query is `websearch_to_tsquery` + `ts_rank` + `@@` over the

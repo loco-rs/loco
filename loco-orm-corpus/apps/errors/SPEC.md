@@ -14,4 +14,4 @@ small integer)`. Class names are compared normalised (Rails class -> the label L
 | E05 | `import` with an attribute override, `merge!` |
 | E06 | `generate_message` for the default keys |
 | E07 | a custom message and a message with the value interpolated |
-| E08 | NOT NULL, unique, foreign key, check, too long, out of range: the class |
+| E08 | NOT NULL, unique, foreign key, check, too long, out of range: the class Cov: E.violation.not_null, E.violation.unique, E.violation.fk, E.violation.check, S.int.bounds, S.str.limit |

@@ -15,3 +15,16 @@ Only these native differences are normalised; any other difference is a finding.
   `norm_dump` ranks ids above the seeded counts as `n<rank>`; key-column filters never name an id above the seeded rows
   (`qseq.clamp`); the cross-dialect oracle skips sequences with a rollback, or a create after a delete on the same table.
 - N5: an empty filter write (`{"and": []}`) is passed as `.all_rows()`; loco-orm refuses it otherwise, by design.
+
+## Subquery and relation filters
+
+`rel` nodes (`exists`, `missing`, `any`) on the `and` spine of a filter are joins in Loco and
+Rails (`where.associated` / `where.missing`), so rows repeat per match; the AR side models the
+same with a left join and a key test. Under `or`/`not` they are EXISTS subqueries. A one-operand
+`or` is its operand in Loco, lift included, and the AR side follows. `insub` negation is only
+generated over non-null key columns. The preload/join-count identity is skipped for lifted filters,
+whose joins repeat the parent rows.
+- N6: `sum` over no rows (or over a group whose column is all NULL) is `0` in Rails and `None` in loco-orm (`Query::sum -> Option<Sum>`). The Loco adapter maps `None` to `0` before comparing, so the rest of the aggregate shape is still checked. Remove this rule if loco-orm should return `0` itself.
+- N7: SQLite timestamps compare as text. Rails writes a whole-second value as `2024-06-15 12:00:00` and loco-orm as `2024-06-15 12:00:00.000000`, so an equality or boundary filter written by one and read by the other can miss. The AR side binds loco-orm's format for `published_at` filters on SQLite. PostgreSQL is not affected.
+
+N7 also applies to writes: after each AR create/update on SQLite the adapter widens whole-second published_at text to the loco format, so both sides store and compare the same bytes.

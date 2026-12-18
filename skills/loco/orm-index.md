@@ -18,7 +18,7 @@ since they restate the trait's own API.
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`
 
 ## `loco_rs::orm`
 
@@ -1506,6 +1506,7 @@ since they restate the trait's own API.
 - `struct` **ConnectOptions** — How to open a database
 - `struct` **Connection** — One dedicated connection
 - `struct` **CreateOptions**` { encoding: Option<String>, collation: Option<String>, ctype: Option<String>, template: Option<String>, locale_provider: Option<String>, locale: Option<String>, owner: Option<String> }` — Typed options of `CREATE DATABASE` (Rails…
+- `struct` **Current** — The executor statements run on when none is named: the transaction or database of the enclosing…
 - `const` **DEFAULT_CAPACITY** — How many distinct statements a cache keeps before it drops the least recently used (Rails'…
 - `struct` **DatabaseSelector** — Rails `ActiveRecord::Middleware::DatabaseSelector` with its `Resolver::Session`, as a value: reads…
 - `struct` **Db** — A cloneable handle to a connection pool
@@ -1581,12 +1582,14 @@ since they restate the trait's own API.
 - `fn` **explainable**`(sql: &str) -> bool` — `\A\s*(/\*.*\*/)?\s*(with|select|update|delete|insert)\b`, case-insensitive
 - `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and…
 - `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`, `EXPLAIN`…
+- `fn` **now**`() -> Result<Timestamp>` — The clock time of the database statements run on when none is named ([`Current`]), as `db.now()`…
 - `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash rule…
 - `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends…
 - `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails…
 - `fn` **set_verbose_query_logs**`(value: bool)` — `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's source…
 - `fn` **sql_log_lines**`(entry: &SqlLogEntry, colorize: bool, source: Option<&str>) -> Vec<String>` — The lines Rails writes for a statement: the line itself, and, when verbose query logs are on, the…
 - `fn` **sql_log_lines_here**`(entry: &SqlLogEntry, colorize: bool) -> Vec<String>` — [`sql_log_lines`] with the source of the caller of this function
+- `fn` **transaction**`(f: F) -> Result<T, Er>` — Run `f` in a transaction on the database statements run on when none is named ([`Current`]): `Ok`…
 - `fn` **verbose_query_logs**`() -> bool` — `ActiveRecord.verbose_query_logs`
 
 ### `AsDbError`
@@ -1742,8 +1745,7 @@ since they restate the trait's own API.
 
 ### `Current`
 
-- `fn` **db**`() -> Option<Db>` — The database [`Current::get`] resolves to, to carry into a spawned task: in a transaction scope, the pool the…
-- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database ([`Db::set_default`])
+- `fn` **get**`() -> Result<Self>` — The executor of the enclosing [`Db::scope`] or transaction block, else the default database…
 
 ### `DatabaseSelector`
 
@@ -1761,6 +1763,7 @@ since they restate the trait's own API.
 - **clear_schema_cache**`(self: &Self)`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
+- **connect**`(url: &str) -> Result<Self>`
 - **connect_with**`(options: ConnectOptions) -> Result<Self>`
 - **connected_to**`(self: &Self, role: Role) -> RoleDb`
 - **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
@@ -1775,7 +1778,9 @@ since they restate the trait's own API.
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **query_cache**`(self: &Self) -> Cached<Self>`
 - **reset_column_information**`(self: &Self, table: impl Trait)`
+- **scope**`(self: &Self, fut: F) -> F::Output`
 - **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
+- **set_default**`(self: &Self)`
 - **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
 - **set_query_logs**`(self: &Self, logs: QueryLogs)`
 - **shared_cache**`(self: &Self) -> bool`
@@ -1803,7 +1808,6 @@ since they restate the trait's own API.
 - **collation**`(self: &Self) -> Result<Option<String>>`
 - **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
 - **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
-- **connect**`(url: &str) -> Result<Self>`
 - **connection_pool**`(self: &Self) -> PoolHandle`
 - **database_exists**`(url: &str) -> Result<bool>`
 - **default_isolation**`(self: &Self) -> Option<Isolation>`
@@ -2135,26 +2139,30 @@ since they restate the trait's own API.
 
 ### `StatementEvent`
 
-- `fn` **allow_retry**`(self: &Self) -> bool` — Whether a connection error may be retried for this statement (Rails `payload[:allow_retry]`): true…
-- `fn` **bind_names**`(self: &Self) -> Vec<Option<String>>` — The column each bind belongs to, in bind order (`None` where the SQL does not say)
-- `fn` **binds**`(self: &Self) -> &[Value]` — The bound values, one per placeholder, in order
-- `fn` **cached**`(self: &Self) -> bool` — Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent
-- `fn` **connection_pool**`(self: &Self) -> u64` — The pool the statement went to (Rails `payload[:connection]`, compared with…
-- `fn` **dialect**`(self: &Self) -> Dialect` — The dialect it ran on
-- `fn` **elapsed**`(self: &Self) -> Duration` — How long the statement took, from just before it was sent until its result (every row, for a read)…
-- `fn` **error**`(self: &Self) -> Option<&Error>` — The error the statement failed with
-- `fn` **is_async**`(self: &Self) -> bool` — Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails…
-- `fn` **is_transaction_control**`(self: &Self) -> bool` — True for `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE SAVEPOINT` and `ROLLBACK TO SAVEPOINT`
-- `fn` **kind**`(self: &Self) -> Option<StatementKind>` — The statement's verb, when a model owns it
-- `fn` **lock_wait**`(self: &Self) -> Option<Duration>` — How long the statement waited for a pooled connection (Rails `payload[:lock_wait]`); `None` on a…
-- `fn` **log_line**`(self: &Self) -> Option<String>` — Rails' log line: `Book Load (0.3ms)  SELECT ...  [["id", 1]]`, `CACHE ` first for a statement the…
-- `fn` **loggable_binds**`(self: &Self) -> String` — The binds as Rails logs them: `[["id", 1], ["title", "x"]]`; binary values show their size, never…
-- `fn` **name**`(self: &Self) -> Option<String>` — Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`…
-- `fn` **operation**`(self: &Self) -> Operation` — What kind of statement this is
-- `fn` **rows_affected**`(self: &Self) -> Option<u64>` — The rows a write changed, as the database counts them; `None` for a read or a failed statement
-- `fn` **rows_returned**`(self: &Self) -> Option<u64>` — The rows a read returned; `None` for a statement run for its effect, or one that failed
-- `fn` **sql**`(self: &Self) -> &str` — The SQL text, with the dialect's placeholders (`?` or `$n`)
-- `fn` **transaction**`(self: &Self) -> Option<u64>` — The transaction the statement ran in (Rails `payload[:transaction]`): the `id` of the…
+- **binds**`(self: &Self) -> &[Value]`
+- **name**`(self: &Self) -> Option<String>`
+
+#### `impl`
+
+- **allow_retry**`(self: &Self) -> bool`
+- **bind_names**`(self: &Self) -> Vec<Option<String>>`
+- **cached**`(self: &Self) -> bool`
+- **connection_pool**`(self: &Self) -> u64`
+- **dialect**`(self: &Self) -> Dialect`
+- **elapsed**`(self: &Self) -> Duration`
+- **error**`(self: &Self) -> Option<&Error>`
+- **is_async**`(self: &Self) -> bool`
+- **is_transaction_control**`(self: &Self) -> bool`
+- **kind**`(self: &Self) -> Option<StatementKind>`
+- **lock_wait**`(self: &Self) -> Option<Duration>`
+- **log_line**`(self: &Self) -> Option<String>`
+- **loggable_binds**`(self: &Self) -> String`
+- **operation**`(self: &Self) -> Operation`
+- **rows_affected**`(self: &Self) -> Option<u64>`
+- **rows_returned**`(self: &Self) -> Option<u64>`
+- **sql**`(self: &Self) -> &str`
+- **transaction**`(self: &Self) -> Option<u64>`
+- **type_casted_binds**`(self: &Self) -> Vec<Value>`
 
 ### `StrictLoadingAction`
 
@@ -2823,7 +2831,7 @@ since they restate the trait's own API.
 - `fn` **count_for**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — The number of related rows of each of `parents`, in one grouped statement per chunk of parents and…
 - `fn` **count_for_keyed**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the list…
 - `fn` **eager_load**`(self: Self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>` — Also join a relation of the target into the same `eager_load` statement…
-- `fn` **exists**`(self: Self) -> Cond<Self::Source>` — Source rows that have at least one related row (`EXISTS`)
+- `fn` **exists**`(self: Self) -> Cond<Self::Source>` — Source rows that have at least one related row (Rails `where.associated`)
 - `fn` **filter**`(self: Self, condition: C) -> Include<Self, ()>` — Load only the target rows matching a condition
 - `fn` **includes**`(self: Self, preload: P) -> Include<Self, (P::Spec, ())>` — Load the relation together with a relation of its target
 - `fn` **is**`(self: Self, target: &Self::Target) -> Result<Cond<Self::Source>>` — Source rows whose link points at `target` (Rails `where(author: record)`): the source's link column…
@@ -6053,8 +6061,6 @@ since they restate the trait's own API.
 - **predicate**`(self: &Self, column: C) -> bool`
 - **present**`(self: &Self, column: C) -> bool`
 - **set**`(self: Self, key: K, value: V) -> Self`
-- **set_decimal**`(self: Self, column: C, value: impl Trait) -> Self`
-- **set_morph**`(self: Self, field: P, value: V) -> Self`
 - **skip_validation**`(self: Self) -> Self`
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
 - **validate_children**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
@@ -6557,11 +6563,13 @@ since they restate the trait's own API.
 - **after_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **after_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
 - **around_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_create_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_destroy_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_save**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_save_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **around_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_update_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **autosave**`(self: &mut Self, _relation: R) -> &mut Self`
 - **before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
 - **before_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self`

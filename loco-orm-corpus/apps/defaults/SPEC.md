@@ -7,11 +7,11 @@ Rails: `attribute :color, :string, default: "red"`, `attribute :ticket, default:
 
 | step | covers |
 |---|---|
-| F01 | `new`: schema defaults and attribute defaults are present, function defaults and the generated column are not; nothing saved |
-| F02 | `create`: function defaults come back through `RETURNING`; the generated column comes back on PostgreSQL, not on SQLite (nil until a reload) |
-| F03 | an explicit nil beats the default |
-| F04 | an attribute default over the schema default (`qty` 10), stored |
-| F05 | an update does not refresh a generated column (stale until `reload`) |
+| F01 | `new`: schema defaults and attribute defaults are present, function defaults and the generated column are not; nothing saved Cov: S.col.db_default |
+| F02 | `create`: function defaults come back through `RETURNING`; the generated column comes back on PostgreSQL, not on SQLite (nil until a reload) Cov: S.col.db_default |
+| F03 | an explicit nil beats the default Cov: S.col.db_default, S.null.heavy |
+| F04 | an attribute default over the schema default (`qty` 10), stored Cov: S.col.db_default |
+| F05 | an update does not refresh a generated column (stale until `reload`) Cov: S.col.db_default |
 | F06 | `new` saves nothing, `save` does |
 | F07 | a default proc runs per instance |
 | F08 | the defaults a class reports (`column_defaults`; a transient is `~name`) |

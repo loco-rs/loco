@@ -1,6 +1,7 @@
 # qgen, ActiveRecord side: same JSON trees as qgen/loco, one result per line.
 # usage: ruby ar.rb <sqlite-path | postgres-url> < trees.jsonl
 require "json"
+require "time"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
@@ -8,9 +9,31 @@ class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts,
 class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
 class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
-COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status],
+COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
+
+def jv(x)
+  x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
+end
+
+# N7: Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
+# stores and binds "2024-06-15 12:00:00.000000", so a string compare between the two misses. The oracle
+# binds loco's format; see NORMALISE.md.
+TS_COLS = %w[published_at].freeze
+def tsv(c, v)
+  return v unless TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  Arel::Nodes::Quoted.new(Time.iso8601(v).utc.strftime("%Y-%m-%d %H:%M:%S.%6N"))  # Quoted: skip AR's own cast
+end
+
+# AR writes whole-second SQLite timestamps without the fraction; widen them to loco's text format so both
+# sides hold and compare the same bytes (N7).
+def ts_fixup
+  return unless ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  TS_COLS.each do |c|
+    ActiveRecord::Base.connection.execute("UPDATE posts SET #{c} = #{c} || '.000000' WHERE #{c} IS NOT NULL AND #{c} NOT LIKE '%.%'")
+  end
+end
 
 # Arel node for a filter. Comparison nodes go through Arel so the quoting is AR's own.
 def node(t, f)
@@ -22,22 +45,67 @@ def node(t, f)
   when "not" then Arel::Nodes::Not.new(node(t, v))
   when "cmp"
     c = at[v["col"]]
-    val = v["val"]
+    val = tsv(v["col"], v["val"])
     case v["op"]
     when "eq" then c.eq(val) when "ne" then c.not_eq(val) when "lt" then c.lt(val)
     when "le" then c.lteq(val) when "gt" then c.gt(val) when "ge" then c.gteq(val)
     end
-  when "in" then at[v["col"]].in(v["vals"])
+  when "in" then at[v["col"]].in(v["vals"].map { |x| tsv(v["col"], x) })
   when "like" then Arel::Nodes::Matches.new(at[v["col"]], Arel::Nodes.build_quoted(v["pat"]), nil, true)
   when "null" then v["is"] ? at[v["col"]].eq(nil) : at[v["col"]].not_eq(nil)
+  when "rel" then rel_node(t, v)
+  when "insub" then insub_node(t, v)
   else raise "filter kind #{k}"
   end
+end
+
+REL = { ["authors", "posts"] => ["posts", :author_id, :id], ["posts", "author"] => ["authors", :id, :author_id],
+        ["posts", "comments"] => ["comments", :post_id, :id], ["comments", "post"] => ["posts", :id, :post_id] }.freeze
+
+# exists/missing/any over a relation: a correlated EXISTS subquery (any adds the target filter)
+def rel_node(t, v)
+  tn, fk_t, fk_s = REL.fetch([t.table_name, v["rel"]])
+  tm = MODELS.fetch(tn)
+  sub = (v["kind"] == "any" ? tm.where(node(tm, v["where"])) : tm.all).where(tm.arel_table[fk_t].eq(t.arel_table[fk_s]))
+  ex = sub.arel.exists
+  v["kind"] == "missing" ? Arel::Nodes::Not.new(ex) : ex
+end
+
+INSUB = { ["authors", nil] => ["posts", :author_id, :id], ["posts", "author_id"] => ["authors", :id, :author_id],
+          ["posts", nil] => ["comments", :post_id, :id], ["comments", nil] => ["posts", :id, :post_id] }.freeze
+
+def insub_node(t, v)
+  tn, tcol, own = INSUB.fetch([t.table_name, v["via"]])
+  tm = MODELS.fetch(tn)
+  q = tm.where(node(tm, v["where"])).select(tm.arel_table[tcol])
+  n = t.arel_table[own].in(q.arel)
+  v["neg"] ? Arel::Nodes::Not.new(n) : n
+end
+
+LIFTABLE = %w[exists missing].freeze
+def split_lifts(f)
+  k, v = f.first
+  return [nil, [v]] if k == "rel" && LIFTABLE.include?(v["kind"])
+  return split_lifts(v[0]) if k == "or" && v.size == 1 # Loco: a one-operand `or` is its operand, lift included
+  return [f, []] unless k == "and"
+  parts = v.map { |x| split_lifts(x) }
+  rest = parts.map(&:first).compact
+  [rest.empty? ? nil : { "and" => rest }, parts.flat_map(&:last)]
 end
 
 def run(tree)
   t = MODELS.fetch(tree["table"])
   rel = t.all
-  rel = rel.where(node(t, tree["where"])) if tree["where"]
+  if tree["where"]
+    rest, lifts = split_lifts(tree["where"])
+    # Loco's top-level exists/missing is Rails' where.associated / where.missing: a join, so rows repeat per match
+    lifts.each do |v|
+      pk = MODELS.fetch(REL.fetch([t.table_name, v["rel"]])[0]).arel_table[:id]
+      rel = rel.left_outer_joins(v["rel"].to_sym)
+      rel = rel.where(v["kind"] == "missing" ? pk.eq(nil) : pk.not_eq(nil))
+    end
+    rel = rel.where(node(t, rest)) if rest
+  end
   (tree["order"] || []).each { |o| rel = rel.order(t.arel_table[o["col"]].send(o["dir"] == "desc" ? :desc : :asc)) }
   rel = rel.limit(tree["limit"]) if tree["limit"]
   rel = rel.offset(tree["offset"]) if tree["offset"]
@@ -50,10 +118,21 @@ def run(tree)
     g = rel.group(t.arel_table[tree["group"]])
     g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
     return g.count.map { |k, n| [k, n] }
+  when "agg", "gagg"
+    col = t.arel_table[tree["col"]]
+    fn = {"sum" => :sum, "min" => :minimum, "max" => :maximum, "avg" => :average}.fetch(tree["fn"])
+    norm = ->(v) { v.nil? ? nil : (tree["fn"] == "avg" ? (v.to_f * 1e6).round / 1e6 : v.to_i) }
+    if tree["op"] == "agg"
+      v = rel.except(:order).public_send(fn, tree["col"])
+      return norm.(v)
+    end
+    g = rel.group(t.arel_table[tree["group"]])
+    g = g.having(Arel.sql("COUNT(*) >= #{tree["having"].to_i}")) if tree["having"]
+    return g.public_send(fn, tree["col"]).map { |k, v| [k, norm.(v)] }
   when "preload"
     reflection = t.reflect_on_association(tree["rel"].to_sym)
     return rel.includes(tree["rel"].to_sym).map { |r| a = r.public_send(tree["rel"]); { "id" => r.id, "ids" => (a.respond_to?(:map) ? a.map(&:id) : [a&.id].compact).sort } }
-  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] } }
+  when "rows" then rel.map { |r| COLS[tree["table"]].to_h { |c| [c, jv(r[c])] } }
   when "ids" then rel.map(&:id)
   when "count" then rel.except(:limit, :offset, :order).then { |r| tree["limit"] || tree["offset"] ? t.from(rel.except(:order).arel.as("q")).count : r.count }
   when "exists" then rel.exists?
@@ -62,7 +141,7 @@ def run(tree)
 end
 
 def row_json(table, r)
-  COLS[table].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] }
+  COLS[table].to_h { |c| [c, jv(r[c])] }
 end
 
 def refv(v, made)
@@ -78,6 +157,7 @@ def step(s, made)
     attrs = (s["vals"] || {}).to_h { |c, v| [c, refv(v, made)] }
     r = t.create!(attrs)
     made[s["as"]] = r.id if s["as"]
+    ts_fixup
     "created"
   when "update"
     sets, binds = [], []
@@ -85,7 +165,9 @@ def step(s, made)
       if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
       else sets << "#{c} = ?"; binds << v end
     end
-    t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    n = t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+    ts_fixup
+    n
   when "delete" then t.where(node(t, s["where"])).delete_all
   when "count" then t.where(node(t, s["where"])).count
   else raise "step #{s["w"]}"

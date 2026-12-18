@@ -18,18 +18,18 @@ Generated-method presence (`respond_to?`) is type-guaranteed in Rust (`spec:type
 |---|---|
 | S01 | attribute default, create with and without a value |
 | S02 | integer backing: assign by label, string, integer |
-| S03 | string backing, nil |
+| S03 | string backing, nil Cov: S.enum.values, S.null.heavy |
 | S04 | scopes and `not_` scopes, chained |
 | S05 | predicates and bang setters |
 | S06 | `prefix: true` |
 | S07 | `suffix: true`, custom prefix, custom suffix |
 | S08 | `scopes: false`, `instance_methods: false` |
-| S09 | `validate: true`: a validation error; without it an invalid assignment raises (`validation:invalid_enum`) |
-| S10 | `where` with symbol / string / array / nil / `not` |
-| S11 | enum keys in group, pluck, order, distinct, min/max |
-| S12 | enum on a PostgreSQL enum type |
+| S09 | `validate: true`: a validation error; without it an invalid assignment raises (`validation:invalid_enum`) Cov: S.enum.values |
+| S10 | `where` with symbol / string / array / nil / `not` Cov: S.enum.values, S.in.empty, S.null.in_predicate |
+| S11 | enum keys in group, pluck, order, distinct, min/max Cov: S.enum.values |
+| S12 | enum on a PostgreSQL enum type Cov: S.enum.values |
 | S13 | `update_all`, `update_columns`, build through a scope |
-| S14 | an integer in the table that no label names |
+| S14 | an integer in the table that no label names Cov: S.enum.values |
 
 Result: 14 steps, 0 differences on SQLite and PostgreSQL. S14: an `Option<E>` field reads a stored value that names no label as `None`
 (Rails: `nil`); a required `E` field keeps `Error::Decode` (Rust has no nil). Built: `EnumLabels` (`label`, `from_label`, `LABELS`) on every

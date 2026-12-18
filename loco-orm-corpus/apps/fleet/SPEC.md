@@ -16,16 +16,16 @@ A rental fleet. Customers reserve vehicles for a period; a vehicle cannot be dou
 | id | what |
 |---|---|
 | F01 | per-category stats over active vehicles (count, sum, min, max) |
-| F02 | specs: text and number at a JSON path; jsonb contains (PG) |
-| F03 | reserve in a transaction; a clash, a retired or serviced vehicle is refused (`conflict`) |
-| F04 | totals per customer, cancelled reservations left out |
-| F05 | PG: open windows as multiranges; overlapping and adjacent members merge, read back |
+| F02 | specs: text and number at a JSON path; jsonb contains (PG) Cov: S.json.structure |
+| F03 | reserve in a transaction; a clash, a retired or serviced vehicle is refused (`conflict`) Cov: C.tx, E.violation.exclusion |
+| F04 | totals per customer, cancelled reservations left out Cov: S.null.heavy |
+| F05 | PG: open windows as multiranges; overlapping and adjacent members merge, read back Cov: S.array.edge |
 | F06 | PG: which vehicles are open for a whole stay (`@>` a range), at an instant (`@>` a value), overlapping a period |
 | F07 | PG: `difference` of multiranges, member count, outer lower/upper bound |
-| F08 | PG: bookings; back-to-back accepted, an overlap violates the exclusion constraint (`conflict` + constraint name) |
+| F08 | PG: bookings; back-to-back accepted, an overlap violates the exclusion constraint (`conflict` + constraint name) Cov: E.violation.exclusion |
 | F09 | PG: range operators on bookings; vehicles both open and unbooked for a stay |
-| F10 | PG: profiles with a text array, a `floatrange` band and jsonb |
-| F11 | PG: array `@>`/`&&`, custom range `@>` value and lower bound, jsonb `@>` |
+| F10 | PG: profiles with a text array, a `floatrange` band and jsonb Cov: S.array.edge, S.json.structure |
+| F11 | PG: array `@>`/`&&`, custom range `@>` value and lower bound, jsonb `@>` Cov: S.array.edge, S.json.structure |
 | F12 | final tallies |
 
 ## Rules and quirks

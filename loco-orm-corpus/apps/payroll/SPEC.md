@@ -28,16 +28,16 @@ Steps run in order on one database, so each mutating step owns a period.
 | P02 | preview period 3 pay for employees 1-8 |
 | P03 | SQL `round(rate*1.15, 2)` for employees 1-8, total of all rates |
 | P04 | close period 3, close it again (`already_closed`), retro employees' gross |
-| P05 | four concurrent closers of period 4: one winner, three `already_closed` |
-| P06 | add timesheets: ok, duplicate, > 24h, unknown employee, closed period, unknown period |
+| P05 | four concurrent closers of period 4: one winner, three `already_closed` Cov: C.conc.8, E.race.double_claim |
+| P06 | add timesheets: ok, duplicate, > 24h, unknown employee, closed period, unknown period Cov: E.violation.unique, E.violation.fk, E.violation.check |
 | P07 | retro adjustments: closed source, negative, open source |
-| P08 | recursive org CTE: headcount and period-2 net per depth |
-| P09 | recursive day series left-joined to period-5 timesheets |
+| P08 | recursive org CTE: headcount and period-2 net per depth Cov: S.tree.self_ref_50 |
+| P09 | recursive day series left-joined to period-5 timesheets Cov: S.time.range |
 | P10 | per-department rank, dense_rank, running net, lag (top two) |
 | P11 | audit: recompute every payslip's deductions |
 | P12 | year-to-date and change per period, named window, employees 1-3 |
-| P13 | stray payslip then a failing close: `unique_violation`, rolled back, period stays open |
-| P14 | close period 6 with per-employee savepoints; one `check_violation` skipped |
+| P13 | stray payslip then a failing close: `unique_violation`, rolled back, period stays open Cov: C.tx, C.tx.failed, E.violation.unique |
+| P14 | close period 6 with per-employee savepoints; one `check_violation` skipped Cov: C.savepoint.d1, E.violation.check |
 | P15 | top earner per department of period 2 via a CTE joined back |
 
 Invariants: [`invariants.sql`](invariants.sql).

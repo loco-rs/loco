@@ -14,10 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCHEMA = json.load(open(os.path.join(HERE, "schema.json")))
 REGRESSIONS = os.environ.get("QGEN_REGRESSIONS") or os.path.join(ROOT, "loco-orm-corpus", "maturity", "regressions")
-# Columns the Loco model declares (published_at is not mapped yet).
-COLS = {t: {c: k for c, k in d["columns"].items() if c != "published_at"} for t, d in SCHEMA["tables"].items()}
+COLS = {t: dict(d["columns"]) for t, d in SCHEMA["tables"].items()}
 POOL = {"int": [0, 1, 2, 3, 5, 17, 18, 30, 100, 2**31 - 1], "text": ["Ada", "Bo", "alpha", "Gamma", "", "100%", "x y", "published", "draft", "Oslo", "naïve"],
-        "bool": [True, False]}
+        "bool": [True, False],
+        "ts": ["2024-01-01T00:00:00.000000Z", "2024-03-05T07:00:00.000000Z", "2024-06-15T12:00:00.000000Z", "2024-06-15T12:00:00.000001Z", "2024-12-28T23:00:00.000000Z", "2025-01-01T00:00:00.000000Z", "1999-12-31T23:59:59.999999Z"]}
 LIKE_PATS = ["%a%", "A%", "%o", "_o", "%", "", "a_b", "%\\%%", "x y", "%ï%"]
 
 def kind(k): return k.rstrip("?")
@@ -38,16 +38,36 @@ def gen_pred(r, table):
     ops = ["eq", "ne"] if b in ("bool", "text") and r.random() < .6 else ["eq", "ne", "lt", "le", "gt", "ge"]
     return {"cmp": {"col": c, "op": r.choice(ops), "val": val()}}
 
-def gen_filter(r, table, depth=0):
+# insub: (table, via) -> (own column, target table, target column)
+INSUB = {"authors": [(None, "id", "posts", "author_id")], "posts": [("author_id", "author_id", "authors", "id"), (None, "id", "comments", "post_id")],
+         "comments": [(None, "post_id", "posts", "id")]}
+
+def gen_sub(r, table, depth, subs, ctx):
+    # ctx: "top" (still on the `and` spine of the query's filter, where exists/missing become joins
+    # in Loco and Rails), "free" (under or/not: an EXISTS subquery) or "subtop" (top of a sub-filter,
+    # where lifting is not modelled, so only `any`)
+    if r.random() < .5:
+        rel = r.choice(sorted(SCHEMA["assocs"][table]))
+        tgt = SCHEMA["assocs"][table][rel]["table"]
+        node = {"rel": rel, "kind": r.choice(["any"] if ctx == "subtop" else ["exists", "missing", "any"])}
+    else:
+        via, _, tgt, _ = r.choice(INSUB[table])
+        node = {"neg": r.random() < .4, **({"via": via} if via else {})}
+    if node.get("kind", "any") == "any": node["where"] = gen_filter(r, tgt, depth + 1, subs - 1, "subtop")
+    return {"rel": node} if "rel" in node else {"insub": node}
+
+def gen_filter(r, table, depth=0, subs=0, ctx="top"):
+    if subs > 0 and r.random() < .3: return gen_sub(r, table, depth, subs, ctx)
     if depth >= 3 or r.random() < .45: return gen_pred(r, table)
     k = r.choice(["and", "or", "not"])
-    if k == "not": return {"not": gen_filter(r, table, depth + 1)}
-    return {k: [gen_filter(r, table, depth + 1) for _ in range(r.randint(0, 3))]}
+    c = ctx if k == "and" else "free"
+    if k == "not": return {"not": gen_filter(r, table, depth + 1, subs, c)}
+    return {k: [gen_filter(r, table, depth + 1, subs, c) for _ in range(r.randint(0, 3))]}
 
 def gen_tree(r):
     table = r.choice(list(COLS))
     t = {"table": table, "op": r.choice(["rows", "rows", "ids", "count", "exists"])}
-    if r.random() < .85: t["where"] = gen_filter(r, table)
+    if r.random() < .85: t["where"] = gen_filter(r, table, 0, 2 if r.random() < .35 else 0)
     if t["op"] in ("rows", "ids"):
         paged = r.random() < .4
         order = []
@@ -66,9 +86,18 @@ def gen_tree(r):
     elif r.random() < .25: t["join"] = {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
-        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id")]
+        gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
         t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
+    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:
+        icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
+        if icols:
+            w = {"where": t["where"]} if "where" in t else {}
+            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w}
+            if r.random() < .65:
+                gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
+                t["op"] = "gagg"; t["group"] = r.choice(gcols)
+                if r.random() < .7: t["having"] = r.randint(2, 6)
     return t
 
 def total(t):  # compare as a sequence only when the tree fixes a total order
@@ -116,12 +145,28 @@ def metamorphic(t):
     """(role, derived-tree) list for a base tree; check() below says what must hold."""
     d = []
     full = {k: v for k, v in t.items() if k not in ("limit", "offset", "order")}
-    if t["op"] == "preload":
+    if t["op"] == "preload" and '"exists"' not in json.dumps(t.get("where")) and '"missing"' not in json.dumps(t.get("where")):  # a lifted join repeats the parent rows
         d.append(("joincount", {"table": t["table"], **({"where": t["where"]} if "where" in t else {}), "op": "count", "join": {"rel": t["rel"], "kind": "inner"}}))
     if t["op"] == "group" and "having" in t:
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
         d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+    if t["op"] == "gagg" and "having" not in t:
+        d.append(("aggwhole", {k: v for k, v in t.items() if k not in ("group", "having")} | {"op": "agg"}))
+    if t["op"] == "gagg" and "having" in t:
+        d.append(("aggnohaving", {k: v for k, v in t.items() if k != "having"}))
+        d.append(("aggcount", {k: v for k, v in t.items() if k not in ("fn", "col")} | {"op": "group"}))
+    if t["op"] in ("rows", "ids") and total(t) and t.get("limit") and not t.get("distinct") and not t.get("join"):
+        lim = t["limit"]; whole = {k: v for k, v in t.items() if k not in ("limit", "offset")}
+        d.append(("whole", whole))
+        for i in range(4): d.append((f"page{i}", {**whole, "limit": lim, "offset": t.get("offset", 0) + i * lim}))
+    wj = json.dumps(t.get("where"))
+    if t["op"] in ("rows", "ids") and not t.get("join") and '"exists"' not in wj and '"missing"' not in wj and sum(map(ord, json.dumps(t, sort_keys=True))) % 3 == 0:
+        # walking the filtered table in batches or by keyset cursor visits the id-ordered rows once each
+        w = {"table": t["table"], **({"where": t["where"]} if "where" in t else {})}
+        size = 1 + sum(map(ord, json.dumps(t, sort_keys=True))) % 7
+        d += [("walkref", {**w, "op": "ids", "order": [{"col": "id", "dir": "asc"}]}), ("batched", {**w, "op": "batched", "size": size}),
+              ("keyset_asc", {**w, "op": "keyset", "size": size, "dir": "asc"}), ("keyset_desc", {**w, "op": "keyset", "size": size, "dir": "desc"})]
     if t["op"] in ("rows", "ids"):
         d += [("count", {**full, "op": "count"}), ("exists", {**full, "op": "exists"})]
         w = t.get("where")
@@ -143,6 +188,18 @@ def check_meta(t, res):
     if "nohaving" in res and "ok" in base and "ok" in res["nohaving"]:
         want = [x for x in res["nohaving"]["ok"] if x[1] >= t["having"]]
         if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having != filtered groups")
+    if "aggwhole" in res and "ok" in base and "ok" in res["aggwhole"]:
+        vals = [v for _, v in base["ok"] if v is not None]
+        whole = res["aggwhole"]["ok"]
+        if t["fn"] == "sum": want = sum(vals)
+        elif t["fn"] == "min": want = min(vals) if vals else None
+        elif t["fn"] == "max": want = max(vals) if vals else None
+        else: want = "skip"
+        if want != "skip" and want != whole: out.append(f"group {t['fn']}s combine to {want}, whole is {whole}")
+    if "aggnohaving" in res and "ok" in base and "ok" in res["aggnohaving"] and "aggcount" in res and "ok" in res["aggcount"]:
+        keep = {json.dumps(k) for k, n in res["aggcount"]["ok"]}
+        want = [x for x in res["aggnohaving"]["ok"] if json.dumps(x[0]) in keep]
+        if sorted(map(json.dumps, want)) != sorted(map(json.dumps, base["ok"])): out.append("having drops the wrong groups")
     if "count" in res and "ok" in base and "ok" in res["count"]:
         n = len(base["ok"])
         if not (t.get("limit") is not None or t.get("offset")) and res["count"]["ok"] != n: out.append(f"count {res['count']['ok']} != len {n}")
@@ -150,6 +207,14 @@ def check_meta(t, res):
     if "joincount" in res and "ok" in base and "ok" in res["joincount"] and not (t.get("limit") is not None or t.get("offset")):
         n = sum(len(x["ids"]) for x in base["ok"])
         if n != res["joincount"]["ok"]: out.append(f"preload children {n} != inner-join count {res['joincount']['ok']}")
+    if "whole" in res and all("ok" in res[k] for k in ("whole", "page0", "page1", "page2", "page3")):
+        lim, off = t["limit"], t.get("offset", 0)
+        got = [x for i in range(4) for x in res[f"page{i}"]["ok"]]
+        if got != res["whole"]["ok"][off:off + 4 * lim]: out.append("pages concatenated != whole")
+    if "walkref" in res and "ok" in res["walkref"]:
+        ref = res["walkref"]["ok"]
+        for role, want in (("batched", ref), ("keyset_asc", ref), ("keyset_desc", ref[::-1])):
+            if "ok" in res[role] and res[role]["ok"] != want: out.append(f"{role} walk != id-ordered ids")
     if "p" in res and all("ok" in res[k] for k in ("p", "notp", "nullc", "all")):
         part = sorted(res["p"]["ok"] + res["notp"]["ok"] + res["nullc"]["ok"])
         if part != sorted(res["all"]["ok"]): out.append("p/not p/null partition != whole")
@@ -159,6 +224,7 @@ def likes(f):
     k, v = next(iter(f.items()))
     if k in ("and", "or"): return [p for x in v for p in likes(x)]
     if k == "not": return likes(v)
+    if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
 
 def cross_rule(t):
@@ -213,7 +279,7 @@ def shrinks(t):
     if t["op"] == "group" and "having" in t:
         u = copy.deepcopy(t); del u["having"]; yield u
     if t["op"] != "rows":
-        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
+        u = copy.deepcopy(t); u["op"] = "rows"; u.pop("fn", None); u.pop("col", None); u.pop("group", None); u.pop("having", None); u.pop("rel", None); yield u
     if "where" in t:
         u = copy.deepcopy(t); del u["where"]; yield u
         for f in filter_shrinks(t["where"]): u = copy.deepcopy(t); u["where"] = f; yield u
@@ -230,6 +296,12 @@ def filter_shrinks(f):
     elif k == "not":
         yield v
         for y in filter_shrinks(v): yield {"not": y}
+    elif k in ("rel", "insub"):
+        if "where" in v:
+            yield v["where"]
+            for y in filter_shrinks(v["where"]): yield {k: {**v, "where": y}}
+        if k == "rel" and v["kind"] == "any": yield {k: {"rel": v["rel"], "kind": "exists"}}
+        if k == "insub" and v.get("neg"): yield {k: {**v, "neg": False}}
     elif k == "in":
         for i in range(len(v["vals"])): yield {"in": {**v, "vals": v["vals"][:i] + v["vals"][i + 1:]}}
 

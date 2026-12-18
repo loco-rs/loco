@@ -7,12 +7,12 @@ Class names are compared normalised (Rails `InvalidForeignKey` is Loco's `foreig
 
 | step | covers |
 |---|---|
-| D01 | ON DELETE CASCADE |
-| D02 | ON UPDATE CASCADE |
-| D03 | ON DELETE SET NULL |
-| D04 | RESTRICT: error class, rows stay |
-| D05 | NO ACTION: error class, rows stay |
+| D01 | ON DELETE CASCADE Cov: E.violation.fk |
+| D02 | ON UPDATE CASCADE Cov: E.violation.fk |
+| D03 | ON DELETE SET NULL Cov: E.violation.fk, S.null.heavy |
+| D04 | RESTRICT: error class, rows stay Cov: E.violation.fk |
+| D05 | NO ACTION: error class, rows stay Cov: E.violation.fk |
 | D06 | model `dependent` and a database cascade on the same relation |
-| D07 | deferred FK: error at COMMIT, and fixed inside the transaction |
-| D08 | `disable_referential_integrity`, then `check_all_foreign_keys_valid!` |
-| D09 | violation classes of an orphan insert and a parent key change per action |
+| D07 | deferred FK: error at COMMIT, and fixed inside the transaction Cov: E.violation.fk, C.tx |
+| D08 | `disable_referential_integrity`, then `check_all_foreign_keys_valid!` Cov: E.violation.fk |
+| D09 | violation classes of an orphan insert and a parent key change per action Cov: E.violation.fk |

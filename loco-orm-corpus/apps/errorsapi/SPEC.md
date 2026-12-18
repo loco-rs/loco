@@ -8,7 +8,7 @@ interpolation of a message catalog, a message the rule writes itself, and an err
 
 | step | covers |
 |---|---|
-| E01 | `errors.details` per rule: blank, too_short, too_long, invalid (value), not_a_number, greater_than (count), inclusion (value), exclusion (value) |
+| E01 | `errors.details` per rule: blank, too_short, too_long, invalid (value), not_a_number, greater_than (count), inclusion (value), exclusion (value) Cov: S.str.limit, S.str.empty_ws |
 | E02 | `errors.messages` and `full_messages`, the default English texts, in declaration order |
 | E03 | custom attribute names (`activerecord.attributes.member.name`): `full_messages`, messages unchanged |
 | E04 | catalog messages with `%{count}`, `%{value}`, `%{attribute}` |

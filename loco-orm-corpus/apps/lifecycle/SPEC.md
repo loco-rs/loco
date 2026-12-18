@@ -4,7 +4,7 @@ Cov: `increment!` / `decrement!` (atomic `COALESCE` update, no callbacks, no `up
 
 | id | what |
 |---|---|
-| LC01 | increment! / decrement! incl. a NULL column |
+| LC01 | increment! / decrement! incl. a NULL column Cov: S.null.heavy |
 | LC02 | increment!(touch: true) |
 | LC03 | toggle! |
 | LC04 | update_attribute with an invalid value, then update with it |
@@ -12,7 +12,7 @@ Cov: `increment!` / `decrement!` (atomic `COALESCE` update, no callbacks, no `up
 | LC06 | destroy (dependent children) |
 | LC07 | delete (no hooks, no children) |
 | LC08 | destroy_by / delete_by |
-| LC09 | a failed create |
-| LC10 | destroy inside a rolled-back transaction |
-| LC11 | create inside a rolled-back transaction |
+| LC09 | a failed create Cov: E.violation.not_null |
+| LC10 | destroy inside a rolled-back transaction Cov: C.tx.failed |
+| LC11 | create inside a rolled-back transaction Cov: C.tx.failed |
 | LC12 | the tables |

@@ -399,27 +399,11 @@ async fn nested_secrets_never_reach_the_flash() {
 
 #[cfg(feature = "redis")]
 mod on_redis {
-    use testcontainers::{
-        core::{ContainerPort, WaitFor},
-        runners::AsyncRunner,
-        GenericImage,
-    };
-
     use super::*;
 
     #[tokio::test]
     async fn a_flash_works_the_same_on_the_redis_store() {
-        let container = GenericImage::new("redis", "7-alpine")
-            .with_exposed_port(ContainerPort::Tcp(6379))
-            .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"))
-            .start()
-            .await
-            .expect("start redis");
-        let port = container
-            .get_host_port_ipv4(6379)
-            .await
-            .expect("redis port");
-        let url = format!("redis://127.0.0.1:{port}");
+        let (url, _redis) = crate::infra_cfg::redis::start().await;
         let server = app(move |s| {
             s.store = SessionStoreKind::Redis;
             s.redis_uri = Some(url);

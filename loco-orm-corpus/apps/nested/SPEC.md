@@ -12,7 +12,7 @@ Yards have sheds (`dependent: :destroy`), bins (`:delete_all`), tags (`:nullify`
 | N06-N07 | validation errors bubble to the owner: `birds[1].name` with `index_errors`, `toys.name` without |
 | N08 | `update_only` has_one: updated whatever the `id` says |
 | N09-N10 | `reject_if` proc; `_destroy` without `allow_destroy` is ignored |
-| N11 | destroy an owner: destroy / delete_all / nullify children |
+| N11 | destroy an owner: destroy / delete_all / nullify children Cov: S.rel.fanout |
 | N12-N15 | restrict_with_error and restrict_with_exception refuse; an empty owner goes; after removing the restricting rows the owner goes |
 | N16-N18 | `belongs_to` nested creates the owner; exactly `limit` records; `_destroy` as a form sends it (`"0"`, `"false"`, `"true"`) |
 

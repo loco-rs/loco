@@ -11,6 +11,8 @@ def mut(f):
         if mode == "ge_as_gt" and k == "cmp" and v["op"] == "ge": v = {**v, "op": "gt"}
         if mode == "null_flip" and k == "null": v = {**v, "is": not v["is"]}
         if mode == "not_dropped" and k == "not": return mut(v)
+        if mode == "missing_as_exists" and k == "rel" and isinstance(v, dict) and v.get("kind") == "missing": v = {**v, "kind": "exists"}
+        if mode == "insub_neg_dropped" and k == "insub" and isinstance(v, dict) and v.get("neg"): v = {**v, "neg": False}
         if mode == "in_first_dropped" and k == "in" and v["vals"]: v = {**v, "vals": v["vals"][1:]}
         out[k] = mut(v) if isinstance(v, (dict, list)) else v
     return out
@@ -30,6 +32,9 @@ def mtree(t):
     if "seq" in t: t["seq"] = [mstep(x) for x in t["seq"]]
     if "where" in t: t["where"] = mut(t["where"])
     if mode == "limit_off_by_one" and t.get("limit"): t["limit"] += 1
+    if mode == "keyset_dir_ignored" and t.get("op") == "keyset": t["dir"] = "asc"
+    if mode == "agg_fn_swapped" and t.get("op") in ("agg", "gagg"): t["fn"] = {"min": "max", "max": "min", "sum": "max", "avg": "min"}[t["fn"]]
+    if mode == "agg_having_dropped" and t.get("op") == "gagg": t.pop("having", None)
     if mode == "offset_ignored": t.pop("offset", None)
     return t
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

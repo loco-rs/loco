@@ -270,13 +270,12 @@ impl CacheDriver for Redis {
 
 #[cfg(test)]
 mod tests {
-    use crate::tests_cfg::redis::setup_redis_container;
+    use crate::tests_cfg::redis::{setup_redis_container, TestRedis};
     use std::time::Duration;
-    use testcontainers::{ContainerAsync, GenericImage};
 
     use super::*;
 
-    async fn setup_redis_driver() -> (Box<dyn CacheDriver>, ContainerAsync<GenericImage>) {
+    async fn setup_redis_driver() -> (Box<dyn CacheDriver>, TestRedis) {
         let (redis_url, container) = setup_redis_container().await;
 
         let redis_config = crate::config::RedisCacheConfig {
@@ -424,12 +423,10 @@ mod tests {
     }
 
     mod contract {
-        use testcontainers::{ContainerAsync, GenericImage};
-
         use crate::cache::{drivers::contract, Cache};
-        use crate::tests_cfg::redis::setup_redis_container;
+        use crate::tests_cfg::redis::{setup_redis_container, TestRedis};
 
-        async fn setup() -> (Cache, ContainerAsync<GenericImage>) {
+        async fn setup() -> (Cache, TestRedis) {
             let (uri, container) = setup_redis_container().await;
             let config = crate::config::RedisCacheConfig { uri, max_size: 10 };
             let cache = super::super::new(&config)

@@ -5,13 +5,13 @@ Loco: `Timestamp` (a UTC instant), `#[column(precision = n)]`, `Date`, `Time`; t
 
 | step | covers |
 |---|---|
-| Y01 | microseconds survive at precision 6; precision 3 and 0 cut the value when it is assigned |
-| Y02 | truncation, not rounding, at every precision (`.9999999`, `.9999`, `.999999`) |
-| Y03 | a Time into a date column, a Date into a datetime column, strings, a datetime into a time column |
-| Y04 | a time-only column: microseconds, midnight, `23:59:59.999999`, and what is stored |
-| Y05 | `time_zone_aware_attributes`: a string assigned in `Asia/Tokyo` is that local time, read back in `America/New_York`, `where` with a zoned time; the unaware class reads the same instant |
-| Y06 | `where` with Time, Date, inclusive, exclusive, endless and beginless ranges, `not`, across the 2026-03-08 DST change (a 23-hour day) |
-| Y07 | date arithmetic: Ruby/Rust side (`d..d+7`, `>> 1`), in the database (`add_days`, `days_between`), `maximum`, `group` by date |
+| Y01 | microseconds survive at precision 6; precision 3 and 0 cut the value when it is assigned Cov: S.time.precision |
+| Y02 | truncation, not rounding, at every precision (`.9999999`, `.9999`, `.999999`) Cov: S.time.precision |
+| Y03 | a Time into a date column, a Date into a datetime column, strings, a datetime into a time column Cov: S.time.range |
+| Y04 | a time-only column: microseconds, midnight, `23:59:59.999999`, and what is stored Cov: S.time.precision, S.time.range |
+| Y05 | `time_zone_aware_attributes`: a string assigned in `Asia/Tokyo` is that local time, read back in `America/New_York`, `where` with a zoned time; the unaware class reads the same instant Cov: S.time.offset, C.tz.non_utc |
+| Y06 | `where` with Time, Date, inclusive, exclusive, endless and beginless ranges, `not`, across the 2026-03-08 DST change (a 23-hour day) Cov: S.time.dst, S.time.range |
+| Y07 | date arithmetic: Ruby/Rust side (`d..d+7`, `>> 1`), in the database (`add_days`, `days_between`), `maximum`, `group` by date Cov: S.time.range |
 
 Built, Rails-faithful: SQLite stores a `Time` column as Rails does, `2000-01-01 HH:MM:SS[.ffffff]` (the fraction only when the microseconds are not zero; `Quoting#quoted_time`, `quoted_date`), and reads that form and the bare time loco-orm wrote before.
 Left to the application, stated: a zone-aware attribute is `with_timezone(&Tokyo)` on a read and `from_local_datetime` on an assignment (loco-orm has no per-model zone; D1849 is the global `default_timezone`).

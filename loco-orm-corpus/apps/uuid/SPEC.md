@@ -8,13 +8,13 @@ Fixed NOW 2026-03-01 12:00Z; no DB clock. Tables: `accounts` (uuid pk, `name` va
 
 | step | covers |
 |---|---|
-| U01 | PG: insert without an id -> database default, lowercase 8-4-4-4-12, version 4, distinct (SQLite: skipped, Rails has no default) |
-| U02 | `first`/`last` with a uuid pk: key order, and `implicit_order_column = created_at` (Rails `first` orders by that column, then the key) |
-| U03 | uuid foreign keys: has_many / belongs_to reads, eager load, counts per account |
-| U04 | `find` with a missing uuid -> `not_found`; `find_by` -> null |
-| U05 | `insert_all` with uuid ids: inserted count, skip-duplicates (`ON CONFLICT DO NOTHING`), order by id |
-| U06 | uuid in `where id IN`, `order(id)`, `group(account_id).count` |
-| U07 | update and delete by uuid key; duplicate pk -> `unique_violation`; unknown fk -> `foreign_key_violation` |
+| U01 | PG: insert without an id -> database default, lowercase 8-4-4-4-12, version 4, distinct (SQLite: skipped, Rails has no default) Cov: S.key.uuid |
+| U02 | `first`/`last` with a uuid pk: key order, and `implicit_order_column = created_at` (Rails `first` orders by that column, then the key) Cov: S.key.uuid, S.sort.ties |
+| U03 | uuid foreign keys: has_many / belongs_to reads, eager load, counts per account Cov: S.key.uuid, S.rel.fanout |
+| U04 | `find` with a missing uuid -> `not_found`; `find_by` -> null Cov: S.key.uuid |
+| U05 | `insert_all` with uuid ids: inserted count, skip-duplicates (`ON CONFLICT DO NOTHING`), order by id Cov: S.key.uuid, S.bulk.dup_in_batch |
+| U06 | uuid in `where id IN`, `order(id)`, `group(account_id).count` Cov: S.key.uuid, S.in.single |
+| U07 | update and delete by uuid key; duplicate pk -> `unique_violation`; unknown fk -> `foreign_key_violation` Cov: S.key.uuid, E.violation.unique, E.violation.fk |
 
 A malformed uuid string cannot reach `find` in the typed API (`find` takes a `Uuid`); U04 parses the string first and prints
 `not_found` for the parse failure, as Rails does (type cast to nil, `RecordNotFound`; verified on both adapters).

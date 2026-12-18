@@ -4,11 +4,11 @@ Cov: the null relation (`none`): no query is sent, chaining keeps it empty, calc
 
 | id | what |
 |---|---|
-| NR01 | reads through `none`: all, count, sum, average, minimum, maximum, pluck, ids, exists, first, last, take |
-| NR02 | chaining on `none`: where, order, limit, offset, distinct, select |
-| NR03 | `or` with `none` on either side |
-| NR04 | writes through `none`: update_all, delete_all, destroy_all, touch_all |
-| NR05 | `where(id: [])` and `where.not(id: [])`: SQL and result |
-| NR06 | `IN` lists with NULL, one value, many |
-| NR07 | grouped and plucked pairs through `none` |
+| NR01 | reads through `none`: all, count, sum, average, minimum, maximum, pluck, ids, exists, first, last, take Cov: S.rows.empty, S.in.empty |
+| NR02 | chaining on `none`: where, order, limit, offset, distinct, select Cov: S.in.empty |
+| NR03 | `or` with `none` on either side Cov: S.in.empty |
+| NR04 | writes through `none`: update_all, delete_all, destroy_all, touch_all Cov: S.in.empty |
+| NR05 | `where(id: [])` and `where.not(id: [])`: SQL and result Cov: S.in.empty |
+| NR06 | `IN` lists with NULL, one value, many Cov: S.in.empty, S.in.null_member, S.in.single |
+| NR07 | grouped and plucked pairs through `none` Cov: S.in.empty |
 | NR08 | the table |

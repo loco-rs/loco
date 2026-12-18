@@ -2158,7 +2158,8 @@ mod tests {
         }
 
         let mut registry = JobRegistry::new();
-        let handler = crate::bgworker::erase_worker(PanicWorker);
+        let handler =
+            crate::bgworker::erase_worker(PanicWorker, crate::bgworker::JobScope::default());
         assert!(registry
             .insert_handler("PanicJob".to_string(), handler)
             .is_ok());
@@ -2627,7 +2628,10 @@ mod tests {
     fn registry_with(worker: Flaky, policy: Option<RetryPolicy>) -> JobRegistry {
         let mut registry = JobRegistry::new();
         registry
-            .insert_handler("Flaky".to_string(), crate::bgworker::erase_worker(worker))
+            .insert_handler(
+                "Flaky".to_string(),
+                crate::bgworker::erase_worker(worker, crate::bgworker::JobScope::default()),
+            )
             .unwrap();
         if let Some(policy) = policy {
             registry
