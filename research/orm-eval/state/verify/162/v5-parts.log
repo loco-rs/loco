@@ -29,3 +29,10 @@ summary: {"V0": "pass", "V1": "pass", "V2": "pass", "V3": "pass", "V4": "pass", 
 2026-12-18T00:48:20Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
 2026-12-18T00:49:09Z   - kpi12 apps rc=101 
 2026-12-18T00:49:09Z part kpi12 end
+2026-12-18T00:49:25Z part clippy start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:50:36Z   - clippy loco-orm --all-features rc=0
+2026-12-18T00:54:09Z   - clippy loco-orm-conformance rc=0
+2026-12-18T00:55:19Z   - clippy loco-rs rc=0
+2026-12-18T00:55:26Z   - clippy loco-gen rc=0
+2026-12-18T00:55:27Z   - clippy loco-gen --all-features rc=0
+2026-12-18T00:55:27Z part clippy end
