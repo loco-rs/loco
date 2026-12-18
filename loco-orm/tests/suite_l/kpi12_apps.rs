@@ -86,7 +86,6 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
 /// Runs that differ from ActiveRecord today, each with the reason (verify 163). `dialect` is
 /// `sqlite` or `pg`. The test fails when one of these passes, so the entry goes with the fix.
 const KNOWN_FAILING: &[(&str, &str, &str)] = &[
-    ("arrayjson", "pg", "a JSON path on a `json` column is emitted with `jsonb_extract_path` (42883)"),
     ("geodata", "pg", "GD05 on: same as arrayjson (`jsonb_extract_path(json, unknown)`); CORE is landing the jsonb cast"),
 ];
 
