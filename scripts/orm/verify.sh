@@ -718,25 +718,25 @@ v5() {
     ORM_DIALECT=sqlite "$CARGO" test -p loco-orm-conformance --all-features -- --test-threads=1 2>&1 \
       | grep -E '^test .* \.\.\. ' | sort >"$D/repeat-$i.txt"
   done
-  # loco-rs suites (D3820). Its Postgres test helper creates a database per test on
-  # LOCO_TEST_POSTGRES_URL (the server part of ORM_PG_URL) instead of starting a container.
-  # Tests that still need a container (Redis) are tallied "not run: no Docker" when the
-  # Docker daemon is unavailable: neither passed nor failed.
-  local pgserver="" nodocker="" db
+  # loco-rs suites (D3820, D3836). Its Postgres test helper creates a database per test on
+  # LOCO_TEST_POSTGRES_URL (the server part of ORM_PG_URL), and its Redis test helpers start a
+  # private redis-server per test (LOCO_TEST_REDIS_SERVER=1), so no test needs Docker.
+  local pgserver="" db
   [ -n "${ORM_PG_URL:-}" ] && pgserver=$(printf '%s' "$ORM_PG_URL" | sed -E 's#^([a-z]+://[^/]+).*#\1#')
-  docker info >/dev/null 2>&1 || nodocker=--no-docker
+  command -v redis-server >/dev/null || { echo "  redis-server not found (D3836)" >&2; rc=1; }
   for db in sqlite postgres; do
     if [ "$db" = postgres ]; then
       [ -n "${ORM_PG_URL:-}" ] || continue
-      DATABASE_URL="$ORM_PG_URL" LOCO_TEST_POSTGRES_URL="$pgserver" "$CARGO" test -p loco-rs --all-features \
-        >"$D/tests-loco_rs-$db.txt" 2>&1
+      DATABASE_URL="$ORM_PG_URL" LOCO_TEST_POSTGRES_URL="$pgserver" LOCO_TEST_REDIS_SERVER=1 \
+        "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-$db.txt" 2>&1
     elif [ -n "$pgserver" ]; then
-      LOCO_TEST_POSTGRES_URL="$pgserver" "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-$db.txt" 2>&1
+      LOCO_TEST_POSTGRES_URL="$pgserver" LOCO_TEST_REDIS_SERVER=1 \
+        "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-$db.txt" 2>&1
     else
-      "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-$db.txt" 2>&1
+      LOCO_TEST_REDIS_SERVER=1 "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-$db.txt" 2>&1
     fi
     local line trc=0
-    line=$($PY "$HERE/loco_rs_tally.py" "$D/tests-loco_rs-$db.txt" --json "$D/loco_rs-$db.json" $nodocker) || trc=1
+    line=$($PY "$HERE/loco_rs_tally.py" "$D/tests-loco_rs-$db.txt" --json "$D/loco_rs-$db.json") || trc=1
     echo "  - loco-rs $db: $line"
     [ $trc -eq 0 ] || rc=1
   done
