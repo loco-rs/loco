@@ -98,7 +98,7 @@ import or call you have not verified, check the index first.
 
 The inverse mistake is more common: reaching for the Rails or SQL name of a
 method that exists under another one. `.ge()` not `.gte()`, `.in_list()` not
-`.is_in()`, `a | b` not `Cond::or`, `change().title(..).update(db)` not
+`.is_in()`, `a | b` not `Cond::or`, `change().set(Post::title, ..).update(db)` not
 `save(db)`. See `errors.md` §1 before concluding a method is missing.
 
 ## Escape hatch — reading framework source

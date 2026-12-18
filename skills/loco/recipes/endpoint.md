@@ -349,7 +349,7 @@ async fn create(
 ) -> Result<Response> {
     let post = Post::create_from(&params, &ctx.db).await?;
     let stream = TurboStream::prepend("posts", "")
-        .render(&v, "posts/_post.html", data!({ "post": post }))?;
+        .render(&v, "posts/_post.html", data!({ "post": PostResponse::from(&post) }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
     if turbo.0 {
         return Ok(stream.into_response());
@@ -386,7 +386,7 @@ async fn show(
 ) -> Result<Response> {
     let post = Post::find(id, &ctx.db).await?;
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": &post })))
+        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostResponse::from(&post) })))
         .json(|| format::json(PostResponse::from(&post)))
         .render()
 }
@@ -455,8 +455,8 @@ let user = User::find_by_pid(&pid, &ctx.db).await?;
 your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-match User::create_with_password(&params, &ctx.db).await {
-    Err(ModelError::EntityAlreadyExists) => bad_request("that email is taken"),
+let user = match User::create_with_password(&params, &ctx.db).await {
+    Err(ModelError::EntityAlreadyExists) => return bad_request("that email is taken"),
     other => other?,
 };
 ```
