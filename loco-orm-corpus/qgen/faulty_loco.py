@@ -33,6 +33,8 @@ def mtree(t):
     if "where" in t: t["where"] = mut(t["where"])
     if mode == "limit_off_by_one" and t.get("limit"): t["limit"] += 1
     if mode == "keyset_dir_ignored" and t.get("op") == "keyset": t["dir"] = "asc"
+    if mode == "agg_fn_swapped" and t.get("op") in ("agg", "gagg"): t["fn"] = {"min": "max", "max": "min", "sum": "max", "avg": "min"}[t["fn"]]
+    if mode == "agg_having_dropped" and t.get("op") == "gagg": t.pop("having", None)
     if mode == "offset_ignored": t.pop("offset", None)
     return t
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -68,7 +68,7 @@ fn as_bool(v: &Value) -> Res<bool> {
 
 /// Per column: how to turn a JSON value into the column's Rust value, plus the row field.
 macro_rules! tables {
-    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] )*) => {
+    ($( $model:ident => $modname:ident [$tname:literal] { $( $col:ident : $kind:ident ),* $(,)? } rels [ $( $rname:literal : $rel:ident / $rkind:ident ),* $(,)? ] agg [ $( $aggc:ident : $aggk:ident ),* ] grp [ $( $grpc:ident ),* ] )*) => {
         $(
         #[allow(non_snake_case)]
         mod $modname {
@@ -167,6 +167,9 @@ macro_rules! tables {
                         $( $rname => preload_arm!(q, db, super::$model, $rel, $rkind), )*
                         other => Err(format!("{}: no relation {other}", $tname)),
                     };
+                }
+                if op == "agg" || op == "gagg" {
+                    return agg_model!(super::$model, q, db, t, $tname, [$($aggc : $aggk),*], [$($grpc),*]);
                 }
                 if op == "group" {
                     let col = t["group"].as_str().ok_or("group needs col")?;
@@ -461,6 +464,112 @@ macro_rules! row_arm {
     };
 }
 
+/// Rounds an average to six places: sqlite and postgres agree to far more than that.
+fn r6(x: f64) -> Value {
+    json!((x * 1e6).round() / 1e6)
+}
+trait Flat {
+    fn flat(self) -> Option<i64>;
+}
+impl Flat for Option<i64> {
+    fn flat(self) -> Option<i64> {
+        self
+    }
+}
+impl Flat for Option<Option<i64>> {
+    fn flat(self) -> Option<i64> {
+        self.flatten()
+    }
+}
+
+/// One aggregate over one int column: `fn` is sum, min, max or avg; `$g` is None or a grouped query.
+macro_rules! agg_plain {
+    ($q:expr, $db:expr, $c:expr, $f:expr) => {{
+        let e = |e: loco_orm::Error| e.to_string();
+        match $f {
+            "sum" => Ok(json!($q.sum($c, $db).await.map_err(e)?.unwrap_or(0))), // N6
+            "min" => Ok(json!(Flat::flat($q.minimum($c, $db).await.map_err(e)?))),
+            "max" => Ok(json!(Flat::flat($q.maximum($c, $db).await.map_err(e)?))),
+            "avg" => Ok($q
+                .average($c, $db)
+                .await
+                .map_err(e)?
+                .map_or(Value::Null, r6)),
+            other => Err(format!("agg fn {other}")),
+        }
+    }};
+}
+macro_rules! agg_grouped {
+    ($g:expr, $db:expr, $c:expr, $f:expr) => {{
+        let e = |e: loco_orm::Error| e.to_string();
+        let mut v: Vec<Value> = match $f {
+            "sum" => $g
+                .sum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, n.unwrap_or(0)]))
+                .collect(), // N6
+            "min" => $g
+                .minimum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .collect(),
+            "max" => $g
+                .maximum($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, Flat::flat(n)]))
+                .collect(),
+            "avg" => $g
+                .average($c, $db)
+                .await
+                .map_err(e)?
+                .into_iter()
+                .map(|(k, n)| json!([k, n.map_or(Value::Null, r6)]))
+                .collect(),
+            other => return Err(format!("agg fn {other}")),
+        };
+        v.sort_by_key(|x| x.to_string());
+        Ok(Value::Array(v))
+    }};
+}
+/// Picks the aggregated column from `$aggs` (`[name: kind, ..]`) and runs the plain or grouped form.
+macro_rules! agg_col {
+    ($q:expr, $db:expr, $m:ty, $t:expr, $name:expr, [$($a:ident : $ak:ident),*], $grp:tt) => {{
+        let f = $t["fn"].as_str().ok_or("agg needs fn")?;
+        match $t["col"].as_str().ok_or("agg needs col")? {
+            $( stringify!($a) => agg_col!(@go $q, $db, <$m>::$a, f, $grp), )*
+            other => Err(format!("{}: no aggregate column {other}", $name)),
+        }
+    }};
+    (@go $q:expr, $db:expr, $c:expr, $f:expr, none) => { agg_plain!($q, $db, $c, $f) };
+    (@go $q:expr, $db:expr, $c:expr, $f:expr, $g:ident) => { agg_grouped!($g, $db, $c, $f) };
+}
+
+macro_rules! agg_model {
+    ($m:ty, $q:expr, $db:expr, $t:expr, $name:expr, $aggs:tt, [$($g:ident),*]) => {{
+        if $t["op"] == "agg" {
+            agg_col!($q, $db, $m, $t, $name, $aggs, none)
+        } else {
+            let having = $t["having"].as_i64();
+            match $t["group"].as_str().ok_or("gagg needs group")? {
+                $( stringify!($g) => {
+                    let gq = $q.group(<$m>::$g);
+                    let gq = match having {
+                        Some(n) => gq.having(loco_orm::expr::count().ge(n)),
+                        None => gq,
+                    };
+                    agg_col!(gq, $db, $m, $t, $name, $aggs, gq)
+                } )*
+                other => Err(format!("{}: no group column {other}", $name)),
+            }
+        }
+    }};
+}
 macro_rules! group_arm {
     ($q:expr, $db:expr, $c:expr, pk, $m:expr) => {
         Err("group by key".to_owned())
@@ -547,9 +656,9 @@ impl SubFilter for Comment {
 }
 
 tables! {
-    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many]
-    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text, published_at: tsn } rels ["author": author / one, "comments": comments / many]
-    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one]
+    Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn } rels ["posts": posts / many] agg [age: intn] grp [name, age, active, city]
+    Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: text, published_at: tsn } rels ["author": author / one, "comments": comments / many] agg [views: int, rating: intn] grp [title, views, rating, status]
+    Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one] agg [likes: int] grp [body, likes, flagged]
 }
 
 /// One step of a write sequence. `made` maps a create step's `as` label to the id it got.
