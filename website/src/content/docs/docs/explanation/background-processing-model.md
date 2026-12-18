@@ -66,7 +66,7 @@ The reason this is a mode switch rather than a code difference is the same reaso
 
 ## Spawning a task yourself
 
-Each request, task and job runs with the app's database as the one ORM calls use when no executor is named (`loco_orm::Current`). That is task-local state, and `tokio::spawn` does not carry it over: a future spawned from a handler runs its ORM calls on the process default instead. `loco_rs::spawn` has the same signature as `tokio::spawn` and runs the future on the caller's database:
+Each request, task and job runs with the app's database as the one ORM calls use when no executor is named (`loco_orm::Current`). That is task-local state, as is the request's clock, and `tokio::spawn` carries neither over: a future spawned from a handler runs its ORM calls on the process default, and reads the wall clock even in a test that has called `travel_to`. `loco_rs::spawn` has the same signature as `tokio::spawn` and runs the future on the caller's database and clock:
 
 ```rust
 let handle = loco_rs::spawn(async move {
