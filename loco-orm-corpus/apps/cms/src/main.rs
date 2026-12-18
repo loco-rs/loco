@@ -70,7 +70,7 @@ async fn main() {
                     // A step whose anchor row is missing (S.rows.empty) ends in a NotFound
                     // unwrap; report it as the typed not-found value Ruby prints for
                     // RecordNotFound. Any other panic is a real failure.
-                    let value = match std::panic::AssertUnwindSafe(f(&db)).catch_unwind().await {
+                    let value = match std::panic::AssertUnwindSafe(db.scope(f(&db))).catch_unwind().await {
                         Ok(v) => v,
                         Err(p) => {
                             let msg = p
