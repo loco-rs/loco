@@ -356,9 +356,10 @@ async fn gd09(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
+    // `attrs` is a `json` column, which has no `@>`: cast it as the Rails app does (`attrs::jsonb`).
     json!({
-        "open": site_ids(db, Site::attrs.contains(Json(json!({"open": true})))).await,
-        "gold_open": site_ids(db, Site::attrs.contains(Json(json!({"tier": "gold", "open": true})))).await,
+        "open": site_ids(db, cast::<Json<Value>, _>(Site::attrs).contains(Json(json!({"open": true})))).await,
+        "gold_open": site_ids(db, cast::<Json<Value>, _>(Site::attrs).contains(Json(json!({"tier": "gold", "open": true})))).await,
         "tiers": tiers.iter().map(|(t, n)| json!([t, n])).collect::<Vec<_>>(),
     })
 }
