@@ -32,7 +32,14 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed_with(&url, 1, 1, &[]).await.expect("seed");
+            r#gen::seed_with(
+                &url,
+                std::env::var("CORPUS_SEED").map_or(1, |s| s.parse().expect("CORPUS_SEED")),
+                1,
+                &[],
+            )
+            .await
+            .expect("seed");
         }
         "run" => {
             let db = loco_orm::prelude::Db::connect_with(
