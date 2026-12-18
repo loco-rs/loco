@@ -28,11 +28,7 @@ def tm(s)
   Time.parse(s).utc
 end
 
-# SQLite stores timestamps as text with six fractional digits; ActiveRecord quotes a Time in a raw
-# `where` without them, which would compare "...09:00:00.000000" against "...09:00:00" as strings.
-def bind_time(t)
-  IS_PG ? t : t.strftime("%Y-%m-%d %H:%M:%S.%6N")
-end
+def bind_time(t) = t
 
 def conn
   ActiveRecord::Base.connection

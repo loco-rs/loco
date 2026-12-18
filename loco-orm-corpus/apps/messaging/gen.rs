@@ -8,14 +8,14 @@ mod seedvary;
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 
 pub fn now() -> NaiveDateTime {
-    NaiveDateTime::parse_from_str(NOW, "%Y-%m-%d %H:%M:%S%.6f").unwrap()
+    NaiveDateTime::parse_from_str(NOW, "%Y-%m-%d %H:%M:%S%.f").unwrap()
 }
 
 pub fn ts(t: NaiveDateTime) -> String {
-    t.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 { "%Y-%m-%d %H:%M:%S" } else { "%Y-%m-%d %H:%M:%S%.6f" }).to_string()
 }
 
 /// `U(k)` of SPEC 1.1.

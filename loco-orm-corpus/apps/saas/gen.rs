@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-/// "2025-03-01T10:00[:SS[.ffffff]][Z]" or "2025-03-01" -> "2025-03-01 10:00:00.000000".
+/// "2025-03-01T10:00[:SS[.ffffff]][Z]" or "2025-03-01" -> "2025-03-01 10:00:00".
 pub fn t(s: &str) -> String {
     let s = s.trim_end_matches('Z').replace('T', " ");
     let (d, tm) = s.split_once(' ').unwrap_or((s.as_str(), "00:00"));
@@ -169,7 +169,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         (9, "ivy@overflow.test", "Ivy Ito", Some('i')),
     ];
     for (id, email, name, d) in users {
-        let created = format!("2019-04-02 {:02}:00:00.000000", 9 + id);
+        let created = format!("2019-04-02 {:02}:00:00", 9 + id);
         let dig = d.map(|ch| format!("$2a$12${}", digest(ch, 53)));
         sqlx::query("INSERT INTO users (id,email,name,password_digest,locale,time_zone,last_sign_in_at,sign_in_count,created_at,updated_at) VALUES (?,?,?,?,NULL,?,NULL,?,?,?)")
             .bind(id).bind(email).bind(name).bind(dig)
@@ -205,7 +205,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         (12, 2, 2, "member", None, false),
     ];
     for (id, acc, user, role, del, accepted) in m {
-        let created = format!("2024-01-01 00:{:02}:00.000000", id);
+        let created = format!("2024-01-01 00:{:02}:00", id);
         sqlx::query("INSERT INTO memberships (id,account_id,user_id,role,invited_by_id,accepted_at,deleted_at,created_at,updated_at) VALUES (?,?,?,?,NULL,?,?,?,?)")
             .bind(id).bind(acc).bind(user).bind(role)
             .bind(if accepted { Some(created.clone()) } else { None })
@@ -245,7 +245,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         (9, 4, "DEF", "Defunct work", Some(7), 1, None, None),
     ];
     for (id, acc, key, name, lead, pos, arch, del) in p {
-        let created = format!("2024-02-{:02} 00:00:00.000000", 1 + id);
+        let created = format!("2024-02-{:02} 00:00:00", 1 + id);
         sqlx::query("INSERT INTO projects (id,account_id,key,name,description,lead_id,position,issues_count,next_issue_number,archived_at,deleted_at,created_at,updated_at) VALUES (?,?,?,?,NULL,?,?,0,1,?,?,?,?)")
             .bind(id).bind(acc).bind(key).bind(name).bind(lead).bind(pos)
             .bind(arch.map(t)).bind(del.map(t)).bind(&created).bind(&created)
@@ -591,7 +591,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
         let status = st_cycle[(i % 20) as usize];
         let group = i / 10;
         let created = format!(
-            "2024-06-{:02} {:02}:00:00.000000",
+            "2024-06-{:02} {:02}:00:00",
             1 + group,
             8 + (group % 8)
         );
@@ -920,7 +920,7 @@ async fn seed_base(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error
             "membership.removed",
             Some("Membership"),
             Some(4),
-            Some(r#"{"deleted_at":[null,"2025-01-15T10:00:00.000000Z"]}"#),
+            Some(r#"{"deleted_at":[null,"2025-01-15T10:00:00Z"]}"#),
             "2025-01-15T10:00",
         ),
     ];

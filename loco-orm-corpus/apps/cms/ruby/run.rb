@@ -8,22 +8,10 @@ require "monitor"
 
 path, *wanted = ARGV
 
-# D900: AR writes whole-second timestamps without a fraction ("2024-10-27 01:30:00"); gen.rs and
-# Loco write six digits. Pin the adapter to the six-digit text form so table dumps compare.
-module SixDigitTimes
-  def quoted_date(value)
-    if value.respond_to?(:usec)
-      "#{value.getutc.strftime("%Y-%m-%d %H:%M:%S")}.#{format("%06d", value.usec)}"
-    else
-      super
-    end
-  end
-end
 if path.start_with?("postgres")
   require "active_record/connection_adapters/postgresql_adapter"
 else
   require "active_record/connection_adapters/sqlite3_adapter"
-  ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(SixDigitTimes)
 end
 ActiveRecord::Base.record_timestamps = false # the workload clock is NOW, never the process clock
 

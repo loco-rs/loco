@@ -82,7 +82,7 @@ pub fn out_ts(utc: i64) -> String {
 pub fn db_ts(utc: i64) -> String {
     DateTime::from_timestamp(utc, 0)
         .unwrap()
-        .format("%Y-%m-%d %H:%M:%S.000000")
+        .format("%Y-%m-%d %H:%M:%S")
         .to_string()
 }
 
@@ -387,33 +387,33 @@ async fn apply_shapes(
         // boundary and fractional-offset edges (UTC storage, date-only local_date)
         let at = [
             (
-                "2024-10-27 00:30:00.000000",
-                "2024-10-27 01:30:00.000000",
+                "2024-10-27 00:30:00",
+                "2024-10-27 01:30:00",
                 "2024-10-27",
             ),
             (
-                "2024-10-27 01:00:00.000000",
-                "2024-10-27 02:00:00.000000",
+                "2024-10-27 01:00:00",
+                "2024-10-27 02:00:00",
                 "2024-10-27",
             ),
             (
-                "2025-03-30 00:30:00.000000",
-                "2025-03-30 01:30:00.000000",
+                "2025-03-30 00:30:00",
+                "2025-03-30 01:30:00",
                 "2025-03-30",
             ),
             (
-                "2025-03-30 01:00:00.000000",
-                "2025-03-30 02:00:00.000000",
+                "2025-03-30 01:00:00",
+                "2025-03-30 02:00:00",
                 "2025-03-30",
             ),
             (
-                "1999-12-31 23:30:00.000000",
-                "2000-01-01 00:30:00.000000",
+                "1999-12-31 23:30:00",
+                "2000-01-01 00:30:00",
                 "2000-01-01",
             ),
             (
-                "2038-01-19 03:14:07.000000",
-                "2038-01-19 04:14:07.000000",
+                "2038-01-19 03:14:07",
+                "2038-01-19 04:14:07",
                 "2038-01-19",
             ),
             (
@@ -423,14 +423,14 @@ async fn apply_shapes(
             ),
         ];
         for (i, (st, en, ld)) in at.iter().enumerate() {
-            sqlx::query("INSERT INTO bookings (id, resource_id, service_id, customer_id, series_id, starts_at, ends_at, local_date, status, hold_expires_at, cancelled_at, price, notes, external_calendar_id, lock_version, created_at, updated_at) VALUES (?, (SELECT MIN(id) FROM resources), (SELECT MIN(id) FROM services), (SELECT MIN(id) FROM customers), NULL, ?, ?, ?, 'confirmed', NULL, NULL, '10.00', NULL, NULL, 0, '2020-01-01 00:00:00.000000', '2020-01-01 00:00:00.000000')")
+            sqlx::query("INSERT INTO bookings (id, resource_id, service_id, customer_id, series_id, starts_at, ends_at, local_date, status, hold_expires_at, cancelled_at, price, notes, external_calendar_id, lock_version, created_at, updated_at) VALUES (?, (SELECT MIN(id) FROM resources), (SELECT MIN(id) FROM services), (SELECT MIN(id) FROM customers), NULL, ?, ?, ?, 'confirmed', NULL, NULL, '10.00', NULL, NULL, 0, '2020-01-01 00:00:00', '2020-01-01 00:00:00')")
                 .bind(100 + i as i64).bind(st).bind(en).bind(ld).execute(&mut *tx).await?;
         }
     }
     if on("S.rows.large_1e6") {
         // up to 1e6 booking_slots (composite key) hung on one generated booking
         let n = (100_000i64 * scale).min(1_000_000);
-        sqlx::query("WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i < ?) INSERT INTO booking_slots (resource_id, slot_start, booking_id) SELECT (SELECT MAX(id) FROM resources), strftime('%Y-%m-%d %H:%M:%S', '2100-01-01', '+' || (i*15) || ' minutes') || '.000000', (SELECT MIN(id) FROM bookings WHERE id >= 1000) FROM c")
+        sqlx::query("WITH RECURSIVE c(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM c WHERE i < ?) INSERT INTO booking_slots (resource_id, slot_start, booking_id) SELECT (SELECT MAX(id) FROM resources), strftime('%Y-%m-%d %H:%M:%S', '2100-01-01', '+' || (i*15) || ' minutes'), (SELECT MIN(id) FROM bookings WHERE id >= 1000) FROM c")
             .bind(n - 1).execute(&mut *tx).await?;
     }
     if on("S.rows.empty") {

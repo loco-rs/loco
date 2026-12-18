@@ -7,14 +7,14 @@ mod seedvary;
 use chrono::{Duration, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-06-01 12:00:00.000000";
-const FMT: &str = "%Y-%m-%d %H:%M:%S%.6f";
+pub const NOW: &str = "2026-06-01 12:00:00";
+const FMT: &str = "%Y-%m-%d %H:%M:%S%.f";
 
 pub fn ts(s: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(s, FMT).unwrap()
 }
 pub fn fmt(t: NaiveDateTime) -> String {
-    t.format(FMT).to_string()
+    t.format(if t.and_utc().timestamp_subsec_micros() == 0 { "%Y-%m-%d %H:%M:%S" } else { "%Y-%m-%d %H:%M:%S%.6f" }).to_string()
 }
 
 /// (id, code, name, kind)

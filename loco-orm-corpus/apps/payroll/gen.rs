@@ -8,7 +8,7 @@ use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use rust_decimal::{Decimal, RoundingStrategy};
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 
 const DEPTS: &[&str] = &["eng", "ops", "sales", "support"];
 
@@ -75,7 +75,7 @@ async fn seed_base(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error>
     ];
     for (id, label, a, b, st) in periods {
         let closed = if st == "closed" {
-            Some(format!("{} 17:00:00.000000", b))
+            Some(format!("{} 17:00:00", b))
         } else {
             None
         };

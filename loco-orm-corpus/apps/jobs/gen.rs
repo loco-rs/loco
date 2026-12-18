@@ -4,13 +4,13 @@
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 /// `NOW + off` seconds, formatted for SQLite.
 pub fn ts(off: i64) -> String {
     let dt = chrono::DateTime::from_timestamp(NOW_SECS + off, 0).unwrap();
-    dt.format("%Y-%m-%d %H:%M:%S.000000").to_string()
+    dt.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 struct Rng(u64);
@@ -507,7 +507,8 @@ const LEGACY_CUTOFF: i64 = 153 * 86400;
 
 fn tsu(off: i64, micros: i64) -> String {
     let dt = chrono::DateTime::from_timestamp(NOW_SECS + off, 0).unwrap();
-    format!("{}.{:06}", dt.format("%Y-%m-%d %H:%M:%S"), micros)
+    let frac = if micros == 0 { String::new() } else { format!(".{micros:06}") };
+    format!("{}{frac}", dt.format("%Y-%m-%d %H:%M:%S"))
 }
 
 /// Class name by Zipf rank: the four historical names first, then `Gen::ClassNNJob`.

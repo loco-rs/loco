@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2025-01-01 00:30:00.000000";
+pub const NOW: &str = "2025-01-01 00:30:00";
 
 const LOCATIONS: &[(i64, &str, &str, &str, &str)] = &[
     (1, "AMS", "Amsterdam", "52.370200", "4.895200"),

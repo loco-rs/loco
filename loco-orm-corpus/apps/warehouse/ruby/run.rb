@@ -17,14 +17,6 @@ module FrozenNow
 end
 ActiveRecord::Base.singleton_class.prepend(FrozenNow)
 
-module AlwaysFraction
-  def quoted_date(value)
-    out = super
-    value.respond_to?(:usec) && out !~ /\.\d+\z/ ? "#{out}.000000" : out
-  end
-end
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction) if DIALECT == :sqlite
-
 class Warehouse < ActiveRecord::Base; end
 class Item < ActiveRecord::Base; end
 class StockLevel < ActiveRecord::Base; end

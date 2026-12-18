@@ -6,7 +6,7 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2026-03-01 12:00:00.000000";
+pub const NOW: &str = "2026-03-01 12:00:00";
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
 const USERS: &[(i64, &str, &str)] = &[
@@ -199,7 +199,7 @@ const ISSUE_LABELS: &[(i64, i64)] = &[
 ];
 
 fn at(day: i64) -> String {
-    format!("2026-02-{:02} 10:00:00.000000", day)
+    format!("2026-02-{:02} 10:00:00", day)
 }
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {

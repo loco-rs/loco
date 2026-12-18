@@ -14,16 +14,6 @@ DIALECT = ar_connect(path)
 IS_PG = DIALECT == :postgres
 BUSY_ERROR = IS_PG ? ActiveRecord::LockWaitTimeout : SQLite3::BusyException
 
-# AR quotes a Time with zero microseconds without the fraction; Loco and the seed write six digits
-# and text keys compare byte-wise (same shim as booking).
-module AlwaysFraction
-  def quoted_date(value)
-    out = super
-    value.respond_to?(:usec) && out !~ /\.\d+\z/ ? "#{out}.000000" : out
-  end
-end
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(AlwaysFraction) if DIALECT == :sqlite
-
 class Employee < ActiveRecord::Base; end
 class PayPeriod < ActiveRecord::Base; end
 class Timesheet < ActiveRecord::Base; end

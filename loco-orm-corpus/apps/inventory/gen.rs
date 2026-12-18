@@ -55,7 +55,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         1,
         3,
         "active",
-        "2026-03-10 00:00:00.000000",
+        "2026-03-10 00:00:00",
     ),
     (
         2,
@@ -64,7 +64,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         1,
         2,
         "active",
-        "2026-02-27 00:00:00.000000",
+        "2026-02-27 00:00:00",
     ),
     (
         3,
@@ -73,7 +73,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         2,
         4,
         "active",
-        "2026-03-05 00:00:00.000000",
+        "2026-03-05 00:00:00",
     ),
     (
         4,
@@ -82,7 +82,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         1,
         7,
         "fulfilled",
-        "2026-02-20 00:00:00.000000",
+        "2026-02-20 00:00:00",
     ),
     (
         5,
@@ -91,7 +91,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         3,
         1,
         "released",
-        "2026-02-15 00:00:00.000000",
+        "2026-02-15 00:00:00",
     ),
     (
         6,
@@ -100,7 +100,7 @@ const RESERVATIONS: &[(i64, &str, i64, i64, i32, &str, &str)] = &[
         3,
         2,
         "active",
-        "2026-03-03 12:00:00.000000",
+        "2026-03-03 12:00:00",
     ),
 ];
 
@@ -145,7 +145,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
                 kind: "receipt",
                 qty: 40,
                 reason: Some("initial"),
-                at: format!("2026-02-01 08:{:02}:00.000000", (w * 8 + p)),
+                at: format!("2026-02-01 08:{:02}:00", (w * 8 + p)),
                 transfer: None,
             });
             if (w + p) % 2 == 0 {
@@ -155,7 +155,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
                     kind: "issue",
                     qty: -(3 + (p % 3) as i32),
                     reason: None,
-                    at: "2026-02-10 10:00:00.000000".into(),
+                    at: "2026-02-10 10:00:00".into(),
                     transfer: None,
                 });
             }
@@ -172,7 +172,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
                     kind: "transfer_out",
                     qty: -*q,
                     reason: None,
-                    at: "2026-02-20 09:00:00.000000".into(),
+                    at: "2026-02-20 09:00:00".into(),
                     transfer: Some(*tid),
                 });
             }
@@ -183,7 +183,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
                     kind: "transfer_in",
                     qty: *q,
                     reason: None,
-                    at: "2026-02-22 09:00:00.000000".into(),
+                    at: "2026-02-22 09:00:00".into(),
                     transfer: Some(*tid),
                 });
             }
@@ -206,8 +206,8 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     }
     for (id, from, to, status, received) in TRANSFERS {
         sqlx::query("INSERT INTO transfers (id, from_wh_id, to_wh_id, status, created_at, received_at) VALUES (?,?,?,?,?,?)")
-            .bind(id).bind(from).bind(to).bind(status).bind("2026-02-19 09:00:00.000000")
-            .bind(if *received { Some("2026-02-22 09:00:00.000000") } else { None })
+            .bind(id).bind(from).bind(to).bind(status).bind("2026-02-19 09:00:00")
+            .bind(if *received { Some("2026-02-22 09:00:00") } else { None })
             .execute(&mut *tx).await?;
     }
     for (i, (t, p, q)) in LINES.iter().enumerate() {
@@ -228,7 +228,7 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     }
     for (id, r, p, w, q, st, exp) in RESERVATIONS {
         sqlx::query("INSERT INTO reservations (id, order_ref, product_id, warehouse_id, qty, status, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)")
-            .bind(id).bind(r).bind(p).bind(w).bind(q).bind(st).bind("2026-02-25 09:00:00.000000").bind(exp)
+            .bind(id).bind(r).bind(p).bind(w).bind(q).bind(st).bind("2026-02-25 09:00:00").bind(exp)
             .execute(&mut *tx).await?;
     }
     tx.commit().await

@@ -16,10 +16,10 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for sql in [
-        "INSERT INTO sites (name, pages_count, created_at, updated_at) VALUES ('s1', 2, '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
-        "INSERT INTO pages (site_id, title, notes_count, created_at, updated_at) VALUES (1, 'p1', 1, '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
-        "INSERT INTO pages (site_id, title, notes_count, created_at, updated_at) VALUES (1, 'p2', 0, '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
-        "INSERT INTO notes (page_id, body, created_at, updated_at) VALUES (1, 'n1', '2026-02-01 00:00:00.000000', '2026-02-01 00:00:00.000000')",
+        "INSERT INTO sites (name, pages_count, created_at, updated_at) VALUES ('s1', 2, '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
+        "INSERT INTO pages (site_id, title, notes_count, created_at, updated_at) VALUES (1, 'p1', 1, '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
+        "INSERT INTO pages (site_id, title, notes_count, created_at, updated_at) VALUES (1, 'p2', 0, '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
+        "INSERT INTO notes (page_id, body, created_at, updated_at) VALUES (1, 'n1', '2026-02-01 00:00:00', '2026-02-01 00:00:00')",
     ] {
         sqlx::query(sql).execute(&mut *tx).await?;
     }
