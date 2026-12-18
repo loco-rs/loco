@@ -19,3 +19,16 @@
 2026-12-18T09:05:02Z   - eval rc=0
 2026-12-18T09:05:02Z   - round: not run here (maturity phase M1; round 1 step 6 reads this run with --verify-run 164)
 2026-12-18T09:05:02Z part e end
+2026-12-18T09:05:13Z part bench start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T09:15:45Z   - bench rc=0
+2026-12-18T09:15:45Z part bench end
+2026-12-18T09:15:45Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T09:29:15Z   - kpi12 apps rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 549.39s
+2026-12-18T09:29:15Z part kpi12 end
+2026-12-18T09:29:15Z part clippy start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T09:30:22Z   - clippy loco-orm --all-features rc=0
+2026-12-18T09:33:57Z   - clippy loco-orm-conformance rc=0
+2026-12-18T09:34:59Z   - clippy loco-rs rc=0
+2026-12-18T09:35:05Z   - clippy loco-gen rc=0
+2026-12-18T09:35:06Z   - clippy loco-gen --all-features rc=0
+2026-12-18T09:35:06Z part clippy end
