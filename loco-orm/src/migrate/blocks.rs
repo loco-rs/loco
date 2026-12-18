@@ -37,10 +37,9 @@ fn target(ops: &[Op]) -> String {
 }
 
 impl Schema {
-    /// One `Op` that runs `up` going up and `down` going down. An operation with no
-    /// inverse in `up` makes the block fail going up, one in `down` going down, as it
-    /// would on its own. `None` (with an error) for a dialect-only operation inside:
-    /// a block's steps run on every dialect.
+    /// One `Op` that runs `up` going up and `down` going down. An operation with no inverse in `up`
+    /// makes the block fail going up, one in `down` going down, as it would on its own. `None`
+    /// (with an error) for a dialect-only operation inside: a block's steps run on every dialect.
     fn block(
         &mut self,
         (forward, backward): (RecordedOp, RecordedOp),
@@ -88,11 +87,13 @@ impl Schema {
     /// that run in one direction only, recorded as one operation. Use it for a step
     /// with no automatic inverse, such as an `execute` of data SQL:
     ///
-    /// ```ignore
+    /// ```
+    /// # use loco_orm::migrate::prelude::*; fn run(s: &mut Schema) {
     /// s.reversible(|dir| {
     ///     dir.up(|s| s.execute("UPDATE posts SET state = 'draft'"));
     ///     dir.down(|s| s.execute("UPDATE posts SET state = NULL"));
     /// });
+    /// # }
     /// ```
     pub fn reversible(&mut self, f: impl FnOnce(&mut Reversible)) {
         let mut dir = Reversible::default();

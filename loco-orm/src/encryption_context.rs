@@ -10,9 +10,12 @@
 //! `tokio::spawn`, as Rails' context does not cross threads. Nested scopes merge: an inner
 //! scope overrides only the properties it sets.
 //!
-//! ```ignore
-//! let posts = loco_orm::without_encryption(async { Post::find_all(&db).await }).await;
-//! loco_orm::protecting_encrypted_data(async { Book::find_by_name("Dune").await }).await;
+//! ```
+//! # use loco_orm::prelude::*; #[model] struct Post { id: Id<Post> } #[model] struct Book { id: Id<Book>, name: String }
+//! # fn main() {} async fn run(db: Db) -> Result<()> {
+//! let posts = loco_orm::encryption_context::without_encryption(async { Post::all(&db).await }).await;
+//! loco_orm::encryption_context::protecting_encrypted_data(async { Book::find_by(Book::name.eq("Dune"), &db).await }).await;
+//! # Ok(()) }
 //! ```
 
 use std::cell::RefCell;
