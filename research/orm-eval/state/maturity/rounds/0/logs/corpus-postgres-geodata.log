@@ -1,0 +1,90 @@
+exit codes loco=101 ar=1
+
+thread 'main' (15769) panicked at loco-orm-corpus/apps/geodata/src/steps.rs:202:14:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42883"), message: "function jsonb_extract_path(json, unknown) does not exist", dialect: Postgres, statement: Some("SELECT \"regions\".\"name\" FROM \"regions\" WHERE CASE WHEN jsonb_typeof(jsonb_extract_path(\"regions\".\"meta\", 'tier')) = 'string' THEN jsonb_extract_path_text(\"regions\".\"meta\", 'tier') END = $1 ORDER BY \"regions\".\"id\" ASC"), connection_pool: Some(94247636698048) })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+/opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare': PG::UndefinedFunction: ERROR:  operator does not exist: json @> jsonb (ActiveRecord::StatementInvalid)
+LINE 1: SELECT "sites"."id" FROM "sites" WHERE (attrs @> $1::jsonb) ...
+                                                      ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare_statement'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql/database_statements.rb:131:in `perform_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:572:in `block (2 levels) in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1091:in `block in with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/concurrency/null_lock.rb:9:in `synchronize'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1060:in `with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:570:in `block in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/notifications/instrumenter.rb:58:in `instrument'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1218:in `log'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:569:in `raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:625:in `internal_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:555:in `internal_exec_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:720:in `select'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:76:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/query_cache.rb:278:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:326:in `block (2 levels) in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/connection_pool.rb:459:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_handling.rb:313:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:325:in `block in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation.rb:1502:in `skip_query_cache_if_necessary'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:321:in `pluck'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:114:in `block (2 levels) in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:115:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:168:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:165:in `each'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:165:in `<main>'
+/opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare': ERROR:  operator does not exist: json @> jsonb (PG::UndefinedFunction)
+LINE 1: SELECT "sites"."id" FROM "sites" WHERE (attrs @> $1::jsonb) ...
+                                                      ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare_statement'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql/database_statements.rb:131:in `perform_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:572:in `block (2 levels) in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1091:in `block in with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/concurrency/null_lock.rb:9:in `synchronize'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1060:in `with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:570:in `block in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/notifications/instrumenter.rb:58:in `instrument'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1218:in `log'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:569:in `raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:625:in `internal_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:555:in `internal_exec_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:720:in `select'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:76:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/query_cache.rb:278:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:326:in `block (2 levels) in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/connection_pool.rb:459:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_handling.rb:313:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:325:in `block in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation.rb:1502:in `skip_query_cache_if_necessary'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:321:in `pluck'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:114:in `block (2 levels) in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:115:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:168:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:165:in `each'
+	from /home/user/loco/loco-orm-corpus/apps/geodata/ruby/run.rb:165:in `<main>'
+
+ok   GD01
+ok   GD02
+ok   GD03
+ok   GD04
+DIFF GD05
+  loco: None
+  ar:   {"gold":["Aldburg","Cedar Park","Hollow Lake","Jadeport"],"rank_ge_3":["Aldburg","Dunmere","Eagle Crag","Greenmoor","Hollow Lake"],"untiered":["Fairhaven"]}
+DIFF GD06
+  loco: None
+  ar:   [{"addr":"10.1.2.7/32","attrs":{"open":true,"tier":"gold"},"id":1,"label":"gate","mood":"calm","net":"10.1.2.0/24","region":1,"scores":[3,5],"tags":["entry","ticket"],"token":"00000000-0000-4000-8000-000000000003"},{"addr":"10.1.3.9/32","attrs":{"open":false,"tier":"gold"},"id":2,"label":"plaza","mood":"busy","net":"10.1.3.0/24","region":1,"scores":[4],"tags":["square","wifi"],"token":"00000000-0000-4000-8000-000000000001"},{"addr":"192.168.0.20/32","attrs":{"tier":"silver"},"id":3,"label":"dock","mood":"busy","net":"192.168.0.0/16","region":2,"scores":[5,5,1],"tags":["water","wifi"],"token":"00000000-0000-4000-8000-000000000002"},{"addr":"172.16.5.1/32","attrs":{"open":true,"tier":"bronze"},"id":4,"label":"trail","mood":"closed","net":"172.16.0.0/12","region":3,"scores":[2],"tags":["hike"],"token":"00000000-0000-4000-8000-000000000006"},{"addr":"10.1.2.200/32","attrs":{"open":true,"tier":"silver"},"id":5,"label":"pier","mood":"calm","net":"10.1.2.0/24","region":4,"scores":[],"tags":["water","ticket"],"token":"00000000-0000-4000-8000-000000000005"},{"addr":"2001:db8::5/128","attrs":{"tier":"gold"},"id":6,"label":"hut","mood":"busy","net":"2001:db8::/32","region":5,"scores":[1,2,3],"tags":["hike","entry"],"token":"00000000-0000-4000-8000-000000000004"}]
+DIFF GD07
+  loco: None
+  ar:   {"any_hike_entry":[1,4,6],"no_scores":[5],"score_5":[1,3],"water_wifi":[3],"wifi":[2,3]}
+DIFF GD08
+  loco: None
+  ar:   {"in_10":[1,2,5],"in_10_1_2":[1,5],"masklen":[[1,24],[2,24],[3,16],[4,12],[5,24],[6,32]],"net_holds":[2]}
+DIFF table sites
+  row 0
+  loco: None
+  ar:   [1, 1, 'gate', ['entry', 'ticket'], [3, 5], '10.1.2.7', '10.1.2.0/24', '00000000-0000-4000-8000-000000000003', {'open': True, 'tier': 'gold'}, 'calm']
+geodata: 8 steps, 6 differences

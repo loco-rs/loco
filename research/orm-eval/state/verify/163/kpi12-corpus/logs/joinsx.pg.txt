@@ -1,0 +1,19 @@
+ok   J01
+ok   J02
+ok   J03
+ok   J04
+ok   J05
+ok   J06
+ok   J07
+ok   J08
+ok   J09
+ok   J10
+ok   J11
+ok   J12
+ok   J13
+ok   J14
+ok   J15
+ok   J16
+ok   J17
+ok   J18
+joinsx: 18 steps, 0 differences

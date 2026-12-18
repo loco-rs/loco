@@ -1,0 +1,17 @@
+ok   ST01
+ok   ST02
+ok   ST03
+ok   ST04
+ok   ST05
+ok   ST06
+ok   ST07
+ok   ST08
+ok   ST09
+ok   ST10
+ok   ST11
+ok   ST12
+ok   ST13
+ok   ST14
+ok   ST15
+ok   ST16
+sti: 16 steps, 0 differences

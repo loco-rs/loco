@@ -1,0 +1,64 @@
+   Compiling serde_core v1.0.230
+   Compiling syn v3.0.10
+    Checking regex-automata v0.4.19
+   Compiling serde v1.0.230
+   Compiling num-traits v0.2.19
+    Checking futures-core v0.3.34
+    Checking smallvec v1.16.6
+   Compiling serde_json v1.0.157
+    Checking parking_lot_core v0.9.12
+   Compiling rstest_macros v0.26.1
+    Checking regex v1.13.2
+    Checking globset v0.4.22
+    Checking cruet v1.0.0
+    Checking loco-inflector v0.1.0 (/home/user/loco/loco-inflector)
+    Checking parking_lot v0.12.5
+    Checking insta v1.49.0
+    Checking uuid v1.29.3
+   Compiling serde_derive v1.0.230
+   Compiling futures-macro v0.3.34
+   Compiling thiserror-impl v2.0.21
+   Compiling tracing-attributes v0.1.32
+    Checking futures-util v0.3.34
+   Compiling clap_derive v4.6.9
+    Checking tracing v0.1.45
+    Checking thiserror v2.0.21
+   Compiling tokio-macros v2.7.2
+    Checking tokio v1.54.2
+    Checking futures-executor v0.3.34
+    Checking serial_test v3.5.0
+    Checking rstest v0.26.1
+    Checking clap v4.6.10
+    Checking serde_yaml_ng v0.10.0
+    Checking chrono v0.4.46
+    Checking tera v2.4.0
+    Checking tree-fs v0.3.1
+    Checking loco-gen v1.4.0 (/home/user/loco/loco-gen)
+error: constant `MIGRATION_SRC_LIB` is never used
+ --> loco-gen/tests/templates/utils.rs:4:11
+  |
+4 | pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs::orm;
+  |           ^^^^^^^^^^^^^^^^^
+  |
+  = note: `-D dead-code` implied by `-D warnings`
+  = help: to override `-D warnings` add `#[expect(dead_code)]` or `#[allow(dead_code)]`
+
+error: constant `ROUTES_TSX_FIXTURE` is never used
+  --> loco-gen/tests/templates/utils.rs:39:11
+   |
+39 | pub const ROUTES_TSX_FIXTURE: &str = r"import { createBrowserRouter } from 'react-router'
+   |           ^^^^^^^^^^^^^^^^^^
+
+error: function `guess_file_by_time` is never used
+  --> loco-gen/tests/templates/utils.rs:64:8
+   |
+64 | pub fn guess_file_by_time(path: &Path, file_format: &str, max_attempts: u32) -> Option<PathBuf> {
+   |        ^^^^^^^^^^^^^^^^^^
+
+error: constant `HOME_TSX_FIXTURE` is never used
+  --> loco-gen/tests/templates/utils.rs:83:11
+   |
+83 | pub const HOME_TSX_FIXTURE: &str = r"import { Link } from 'react-router'
+   |           ^^^^^^^^^^^^^^^^
+
+error: could not compile `loco-gen` (test "mod") due to 4 previous errors

@@ -1,0 +1,7 @@
+sha 9ba8e10cf; clippy --all-targets -- -D warnings, run after V5 in the same container
+loco-orm rc=0
+loco-orm-conformance rc=0
+loco-rs rc=0
+loco-gen rc=101
+loco-gen --all-features rc=0
+loco-gen (no features): fail (4 dead-code, test-only, fixed in a later merge)

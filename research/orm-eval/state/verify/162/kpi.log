@@ -1,0 +1,22 @@
+ 1 met               triaged 100.0%; sqlite 641/641 (100.0%); postgres 648/648 (100.0%); raw SQL 0.0%
+ 2 met               9491 rows; triaged 100.0%; sqlite 7875/7875 (100.0%); postgres 8601/8608 (99.9%); not scored: sqlite pg-only 535, rails-skipped 16; postgres rails-skipped 9, sqlite-only 125
+ 3 met               7/167 disagree (4.2%)
+ 4 met               0 of 8796 still pass
+ 5 met               355/355 rejected as expected
+ 6 met               banned 0 hits; layers 0 hits; api scan 0 hits
+ 7 not yet measured  features 33/33; guide sections 346/346; guide examples not yet measured; guide blocks 580 run, 10 no_run with reason, 0 no_run without reason, 0 ignored
+ 8 met               38/38 caught (100.0%; gate ≥80%, final ≥90%)
+ 9 not yet measured  not yet measured
+10 met               3x repeat identical; ratchet ok
+11 not yet measured  loco-rs sqlite 1104 passed, 0 failed, 48 not run: no Docker; loco-rs postgres 1104 passed, 0 failed, 48 not run: no Docker
+12 not yet measured  not yet measured
+13 not yet measured  not yet measured
+14 not yet measured  not yet measured
+15 not yet measured  not yet measured
+16 not yet measured  not yet measured
+17 measured          postgres loco-orm/sqlx: b1 0.93x, b2 0.94x, b3 0.87x, b4 0.85x, b5 0.97x; sqlite loco-orm/sqlx: b1 0.09x, b2 0.07x, b3 0.19x, b4 0.17x, b5 0.38x; clean build of 30 models 3.2s
+   not scored on sqlite: pg-only 535
+   not scored on sqlite: rails-skipped 16
+   not scored on postgres: rails-skipped 9
+   not scored on postgres: sqlite-only 125
+kpi rc=0
