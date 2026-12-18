@@ -1,0 +1,7 @@
+ok   Z01
+ok   Z02
+ok   Z03
+ok   Z04
+ok   Z05
+ok   Z06
+storex: 6 steps, 0 differences

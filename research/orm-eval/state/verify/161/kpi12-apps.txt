@@ -1,0 +1,641 @@
+error[E0599]: no method named `title` found for struct `PostChangeset<T>` in the current scope
+  --> loco-orm-corpus/apps/uuidx2/src/steps.rs:89:31
+   |
+89 |         .update_all(db, |c| c.title("renamed"))
+   |                               ^^^^^ method not found in `PostChangeset<ManyRows>`
+   |
+  ::: loco-orm-corpus/apps/uuidx2/src/schema.rs:65:1
+   |
+65 | #[model]
+   | -------- method `title` not found for this struct
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/uuidx2/src/steps.rs:138:10
+    |
+137 |       let made = Comment::new()
+    |  ________________-
+138 | |         .id(id(400, 9))
+    | |         -^^ method not found in `loco_orm::Build<schema::Comment>`
+    | |_________|
+    |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/uuidx2/src/steps.rs:210:10
+    |
+209 |       let a = Account::new()
+    |  _____________-
+210 | |         .id(id(0, 9))
+    | |         -^^ method not found in `loco_orm::Build<schema::Account>`
+    | |_________|
+    |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/uuidx2/src/steps.rs:218:10
+    |
+217 |       let p = Post::new()
+    |  _____________-
+218 | |         .id(id(100, 9))
+    | |         -^^ method not found in `loco_orm::Build<schema::Post>`
+    | |_________|
+    |
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+  --> loco-orm-corpus/apps/medrecords/src/steps.rs:96:10
+   |
+95 |       let mia = Patient::new()
+   |  _______________-
+96 | |         .name("  Mia   Vale ")
+   | |         -^^^^ method not found in `loco_orm::Build<schema::Patient>`
+   | |_________|
+   |
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:101:10
+    |
+100 |       let dune = Physician::new()
+    |  ________________-
+101 | |         .name("Dr Dune")
+    | |         -^^^^ method not found in `loco_orm::Build<schema::Physician>`
+    | |_________|
+    |
+
+error[E0599]: no method named `ssn` found for struct `PatientChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:146:14
+    |
+142 | /         Patient::find(id, db)
+143 | |             .await
+144 | |             .unwrap()
+145 | |             .change()
+146 | |             .ssn(Some(Encrypted::new(ssn)))
+    | |             -^^^ method not found in `PatientChangeset<OneRow>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:130:1
+    |
+130 |   #[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
+    |   --------------------------------------------------------------------------------------------- method `ssn` not found for this struct
+
+error[E0599]: no method named `ssn` found for struct `PatientChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:157:10
+    |
+153 |       let dup = Patient::find(4, db)
+    |  _______________-
+154 | |         .await
+155 | |         .unwrap()
+156 | |         .change()
+157 | |         .ssn(Some(Encrypted::new("111-22-3333")))
+    | |         -^^^ method not found in `PatientChangeset<OneRow>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:130:1
+    |
+130 |   #[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
+    |   --------------------------------------------------------------------------------------------- method `ssn` not found for this struct
+
+error[E0599]: no method named `ssn` found for struct `PatientChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:164:10
+    |
+160 |       let same = Patient::find(2, db)
+    |  ________________-
+161 | |         .await
+162 | |         .unwrap()
+163 | |         .change()
+164 | |         .ssn(Some(Encrypted::new("222-33-4444")))
+    | |         -^^^ method not found in `PatientChangeset<OneRow>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:130:1
+    |
+130 |   #[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
+    |   --------------------------------------------------------------------------------------------- method `ssn` not found for this struct
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:168:10
+    |
+167 |       let fresh = Patient::new()
+    |  _________________-
+168 | |         .name("Nia Ford")
+    | |         -^^^^ method not found in `loco_orm::Build<schema::Patient>`
+    | |_________|
+    |
+
+error[E0599]: no method named `ssn` found for struct `PatientChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:176:10
+    |
+172 | /     Patient::find(1, db)
+173 | |         .await
+174 | |         .unwrap()
+175 | |         .change()
+176 | |         .ssn(Some(Encrypted::new("444-55-6666")))
+    | |         -^^^ method not found in `PatientChangeset<OneRow>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:130:1
+    |
+130 |   #[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
+    |   --------------------------------------------------------------------------------------------- method `ssn` not found for this struct
+
+error[E0599]: no method named `patient_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:189:10
+    |
+188 |       let v = Visit::new()
+    |  _____________-
+189 | |         .patient_id(pid(1))
+    | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Visit>`
+    | |_________|
+    |
+
+error[E0599]: no method named `noteable` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:221:10
+    |
+220 |       let n1 = Note::new()
+    |  ______________-
+221 | |         .noteable(NoteNoteable::Patient(pid(1)))
+    | |         -^^^^^^^^ method not found in `loco_orm::Build<schema::Note>`
+    | |_________|
+    |
+
+error[E0599]: no method named `noteable` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:227:10
+    |
+226 |       let n2 = Note::new()
+    |  ______________-
+227 | |         .noteable(NoteNoteable::Visit(vid(1)))
+    | |         -^^^^^^^^ method not found in `loco_orm::Build<schema::Note>`
+    | |_________|
+    |
+
+error[E0599]: no method named `patient_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:316:10
+    |
+315 | /     Diagnosis::new()
+316 | |         .patient_id(pid(7))
+    | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Diagnosis>`
+    | |_________|
+    |
+
+error[E0599]: no method named `status` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:347:10
+    |
+345 |       let v = v
+    |  _____________-
+346 | |         .change()
+347 | |         .status(Status::Completed)
+    | |         -^^^^^^ method not found in `VisitChangeset<OneRow>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 |   #[model(callbacks)]
+    |   ------------------- method `status` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following trait defines an item `status`, perhaps you need to implement it:
+            candidate #1: `futures_task::spawn::Spawn`
+
+error[E0599]: no method named `patient_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:364:10
+    |
+363 |       let neg = Visit::new()
+    |  _______________-
+364 | |         .patient_id(pid(5))
+    | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Visit>`
+    | |_________|
+    |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:635:14
+    |
+634 |           let m = Message::new()
+    |  _________________-
+635 | |             .id(id)
+    | |             -^^ method not found in `loco_orm::Build<schema::Message>`
+    | |_____________|
+    |
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:370:32
+    |
+370 |     let short = Patient::new().name("ab").create(db).await;
+    |                                ^^^^ method not found in `loco_orm::Build<schema::Patient>`
+
+error[E0599]: no method named `last_message_seq` found for struct `ConversationChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:648:14
+    |
+646 | /         Conversation::filter(Conversation::id.eq(conv))
+647 | |             .change()
+648 | |             .last_message_seq(seq)
+    | |             -^^^^^^^^^^^^^^^^ method not found in `ConversationChangeset<ManyRows>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:201:1
+    |
+201 |   #[model]
+    |   -------- method `last_message_seq` not found for this struct
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:371:32
+    |
+371 |     let blank = Patient::new().name("   ").create(db).await;
+    |                                ^^^^ method not found in `loco_orm::Build<schema::Patient>`
+
+error[E0599]: no method named `reply_count` found for struct `MessageChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:658:18
+    |
+656 | /             Message::filter(Message::id.eq(p))
+657 | |                 .change()
+658 | |                 .reply_count(root.reply_count + 1)
+    | |                 -^^^^^^^^^^^ method not found in `MessageChangeset<ManyRows>`
+    | |_________________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:229:1
+    |
+229 |   #[model]
+    |   -------- method `reply_count` not found for this struct
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:372:31
+    |
+372 |     let long = Patient::new().name("x".repeat(41)).create(db).await;
+    |                               ^^^^ method not found in `loco_orm::Build<schema::Patient>`
+
+error[E0599]: no method named `message_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:681:26
+    |
+680 | /                     Mention::new()
+681 | |                         .message_id(id)
+    | |                         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Mention>`
+    | |_________________________|
+    |
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:373:29
+    |
+373 |     let ok = Patient::new().name("Zed   Hart").create(db).await.unwrap();
+    |                             ^^^^ method not found in `loco_orm::Build<schema::Patient>`
+
+error[E0599]: no method named `patient_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:384:10
+    |
+383 |       let created = Visit::new()
+    |  ___________________-
+384 | |         .patient_id(pid(5))
+    | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Visit>`
+    | |_________|
+    |
+
+error[E0599]: no method named `patient_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:406:10
+    |
+405 |       let invalid = Visit::new()
+    |  ___________________-
+406 | |         .patient_id(pid(5))
+    | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Visit>`
+    | |_________|
+    |
+
+error[E0599]: no method named `message_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:769:18
+    |
+768 | /             MessageEdit::new()
+769 | |                 .message_id(id)
+    | |                 -^^^^^^^^^^ method not found in `loco_orm::Build<schema::MessageEdit>`
+    | |_________________|
+    |
+
+For more information about this error, try `rustc --explain E0599`.
+error[E0599]: no method named `body` found for struct `MessageChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:777:18
+    |
+775 | /             Message::filter(Message::id.eq(id))
+776 | |                 .change()
+777 | |                 .body(body.to_string())
+    | |                 -^^^^ method not found in `MessageChangeset<ManyRows>`
+    | |_________________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:229:1
+    |
+229 |   #[model]
+    |   -------- method `body` not found for this struct
+
+error: could not compile `loco-orm-corpus` (bin "uuidx2") due to 4 previous errors
+error[E0599]: no method named `fee_cents` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:421:25
+    |
+421 |     let r1 = a.change().fee_cents(111).update(db).await;
+    |                         ^^^^^^^^^ method not found in `VisitChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 | #[model(callbacks)]
+    | ------------------- method `fee_cents` not found for this struct
+
+error[E0599]: no method named `fee_cents` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:422:25
+    |
+422 |     let r2 = b.change().fee_cents(222).update(db).await;
+    |                         ^^^^^^^^^ method not found in `VisitChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 | #[model(callbacks)]
+    | ------------------- method `fee_cents` not found for this struct
+
+error[E0599]: no method named `deleted_at` found for struct `MessageChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:806:14
+    |
+804 | /         Message::filter(Message::id.eq(id))
+805 | |             .change()
+806 | |             .deleted_at(now)
+    | |             -^^^^^^^^^^ method not found in `MessageChangeset<ManyRows>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:229:1
+    |
+229 |   #[model]
+    |   -------- method `deleted_at` not found for this struct
+
+error[E0599]: no method named `noteable` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:426:10
+    |
+425 | /     Note::new()
+426 | |         .noteable(NoteNoteable::Visit(vid(5)))
+    | |         -^^^^^^^^ method not found in `loco_orm::Build<schema::Note>`
+    | |_________|
+    |
+
+error[E0599]: no method named `reply_count` found for struct `MessageChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:820:18
+    |
+818 | /             Message::filter(Message::id.eq(p))
+819 | |                 .change()
+820 | |                 .reply_count(parent.reply_count - 1)
+    | |                 -^^^^^^^^^^^ method not found in `MessageChangeset<ManyRows>`
+    | |_________________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:229:1
+    |
+229 |   #[model]
+    |   -------- method `reply_count` not found for this struct
+
+error[E0599]: no method named `fee_cents` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:432:25
+    |
+432 |     let r3 = c.change().fee_cents(333).update(db).await;
+    |                         ^^^^^^^^^ method not found in `VisitChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 | #[model(callbacks)]
+    | ------------------- method `fee_cents` not found for this struct
+
+error[E0599]: no method named `message_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:855:18
+    |
+854 |               Reaction::upsert_all([Reaction::new()
+    |  ___________________________________-
+855 | |                 .message_id(msg)
+    | |                 -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Reaction>`
+    | |_________________|
+    |
+
+error[E0599]: no method named `fee_cents` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:434:29
+    |
+434 |     let r4 = fresh.change().fee_cents(444).update(db).await;
+    |                             ^^^^^^^^^ method not found in `VisitChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 | #[model(callbacks)]
+    | ------------------- method `fee_cents` not found for this struct
+
+error[E0599]: no method named `last_read_seq` found for struct `MembershipChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:888:14
+    |
+884 | /         Membership::filter(Membership::conversation_id.eq(conv))
+885 | |             .filter(Membership::user_id.eq(alice))
+886 | |             .filter(Membership::last_read_seq.lt(n))
+887 | |             .change()
+888 | |             .last_read_seq(n)
+    | |             -^^^^^^^^^^^^^ method not found in `MembershipChangeset<ManyRows>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:219:1
+    |
+219 |   #[model(primary_key = (conversation_id, user_id))]
+    |   -------------------------------------------------- method `last_read_seq` not found for this struct
+
+error[E0599]: no method named `fee_cents` found for struct `VisitChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/medrecords/src/steps.rs:462:24
+    |
+462 |             v.change().fee_cents(fee).update(db).await?;
+    |                        ^^^^^^^^^ method not found in `VisitChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/medrecords/src/schema.rs:186:1
+    |
+186 | #[model(callbacks)]
+    | ------------------- method `fee_cents` not found for this struct
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:906:10
+    |
+905 | /     Conversation::new()
+906 | |         .id(id)
+    | |         -^^ method not found in `loco_orm::Build<schema::Conversation>`
+    | |_________|
+    |
+
+error[E0599]: no method named `conversation_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:921:10
+    |
+920 | /     Membership::new()
+921 | |         .conversation_id(id)
+    | |         -^^^^^^^^^^^^^^^ method not found in `loco_orm::Build<schema::Membership>`
+    | |_________|
+    |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:946:18
+    |
+945 | /             Message::new()
+946 | |                 .id(uuid(&u(id_base + u64::try_from(i).unwrap())))
+    | |                 -^^ method not found in `loco_orm::Build<schema::Message>`
+    | |_________________|
+    |
+
+error[E0599]: no method named `message_count` found for struct `ConversationChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/messaging/src/steps.rs:970:10
+    |
+968 | /     Conversation::filter(Conversation::id.eq(conv))
+969 | |         .change()
+970 | |         .message_count(i32::try_from(count).unwrap())
+    | |         -^^^^^^^^^^^^^ method not found in `ConversationChangeset<ManyRows>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/messaging/src/schema.rs:201:1
+    |
+201 |   #[model]
+    |   -------- method `message_count` not found for this struct
+
+error[E0599]: no method named `user_id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1007:18
+     |
+1006 | /             Device::new()
+1007 | |                 .user_id(erin)
+     | |                 -^^^^^^^ method not found in `loco_orm::Build<schema::Device>`
+     | |_________________|
+     |
+
+error[E0599]: no method named `conversation_id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1057:18
+     |
+1056 | /             Membership::new()
+1057 | |                 .conversation_id(conv)
+     | |                 -^^^^^^^^^^^^^^^ method not found in `loco_orm::Build<schema::Membership>`
+     | |_________________|
+     |
+
+error[E0599]: no method named `role` found for struct `MembershipChangeset<T>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1125:14
+     |
+1122 | /         Membership::filter(Membership::conversation_id.eq(conv))
+1123 | |             .filter(Membership::user_id.eq(m.user_id))
+1124 | |             .change()
+1125 | |             .role("owner")
+     | |             -^^^^ method not found in `MembershipChangeset<ManyRows>`
+     | |_____________|
+     |
+     |
+    ::: loco-orm-corpus/apps/messaging/src/schema.rs:219:1
+     |
+ 219 |   #[model(primary_key = (conversation_id, user_id))]
+     |   -------------------------------------------------- method `role` not found for this struct
+
+error[E0599]: no method named `deactivated_at` found for struct `UserChangeset<T>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1167:14
+     |
+1165 | /         User::filter(User::id.eq(dave))
+1166 | |             .change()
+1167 | |             .deactivated_at(now)
+     | |             -^^^^^^^^^^^^^^ method not found in `UserChangeset<ManyRows>`
+     | |_____________|
+     |
+     |
+    ::: loco-orm-corpus/apps/messaging/src/schema.rs:172:1
+     |
+ 172 |   #[model]
+     |   -------- method `deactivated_at` not found for this struct
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1273:18
+     |
+1272 | /             Conversation::new()
+1273 | |                 .id(candidate)
+     | |                 -^^ method not found in `loco_orm::Build<schema::Conversation>`
+     | |_________________|
+     |
+
+error[E0599]: no method named `conversation_id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1288:22
+     |
+1287 | /                 Membership::new()
+1288 | |                     .conversation_id(candidate)
+     | |                     -^^^^^^^^^^^^^^^ method not found in `loco_orm::Build<schema::Membership>`
+     | |_____________________|
+     |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1331:10
+     |
+1330 |       let r = Conversation::new()
+     |  _____________-
+1331 | |         .id(uuid(&u(0x21)))
+     | |         -^^ method not found in `loco_orm::Build<schema::Conversation>`
+     | |_________|
+     |
+
+error[E0599]: no method named `message_count` found for struct `ConversationChangeset<T>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1368:26
+     |
+1366 | /                     Conversation::filter(Conversation::id.eq(c.id))
+1367 | |                         .change()
+1368 | |                         .message_count(count)
+     | |                         -^^^^^^^^^^^^^ method not found in `ConversationChangeset<ManyRows>`
+     | |_________________________|
+     |
+     |
+    ::: loco-orm-corpus/apps/messaging/src/schema.rs:201:1
+     |
+ 201 |   #[model]
+     |   -------- method `message_count` not found for this struct
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1421:10
+     |
+1420 |       let r = Attachment::new()
+     |  _____________-
+1421 | |         .id(uuid(&u(0x30)))
+     | |         -^^ method not found in `loco_orm::Build<schema::Attachment>`
+     | |_________|
+     |
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1469:14
+     |
+1468 | /         Attachment::new()
+1469 | |             .id(uuid(&u(0x31 + k as u64)))
+     | |             -^^ method not found in `loco_orm::Build<schema::Attachment>`
+     | |_____________|
+     |
+
+error[E0599]: no method named `message_id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1586:10
+     |
+1585 |       Reaction::upsert_all([Reaction::new()
+     |  ___________________________-
+1586 | |         .message_id(msg)
+     | |         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Reaction>`
+     | |_________|
+     |
+
+error[E0599]: no method named `last_read_seq` found for struct `MembershipChangeset<T>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1635:18
+     |
+1631 | /             Membership::filter(Membership::conversation_id.eq(conv))
+1632 | |                 .filter(Membership::user_id.eq(alice))
+1633 | |                 .filter(Membership::last_read_seq.lt(n))
+1634 | |                 .change()
+1635 | |                 .last_read_seq(n)
+     | |                 -^^^^^^^^^^^^^ method not found in `MembershipChangeset<ManyRows>`
+     | |_________________|
+     |
+     |
+    ::: loco-orm-corpus/apps/messaging/src/schema.rs:219:1
+     |
+ 219 |   #[model(primary_key = (conversation_id, user_id))]
+     |   -------------------------------------------------- method `last_read_seq` not found for this struct
+
+error[E0599]: no method named `id` found for struct `loco_orm::Build<M>` in the current scope
+    --> loco-orm-corpus/apps/messaging/src/steps.rs:1692:26
+     |
+1691 | /                     Message::new()
+1692 | |                         .id(uuid(&u(0x20_0000 + u64::try_from(i).unwrap())))
+     | |                         -^^ method not found in `loco_orm::Build<schema::Message>`
+     | |_________________________|
+     |
+
+error: could not compile `loco-orm-corpus` (bin "medrecords") due to 25 previous errors
+error: could not compile `loco-orm-corpus` (bin "messaging") due to 27 previous errors

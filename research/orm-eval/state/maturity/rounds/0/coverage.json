@@ -1,0 +1,89 @@
+{
+ "errors": [],
+ "levels": {
+  "1": {
+   "applicable": 303,
+   "cells": 303,
+   "covered": 0,
+   "missing_sample": [
+    "A=A.analytics",
+    "A=A.booking",
+    "A=A.cms",
+    "A=A.commerce",
+    "A=A.holdout1",
+    "A=A.holdout2",
+    "A=A.jobs",
+    "A=A.ledger",
+    "A=A.legacy",
+    "A=A.messaging",
+    "A=A.saas",
+    "A=A.social",
+    "C=C.cancel",
+    "C=C.conc.2",
+    "C=C.conc.32",
+    "C=C.conc.8",
+    "C=C.pg.schema",
+    "C=C.pool",
+    "C=C.pool_size_1",
+    "C=C.replica"
+   ]
+  },
+  "2": {
+   "applicable": 7650,
+   "cells": 27755,
+   "covered": 0,
+   "missing_sample": [
+    "C=C.cancel \u00d7 A=A.jobs",
+    "C=C.cancel \u00d7 E=E.conn.blackhole",
+    "C=C.cancel \u00d7 E=E.deadlock",
+    "C=C.cancel \u00d7 E=E.lock_timeout",
+    "C=C.cancel \u00d7 E=E.migration.interrupted",
+    "C=C.cancel \u00d7 E=E.net.delay",
+    "C=C.cancel \u00d7 E=E.none",
+    "C=C.cancel \u00d7 E=E.pool.exhausted",
+    "C=C.cancel \u00d7 E=E.sqlite.busy",
+    "C=C.conc.2 \u00d7 A=A.booking",
+    "C=C.conc.2 \u00d7 A=A.commerce",
+    "C=C.conc.2 \u00d7 A=A.jobs",
+    "C=C.conc.2 \u00d7 A=A.ledger",
+    "C=C.conc.2 \u00d7 A=A.messaging",
+    "C=C.conc.2 \u00d7 A=A.saas",
+    "C=C.conc.2 \u00d7 A=A.social",
+    "C=C.conc.2 \u00d7 E=E.conn.blackhole",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_before_stmt",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_during_commit",
+    "C=C.conc.2 \u00d7 E=E.conn.drop_mid_result"
+   ]
+  },
+  "3": {
+   "applicable": 4140,
+   "cells": 20178,
+   "covered": 0,
+   "missing_sample": [
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.dec.precision",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.float.special",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.ident.odd",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.ident.reserved",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.in.null_member",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.int.bounds",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.json.null",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.null.all",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.null.heavy",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.null.in_predicate",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.empty",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.large_1e5",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.large_1e6",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.rows.single",
+    "F=F.agg.avg \u00d7 D=D.postgres \u00d7 S=S.sort.nulls",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.dec.precision",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.float.special",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.ident.odd",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.ident.reserved",
+    "F=F.agg.avg \u00d7 D=D.sqlite \u00d7 S=S.in.null_member"
+   ]
+  }
+ },
+ "taxonomy_version": "1.0.0-draft",
+ "trace_lines": 10,
+ "unknown_values": []
+}

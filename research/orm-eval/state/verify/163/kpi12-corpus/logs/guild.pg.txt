@@ -1,0 +1,62 @@
+ok   G01
+ok   G02
+ok   G03
+ok   G04
+DIFF G05
+  loco: None
+  ar:   {"apprentices_of_1":["Brenna","Cedric"],"apprentices_of_2":["Dara"],"grand":"Aldric","great":null,"leaves":["Cedric","Dara","Gita","Hobb","Ivo"],"mentor":"Brenna","mentors":["Aldric","Brenna","Elio","Fenn"],"roots":["Aldric","Elio","Ivo"],"tree":[["Aldric",null,["Brenna","Cedric"]],["Brenna","Aldric",["Dara"]],["Cedric","Aldric",[]],["Dara","Brenna",[]],["Elio",null,["Fenn","Gita"]],["Fenn","Elio",["Hobb"]],["Gita","Elio",[]],["Hobb","Fenn",[]],["Ivo",null,[]]]}
+DIFF G06
+  loco: None
+  ar:   {"apprentice_skills":["smithing","weaving","archery"],"distinct":["archery","smithing","weaving"],"elio":["weaving","alchemy","archery"],"guild1_count":7,"guild_skills":["alchemy","archery","runes","weaving"],"preload":[["Aldric",["archery","smithing","weaving"]],["Brenna",["smithing"]],["Cedric",[]],["Dara",[]],["Elio",["alchemy","archery","weaving"]],["Fenn",["alchemy","weaving"]],["Gita",[]],["Hobb",[]],["Ivo",[]]]}
+DIFF G07
+  loco: None
+  ar:   {"joined":[["Ironclad",2],["Moonweavers",2]],"narrowed":["Brenna"],"open":["Dragon","Siege"],"open_joined":["Emptyhall","Ironclad","Moonweavers"],"preload":[["Ironclad",["Aldric","Brenna"],["Dragon","Siege"]],["Moonweavers",["Elio","Fenn"],["Lost Ring","Moon Silk"]],["Emptyhall",[],["Idle"]]],"vcount":2,"veterans":["Aldric","Brenna"]}
+DIFF G08
+  loco: None
+  ar:   {"loaded":true,"names":[["Ironclad"],["Moonweavers"],[]],"same":true}
+DIFF G09
+  loco: None
+  ar:   {"empty":true,"exists":true,"g1_members":5,"no_assignments":["Siege","Idle"],"no_members":["Emptyhall"],"none":false,"rank5":true,"rank6":false,"size":3,"unused":["falconry"]}
+DIFF G10
+  loco: None
+  ar:   {"avg_rank":[["Ironclad","2.40"],["Moonweavers","2.25"]],"cross":["Ironclad","Moonweavers"],"hours":[["Dragon",18],["Lost Ring",14],["Moon Silk",15],["Wolves",14]],"workers":[["Dragon",2],["Lost Ring",3],["Moon Silk",4],["Wolves",4]]}
+DIFF G11
+  loco: None
+  ar:   {"crest_members":["Aldric","Elio"],"dragon_slayers":["Aldric","Brenna"],"left_crest":["Brenna","Cedric","Dara","Fenn","Gita","Hobb","Ivo"],"open_work":["Ironclad","Moonweavers"],"smith_guilds":["Ironclad"]}
+DIFF G12
+  loco: None
+  ar:   {"other":"not_found","outside":"not_found","own":"Brenna","via_quest":"Dragon"}
+DIFF G13
+  loco: None
+  ar:   {"concat":[1,2,4,6],"delete_two":[1,4],"deleted":[1],"join_rows":16,"pushed":[1,2],"replaced":[3,5],"set_ids":[1,4],"skill4":[2,7,9]}
+DIFF G14
+  loco: None
+  ar:   {"after":16,"before":18,"falconry":0,"gone":false}
+DIFF G15
+  loco: None
+  ar:   {"after":[4,2],"before":[5,3],"gone":false,"mid":[5,2,"Tungsten",null]}
+DIFF G16
+  loco: None
+  ar:   {"after_delete":[6],"quest_ids":[1,2],"rows":[[5,0],[6,0]],"set_ids":[1,2]}
+DIFF G17
+  loco: None
+  ar:   {"after":[[1,4],[1,2]],"before":[[1,4],[1,2]]}
+DIFF G18
+  loco: None
+  ar:   {"assignments":15,"badges":4,"crests":2,"joins":16,"members":9,"skills_of":[["Aldric",[1,3,5]],["Brenna",[1,4]],["Cedric",[2]],["Dara",[1]],["Elio",[2,5]],["Fenn",[2,3]],["Gita",[4]],["Hobb",[2,3]],["Ivo",[1,4]]]}
+DIFF table assignments
+  row 13
+  loco: None
+  ar:   [16, 9, 1, 0]
+DIFF table members_skills
+  row 14
+  loco: None
+  ar:   [9, 1]
+exit codes loco=101 ar=0
+
+thread 'main' (28980) panicked at loco-orm-corpus/apps/guild/src/steps.rs:53:10:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P10"), message: "for SELECT DISTINCT, ORDER BY expressions must appear in select list", dialect: Postgres, statement: Some("SELECT DISTINCT \"members\".\"name\" FROM \"members\" INNER JOIN \"members\" AS \"apprentices_members\" ON \"apprentices_members\".\"mentor_id\" = \"members\".\"id\" WHERE \"apprentices_members\".\"mentor_id\" IS NOT NULL ORDER BY \"members\".\"id\" ASC"), connection_pool: Some(93848510038960) })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+guild: 18 steps, 17 differences
