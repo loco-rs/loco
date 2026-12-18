@@ -10,8 +10,10 @@ use std::future::Future;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
+use crate::error::fx::{FxHashMap, FxHashSet};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
@@ -146,7 +148,7 @@ impl Plan {
 
     /// Send one statement per shape (per `BIND_CHUNK` keys), then the rounds the followers ask for.
     pub(crate) async fn run<E: Executor>(mut self, db: &E) -> Result<Fetched> {
-        let mut out: Vec<(SelectAst, Vec<crate::driver::Row>)> = Vec::new();
+        let mut fetched = Fetched::default();
         loop {
             let mut sent = false;
             // An entry of an expected shape waits while any other statement is pending.
@@ -177,7 +179,7 @@ impl Plan {
                         rows.extend(db.__fetch(statement).await?);
                     }
                 }
-                out.push((entry.shape.clone(), rows));
+                fetched.entries.push((entry.shape.clone(), rows));
             }
             if !sent {
                 break;
@@ -188,9 +190,6 @@ impl Plan {
                 }
                 break;
             }
-            let fetched = Fetched {
-                entries: std::mem::take(&mut out),
-            };
             let before = self.entries.len();
             let followers = std::mem::take(&mut self.followers);
             for follower in &followers {
@@ -200,20 +199,31 @@ impl Plan {
             let added = std::mem::take(&mut self.followers);
             self.followers = followers;
             self.followers.extend(added);
-            out = fetched.entries;
             if self.entries.len() == before && !self.entries.iter().any(|entry| !entry.ran) {
                 break;
             }
         }
-        Ok(Fetched { entries: out })
+        Ok(fetched)
     }
 }
 
 /// The rows a [`Plan`] read, by statement shape.
 #[doc(hidden)]
+#[derive(Default)]
 pub struct Fetched {
     entries: Vec<(SelectAst, Vec<crate::driver::Row>)>,
+    /// The chains walked so far (`walk_stages`): a through preload plans and reads one walk.
+    walks: Mutex<Vec<Walk>>,
 }
+
+/// A walk: (relation, from, stage), owners, the shapes walked, the entries then held, the result.
+type Walk = (
+    (std::any::TypeId, usize, usize),
+    Vec<Bind>,
+    Vec<SelectAst>,
+    usize,
+    Arc<Walked>,
+);
 
 impl Fetched {
     /// Whether a statement of this shape has been sent.
@@ -4678,27 +4688,43 @@ fn no_decoder() -> Error {
 
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
-fn walk_stages(
-    t: TargetMeta,
+fn walk_stages<R: Relation>(
     hops: &[Hop],
     owners: &[Bind],
     fetched: &Fetched,
     from: usize,
     stage: usize,
-) -> Result<Walked> {
+) -> Result<Arc<Walked>> {
+    let t = TargetMeta::of::<R::Target>();
+    let at = (std::any::TypeId::of::<R>(), from, stage);
+    let shapes: Vec<SelectAst> = (from..stage.min(hops.len() - 1))
+        .map(|k| stage_select(t, hops, k, None))
+        .collect();
+    let mut walks = fetched.walks.lock().unwrap_or_else(PoisonError::into_inner);
+    // Rows read after a walk count only when no later entry is (a twin of) a walked shape.
+    let fresh = |upto: usize| {
+        !fetched.entries[upto..]
+            .iter()
+            .any(|(known, _)| shapes.iter().any(|s| known == s || star_twin(known, s)))
+    };
+    if let Some(walk) = walks
+        .iter()
+        .find(|w| w.0 == at && w.1 == owners && w.2 == shapes && fresh(w.3))
+    {
+        return Ok(walk.4.clone());
+    }
     let mut keys: Vec<Bind> = owners.to_vec();
     let mut levels = Vec::new();
-    for k in from..stage.min(hops.len() - 1) {
-        let wanted: crate::error::fx::FxHashSet<BindKey> = keys.iter().map(bkey).collect();
+    for (k, shape) in (from..).zip(&shapes) {
+        let wanted: FxHashSet<BindKey> = keys.iter().map(bkey).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
         let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
-        let mut seen = crate::error::fx::FxHashSet::default();
-        let mut taken = crate::error::fx::FxHashSet::default();
+        let (mut seen, mut taken) = (FxHashSet::default(), FxHashSet::default());
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
-        for row in fetched.rows(&stage_select(t, hops, k, None)) {
+        for row in fetched.rows(shape) {
             let (at_match, at_next) = match slots {
                 Some(slots) => slots,
                 None => {
@@ -4727,7 +4753,16 @@ fn walk_stages(
         levels.push(pairs);
         keys = next;
     }
-    Ok((levels, keys))
+    let walked = Arc::new((levels, keys));
+    let walk = (
+        at,
+        owners.to_vec(),
+        shapes,
+        fetched.entries.len(),
+        walked.clone(),
+    );
+    walks.push(walk);
+    Ok(walked)
 }
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
@@ -5117,18 +5152,9 @@ where
                     owners.clone()
                 } else {
                     let Some(fetched) = fetched else { return };
-                    match walk_stages(
-                        TargetMeta::of::<R::Target>(),
-                        &hops,
-                        &owners,
-                        fetched,
-                        start,
-                        k,
-                    ) {
-                        Ok((_, keys)) => keys,
-                        // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
-                        Err(_) => Vec::new(),
-                    }
+                    // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
+                    let walked = walk_stages::<R>(&hops, &owners, fetched, start, k);
+                    walked.map(|walked| walked.1.clone()).unwrap_or_default()
                 };
                 let keys: Vec<Bind> = if k + 1 == hops.len() {
                     keys.into_iter()
@@ -5227,40 +5253,27 @@ where
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
-        let owner_keys: Vec<(R::Key, Bind)> = {
-            let mut seen = crate::error::fx::FxHashSet::default();
+        let owner_keys: Vec<(Bind, R::Key)> = {
+            let mut seen = FxHashSet::default();
             parents
                 .iter()
                 .filter_map(R::source_key)
-                .map(|key| {
-                    let bind = key.to_bind();
-                    (key, bind)
-                })
-                .filter(|(_, bind)| seen.insert(bkey(bind)))
+                .map(|key| (key.to_bind(), key))
+                .filter(|(bind, _)| seen.insert(bkey(bind)))
                 .collect()
         };
-        let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
+        let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
-        let (levels, _) = walk_stages(
-            TargetMeta::of::<R::Target>(),
-            &hops,
-            &first_keys,
-            fetched,
-            start,
-            last,
-        )?;
+        let walked = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-        let width = target_slot(
-            TargetMeta::of::<R::Target>(),
-            hops[last].to_table,
-            hops[last].to_col,
-        )
-        .unwrap_or(<R::Target as Model>::COLUMNS.len());
+        let t = TargetMeta::of::<R::Target>();
+        let width = target_slot(t, hops[last].to_table, hops[last].to_col)
+            .unwrap_or(<R::Target as Model>::COLUMNS.len());
         // Every target the last stage read (and the pool holds), and the ones each key reaches.
         let mut items: Vec<(usize, R::Target)> = Vec::new();
-        let mut reach: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
-        let shape = stage_select(TargetMeta::of::<R::Target>(), &hops, last, None);
+        let mut reach: FxHashMap<BindKey, Vec<usize>> = Default::default();
+        let shape = stage_select(t, &hops, last, None);
         for (index, row) in fetched.rows(&shape).enumerate() {
             if let Some(key) = decode_last(row, width)? {
                 reach.entry(bkey(&key)).or_default().push(items.len());
@@ -5272,11 +5285,11 @@ where
             items.push((0, row));
         }
         // Each middle stage, last first: a key reaches what its next keys reach, in walk order.
-        for pairs in levels.into_iter().rev() {
-            let mut up: crate::error::fx::FxHashMap<BindKey, Vec<usize>> = Default::default();
+        for pairs in walked.0.iter().rev() {
+            let mut up: FxHashMap<BindKey, Vec<usize>> = Default::default();
             for (m, n) in pairs {
-                if let Some(at) = reach.get(&bkey(&n)) {
-                    up.entry(bkey(&m)).or_default().extend_from_slice(at);
+                if let Some(at) = reach.get(&bkey(n)) {
+                    up.entry(bkey(m)).or_default().extend_from_slice(at);
                 }
             }
             reach = up;
@@ -5285,33 +5298,30 @@ where
         // returned them when the scope has an order (`through_association.rb:33`).
         let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
         let distinct = hops.last().is_some_and(|h| h.scope.distinct);
-        let mut rows = Vec::new();
-        for (key, bind) in owner_keys {
+        let mut rows = Vec::with_capacity(owner_keys.len());
+        let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
+        for (bind, key) in owner_keys {
             let name = bkey(&bind);
-            let starts: Vec<BindKey> = match (&skipped, &self.middle) {
+            let mut reached = |start: &BindKey| {
+                mine.extend(reach.get(start).into_iter().flatten().map(|&i| &items[i]));
+            };
+            match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
                     .iter()
                     .filter(|(k, _)| bkey(k) == name)
-                    .map(|(_, n)| bkey(n))
-                    .collect(),
-                _ => vec![name],
-            };
-            let mut mine: Vec<&(usize, R::Target)> = starts
-                .iter()
-                .filter_map(|k| reach.get(k))
-                .flatten()
-                .map(|&i| &items[i])
-                .collect();
+                    .for_each(|(_, n)| reached(&bkey(n))),
+                _ => reached(&name),
+            }
             if distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
-                let mut seen = crate::error::fx::FxHashSet::default();
-                mine.retain(|(index, _)| seen.insert(*index));
+                seen.clear();
+                mine.retain(|(index, _): &&(usize, R::Target)| seen.insert(*index));
             }
             if ordered {
                 mine.sort_by_key(|(index, _)| *index);
             }
             rows.extend(
-                mine.into_iter()
+                mine.drain(..)
                     .map(|(_, row)| (row.clone(), Some(key.clone()))),
             );
         }
