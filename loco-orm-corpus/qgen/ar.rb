@@ -102,9 +102,7 @@ def run(tree)
     rest, lifts = split_lifts(tree["where"])
     # Loco's top-level exists/missing is Rails' where.associated / where.missing: a join, so rows repeat per match
     lifts.each do |v|
-      pk = MODELS.fetch(REL.fetch([t.table_name, v["rel"]])[0]).arel_table[:id]
-      rel = rel.left_outer_joins(v["rel"].to_sym)
-      rel = rel.where(v["kind"] == "missing" ? pk.eq(nil) : pk.not_eq(nil))
+      rel = v["kind"] == "missing" ? rel.where.missing(v["rel"].to_sym) : rel.where.associated(v["rel"].to_sym)
     end
     rel = rel.where(node(t, rest)) if rest
   end
