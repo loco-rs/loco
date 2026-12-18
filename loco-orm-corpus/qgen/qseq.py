@@ -6,8 +6,8 @@ import qgen
 
 BASE = {"authors": 24, "posts": 160, "comments": 420}  # seeded rows per table: ids above are created ones
 FK = {"posts": {"author_id": "authors"}, "comments": {"post_id": "posts"}}
-RELS = {"authors": ["posts", "comments"], "posts": ["comments"]}  # has_many (and through) paths read after writes
-SETCOLS = {"authors": ["name", "age", "active", "city"], "posts": ["title", "views", "rating", "status", "published_at"], "comments": ["body", "likes", "flagged"]}
+RELS = {"authors": ["posts", "comments"], "posts": ["comments"], "comments": ["post_author"]}  # has_many (and through) paths read after writes
+SETCOLS = {"authors": ["name", "age", "active", "city", "posts_count"], "posts": ["title", "views", "rating", "status", "published_at"], "comments": ["body", "likes", "flagged"]}
 NEWTEXT = ["new", "", "o'brien", "100%", "naïve", "日本", "  ", "Z"]
 
 def val(r, table, c):
@@ -32,15 +32,19 @@ def clamp(f, table):
 
 def gen_step(r, st, in_tx=False):
     """One simple step. st = {'labels': {table: [labels]}, 'n': next label}."""
-    w = r.choices(["create", "update", "delete", "count", "destroy", "assoc"], [4, 4, 2, 2, 2, 2])[0]
+    w = r.choices(["create", "update", "delete", "count", "destroy", "assoc", "reassign"], [4, 4, 2, 2, 2, 2, 2])[0]
     table = r.choice(list(BASE))
+    if w == "reassign":
+        mine = st["labels"]["authors"]
+        to = {"ref": r.choice(mine)} if mine and r.random() < .3 else r.randint(1, BASE["authors"])
+        return {"w": "reassign", "table": "posts", "where": clamp(qgen.gen_filter(r, "posts"), "posts"), "to": to}
     if w == "assoc":
         table = r.choice(list(RELS)); where = clamp(qgen.gen_filter(r, table), table)
         return {"w": "assoc", "table": table, "rel": r.choice(RELS[table]), "where": where}
     if w == "create":
         vals = {}
         for c, k in qgen.COLS[table].items():
-            if c == "id": continue
+            if c == "id" or c == "posts_count": continue  # the counter cache is maintained, not given
             if c in FK.get(table, {}):
                 parent = FK[table][c]; mine = st["labels"][parent]
                 if mine and r.random() < .35: vals[c] = {"ref": r.choice(mine)}
@@ -67,7 +71,7 @@ def gen_seq(r, max_len=20):
             steps.append({"w": "tx", "steps": sub, "end": r.choice(["commit", "rollback"])})
         elif x < .35:  # count then write with the same filter: the affected number must equal the count
             s = gen_step(r, st)
-            if s["w"] in ("update", "delete", "destroy"):
+            if s["w"] in ("update", "delete", "destroy", "reassign"):
                 steps.append({"w": "count", "table": s["table"], "where": s["where"]})
             steps.append(s)
         else: steps.append(gen_step(r, st))
@@ -112,7 +116,7 @@ def meta(seq, res):
     if "ok" not in res: return None
     steps, out = res["ok"]["steps"], []
     for i, (s, nxt) in enumerate(zip(seq["seq"], seq["seq"][1:])):
-        if s["w"] == "count" and nxt["w"] in ("update", "delete", "destroy") and s["where"] == nxt["where"] and s["table"] == nxt["table"]:
+        if s["w"] == "count" and nxt["w"] in ("update", "delete", "destroy", "reassign") and s["where"] == nxt["where"] and s["table"] == nxt["table"]:
             a, b = steps[i], steps[i + 1]
             if isinstance(a, int) and isinstance(b, int) and a != b: out.append(f"count {a} != affected {b} (step {i + 1})")
     return "; ".join(out) or None

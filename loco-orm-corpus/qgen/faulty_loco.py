@@ -26,6 +26,7 @@ def mstep(x):
         return x
     if "where" in x: x["where"] = mut(x["where"])
     if mode == "destroy_as_delete" and x["w"] == "destroy": x["w"] = "delete"
+    if mode == "reassign_target_shifted" and x["w"] == "reassign" and isinstance(x["to"], int): x["to"] = x["to"] % 24 + 1
     if mode == "update_drops_set" and x["w"] == "update" and len(x["set"]) > 1: x["set"] = dict(list(x["set"].items())[:-1])
     if mode == "inc_off_by_one" and x["w"] == "update":
         x["set"] = {c: ({"inc": v["inc"] + 1} if isinstance(v, dict) else v) for c, v in x["set"].items()}
