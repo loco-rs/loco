@@ -76,7 +76,7 @@ async fn battery(ex: &impl Writes<Sale>, owner: &str) -> Result<()> {
     assert_eq!(busy.len(), 2);
     // an aggregate over no rows
     let none = || Sale::filter(Sale::owner.eq("nobody"));
-    assert_eq!(none().sum(Sale::qty, ex).await?, None);
+    assert_eq!(none().sum(Sale::qty, ex).await?, Some(0));
     assert_eq!(none().count(ex).await?, 0);
     mine().delete_all(ex).await?;
     Ok(())

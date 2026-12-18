@@ -780,9 +780,11 @@ async fn h12(db: &Db) -> Value {
     let non_null: Vec<i64> = base().select(count()).all(db).await.unwrap();
     let sum_: Option<i64> = base().select(sum(Num::mid)).one(db).await.unwrap();
     let max = base().maximum(Num::mid, db).await.unwrap();
-    let only_null = base()
+    // Raw `SUM(mid)` as the Ruby side plucks it: NULL over only NULLs (Rails `sum` would be 0).
+    let only_null: Option<i64> = base()
         .filter(Num::mid.is_null())
-        .sum(Num::mid, db)
+        .select(sum(Num::mid))
+        .one(db)
         .await
         .unwrap();
     let plus: Vec<Option<i32>> = base()

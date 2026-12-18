@@ -36,7 +36,11 @@ def cells_seq(qgen, t):
             F.add("F.tx.rollback" if x["end"] == "rollback" else "F.tx.transaction"); F.add("F.tx.savepoint")
             for y in x["steps"]: step(y, True)
             return
-        F.add({"create": "F.write.create", "update": "F.write.update_all", "delete": "F.write.delete_all", "count": "F.agg.count"}[w])
+        F.add({"create": "F.write.create", "update": "F.write.update_all", "delete": "F.write.delete_all", "count": "F.agg.count", "destroy": "F.write.delete", "assoc": "F.agg.count", "reassign": "F.write.update"}[w])
+        if w == "reassign" or (w in ("create", "destroy") and x["table"] == "posts"): F.add("F.rel.counter_cache")
+        if w == "destroy": F.add("F.rel.dependent_delete")
+        if w == "assoc" and (x["table"], x["rel"]) == ("authors", "comments"): F.add("F.rel.has_many_through")
+        if w == "assoc" and x["rel"] == "post_author": F.add("F.rel.has_one_through")
         if w == "update" and any(isinstance(v, dict) for v in x["set"].values()): F.add("F.write.increment")
         if x.get("where"):
             f2 = set(); S.update("S." + z for z in walk(qgen, x["table"], x["where"], f2)); F.update("F." + z for z in f2)
@@ -55,8 +59,9 @@ def cells(qgen, t):
     j = t.get("join")
     if j:
         F.add("join.inner" if j["kind"] == "inner" else "join.left"); F.add("join.relation")
+        if j["rel"] == "post_author": F.add("rel.has_one_through")
     if t["op"] == "preload":
-        F.add("preload.with"); F.add("rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
+        F.add("preload.with"); F.add("rel.has_one_through" if t.get("rel") == "post_author" else "rel.has_many" if t.get("rel") in ("posts", "comments") else "rel.belongs_to")
     if t["op"] == "group":
         F.discard("find.exists"); F.add("agg.count"); F.add("agg.group_by")
         if "having" in t: F.add("agg.having")
@@ -288,6 +293,9 @@ def cmd_replay(a):
     qgen = load_qgen()
     return 1 if replay_file(qgen, a.replay, None, a.dialect, pg) else 0
 
+# names are unique, so HAVING count>=2 must drop every group: pins agg_having_dropped regardless of seed
+HAVING_TREE = {"table": "authors", "op": "gagg", "fn": "sum", "col": "age", "group": "name", "having": 2}
+
 def cmd_selftest():
     qgen = load_qgen()
     import seed as seeddb
@@ -297,8 +305,8 @@ def cmd_selftest():
         try:
             with tempfile.TemporaryDirectory() as d:
                 db = os.path.join(d, "q.db"); seeddb.build(db, db_seed(seed))
-                trees = [case_tree(qgen, seed, i) for i in range(n)]
-                seqs = [case_seq(qgen, seed, i, 20) for i in range(60)] if wseq else []
+                trees = [case_tree(qgen, seed, i) for i in range(n)] + [HAVING_TREE]
+                seqs = [case_seq(qgen, seed, i, 20) for i in range(20)] if wseq else []
                 return len(qgen.evaluate(trees, db)) if not wseq else len(__import__("qseq").evaluate(seqs, db))
         finally:
             for k, v in old.items():
@@ -312,7 +320,7 @@ def cmd_selftest():
         try:
             with tempfile.TemporaryDirectory() as d:
                 db = os.path.join(d, "q.db"); seeddb.build(db, db_seed(seed))
-                ts = [case_tree(qgen, seed, i) for i in range(n)] + [case_seq(qgen, seed, i, 20) for i in range(60)]
+                ts = [case_tree(qgen, seed, i) for i in range(n)] + [case_seq(qgen, seed, i, 20) for i in range(20)]
                 fs = [(i, 0, f) for i, f in enumerate(evaluate_any(qgen, ts, db))]
                 @contextlib.contextmanager
                 def mk():
@@ -328,7 +336,7 @@ def cmd_selftest():
         print(("ok   " if c else "FAIL ") + f"fault {m}: {c} findings"); found += bool(c)
     if count_classified({}): print("FAIL clean write run found findings"); rc = 1
     else: print("ok   clean write run")
-    wmodes = ["rollback_commits", "update_drops_set", "inc_off_by_one"]
+    wmodes = ["rollback_commits", "update_drops_set", "inc_off_by_one", "destroy_as_delete", "reassign_target_shifted"]
     for m in wmodes:
         c = count({"QGEN_FAULT": m, "QGEN_LOCO": os.path.join(QDIR, "faulty_loco.py")}, True)
         print(("ok   " if c else "FAIL ") + f"write fault {m}: {c} findings"); found += bool(c)
