@@ -7,7 +7,7 @@ generated from the database.
 ## Add a model
 
 ```sh
-cargo loco generate model posts title:string! content:text published:bool user:references
+cargo loco generate model posts title:string! slug:string^ content:text published:bool published_at:tstz user:references
 cargo loco db migrate
 ```
 
@@ -63,8 +63,11 @@ pub struct Post {
     pub user_id: Id<User>,
     #[validate(presence)]
     pub title: String,
+    #[validate(presence, uniqueness)]
+    pub slug: String,
     pub content: Option<String>,
     pub published: Option<bool>,
+    pub published_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -118,11 +121,11 @@ the functions `#[scope]` in a `#[scopes]` block and they chain:
 #[scopes(crate = loco_rs::orm)]
 impl Post {
     #[scope]
-    pub fn visible(q: Query<Post>) -> Query<Post> {
+    pub fn visible(q: ModelQuery<Post>) -> ModelQuery<Post> {
         q.filter(Post::published.eq(true))
     }
     #[scope]
-    pub fn newest(q: Query<Post>) -> Query<Post> {
+    pub fn newest(q: ModelQuery<Post>) -> ModelQuery<Post> {
         q.order(Post::created_at.desc())
     }
 }
@@ -130,7 +133,9 @@ impl Post {
 ```
 
 A scope cannot reuse a column's name (`Post::published` is the column). Outside
-the model's module, `use crate::models::post::PostScopes;` to chain.
+the model's module, `use crate::models::posts::PostScopes;` to chain.
+`ModelQuery` is the prelude's name for the ORM's `Query`, because `Query` is
+the axum extractor there.
 
 **State transitions consume `self`** and return the persisted record. A record
 is a value: `change()` says what changes, `update` writes it.
@@ -148,24 +153,66 @@ impl Post {
 ```
 
 Call it as `post.publish(&ctx.db).await?`. Creation is
-`Post::new().set(Post::title, ..).set(Post::user_id, user.id).create(db).await?`.
+`Post::new().set(Post::title, ..).set(Post::slug, ..).set(Post::user_id, user.id).create(db).await?`.
+Set every required column: one left out fails `create`, by its `presence`
+validation or the database's `NOT NULL`. `created_at` and
+`updated_at` are not set by hand: `create` fills both, and every `update`
+moves `updated_at`.
+
+`#[model]` also generates two plain structs for when the values arrive together
+(from params, a seed file, a test): `NewPost` has one field per insertable
+column (required ones as `T`, the rest as `Option<T>`), and `PostChanges` has
+one `Option` per settable column, where `None`
+leaves the column alone (a nullable column is `Option<Option<T>>`, so
+`Some(None)` writes NULL). Both derive `Deserialize`, and both run the same
+validations and callbacks as the builder:
+
+```rust
+use crate::models::posts::{NewPost, PostChanges};
+
+let post = Post::create(
+    NewPost {
+        user_id: user.id,
+        title: "Hello".into(),
+        slug: "hello".into(),
+        content: None,
+        published: None,
+        published_at: None,
+    },
+    &ctx.db,
+)
+.await?;
+let post = post
+    .update(PostChanges { title: Some("Hello again".into()), ..Default::default() }, &ctx.db)
+    .await?;
+```
 
 **Multi-statement invariants need a transaction.** A check-then-insert without
 one is a race, not a validation:
 
 ```rust
 impl Post {
-    pub async fn create_unique(slug: &str, db: &Db) -> ModelResult<Self> {
-        db.transaction(async |tx| {
-            if Self::find_by(Self::slug.eq(slug), tx).await?.is_some() {
+    pub async fn create_unique(title: &str, slug: &str, user_id: Id<User>) -> ModelResult<Self> {
+        transaction(async |cur| {
+            if Self::find_by(Self::slug.eq(slug), cur).await?.is_some() {
                 return Err(ModelError::EntityAlreadyExists);
             }
-            Ok(Self::new().set(Self::slug, slug).create(tx).await?)
+            Ok(Self::new()
+                .set(Self::title, title)
+                .set(Self::slug, slug)
+                .set(Self::user_id, user_id)
+                .create(cur)
+                .await?)
         })
         .await
     }
 }
 ```
+
+`transaction(..)` (in the prelude) opens it on the database of the request,
+task or job that calls it, and hands the block `cur`, the executor every
+statement in it takes. `db.transaction(async |tx| ..)` does the same on a `Db`
+you hold. `Ok` commits, `Err` rolls back.
 
 ## Validation
 

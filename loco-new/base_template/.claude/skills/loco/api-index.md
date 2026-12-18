@@ -24,6 +24,7 @@ since they restate the trait's own API.
 
 - `type` **Result** — Application results options list
 - `enum` **VersionCheckError**
+- `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 
 ### `VersionCheckError`
 
@@ -2043,7 +2044,7 @@ since they restate the trait's own API.
 
 - `const` **BASE_FIELD** — The key [`ModelValidationErrors::messages`] reports errors that belong to
 - `struct` **ModelValidationErrors**` { errors: BTreeMap<String, Vec<ValidationError>> }`
-- `trait` **Validatable** — Implement `Validatable` for `ActiveModel` when you want it to have a
+- `trait` **Validatable** — Implement `Validatable` for a model or params struct when you want it to
 - `struct` **ValidationError**` { code: String, message: Option<String>, params: HashMap<String, Value> }` — One failed rule on one field: its code, an optional message and the rule's
 - `trait` **ValidatorTrait** — A type that can be validated with a normalized error type
 - `fn` **not_blank**`(value: &str) -> Result<(), ValidationError>` — A `validator` custom rule: fails a string that is empty or only whitespace

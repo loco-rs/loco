@@ -11,6 +11,7 @@ use crate::ast::{
     UpdateFromAst,
 };
 use crate::error::{Dialect, Error};
+use crate::types::Bind;
 
 type Out<T> = crate::error::Result<T>;
 
@@ -246,6 +247,23 @@ pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statemen
     fn go<D: SqlDialect>(ast: &mut InsertAst) -> Out<Statement> {
         let width = ast.columns.len();
         let rows = std::mem::take(&mut ast.rows);
+        // A big insert of plain values has the text of every earlier one of its shape: only
+        // the binds are collected, moved out row by row.
+        let big = rows.len() >= SHAPE_MIN_ROWS
+            && rows
+                .iter()
+                .all(|row| row.len() == width && row.iter().all(plain));
+        if big
+            && rows.len() * width <= D::BIND_LIMIT
+            && let Some(text) = recall(D::DIALECT, ast, rows.len())
+        {
+            let mut binds = Vec::with_capacity(rows.len() * width);
+            for row in rows {
+                binds.extend(row);
+            }
+            return Ok(Statement::new(text, binds));
+        }
+        let count = rows.len();
         let mut out =
             SqlBuf::<D>::with_capacity(96 + rows.len() * (width * 7 + 4), rows.len() * width);
         out.push("INSERT INTO ");
@@ -283,7 +301,11 @@ pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statemen
                 "cannot build INSERT: more binds than the driver takes".into(),
             ));
         }
-        Ok(out.finish())
+        let statement = out.finish();
+        if big {
+            remember(D::DIALECT, ast, count, &statement.sql);
+        }
+        Ok(statement)
     }
     if ast.columns.is_empty() || ast.conflict.is_some() || !ast.returning_exprs.is_empty() {
         return insert(&ast, dialect);
@@ -291,6 +313,61 @@ pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statemen
     match dialect {
         Dialect::Sqlite => go::<Sqlite>(&mut ast),
         Dialect::Postgres => go::<Postgres>(&mut ast),
+    }
+}
+
+/// Shapes of big multi-row inserts already written: the text of a 1000-row `INSERT` is 5000
+/// placeholders, the same every time its rows have the same columns.
+struct Shape {
+    dialect: Dialect,
+    table: &'static str,
+    columns: Vec<&'static str>,
+    returning: Vec<&'static str>,
+    rows: usize,
+    text: crate::ast::SqlText,
+}
+
+/// Newest last; the oldest goes when a ninth shape arrives.
+static SHAPES: std::sync::Mutex<Vec<Shape>> = std::sync::Mutex::new(Vec::new());
+const SHAPES_KEPT: usize = 8;
+/// Fewer rows than this are cheap to write out and not worth a cache entry.
+const SHAPE_MIN_ROWS: usize = 16;
+
+/// Whether a bind is written as a bare placeholder (no cast, no rewriting).
+fn plain(b: &Bind) -> bool {
+    !super::sql::needs_normalise(b)
+}
+
+/// The shape written before for these columns and this many rows, if any.
+fn recall(dialect: Dialect, ast: &InsertAst, rows: usize) -> Option<crate::ast::SqlText> {
+    let shapes = SHAPES.try_lock().ok()?;
+    shapes
+        .iter()
+        .rev()
+        .find(|s| {
+            s.rows == rows
+                && s.dialect == dialect
+                && s.table == ast.table
+                && s.columns == ast.columns
+                && s.returning == ast.returning
+        })
+        .map(|s| s.text.clone())
+}
+
+/// Remember the text just written for this shape.
+fn remember(dialect: Dialect, ast: &InsertAst, rows: usize, text: &crate::ast::SqlText) {
+    if let Ok(mut shapes) = SHAPES.try_lock() {
+        if shapes.len() >= SHAPES_KEPT {
+            shapes.remove(0);
+        }
+        shapes.push(Shape {
+            dialect,
+            table: ast.table,
+            columns: ast.columns.clone(),
+            returning: ast.returning.clone(),
+            rows,
+            text: text.clone(),
+        });
     }
 }
 

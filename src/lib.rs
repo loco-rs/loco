@@ -54,6 +54,8 @@ pub mod net;
 #[cfg(feature = "notifications")]
 pub mod notifications;
 pub mod scheduler;
+mod spawn;
+pub use spawn::spawn;
 pub mod task;
 #[cfg(feature = "testing")]
 pub mod testing;

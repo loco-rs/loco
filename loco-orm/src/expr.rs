@@ -2680,34 +2680,30 @@ pub fn count_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>
 #[doc(hidden)]
 pub trait Summable: SqlType {
     /// The Rust type of the sum.
-    type Sum: SqlType;
+    type Sum: SqlType + Default;
     #[doc(hidden)]
     const CAST: Option<LogicalType>;
+    /// The sum as Rails reads it (`type_cast_calculated_value`): zero over no rows, cast with the column type.
+    #[doc(hidden)]
+    fn read_sum<X: IntoExpr<Type = Self>>(sum: Option<Self::Sum>, _: bool) -> Option<Self::Sum> {
+        Some(sum.unwrap_or_default())
+    }
 }
 
-impl Summable for i16 {
-    type Sum = i64;
-    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
+macro_rules! summable {
+    ($($t:ty => $sum:ty, $cast:ident;)*) => {$(impl Summable for $t {
+        type Sum = $sum;
+        const CAST: Option<LogicalType> = Some(LogicalType::$cast);
+    })*};
 }
-impl Summable for i32 {
-    type Sum = i64;
-    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
-}
-impl Summable for i64 {
-    type Sum = Self;
-    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
-}
-impl Summable for f32 {
-    type Sum = f64;
-    const CAST: Option<LogicalType> = Some(LogicalType::Double);
-}
-impl Summable for f64 {
-    type Sum = Self;
-    const CAST: Option<LogicalType> = Some(LogicalType::Double);
-}
+summable! { i16 => i64, BigInt; i32 => i64, BigInt; i64 => i64, BigInt; f32 => f64, Double; f64 => f64, Double; }
 impl Summable for Decimal {
     type Sum = Self;
     const CAST: Option<LogicalType> = None;
+    // SQLite sums a decimal as a float, which Rails casts through the column type; PostgreSQL's numeric sum is exact.
+    fn read_sum<X: IntoExpr<Type = Self>>(sum: Option<Self>, sqlite: bool) -> Option<Self> {
+        Some(sum.map_or(Self::ZERO, |s| if sqlite { X::post(s) } else { s }))
+    }
 }
 
 /// `SUM(expr)`; NULL over no rows. Integer sums are cast to 64 bits, so a sum that

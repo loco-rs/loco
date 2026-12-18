@@ -11,7 +11,7 @@ This assumes a working model (see [Add a model](/docs/how-to/add-model)). For th
 
 ## 1. Import the prelude
 
-Every `#[model]` struct gets one typed constant per column (`Post::title`, `Post::created_at`, ...) and the query methods (`filter`, `find_by`, `order_by`, `all`, ...). The prelude brings in everything they need:
+Every `#[model]` struct gets one typed constant per column (`Post::title`, `Post::created_at`, ...) and the query methods (`filter`, `find_by`, `order`, `all`, ...). The prelude brings in everything they need:
 
 ```rust
 use loco_rs::prelude::*;
@@ -92,12 +92,12 @@ Pick the bounds explicitly: <code>between</code> is inclusive at both ends, so f
 
 ## 5. Sort results
 
-`order_by` takes a column (ascending) or a column with `.asc()` / `.desc()`; repeated calls append:
+`order` takes a column (ascending) or a column with `.asc()` / `.desc()`; repeated calls append:
 
 ```rust
 let recent = Post::filter(cond)
-    .order_by(Post::created_at.desc())
-    .order_by(Post::id.desc())
+    .order(Post::created_at.desc())
+    .order(Post::id.desc())
     .all(&db)
     .await?;
 ```
@@ -118,12 +118,12 @@ let order = match direction {
     SortDirection::Asc => Post::created_at.asc(),
     SortDirection::Desc => Post::created_at.desc(),
 };
-let posts = Post::query().order_by(order).all(&db).await?;
+let posts = Post::query().order(order).all(&db).await?;
 ```
 
 ## Result
 
-You have a typed `Cond<Post>` built from readable method calls and operators, checked against the model's column types at compile time, and it composes with `.filter()`, `.order_by()`, and — as the next guide shows — `.paginate()`.
+You have a typed `Cond<Post>` built from readable method calls and operators, checked against the model's column types at compile time, and it composes with `.filter()`, `.order()`, and — as the next guide shows — `.paginate()`.
 
 ## Next
 

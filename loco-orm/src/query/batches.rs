@@ -361,9 +361,8 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
                 (Node::column(M::TABLE, column), bind, strict, inclusive)
             })
             .collect();
-        let (column, bind, _, inclusive) = match columns.pop() {
-            Some(last) => last,
-            None => return Node::Bind(crate::types::Bind::Bool(true)),
+        let Some((column, bind, _, inclusive)) = columns.pop() else {
+            return Node::Bind(crate::types::Bind::Bool(true));
         };
         let mut node = column.binary(inclusive, Node::Bind(bind));
         while let Some((column, bind, strict, _)) = columns.pop() {

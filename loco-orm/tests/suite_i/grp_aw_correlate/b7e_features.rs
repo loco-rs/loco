@@ -304,7 +304,7 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
 
 /// Guide §calculations.
 async fn guide_calculations(db: &Db) -> Result<()> {
-    assert_eq!(Score::query().sum(Score::points, db).await?, None);
+    assert_eq!(Score::query().sum(Score::points, db).await?, Some(0));
     assert_eq!(Score::query().minimum(Score::points, db).await?, None);
     assert_eq!(Score::query().average(Score::points, db).await?, None);
     for (points, ratio) in [(2, 0.5), (4, 1.5), (9, 2.0)] {
@@ -324,14 +324,14 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     assert_eq!(big().sum(Score::points, db).await?, Some(13));
     assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
     // Rails keeps the limit and offset on the one-row aggregate statement
-    // (`execute_simple_calculation`): an offset leaves no row, a limit of one keeps it.
+    // (`execute_simple_calculation`): an offset leaves no row (a zero sum), a limit of one keeps it.
     assert_eq!(
         Score::query()
             .limit(1)
             .offset(1)
             .sum(Score::points, db)
             .await?,
-        None
+        Some(0)
     );
     assert_eq!(
         Score::query().limit(1).sum(Score::points, db).await?,

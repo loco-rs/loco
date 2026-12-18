@@ -92,13 +92,13 @@ To fold a list, use `Cond::all_of(list)` (AND; an empty list is `Cond::always()`
 
 ## Ordering
 
-`order_by` appends, `reorder` replaces:
+`order` appends, `reorder` replaces:
 
 ```rust
-let q = Post::query().order_by(Post::created_at);                 // ascending
-let q = Post::query().order_by(Post::published_at.desc());
-let q = q.order_by(Post::id.desc());                              // tie-breaker, appended
-let q = Post::query().order_by(Post::title.asc().nulls_last());
+let q = Post::query().order(Post::created_at);                    // ascending
+let q = Post::query().order(Post::published_at.desc());
+let q = q.order(Post::id.desc());                                 // tie-breaker, appended
+let q = Post::query().order(Post::title.asc().nulls_last());
 ```
 
 There is no separate sort-direction enum: to sort from a query-string parameter, match on it and call `.asc()` or `.desc()`.
@@ -118,7 +118,7 @@ pub struct Page<T> {
 ```
 (`loco-orm/src/query.rs`)
 
-Pages are **1-based**. Page 0 is treated as page 1 and a page size of 0 as 1, so a bad query string never becomes an error. `Page::map(f)` converts every item (model → DTO) and keeps the counts. If the query has no `order_by`, a primary-key order is added so pages are stable.
+Pages are **1-based**. Page 0 is treated as page 1 and a page size of 0 as 1, so a bad query string never becomes an error. `Page::map(f)` converts every item (model → DTO) and keeps the counts. If the query has no `order`, a primary-key order is added so pages are stable.
 
 ### `PaginationQuery`
 
@@ -174,7 +174,7 @@ async fn list(
     Query(p): Query<PaginationQuery>,
 ) -> Result<Response> {
     let page = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .paginate(p.page, p.page_size, &ctx.db)
         .await?
         .map(PostDto::from);

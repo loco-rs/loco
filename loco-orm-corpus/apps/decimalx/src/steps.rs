@@ -5,7 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::cast;
-use loco_orm::expr::{avg_decimal, count};
+use loco_orm::expr::avg_decimal;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
@@ -321,17 +321,21 @@ async fn c09(db: &Db) -> Value {
         .map(Id::into_inner)
         .collect();
     let all = Line::query().order(Line::id).all(db).await.unwrap();
-    let mut distinct: Vec<Decimal> = all.iter().filter_map(|l| l.price).collect();
-    distinct.sort();
-    distinct.dedup();
-    let grouped: Vec<(Option<Decimal>, i64)> = Line::filter(Line::price.is_not_null())
-        .group(Line::price)
-        .select((Line::price, count()))
-        .all(db)
+    let distinct: Vec<Option<Decimal>> = Line::filter(Line::price.is_not_null())
+        .distinct()
+        .order(Line::price)
+        .pluck(Line::price, db)
         .await
         .unwrap();
-    let mut grouped: Vec<(Decimal, i64)> =
-        grouped.into_iter().map(|(k, n)| (k.unwrap(), n)).collect();
+    let mut grouped: Vec<(Decimal, i64)> = Line::filter(Line::price.is_not_null())
+        .group(Line::price)
+        .order(Line::price)
+        .count(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(k, n)| (k.unwrap(), n))
+        .collect();
     grouped.sort();
     let max = Line::query().maximum(Line::price, db).await.unwrap();
     let plucked: Vec<Option<Decimal>> = Line::query()
@@ -343,7 +347,7 @@ async fn c09(db: &Db) -> Value {
     json!({
         "order": order,
         "pluck": plucked.iter().map(|v| tv(*v)).collect::<Vec<_>>(),
-        "distinct": distinct.iter().map(|v| tv(Some(*v))).collect::<Vec<_>>(),
+        "distinct": distinct.iter().map(|v| tv(*v)).collect::<Vec<_>>(),
         "group": grouped.iter().map(|(k, n)| json!([tv(Some(*k)), n])).collect::<Vec<_>>(),
         "max_by": ids(db, Line::filter(Line::price.eq(max.unwrap()))).await,
         "pairs": all.iter().map(|l| json!([tv(l.price), tv(l.rate)])).collect::<Vec<_>>(),

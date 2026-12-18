@@ -20,7 +20,9 @@ POOL = {"int": [0, 1, 2, 3, 5, 17, 18, 30, 100, 2**31 - 1], "text": ["Ada", "Bo"
         "ts": ["2024-01-01T00:00:00.000000Z", "2024-03-05T07:00:00.000000Z", "2024-06-15T12:00:00.000000Z", "2024-06-15T12:00:00.000001Z", "2024-12-28T23:00:00.000000Z", "2025-01-01T00:00:00.000000Z", "1999-12-31T23:59:59.999999Z"]}
 LIKE_PATS = ["%a%", "A%", "%o", "_o", "%", "", "a_b", "%\\%%", "x y", "%ï%"]
 
+ENUMS = SCHEMA.get("enums", {})
 def kind(k): return k.rstrip("?")
+def enum_vals(table, c): return ENUMS[f"{table}.{c}"]
 def nullable(k): return k.endswith("?")
 
 def gen_pred(r, table):
@@ -31,11 +33,12 @@ def gen_pred(r, table):
     if b == "pk": b = "int"
     def val():
         if c == "id" or c.endswith("_id"): return r.randint(0, 30)
+        if b == "enum": return r.choice(enum_vals(table, c))
         return r.choice(POOL[b])
     if w == "null": return {"null": {"col": c, "is": r.random() < .5}}
     if w == "like": return {"like": {"col": c, "pat": r.choice(LIKE_PATS)}}
     if w == "in": return {"in": {"col": c, "vals": [val() for _ in range(r.randint(0, 4))]}}
-    ops = ["eq", "ne"] if b in ("bool", "text") and r.random() < .6 else ["eq", "ne", "lt", "le", "gt", "ge"]
+    ops = ["eq", "ne"] if b == "enum" or (b in ("bool", "text") and r.random() < .6) else ["eq", "ne", "lt", "le", "gt", "ge"]
     return {"cmp": {"col": c, "op": r.choice(ops), "val": val()}}
 
 # insub: (table, via) -> (own column, target table, target column)
@@ -47,7 +50,7 @@ def gen_sub(r, table, depth, subs, ctx):
     # in Loco and Rails), "free" (under or/not: an EXISTS subquery) or "subtop" (top of a sub-filter,
     # where lifting is not modelled, so only `any`)
     if r.random() < .5:
-        rel = r.choice(sorted(SCHEMA["assocs"][table]))
+        rel = r.choice(sorted(k for k, a in SCHEMA["assocs"][table].items() if "through" not in a))  # no fk to correlate on: sub-filters skip through
         tgt = SCHEMA["assocs"][table][rel]["table"]
         node = {"rel": rel, "kind": r.choice(["any"] if ctx == "subtop" else ["exists", "missing", "any"])}
     else:
@@ -87,13 +90,16 @@ def gen_tree(r):
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
         gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
-        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
+        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {}),
+             **({"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .3 else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
-    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:
+    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:  # (distinct is added below)
         icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
         if icols:
             w = {"where": t["where"]} if "where" in t else {}
-            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w}
+            jn = {"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .35 else {}  # aggregate over a join
+            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w, **jn}
+            if r.random() < .35: t["distinct"] = True  # SUM/AVG/MIN/MAX(DISTINCT col)
             if r.random() < .65:
                 gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
                 t["op"] = "gagg"; t["group"] = r.choice(gcols)
@@ -124,8 +130,10 @@ def binary(*envs):
 
 def loco_cmd(): return [binary("QGEN_LOCO")]
 def ar_cmd(): return ["ruby", os.path.join(HERE, "ar.rb")]
+N7_NORM = False  # set while re-running a case to classify it as N7
 def ar_env(target=""):
     e = dict(os.environ); e["BUNDLE_GEMFILE"] = os.path.join(HERE, "Gemfile")
+    if N7_NORM: e["QGEN_N7"] = "1"
     if str(target).startswith("postgres"): e.pop("BUNDLE_WITHOUT", None)
     else: e["BUNDLE_WITHOUT"] = "postgres"; e["RUBYOPT"] = "-rbundler/setup"
     return e
@@ -150,7 +158,7 @@ def metamorphic(t):
     if t["op"] == "group" and "having" in t:
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
-        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {}), **({"join": t["join"]} if "join" in t else {})}))
     if t["op"] == "gagg" and "having" not in t:
         d.append(("aggwhole", {k: v for k, v in t.items() if k not in ("group", "having")} | {"op": "agg"}))
     if t["op"] == "gagg" and "having" in t:
@@ -226,6 +234,17 @@ def likes(f):
     if k == "not": return likes(v)
     if k in ("rel", "insub"): return likes(v["where"]) if "where" in v else []
     return [v["pat"]] if k == "like" else []
+
+# Known library divergences awaiting a fix: (id, owner, applies(tree, dialect)). A failing case matching one is only a
+# candidate: the run classifies it as an xfail ("known_divergences" in result.json) only if it passes when rerun with the
+# divergence normalised away (QGEN_N7=1); otherwise it stays a finding. Delete the entry when the fix lands.
+def _n7(t, dialect):
+    # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
+    return dialect == "sqlite" and '"published_at"' in json.dumps(t)
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7)]
+
+def known_divergence(t, dialect):
+    return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)
 
 def cross_rule(t):
     """Closed list of known native differences between sqlite and postgres (qgen/NORMALISE.md).
@@ -310,7 +329,7 @@ def shrink(fail, db, evaluate_fn=evaluate, candidates=None):
     kind_, t = fail["kind"], fail["tree"]
     def still(c):
         try: return any(f["kind"] == kind_ for f in evaluate_fn([c], db))
-        except RuntimeError: return False
+        except (RuntimeError, KeyError): return False  # a candidate whose filter no longer fits its table is not a reproduction
     changed = True
     while changed:
         changed = False

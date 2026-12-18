@@ -5,11 +5,13 @@ require "time"
 require_relative "../scripts/ar_connect"
 ar_connect(ARGV[0], pool: 2)
 
-class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id; end
-class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true; has_many :comments, class_name: "Comment", foreign_key: :post_id; end
-class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; end
+class Author < ActiveRecord::Base; self.table_name = "authors"; has_many :posts, class_name: "Post", foreign_key: :author_id, dependent: :destroy, counter_cache: :posts_count; has_many :comments, through: :posts; end
+class Post < ActiveRecord::Base; self.table_name = "posts"; belongs_to :author, class_name: "Author", foreign_key: :author_id, optional: true, counter_cache: :posts_count; has_many :comments, class_name: "Comment", foreign_key: :post_id, dependent: :destroy
+  enum :status, %w[draft review published archived].index_by(&:itself)
+end
+class Comment < ActiveRecord::Base; self.table_name = "comments"; belongs_to :post, class_name: "Post", foreign_key: :post_id, optional: true; has_one :post_author, through: :post, source: :author; end
 MODELS = { "authors" => Author, "posts" => Post, "comments" => Comment }.freeze
-COLS = { "authors" => %w[id name age active city], "posts" => %w[id author_id title views rating status published_at],
+COLS = { "authors" => %w[id name age active city posts_count], "posts" => %w[id author_id title views rating status published_at],
          "comments" => %w[id post_id body likes flagged] }.freeze
 OPS = { "eq" => "=", "ne" => "<>", "lt" => "<", "le" => "<=", "gt" => ">", "ge" => ">=" }.freeze
 
@@ -17,19 +19,19 @@ def jv(x)
   x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
 end
 
-# N7: Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
+# N7 (applied only when QGEN_N7=1, to classify a finding): Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
 # stores and binds "2024-06-15 12:00:00.000000", so a string compare between the two misses. The oracle
 # binds loco's format; see NORMALISE.md.
 TS_COLS = %w[published_at].freeze
 def tsv(c, v)
-  return v unless TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  return v unless ENV["QGEN_N7"] == "1" && TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
   Arel::Nodes::Quoted.new(Time.iso8601(v).utc.strftime("%Y-%m-%d %H:%M:%S.%6N"))  # Quoted: skip AR's own cast
 end
 
 # AR writes whole-second SQLite timestamps without the fraction; widen them to loco's text format so both
 # sides hold and compare the same bytes (N7).
 def ts_fixup
-  return unless ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  return unless ENV["QGEN_N7"] == "1" && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
   TS_COLS.each do |c|
     ActiveRecord::Base.connection.execute("UPDATE posts SET #{c} = #{c} || '.000000' WHERE #{c} IS NOT NULL AND #{c} NOT LIKE '%.%'")
   end
@@ -100,9 +102,7 @@ def run(tree)
     rest, lifts = split_lifts(tree["where"])
     # Loco's top-level exists/missing is Rails' where.associated / where.missing: a join, so rows repeat per match
     lifts.each do |v|
-      pk = MODELS.fetch(REL.fetch([t.table_name, v["rel"]])[0]).arel_table[:id]
-      rel = rel.left_outer_joins(v["rel"].to_sym)
-      rel = rel.where(v["kind"] == "missing" ? pk.eq(nil) : pk.not_eq(nil))
+      rel = v["kind"] == "missing" ? rel.where.missing(v["rel"].to_sym) : rel.where.associated(v["rel"].to_sym)
     end
     rel = rel.where(node(t, rest)) if rest
   end
@@ -169,6 +169,13 @@ def step(s, made)
     ts_fixup
     n
   when "delete" then t.where(node(t, s["where"])).delete_all
+  when "reassign"
+    to = refv(s["to"], made)
+    rows = t.where(node(t, s["where"])).order(:id).to_a
+    rows.each { |r| r.update!(author_id: to) }
+    rows.size
+  when "destroy" then t.where(node(t, s["where"])).destroy_all.size
+  when "assoc" then t.where(node(t, s["where"])).order(:id).map { |r| x = r.public_send(s["rel"]); x.respond_to?(:count) ? x.count : (x.nil? ? 0 : 1) }
   when "count" then t.where(node(t, s["where"])).count
   else raise "step #{s["w"]}"
   end
