@@ -257,7 +257,7 @@ For `struct Post` in module `m`:
    writes; the marker types are never named by hand.
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
 5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
-   whose setters are inherent, so `post.change().title(..)` needs no import. It is
+   whose setters are inherent, so `post.change().set(Post::title, ..)` needs no import. It is
    `<Post as Model>::Changes<T>`. (G1 review, DX-M5.) `T` is `loco_orm::OneRow`
    (from `record.change()`) or `loco_orm::ManyRows` (from `query.change()`); both are
    unparameterised markers, exported so the type can be written, and only `change()`
@@ -807,7 +807,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
 | `change()` | `PostChanges<ManyRows>` | bulk update, §6.3; scope must be `M` alone or correlated |
 | `to_sql_inline(dialect)` | `Result<String>` | Rails `to_sql` (D175): the SQL with every value written in place as a literal, for logs and tests; a read of all the model's columns is `"t".*`. `to_sql` keeps the placeholders. `invert_where()` is `NOT (all conditions)` (Rails `invert_where`) |
-| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().name(joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. `unscope(Clause::With)` drops the query's common table expressions (D394). An `order_by` with no limit stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`, D394), and `change().rekey_with(expr)` writes a single-column key (`id = id + 1`). Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[polymorphic]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
+| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().set(Pet::name, joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. `unscope(Clause::With)` drops the query's common table expressions (D394). An `order_by` with no limit stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`, D394), and `change().rekey_with(expr)` writes a single-column key (`id = id + 1`). Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[polymorphic]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
 | `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then. Joins, `offset` and `group_by`/`having` (`Grouped::delete_all`) render the same `key IN (SELECT key …)` form (row values for a composite key); `distinct` and preloads are ignored; `M: Writable`, so a `#[cte]` or view query has no `delete_all` (D68.16) |
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |
@@ -1737,11 +1737,11 @@ PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Optio
 Loaded wrappers (D158): `LoadedPost<L>` implements `Serialize` when the model and every loaded value do: the model's fields flattened, then one field per loaded relation by its name. Known gap: an `inverse_of` seed and a loaded polymorphic reference (`#[polymorphic]`) are omitted from the JSON (the morph record enum is not generic over the load list, so it has no bound to wait on; to be built with the loader work).
 
 `record.change()` starts a changeset bound to one row; `query.change()` one bound to
-every row the query matches. Setters are the column names:
+every row the query matches. A column is set with `.set(Post::col, value)`:
 
 ```rust
-let post = post.change().title("Edited").votes(Post::votes + 1).update(&db).await?;
-let n = Post::filter(Post::author_id.eq(user.id)).change().status(Status::Archived).update_all(&db).await?;
+let post = post.change().set(Post::title, "Edited").set(Post::votes, Post::votes + 1).update(&db).await?;
+let n = Post::filter(Post::author_id.eq(user.id)).change().set(Post::status, Status::Archived).update_all(&db).await?;
 ```
 
 ```rust
@@ -1791,10 +1791,10 @@ primary-key column, otherwise `Error::Unsupported`; so is a query that is groupe
 `DISTINCT`, a set operation, a derived table or carries a CTE. A row lock on the
 query is dropped from the subquery.
 
-`increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
+`increment` and `decrement` are `change().set(Col, Col + n)`; there is no separate verb.
 
 - Dirty tracking (D123): a record is a value, so "dirty" is the changeset's. On
-  `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<AttributeChange>` with
+  `post.change().set(Post::title, "x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<AttributeChange>` with
   typed `was(col)` / `now(col)`), `has_changes_to_save()`, `will_save_change_to(col)`,
   `attribute_was(col)`, `attribute(col)`, `attribute_change(col)`, `restore(col)` and
   `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return
@@ -3220,9 +3220,9 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | shipped | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | shipped | changed columns only |
-| `update_column(s)` | `.change().col(v).update_columns(&db)` | shipped | one `UPDATE` of the assigned columns: no validation, hooks, `updated_at` or lock bump, as Rails (D1885) |
+| `update_column(s)` | `.change().set(Col, v).update_columns(&db)` | shipped | one `UPDATE` of the assigned columns: no validation, hooks, `updated_at` or lock bump, as Rails (D1885) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | shipped |  |
-| `increment!`, `decrement!` / `increment` | `.change().col(Col + n)` | shipped | atomic in SQL |
+| `increment!`, `decrement!` / `increment` | `.change().set(Col, Col + n)` | shipped | atomic in SQL |
 | `update_counters`, `increment_counter`, `decrement_counter`, `reset_counters` | `Model::counters(keys).add(col, n)` / `.reset(relation)` | shipped | one `COALESCE(col, 0) + n` update, no `updated_at` unless `touch` |
 | `touch` / `touch` | `post.touch(&db)` | shipped |  |
 | `destroy`, `delete` / `delete` | `post.destroy(&db)` | shipped | hooks and dependents run; one verb |
@@ -3647,7 +3647,7 @@ Structure dump (ST, D1414): `StructureDump::{search_path,all_schemas,driver_flag
 
 Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends every order expression missing from its select list as `alias_N` (Rails `columns_for_distinct`).
 Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model::<M>}` empty and restart identity for chosen tables.
-- D1420 (ST): array mutation is copy, edit, set: `row.change().tags(edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.
+- D1420 (ST): array mutation is copy, edit, set: `row.change().set(Post::tags, edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.
 Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
 Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.
 PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.

@@ -17,19 +17,19 @@ def jv(x)
   x.respond_to?(:utc) ? x.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ") : x
 end
 
-# N7: Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
+# N7 (applied only when QGEN_N7=1, to classify a finding): Rails writes and queries a whole-second SQLite timestamp as "2024-06-15 12:00:00" while loco-orm
 # stores and binds "2024-06-15 12:00:00.000000", so a string compare between the two misses. The oracle
 # binds loco's format; see NORMALISE.md.
 TS_COLS = %w[published_at].freeze
 def tsv(c, v)
-  return v unless TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  return v unless ENV["QGEN_N7"] == "1" && TS_COLS.include?(c) && v.is_a?(String) && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
   Arel::Nodes::Quoted.new(Time.iso8601(v).utc.strftime("%Y-%m-%d %H:%M:%S.%6N"))  # Quoted: skip AR's own cast
 end
 
 # AR writes whole-second SQLite timestamps without the fraction; widen them to loco's text format so both
 # sides hold and compare the same bytes (N7).
 def ts_fixup
-  return unless ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
+  return unless ENV["QGEN_N7"] == "1" && ActiveRecord::Base.connection.adapter_name =~ /sqlite/i
   TS_COLS.each do |c|
     ActiveRecord::Base.connection.execute("UPDATE posts SET #{c} = #{c} || '.000000' WHERE #{c} IS NOT NULL AND #{c} NOT LIKE '%.%'")
   end
