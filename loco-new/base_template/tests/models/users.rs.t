@@ -27,7 +27,7 @@ async fn test_can_validate_model() {
         .await
         .expect("Failed to boot test application");
 
-    // The remaining required columns are not set: `validate()` checks the rules without writing.
+    // The remaining required columns are not set: `validate()` checks only the declared rules, without writing.
     let res = User::new()
         .set(User::name, "1")
         .set(User::email, "invalid-email")
