@@ -221,7 +221,8 @@ def filter_shrinks(f):
     elif k == "in":
         for i in range(len(v["vals"])): yield {"in": {**v, "vals": v["vals"][:i] + v["vals"][i + 1:]}}
 
-def shrink(fail, db, evaluate_fn=evaluate):
+def shrink(fail, db, evaluate_fn=evaluate, candidates=None):
+    candidates = candidates or shrinks
     kind_, t = fail["kind"], fail["tree"]
     def still(c):
         try: return any(f["kind"] == kind_ for f in evaluate_fn([c], db))
@@ -229,7 +230,7 @@ def shrink(fail, db, evaluate_fn=evaluate):
     changed = True
     while changed:
         changed = False
-        for c in shrinks(t):
+        for c in candidates(t):
             if still(c): t, changed = c, True; break
     return {**fail, "tree": t}
 

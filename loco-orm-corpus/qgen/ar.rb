@@ -61,10 +61,76 @@ def run(tree)
   end
 end
 
+def row_json(table, r)
+  COLS[table].to_h { |c| [c, r[c].then { |x| x == true ? true : x == false ? false : x }] }
+end
+
+def refv(v, made)
+  return v unless v.is_a?(Hash) && v.key?("ref")
+  made[v["ref"]] or raise "ref #{v["ref"]} has no row"
+end
+
+# One write step. `made` maps a create step's `as` label to the id it got.
+def step(s, made)
+  t = MODELS.fetch(s["table"])
+  case s["w"]
+  when "create"
+    attrs = (s["vals"] || {}).to_h { |c, v| [c, refv(v, made)] }
+    r = t.create!(attrs)
+    made[s["as"]] = r.id if s["as"]
+    "created"
+  when "update"
+    sets, binds = [], []
+    s["set"].each do |c, v|
+      if v.is_a?(Hash) && v.key?("inc") then sets << "#{c} = #{c} + ?"; binds << v["inc"]
+      else sets << "#{c} = ?"; binds << v end
+    end
+    t.where(node(t, s["where"])).update_all([sets.join(", "), *binds])
+  when "delete" then t.where(node(t, s["where"])).delete_all
+  when "count" then t.where(node(t, s["where"])).count
+  else raise "step #{s["w"]}"
+  end
+end
+
+# A sequence runs inside one transaction that is rolled back at the end. Every top-level step is
+# its own savepoint: a failing step undoes itself and the sequence goes on; a tx block ends in
+# commit or rollback, and a failing sub-step rolls it back.
+def run_seq(tree)
+  made, out, dump = {}, [], nil
+  ActiveRecord::Base.transaction do
+    tree["seq"].each do |s|
+      if s["w"] == "tx"
+        res, failed = [], false
+        ActiveRecord::Base.transaction(requires_new: true) do
+          s["steps"].each do |sub|
+            begin
+              res << step(sub, made)
+            rescue => e
+              res << { "err" => e.message }; failed = true; break
+            end
+          end
+          raise ActiveRecord::Rollback if failed || s["end"] == "rollback"
+        end
+        out << { "tx" => res, "failed" => failed }
+      else
+        begin
+          out << ActiveRecord::Base.transaction(requires_new: true) { step(s, made) }
+        rescue => e
+          out << { "err" => e.message }
+        end
+      end
+    end
+    dump = MODELS.to_h { |name, m| [name, m.order(:id).map { |r| row_json(name, r) }] }
+    raise ActiveRecord::Rollback
+  end
+  { "steps" => out, "dump" => dump }
+end
+
 $stdin.each_line do |line|
   next if line.strip.empty?
   begin
-    puts JSON.generate({ "ok" => run(JSON.parse(line)) })
+    tree = JSON.parse(line)
+    puts JSON.generate({ "ok" => tree.key?("seq") ? run_seq(tree) : run(tree) })
   rescue => e
     puts JSON.generate({ "err" => e.message })
   end
