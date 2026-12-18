@@ -92,11 +92,12 @@ def gen_tree(r):
         gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
         t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
-    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:
+    elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:  # (distinct is added below)
         icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
         if icols:
             w = {"where": t["where"]} if "where" in t else {}
             t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w}
+            if r.random() < .35: t["distinct"] = True  # SUM/AVG/MIN/MAX(DISTINCT col)
             if r.random() < .65:
                 gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
                 t["op"] = "gagg"; t["group"] = r.choice(gcols)
@@ -238,7 +239,10 @@ def likes(f):
 def _n7(t, dialect):
     # SQLite timestamp text: Rails writes whole seconds without the fraction, loco-orm with ".000000"
     return dialect == "sqlite" and '"published_at"' in json.dumps(t)
-KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7)]
+def _n8(t, dialect):
+    # grouped distinct.sum / distinct.average: Rails sends SUM/AVG(DISTINCT col), loco-orm sums every row
+    return t.get("op") == "gagg" and t.get("distinct") is True and t.get("fn") in ("sum", "avg")
+KNOWN_DIVERGENCES = [("N7", "CORE-2", _n7), ("N8", "CORE-2", _n8)]
 
 def known_divergence(t, dialect):
     return next((i for i, _, p in KNOWN_DIVERGENCES if p(t, dialect)), None)

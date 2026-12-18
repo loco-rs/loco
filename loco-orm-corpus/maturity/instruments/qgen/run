@@ -230,7 +230,17 @@ def classify(qgen, findings, dialect, make_db):
     known, kept = {}, []
     for case, src, f in findings:
         k = qgen.known_divergence(f["tree"], dialect)
-        if k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
+        if k == "N8" and f.get("kind") in ("qgen-ar", "qgen-meta") and not f.get("detail", "").startswith("stored regression"):
+            # known only if the tree without `distinct` agrees between the sides and Loco answered it as if
+            # `distinct` were absent: then `distinct` is the whole difference
+            plain = {x: v for x, v in f["tree"].items() if x != "distinct"}
+            with make_db() as db:
+                agrees = not evaluate_any(qgen, [plain], db)
+                same = agrees and (f["kind"] == "qgen-meta" or qgen.run_side(qgen.loco_cmd(), db, [plain])[0] == f.get("loco"))
+            if same:
+                known[k] = known.get(k, 0) + 1
+                continue
+        elif k and f.get("kind") == "qgen-ar" and not f.get("detail", "").startswith("stored regression"):
             qgen.N7_NORM = True
             try:
                 with make_db() as db: still = evaluate_any(qgen, [f["tree"]], db)
