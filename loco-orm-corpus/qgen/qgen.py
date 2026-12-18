@@ -50,7 +50,7 @@ def gen_sub(r, table, depth, subs, ctx):
     # in Loco and Rails), "free" (under or/not: an EXISTS subquery) or "subtop" (top of a sub-filter,
     # where lifting is not modelled, so only `any`)
     if r.random() < .5:
-        rel = r.choice(sorted(SCHEMA["assocs"][table]))
+        rel = r.choice(sorted(k for k, a in SCHEMA["assocs"][table].items() if "through" not in a))  # no fk to correlate on: sub-filters skip through
         tgt = SCHEMA["assocs"][table][rel]["table"]
         node = {"rel": rel, "kind": r.choice(["any"] if ctx == "subtop" else ["exists", "missing", "any"])}
     else:
@@ -90,13 +90,15 @@ def gen_tree(r):
     if t["op"] != "preload" and r.random() < .12: t["distinct"] = True
     if t["op"] in ("count", "exists") and not t.get("join") and r.random() < .3:
         gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
-        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {})}
+        t = {"table": table, "op": "group", "group": r.choice(gcols), **({"where": t["where"]} if "where" in t else {}),
+             **({"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .3 else {})}
         if r.random() < .5: t["having"] = r.randint(1, 6)
     elif t["op"] in ("count", "exists") and not t.get("join") and not t.get("distinct") and r.random() < .7:  # (distinct is added below)
         icols = [c for c in COLS[table] if kind(COLS[table][c]) == "int" and c != "id" and not c.endswith("_id")]
         if icols:
             w = {"where": t["where"]} if "where" in t else {}
-            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w}
+            jn = {"join": {"rel": r.choice(rels), "kind": r.choice(["inner", "left"])}} if r.random() < .35 else {}  # aggregate over a join
+            t = {"table": table, "op": "agg", "fn": r.choice(["sum", "min", "max", "avg"]), "col": r.choice(icols), **w, **jn}
             if r.random() < .35: t["distinct"] = True  # SUM/AVG/MIN/MAX(DISTINCT col)
             if r.random() < .65:
                 gcols = [c for c in COLS[table] if c != "id" and not c.endswith("_id") and kind(COLS[table][c]) != "ts"]
@@ -156,7 +158,7 @@ def metamorphic(t):
     if t["op"] == "group" and "having" in t:
         d.append(("nohaving", {k: v for k, v in t.items() if k != "having"}))
     if t["op"] == "group" and "having" not in t:
-        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {})}))
+        d.append(("rowcount", {"table": t["table"], "op": "count", **({"where": t["where"]} if "where" in t else {}), **({"join": t["join"]} if "join" in t else {})}))
     if t["op"] == "gagg" and "having" not in t:
         d.append(("aggwhole", {k: v for k, v in t.items() if k not in ("group", "having")} | {"op": "agg"}))
     if t["op"] == "gagg" and "having" in t:

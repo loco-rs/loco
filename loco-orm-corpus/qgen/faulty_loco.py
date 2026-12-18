@@ -25,6 +25,8 @@ def mstep(x):
         if mode == "rollback_commits" and x["end"] == "rollback": x["end"] = "commit"
         return x
     if "where" in x: x["where"] = mut(x["where"])
+    if mode == "destroy_as_delete" and x["w"] == "destroy": x["w"] = "delete"
+    if mode == "reassign_target_shifted" and x["w"] == "reassign" and isinstance(x["to"], int): x["to"] = x["to"] % 24 + 1
     if mode == "update_drops_set" and x["w"] == "update" and len(x["set"]) > 1: x["set"] = dict(list(x["set"].items())[:-1])
     if mode == "inc_off_by_one" and x["w"] == "update":
         x["set"] = {c: ({"inc": v["inc"] + 1} if isinstance(v, dict) else v) for c, v in x["set"].items()}
@@ -37,6 +39,7 @@ def mtree(t):
     if mode == "keyset_dir_ignored" and t.get("op") == "keyset": t["dir"] = "asc"
     if mode == "agg_fn_swapped" and t.get("op") in ("agg", "gagg"): t["fn"] = {"min": "max", "max": "min", "sum": "max", "avg": "min"}[t["fn"]]
     if mode == "agg_having_dropped" and t.get("op") == "gagg": t.pop("having", None)
+    if mode == "join_left_as_inner" and t.get("join"): t["join"] = {**t["join"], "kind": "inner"}
     if mode == "offset_ignored": t.pop("offset", None)
     return t
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

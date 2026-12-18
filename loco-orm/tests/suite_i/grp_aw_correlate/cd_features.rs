@@ -308,7 +308,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Car::filter(Car::id.in_list([] as [Id<Car>; 0]))
                 .sum(Car::wheels_count, db)
                 .await?,
-            None
+            Some(0)
         );
         assert!(Wheel::filter(Wheel::id.in_list(none))
             .select(Wheel::id)

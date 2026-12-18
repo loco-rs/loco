@@ -672,10 +672,7 @@ impl BinaryElement for f64 {
 }
 impl BinaryElement for bool {
     fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
-        match bytes {
-            [b] => Some(*b != 0),
-            _ => None,
-        }
+        <[u8; 1]>::try_from(bytes).ok().map(|[b]| b != 0)
     }
 }
 impl BinaryElement for String {
@@ -1466,29 +1463,15 @@ fn keep_digits(nanos: u32, digits: u32) -> u32 {
     (nanos / unit) * unit
 }
 
-impl Precision for NaiveDateTime {
-    fn truncated(self, digits: u32) -> Self {
-        use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
-            .unwrap_or(self)
-    }
+macro_rules! precision_by_nanos {
+    ($($t:ty),*) => {$(impl Precision for $t {
+        fn truncated(self, digits: u32) -> Self {
+            use chrono::Timelike;
+            self.with_nanosecond(keep_digits(self.nanosecond(), digits)).unwrap_or(self)
+        }
+    })*};
 }
-
-impl Precision for Timestamp {
-    fn truncated(self, digits: u32) -> Self {
-        use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
-            .unwrap_or(self)
-    }
-}
-
-impl Precision for Time {
-    fn truncated(self, digits: u32) -> Self {
-        use chrono::Timelike;
-        self.with_nanosecond(keep_digits(self.nanosecond(), digits))
-            .unwrap_or(self)
-    }
-}
+precision_by_nanos!(NaiveDateTime, Timestamp, Time);
 
 /// What `#[column(precision = N)]` runs on a NOT NULL column.
 #[doc(hidden)]
@@ -1522,16 +1505,10 @@ pub fn round_decimal_opt<const S: u32>(value: Decimal) -> Option<Decimal> {
 /// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D1965).
 #[doc(hidden)]
 #[must_use]
-pub fn pad_char<const N: u32>(value: String) -> String {
-    let width = N as usize;
+pub fn pad_char<const N: u32>(mut value: String) -> String {
     let have = value.chars().count();
-    if have >= width {
-        value
-    } else {
-        let mut out = value;
-        out.extend(std::iter::repeat_n(' ', width - have));
-        out
-    }
+    value.extend(std::iter::repeat_n(' ', (N as usize).saturating_sub(have)));
+    value
 }
 
 /// What `#[column(char = N)]` runs on a nullable column (NULL is left alone).
@@ -1549,38 +1526,56 @@ pub fn trim_char(value: impl AsRef<str>) -> String {
 }
 
 /// A decimal read from a `#[column(decimal(P, S))]` column, cast as Rails' decimal type casts it (D1854, activemodel
-/// `type/decimal.rb` `cast_value` / `convert_float_to_big_decimal` / `apply_scale`): rounded to the scale `S`, then to `P`
-/// significant digits (`Float::DIG + 1`, 16, at most). SQLite keeps a decimal as a float or integer and holds more
-/// than the column declares; PostgreSQL's `numeric(P, S)` already does not, so the cast changes nothing there.
+/// `type/decimal.rb` `cast_value`): a value the column holds as declared is kept (PostgreSQL's `numeric(P, S)` always
+/// is); an Integer or an exact numeric is rounded half up to `S`; a float (what SQLite keeps) goes through
+/// `convert_float_to_big_decimal`: `Float#round(S)`, `BigDecimal(_, min(P, 16))`, then `round(S)` again.
 #[doc(hidden)]
 #[must_use]
 pub fn cast_decimal<const P: u32, const S: u32>(value: Decimal) -> Decimal {
-    use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
-    // BigDecimal rounds half up (away from zero), not to even.
-    let scaled = value.round_dp_with_strategy(S, MidpointAwayFromZero);
-    // Rails caps a Float at `Float::DIG + 1` digits; an Integer (a whole value) keeps the declared precision.
-    let digits = if scaled.fract().is_zero() {
-        P
-    } else {
-        P.min(16)
-    };
-    if digits == 0 || scaled.is_zero() {
-        return scaled;
+    use rust_decimal::RoundingStrategy::MidpointAwayFromZero as HalfUp;
+    let exact = value.normalize();
+    let m = exact.mantissa().unsigned_abs();
+    let digits = m.checked_ilog10().map_or(1, |n| n + 1);
+    if exact.scale() <= S && digits <= P {
+        return value;
     }
-    // Only a float is cut to significant digits: SQLite stores an integral value as an INTEGER (read exactly, Rails does not touch an
-    // Integer) and PostgreSQL's `numeric` is exact (the driver reads a float at 16 significant digits at most).
-    let exact = scaled.normalize();
-    if exact.scale() == 0 || exact.mantissa().unsigned_abs().to_string().len() > 16 {
-        return scaled;
+    // `BigDecimal(float, n)` is dtoa mode 2: up to 14 digits it works in doubles and takes a near tie (the shortest
+    // text ending in 5) to even; past that it rounds the exact binary value.
+    let float =
+        (S > 0 && exact.scale() > 0 && digits <= 16).then(|| exact.to_string().parse::<f64>().ok());
+    let cut = float.flatten().map(|f| ruby_round(f, S)).and_then(|r| {
+        let n = P.min(16);
+        let d = if n <= 14 {
+            r.to_string().parse().ok()
+        } else {
+            Decimal::from_f64_retain(r)
+        };
+        d?.round_sf(n)
+    });
+    cut.unwrap_or(value).round_dp_with_strategy(S, HalfUp)
+}
+
+/// Ruby's `Float#round(digits)` (`numeric.c` `rb_float_round` / `round_half_up`), which works in doubles.
+fn ruby_round(x: f64, digits: u32) -> f64 {
+    use rust_decimal::RoundingStrategy::MidpointAwayFromZero as HalfUp;
+    let binexp = i32::try_from((x.to_bits() >> 52) & 0x7ff).unwrap_or(0) - 1022;
+    let limit = 17
+        - if binexp > 0 {
+            binexp / 4
+        } else {
+            binexp / 3 - 1
+        };
+    if x == 0.0 || i64::from(digits) >= i64::from(limit) {
+        return x;
     }
-    // Digits of the integer part, then what is left of `P` for the fraction.
-    let whole = scaled.trunc().abs().to_string();
-    let integer_digits = u32::try_from(whole.trim_start_matches('0').len()).unwrap_or(u32::MAX);
-    if integer_digits >= digits {
-        let unit = Decimal::from_i128_with_scale(10i128.pow(integer_digits - digits), 0);
-        return (scaled / unit).round_dp_with_strategy(0, MidpointAwayFromZero) * unit;
+    if digits > 14 {
+        let d = Decimal::from_f64_retain(x).map(|d| d.round_dp_with_strategy(digits, HalfUp));
+        return d.and_then(|d| d.to_string().parse().ok()).unwrap_or(x);
     }
-    scaled.round_dp_with_strategy(digits - integer_digits, MidpointAwayFromZero)
+    let s = 10f64.powi(i32::try_from(digits).unwrap_or(0));
+    let f = (x * s).round();
+    let (up, down) = (x > 0.0 && (f + 0.5) / s <= x, x < 0.0 && (f - 0.5) / s >= x);
+    (f + f64::from(u8::from(up)) - f64::from(u8::from(down))) / s
 }
 
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
