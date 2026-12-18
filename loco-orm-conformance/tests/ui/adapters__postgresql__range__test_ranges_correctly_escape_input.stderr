@@ -1,10 +1,8 @@
-error[E0277]: column `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0, 1>` is `PgRange<i64>`; it cannot be compared with `std::ops::Range<&str>`
-  --> tests/ui/adapters__postgresql__range__test_ranges_correctly_escape_input.rs:15:5
+error[E0277]: column `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0, 1>` is `PgRange<i64>`; `std::ops::Range<&str>` is not a value or expression of that type
+  --> tests/ui/adapters__postgresql__range__test_ranges_correctly_escape_input.rs:17:14
    |
-15 | /     PostgresqlRange::query()
-16 | |         .change()
-17 | |         .set(PostgresqlRange::int8_range, "-1,2]'; DROP TABLE postgresql_ranges; --".."a")
-   | |__________________________________________________________________________________________^ expected `PgRange<i64>` or an expression of that type
+17 |         .set(PostgresqlRange::int8_range, "-1,2]'; DROP TABLE postgresql_ranges; --".."a")
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `PgRange<i64>` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0, 1>, PgRange<i64>>` is not implemented for `std::ops::Range<&str>`
    = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
@@ -18,3 +16,10 @@ error[E0277]: column `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0
              `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
              `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
            and $N others
+   = note: required for `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0, 1>` to implement `loco_orm::write::ChangeKey<PostgresqlRange, std::ops::Range<&str>, (loco_orm::expr::Plain, (PostgresqlRange, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+note: required by a bound in `PostgresqlRangeChangeset::<T>::set`
+  --> tests/ui/adapters__postgresql__range__test_ranges_correctly_escape_input.rs:8:1
+   |
+ 8 | #[model(table_name = "postgresql_ranges")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PostgresqlRangeChangeset::<T>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

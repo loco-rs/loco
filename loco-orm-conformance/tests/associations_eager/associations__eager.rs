@@ -1810,7 +1810,7 @@ async fn associations__eager__test_eager_has_many_through_with_order() {
     for post in [&post1, &post2] {
         k::PostTagging::new()
             .set(k::PostTagging::tag_id, tag.id)
-            .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
+            .set(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
             .create(&tx)
             .await
             .unwrap();
@@ -1864,7 +1864,7 @@ async fn associations__eager__test_eager_has_many_through_multiple_with_order() 
     ] {
         k::PostTagging::new()
             .set(k::PostTagging::tag_id, tag.id)
-            .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
+            .set(k::PostTagging::taggable, k::PostTaggable::Post(post.id))
             .create(&tx)
             .await
             .unwrap();
@@ -2425,7 +2425,7 @@ async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
     let dangling = Id::<k::Post>::new(*max.get() + 1);
     let t = k::PostTagging::new()
         .set(k::PostTagging::tag_id, tag.id)
-        .set_morph(k::PostTagging::taggable, k::PostTaggable::Post(dangling))
+        .set(k::PostTagging::taggable, k::PostTaggable::Post(dangling))
         .create(&tx)
         .await
         .unwrap();

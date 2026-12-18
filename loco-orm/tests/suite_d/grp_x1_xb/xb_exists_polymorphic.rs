@@ -90,14 +90,14 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
             .await?;
         Tagging::new()
             .set(Tagging::comment, Some("tagging comment".into()))
-            .set_morph(Tagging::taggable, Some(Taggable::from(post.id)))
+            .set(Tagging::taggable, Some(Taggable::from(post.id)))
             .create(&db)
             .await?;
         // A tagging with the same comment on a different taggable type does not count.
         let item = Item::new().set(Item::name, "dvd").create(&db).await?;
         Tagging::new()
             .set(Tagging::comment, Some("elsewhere".into()))
-            .set_morph(Tagging::taggable, Some(Taggable::from(item.id)))
+            .set(Tagging::taggable, Some(Taggable::from(item.id)))
             .create(&db)
             .await?;
 

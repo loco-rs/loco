@@ -1222,7 +1222,7 @@ async fn autosave_association__test_store_association_with_a_polymorphic_relatio
     let post = Post::find(2, &tx).await.unwrap();
     tag.assoc(Tag::tagging)
         .create(
-            Tagging::new().set_morph(Tagging::taggable, TaggingTaggable::Post(post.id)),
+            Tagging::new().set(Tagging::taggable, TaggingTaggable::Post(post.id)),
             &tx,
         )
         .await

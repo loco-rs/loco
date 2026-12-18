@@ -223,7 +223,7 @@ async fn associations__has_one_associations__test_nullify_on_polymorphic_associa
     let designer = AhNullDesigner::new().create(&tx).await.unwrap();
     // `department.chefs.create!(employable: designer)`.
     let chef = AhNullChef::new()
-        .set_morph(AhNullChef::employable, designer.id)
+        .set(AhNullChef::employable, designer.id)
         .set(AhNullChef::department_id, department.id)
         .create(&tx)
         .await

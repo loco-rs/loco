@@ -1,4 +1,4 @@
-error[E0277]: column `Expr<Tagged, i32>` is `i32`; it cannot be compared with `&str`
+error[E0277]: column `Expr<Tagged, i32>` is `i32`; `&str` is not a value or expression of that type
   --> tests/ui/q_array_any_type.rs:11:28
    |
 11 |     let _ = Tagged::scores.any("one");

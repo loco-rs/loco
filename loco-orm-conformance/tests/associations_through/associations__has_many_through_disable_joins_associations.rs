@@ -57,7 +57,7 @@ async fn setup(tx: &Transaction<'_>) -> World {
     let comment = Comment::new()
         .set(Comment::post_id, post.id)
         .set(Comment::body, "text")
-        .set_morph(Comment::origin, member.id)
+        .set(Comment::origin, member.id)
         .create(tx)
         .await
         .unwrap();
@@ -76,7 +76,7 @@ async fn setup(tx: &Transaction<'_>) -> World {
     Comment::new()
         .set(Comment::post_id, post2.id)
         .set(Comment::body, "text")
-        .set_morph(Comment::origin, member2.id)
+        .set(Comment::origin, member2.id)
         .create(tx)
         .await
         .unwrap();
@@ -610,14 +610,14 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
     Comment::new()
         .set(Comment::post_id, w.post2.id)
         .set(Comment::body, "text")
-        .set_morph(Comment::origin, member3.id)
+        .set(Comment::origin, member3.id)
         .create(&tx)
         .await
         .unwrap();
     Comment::new()
         .set(Comment::post_id, w.post2.id)
         .set(Comment::body, "text")
-        .set_morph(Comment::origin, member4.id)
+        .set(Comment::origin, member4.id)
         .create(&tx)
         .await
         .unwrap();

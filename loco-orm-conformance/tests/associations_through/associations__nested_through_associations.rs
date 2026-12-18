@@ -922,13 +922,13 @@ async fn hotel(tx: &Transaction<'_>) -> (CakeDesigner, DrinkDesigner, Hotel) {
         .await
         .unwrap();
     Chef::new()
-        .set_morph(Chef::employable, Employable::from(cake.id))
+        .set(Chef::employable, Employable::from(cake.id))
         .set(Chef::department_id, department.id)
         .create(tx)
         .await
         .unwrap();
     Chef::new()
-        .set_morph(Chef::employable, Employable::from(drink.id))
+        .set(Chef::employable, Employable::from(drink.id))
         .set(Chef::department_id, department.id)
         .create(tx)
         .await

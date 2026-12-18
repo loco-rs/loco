@@ -632,7 +632,7 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
             loco_orm_conformance::ar::assoc::t1::Sponsor::club_id,
             Id::new(clubs::OUTRAGEOUS_CLUB),
         )
-        .set_morph(
+        .set(
             loco_orm_conformance::ar::assoc::t1::Sponsor::sponsorable,
             groucho.id,
         )

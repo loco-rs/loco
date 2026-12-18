@@ -9,7 +9,7 @@ use crate::exec::{Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
-use crate::types::{Bind, LogicalType, NotNull, Nullable, SqlType};
+use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
 use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
@@ -59,14 +59,15 @@ impl<C: Column<Null = Nullable>, V: Assign<C, W>, W> BuildValue<C, Nullable, W> 
     }
 }
 
-/// What `.set(key, value)` takes: a column and a value for it, or a `belongs_to` and the record it
-/// points at. A `has_one` keeps its key on the other row, and a `#[polymorphic]` reference is
-/// [`set_morph`](Build::set_morph). `W` is an inferred witness.
+/// What `.set(key, value)` takes: a column and a value for it, a `belongs_to` and the record it
+/// points at, a `#[polymorphic]` reference and its target, or a decimal column and a
+/// [`DecimalInput`] to cast. A `has_one` keeps its key on the other row. `W` is an inferred
+/// witness; its shapes differ per impl, which keeps the impls apart.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "`.set` takes a column of `{M}` and a value, or a `belongs_to` of `{M}` and `&record`",
     label = "not a column of `{M}`, nor a `belongs_to` given a `&` of its target",
-    note = "a `has_one` keeps its key on the other row; a polymorphic reference is `.set_morph`"
+    note = "a `has_one` keeps its key on the other row"
 )]
 pub trait SetKey<M, V, W> {
     #[doc(hidden)]
@@ -89,6 +90,18 @@ where
     }
 }
 
+impl<P: Morph, V: MorphAssign<P::Key, W>, W> SetKey<P::Model, V, [W; 1]> for P {
+    fn __put(self, value: V, values: &mut Vec<(&'static str, Bind)>) {
+        put_morph::<P>(values, value.into_morph());
+    }
+}
+
+impl<C: Column<Type = Decimal>> SetKey<C::Model, DecimalInput, DecimalInput> for C {
+    fn __put(self, value: DecimalInput, values: &mut Vec<(&'static str, Bind)>) {
+        values.push((C::NAME, C::Model::__cast_decimal(C::NAME, value)));
+    }
+}
+
 impl<M: Model> Build<M> {
     /// A builder holding `values` (`Post::new()` starts from the model's defaults).
     #[doc(hidden)]
@@ -99,38 +112,15 @@ impl<M: Model> Build<M> {
         }
     }
 
-    /// Set a column (Rails `post.title = ..`), or point a `belongs_to` at a record (Rails
-    /// `book.author = author`: its foreign key columns take the record's key). A later call for
-    /// the same column wins.
+    /// Set a column (Rails `post.title = ..`), point a `belongs_to` at a record (Rails
+    /// `book.author = author`: its foreign key columns take the record's key) or a polymorphic
+    /// reference at its target (`None` writes both NULL), or cast a [`DecimalInput`] into a
+    /// decimal column as Rails' decimal attribute does. A later call for the same column wins.
     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
     where
         K: SetKey<M, V, W>,
     {
         key.__put(value, &mut self.values);
-        self
-    }
-
-    /// Set a polymorphic reference (Rails `comment.commentable = post`): its kind and its key.
-    /// An optional one also takes `None`, which writes both NULL.
-    pub fn set_morph<P, V, W>(mut self, field: P, value: V) -> Self
-    where
-        P: Morph<Model = M>,
-        V: MorphAssign<P::Key, W>,
-    {
-        let _ = field;
-        put_morph::<P>(&mut self.values, value.into_morph());
-        self
-    }
-
-    /// Set a `#[transient(decimal(..))]` attribute, cast as Rails' decimal attribute.
-    pub fn set_decimal<C: Column<Model = M>>(
-        mut self,
-        column: C,
-        value: impl Into<DecimalInput>,
-    ) -> Self {
-        let _ = column;
-        self.values
-            .push((C::NAME, M::__cast_decimal(C::NAME, value.into())));
         self
     }
 

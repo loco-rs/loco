@@ -519,10 +519,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         0
     }
 
-    /// `#[transient(decimal(..))]`: the value cast as the column's precision and scale say.
+    /// The value cast as the column's precision and scale say (`#[transient(decimal(..))]`), else
+    /// as a decimal with neither.
     #[doc(hidden)]
-    fn __cast_decimal(_column: &str, _input: crate::validate::DecimalInput) -> Bind {
-        Bind::Null(crate::types::LogicalType::Text)
+    fn __cast_decimal(_column: &str, input: crate::validate::DecimalInput) -> Bind {
+        crate::validate::DecimalCast::new(None, None).bind(input)
     }
 
     /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.

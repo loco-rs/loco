@@ -303,11 +303,11 @@ impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
     /// On a conflict set `column` to a value, `None` (NULL) or an expression, which may read
     /// the stored row (`Counter::hits`) and the proposed one ([`excluded`]). A later call for
     /// the same column replaces the earlier.
-    pub fn set<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Setting, R>
+    pub fn set<C, V, W, O, I>(mut self, column: C, value: V) -> UpsertOn<M, Setting, R>
     where
         C: Column<Model = M>,
-        V: SetValue<C, C::Null, W>,
-        V::Out: Within<M, I>,
+        V: SetValue<C, C::Type, C::Null, (W, O)>,
+        O: Within<M, I>,
     {
         let _ = column;
         self.sets.retain(|(name, _)| *name != C::NAME);
@@ -318,26 +318,32 @@ impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
 
 /// What `set` accepts for a column, by its nullability (as the changeset setters do):
 /// a NOT NULL column takes a value or an expression that cannot be NULL, a nullable one
-/// also `Some(value)` and `None`.
+/// also `Some(value)` and `None`. `W` ends in the tables the value reads, which callers scope.
 #[doc(hidden)]
-pub trait SetValue<C: Column, N, W> {
-    /// The tables the value reads.
-    type Out;
-    #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "column `{C}` is `{T}`; it cannot take `{Self}`",
+    label = "expected a `{T}` value or an expression of that type",
+    note = "a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`"
+)]
+pub trait SetValue<C: Column, T, N, W> {
     fn set_node(self) -> Node;
 }
 
-impl<C: Column<Null = NotNull>, V: Operand<C, C::Type, Null = NotNull>> SetValue<C, NotNull, Plain>
-    for V
+#[diagnostic::do_not_recommend]
+impl<C: Column<Null = NotNull>, V> SetValue<C, C::Type, NotNull, (Plain, V::Out)> for V
+where
+    V: Operand<C, C::Type, Null = NotNull>,
 {
-    type Out = V::Out;
     fn set_node(self) -> Node {
         self.operand_node().0
     }
 }
 
-impl<C: Column<Null = Nullable>, V: AssignExpr<C, W>, W> SetValue<C, Nullable, W> for V {
-    type Out = V::Out;
+#[diagnostic::do_not_recommend]
+impl<C: Column<Null = Nullable>, V, W> SetValue<C, C::Type, Nullable, (W, V::Out)> for V
+where
+    V: AssignExpr<C, W>,
+{
     fn set_node(self) -> Node {
         self.assign_node()
     }

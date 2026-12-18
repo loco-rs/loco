@@ -1,4 +1,4 @@
-error[E0277]: column `loco_orm::col::Col<Tagged, tagged::__names::scores, 0, 1>` is `Vec<i32>`; it cannot be compared with `{integer}`
+error[E0277]: column `loco_orm::col::Col<Tagged, tagged::__names::scores, 0, 1>` is `Vec<i32>`; `{integer}` is not a value or expression of that type
   --> tests/ui/q_array_contains_scalar.rs:11:28
    |
 11 |     let _ = Tagged::scores.contains(1);

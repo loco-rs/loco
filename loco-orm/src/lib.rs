@@ -168,7 +168,7 @@ pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
-    Cached, CallbackPhase, Clock, ConnectOptions, Connection, Db, DefaultTimezone,
+    Cached, CallbackPhase, Clock, ConnectOptions, Connection, Current, Db, DefaultTimezone,
     DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
     FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
     Operation, PreventWrites, Primary, Purpose, QueryCacheSetting, QueuesCommit, Replica, Role,
@@ -177,8 +177,8 @@ pub use exec::{
     TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{
-    disable_prepared_statements, set_disable_prepared_statements, AsDbError, CreateOptions,
-    Isolation, RawConnection, Retry, TxOptions,
+    disable_prepared_statements, now, set_disable_prepared_statements, transaction, AsDbError,
+    CreateOptions, Isolation, RawConnection, Retry, TxOptions,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};
@@ -243,8 +243,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, InTransaction, Isolation, Primary, Transact, Transaction, TransactionHandle,
-        TransactionState, TxOptions,
+        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary, Transact,
+        Transaction, TransactionHandle, TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;

@@ -1324,7 +1324,7 @@ let stale = car.change().set(Car::name, "zyke").expect_lock_version(42).update(t
 assert_eq!(stale.label(), "stale");
 
 // `belongs_to :wheelable, polymorphic: true, touch: true`
-wheel.change().set_morph(Wheel::wheelable, WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
+wheel.change().set(Wheel::wheelable, WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
 # Ok(()) }
 ```
 
@@ -1402,8 +1402,8 @@ pub struct Aircraft { /* .. */
 # let aircraft: Aircraft = any();
 # let car: Car = any();
 # let wheel: Wheel = any();
-Wheel::new().set_morph(Wheel::wheelable, WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
-wheel.clone().change().set_morph(Wheel::wheelable, WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+Wheel::new().set(Wheel::wheelable, WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
+wheel.clone().change().set(Wheel::wheelable, WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
 wheel.destroy(db).await?;                                                      // car - 1
 Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
 # Ok(()) }
@@ -1636,8 +1636,8 @@ pub struct Pin {
 # let post: Post = any();
 # let pin: Pin = any();
 Pin::new().set(Pin::note, "loose").create(db).await?;                   // both columns NULL: `target` is None
-Pin::new().set(Pin::note, "on a post").set_morph(Pin::target, post.id).create(db).await?;
-pin.change().set_morph(Pin::target, None).update(db).await?;                  // clears kind and key together
+Pin::new().set(Pin::note, "on a post").set(Pin::target, post.id).create(db).await?;
+pin.change().set(Pin::target, None).update(db).await?;                  // clears kind and key together
 Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
 Pin::query().includes(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 # Ok(()) }
@@ -2534,7 +2534,7 @@ so both answer true.
 # fn main() {}
 # async fn run(comment: Comment, id: Id<Company>) -> Result<()> {
 # let db: Db = loco_orm::guide::bookstore::worlds::any();
-let assigned = comment.change().set_morph(Comment::author, Some(CommentAuthor::Company(id)));
+let assigned = comment.change().set(Comment::author, Some(CommentAuthor::Company(id)));
 assert!(assigned.morph_changed(Comment::author));
 let saved = assigned.update_saved(&db).await?;
 assert!(saved.morph_previously_changed(Comment::author));

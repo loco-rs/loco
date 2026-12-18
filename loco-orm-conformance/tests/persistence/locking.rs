@@ -566,7 +566,7 @@ async fn locking__test_polymorphic_destroy_with_dependencies_and_lock_version() 
     let car = LtCar::new().create(&tx).await.unwrap();
     // `assert_difference "car.wheels.count" { car.wheels.create }`: the count after.
     LtWheel::new()
-        .set_morph(LtWheel::wheelable, LtWheelWheelable::from(car.id))
+        .set(LtWheel::wheelable, LtWheelWheelable::from(car.id))
         .create(&tx)
         .await
         .unwrap();
@@ -1008,7 +1008,7 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     cx.travel(chrono::Duration::seconds(1));
     let (car, sql) = capture(async {
         LtCtWheel::new()
-            .set_morph(LtCtWheel::wheelable, Some(LtCtWheelable::from(car.id)))
+            .set(LtCtWheel::wheelable, Some(LtCtWheelable::from(car.id)))
             .create(&tx)
             .await?;
         car.reload(&tx).await

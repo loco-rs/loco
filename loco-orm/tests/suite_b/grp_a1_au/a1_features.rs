@@ -447,7 +447,7 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
         Comment::new()
             .set(Comment::author_id, author)
             .set(Comment::body, body)
-            .set_morph(Comment::commentable, on)
+            .set(Comment::commentable, on)
             .create(db)
             .await?;
     }

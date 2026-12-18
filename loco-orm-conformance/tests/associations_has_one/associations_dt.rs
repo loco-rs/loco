@@ -19,7 +19,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     let tx = cx.tx().await;
     let car = DtCar::new().create(&tx).await.unwrap();
     let wheel = DtWheel::new()
-        .set_morph(DtWheel::wheelable, car.id)
+        .set(DtWheel::wheelable, car.id)
         .create(&tx)
         .await
         .unwrap();
@@ -34,7 +34,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
         .unwrap();
     wheel
         .change()
-        .set_morph(DtWheel::wheelable, None)
+        .set(DtWheel::wheelable, None)
         .update(&tx)
         .await
         .unwrap();
@@ -88,7 +88,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     let other = AhMember::find(members::SOME_OTHER_GUY, &tx).await.unwrap();
     AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
         .change()
-        .set_morph(AgSponsor::thing, AgThing::AhMember(other.id))
+        .set(AgSponsor::thing, AgThing::AhMember(other.id))
         .update_all(&tx)
         .await
         .unwrap();

@@ -104,7 +104,7 @@ fn guide_decimal_transient() {
         DecimalInput::from(99.994_f64),
         DecimalInput::from(d(99_994, 3)),
     ] {
-        let price = Price::new().set_decimal(Price::amount, raw);
+        let price = Price::new().set(Price::amount, raw);
         assert_eq!(price.attribute(Price::amount), Some(d(9999, 2)));
         assert!(price.validate().is_ok());
     }
@@ -113,7 +113,7 @@ fn guide_decimal_transient() {
         DecimalInput::from(99.999_f64),
         DecimalInput::from(d(99_999, 3)),
     ] {
-        let price = Price::new().set_decimal(Price::amount, raw);
+        let price = Price::new().set(Price::amount, raw);
         assert_eq!(price.attribute(Price::amount), Some(d(10_000, 2)));
         assert_eq!(
             price

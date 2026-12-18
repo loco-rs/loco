@@ -6,7 +6,7 @@ use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
@@ -44,6 +44,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
+pub use erased::Current;
+use erased::DynExec;
 pub(crate) use erased::Erased;
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -1420,6 +1422,86 @@ impl<E: Primary> RawConnection<'_, E> {
     }
 }
 
+// The executor of the enclosing [`Db::scope`] or transaction block (D3822).
+tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
+
+/// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
+static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
+
+/// A [`Db`] that does not keep its pool open.
+struct WeakDb {
+    inner: Weak<DbInner>,
+    default_isolation: Option<Isolation>,
+    query_context: Option<Arc<crate::query_logs::ContextSlot>>,
+    guards: Option<Arc<Guards>>,
+}
+
+impl WeakDb {
+    fn upgrade(&self) -> Option<Db> {
+        Some(Db {
+            inner: self.inner.upgrade()?,
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: self.guards.clone(),
+        })
+    }
+}
+
+impl Current {
+    /// The executor of the enclosing [`Db::scope`] or transaction block, else the default
+    /// database ([`Db::set_default`]).
+    ///
+    /// # Errors
+    /// `Error::Configuration` when there is neither.
+    pub fn get() -> Result<Self> {
+        if let Ok(scoped) = SCOPED.try_with(Arc::clone) {
+            return Ok(Self::new(scoped));
+        }
+        let default = DEFAULT.read().unwrap_or_else(PoisonError::into_inner);
+        match default.as_ref().and_then(WeakDb::upgrade) {
+            Some(db) => Ok(Self::new(Arc::new(db))),
+            None => Err(Error::Configuration(
+                "no database to run on: pass one (`&db`), run inside `db.scope(..)`, or open one \
+                 with `Db::connect` (or name it with `db.set_default()`)"
+                    .into(),
+            )),
+        }
+    }
+}
+
+/// The clock time of the database statements run on when none is named ([`Current`]), as
+/// `db.now()` gives it (Rails `Time.current`).
+///
+/// # Errors
+/// `Error::Configuration` when no database resolves ([`Current::get`]).
+pub fn now() -> Result<Timestamp> {
+    Ok(Current::get()?.now())
+}
+
+/// Run `f` in a transaction on the database statements run on when none is named ([`Current`]):
+/// `Ok` commits, `Err` rolls back (Rails `ActiveRecord::Base.transaction`). Inside a transaction
+/// block it joins that transaction. The transaction scopes itself, as `db.transaction(..)` does.
+///
+/// # Errors
+/// `Error::Configuration` when no database resolves ([`Current::get`]); else `f`'s error, or the
+/// commit's.
+pub async fn transaction<F, T, Er>(f: F) -> Result<T, Er>
+where
+    F: AsyncFnOnce(&Current) -> Result<T, Er>,
+    Er: From<Error>,
+{
+    let current = Current::get()?;
+    if current.__in_transaction() {
+        return f(&current).await;
+    }
+    let db = current.__pool().cloned().ok_or_else(|| {
+        Error::Configuration("the current executor has no pool to open a transaction on".into())
+    })?;
+    drop(current);
+    db.transaction(async |tx| f(&Current::new(tx.shared())).await)
+        .await
+}
+
 /// A cloneable handle to a connection pool.
 #[derive(Clone)]
 pub struct Db {
@@ -2022,7 +2104,34 @@ impl Db {
             }),
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
+        let mut default = DEFAULT.write().unwrap_or_else(PoisonError::into_inner);
+        if default.as_ref().is_none_or(|d| d.upgrade().is_none()) {
+            *default = Some(db.downgrade());
+        }
+        drop(default);
         Ok(db)
+    }
+
+    /// Make this the database statements use when none is named and no [`Db::scope`] is open
+    /// ([`Current`], D3822). The first pool [`Db::connect`] opens is the default until then. The
+    /// default does not keep the pool open: once every handle to it is dropped there is none.
+    pub fn set_default(&self) {
+        *DEFAULT.write().unwrap_or_else(PoisonError::into_inner) = Some(self.downgrade());
+    }
+
+    /// Run `fut` with this database as the one statements use when none is named ([`Current`]).
+    /// A `transaction(..)` block inside scopes its own transaction.
+    pub async fn scope<F: Future>(&self, fut: F) -> F::Output {
+        SCOPED.scope(Arc::new(self.clone()), fut).await
+    }
+
+    fn downgrade(&self) -> WeakDb {
+        WeakDb {
+            inner: Arc::downgrade(&self.inner),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: self.guards.clone(),
+        }
     }
 
     /// Make the next `step` of a transaction on this pool fail with `message`, once (Rails stubs the
@@ -2530,7 +2639,7 @@ impl Db {
         };
         let eager = !plan.lazy;
         let tx = Transaction {
-            core: TxCore {
+            core: Arc::new(TxCore {
                 tx: Mutex::new(tx),
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
@@ -2559,7 +2668,7 @@ impl Db {
                     dialect: inner.dialect,
                     open: AtomicBool::new(false),
                 },
-            },
+            }),
             _db: PhantomData,
         };
         self.inner
@@ -2608,7 +2717,7 @@ impl Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        let out = Box::pin(f(&tx)).await;
+        let out = Box::pin(SCOPED.scope(tx.shared(), f(&tx))).await;
         self.end_block(tx, out.is_ok(), true).await?;
         out
     }
@@ -2678,7 +2787,7 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                let out = Box::pin(f(&tx)).await;
+                let out = Box::pin(SCOPED.scope(tx.shared(), f(&tx))).await;
                 self.end_block(tx, out.is_ok(), false).await?;
                 out
             }
@@ -3091,6 +3200,7 @@ impl Executor for Db {
     }
 }
 impl Primary for Db {}
+impl Primary for Current {}
 
 /// A read-only executor (SPEC §7.6). It is not `Primary`, so a typed write on it does
 /// not compile.
@@ -4552,7 +4662,7 @@ impl TxCore {
 /// An open transaction. Used through `&Transaction`; statements issued concurrently
 /// are serialised in the order they are polled.
 pub struct Transaction<'a> {
-    pub(crate) core: TxCore,
+    pub(crate) core: Arc<TxCore>,
     _db: PhantomData<&'a Db>,
 }
 
@@ -4585,6 +4695,23 @@ impl TransactionHandle {
 }
 
 impl Transaction<'_> {
+    /// This transaction for a [`Db::scope`] slot.
+    fn shared(&self) -> Arc<dyn DynExec> {
+        Arc::new(Transaction::<'static> {
+            core: Arc::clone(&self.core),
+            _db: PhantomData,
+        })
+    }
+
+    /// The transaction's state, to end it: a [`Current`] kept past its block still holds it.
+    fn into_core(self) -> Result<TxCore> {
+        Arc::try_unwrap(self.core).map_err(|_| {
+            Error::Configuration(
+                "a `Current` taken inside the transaction block outlived it".into(),
+            )
+        })
+    }
+
     /// [`Db::with_raw_connection`] inside this transaction. An error that is a transaction rollback (a deadlock or a
     /// serialization failure) invalidates it on PostgreSQL, whose server has rolled the transaction back (Rails
     /// `invalidate_transaction`, `savepoint_errors_invalidate_transactions?`).
@@ -4671,7 +4798,7 @@ impl Transaction<'_> {
     /// The isolation level this transaction was begun with: the one `TxOptions` named, else
     /// the pool's default, else `None` (Rails `current_transaction.isolation`).
     #[must_use]
-    pub const fn isolation(&self) -> Option<Isolation> {
+    pub fn isolation(&self) -> Option<Isolation> {
         self.core.plan.isolation
     }
 
@@ -4752,7 +4879,7 @@ impl Transaction<'_> {
             state,
             plan,
             ..
-        } = self.core;
+        } = self.into_core()?;
         let mut tx = tx.into_inner();
         let queued = pending
             .into_inner()
@@ -4857,7 +4984,7 @@ impl Transaction<'_> {
             state,
             plan,
             ..
-        } = self.core;
+        } = self.into_core()?;
         state.store(2, Ordering::Relaxed);
         let mut tx = tx.into_inner();
         if !tx.is_pending() {

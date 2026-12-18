@@ -72,12 +72,12 @@ async fn preload_of_many_types_and_of_a_nil_taggable() {
             .await
             .unwrap();
         Tagging::new()
-            .set_morph(Tagging::taggable, Some(Taggable::from(welcome.id)))
+            .set(Tagging::taggable, Some(Taggable::from(welcome.id)))
             .create(&db)
             .await
             .unwrap();
         Tagging::new()
-            .set_morph(Tagging::taggable, Some(Taggable::from(dvd.id)))
+            .set(Tagging::taggable, Some(Taggable::from(dvd.id)))
             .create(&db)
             .await
             .unwrap();

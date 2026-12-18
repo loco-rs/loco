@@ -380,7 +380,7 @@ pub struct Entry {
     pub entryable: EntryEntryable,
 }
 # async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
-let entry = Entry::new().set_morph(Entry::entryable, message.id).create(db).await?;
+let entry = Entry::new().set(Entry::entryable, message.id).create(db).await?;
 let class: EntryEntryableClass = entry.entryable_class();       // Rails `entryable_class`
 assert_eq!(class.singular(), "message");                        // `entryable_name`
 assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`

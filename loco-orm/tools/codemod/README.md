@@ -2,8 +2,8 @@
 
 `setters.py` moves call sites from the per-field builder and changeset setters
 (`Post::new().title(..)`, `post.change().title(..)`) to the generic form
-(`.set(Post::title, ..)`, `.set_morph(..)` for polymorphic targets,
-`.set_decimal(..)` for transient decimals). The compiler finds the sites, so
+(`.set(Post::title, ..)`, also for polymorphic targets; a transient decimal's
+value then needs `DecimalInput::from(..)`, which the compiler points at). The compiler finds the sites, so
 split chains (`let mut d = Post::new(); … d = d.title(..)`), conditional
 setters and setters inside `Graph::update(..)` are all covered. Only types the
 compiler names as `Build<M>` / `MChangeset<..>` are touched.
@@ -47,7 +47,7 @@ Each one is printed as `UNHANDLED file:line Model.method reason`:
 | reason | fix |
 |---|---|
 | `nodump` | model missing from the dump (defined in a doctest, or not rebuilt). Re-dump, or pass `--fallback` to emit `.set(Model::method, ..)` |
-| `fallback` | rewritten with the plain form (chained calls after it are rewritten the same way, except `with_*`, `on_*`, `validate*`, `touch*` and the like); check that it is not a polymorphic (`set_morph`) setter |
+| `fallback` | rewritten with the plain form (chained calls after it are rewritten the same way, except `with_*`, `on_*`, `validate*`, `touch*` and the like); check that it is not a polymorphic setter |
 | `macro` | site inside a `macro_rules!` body: write `.set($M::col, ..)` by hand |
 | `noline` / `nolabel` | doctest location not matched: edit by hand |
 | `shape` | text no longer matches the log (already rewritten) |

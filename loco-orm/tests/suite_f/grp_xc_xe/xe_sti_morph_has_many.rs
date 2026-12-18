@@ -91,14 +91,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         (Id::new(media.id.into_inner()), "on media"),
     ] {
         Note::new()
-            .set_morph(Note::noteable, product)
+            .set(Note::noteable, product)
             .set(Note::body, body)
             .create(db)
             .await?;
     }
     for body in ["first", "second"] {
         Note::new()
-            .set_morph(Note::noteable, Id::<Product>::new(book.id.into_inner()))
+            .set(Note::noteable, Id::<Product>::new(book.id.into_inner()))
             .set(Note::body, body)
             .create(db)
             .await?;

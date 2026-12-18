@@ -2209,7 +2209,7 @@ mod sti {
             .await
             .unwrap();
         Tagging::new()
-            .set_morph(Tagging::taggable, TaggingTaggable::SubStiPost(post.id))
+            .set(Tagging::taggable, TaggingTaggable::SubStiPost(post.id))
             .create(&tx)
             .await
             .unwrap();

@@ -1,25 +1,13 @@
-error[E0277]: cannot write column `loco_orm_conformance::arel::user::__names::id` of `loco_orm_conformance::arel::User`: it has no setter
+error[E0277]: `.set` takes a settable column of `loco_orm_conformance::arel::User` and a value for it
  --> tests/ui/arel__select_manager__test_update_creates_an_update_statement.rs:9:51
   |
 9 |     let _ = User::query().all_rows().change().set(User::id, Id::<User>::new(1));
-  |                                               --- ^^^^^^^^ the key and the lock version have no setter
+  |                                               --- ^^^^^^^^ not a settable column of `loco_orm_conformance::arel::User`, or not a value of its type
   |                                               |
   |                                               required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::col::WriteOk<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<loco_orm_conformance::arel::User>, NotNull>`
-help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
- --> $WORKSPACE/loco-orm/src/col.rs
-  |
-  | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
-  | | where
-  | |     M: Model,
-  | |     L: 'static,
-  | |     M::Cols: Spec<G, J>,
-  | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
-  | |__________________________________-------------^
-  |                                    |
-  |                                    unsatisfied requirement introduced here: `<<loco_orm_conformance::arel::User as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id>`
-  = note: required for `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id, 0, 0>` to implement `loco_orm::col::Settable`
+  = help: the trait `loco_orm::write::ChangeKey<loco_orm_conformance::arel::User, _, _>` is not implemented for `loco_orm::col::Col<loco_orm_conformance::arel::User, loco_orm_conformance::arel::user::__names::id, 0, 0>`
+  = note: the key and the lock version have no setter, nor has a `#[column(readonly)]` column
 note: required by a bound in `loco_orm_conformance::arel::UserChangeset::<T>::set`
  --> crates/ar1/src/../../../src/arel.rs
   |

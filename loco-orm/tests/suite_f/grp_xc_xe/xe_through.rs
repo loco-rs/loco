@@ -163,17 +163,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let clip = Video::new().set(Video::title, "v").create(db).await?;
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
-        .set_morph(Tagging::taggable, TaggingTaggable::from(post.id))
+        .set(Tagging::taggable, TaggingTaggable::from(post.id))
         .create(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, rust.id)
-        .set_morph(Tagging::taggable, TaggingTaggable::from(clip.id))
+        .set(Tagging::taggable, TaggingTaggable::from(clip.id))
         .create(db)
         .await?;
     Tagging::new()
         .set(Tagging::tag_id, sql.id)
-        .set_morph(Tagging::taggable, TaggingTaggable::from(post.id))
+        .set(Tagging::taggable, TaggingTaggable::from(post.id))
         .create(db)
         .await?;
     let missing: Vec<String> = Tag::filter(Tag::videos.missing())

@@ -298,6 +298,16 @@ impl DecimalCast {
         }
     }
 
+    /// [`cast`](Self::cast) as the bind a write sends: NULL for nil.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn bind(self, input: DecimalInput) -> crate::types::Bind {
+        self.cast(input).map_or(
+            crate::types::Bind::Null(crate::types::LogicalType::Decimal),
+            |d| crate::types::SqlType::to_bind(&d),
+        )
+    }
+
     /// The value an assignment stores: `None` for nil and for blank text.
     #[must_use]
     pub fn cast(self, input: impl Into<DecimalInput>) -> Option<rust_decimal::Decimal> {
