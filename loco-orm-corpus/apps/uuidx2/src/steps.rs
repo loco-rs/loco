@@ -136,7 +136,7 @@ async fn w04(db: &Db) -> Value {
     let alpha = Post::find(id(100, 1), db).await.unwrap();
     let made = Comment::new()
         .set(Comment::id, id(400, 9))
-        .set_morph(Comment::subject, CommentSubject::Post(alpha.id))
+        .set(Comment::subject, CommentSubject::Post(alpha.id))
         .set(Comment::body, "new")
         .create(db)
         .await

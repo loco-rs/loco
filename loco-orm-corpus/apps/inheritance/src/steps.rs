@@ -283,7 +283,7 @@ async fn i12(db: &Db) -> Value {
         .await
         .unwrap();
     let e = Entry::new()
-        .set_morph(Entry::entryable, m.id)
+        .set(Entry::entryable, m.id)
         .create(db)
         .await
         .unwrap();
@@ -293,7 +293,7 @@ async fn i12(db: &Db) -> Value {
         .await
         .unwrap();
     let e2 = Entry::new()
-        .set_morph(Entry::entryable, r.id)
+        .set(Entry::entryable, r.id)
         .create(db)
         .await
         .unwrap();
@@ -325,7 +325,7 @@ async fn i13(db: &Db) -> Value {
 async fn i14(db: &Db) -> Value {
     let clip = Clip::find(Id::new(5), db).await.unwrap();
     let n = Note::new()
-        .set_morph(Note::subject, Id::<Asset>::new(*clip.id.get()))
+        .set(Note::subject, Id::<Asset>::new(*clip.id.get()))
         .set(Note::body, "on a clip")
         .create(db)
         .await
@@ -385,7 +385,7 @@ async fn i17(db: &Db) -> Value {
 async fn i18(db: &Db) -> Value {
     let doc = Document::find(Id::new(7), db).await.unwrap();
     Note::new()
-        .set_morph(Note::subject, Id::<Asset>::new(*doc.id.get()))
+        .set(Note::subject, Id::<Asset>::new(*doc.id.get()))
         .set(Note::body, "on readme")
         .create(db)
         .await

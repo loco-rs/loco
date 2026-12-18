@@ -69,13 +69,13 @@ async fn table_counts(db: &Db) -> Value {
 /// museum.01 polymorphic: notes on two target types, filtered, loaded, read from the owning side.
 async fn m01(db: &Db) -> Value {
     Note::new()
-        .set_morph(Note::noteable, Id::<Gallery>::new(3))
+        .set(Note::noteable, Id::<Gallery>::new(3))
         .set(Note::body, "Empty for now")
         .create(db)
         .await
         .unwrap();
     Note::new()
-        .set_morph(Note::noteable, Noteable::Artwork(Id::new(7)))
+        .set(Note::noteable, Noteable::Artwork(Id::new(7)))
         .set(Note::body, "Deaccession")
         .create(db)
         .await

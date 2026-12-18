@@ -90,12 +90,12 @@ async fn t06(db: &Db) -> Value {
         .await
         .unwrap();
     let em = Entry::new()
-        .set_morph(Entry::entryable, m.id)
+        .set(Entry::entryable, m.id)
         .create(db)
         .await
         .unwrap();
     let ec = Entry::new()
-        .set_morph(Entry::entryable, c.id)
+        .set(Entry::entryable, c.id)
         .create(db)
         .await
         .unwrap();
