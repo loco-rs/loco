@@ -7,7 +7,7 @@ use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     seed_base(url, _scale, _seed).await?;
-    seedvary::vary(url).await
+    seedvary::vary_synth(url).await
 }
 
 async fn seed_base(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
