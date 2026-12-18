@@ -5,10 +5,8 @@
 use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError, RwLock, Weak};
-use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
@@ -1424,19 +1422,6 @@ impl<E: Primary> RawConnection<'_, E> {
 // The executor of the enclosing [`Db::scope`] or transaction block (D3822).
 tokio::task_local! { static SCOPED: Arc<dyn DynExec>; }
 
-pin_project_lite::pin_project! {
-    // `Db::scope`'s future: `fut` polled where it is, with `slot` in scope (D3837).
-    struct Scoped<F> { slot: Arc<dyn DynExec>, #[pin] fut: F }
-}
-
-impl<F: Future> Future for Scoped<F> {
-    type Output = F::Output;
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
-        let this = self.project();
-        SCOPED.sync_scope(Arc::clone(this.slot), || this.fut.poll(cx))
-    }
-}
-
 /// The process default database (D3822): the first pool opened, or [`Db::set_default`]'s.
 static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);
 
@@ -2149,10 +2134,24 @@ impl Db {
     /// A `transaction(..)` block inside scopes its own transaction.
     #[inline(always)]
     pub fn scope<F: Future>(&self, fut: F) -> impl Future<Output = F::Output> {
+        self.scope_with(move || fut)
+    }
+
+    /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
+    /// future is not moved in (D3838): `db.scope_with(|| handler(req))`.
+    #[inline(always)]
+    pub fn scope_with<F: Future>(
+        &self,
+        make: impl FnOnce() -> F,
+    ) -> impl Future<Output = F::Output> {
         let slot = self.scoped.clone();
-        Scoped {
-            slot: slot.unwrap_or_else(|| Arc::new(self.clone())),
-            fut,
+        let slot = slot.unwrap_or_else(|| Arc::new(self.clone()));
+        async move {
+            let mut fut = std::pin::pin!(make());
+            std::future::poll_fn(|cx| {
+                SCOPED.sync_scope(Arc::clone(&slot), || fut.as_mut().poll(cx))
+            })
+            .await
         }
     }
 

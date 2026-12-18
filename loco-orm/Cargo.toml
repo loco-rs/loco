@@ -37,8 +37,6 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "json",
 ] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
-# D3837: `Db::scope` polls the future in place; in the lock through tokio.
-pin-project-lite = "0.2"
 # D927: `stream(db)` polls the driver cursor; in the lock already through sqlx.
 futures-core = "0.3"
 chrono-tz = "0.10.4"
