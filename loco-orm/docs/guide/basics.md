@@ -483,7 +483,7 @@ checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (`update` moves the
 `.no_touch()`, `update_all` never does).
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
-readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+readable in the same expression, `book.change().set(Book::year_published, book.year_published + 1)`, and
 `update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
@@ -704,7 +704,7 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
 
-`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().x(..).update_all(db)`.
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
 not an `i64`; to match by key across tables use `.joins(Copy::book)`.
 
@@ -1939,7 +1939,7 @@ let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count(db).await?;
 Rails' *composite key parameters* and *forms* belong to the controller and the view: a
 Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
 into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
-create shapes (`OrderLine::new().order_id(7).line_no(1).sku(..).create(db)`), whose key
+create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create(db)`), whose key
 components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
 on both databases.
 
@@ -2204,7 +2204,7 @@ if let Error::Validation(errors) = err {
 ```
 
 **`change` borrows the record; `delete` consumes it.** After `change` the fields stay readable,
-and `account.change().balance(account.balance - amount)` is one expression. A deleted record
+and `account.change().set(Account::balance, account.balance - amount)` is one expression. A deleted record
 is gone (Rails freezes it), so keep what you need from it before `delete`.
 
 ```rust
