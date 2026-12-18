@@ -4,3 +4,8 @@
 2026-12-18T00:05:01Z   - rustdoc rc=0
 2026-12-18T00:05:01Z   - api_scan rc=0 api_scan: 0 violations over 5363 public items
 2026-12-18T00:05:01Z part a end
+2026-12-18T00:05:19Z part b start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:20:34Z   - repeat-1 8866 lines
+2026-12-18T00:28:02Z   - repeat-2 8866 lines
+2026-12-18T00:35:12Z   - repeat-3 8866 lines
+2026-12-18T00:35:12Z part b end
