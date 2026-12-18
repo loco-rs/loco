@@ -43,10 +43,10 @@ import sys
 AMBIENT = re.compile(
     r'^&?\s*(?:[A-Za-z_][\w]*\.)*(?:ctx|app_context|context|app_ctx|state|ctx_ref)\.db$'
 )
-BARE = re.compile(r'^&\s*(?:\*\s*)?(?:mut\s+)?([A-Za-z_]\w*)$|^([A-Za-z_]\w*)$')
+BARE = re.compile(r'^&\s*(?:\*\s*)?(?:mut\s+)?(\$?[A-Za-z_]\w*)$|^(\$?[A-Za-z_]\w*)$')
 EXEC_LIKE = re.compile(r'^&?\s*(?:mut\s+)?(?:[A-Za-z_]\w*\.)*[A-Za-z_]*(?:db|tx|conn|pool|txn)\w*$', re.I)
 TX_CLOSURE = re.compile(r'transaction(?:_with\w*)?\s*\(\s*(?:move\s+)?(?:async\s+)?(?:move\s+)?\|\s*(?:mut\s+)?(\w+)\s*(?::[^|]*)?\|')
-DB_NAME = re.compile(r'^(?:db|database|conn|connection|executor|exec|pool|[a-z_]*_db|db_[a-z_]*)$')
+DB_NAME = re.compile(r'^\$?(?:db|database|conn|connection|executor|exec|pool|[a-z_]*_db|db_[a-z_]*)$')
 IDENT_ROLE_TX = {'tx', 'txn', 'trx', 'transaction'}
 
 
