@@ -23,6 +23,7 @@ mod xi_callback_order;
 mod xi_clear_changes;
 mod xi_decimal_read;
 mod xi_destroyed_by_assoc;
+mod xi_distinct_group_calc;
 mod xi_enum_label;
 mod xi_error_size;
 mod xi_find_each_includes;
