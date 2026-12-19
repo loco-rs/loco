@@ -291,32 +291,41 @@ fn prepare(statement: Statement) -> Result<Query> {
     Ok(query)
 }
 
-pub(super) async fn fetch<'c, X>(
+// The statement is prepared before the future is made, so the future does not also carry it.
+pub(super) fn fetch<'c, 'w, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
-) -> Result<Vec<Row>>
+    warnings: &'w super::warnings::Slot,
+) -> impl Future<Output = Result<Vec<Row>>> + use<'c, 'w, X>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
-    let rows = super::warnings::watch(warnings, &sql, async {
-        query
-            .fetch_all(executor)
-            .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
-    })
-    .await?;
-    if let Some(first) = rows.first() {
-        warn_unknown_oids(first);
+    // The executor's own boxed future, made here: `Query::fetch_all` would keep the query in the
+    // future twice over.
+    let work = prepare(statement).map(|query| executor.fetch_all(query));
+    async move {
+        let work = work?;
+        let rows = super::warnings::watch(
+            warnings,
+            &sql,
+            std::pin::pin!(async {
+                work.await.map_err(|e| {
+                    super::attach(super::translate_for(e, Dialect::Postgres, read), &sql)
+                })
+            }),
+        )
+        .await?;
+        if let Some(first) = rows.first() {
+            warn_unknown_oids(first);
+        }
+        Ok(rows
+            .into_iter()
+            .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
+            .collect())
     }
-    Ok(rows
-        .into_iter()
-        .map(|row| Row::new(RowInner::Postgres(row)).with_local(local))
-        .collect())
 }
 
 /// Rails' "unknown OID" warning: a result column of a type this crate does not read natively is
@@ -415,7 +424,7 @@ pub(super) async fn copy_or_run(
     super::warnings::watch(
         &cfg.warnings,
         &sql,
-        copy_or_run_inner(conn, plan, statement, cfg),
+        std::pin::pin!(copy_or_run_inner(conn, plan, statement, cfg)),
     )
     .await
 }
@@ -490,24 +499,28 @@ pub(super) async fn stream_into<'c, X>(
     };
     // A warning is judged once the stream ends cleanly; it then arrives as the last item.
     let tail = out.clone();
-    let result = super::warnings::watch(warnings, &sql, async {
-        let mut rows = query.fetch(executor);
-        while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
-            let item = match next {
-                Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
-                Err(e) => Err(super::attach(
-                    super::translate_for(e, Dialect::Postgres, read),
-                    &sql,
-                )),
-            };
-            let failed = item.is_err();
-            if out.send(item).await.is_err() || failed {
-                // Already reported (or nobody is listening): no warning verdict on top.
-                return Err(crate::error::Error::PoolClosed);
+    let result = super::warnings::watch(
+        warnings,
+        &sql,
+        std::pin::pin!(async {
+            let mut rows = query.fetch(executor);
+            while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
+                let item = match next {
+                    Ok(row) => Ok(Row::new(RowInner::Postgres(row)).with_local(local)),
+                    Err(e) => Err(super::attach(
+                        super::translate_for(e, Dialect::Postgres, read),
+                        &sql,
+                    )),
+                };
+                let failed = item.is_err();
+                if out.send(item).await.is_err() || failed {
+                    // Already reported (or nobody is listening): no warning verdict on top.
+                    return Err(crate::error::Error::PoolClosed);
+                }
             }
-        }
-        Ok(())
-    })
+            Ok(())
+        }),
+    )
     .await;
     if let Err(e @ crate::error::Error::Warning(_)) = result {
         tail.send(Err(e)).await.ok();
@@ -516,58 +529,65 @@ pub(super) async fn stream_into<'c, X>(
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
 /// wait for the driver's end-of-results message.
-pub(super) async fn fetch_first<'c, X>(
+pub(super) fn fetch_first<'c, 'w, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
-) -> Result<Option<Row>>
+    warnings: &'w super::warnings::Slot,
+) -> impl Future<Output = Result<Option<Row>>> + use<'c, 'w, X>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(statement)?;
-    let row = super::warnings::watch(warnings, &sql, async {
-        query
-            .fetch_optional(executor)
-            .await
-            .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
-    })
-    .await?;
-    Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
+    let work = prepare(statement).map(|query| executor.fetch_optional(query));
+    async move {
+        let work = work?;
+        let row = super::warnings::watch(
+            warnings,
+            &sql,
+            std::pin::pin!(async {
+                work.await.map_err(|e| {
+                    super::attach(super::translate_for(e, Dialect::Postgres, read), &sql)
+                })
+            }),
+        )
+        .await?;
+        Ok(row.map(|row| Row::new(RowInner::Postgres(row)).with_local(local)))
+    }
 }
 
-pub(super) async fn execute<'c, X>(
+pub(super) fn execute<'c, 'w, X>(
     executor: X,
     statement: Statement,
-    warnings: &super::warnings::Slot,
-) -> Result<u64>
+    warnings: &'w super::warnings::Slot,
+) -> impl Future<Output = Result<u64>> + use<'c, 'w, X>
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let sql = statement.sql.shared();
     // A fixture set's batch (`Fixtures Load`, several `;\n`-joined statements with the values
     // written in) goes out as a simple query: a prepared statement holds one command.
-    if statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures") {
-        let done = super::warnings::watch(warnings, &sql, async {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))
-                .execute(executor)
-                .await
-                .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
-        })
+    let simple =
+        statement.binds.is_empty() && statement.label.is_some_and(|l| l.model == "Fixtures");
+    let work = if simple {
+        Ok(executor.execute(sqlx::raw_sql(sqlx::AssertSqlSafe(sql.clone()))))
+    } else {
+        prepare(statement).map(|query| executor.execute(query))
+    };
+    async move {
+        let work = work?;
+        let done = super::warnings::watch(
+            warnings,
+            &sql,
+            std::pin::pin!(async {
+                work.await
+                    .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
+            }),
+        )
         .await?;
-        return Ok(done.rows_affected());
+        Ok(done.rows_affected())
     }
-    let query = prepare(statement)?;
-    let done = super::warnings::watch(warnings, &sql, async {
-        query
-            .execute(executor)
-            .await
-            .map_err(|e| super::attach(translate(e, Dialect::Postgres), &sql))
-    })
-    .await?;
-    Ok(done.rows_affected())
 }
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {

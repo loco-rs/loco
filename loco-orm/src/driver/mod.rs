@@ -9,6 +9,50 @@ use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 use slots::Fut;
 
+/// A [`Pool`] call that answers on its first poll when the driver can (SQLite's direct path,
+/// no `await` inside) and boxes the waiting path otherwise, so a direct answer allocates no
+/// future. Lazy like an `async fn`: nothing runs before the first poll.
+pub(crate) enum Quick<'a, T> {
+    Start {
+        pool: &'a Pool,
+        statement: Option<Statement>,
+        direct: fn(&Pool, &Statement) -> Option<T>,
+        waited: fn(&'a Pool, Statement) -> Fut<'a, Result<T>>,
+    },
+    Waiting(Fut<'a, Result<T>>),
+}
+
+impl<T> Future for Quick<'_, T> {
+    type Output = Result<T>;
+
+    fn poll(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<T>> {
+        let this = self.get_mut();
+        if let Quick::Start {
+            pool,
+            statement,
+            direct,
+            waited,
+        } = this
+        {
+            // Taken on the first poll; a poll after a direct answer is a poll after completion.
+            let Some(statement) = statement.take() else {
+                return std::task::Poll::Pending;
+            };
+            if let Some(out) = direct(pool, &statement) {
+                return std::task::Poll::Ready(Ok(out));
+            }
+            *this = Quick::Waiting(waited(pool, statement));
+        }
+        match this {
+            Quick::Waiting(work) => work.as_mut().poll(cx),
+            Quick::Start { .. } => std::task::Poll::Pending,
+        }
+    }
+}
+
 /// Hands the array getters to a getter macro.
 macro_rules! arrays {
     ($m:ident) => {
@@ -426,10 +470,10 @@ fn discard_if_lost<T>(conn: &mut PgLease, out: &Result<T>) {
 /// (its connection goes through the pool's release check, which discards it) and the caller
 /// gets the connection-lost error of `phase`.
 #[cfg(feature = "postgres")]
-async fn bounded<T>(
+async fn bounded<T, F: std::future::Future<Output = Result<T>> + ?Sized>(
     limit: Option<Duration>,
     phase: crate::error::Phase,
-    work: impl std::future::Future<Output = Result<T>>,
+    work: std::pin::Pin<&mut F>,
 ) -> Result<T> {
     match limit {
         None => work.await,
@@ -524,15 +568,26 @@ impl Pool {
         })
     }
 
+    pub(crate) fn fetch(&self, statement: Statement) -> Quick<'_, Vec<Row>> {
+        Quick::Start {
+            pool: self,
+            statement: Some(statement),
+            direct: |pool, statement| match pool {
+                #[cfg(feature = "sqlite")]
+                Self::Sqlite(pool) => pool.try_direct(statement),
+                #[cfg(feature = "postgres")]
+                Self::Postgres(..) => None,
+            },
+            waited: Self::fetch_slow,
+        }
+    }
+
     #[inline(never)]
-    pub(crate) fn fetch(&self, statement: Statement) -> Fut<'_, Result<Vec<Row>>> {
+    fn fetch_slow(&self, statement: Statement) -> Fut<'_, Result<Vec<Row>>> {
         Box::pin(async move {
             match self {
                 #[cfg(feature = "sqlite")]
                 Self::Sqlite(pool) => {
-                    if let Some(rows) = pool.try_direct(&statement) {
-                        return Ok(rows);
-                    }
                     let mut conn = sqlite_acquire(pool).await?;
                     sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                     sqlite::fetch(&mut *conn, statement).await
@@ -543,7 +598,7 @@ impl Pool {
                     let out = bounded(
                         o.timeout,
                         Phase::BeforeSend,
-                        postgres::fetch(&mut *conn, statement, &o.warnings),
+                        std::pin::pin!(postgres::fetch(&mut *conn, statement, &o.warnings)),
                     )
                     .await;
                     discard_if_lost(&mut conn, &out);
@@ -580,7 +635,7 @@ impl Pool {
                     let out = bounded(
                         o.timeout,
                         Phase::BeforeSend,
-                        postgres::fetch(&mut *conn, statement, &o.warnings),
+                        std::pin::pin!(postgres::fetch(&mut *conn, statement, &o.warnings)),
                     )
                     .await;
                     discard_if_lost(&mut conn, &out);
@@ -607,7 +662,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch_first(&mut *conn, statement, &o.warnings),
+                    std::pin::pin!(postgres::fetch_first(&mut *conn, statement, &o.warnings)),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -616,43 +671,50 @@ impl Pool {
         }
     }
 
+    pub(crate) fn execute(&self, statement: Statement) -> Quick<'_, u64> {
+        Quick::Start {
+            pool: self,
+            statement: Some(statement),
+            direct: |pool, statement| match pool {
+                #[cfg(feature = "sqlite")]
+                Self::Sqlite(pool) => pool.try_execute(statement),
+                #[cfg(feature = "postgres")]
+                Self::Postgres(..) => None,
+            },
+            waited: Self::execute_slow,
+        }
+    }
+
     #[inline(never)]
-    pub(crate) fn execute(&self, statement: Statement) -> Fut<'_, Result<u64>> {
+    fn execute_slow(&self, statement: Statement) -> Fut<'_, Result<u64>> {
         Box::pin(async move {
             match self {
                 #[cfg(feature = "sqlite")]
                 Self::Sqlite(pool) => {
-                    if let Some(changed) = pool.try_execute(&statement) {
-                        return Ok(changed);
-                    }
                     let mut conn = sqlite_acquire(pool).await?;
                     sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                     sqlite::execute(&mut *conn, statement).await
                 }
                 #[cfg(feature = "postgres")]
                 Self::Postgres(pool, copy_at) => {
-                    match postgres::copy_plan(&statement, copy_at.copy_at) {
-                        Some(plan) => {
-                            let pool = pool.clone();
-                            let opts = copy_at.clone();
-                            detached(async move {
-                                let mut conn = pg_acquire(&pool, &opts).await?;
-                                postgres::copy_or_run(&mut conn, plan, statement, &opts).await
-                            })
-                            .await?
-                        }
-                        None => {
-                            let mut conn = pg_acquire(pool, copy_at).await?;
-                            let out = bounded(
-                                copy_at.timeout,
-                                Phase::AutocommitWrite,
-                                postgres::execute(&mut *conn, statement, &copy_at.warnings),
-                            )
-                            .await;
-                            discard_if_lost(&mut conn, &out);
-                            out
-                        }
+                    if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
+                        let pool = pool.clone();
+                        let opts = copy_at.clone();
+                        return detached(async move {
+                            let mut conn = pg_acquire(&pool, &opts).await?;
+                            postgres::copy_or_run(&mut conn, plan, statement, &opts).await
+                        })
+                        .await?;
                     }
+                    let mut conn = pg_acquire(pool, copy_at).await?;
+                    let out = bounded(
+                        copy_at.timeout,
+                        Phase::AutocommitWrite,
+                        std::pin::pin!(postgres::execute(&mut *conn, statement, &copy_at.warnings)),
+                    )
+                    .await;
+                    discard_if_lost(&mut conn, &out);
+                    out
                 }
             }
         })
@@ -945,10 +1007,12 @@ impl Conn {
                 Self::Postgres(Some(conn), o) => {
                     let key =
                         sqlx::query_scalar("SELECT pg_backend_pid()::int8").fetch_one(&mut **conn);
-                    let out = bounded(o.timeout, Phase::BeforeSend, async {
-                        key.await.map_err(|_| gone())
-                    });
-                    let out = out.await;
+                    let out = bounded(
+                        o.timeout,
+                        Phase::BeforeSend,
+                        std::pin::pin!(async { key.await.map_err(|_| gone()) }),
+                    )
+                    .await;
                     discard_if_lost(conn, &out);
                     out.ok()
                 }
@@ -969,10 +1033,11 @@ impl Conn {
                 }
                 #[cfg(feature = "postgres")]
                 Self::Postgres(conn, o) => {
+                    let lease = live(conn)?;
                     let out = bounded(
                         o.timeout,
                         Phase::BeforeSend,
-                        postgres::fetch(&mut **live(conn)?, statement, &o.warnings),
+                        std::pin::pin!(postgres::fetch(&mut **lease, statement, &o.warnings)),
                     )
                     .await;
                     if let (Err(Error::ConnectionLost { .. }), Some(c)) = (&out, conn.as_mut()) {
@@ -995,28 +1060,29 @@ impl Conn {
                 }
                 #[cfg(feature = "postgres")]
                 Self::Postgres(slot, copy_at) => {
-                    match postgres::copy_plan(&statement, copy_at.copy_at) {
-                        Some(plan) => {
-                            let copy = copy_at.clone();
-                            let mut conn = slot.take().ok_or_else(gone)?;
-                            let (conn, result) = detached(async move {
-                                let result =
-                                    postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
-                                (conn, result)
-                            })
-                            .await?;
-                            *slot = Some(conn);
-                            result
-                        }
-                        None => {
-                            bounded(
-                                copy_at.timeout,
-                                Phase::AutocommitWrite,
-                                postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
-                            )
-                            .await
-                        }
+                    if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
+                        let copy = copy_at.clone();
+                        let mut conn = slot.take().ok_or_else(gone)?;
+                        let (conn, result) = detached(async move {
+                            let result =
+                                postgres::copy_or_run(&mut conn, plan, statement, &copy).await;
+                            (conn, result)
+                        })
+                        .await?;
+                        *slot = Some(conn);
+                        return result;
                     }
+                    let lease = live(slot)?;
+                    bounded(
+                        copy_at.timeout,
+                        Phase::AutocommitWrite,
+                        std::pin::pin!(postgres::execute(
+                            &mut **lease,
+                            statement,
+                            &copy_at.warnings
+                        )),
+                    )
+                    .await
                 }
             }
         })
@@ -1055,11 +1121,15 @@ impl Tx {
                     // Under the deadline like any round-trip: on expiry the half-begun
                     // transaction is dropped, and its drop rolls back or closes the connection.
                     let deadline = copy_at.timeout.map(|d| (d, copy_at.lost.clone()));
-                    let tx = bounded(copy_at.timeout, Phase::InTransaction, async {
-                        opentx::PgTx::begin(conn, sql, deadline)
-                            .await
-                            .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
-                    })
+                    let tx = bounded(
+                        copy_at.timeout,
+                        Phase::InTransaction,
+                        std::pin::pin!(async {
+                            opentx::PgTx::begin(conn, sql, deadline)
+                                .await
+                                .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
+                        }),
+                    )
                     .await?;
                     *self = Self::Postgres(Some(tx), copy_at);
                 }
@@ -1070,8 +1140,31 @@ impl Tx {
 
     #[inline(never)]
     pub(crate) fn fetch(&mut self, statement: Statement) -> Fut<'_, Result<Vec<Row>>> {
+        // A block, not an `async fn`: an `async fn` keeps a second copy of the statement.
         Box::pin(async move {
-            let out = in_transaction(self.fetch_inner(statement).await);
+            let out = match self {
+                Self::Pending(_) | Self::Gone => Err(not_begun()),
+                #[cfg(feature = "sqlite")]
+                Self::Sqlite(tx) => {
+                    sqlite::note_tx_state(tx, statement.sql.as_str());
+                    sqlite::fetch(&mut **tx, statement).await
+                }
+                // `if let` on the `Option`, not `match` on a `Result`: the scrutinee lives across the await.
+                #[cfg(feature = "postgres")]
+                Self::Postgres(tx, o) => {
+                    if let Some(tx) = tx.as_mut() {
+                        bounded(
+                            o.timeout,
+                            Phase::InTransaction,
+                            std::pin::pin!(postgres::fetch(&mut **tx, statement, &o.warnings)),
+                        )
+                        .await
+                    } else {
+                        Err(gone())
+                    }
+                }
+            };
+            let out = in_transaction(out);
             self.abandon_if_lost(&out);
             out
         })
@@ -1113,67 +1206,59 @@ impl Tx {
         let _ = out;
     }
 
-    async fn fetch_inner(&mut self, statement: Statement) -> Result<Vec<Row>> {
-        match self {
-            Self::Pending(_) | Self::Gone => Err(not_begun()),
-            #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => {
-                sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::fetch(&mut **tx, statement).await
-            }
-            #[cfg(feature = "postgres")]
-            Self::Postgres(tx, o) => {
-                bounded(
-                    o.timeout,
-                    Phase::InTransaction,
-                    postgres::fetch(&mut **live(tx)?, statement, &o.warnings),
-                )
-                .await
-            }
-        }
-    }
-
     #[inline(never)]
     pub(crate) fn execute(&mut self, statement: Statement) -> Fut<'_, Result<u64>> {
+        // A block, not an `async fn`: an `async fn` keeps a second copy of the statement.
         Box::pin(async move {
-            let out = in_transaction(self.execute_inner(statement).await);
+            let out = match self {
+                Self::Pending(_) | Self::Gone => Err(not_begun()),
+                #[cfg(feature = "sqlite")]
+                Self::Sqlite(tx) => {
+                    sqlite::note_tx_state(tx, statement.sql.as_str());
+                    sqlite::execute(&mut **tx, statement).await
+                }
+                #[cfg(feature = "postgres")]
+                Self::Postgres(slot, copy_at) => {
+                    if let Some(plan) = postgres::copy_plan(&statement, copy_at.copy_at) {
+                        Self::copy_in(slot, copy_at, plan, statement).await
+                    } else if let Some(tx) = slot.as_mut() {
+                        bounded(
+                            copy_at.timeout,
+                            Phase::InTransaction,
+                            std::pin::pin!(postgres::execute(
+                                &mut **tx,
+                                statement,
+                                &copy_at.warnings
+                            )),
+                        )
+                        .await
+                    } else {
+                        Err(gone())
+                    }
+                }
+            };
+            let out = in_transaction(out);
             self.abandon_if_lost(&out);
             out
         })
     }
 
-    async fn execute_inner(&mut self, statement: Statement) -> Result<u64> {
-        match self {
-            Self::Pending(_) | Self::Gone => Err(not_begun()),
-            #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => {
-                sqlite::note_tx_state(tx, statement.sql.as_str());
-                sqlite::execute(&mut **tx, statement).await
-            }
-            #[cfg(feature = "postgres")]
-            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
-            {
-                Some(plan) => {
-                    let copy = copy_at.clone();
-                    let mut tx = slot.take().ok_or_else(gone)?;
-                    let (tx, result) = detached(async move {
-                        let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
-                        (tx, result)
-                    })
-                    .await?;
-                    *slot = Some(tx);
-                    result
-                }
-                None => {
-                    bounded(
-                        copy_at.timeout,
-                        Phase::InTransaction,
-                        postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
-                    )
-                    .await
-                }
-            },
-        }
+    #[cfg(feature = "postgres")]
+    async fn copy_in(
+        slot: &mut Option<opentx::PgTx>,
+        copy_at: &PgOpts,
+        plan: copy::Plan,
+        statement: Statement,
+    ) -> Result<u64> {
+        let copy = copy_at.clone();
+        let mut tx = slot.take().ok_or_else(gone)?;
+        let (tx, result) = detached(async move {
+            let result = postgres::copy_or_run(&mut tx, plan, statement, &copy).await;
+            (tx, result)
+        })
+        .await?;
+        *slot = Some(tx);
+        result
     }
 
     pub(crate) fn commit(self) -> Fut<'static, Result<()>> {
@@ -1194,12 +1279,16 @@ impl Tx {
                     .map_err(|e| commit_error(e, Dialect::Sqlite)),
                 #[cfg(feature = "postgres")]
                 Self::Postgres(tx, o) => {
-                    bounded(o.timeout, Phase::Commit, async move {
-                        tx.ok_or_else(gone)?
-                            .end(sql)
-                            .await
-                            .map_err(|e| commit_error(e, Dialect::Postgres))
-                    })
+                    bounded(
+                        o.timeout,
+                        Phase::Commit,
+                        std::pin::pin!(async move {
+                            tx.ok_or_else(gone)?
+                                .end(sql)
+                                .await
+                                .map_err(|e| commit_error(e, Dialect::Postgres))
+                        }),
+                    )
                     .await
                 }
             }
@@ -1221,12 +1310,16 @@ impl Tx {
                 Self::Sqlite(tx) => tx.end(sql).await.map_err(|e| translate(e, Dialect::Sqlite)),
                 #[cfg(feature = "postgres")]
                 Self::Postgres(tx, o) => {
-                    bounded(o.timeout, Phase::InTransaction, async move {
-                        tx.ok_or_else(gone)?
-                            .end(sql)
-                            .await
-                            .map_err(|e| translate(e, Dialect::Postgres))
-                    })
+                    bounded(
+                        o.timeout,
+                        Phase::InTransaction,
+                        std::pin::pin!(async move {
+                            tx.ok_or_else(gone)?
+                                .end(sql)
+                                .await
+                                .map_err(|e| translate(e, Dialect::Postgres))
+                        }),
+                    )
                     .await
                 }
             }
@@ -1282,20 +1375,23 @@ fn live<T>(slot: &mut Option<T>) -> Result<&mut T> {
 /// cancellable. The caller's handle is then `gone` (a cancelled write inside a transaction
 /// loses the transaction, as a lost connection would).
 #[cfg(feature = "postgres")]
-async fn detached<T, F>(work: F) -> Result<T>
+fn detached<T, F>(work: F) -> impl std::future::Future<Output = Result<T>>
 where
     T: Send + 'static,
     F: std::future::Future<Output = T> + Send + 'static,
 {
-    tokio::spawn(work).await.map_err(|e| {
-        Error::Database(DatabaseError {
-            code: None,
-            message: format!("copy task failed: {e}"),
-            dialect: Dialect::Postgres,
-            statement: None,
-            connection_pool: None,
+    let task = tokio::spawn(work);
+    async move {
+        task.await.map_err(|e| {
+            Error::Database(DatabaseError {
+                code: None,
+                message: format!("copy task failed: {e}"),
+                dialect: Dialect::Postgres,
+                statement: None,
+                connection_pool: None,
+            })
         })
-    })
+    }
 }
 
 /// Record `sql` on a database error: Rails' `StatementInvalid#sql`.

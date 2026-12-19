@@ -1215,11 +1215,14 @@ impl<C: SlotConn> SlotPool<C> {
         })
     }
 
-    pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
-        let started = Instant::now();
-        let mut lease = self.checkout_lazy_within(timeout, started).await?;
-        lease.connect_within(Wait { timeout, started }).await?;
-        Ok(lease)
+    /// Boxed: the slow path, kept out of the futures that wrap [`checkout`](Self::checkout).
+    pub(crate) fn checkout_within(&self, timeout: Duration) -> Fut<'_, Result<Lease<C>>> {
+        Box::pin(async move {
+            let started = Instant::now();
+            let mut lease = self.checkout_lazy_within(timeout, started).await?;
+            lease.connect_within(Wait { timeout, started }).await?;
+            Ok(lease)
+        })
     }
 
     /// `checkout` with one attempt to connect: a failure is returned, not retried until the
