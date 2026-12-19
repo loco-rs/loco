@@ -30,7 +30,7 @@ pub struct Gadget {
     pub name: String,
 }
 
-const fn bolts() -> i32 {
+fn bolts() -> i32 {
     7
 }
 
@@ -95,7 +95,7 @@ impl Callbacks for Stamp {
         if op == Op::Create {
             self.clone()
                 .change()
-                .set(Self::title, "before".to_owned())
+                .set(Stamp::title, "before".to_owned())
                 .update()
                 .on(tx)
                 .await?;
@@ -132,8 +132,8 @@ impl Callbacks for Probe {
         if self.title == "parent" {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
                 Box::pin(
-                    Self::new()
-                        .set(Self::title, "child")
+                    Probe::new()
+                        .set(Probe::title, "child")
                         .create()
                         .on(tx)
                         .into_future(),

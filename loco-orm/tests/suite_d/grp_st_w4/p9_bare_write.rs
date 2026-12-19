@@ -62,8 +62,8 @@ pub struct P9Bare {
 impl Callbacks for P9Bare {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         ran("before_create");
-        if let Some(title) = new.get(Self::title) {
-            new.set(Self::title, title.to_uppercase());
+        if let Some(title) = new.get(P9Bare::title) {
+            new.set(P9Bare::title, title.to_uppercase());
         }
         Ok(())
     }

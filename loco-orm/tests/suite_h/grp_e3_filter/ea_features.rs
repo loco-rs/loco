@@ -196,7 +196,7 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
     );
     let sums = Item::group(Item::shop_id).sum(Item::price).on(db).await?;
     let mut sums: Vec<_> = sums.into_values().flatten().collect();
-    sums.sort_unstable();
+    sums.sort();
     assert_eq!(sums, [7, 10]);
     let means = Item::group(Item::shop_id)
         .average(Item::price)

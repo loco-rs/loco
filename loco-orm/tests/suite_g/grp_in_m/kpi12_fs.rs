@@ -59,7 +59,7 @@ async fn each_db(
     scratch::Held::new(out, guards)
 }
 
-const fn when(secs: i64, micros: u32) -> Timestamp {
+fn when(secs: i64, micros: u32) -> Timestamp {
     Timestamp::from_timestamp(secs, micros * 1000).unwrap()
 }
 

@@ -62,7 +62,7 @@ const PG_DDL: [&str; 3] = [
     marks bigint[], moods kt_mood[] NOT NULL)",
 ];
 
-const fn when(secs: i64, micros: u32) -> Timestamp {
+fn when(secs: i64, micros: u32) -> Timestamp {
     Timestamp::from_timestamp(secs, micros * 1000).unwrap()
 }
 

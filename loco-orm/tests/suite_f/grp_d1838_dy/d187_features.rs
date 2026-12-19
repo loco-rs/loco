@@ -126,7 +126,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
         )]
     );
 
-    let ((), delete) = sent(&log, moved.destroy().on(db)).await?;
+    let (_, delete) = sent(&log, moved.destroy().on(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "d187_books" WHERE {}"#, both(1))]

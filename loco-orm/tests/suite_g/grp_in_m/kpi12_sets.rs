@@ -348,7 +348,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     Ok(())
 }
 
-/// `page.distinct_on` is PostgreSQL only and has no typed API in loco-orm: nothing to run.
+/// page.distinct_on is PostgreSQL only and has no typed API in loco-orm: nothing to run.
 async fn each_db(
     name: &str,
     opts: impl Fn(ConnectOptions) -> ConnectOptions,

@@ -5407,7 +5407,7 @@ impl Transaction<'_> {
         match outcome {
             Ok(()) => after_commit_callbacks(deferred, &pool, callback_error).await,
             Err(error) => {
-                for d in Deferred::dedupe(deferred).into_iter() {
+                for d in Deferred::dedupe(deferred) {
                     d.rolled_back().ok();
                 }
                 Err(error)

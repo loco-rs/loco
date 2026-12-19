@@ -30,7 +30,7 @@ pub struct Plain {
 }
 
 /// Rails `composed_of :address, mapping: [%w(street street), %w(city city)], allow_nil: true`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct Address {
     pub street: String,
     pub city: String,

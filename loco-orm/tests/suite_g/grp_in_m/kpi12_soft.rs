@@ -59,7 +59,7 @@ impl Callbacks for Doc {
         op: Op,
         _db: &E,
     ) -> Result<()> {
-        if let Some(title) = draft.get(Self::title) {
+        if let Some(title) = draft.get(Doc::title) {
             note("before_write", op, &title);
             if title.ends_with("-halt") {
                 return Err(Error::aborted::<Self>(op));
@@ -120,7 +120,7 @@ fn hooks(title: &str) -> Vec<(&'static str, Op)> {
         .collect()
 }
 
-/// soft.delete / restore / `force_delete` / `only_deleted` / `with_deleted` on a model without
+/// soft.delete / restore / force_delete / only_deleted / with_deleted on a model without
 /// callbacks, on the executor as given.
 async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let stem = unique("n");
@@ -171,8 +171,8 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     Ok(())
 }
 
-/// `hook.before_write` / `after_write` (and, with `check_commits` once the outermost
-/// transaction ended, `after_commit`) on a soft-delete model with callbacks, which writes only
+/// hook.before_write / after_write (and, with `check_commits` once the outermost
+/// transaction ended, after_commit) on a soft-delete model with callbacks, which writes only
 /// through a transaction.
 async fn hook_battery(
     tx: &(impl loco_orm::InTransaction + loco_orm::Primary),
@@ -292,7 +292,7 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
     Ok(())
 }
 
-/// `hook.after_commit`, once the outermost transaction (if any) has ended: a committed
+/// hook.after_commit, once the outermost transaction (if any) has ended: a committed
 /// transaction runs it once per row, for the row's last state (a created-then-renamed row
 /// reports `Create` with the new title, a created-then-deleted one `Delete`); a rolled-back
 /// one never does.

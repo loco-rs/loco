@@ -19,7 +19,7 @@ use loco_orm::{raw, Dialect, Key};
 use serde::{Deserialize, Serialize};
 
 /// `store :settings, accessors: [:color, :homepage]`: the typed document.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
@@ -28,7 +28,7 @@ pub struct Settings {
 }
 
 /// `store :spouse, accessors: [:name], prefix: :partner`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Spouse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,

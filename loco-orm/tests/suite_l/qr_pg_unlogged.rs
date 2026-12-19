@@ -42,7 +42,7 @@ async fn adapters__postgresql__create_unlogged_tables__test_logged_by_default() 
     run(&db, |s| {
         s.create_table("things", |t| {
             t.id();
-        });
+        })
     })
     .await;
     assert_eq!(persistence(&db, "things").await, "p");
@@ -59,7 +59,7 @@ async fn adapters__postgresql__create_unlogged_tables__test_unlogged_in_test_env
     run(&db, |s| {
         s.create_table("things", |t| {
             t.id();
-        });
+        })
     })
     .await;
     set_create_unlogged_tables(false);
@@ -76,7 +76,7 @@ async fn adapters__postgresql__create_unlogged_tables__test_not_changed_in_chang
     run(&db, |s| {
         s.create_table("things", |t| {
             t.id();
-        });
+        })
     })
     .await;
     set_create_unlogged_tables(true);

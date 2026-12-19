@@ -306,7 +306,7 @@ async fn guide_strict_log(db: &Db) -> Result<()> {
     db.on_strict_loading_violation(move |e| {
         sink.lock()
             .unwrap()
-            .push((e.owner().to_owned(), e.association().to_owned()));
+            .push((e.owner().to_owned(), e.association().to_owned()))
     });
     let owners = Owner::query().strict_loading().all().on(db).await?;
     assert!(matches!(

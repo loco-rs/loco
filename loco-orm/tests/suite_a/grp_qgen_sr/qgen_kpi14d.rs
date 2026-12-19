@@ -32,7 +32,7 @@ use loco_orm::Reflect as _;
 
 struct Rng(u64);
 impl Rng {
-    const fn next(&mut self) -> u64 {
+    fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -332,7 +332,7 @@ fn apply(m: &mut Model, step: &Step) {
                 .get_mut(t)
                 .unwrap()
                 .checks
-                .push((n.clone(), c.clone(), sql.clone()));
+                .push((n.clone(), c.clone(), sql.clone()))
         }
         Step::RemoveCheck(t, n, _) => m.tables.get_mut(t).unwrap().checks.retain(|k| &k.0 != n),
     }

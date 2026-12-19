@@ -20,12 +20,12 @@ pub struct Post {
 
 impl Post {
     /// A condition scope.
-    fn popular() -> Cond<Self> {
-        Self::views.ge(10)
+    fn popular() -> Cond<Post> {
+        Post::views.ge(10)
     }
     /// A query scope.
-    fn top(q: Query<Self>) -> Query<Self> {
-        q.order(Self::views.desc()).limit(2)
+    fn top(q: Query<Post>) -> Query<Post> {
+        q.order(Post::views.desc()).limit(2)
     }
 }
 

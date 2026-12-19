@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::*;
+use super::{humanize, interpolate, ErrorKey, ErrorKind, Messages};
 
 /// The indices of the entries a `strict` rule filed. Boxed in [`ValidationErrors`] so an error set without one
 /// stays one pointer wide: `Error` carries a `ValidationErrors` inline.
@@ -365,10 +365,10 @@ impl ValidationErrors {
     }
 
     /// The failures filed under exactly this name, kinds and messages.
-    pub(crate) fn under<'a>(
-        &'a self,
+    pub(crate) fn under(
+        &self,
         name: impl Into<String>,
-    ) -> impl Iterator<Item = (&'a ErrorKind, &'a str)> + 'a {
+    ) -> impl Iterator<Item = (&ErrorKind, &str)> + '_ {
         let name: String = name.into();
         self.errors
             .iter()

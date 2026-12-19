@@ -114,7 +114,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
-    assert!(under.iter().all(LoadedComment::is_strict_loading));
+    assert!(under.iter().all(|c| c.is_strict_loading()));
     // ... and in the other call order.
     let taggings = Tagging::query()
         .strict_loading()
@@ -124,7 +124,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
     assert_eq!(under.len(), 1);
-    assert!(under.iter().all(LoadedComment::is_strict_loading));
+    assert!(under.iter().all(|c| c.is_strict_loading()));
     // Unmarked: free.
     let taggings = Tagging::query()
         .includes(Tagging::taggable.under::<Post, _>(Post::comments))

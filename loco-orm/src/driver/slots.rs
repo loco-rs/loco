@@ -164,7 +164,7 @@ impl Default for Settings {
 }
 
 /// Rails' `pool.stat`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stat {
     /// The pool's size; `None` is unlimited.
     pub size: Option<usize>,

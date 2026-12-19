@@ -1,5 +1,5 @@
 //! D1940: a `belongs_to` `dependent: :destroy` destroys its target as itself (Rails sets
-//! `destroyed_by_association` for `has_one` / `has_many` only), and a `restrict` refusal reads as
+//! `destroyed_by_association` for has_one / has_many only), and a `restrict` refusal reads as
 //! Rails' `DeleteRestrictionError` ("Cannot delete record because of dependent <name>").
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

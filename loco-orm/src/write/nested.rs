@@ -1150,7 +1150,7 @@ pub struct ScopedGraph<M: Keyed + Writable, S, K> {
 }
 
 impl<M: Keyed + Writable, S> ScopedGraph<M, S, ()> {
-    pub(crate) fn new(query: crate::query::Query<M, S, ()>) -> Self {
+    pub(crate) const fn new(query: crate::query::Query<M, S, ()>) -> Self {
         Self {
             query,
             graph: Graph::unshaped(),

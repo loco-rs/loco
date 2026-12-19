@@ -19,7 +19,7 @@ pub struct Item {
     pub updated_at: Timestamp,
 }
 
-const fn at(secs: i64) -> Timestamp {
+fn at(secs: i64) -> Timestamp {
     chrono::DateTime::from_timestamp(secs, 0).unwrap()
 }
 

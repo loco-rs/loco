@@ -15,7 +15,7 @@ fn s(pairs: Pairs<'_>) -> PoolSettings {
     PoolSettings::from_pairs(pairs).unwrap()
 }
 
-const fn secs(n: u64) -> Option<Duration> {
+fn secs(n: u64) -> Option<Duration> {
     Some(Duration::from_secs(n))
 }
 

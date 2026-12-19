@@ -198,6 +198,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         .await
         .unwrap();
     assert!(!m
+        .clone()
         .change()
         .set(
             PostgresqlNetworkAddress::cidr_address,
@@ -205,6 +206,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         )
         .has_changes_to_save());
     assert!(m
+        .clone()
         .change()
         .set(
             PostgresqlNetworkAddress::cidr_address,
@@ -212,6 +214,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         )
         .has_changes_to_save());
     assert!(m
+        .clone()
         .change()
         .set(
             PostgresqlNetworkAddress::cidr_address,
@@ -236,6 +239,7 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
         .unwrap();
     let swapped = m.mac_address.unwrap().to_string().to_uppercase();
     assert!(!m
+        .clone()
         .change()
         .set(PostgresqlNetworkAddress::mac_address, Some(mac(&swapped)))
         .has_changes_to_save());
@@ -286,6 +290,7 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
         .await
         .unwrap();
     assert!(some
+        .clone()
         .change()
         .set(PostgresqlNetworkAddress::cidr_address, None)
         .has_changes_to_save());

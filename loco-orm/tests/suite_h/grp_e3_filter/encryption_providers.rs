@@ -1,4 +1,4 @@
-//! Key providers, encryption contexts and `MessagePack` binary columns (D1300–D1302).
+//! Key providers, encryption contexts and MessagePack binary columns (D1300–D1302).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::crypto::{

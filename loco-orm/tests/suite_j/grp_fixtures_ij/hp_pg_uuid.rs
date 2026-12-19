@@ -226,10 +226,12 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
         })
         .collect();
     assert!(!model
+        .clone()
         .change()
         .set(UuidType::guid, guid(swapped.as_str()))
         .has_changes_to_save());
     assert!(!model
+        .clone()
         .change()
         .set(UuidType::guid, guid(format!("{{{swapped}}}")))
         .has_changes_to_save());

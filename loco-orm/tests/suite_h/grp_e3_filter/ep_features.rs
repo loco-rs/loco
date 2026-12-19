@@ -23,7 +23,7 @@ pub struct Shop {
     pub meta: Json<Meta>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Meta {
     pub note: String,
 }

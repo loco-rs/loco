@@ -156,8 +156,8 @@ fn remove_reference_if_exists(s: &mut Schema) {
 }
 
 /// Rails `Table#index`, `#references`, `#remove_references`, `#foreign_key`,
-/// `#remove_index` (`schema_definitions.rb`) call `raise_on_if_exist_options`: the
-/// options are an `ArgumentError` inside `change_table` ("Option `if_not_exists` will be
+/// `#remove_index` (schema_definitions.rb) call `raise_on_if_exist_options`: the
+/// options are an ArgumentError inside `change_table` ("Option if_not_exists will be
 /// ignored"), while `Schema::add_index(..).if_not_exists()` and friends keep them.
 #[tokio::test]
 #[allow(clippy::type_complexity)]

@@ -612,7 +612,7 @@ impl Node {
             }
             Self::In { expr, list, .. } => {
                 expr.collect_columns(out);
-                for n in list.iter() {
+                for n in list {
                     n.collect_columns(out);
                 }
             }

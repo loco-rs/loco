@@ -1978,7 +1978,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        ast.group_by = nodes.clone();
+        ast.group_by.clone_from(&nodes);
         Grouped {
             ast,
             key: nodes,
@@ -3752,7 +3752,7 @@ impl<S, M, K> Grouped<S, M, K> {
     {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
-        self.ast.group_by = nodes.clone();
+        self.ast.group_by.clone_from(&nodes);
         Grouped {
             ast: self.ast,
             key: nodes,
@@ -4023,7 +4023,7 @@ impl<S, T> Select<S, T> {
 
     /// [`includes`](Self::includes) under Rails' `preload` name.
     #[must_use]
-    pub fn preload<R, I>(self, relation: R) -> Self
+    pub const fn preload<R, I>(self, relation: R) -> Self
     where
         R: Relation,
         R::Source: Within<S, I>,

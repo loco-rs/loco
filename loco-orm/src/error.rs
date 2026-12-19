@@ -455,7 +455,7 @@ impl<'a> Messages<'a> {
 
     /// True when the column has no message.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 

@@ -344,7 +344,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Ok(())
 }
 
-const fn rendered(dialect: Dialect) -> Vec<String> {
+fn rendered(dialect: Dialect) -> Vec<String> {
     let _ = dialect;
     Vec::new()
 }

@@ -546,7 +546,7 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
             q = if kind == "json" {
                 q.bind(serde_json::json!({ "b": 1, "a": r }))
             } else {
-                q.bind(f64::from(r) + 0.123_456_789_012_345_67)
+                q.bind(r as f64 + 0.123_456_789_012_345_67)
             };
         }
         let n = q.run().on(&db).await;

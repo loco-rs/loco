@@ -185,7 +185,7 @@ async fn extensions_and_column() {
     // test_disable_enable_hstore (force: :cascade drops the columns, restored by the schema load).
     assert!(schema.extension_enabled("hstore").await.unwrap());
     run(&db, 20_241_000_000_002, |s| {
-        s.disable_extension_cascade("hstore");
+        s.disable_extension_cascade("hstore")
     })
     .await
     .unwrap();
@@ -621,7 +621,7 @@ impl TagCollection {
                 .collect(),
         )
     }
-    const fn to_hash(&self) -> &BTreeMap<String, String> {
+    fn to_hash(&self) -> &BTreeMap<String, String> {
         &self.0
     }
 }

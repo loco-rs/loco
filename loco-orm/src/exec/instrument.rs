@@ -1680,7 +1680,7 @@ enum NamePart {
 }
 
 /// The part of `payload[:name]` that a statement kind decides.
-fn name_part(kind: crate::ast::StatementKind) -> NamePart {
+const fn name_part(kind: crate::ast::StatementKind) -> NamePart {
     use crate::ast::StatementKind as K;
     match kind {
         K::Schema => NamePart::Whole("SCHEMA"),

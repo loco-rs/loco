@@ -1818,7 +1818,7 @@ pub trait Keyed: Ordered {
             let mut out = Vec::with_capacity(unique.len());
             for key in &unique {
                 if let Some(row) = by_key.get(key) {
-                    out.push(row.clone())
+                    out.push(row.clone());
                 } else {
                     // Rails' `ids.uniq`: each id is named and counted once.
                     let asked: Vec<&Self::Key> = unique.iter().collect();

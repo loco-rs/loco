@@ -1,7 +1,7 @@
 //! `has_many(.., as = field)` on a single-table-inheritance subtype (unit XE, D1836). Rails `book.reviews`
 //! on `class Book < Product` with `has_many :reviews, as: :reviewable` on `Product` asks for
 //! `reviewable_type = 'Product'` (`polymorphic_name` is the `base_class` name). `sti(.., base = Product)` says so.
-//! The corpus app `catalog` runs the same shape against `ActiveRecord`. SQLite always, Postgres when `ORM_PG_URL` is set.
+//! The corpus app `catalog` runs the same shape against ActiveRecord. SQLite always, Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

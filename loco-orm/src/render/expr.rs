@@ -56,7 +56,7 @@ pub enum Op {
 }
 
 impl Op {
-    fn text(self) -> &'static str {
+    const fn text(self) -> &'static str {
         match self {
             Self::Eq | Self::Ne | Self::Gt | Self::Ge | Self::Lt | Self::Le => {
                 self.comparison_text()
@@ -190,7 +190,7 @@ pub enum Side {
 
 /// `common_inner_expr_well_known_greater_precedence`: the inner expression binds tighter
 /// than `outer`, so no parentheses.
-fn greater_precedence(inner: Prec, outer: Op) -> bool {
+const fn greater_precedence(inner: Prec, outer: Op) -> bool {
     match inner {
         Prec::Atom => true,
         Prec::Custom | Prec::Unary => false,

@@ -20,7 +20,7 @@ pub struct Shape {
     pub axis: Option<Line>,
 }
 
-const fn p(x: f64, y: f64) -> Point {
+fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 

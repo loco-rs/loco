@@ -5,7 +5,7 @@
 //! ratio is loco / raw. A ratio over 1.5 is flagged.
 //!
 //!   cargo bench -p loco-orm --features sqlite,postgres --bench kpi17
-//!   `KPI17_RUNS=9` `KPI17_SCALE=2` ...     (more passes / more iterations)
+//!   KPI17_RUNS=9 KPI17_SCALE=2 ...     (more passes / more iterations)
 //!
 //! The raw side sends the statements a careful hand-written program would send (`RETURNING *`,
 //! one multi-row `INSERT`, one `IN` query per preload level) and decodes from the row buffer.
@@ -48,7 +48,7 @@ pub struct Comment {
     pub body: String,
 }
 
-/// Rows of the `insert_many` op: 1000, or `KPI17_IM_ROWS` to look for where `COPY` pays off.
+/// Rows of the insert_many op: 1000, or `KPI17_IM_ROWS` to look for where `COPY` pays off.
 fn im_rows() -> usize {
     std::env::var("KPI17_IM_ROWS")
         .ok()

@@ -1,4 +1,4 @@
-//! Unit AW (D252): `HasOneOf::set_over`, a `has_one` writer for an owner that already holds its
+//! Unit AW (D252): `HasOneOf::set_over`, a has_one writer for an owner that already holds its
 //! target. Runs on SQLite always and on Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`
 //! §140 is `guide_example`.
 
@@ -64,8 +64,8 @@ impl Callbacks for Captain {
     }
 
     async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
-        if self.related(Self::ship).exists().on(db).await? {
-            return Err(Error::aborted::<Self>(Op::Delete));
+        if self.related(Captain::ship).exists().on(db).await? {
+            return Err(Error::aborted::<Captain>(Op::Delete));
         }
         Ok(())
     }

@@ -28,7 +28,7 @@ fn take() -> Vec<String> {
     )
 }
 
-const fn kind<T>(member: &Member<'_, T>) -> &'static str {
+fn kind<T>(member: &Member<'_, T>) -> &'static str {
     if member.stored().is_some() {
         "stored"
     } else {

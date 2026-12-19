@@ -70,7 +70,7 @@ macro_rules! cell {
     };
 }
 
-const fn when(secs: i64, micros: u32) -> Timestamp {
+fn when(secs: i64, micros: u32) -> Timestamp {
     Timestamp::from_timestamp(secs, micros * 1000).unwrap()
 }
 
@@ -1576,11 +1576,11 @@ const SQ_TM: &str = "CREATE TABLE kv_tm (id INTEGER PRIMARY KEY AUTOINCREMENT, a
 const PG_TM: &str = "CREATE TABLE kv_tm (id bigserial PRIMARY KEY, at timestamptz NOT NULL, \
                      day date NOT NULL, clock time NOT NULL)";
 
-const fn ymd(y: i32, m: u32, dd: u32) -> Date {
+fn ymd(y: i32, m: u32, dd: u32) -> Date {
     NaiveDate::from_ymd_opt(y, m, dd).unwrap()
 }
 
-const fn noon() -> Time {
+fn noon() -> Time {
     Time::from_hms_opt(12, 0, 0).unwrap()
 }
 
@@ -3221,7 +3221,7 @@ async fn array_edge(d: &str, db: &Db) -> Result<()> {
         "{d}"
     );
     assert_eq!(
-        Ar::filter(Ar::tags.contains(vec!["a,b".to_string(), String::new()]))
+        Ar::filter(Ar::tags.contains(vec!["a,b".to_string(), "".to_string()]))
             .count()
             .on(db)
             .await?,
@@ -3382,6 +3382,6 @@ async fn s_col_db_default() {
 }
 
 #[allow(dead_code)]
-const fn _keep(_: Date, _: Time, _: Uuid) {
+fn _keep(_: Date, _: Time, _: Uuid) {
     let _ = when(0, 0);
 }

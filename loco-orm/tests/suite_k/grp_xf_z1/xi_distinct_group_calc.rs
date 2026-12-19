@@ -1,5 +1,5 @@
 //! `distinct.group(..).sum(:col)` and `.average(:col)` are `SUM(DISTINCT col)` / `AVG(DISTINCT col)` in each group, as Rails
-//! builds them. The expected values are `ActiveRecord` 8.1's output on the same rows. SQLite always, Postgres when `ORM_PG_URL` is set.
+//! builds them. The expected values are ActiveRecord 8.1's output on the same rows. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;

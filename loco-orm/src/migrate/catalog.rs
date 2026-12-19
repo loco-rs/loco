@@ -1301,7 +1301,7 @@ impl Catalog {
     ) -> Vec<String> {
         fn collect<'a>(op: &'a DdlOp, out: &mut Vec<&'a String>) {
             if let DdlOp::Bulk { ops, .. } = op {
-                for o in ops.iter() {
+                for o in ops {
                     collect(o, out);
                 }
             } else if let Some(t) = rebuilt_table(op) {

@@ -1156,7 +1156,7 @@ impl Fixtures {
     async fn check_foreign_keys<E: Primary>(&self, db: &E) -> Result<()> {
         let mine: Vec<&str> = self.tables.iter().map(|t| t.table).collect();
         if db.dialect() == Dialect::Postgres {
-            check_postgres_foreign_keys(db, &mine).await?
+            check_postgres_foreign_keys(db, &mine).await?;
         } else {
             // Rails' SQLite adapter: "Foreign key violations found: <tables>".
             let rows = db.__fetch(plain("PRAGMA foreign_key_check")).await?;
@@ -2124,7 +2124,7 @@ impl TableSet {
                 // Timestamp columns the join table happens to have are filled, as Rails does.
                 let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
                 let mut names = String::new();
-                for (column, _) in owner.iter() {
+                for (column, _) in owner {
                     let _ = write!(names, "\"{column}\", ");
                 }
                 let _ = write!(names, "\"{target}\"");

@@ -459,7 +459,7 @@ async fn guide_preloader_page(db: &Db) -> Result<()> {
     let (books, posts) = Preloader::on(books)
         .includes(Book::author)
         .also(
-            Preloader::on(posts.into_iter().map(LoadedPost::into_model).collect())
+            Preloader::on(posts.into_iter().map(|p| p.into_model()).collect())
                 .includes(Post::author),
         )
         .run()

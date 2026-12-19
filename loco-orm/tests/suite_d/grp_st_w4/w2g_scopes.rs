@@ -18,8 +18,8 @@ pub struct Post {
 impl Post {
     /// Only published posts.
     #[scope]
-    pub fn published(q: Query<Self>) -> Query<Self> {
-        q.filter(Self::is_published.eq(true))
+    pub fn published(q: Query<Post>) -> Query<Post> {
+        q.filter(Post::is_published.eq(true))
     }
 
     /// Newest first.
@@ -30,8 +30,8 @@ impl Post {
 
     /// A scope with an argument.
     #[scope]
-    pub fn min_votes(q: Query<Self>, at_least: i32) -> Query<Self> {
-        q.filter(Self::votes.ge(at_least))
+    pub fn min_votes(q: Query<Post>, at_least: i32) -> Query<Post> {
+        q.filter(Post::votes.ge(at_least))
     }
 
     /// An ordinary function in the same block is left alone.

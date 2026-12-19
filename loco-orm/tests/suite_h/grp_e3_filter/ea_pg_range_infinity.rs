@@ -20,7 +20,7 @@ impl CustomRangeType for FloatRange {
 }
 type Floats = PgRange<CustomRange<FloatRange>>;
 
-const fn f(v: f64) -> CustomRange<FloatRange> {
+fn f(v: f64) -> CustomRange<FloatRange> {
     CustomRange(v)
 }
 

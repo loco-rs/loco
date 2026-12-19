@@ -256,7 +256,7 @@ pub fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
             && let Some(text) = recall(D::DIALECT, ast, rows.len())
         {
             let mut binds = Vec::with_capacity(rows.len() * width);
-            for row in rows.into_iter() {
+            for row in rows {
                 binds.extend(row);
             }
             return Ok(Statement::new(text, binds));

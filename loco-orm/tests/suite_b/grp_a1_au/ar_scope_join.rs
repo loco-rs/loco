@@ -337,10 +337,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let sql = last(&seen);
     assert!(
-        sql.contains(&fit(&format!(r"LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"))),
+        sql.contains(&fit(&format!(r#"LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"#))),
         "{sql}"
     );
-    assert!(sql.starts_with(&format!(r"SELECT {COMMENT}, ")), "{sql}");
+    assert!(sql.starts_with(&format!(r#"SELECT {COMMENT}, "#)), "{sql}");
     // The same relation with the scope dropped: no authors join, no condition, both comments.
     assert_eq!(
         Comment::query()

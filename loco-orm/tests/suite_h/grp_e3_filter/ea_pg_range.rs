@@ -30,7 +30,7 @@ pub struct Rng {
     pub int8_range: Option<PgRange<i64>>,
 }
 
-const fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+fn date(y: i32, m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, d).unwrap()
 }
 
@@ -48,27 +48,27 @@ fn dec(s: &str) -> Decimal {
     s.parse().unwrap()
 }
 
-const fn incl<T>(a: T, b: T) -> PgRange<T> {
+fn incl<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Included(a), Included(b))
 }
 
-const fn half<T>(a: T, b: T) -> PgRange<T> {
+fn half<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Included(a), Excluded(b))
 }
 
-const fn from<T>(a: T) -> PgRange<T> {
+fn from<T>(a: T) -> PgRange<T> {
     PgRange::new(Included(a), Unbounded)
 }
 
-const fn to<T>(b: T) -> PgRange<T> {
+fn to<T>(b: T) -> PgRange<T> {
     PgRange::new(Unbounded, Excluded(b))
 }
 
-const fn none<T>() -> Option<PgRange<T>> {
+fn none<T>() -> Option<PgRange<T>> {
     Some(PgRange::empty())
 }
 
-const fn all<T>() -> PgRange<T> {
+fn all<T>() -> PgRange<T> {
     PgRange::new(Unbounded, Unbounded)
 }
 

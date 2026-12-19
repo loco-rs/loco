@@ -744,7 +744,7 @@ fn insert_quirks_are_pinned() {
         sql(&nothing, Dialect::Postgres),
         r#"INSERT INTO "posts" ("title") VALUES ($1), ($2) ON CONFLICT  DO NOTHING RETURNING "id""#
     );
-    let mut targeted = nothing.clone();
+    let mut targeted = nothing;
     targeted.conflict.as_mut().unwrap().target = vec!["title"];
     assert_eq!(
         sql(&targeted, Dialect::Sqlite),
@@ -776,7 +776,7 @@ fn insert_expression_lists_are_pinned() {
         rows: vec![vec![Bind::Text("a".into())]],
         conflict: Some(ConflictAst::ignore()),
         returning: vec!["id"],
-        returning_exprs: vec![upper.clone()],
+        returning_exprs: vec![upper],
     };
     ast.conflict.as_mut().unwrap().target_exprs = vec![lower];
     let sql = |ast: &InsertAst, d| dml::insert(ast, d).ok().unwrap().sql;

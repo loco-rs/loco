@@ -1791,7 +1791,7 @@ fn put_named(
     }
     let name: String = chars[start..end].iter().collect();
     if let Some((_, piece)) = named.iter().find(|(n, _)| *n == name) {
-        put_piece(out, binds, piece.clone(), list_sep)
+        put_piece(out, binds, piece.clone(), list_sep);
     } else {
         out.push(':');
         out.push_str(&name);

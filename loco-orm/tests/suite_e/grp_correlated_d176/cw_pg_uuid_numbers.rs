@@ -163,6 +163,7 @@ async fn uuid_change_format_does_not_mark_dirty() {
                 .has_changes_to_save());
         }
         assert!(model
+            .clone()
             .change()
             .set(UuidType::guid, Uuid::new_v4())
             .has_changes_to_save());
@@ -471,6 +472,7 @@ async fn reassigning_infinity() {
         assert_eq!(rec.single, f32::INFINITY);
         assert_eq!(rec.double, f64::NEG_INFINITY);
         let same = rec
+            .clone()
             .change()
             .set(Number::single, f32::INFINITY)
             .set(Number::double, f64::NEG_INFINITY);
@@ -503,6 +505,7 @@ async fn reassigning_nan_not_marked_changed() {
         let rec = Number::find(rec.id).on(db).await.unwrap();
         assert!(rec.single.is_nan() && rec.double.is_nan());
         let same = rec
+            .clone()
             .change()
             .set(Number::single, f32::NAN)
             .set(Number::double, f64::NAN);

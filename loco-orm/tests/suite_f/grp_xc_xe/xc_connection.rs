@@ -8,7 +8,7 @@ use std::time::Duration;
 use loco_orm::error::Phase;
 use loco_orm::{ConnectOptions, Db, Error, Retry};
 
-const fn lost() -> Error {
+fn lost() -> Error {
     Error::ConnectionLost {
         phase: Phase::BeforeSend,
     }

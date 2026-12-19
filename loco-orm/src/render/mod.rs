@@ -201,7 +201,7 @@ pub fn inline_binds(
                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
                 out.push_str(&ddl::literal(bind, dialect)?);
             }
-            (Some(_), c) | (None, c) => out.push(c),
+            (Some(_) | None, c) => out.push(c),
         }
     }
     Ok(out)

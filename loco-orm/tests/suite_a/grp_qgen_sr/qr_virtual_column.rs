@@ -170,12 +170,15 @@ async fn adapters__virtual_column_test__test_virtual_column() {
 async fn adapters__virtual_column_test__test_stored_column() {
     for db in dbs("qrv_stored").await {
         setup(&db).await;
-        if db.dialect() == Dialect::Postgres {
-            assert_eq!(kind(&db, "name_length").await, (true, false));
-            assert_eq!(read_string(&db, "name_length").await, "5");
-        } else {
-            assert_eq!(kind(&db, "upper_name").await, (true, false));
-            assert_eq!(read_string(&db, "upper_name").await, "RAILS");
+        match db.dialect() {
+            Dialect::Postgres => {
+                assert_eq!(kind(&db, "name_length").await, (true, false));
+                assert_eq!(read_string(&db, "name_length").await, "5");
+            }
+            _ => {
+                assert_eq!(kind(&db, "upper_name").await, (true, false));
+                assert_eq!(read_string(&db, "upper_name").await, "RAILS");
+            }
         }
     }
 }
@@ -478,4 +481,4 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_with_full_insert
 
 /// `F` keeps the shared helper import used when no test needs a `change` migration.
 #[allow(dead_code)]
-const fn _keep(_: F) {}
+fn _keep(_: F) {}

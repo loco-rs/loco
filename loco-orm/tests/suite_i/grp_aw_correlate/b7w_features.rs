@@ -54,7 +54,7 @@ fn record(db: &Db) -> Log {
     db.on_statement(move |e| {
         sink.lock()
             .unwrap()
-            .push((e.sql().to_owned(), e.is_transaction_control()));
+            .push((e.sql().to_owned(), e.is_transaction_control()))
     });
     log
 }

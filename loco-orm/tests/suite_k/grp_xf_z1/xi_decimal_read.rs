@@ -238,7 +238,7 @@ async fn drift(db: &Db) -> Result<()> {
 
 /// A sum on a decimal column is cast with the column type, as Rails casts a calculation (`type_cast_calculated_value`): on
 /// SQLite the float sum goes through the float cast, so `9.99 * 3` in a `decimal(3, 2)` reads `30.0` and `12.25` reads `12.2`
-/// (`BigDecimal(12.25, 3)` takes the tie to even). The expected values are `ActiveRecord` 8.1's output on the same rows.
+/// (`BigDecimal(12.25, 3)` takes the tie to even). The expected values are ActiveRecord 8.1's output on the same rows.
 #[model(table_name = "xi_decimal_sums")]
 pub struct Tally {
     pub id: Id<Tally>,
@@ -304,7 +304,7 @@ async fn sqlite_sums() -> Result<()> {
     Ok(())
 }
 
-/// PostgreSQL sums a `numeric` exactly and Rails does not cut a `BigDecimal` to the precision: `9.99 * 3` stays `29.97`.
+/// PostgreSQL sums a `numeric` exactly and Rails does not cut a BigDecimal to the precision: `9.99 * 3` stays `29.97`.
 #[tokio::test]
 async fn postgres_sums() -> Result<()> {
     let Ok(url) = crate::common::pg_url() else {

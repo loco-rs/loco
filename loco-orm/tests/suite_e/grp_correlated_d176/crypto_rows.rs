@@ -1,4 +1,4 @@
-//! One test per Rails encryption primitive row (cipher, key, `key_generator`, encryptor, null /
+//! One test per Rails encryption primitive row (cipher, key, key_generator, encryptor, null /
 //! encrypting-only / read-only encryptors, scheme; D912). Names follow the Rails test names.
 //! Rows that Rust's types decide (non-string payloads, forbidden classes, encodings) are noted
 //! in `research/orm-eval/state/ENCRYPTION-PRIMITIVES.md`.

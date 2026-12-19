@@ -136,7 +136,7 @@ async fn schema_ddl_rows() {
         1
     );
     up(&db, 21, |s| {
-        s.rename_index("be_music.songs", "be_songs_name", "be_songs_name2");
+        s.rename_index("be_music.songs", "be_songs_name", "be_songs_name2")
     })
     .await
     .unwrap();
@@ -155,7 +155,7 @@ async fn schema_ddl_rows() {
         0
     );
     up(&db, 23, |s| {
-        s.rename_table("be_music.songs", "be_music.tracks");
+        s.rename_table("be_music.songs", "be_music.tracks")
     })
     .await
     .unwrap();

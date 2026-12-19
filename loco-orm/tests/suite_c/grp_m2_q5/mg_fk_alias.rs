@@ -33,13 +33,7 @@ fn has_many_without_foreign_key_resolves_through_the_childs_belongs_to() {
     // `Document` keeps the key as `owner_id`; `person_id` is the conventional alias the plain
     // `has_many(documents: Document)` reads.
     let documents = RelationInfo::describe(Person::documents);
-    assert_eq!(
-        documents.foreign_key.map(loco_orm::RelColumn::name),
-        Some("owner_id")
-    );
+    assert_eq!(documents.foreign_key.map(|c| c.name()), Some("owner_id"));
     let notes = RelationInfo::describe(Person::notes);
-    assert_eq!(
-        notes.foreign_key.map(loco_orm::RelColumn::name),
-        Some("author_id")
-    );
+    assert_eq!(notes.foreign_key.map(|c| c.name()), Some("author_id"));
 }

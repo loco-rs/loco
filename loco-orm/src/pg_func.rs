@@ -2,7 +2,12 @@
 //! `Value` impls a column of those types needs and the `RangeOps`, `HstoreOps`, `GeometricOps` and
 //! `NetOps` traits. The values themselves live in `pg_value`; `loco_orm::pg` shows both.
 
-use crate::pg_value::*;
+use crate::pg_value::{
+    BitString, Box2D, Cidr, Circle, Citext, Composite, CompositeType, CustomRange, CustomRangeType,
+    Hstore, HstoreArray, Inet, Infinitable, IntervalArray, IntervalText, LSeg, Line, Ltree,
+    MacAddr, Money, Oid, Path, PgInterval, PgMultirange, PgNumeric, PgRange, Point, Polygon,
+    RangeBound, TsQuery, Tsvector, Xml,
+};
 use crate::types::{Bind, SqlType};
 
 // ----- what a column of these types takes ------------------------------------------------

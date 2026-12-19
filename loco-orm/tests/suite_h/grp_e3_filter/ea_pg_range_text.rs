@@ -51,7 +51,7 @@ fn text_range(s: &str) -> PgRange<Txt> {
     s.parse().unwrap()
 }
 
-const fn half<T>(a: T, b: T) -> PgRange<T> {
+fn half<T>(a: T, b: T) -> PgRange<T> {
     PgRange::new(Included(a), Excluded(b))
 }
 
@@ -235,7 +235,7 @@ async fn setup() -> Option<(Db, scratch::SerialGuard)> {
 }
 
 /// Pacific Standard Time, as the Rails tests' `Pacific Time (US & Canada)` zone.
-const fn pacific() -> FixedOffset {
+fn pacific() -> FixedOffset {
     FixedOffset::west_opt(8 * 3600).unwrap()
 }
 
@@ -558,7 +558,7 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
 }
 
 #[allow(dead_code)]
-const fn unused(_: Bound<i32>, _: Decimal) {}
+fn unused(_: Bound<i32>, _: Decimal) {}
 
 // ----- numrange infinity (D715) ----------------------------------------------------------------
 

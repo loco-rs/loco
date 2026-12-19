@@ -256,7 +256,7 @@ impl DumpOptions {
 }
 
 /// A database's schema, read back and ready to render.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SchemaDump {
     /// The database the schema was read from; decides which dialect-only sections are written.
     pub dialect: Dialect,
@@ -1231,7 +1231,7 @@ fn collation_name(collation: &str) -> String {
 }
 
 /// The DSL method of an array's element type (`text` for one it has no element for).
-fn array_element(inner: &DumpType) -> &'static str {
+const fn array_element(inner: &DumpType) -> &'static str {
     match inner {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt => "small_integer",

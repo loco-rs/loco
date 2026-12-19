@@ -3,7 +3,7 @@
 //! when the transaction commits and no `after_rollback`; a block opened with `transaction(..)` does track its writes.
 //! Records of one class and id are folded into one commit (Rails `prepare_instances_to_run_callbacks_on`), and SQLite hands
 //! a rolled-back row's id to the next insert while PostgreSQL does not, so the commits differ per dialect (corpus
-//! `workflow.16` diffs both against `ActiveRecord`). SQLite always, Postgres when `ORM_PG_URL` is set.
+//! `workflow.16` diffs both against ActiveRecord). SQLite always, Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

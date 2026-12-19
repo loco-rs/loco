@@ -203,7 +203,12 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .await?;
     // Rails validates the whole record on every save (D1850): a changeset checks the stored values it leaves
     // alone too, so the short note fails an update of another column.
-    let changed = bad.change().set(Booking::shop, "s").validate().unwrap_err();
+    let changed = bad
+        .clone()
+        .change()
+        .set(Booking::shop, "s")
+        .validate()
+        .unwrap_err();
     assert_eq!(
         changed.on(Booking::note).collect::<Vec<_>>(),
         ["is too short (minimum is 2 characters)"]
@@ -225,14 +230,11 @@ async fn associated_validation(db: &Db) -> Result<()> {
             .set(Item::owner_id, Id::new(1))
             .set(Item::label, ""),
     ];
-    let results: Vec<_> = items.iter().map(loco_orm::Build::validate).collect();
+    let results: Vec<_> = items.iter().map(|i| i.validate()).collect();
     assert_eq!(
         results
             .iter()
-            .map(|r| r
-                .as_ref()
-                .err()
-                .map_or(0, loco_orm::error::ValidationErrors::len))
+            .map(|r| r.as_ref().err().map_or(0, |e| e.len()))
             .collect::<Vec<_>>(),
         [0, 1, 1]
     );
@@ -522,12 +524,12 @@ fn messages_and_human_names() {
         global.generate_message(Topic::title, &taken, None, value),
         "global taken"
     );
-    let record = global.message(&taken, "record taken");
+    let record = global.clone().message(&taken, "record taken");
     assert_eq!(
         record.generate_message(Topic::title, &taken, None, value),
         "record taken"
     );
-    let model = record.model_message::<Topic>(&taken, "model taken");
+    let model = record.clone().model_message::<Topic>(&taken, "model taken");
     assert_eq!(
         model.generate_message(Topic::title, &taken, None, value),
         "model taken"

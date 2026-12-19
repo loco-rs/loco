@@ -119,18 +119,10 @@ fn reflection_is_typed_relation_metadata() {
     assert_eq!(posts.model, "Author");
     assert_eq!(posts.target, "Post");
     assert_eq!(posts.target_table, "hb_posts");
+    assert_eq!(posts.foreign_key.map(|c| c.name()), Some("author_id"));
+    assert_eq!(posts.association_primary_key.map(|c| c.name()), Some("id"));
     assert_eq!(
-        posts.foreign_key.map(loco_orm::RelColumn::name),
-        Some("author_id")
-    );
-    assert_eq!(
-        posts.association_primary_key.map(loco_orm::RelColumn::name),
-        Some("id")
-    );
-    assert_eq!(
-        posts
-            .active_record_primary_key
-            .map(loco_orm::RelColumn::name),
+        posts.active_record_primary_key.map(|c| c.name()),
         Some("id")
     );
     assert!(posts.collection && !posts.through && !posts.nested);
@@ -139,44 +131,27 @@ fn reflection_is_typed_relation_metadata() {
     // `has_one :essay, primary_key: :name`: the owner's column the link starts from.
     let essay = RelationInfo::describe(Author::essay);
     assert_eq!(
-        essay
-            .active_record_primary_key
-            .map(loco_orm::RelColumn::name),
+        essay.active_record_primary_key.map(|c| c.name()),
         Some("name")
     );
-    assert_eq!(
-        essay.foreign_key.map(loco_orm::RelColumn::name),
-        Some("writer_name")
-    );
+    assert_eq!(essay.foreign_key.map(|c| c.name()), Some("writer_name"));
     assert!(!essay.collection);
 
     // `belongs_to :writer, primary_key: :name`: the target column it finds the author by.
     let writer = RelationInfo::describe(Essay::writer);
+    assert_eq!(writer.foreign_key.map(|c| c.name()), Some("writer_name"));
     assert_eq!(
-        writer.foreign_key.map(loco_orm::RelColumn::name),
-        Some("writer_name")
-    );
-    assert_eq!(
-        writer
-            .association_primary_key
-            .map(loco_orm::RelColumn::name),
+        writer.association_primary_key.map(|c| c.name()),
         Some("name")
     );
-    assert_eq!(
-        writer
-            .active_record_primary_key
-            .map(loco_orm::RelColumn::name),
-        None
-    );
+    assert_eq!(writer.active_record_primary_key.map(|c| c.name()), None);
 
     // A `through` has one foreign key per link, and walks the links of both relations.
     let comments = RelationInfo::describe(Author::comments);
     assert!(comments.through && !comments.nested && comments.collection);
-    assert_eq!(comments.foreign_key.map(loco_orm::RelColumn::name), None);
+    assert_eq!(comments.foreign_key.map(|c| c.name()), None);
     assert_eq!(
-        comments
-            .association_primary_key
-            .map(loco_orm::RelColumn::name),
+        comments.association_primary_key.map(|c| c.name()),
         Some("id")
     );
     assert_eq!(comments.chain, 2);
@@ -187,7 +162,7 @@ fn reflection_is_typed_relation_metadata() {
     assert_eq!(
         RelationInfo::describe(Post::comments)
             .foreign_key
-            .map(loco_orm::RelColumn::name),
+            .map(|c| c.name()),
         Some("post_id")
     );
 

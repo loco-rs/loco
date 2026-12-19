@@ -115,7 +115,7 @@ fn key_filter(cols: &[&'static str], table: &'static str, ids: &[Bind]) -> Node 
     } else {
         Node::Row(nodes)
     };
-    if let (1, false) = (ids.len(), matches!(first, Node::Row(_))) {
+    if (ids.len(), matches!(first, Node::Row(_))) == (1, false) {
         return crate::load::eq_key(first, ids[0].clone());
     }
     in_keys(first, ids.iter().cloned())

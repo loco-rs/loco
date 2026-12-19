@@ -2715,10 +2715,7 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
             let hops = R::hops();
             let first = hops.first().ok_or_else(no_decoder)?;
             let decode = first.key.ok_or_else(no_decoder)?;
-            let keys: Vec<Option<BindKey>> = bind_keys::<R>(parents)
-                .iter()
-                .map(|key| key.as_ref().map(bkey))
-                .collect();
+
             let unique = distinct_binds::<R>(parents);
             let width = first.source_cols().len();
             let mut counts: FxHashMap<BindKey, i64> = FxHashMap::default();
@@ -2739,8 +2736,9 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                     counts.insert(bkey(&key), n);
                 }
             }
-            Ok(keys
-                .into_iter()
+            Ok(bind_keys::<R>(parents)
+                .iter()
+                .map(|key| key.as_ref().map(bkey))
                 .map(|key| key.and_then(|key| counts.get(&key).copied()).unwrap_or(0))
                 .collect())
         }
@@ -5048,7 +5046,7 @@ where
             let mut per_parent = per_parent;
             if let Some(n) = self.per_parent {
                 let n = usize::try_from(n).unwrap_or(usize::MAX);
-                for targets in per_parent.iter_mut() {
+                for targets in &mut per_parent {
                     targets.truncate(n);
                 }
             }

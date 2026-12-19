@@ -2405,7 +2405,7 @@ mod golden {
         let mut unlogged = def.clone();
         unlogged.unlogged = true;
         one(out, "table unlogged", &plain(unlogged, false));
-        let mut both_flags = def.clone();
+        let mut both_flags = def;
         both_flags.unlogged = true;
         both_flags.temporary = true;
         one(out, "table temp+unlogged", &plain(both_flags, false));

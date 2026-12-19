@@ -1,4 +1,4 @@
-//! `Query::with_count(Model::relation)` (D1324): the number of rows a `has_many` reaches, loaded
+//! `Query::with_count(Model::relation)` (D1324): the number of rows a has_many reaches, loaded
 //! next to the rows in one extra statement, as `<relation>_count()`. SQLite always, Postgres
 //! when `ORM_PG_URL` is set. Guide `querying.md` §351.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -100,7 +100,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .all()
         .on(db)
         .await?;
-    let counts: Vec<i64> = authors.iter().map(LoadedAuthor::books_count).collect();
+    let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
     assert_eq!(counts, [2, 1, 0]);
     let statements = seen.lock().unwrap().clone();
     assert_eq!(statements.len(), 2, "{statements:?}");
@@ -115,8 +115,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .all()
         .on(db)
         .await?;
-    let reviews: Vec<i64> = authors.iter().map(LoadedAuthor::reviews_count).collect();
-    let memos: Vec<i64> = authors.iter().map(LoadedAuthor::memos_count).collect();
+    let reviews: Vec<i64> = authors.iter().map(|a| a.reviews_count()).collect();
+    let memos: Vec<i64> = authors.iter().map(|a| a.memos_count()).collect();
     assert_eq!(reviews, [3, 0, 0]);
     assert_eq!(memos, [1, 1, 0]);
 

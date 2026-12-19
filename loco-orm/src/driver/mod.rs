@@ -406,7 +406,7 @@ pub struct PgOpts {
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
 #[cfg(feature = "postgres")]
-fn discard_if_lost<T>(conn: &mut PgLease, out: &Result<T>) {
+const fn discard_if_lost<T>(conn: &mut PgLease, out: &Result<T>) {
     if matches!(out, Err(Error::ConnectionLost { .. })) {
         conn.discard();
     }
@@ -858,7 +858,8 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => {
                 if let Some(token) = cancel {
-                    loco_orm_sqlite_ffi::interrupt::interrupt(token);
+                    // Whether the connection was still open does not matter: it is retired next.
+                    let _ = loco_orm_sqlite_ffi::interrupt::interrupt(token);
                 }
                 conn.discard();
             }

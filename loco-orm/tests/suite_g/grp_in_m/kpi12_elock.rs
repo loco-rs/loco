@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, JournalMode, SessionValue};
 use tokio::sync::Barrier;
 
-const fn ms(n: u64) -> Duration {
+fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
@@ -320,7 +320,7 @@ async fn e_deadlock() {
             assert_eq!((n_of(db, a).await, n_of(db, b).await), (2, 2));
         }
     })
-    .await;
+    .await
 }
 
 /// PostgreSQL 40001, at a statement (REPEATABLE READ: the second writer of a row the other
@@ -406,7 +406,7 @@ async fn e_serialization_failure() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// A row is held by a second session. With `lock_timeout` 200 ms (pool level and per
@@ -493,7 +493,13 @@ async fn e_lock_timeout() {
                 // delete
                 timed(
                     "delete",
-                    Item::find(held.id).on(db).await?.destroy().on(db).await,
+                    Item::find(held.id)
+                        .on(db)
+                        .await?
+                        .destroy()
+                        .on(db)
+                        .await
+                        .map(|_| ()),
                     200,
                 );
                 // transaction, with its own shorter limit
@@ -529,7 +535,7 @@ async fn e_lock_timeout() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// A statement that waits on a held lock past `statement_timeout` 100 ms ends as
@@ -543,6 +549,7 @@ async fn e_stmt_timeout() {
                 .statement_timeout(Some(ms(100)))
         })
         .await
+        .into_iter()
         {
             if env.sqlite() {
                 continue; // SQLite has no server side; the option answers Unsupported
@@ -631,10 +638,10 @@ async fn e_stmt_timeout() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
-/// `SQLITE_BUSY`: a second connection holds `BEGIN IMMEDIATE` past `busy_timeout` 200 ms. Writes
+/// SQLITE_BUSY: a second connection holds `BEGIN IMMEDIATE` past `busy_timeout` 200 ms. Writes
 /// (single, bulk, in a transaction) are `LockTimeout`, readers are not blocked, and the writes
 /// land once the holder ends. Rollback journal and WAL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -747,10 +754,10 @@ async fn e_sqlite_busy() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
-/// `SQLITE_BUSY_SNAPSHOT` (WAL): a deferred transaction reads, a peer commits, the transaction
+/// SQLITE_BUSY_SNAPSHOT (WAL): a deferred transaction reads, a peer commits, the transaction
 /// writes. It fails at once (the busy timeout cannot help), typed `LockTimeout`, and the peer's
 /// row stands.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -816,7 +823,7 @@ async fn e_sqlite_busy_snapshot() {
         assert_eq!(Item::query().count().on(db).await.unwrap(), 3);
         recovered(db).await;
     })
-    .await;
+    .await
 }
 
 // ---------------------------------------------------------------- violations
@@ -979,7 +986,7 @@ async fn e_violation_unique() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 23503 / 787: a child with no parent, a parent that still has a child, and (deferred
@@ -1115,7 +1122,7 @@ async fn e_violation_fk() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 23502 / 1299: a NULL the Rust type allows and the table does not, through `create`,
@@ -1191,7 +1198,7 @@ async fn e_violation_not_null() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 23514 / 275: `CHECK (n >= 0)` through create, update, `update_all`, bulk insert and a
@@ -1277,7 +1284,7 @@ async fn e_violation_check() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 23P01 (PostgreSQL): two bookings whose ranges overlap, at insert, bulk insert and update.
@@ -1360,7 +1367,7 @@ async fn e_violation_exclusion() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 // ---------------------------------------------------------------- races
@@ -1435,7 +1442,7 @@ async fn e_race_unique() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// A child is inserted while its parent is deleted, both having read first. Whatever the order,
@@ -1517,7 +1524,7 @@ async fn e_race_fk() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// Two tasks load the same optimistically locked row and both update it: one lands, the other is
@@ -1584,7 +1591,7 @@ async fn e_race_stale() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 8 tasks x 100 increments of one row: the atomic form (`n = n + 1`) and the read-modify-write
@@ -1637,7 +1644,7 @@ async fn e_race_lost_update() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 /// 8 workers claim from a queue of 1000 rows with `FOR UPDATE SKIP LOCKED` (SQLite: one writer
@@ -1732,7 +1739,7 @@ async fn e_race_double_claim() {
             recovered(db).await;
         }
     })
-    .await;
+    .await
 }
 
 // ---------------------------------------------------------------- pool
@@ -1835,7 +1842,7 @@ async fn e_pool_exhausted() {
             );
         }
     })
-    .await;
+    .await
 }
 
 /// `close()` from a second task while a borrower waits: the waiter gets `PoolClosed`, so does
@@ -1922,7 +1929,7 @@ async fn e_pool_closed() {
             again.close().await;
         }
     })
-    .await;
+    .await
 }
 
 // ---------------------------------------------------------------- read only
@@ -1981,7 +1988,7 @@ async fn e_read_only_write() {
             "update",
             row.clone().change().set(Item::n, 9).update().on(&ro).await.map(|_| ()),
         );
-        denied("delete", row.clone().destroy().on(&ro).await);
+        denied("delete", row.clone().destroy().on(&ro).await.map(|_| ()));
         denied(
             "bulk",
             Item::insert_all([Item::new().set(Item::code, "b").set(Item::n, 0).set(Item::state, "new").set(Item::owner, "")])
@@ -2063,7 +2070,7 @@ async fn e_read_only_write() {
         recovered(db).await;
     }
     })
-    .await;
+    .await
 }
 
 // ---------------------------------------------------------------- schema change under cache
@@ -2203,5 +2210,5 @@ async fn e_schema_changed_under_cache() {
         recovered(db).await;
     }
     })
-    .await;
+    .await
 }

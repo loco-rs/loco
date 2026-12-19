@@ -1436,7 +1436,7 @@ fn date_param(v: &NaiveDateTime) -> Param<'static> {
 }
 
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
-fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
+fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
     let mut out = Vec::with_capacity(binds.len());
     for bind in binds {
         out.push(match bind {

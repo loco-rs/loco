@@ -2,7 +2,7 @@
 //! (`has_many :vips, -> { where(vip: true) }, through: ..` builds a vip), `delete` / `clear` of join rows nothing watches is one
 //! `DELETE` and no read of the rows first (`delete_all`), and the `source_type` test sits in the `ON` of the join to the through
 //! table, so `where.missing` over it does not see the other types' rows (`LEFT JOIN taggings ON taggings.taggable_type = 'Video'
-//! AND ..`). Corpus `throughx` diffs 14 steps against `ActiveRecord`. SQLite always, Postgres when `ORM_PG_URL` is set.
+//! AND ..`). Corpus `throughx` diffs 14 steps against ActiveRecord. SQLite always, Postgres when `ORM_PG_URL` is set.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -30,7 +30,7 @@ pub struct Patient {
     pub vip: bool,
 }
 
-const fn no() -> bool {
+fn no() -> bool {
     false
 }
 

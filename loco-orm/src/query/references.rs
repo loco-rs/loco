@@ -52,7 +52,7 @@ fn columns(n: &Node, out: &mut Vec<&'static str>) {
         | Node::Collate(a, _) => columns(a, out),
         Node::In { expr, list, .. } => {
             columns(expr, out);
-            for n in list.iter() {
+            for n in list {
                 columns(n, out);
             }
         }

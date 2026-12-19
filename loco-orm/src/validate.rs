@@ -790,7 +790,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// Whether the record has a row (Rails `persisted?`): an update, not a create.
     #[must_use]
-    pub fn persisted(&self) -> bool {
+    pub const fn persisted(&self) -> bool {
         !self.new_record()
     }
 

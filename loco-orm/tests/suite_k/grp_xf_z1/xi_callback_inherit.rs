@@ -44,7 +44,7 @@ impl Callbacks for Thing {
             })
             .name(Point::BeforeSave, "first")
             .before_save(|d| {
-                log(&format!("thing.bs:name={:?}", d.current(Self::name)));
+                log(&format!("thing.bs:name={:?}", d.current(Thing::name)));
                 Ok(())
             })
             .name(Point::BeforeSave, "second")
@@ -56,8 +56,8 @@ impl Callbacks for Thing {
                 log(&format!(
                     "thing.as:created={} qty={:?} before={:?} cols={:?}",
                     saved.created(),
-                    saved.change(Self::qty),
-                    saved.before(Self::qty),
+                    saved.change(Thing::qty),
+                    saved.before(Thing::qty),
                     saved.columns()
                 ));
                 Ok(())

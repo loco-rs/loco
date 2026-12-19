@@ -18,7 +18,7 @@ pub struct Book {
 
 /// Fields are columns of `Book` of the same name and type.
 #[projection(Book)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct BookLine {
     pub id: Id<Book>,
     pub title: String,
@@ -27,7 +27,7 @@ pub struct BookLine {
 
 /// A field can be an expression instead of the column of its name.
 #[projection(Book)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct GenreStat {
     #[select(Book::genre)]
     pub genre: String,
@@ -38,7 +38,7 @@ pub struct GenreStat {
 }
 
 /// Read by column name, in any order, with fewer fields than columns.
-#[derive(Row, Debug, PartialEq, Eq)]
+#[derive(Row, Debug, PartialEq)]
 pub struct Bestseller {
     pub title: String,
     #[row(rename = "sold")]

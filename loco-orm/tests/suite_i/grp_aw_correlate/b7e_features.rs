@@ -464,7 +464,7 @@ async fn error_clone_and_predicates(db: &Db) -> Result<()> {
     assert!(!copy.is_unique_violation() && copy.validation().is_none());
     add_tag(db, "dup", 1).await?;
     let taken = add_tag(db, "dup", 1).await.unwrap_err();
-    assert!(taken.validation().is_some());
+    assert!(taken.clone().validation().is_some());
     Ok(())
 }
 

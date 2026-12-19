@@ -14,8 +14,8 @@ pub struct Person {
 }
 
 impl Person {
-    fn by_name(q: Query<Self>) -> Query<Self> {
-        q.order(Self::name)
+    fn by_name(q: Query<Person>) -> Query<Person> {
+        q.order(Person::name)
     }
 }
 

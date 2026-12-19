@@ -1,4 +1,4 @@
-//! `sql::add_days` (D948) and a typed recursive CTE day series LEFT `JOINed` to events, the gap-filled
+//! `sql::add_days` (D948) and a typed recursive CTE day series LEFT JOINed to events, the gap-filled
 //! series. SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` "Generate a
 //! day series with a recursive CTE" is `guide_daily_counts`.
 
@@ -29,7 +29,7 @@ const POSTGRES_DDL: [&str; 2] = [
     "CREATE TABLE ds_hits (id bigserial PRIMARY KEY, visitor bigint NOT NULL, at timestamptz NOT NULL)",
 ];
 
-const fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+fn d(y: i32, m: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, day).unwrap()
 }
 

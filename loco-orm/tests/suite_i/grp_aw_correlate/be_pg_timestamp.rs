@@ -16,7 +16,7 @@ pub struct Dev {
     pub tz_at: Option<Infinitable<Timestamp>>,
 }
 
-const fn utc(y: i32, m: u32, d: u32) -> Timestamp {
+fn utc(y: i32, m: u32, d: u32) -> Timestamp {
     chrono::NaiveDate::from_ymd_opt(y, m, d)
         .unwrap()
         .and_hms_opt(0, 0, 0)

@@ -46,7 +46,7 @@ pub struct Customer {
 }
 
 /// `composed_of :address, mapping: [..], allow_nil: true`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Address {
     pub street: String,
     pub city: String,
@@ -105,7 +105,7 @@ impl ComposedNil<Customer> for Address {
 }
 
 /// `composed_of :balance, class_name: "Money", mapping: %i(balance amount)`: nil is refused.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Money {
     pub amount: i32,
 }
@@ -132,7 +132,7 @@ impl ComposedWrite<Customer> for Money {
 }
 
 /// `composed_of :gps_location, allow_nil: true, converter: ..` (a blank string is nil).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Gps {
     pub gps_location: String,
 }
@@ -181,7 +181,7 @@ impl ConvertNil<Customer, &str> for Gps {
 }
 
 /// `composed_of :fullname, mapping: %w(name to_s), converter:` over a string or a hash.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Fullname {
     pub first: String,
     pub last: String,
@@ -592,5 +592,5 @@ async fn compose_in_update_all() {
 #[test]
 fn a_part_names_columns_of_its_own_model() {
     let part = Part::<Customer>::new(Customer::balance, 5);
-    let _ = part;
+    let _ = part.clone();
 }

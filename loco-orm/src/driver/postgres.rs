@@ -115,7 +115,7 @@ pub(super) async fn connect(
             let lost = lost.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
-                if let Ok(Ok(())) = tokio::time::timeout(d, conn.ping()).await {
+                if matches!(tokio::time::timeout(d, conn.ping()).await, Ok(Ok(()))) {
                     true
                 } else {
                     lost.store(true, std::sync::atomic::Ordering::Release);

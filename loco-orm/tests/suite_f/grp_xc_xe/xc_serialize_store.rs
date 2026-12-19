@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 static SERIAL: scratch::Serial = scratch::Serial::new("xc_serialize_store_SERIAL");
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     pub color: Option<String>,
 }

@@ -43,7 +43,7 @@ impl Callbacks for Note {
                     "after_initialize(found)"
                 } else {
                     "after_initialize(new)"
-                });
+                })
             })
             .after_find(|_| log("after_find"))
             .before_validation(|_| {

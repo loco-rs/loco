@@ -52,7 +52,7 @@ impl Change for Create {
     }
 }
 
-const fn f(v: f64) -> CustomRange<FloatRange> {
+fn f(v: f64) -> CustomRange<FloatRange> {
     CustomRange(v)
 }
 fn s(v: &str) -> CustomRange<StringRange> {

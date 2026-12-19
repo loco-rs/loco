@@ -11,15 +11,15 @@ async fn one(db: &Db) {
 async fn count_and_messages() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     assert_queries_count(1, one(&db)).on(&db).await;
-    let ((), bad) = check_queries_count(Some(2), false, one(&db)).on(&db).await;
+    let (_, bad) = check_queries_count(Some(2), false, one(&db)).on(&db).await;
     assert!(bad.unwrap_err().contains("1 instead of 2 queries"));
-    let ((), bad) = check_queries_count(Some(0), false, one(&db)).on(&db).await;
+    let (_, bad) = check_queries_count(Some(0), false, one(&db)).on(&db).await;
     assert!(bad.unwrap_err().contains("1 instead of 0 queries"));
     assert_any_queries(one(&db)).on(&db).await;
-    let ((), bad) = check_queries_count(None, false, async {}).on(&db).await;
+    let (_, bad) = check_queries_count(None, false, async {}).on(&db).await;
     assert!(bad.unwrap_err().contains("1 or more queries expected"));
     assert_no_queries(async {}).on(&db).await;
-    let ((), bad) = check_queries_count(Some(0), false, one(&db)).on(&db).await;
+    let (_, bad) = check_queries_count(Some(0), false, one(&db)).on(&db).await;
     assert!(bad.is_err());
 }
 
@@ -30,15 +30,15 @@ async fn matching() {
         .on(&db)
         .await;
     assert_queries_match("SELECT", None, one(&db)).on(&db).await;
-    let ((), bad) = check_queries_match("SELECT", Some(2), false, one(&db))
+    let (_, bad) = check_queries_match("SELECT", Some(2), false, one(&db))
         .on(&db)
         .await;
     assert!(bad.unwrap_err().contains("1 instead of 2 queries"));
-    let ((), bad) = check_queries_match("ORDER BY", Some(1), false, one(&db))
+    let (_, bad) = check_queries_match("ORDER BY", Some(1), false, one(&db))
         .on(&db)
         .await;
     assert!(bad.unwrap_err().contains("0 instead of 1 queries"));
-    let ((), bad) = check_queries_match("something", None, false, async {})
+    let (_, bad) = check_queries_match("something", None, false, async {})
         .on(&db)
         .await;
     assert!(bad
@@ -48,7 +48,7 @@ async fn matching() {
     assert_no_queries_match(|q: &str| q.contains("ORDER BY"), one(&db))
         .on(&db)
         .await;
-    let ((), bad) = check_queries_match("SELECT", Some(0), false, one(&db))
+    let (_, bad) = check_queries_match("SELECT", Some(0), false, one(&db))
         .on(&db)
         .await;
     assert!(bad.unwrap_err().contains("1 instead of 0"));

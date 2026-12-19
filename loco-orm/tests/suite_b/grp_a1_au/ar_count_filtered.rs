@@ -95,7 +95,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .all()
         .on(db)
         .await?;
-    let counts: Vec<i64> = authors.iter().map(LoadedAuthor::books_count).collect();
+    let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
     assert_eq!(counts, [2, 1, 0]);
     let sql = take(&seen);
     assert_eq!(sql.len(), 2, "{sql:?}");
@@ -111,9 +111,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert_eq!(
-        all.iter()
-            .map(LoadedAuthor::books_count)
-            .collect::<Vec<_>>(),
+        all.iter().map(|a| a.books_count()).collect::<Vec<_>>(),
         [3, 1, 0]
     );
     let sql = take(&seen);
@@ -138,7 +136,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let shape: Vec<Vec<i64>> = authors
         .iter()
-        .map(|a| a.books().iter().map(LoadedBook::reviews_count).collect())
+        .map(|a| a.books().iter().map(|b| b.reviews_count()).collect())
         .collect();
     assert_eq!(shape[0].iter().sum::<i64>(), 4);
     assert_eq!(shape[1], [1]);

@@ -54,7 +54,7 @@ pub struct Post {
 
 impl Post {
     pub fn only_live(q: Query<Self>) -> Query<Self> {
-        q.filter(Self::live.eq(true))
+        q.filter(Post::live.eq(true))
     }
 }
 
@@ -820,7 +820,7 @@ mod guide43_0 {
     }
     impl Post {
         pub fn only_live(q: Query<Self>) -> Query<Self> {
-            q.filter(Self::live.eq(true))
+            q.filter(Post::live.eq(true))
         }
     }
     #[model(table_name = "g43_tags")]

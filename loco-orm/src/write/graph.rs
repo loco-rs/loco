@@ -201,7 +201,7 @@ impl<T> LoadedTarget<'_, T> {
 
     /// Whether the target holds none.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 }
@@ -426,7 +426,7 @@ const fn code(mode: Mode) -> u8 {
 
 /// The mode a child of an owning relation is saved with: a new owner also saves the stored
 /// records attached to it.
-fn owned_mode<R: Relation>(fresh: bool) -> u8 {
+const fn owned_mode<R: Relation>(fresh: bool) -> u8 {
     match mode::<R>() {
         Mode::New if fresh => MODE_FRESH,
         other => code(other),
@@ -3100,7 +3100,7 @@ pub type Linked<M, A, K> = Graph<M, (A, K)>;
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
     /// The stored owner the graph updates (`None` for a new record).
-    pub(super) fn __owner(&self) -> Option<&M> {
+    pub(super) const fn __owner(&self) -> Option<&M> {
         match &self.root {
             Root::Existing(changes) => changes.__record(),
             Root::New(_) => None,

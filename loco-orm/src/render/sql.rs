@@ -498,11 +498,9 @@ pub(super) const fn needs_normalise(b: &Bind) -> bool {
     matches!(
         b,
         Bind::Array(..)
-            | Bind::Null(LogicalType::Array(_))
+            | Bind::Null(LogicalType::Array(_) | LogicalType::Enum(_) | LogicalType::Pg(_))
             | Bind::Pg(..)
             | Bind::Enum(..)
-            | Bind::Null(LogicalType::Enum(_))
-            | Bind::Null(LogicalType::Pg(_))
             | Bind::Unencodable(_)
             | Bind::Held(_)
     )

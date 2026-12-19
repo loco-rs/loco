@@ -746,7 +746,7 @@ where
     }
 }
 
-impl<'a, R: Relation> HasManyOf<'a, R> {
+impl<R: Relation> HasManyOf<'_, R> {
     /// Rails `proxy_association`: the association itself.
     #[must_use]
     pub const fn proxy_association(&self) -> Self {
@@ -1512,14 +1512,11 @@ where
         let (stored, was_linked) = self.set_linked(target, db).await?;
         let mut owner: R::Source = self.owner.clone();
         if !was_linked {
-            let counted: Vec<&'static str> = <R::Target as Model>::__counted_parents()
+            let binds = owner.__binds();
+            let sets: Vec<(&'static str, Bind)> = <R::Target as Model>::__counted_parents()
                 .into_iter()
                 .filter(|(table, _)| *table == <R::Source as Model>::TABLE)
                 .map(|(_, column)| column)
-                .collect();
-            let binds = owner.__binds();
-            let sets: Vec<(&'static str, Bind)> = counted
-                .into_iter()
                 .filter_map(|column| {
                     let at = <R::Source as Model>::COLUMNS
                         .iter()
