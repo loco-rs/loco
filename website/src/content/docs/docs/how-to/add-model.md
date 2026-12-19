@@ -93,7 +93,7 @@ Apply it, then add the matching field to the struct in `src/models/posts.rs` you
 $ cargo loco db migrate
 ```
 
-```rust
+```rust no-syntax-check="a struct field to paste, not a whole item"
 pub views: Option<i64>,
 ```
 
@@ -130,19 +130,81 @@ pub struct Tag { /* .. */ }
 Then link, read and unlink through the post:
 
 ```rust
-post.assoc(Post::tags).push(&tag, &ctx.db).await?;      // one join row
-let tags = post.related(Post::tags).order(Tag::name).all(&ctx.db).await?;
+post.assoc(Post::tags).push(&tag).await?;      // one join row
+let tags = post.related(Post::tags).order(Tag::name).all().await?;
 let tagged = Post::query()
     .joins(Post::tags)
     .filter(Tag::name.eq("rust"))
-    .all(&ctx.db)
+    .all()
     .await?;
-post.assoc(Post::tags).delete(&tag, &ctx.db).await?;    // removes the join row only
+post.assoc(Post::tags).delete(&tag).await?;    // removes the join row only
 ```
 
-Destroying a post or a tag deletes its own join rows. loco-orm's guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest: `has_many .. through` a join model, preloading, and counter caches.
+Destroying a post or a tag deletes its own join rows. `has_many .. through`, preloading and counter caches are in [Relate models](/docs/how-to/model-associations); the loco-orm guide (`loco-orm/docs/guide/associations-loading.md`) covers the rest.
 
-## 5. Generate without timestamps (optional)
+## 5. Store an enum column
+
+A column that holds one of a fixed set of values (a post's status) is a Rust enum, declared with `#[db_enum]` next to the model. It is stored as text (`draft`, `published`, ...), and `#[column(default)]` lets the database default fill it in on create:
+
+```rust
+#[db_enum(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+pub enum PostStatus {
+    Draft,
+    Published,
+    Archived,
+}
+
+#[model(crate = loco_rs::orm, timestamps)]
+pub struct Post {
+    // ..
+    #[column(default)]
+    pub status: PostStatus,
+}
+```
+
+Generate the migration with the `string!` type, then add the default by hand — the generator writes a `NOT NULL` column with no default, which fails on a table that already has rows:
+
+```sh
+$ cargo loco generate migration AddStatusToPosts status:string!
+```
+
+```rust
+s.add_column("posts", "status", |c| {
+    c.string().default("draft");
+});
+```
+
+Values are typed in queries and writes, so a misspelled status is a compile error:
+
+```rust
+let post = Post::new()
+    .set(Post::user_id, user.id)
+    .set(Post::title, "p")
+    .create()
+    .await?;
+assert_eq!(post.status, PostStatus::Draft);
+
+let post = post
+    .change()
+    .set(Post::status, PostStatus::Published)
+    .update()
+    .await?;
+
+let live = Post::filter(Post::status.eq(PostStatus::Published))
+    .count()
+    .await?;
+let not_archived = Post::filter(Post::status.ne(PostStatus::Archived))
+    .count()
+    .await?;
+
+assert_eq!(post.status.as_db(), "published"); // the stored text
+assert_eq!(PostStatus::from_db("archived"), Some(PostStatus::Archived));
+```
+
+Integer-backed enums, enums with custom stored names and PostgreSQL native enums are in `loco-orm/docs/guide/models-and-types.md` §17 and §93. For [named queries over a status](/docs/how-to/query-data#6-name-a-query-with-a-scope), use a scope.
+
+## 6. Generate without timestamps (optional)
 
 By default every table generated through the DSL gets `created_at`/`updated_at` columns. To opt out, pass `--without-tz` to `model`, `migration`, or `scaffold`:
 
@@ -154,7 +216,7 @@ $ cargo loco generate model posts title:string! content:text --without-tz
 The flag is <code>--without-tz</code>, not <code>--without-timestamps</code> — an older spelling that no longer works.
 </div>
 
-## 6. Verify
+## 7. Verify
 
 Confirm the migration applied:
 
@@ -173,7 +235,7 @@ let boot = boot_test::<App>().await?;
 let post = Post::new()
     .set(Post::user_id, Id::new(1))
     .set(Post::title, "hello")
-    .create(&boot.app_context.db)
+    .create().on(&boot.app_context.db)
     .await?;
 
 assert_eq!(post.title, "hello");
@@ -184,4 +246,5 @@ assert_eq!(post.title, "hello");
 ## Next
 
 - [Query data](/docs/how-to/query-data) with typed column conditions.
+- [Relate models](/docs/how-to/model-associations), [add validations and callbacks](/docs/how-to/model-validations-callbacks) and [use transactions and locks](/docs/how-to/transactions-locking).
 - [Foreign-key relationships](/docs/reference/schema-dsl#table-level-operations) and [request/model validation](/docs/how-to/validate-requests) beyond a single table.

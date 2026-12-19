@@ -5391,7 +5391,20 @@ where
         (pooled, unique)
     }
 
+    /// One copy of the body per relation, whatever the executor: `db` is erased here.
     fn load_with<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: Option<&Fetched>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            let db = crate::exec::Erased::new(db);
+            self.load_erased(parents, fetched, &db).await
+        }
+    }
+
+    fn load_erased<E: Executor>(
         &self,
         parents: &[R::Source],
         fetched: Option<&Fetched>,
@@ -5603,8 +5616,11 @@ where
                 return self.load(parents, db).await;
             }
             let width = <R::Target as Model>::COLUMNS.len();
+            let joined = !self.nested.eager_columns().is_empty();
+            let present = joined_keys::<R>();
             let mut flat: Vec<R::Target> = Vec::new();
-            // The statement's rows each target (and its own nested joined levels) came from.
+            // The statement's rows each target (and its own nested joined levels) came from;
+            // only a nested joined level reads them.
             let mut target_rows: Vec<Vec<usize>> = Vec::new();
             let mut spans = Vec::with_capacity(groups.len());
             for group in groups {
@@ -5614,37 +5630,44 @@ where
                     let row = &rows[index];
                     // A `LEFT JOIN` that matched no row leaves the target's key columns NULL (Rails reads
                     // presence the same way, from the key, with no marker column of its own).
-                    if !joined_present::<R>(row, offset)? {
+                    if !joined_present(row, offset, &present)? {
                         continue;
                     }
                     let target = <R::Target as Model>::__found(row, offset)?;
                     if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
                         if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
-                            target_rows[*at].push(index);
+                            if joined {
+                                target_rows[*at].push(index);
+                            }
                             continue;
                         }
                         seen.push((key, flat.len()));
                     }
-                    target_rows.push(vec![index]);
+                    if joined {
+                        target_rows.push(vec![index]);
+                    }
                     flat.push(target);
                 }
-                spans.push(start..flat.len());
+                spans.push(flat.len() - start);
             }
-            let values = if self.nested.eager_columns().is_empty() {
-                self.nested.load(&flat, db).await?
-            } else {
+            let values = if joined {
                 self.nested
                     .load_rows(&flat, &target_rows, rows, offset + width, db)
                     .await?
+            } else {
+                self.nested.load(&flat, db).await?
             };
             let mut out = Vec::with_capacity(parents.len());
+            let mut reached = flat.into_iter().zip(values);
             for (parent, span) in parents.iter().zip(spans) {
-                let items: Vec<Reached<R, N>> = span
-                    .map(|i| {
-                        <R::Inv as Inverse<R>>::found(&flat[i], parent);
+                let items: Vec<Reached<R, N>> = reached
+                    .by_ref()
+                    .take(span)
+                    .map(|(target, value)| {
+                        <R::Inv as Inverse<R>>::found(&target, parent);
                         <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
-                            flat[i].clone(),
-                            <R::Inv as Inverse<R>>::values::<N>(parent, values[i].clone()),
+                            target,
+                            <R::Inv as Inverse<R>>::values::<N>(parent, value),
                         )
                     })
                     .collect();
@@ -5660,24 +5683,26 @@ where
 
 /// Whether a joined row of `eager_load` matched a target: the target's key columns (or, with no key, the column the
 /// last link joins on) are non-NULL in the row, whose target columns start at `offset` (D174, D2523).
-fn joined_present<R: Relation>(row: &crate::driver::Row, offset: usize) -> Result<bool> {
-    let columns = <R::Target as Model>::COLUMNS;
-    let mut keys: Vec<usize> = columns
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.primary_key)
-        .map(|(i, _)| i)
-        .collect();
-    if keys.is_empty() {
-        let joined = R::hops().last().map_or("id", |hop| hop.to_col);
-        keys.extend(columns.iter().position(|c| c.name == joined));
-    }
+fn joined_present(row: &crate::driver::Row, offset: usize, keys: &[usize]) -> Result<bool> {
     for at in keys {
         if row.is_null(offset + at)? {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// The target columns [`joined_present`] reads: its key, or with no key the column the last link joins on.
+fn joined_keys<R: Relation>() -> Vec<usize> {
+    let columns = <R::Target as Model>::COLUMNS;
+    let mut keys: Vec<usize> = (0..columns.len())
+        .filter(|&i| columns[i].primary_key)
+        .collect();
+    if keys.is_empty() {
+        let joined = R::hops().last().map_or("id", |hop| hop.to_col);
+        keys.extend(columns.iter().position(|c| c.name == joined));
+    }
+    keys
 }
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the

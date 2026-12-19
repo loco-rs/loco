@@ -624,8 +624,11 @@ pub(super) fn get_array_nullable(
 /// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
 /// keeps sqlx's type-compatibility checks and error messages for everything unusual.
 fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
+    binary_value(&row.try_get_raw(index).ok()?)
+}
+
+fn binary_value<'r>(raw: &sqlx::postgres::PgValueRef<'r>) -> Option<(u32, Option<&'r [u8]>)> {
     use sqlx::ValueRef as _;
-    let raw = row.try_get_raw(index).ok()?;
     if raw.format() != sqlx::postgres::PgValueFormat::Binary {
         return None;
     }
@@ -842,6 +845,15 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
 pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     use sqlx::{TypeInfo, ValueRef};
     let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if let Some(cell) = binary_value(&raw)
+        && let Some(v) = int_of::<i64>(cell)
+    {
+        return Ok(v.map(|v| match cell.0 {
+            OID_INT2 => Bind::I16(v as i16),
+            OID_INT4 => Bind::I32(v as i32),
+            _ => Bind::I64(v),
+        }));
+    }
     Ok(match raw.type_info().name() {
         "INT2" => get_i16(row, index)?.map(Bind::I16),
         "INT4" => get_i32(row, index)?.map(Bind::I32),
@@ -870,7 +882,11 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
 /// A binary `smallint` / `integer` / `bigint` cell no wider than `T`, widened; `None` takes the
 /// general path (sqlx's type checks and errors).
 fn binary_int<T: TryFrom<i64>>(row: &PgRow, index: usize) -> Option<Option<T>> {
-    let (oid, b) = match binary_cell(row, index)? {
+    int_of(binary_cell(row, index)?)
+}
+
+fn int_of<T: TryFrom<i64>>(cell: (u32, Option<&[u8]>)) -> Option<Option<T>> {
+    let (oid, b) = match cell {
         (_, None) => return Some(None),
         (oid, Some(b)) if b.len() <= std::mem::size_of::<T>() => (oid, b),
         _ => return None,
