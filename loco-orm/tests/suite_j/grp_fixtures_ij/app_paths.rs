@@ -41,6 +41,25 @@ mod models {
             pub name: String,
         }
     }
+
+    pub mod uuid_keys {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "apx_uuid_docs")]
+        pub struct ApxUuidDoc {
+            #[primary_key]
+            pub id: Uuid,
+            pub title: String,
+        }
+
+        #[model(table_name = "apx_uuid_notes")]
+        pub struct ApxUuidNote {
+            #[primary_key]
+            pub id: Uuid,
+            #[polymorphic(ApxUuidDoc)]
+            pub subject: UuidSubject,
+        }
+    }
 }
 
 use loco_orm::prelude::*;
@@ -75,4 +94,17 @@ fn relation_targets_resolve_through_super_paths() {
         .to_sql(Dialect::Sqlite)
         .unwrap();
     assert!(sql.contains("apx_posts"), "{sql}");
+}
+
+#[test]
+fn polymorphic_reference_with_uuid_keys_round_trips_through_serde() {
+    use models::uuid_keys::UuidSubject;
+    let id = Uuid::nil();
+    let key = UuidSubject::ApxUuidDoc(id);
+    let text = serde_json::to_string(&key).unwrap();
+    assert_eq!(
+        text,
+        r#"{"type":"ApxUuidDoc","id":"00000000-0000-0000-0000-000000000000"}"#
+    );
+    assert_eq!(serde_json::from_str::<UuidSubject>(&text).unwrap(), key);
 }
