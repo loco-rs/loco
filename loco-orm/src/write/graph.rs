@@ -330,29 +330,21 @@ pub(super) fn removed_new<R: Relation>(
 }
 
 /// The four association callbacks of a collection (D209).
-pub(super) fn before_add<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
-    fire::<R>(R::BEFORE_ADD, Owner::Stored(owner), member)
+macro_rules! collection_callback {
+    ($($name:ident: $list:ident;)+) => {$(
+        pub(super) fn $name<R: Relation>(
+            owner: &R::Source,
+            member: Member<'_, R::Target>,
+        ) -> Result<()> {
+            fire::<R>(R::$list, Owner::Stored(owner), member)
+        }
+    )+};
 }
-pub(super) fn after_add<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
-    fire::<R>(R::AFTER_ADD, Owner::Stored(owner), member)
-}
-pub(super) fn before_remove<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
-    fire::<R>(R::BEFORE_REMOVE, Owner::Stored(owner), member)
-}
-pub(super) fn after_remove<R: Relation>(
-    owner: &R::Source,
-    member: Member<'_, R::Target>,
-) -> Result<()> {
-    fire::<R>(R::AFTER_REMOVE, Owner::Stored(owner), member)
+collection_callback! {
+    before_add: BEFORE_ADD;
+    after_add: AFTER_ADD;
+    before_remove: BEFORE_REMOVE;
+    after_remove: AFTER_REMOVE;
 }
 
 /// Whether `__persist` of an attached record with this mode writes it (a new record always,
@@ -2579,12 +2571,7 @@ where
             }
             // A `belongs_to` without `autosave` leaves an invalid new parent unsaved (Rails).
             Err(Error::Validation(_)) if mode::<R>() == Mode::New => Ok(()),
-            Err(Error::Validation(inner)) => {
-                let mut errors = ValidationErrors::new();
-                errors.nest(R::NAME, None, &inner);
-                Err(Error::Validation(errors))
-            }
-            Err(other) => Err(other),
+            Err(other) => Err(nested_failure::<R>(other)),
         }
     }
 
@@ -2667,12 +2654,7 @@ where
             }
             Ok(None) => Ok(()),
             Err(Error::Validation(_)) if mode::<R1>() == Mode::New => Ok(()),
-            Err(Error::Validation(inner)) => {
-                let mut errors = ValidationErrors::new();
-                errors.nest(R1::NAME, None, &inner);
-                Err(Error::Validation(errors))
-            }
-            Err(other) => Err(other),
+            Err(other) => Err(nested_failure::<R1>(other)),
         }
     }
 }
