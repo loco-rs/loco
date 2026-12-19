@@ -27,7 +27,7 @@ const BIND_CHUNK: usize = 10_000;
 /// A bind as a map key, without formatting it: an integer key (every `Id`) is held as itself,
 /// anything else as its `Debug` text. Two binds are the same key exactly when their `Debug` text
 /// is the same, as before; the integer case just skips the `String`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum BindKey {
     /// A `smallint` (0), `integer` (1) or `bigint` (2) key and its value; the width is kept because a
     /// `smallint` 5 and a `bigint` 5 are different binds.
@@ -4739,30 +4739,42 @@ fn walk_stages<R: Relation>(
             else {
                 continue;
             };
-            if wanted.contains(&bkey(&m)) {
+            let (m, key) = (bkey(&m), bkey(&n));
+            if wanted.contains(&m) {
                 // A `has_one` link hands one row per owner on (the first of its order).
-                if hops[k].scope.first && !taken.insert(bkey(&m)) {
+                if hops[k].scope.first && !taken.insert(m.clone()) {
                     continue;
                 }
-                if seen.insert(bkey(&n)) {
-                    next.push(n.clone());
+                if seen.insert(key.clone()) {
+                    next.push(n);
                 }
-                pairs.push((m, n));
+                pairs.push((m, key));
             }
         }
+        pairs.sort_by(|a, b| a.0.cmp(&b.0));
         levels.push(pairs);
         keys = next;
     }
     let walked = Arc::new((levels, keys));
-    let walk = (
+    walks.push((
         at,
         owners.to_vec(),
         shapes,
         fetched.entries.len(),
         walked.clone(),
-    );
-    walks.push(walk);
+    ));
     Ok(walked)
+}
+
+/// Call `found` with each key `key` reaches through `levels` (pairs sorted by from key), in walk order.
+fn reach(levels: &[Vec<(BindKey, BindKey)>], key: &BindKey, found: &mut dyn FnMut(&BindKey)) {
+    let Some((pairs, rest)) = levels.split_first() else {
+        return found(key);
+    };
+    let at = pairs.partition_point(|(m, _)| m < key);
+    for (_, n) in pairs[at..].iter().take_while(|(m, _)| m == key) {
+        reach(rest, n, found);
+    }
 }
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
@@ -5109,15 +5121,13 @@ where
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
-        let owners: Vec<Bind> = {
-            let mut seen = crate::error::fx::FxHashSet::default();
-            parents
-                .iter()
-                .filter_map(R::source_key)
-                .map(|key| key.to_bind())
-                .filter(|bind| seen.insert(bkey(bind)))
-                .collect()
-        };
+        let mut seen = FxHashSet::default();
+        let owners: Vec<Bind> = parents
+            .iter()
+            .filter_map(R::source_key)
+            .map(|key| key.to_bind())
+            .filter(|bind| seen.insert(bkey(bind)))
+            .collect();
         if owners.is_empty() {
             return;
         }
@@ -5257,40 +5267,31 @@ where
         let t = TargetMeta::of::<R::Target>();
         let width = target_slot(t, hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        // Every target the last stage read (and the pool holds), and the ones each key reaches.
-        let mut items: Vec<(usize, R::Target)> = Vec::new();
-        let mut reach: FxHashMap<BindKey, Vec<usize>> = Default::default();
+        // Every target the last stage read (a pooled key's row stands in for them), by key.
+        let pooled = self.pool_by_key(&hops[last]);
+        let mut items: Vec<(BindKey, usize, R::Target)> = Vec::new();
         let shape = stage_select(t, &hops, last, None);
         for (index, row) in fetched.rows(&shape).enumerate() {
-            if let Some(key) = decode_last(row, width)? {
-                reach.entry(bkey(&key)).or_default().push(items.len());
-                items.push((index, <R::Target as Model>::__found(row, 0)?));
+            if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
+                && !pooled.contains_key(&key)
+            {
+                items.push((key, index, <R::Target as Model>::__found(row, 0)?));
             }
         }
-        for (name, row) in self.pool_by_key(&hops[last]) {
-            reach.insert(name, vec![items.len()]);
-            items.push((0, row));
-        }
-        // Each middle stage, last first: a key reaches what its next keys reach, in walk order.
-        for pairs in walked.0.iter().rev() {
-            let mut up: FxHashMap<BindKey, Vec<usize>> = Default::default();
-            for (m, n) in pairs {
-                if let Some(at) = reach.get(&bkey(n)) {
-                    up.entry(bkey(m)).or_default().extend_from_slice(at);
-                }
-            }
-            reach = up;
-        }
+        items.extend(pooled.into_iter().map(|(key, row)| (key, 0, row)));
+        items.sort_by(|a, b| a.0.cmp(&b.0));
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
-        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
-        let distinct = hops.last().is_some_and(|h| h.scope.distinct);
+        let scope = &hops[last].scope;
         let mut rows = Vec::with_capacity(owner_keys.len());
         let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
         for (bind, key) in owner_keys {
             let name = bkey(&bind);
             let mut reached = |start: &BindKey| {
-                mine.extend(reach.get(start).into_iter().flatten().map(|&i| &items[i]));
+                reach(&walked.0, start, &mut |n| {
+                    let at = items.partition_point(|item| item.0 < *n);
+                    mine.extend(items[at..].iter().take_while(|item| item.0 == *n));
+                });
             };
             match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
@@ -5299,18 +5300,17 @@ where
                     .for_each(|(_, n)| reached(&bkey(n))),
                 _ => reached(&name),
             }
-            if distinct {
+            if scope.distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
                 seen.clear();
-                mine.retain(|(index, _): &&(usize, R::Target)| seen.insert(*index));
+                mine.retain(|(_, index, _)| seen.insert(*index));
             }
-            if ordered {
-                mine.sort_by_key(|(index, _)| *index);
+            if !scope.order.is_empty() {
+                mine.sort_by_key(|(_, index, _)| *index);
             }
-            rows.extend(
-                mine.drain(..)
-                    .map(|(_, row)| (row.clone(), Some(key.clone()))),
-            );
+            for (_, _, row) in mine.drain(..) {
+                rows.push((row.clone(), Some(key.clone())));
+            }
         }
         Ok(rows)
     }
@@ -7334,8 +7334,8 @@ type Grouped<R, N> = Vec<(
     <N as LoadSet<<R as Relation>::Target>>::Values,
 )>;
 
-/// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
-type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
+/// Per-hop `(from, to)` key pairs of a walk (by from key, in walk order), and the keys it ended on.
+type Walked = (Vec<Vec<(BindKey, BindKey)>>, Vec<Bind>);
 
 /// The database a polymorphic target model is read from when the executor routes by a registry
 /// ([`Db::routed_by`](crate::Db::routed_by)); `None` reads it from the executor itself.
