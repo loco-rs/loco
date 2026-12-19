@@ -63,8 +63,8 @@ async fn create(
             .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
         {%- endif %}
         {%- endfor %},
-        &ctx.db,
     )
+    .on(&ctx.db)
     .await?;
 
     Ok((StatusCode::CREATED, Json({{ pascal_singular }}Dto::from(item))).into_response())
@@ -92,7 +92,8 @@ async fn update(
         .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
         {%- endif %}
         {%- endfor %}
-        .update().on(&ctx.db)
+        .update()
+        .on(&ctx.db)
         .await?;
 
     Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())

@@ -54,8 +54,8 @@ async fn create(
             .set(Post::price, params.price)
             .set(Post::published_at, params.published_at)
             .set(Post::user_id, auth.user.id),
-        &ctx.db,
     )
+    .on(&ctx.db)
     .await?;
 
     Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
@@ -82,7 +82,8 @@ async fn update(
         .set(Post::status, posts::PostStatus::from(params.status))
         .set(Post::price, params.price)
         .set(Post::published_at, params.published_at)
-        .update().on(&ctx.db)
+        .update()
+        .on(&ctx.db)
         .await?;
 
     Ok(Json(PostDto::from(item)).into_response())

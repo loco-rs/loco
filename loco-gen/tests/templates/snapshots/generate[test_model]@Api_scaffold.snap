@@ -19,7 +19,8 @@ async fn can_query_posts() {
         .await
         .expect("Failed to boot test application");
 
-    Post::count(&boot.app_context.db)
+    Post::count()
+        .on(&boot.app_context.db)
         .await
         .expect("`posts` should be queryable: the model and its migration must agree");
 }

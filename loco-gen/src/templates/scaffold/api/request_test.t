@@ -24,10 +24,12 @@ async fn list_responds_ok() {
 {%- if auth %}
         let user = prepare_data::init_user_login(&request, &ctx).await;
         let (key, value) = prepare_data::auth_header(&user.token);
-        let response = request.get("/api/{{ snake_plural }}").add_header(key, value).await;
+        let path = "/api/{{ snake_plural }}";
+        let response = request.get(path).add_header(key, value).await;
 {%- else %}
         let _ = &ctx;
-        let response = request.get("/api/{{ snake_plural }}").await;
+        let path = "/api/{{ snake_plural }}";
+        let response = request.get(path).await;
 {%- endif %}
         assert_eq!(response.status_code(), 200);
     })
@@ -51,10 +53,12 @@ async fn missing_row_is_not_found() {
 {%- if auth %}
         let user = prepare_data::init_user_login(&request, &ctx).await;
         let (key, value) = prepare_data::auth_header(&user.token);
-        let response = request.get("/api/{{ snake_plural }}/999999").add_header(key, value).await;
+        let path = "/api/{{ snake_plural }}/999999";
+        let response = request.get(path).add_header(key, value).await;
 {%- else %}
         let _ = &ctx;
-        let response = request.get("/api/{{ snake_plural }}/999999").await;
+        let path = "/api/{{ snake_plural }}/999999";
+        let response = request.get(path).await;
 {%- endif %}
         assert_eq!(response.status_code(), 404);
     })
@@ -83,13 +87,29 @@ async fn create_show_update_and_remove() {
         let id = created.json::<serde_json::Value>()["id"].clone();
         let path = format!("/api/{{ snake_plural }}/{id}");
 
-        let shown = request.get(&path){% if auth %}.add_header(key.clone(), value.clone()){% endif %}.await;
+        let shown = request
+            .get(&path)
+{%- if auth %}
+            .add_header(key.clone(), value.clone())
+{%- endif %}
+            .await;
         assert_eq!(shown.status_code(), 200);
 
-        let updated = request.put(&path){% if auth %}.add_header(key.clone(), value.clone()){% endif %}.json(&payload()).await;
+        let updated = request
+            .put(&path)
+{%- if auth %}
+            .add_header(key.clone(), value.clone())
+{%- endif %}
+            .json(&payload())
+            .await;
         assert_eq!(updated.status_code(), 200);
 
-        let removed = request.delete(&path){% if auth %}.add_header(key.clone(), value.clone()){% endif %}.await;
+        let removed = request
+            .delete(&path)
+{%- if auth %}
+            .add_header(key.clone(), value.clone())
+{%- endif %}
+            .await;
         assert_eq!(removed.status_code(), 204);
 
         let gone = request.get(&path){% if auth %}.add_header(key, value){% endif %}.await;
