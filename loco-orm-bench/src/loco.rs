@@ -57,7 +57,8 @@ impl Bench {
             options = options.row_buffer_size(n);
         }
         let db = Db::connect_with(options).await.map_err(|e| e.to_string())?;
-        let post = Post::find(Id::<Post>::new(1), &db)
+        let post = Post::find(Id::<Post>::new(1))
+            .on(&db)
             .await
             .map_err(|e| e.to_string())?;
         Ok(Bench { db, post, n: 0 })
@@ -135,7 +136,7 @@ impl Bench {
         Ok(match op {
             0 => timed!(iters, |i| {
                 let id = (i % SEEDED_POSTS as usize) as i64 + 1;
-                let post = Post::find(Id::<Post>::new(id), db).await.map_err(e)?;
+                let post = Post::find(Id::<Post>::new(id)).on(db).await.map_err(e)?;
                 assert_eq!(post.id.get(), &id);
                 std::hint::black_box(post)
             }),
@@ -145,7 +146,8 @@ impl Bench {
                     let posts = Post::query()
                         .order(Post::id)
                         .limit(100)
-                        .all(db)
+                        .all()
+                        .on(db)
                         .await
                         .map_err(e)?;
                     // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
@@ -161,7 +163,8 @@ impl Bench {
                 let post = Post::new()
                     .set(Post::user_id, Id::<User>::new(sink))
                     .set(Post::title, format!("new {i}"))
-                    .create(db)
+                    .create()
+                    .on(db)
                     .await
                     .map_err(e)?;
                 assert!(*post.id.get() > SEEDED_POSTS);
@@ -175,7 +178,8 @@ impl Bench {
                     .clone()
                     .change()
                     .set(Post::title, title.clone())
-                    .update(db)
+                    .update()
+                    .on(db)
                     .await
                     .map_err(e)?;
                 assert_eq!(self.post.title, title);
@@ -187,7 +191,8 @@ impl Bench {
                         .includes(User::posts)
                         .order(User::id)
                         .limit(USERS as u64)
-                        .all(db)
+                        .all()
+                        .on(db)
                         .await
                         .map_err(e)?;
                     assert_eq!(users.len(), USERS);

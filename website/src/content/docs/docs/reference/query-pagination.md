@@ -75,7 +75,7 @@ There is no `gte`/`lte` spelling and no `not_between`; write `!col.between(a, b)
 use loco_rs::orm::{sanitize_like, LikePattern};
 
 let pattern = LikePattern::new(format!("%{}%", sanitize_like(term, '!'))).escape('!');
-let posts = Post::filter(Post::title.ilike(pattern)).all(&ctx.db).await?;
+let posts = Post::filter(Post::title.ilike(pattern)).all().await?;
 ```
 
 ### AND, OR, NOT
@@ -105,7 +105,7 @@ There is no separate sort-direction enum: to sort from a query-string parameter,
 
 ## Pagination
 
-`paginate(page, page_size, &db)` exists on every query and on every model (`Post::paginate(page, page_size, &db)`, in primary-key order). It runs two statements — the total count, then one page — and returns `orm::Page<T>`:
+`paginate(page, page_size)` exists on every query and on every model (`Post::paginate(page, page_size)`, in primary-key order). It runs two statements — the total count, then one page — and returns `orm::Page<T>`:
 
 ```rust
 pub struct Page<T> {
@@ -169,13 +169,10 @@ pub struct PagerMeta {
 A list handler, end to end:
 
 ```rust
-async fn list(
-    State(ctx): State<AppContext>,
-    Query(p): Query<PaginationQuery>,
-) -> Result<Response> {
+async fn list(Query(p): Query<PaginationQuery>) -> Result<Response> {
     let page = Post::query()
         .order(Post::id)
-        .paginate(p.page, p.page_size, &ctx.db)
+        .paginate(p.page, p.page_size)
         .await?
         .map(PostDto::from);
     format::json(Pager::from(page))
@@ -205,7 +202,7 @@ pub enum ModelError {
 pub type ModelResult<T, E = ModelError> = std::result::Result<T, E>;
 ```
 
-`impl From<loco_orm::Error> for ModelError` files the ORM's `NotFound` under `EntityNotFound`, `UniqueViolation` under `EntityAlreadyExists` and `Validation` under `Validation`; every other ORM error becomes `Orm(..)`. So `?` on a loco-orm call inside a `ModelResult` function works and keeps the 404/409/400 mapping.
+`impl From<loco_orm::Error> for ModelError` files the ORM's `NotFound` under `EntityNotFound`, `UniqueViolation` under `EntityAlreadyExists` and `Validation` under `Validation`; every other ORM error becomes `Orm(..)`. So `?` on a loco-orm call inside a `ModelResult` function works and keeps the 404/409/422 mapping.
 
 `ModelError` is `#[non_exhaustive]`, like the crate-wide `Error`, so downstream matches require a wildcard arm. `Jwt` only exists when the `auth` feature is enabled.
 

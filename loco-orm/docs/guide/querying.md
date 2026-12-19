@@ -1024,7 +1024,8 @@ like any function, and work inside relation conditions:
 To chain query scopes the Rails way (`Book.available.newest.limit(5)`), mark them
 `#[scope]` inside a `#[scopes]` block. Each becomes a static that starts from
 `Book::query()` and a method of the generated `BookScopes` trait on the query, so they
-chain in any order and mix with the builder:
+chain in any order and mix with the builder. (In a Loco app `Query` is axum's extractor from
+`loco_rs::prelude`; write the ORM's query there as `ModelQuery<Book>`.)
 
 ```rust
 # use loco_orm::prelude::*;

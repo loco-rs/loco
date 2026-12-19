@@ -9,7 +9,6 @@ use axum::{
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
 };
 use serde::Serialize;
 
@@ -100,9 +99,9 @@ pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) 
 /// Defines and returns the readiness-related routes.
 pub fn routes() -> Routes {
     Routes::new()
-        .add("/_readiness", get(readiness))
-        .add("/_ping", get(ping))
-        .add("/_health", get(health))
+        .get("/_readiness", readiness)
+        .get("/_ping", ping)
+        .get("/_health", health)
 }
 
 #[cfg(test)]

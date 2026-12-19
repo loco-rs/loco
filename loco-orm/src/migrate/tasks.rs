@@ -430,20 +430,13 @@ impl AdapterTask for BuiltinTask {
 /// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
 fn valid_version_format(text: &str) -> bool {
     let stem = match text.strip_suffix(".rb") {
-        Some(without) => {
-            // `001_name.rb`: a name after the number.
-            let mut at = None;
-            for (i, c) in without.char_indices() {
-                if c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic()) {
-                    at = Some(i);
-                    break;
-                }
-            }
-            match at {
-                Some(i) => &without[..i],
-                None => return false,
-            }
-        }
+        // `001_name.rb`: a name after the number.
+        Some(without) => match without.char_indices().find(|&(i, c)| {
+            c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic())
+        }) {
+            Some((i, _)) => &without[..i],
+            None => return false,
+        },
         None => text,
     };
     let mut prev_underscore = true;
@@ -510,49 +503,31 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.create(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// The task's, or `Error::Configuration` for an adapter with none.
     pub async fn create_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.create(config).await
     }
 
     /// Rails `DatabaseTasks.drop(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn drop_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.drop_db(config).await
     }
 
     /// Rails `DatabaseTasks.purge(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn purge_with(&self, config: &DbConfig) -> Result<()> {
         self.adapter_task(config)?.purge(config).await
     }
 
     /// Rails `DatabaseTasks.charset(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn charset_with(&self, config: &DbConfig) -> Result<String> {
         self.adapter_task(config)?.charset(config).await
     }
 
     /// Rails `DatabaseTasks.collation(config)`, through the adapter's task.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn collation_with(&self, config: &DbConfig) -> Result<Option<String>> {
         self.adapter_task(config)?.collation(config).await
     }
 
     /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn structure_dump(
         &self,
         config: &DbConfig,
@@ -565,9 +540,6 @@ impl DatabaseTasks {
     }
 
     /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
-    ///
-    /// # Errors
-    /// As [`create_with`](Self::create_with).
     pub async fn structure_load(
         &self,
         config: &DbConfig,
@@ -599,9 +571,6 @@ impl DatabaseTasks {
     /// (`Error::EnvironmentMismatch`). A database with no migrations has no stored
     /// environment and passes; one that has migrations but no stored environment is
     /// `Error::NoEnvironmentInSchema`.
-    ///
-    /// # Errors
-    /// The three above, or the database error.
     pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
         let metadata = super::InternalMetadata::new();
         if !metadata.is_enabled() {
@@ -655,18 +624,12 @@ impl DatabaseTasks {
     }
 
     /// `db:drop`: the protected-environment check, then [`drop`](Self::drop).
-    ///
-    /// # Errors
-    /// The check's errors, or the database error.
     pub async fn drop_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::drop(config).await
     }
 
     /// `db:purge`: the protected-environment check, then [`purge`](Self::purge).
-    ///
-    /// # Errors
-    /// The check's errors, or the database error.
     pub async fn purge_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
         self.check_config(config, current).await?;
         Self::purge(config).await
@@ -795,9 +758,8 @@ impl DatabaseTasks {
     /// Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine.
     pub fn clear_schema_cache(path: &Path) -> Result<()> {
         match std::fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(super::files::io(path, &e)),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(super::files::io(path, &e)),
+            _ => Ok(()),
         }
     }
 
@@ -1335,12 +1297,9 @@ fn normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() {
-                    out.push("..");
-                }
-            }
+            // `pop` runs in the guard: a `..` with nothing to pop is kept.
+            Component::ParentDir if !out.pop() => out.push(".."),
+            Component::CurDir | Component::ParentDir => {}
             other => out.push(other.as_os_str()),
         }
     }
@@ -1351,9 +1310,6 @@ fn normalize(path: &Path) -> PathBuf {
 /// empties the cache, so the next read sees the empty table.
 impl Cached<'_, Db> {
     /// [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn truncate(&self, table: impl AsRef<str>) -> Result<()> {
         let done = DatabaseTasks::truncate(self.inner(), table.as_ref()).await;
         self.clear();
@@ -1361,9 +1317,6 @@ impl Cached<'_, Db> {
     }
 
     /// [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared.
-    ///
-    /// # Errors
-    /// The database's.
     pub async fn truncate_tables(&self, tables: &[impl AsRef<str>]) -> Result<()> {
         let names: Vec<&str> = tables.iter().map(AsRef::as_ref).collect();
         let done = DatabaseTasks::truncate_tables(self.inner(), &names).await;

@@ -119,7 +119,8 @@ A typical implementation looks the row up by the relevant column with `find_by` 
 #[async_trait]
 impl Authenticable for User {
     async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+        Ok(Self::find_by(Self::api_key.eq(api_key))
+            .on(db)
             .await
             .required()?)
     }
@@ -127,7 +128,7 @@ impl Authenticable for User {
     async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
         // the claim is a string; `pid` is a Uuid column
         let pid = Uuid::parse_str(claims_key).map_err(|e| ModelError::Any(e.into()))?;
-        Ok(Self::find_by(Self::pid.eq(pid), db).await.required()?)
+        Ok(Self::find_by(Self::pid.eq(pid)).on(db).await.required()?)
     }
 }
 ```
