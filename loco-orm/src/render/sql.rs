@@ -490,7 +490,7 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 
 /// The binds [`normalise`] rewrites (arrays, Postgres kinds, enums, held and unencodable
 /// values); every other bind is written as it is.
-fn needs_normalise(b: &Bind) -> bool {
+pub(super) fn needs_normalise(b: &Bind) -> bool {
     matches!(
         b,
         Bind::Array(..)

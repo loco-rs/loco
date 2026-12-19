@@ -17,6 +17,7 @@
 use crate::ast::Node;
 use crate::driver::Row;
 use crate::error::{Error, Result};
+use crate::expr::bind_operand;
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
@@ -222,22 +223,7 @@ impl<C: Codec> SqlType for Coded<C> {
     }
 }
 
-impl<X, C: Codec> Operand<X, Self> for Coded<C>
-where
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-
-impl<X, C: Codec> Value<X, Self> for Coded<C> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([C: Codec] Coded<C>);
 
 impl<X, T, C: Codec> Present<X, T> for Coded<C> {}
 
@@ -294,21 +280,6 @@ impl<C: HstoreCodec> SqlType for CodedHstore<C> {
     }
 }
 
-impl<X, C: HstoreCodec> Operand<X, Self> for CodedHstore<C>
-where
-    X: IntoExpr<Type = Self>,
-{
-    type Out = X::Scope;
-    type Null = NotNull;
-    fn operand_node(self) -> Fragment {
-        Fragment(Node::Bind(self.to_bind()))
-    }
-}
-
-impl<X, C: HstoreCodec> Value<X, Self> for CodedHstore<C> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
+bind_operand!([C: HstoreCodec] CodedHstore<C>);
 
 impl<X, T, C: HstoreCodec> Present<X, T> for CodedHstore<C> {}

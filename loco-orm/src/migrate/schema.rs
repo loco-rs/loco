@@ -1825,22 +1825,7 @@ impl TableBuilder {
     /// The table as the live schema has it, after the operations recorded before this block.
     fn base(&self) -> Option<super::probe::TableState> {
         let probe = &self.probe;
-        super::probe::effect(
-            &self.name,
-            |t| {
-                let columns = probe.columns(t)?;
-                let indexes = probe.indexes(t)?;
-                let foreign_keys = probe.foreign_keys(t)?;
-                let checks = probe.checks(t)?;
-                Some(super::probe::TableState {
-                    columns,
-                    indexes,
-                    foreign_keys,
-                    checks,
-                })
-            },
-            &self.prior,
-        )
+        super::probe::effect(&self.name, |t| probe.state(t), &self.prior)
     }
 
     /// `change_table` only: Rails `t.index_exists?(columns)`; see
@@ -3705,22 +3690,7 @@ impl Schema {
     fn table_state(&self, table: &str) -> Option<super::probe::TableState> {
         let (ops, _) = self.finish();
         let probe = &self.probe;
-        super::probe::effect(
-            table,
-            |t| {
-                let columns = probe.columns(t)?;
-                let indexes = probe.indexes(t)?;
-                let foreign_keys = probe.foreign_keys(t)?;
-                let checks = probe.checks(t)?;
-                Some(super::probe::TableState {
-                    columns,
-                    indexes,
-                    foreign_keys,
-                    checks,
-                })
-            },
-            &ops,
-        )
+        super::probe::effect(table, |t| probe.state(t), &ops)
     }
 
     /// An empty recording.

@@ -740,6 +740,18 @@ v5() {
     echo "  - loco-rs $db: $line"
     [ $trc -eq 0 ] || rc=1
   done
+  # D3839: the loco-new starters. Every case of wizard::new::test_starter_combinations generates a
+  # starter app, then builds and tests it end to end. loco-new is its own workspace, so it runs
+  # through its manifest. The starters are SQLite or no-DB, and their config reads DATABASE_URL,
+  # so it is unset here. A run where no case passes is a failure.
+  local sp sf
+  env -u DATABASE_URL "$CARGO" test --manifest-path "$L/loco-new/Cargo.toml" --test mod -- \
+    wizard::new::test_starter_combinations >"$D/tests-loco_new-starters.txt" 2>&1 || rc=1
+  sp=$(grep -cE '^test wizard::new::test_starter_combinations::.* \.\.\. ok$' "$D/tests-loco_new-starters.txt" || true)
+  sf=$(grep -cE '^test wizard::new::test_starter_combinations::.* \.\.\. FAILED$' "$D/tests-loco_new-starters.txt" || true)
+  echo "  - loco-new starters: $sp passed, $sf failed"
+  [ "${sp:-0}" -gt 0 ] || { echo "  loco-new starters: no case ran (D3839)" >&2; rc=1; }
+  [ "${sf:-0}" -eq 0 ] || rc=1
   if [ -x "$HERE/eval.sh" ]; then step eval "$HERE/eval.sh" || rc=1; else echo "  eval.sh missing"; rc=1; fi
   # D3826: STATE.json maturity is an object; round.sh runs from phase M3 on.
   # D3828: a missing or unreadable STATE.json is a failure, not "no phase"; the round is

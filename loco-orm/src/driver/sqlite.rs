@@ -13,7 +13,8 @@ use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{
-    quoted_date, quoted_time, Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid,
+    quoted_date, quoted_date_buf, quoted_time, Bind, Date, Decimal, NaiveDateTime, Time, Timestamp,
+    Uuid,
 };
 
 const DATE_FORMAT: &str = "%Y-%m-%d";
@@ -1452,6 +1453,10 @@ impl ReadPool {
     }
 }
 
+fn date_param(v: &NaiveDateTime) -> Param<'static> {
+    quoted_date_buf(v).map_or_else(|s| Param::Text(Cow::Owned(s)), |(b, n)| Param::Inline(b, n))
+}
+
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
 fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
     let mut out = Vec::with_capacity(binds.len());
@@ -1466,8 +1471,8 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
             Bind::F64(v) => Param::Real(*v),
             Bind::Text(v) => Param::Text(Cow::Borrowed(v.as_str())),
             Bind::Bytes(v) => Param::Blob(v.as_slice()),
-            Bind::Timestamp(v) => Param::Text(Cow::Owned(quoted_date(&v.naive_utc()))),
-            Bind::NaiveDateTime(v) => Param::Text(Cow::Owned(quoted_date(v))),
+            Bind::Timestamp(v) => date_param(&v.naive_utc()),
+            Bind::NaiveDateTime(v) => date_param(v),
             Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
             Bind::Time(v) => Param::Text(Cow::Owned(quoted_time(*v))),
             Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
