@@ -534,9 +534,29 @@ impl<'a> Generator<'a> {
                         }
                     }
                 });
+            // Serde as `{"type": "Book", "id": 1}`, so a model holding the reference can derive
+            // `Serialize`/`Deserialize`. The bounds are higher-ranked: a target key without serde
+            // leaves the impl absent rather than failing the model.
+            let key_tys: Vec<Tokens> = morph
+                .targets
+                .iter()
+                .map(|t| morph.variant_ty(&p, t))
+                .collect();
+            let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
+            let ser_bound = key_tys
+                .iter()
+                .map(|t| format!("for<'__s> {t}: {serde_crate}::Serialize"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let de_bound = key_tys
+                .iter()
+                .map(|t| format!("for<'__d> {t}: {serde_crate}::Deserialize<'de>"))
+                .collect::<Vec<_>>()
+                .join(", ");
             out.push(quote! {
                 /// The record a polymorphic reference points at: the model and its key.
-                #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+                #[derive(Clone, Debug, PartialEq, Eq, Hash, #p::serde::Serialize, #p::serde::Deserialize)]
+                #[serde(crate = #serde_crate, tag = "type", content = "id", bound(serialize = #ser_bound, deserialize = #de_bound))]
                 #vis enum #key_enum {
                     #(#key_variants,)*
                 }
