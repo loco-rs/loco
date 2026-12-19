@@ -4,10 +4,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::expr::{
-    avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
-    min, sum, upper,
-};
+use loco_orm::expr::{count, count_distinct, count_of, sum};
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
@@ -76,29 +73,6 @@ fn o<T: Out>(v: T) -> Value {
 /// Rails' `sum` of no rows is zero of the column's type, not nil.
 fn zero<T: Default>(v: Option<T>) -> T {
     v.unwrap_or_default()
-}
-
-/// Grouped rows: `[[key parts..], result]` sorted by the keys' text.
-fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
-    rows.sort_by_key(|(k, _)| {
-        k.iter()
-            .map(|p| {
-                if p.is_null() {
-                    String::new()
-                } else {
-                    p.as_str().map_or_else(|| p.to_string(), str::to_owned)
-                }
-            })
-            .collect::<Vec<_>>()
-    });
-    json!(rows
-        .into_iter()
-        .map(|(k, v)| json!([k, v]))
-        .collect::<Vec<_>>())
-}
-
-fn key<T: serde::Serialize>(v: &T) -> Value {
-    json!(v)
 }
 
 /// E01 calculations through an association of a record: count, sum, maximum, ids, and an empty one.

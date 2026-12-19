@@ -1635,9 +1635,7 @@ where
             && let Some(record) = changes.__record()
             && inject.iter().all(|(name, bind)| {
                 let stored = record.__binds();
-                M::COLUMNS
-                    .iter()
-                    .position(|c| c.name == *name)
+                crate::model::column_index(M::COLUMNS, name)
                     .and_then(|at| stored.get(at))
                     .is_some_and(|was| crate::write::same_value::<M>(name, was, bind))
             })

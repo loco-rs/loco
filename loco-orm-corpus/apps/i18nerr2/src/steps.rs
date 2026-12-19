@@ -301,7 +301,7 @@ async fn i15(_: &Db) -> Value {
         "added": [e.has_kind(Post::title, &ErrorKind::Blank), e.has_kind(Post::title, &ErrorKind::TooShort { count: 3 }),
             e.has_kind(Post::title, &ErrorKind::TooShort { count: 4 }), e.has_kind(Post::qty, &ErrorKind::Blank)],
         "where": e.kinds_on(Post::title).map(ErrorKind::code).collect::<Vec<_>>(), "details": details,
-        "include": [e.on(Post::title).len() > 0, names.contains(&"comments")], "count": [e.len(), e.len()], "keys": names})
+        "include": [!e.on(Post::title).is_empty(), names.contains(&"comments")], "count": [e.len(), e.len()], "keys": names})
 }
 
 async fn i16(_: &Db) -> Value {

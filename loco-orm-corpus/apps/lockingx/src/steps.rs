@@ -73,7 +73,7 @@ async fn l02(db: &Db) -> Value {
         })
         .await
         .unwrap();
-    json!({"skipped": ids.into_iter().map(|i| i64::from(*i.get())).collect::<Vec<_>>()})
+    json!({"skipped": ids.into_iter().map(|i| *i.get()).collect::<Vec<_>>()})
 }
 
 /// L03 NOWAIT while another connection holds row 1.

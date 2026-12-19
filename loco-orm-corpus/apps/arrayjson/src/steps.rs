@@ -22,7 +22,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 fn ids(rows: Vec<Id<Doc>>) -> Vec<i64> {
-    rows.into_iter().map(|i| i64::from(*i.get())).collect()
+    rows.into_iter().map(|i| *i.get()).collect()
 }
 
 /// A01 `kind = 'pro'`.

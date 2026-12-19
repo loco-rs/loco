@@ -7,7 +7,7 @@ use std::pin::Pin;
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
-use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+use crate::schema::{take_history, Gadget, Part, Widget};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 

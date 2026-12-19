@@ -21,7 +21,15 @@ async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
             .await?;
     }
     // (id, author, title, year, status, label)
-    let books: [(i64, i64, &str, Option<i64>, &str, Option<&str>); 9] = [
+    type BookRow = (
+        i64,
+        i64,
+        &'static str,
+        Option<i64>,
+        &'static str,
+        Option<&'static str>,
+    );
+    let books: [BookRow; 9] = [
         (1, 1, "alpha", Some(1980), "draft", Some("new")),
         (2, 1, "beta", Some(1990), "published", None),
         (3, 1, "gamma", Some(1995), "published", Some("old")),

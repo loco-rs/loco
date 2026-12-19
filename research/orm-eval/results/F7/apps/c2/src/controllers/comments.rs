@@ -18,14 +18,15 @@ async fn create(
     Path(post_id): Path<i64>,
     Json(new): Json<NewComment>,
 ) -> Result<Response> {
-    let post = Post::find(Id::new(post_id), &ctx.db).await?;
+    let post = Post::find(Id::new(post_id)).on(&ctx.db).await?;
     let comment = Comment::new()
-        .post_id(post.id)
-        .author_id(Id::new(new.author_id))
-        .body(new.body)
-        .create(&ctx.db)
+        .set(Comment::post_id, post.id)
+        .set(Comment::author_id, Id::new(new.author_id))
+        .set(Comment::body, new.body)
+        .create()
+        .on(&ctx.db)
         .await?;
-    let author = User::find(comment.author_id, &ctx.db).await?;
+    let author = User::find(comment.author_id).on(&ctx.db).await?;
     let dto = CommentDto::new(&comment, &author);
     Ok((
         StatusCode::CREATED,

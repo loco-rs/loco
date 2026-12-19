@@ -1,4 +1,4 @@
-//! Association writers (SPEC §5.2, D111): `post.assoc(Post::comments).create(&db, new)`.
+//! Association writers (SPEC §5.2, D111): `post.assoc(Post::comments).create(new).on(&db)`.
 //!
 //! `record.assoc(Relation)` answers a proxy chosen by the relation's kind, so a method that
 //! does not exist for the kind (`set` on a `has_many`) does not compile. Every method takes
@@ -57,10 +57,10 @@ pub trait PartialRow<M: Model>: Sized {
     }
 }
 
-/// A create shape with the association's key already set: `.create(&db)` inserts it.
+/// A create shape with the association's key already set: `.create().on(&db)` inserts it.
 /// `assoc(..).build(new)` returns one; it is also a [`NewRow`], so it goes into
 /// `insert_all`.
-#[must_use = "a built row does nothing until `.create(db)` is awaited"]
+#[must_use = "a built row does nothing until `.create().on(&db)` is awaited"]
 pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
     _model: PhantomData<fn() -> M>,
@@ -355,10 +355,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
 ) -> Result<()> {
     let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
     let value = |row: &M, column: &str| {
-        M::COLUMNS
-            .iter()
-            .position(|c| c.name == column)
-            .and_then(|at| row.__bind_at(at))
+        crate::model::column_index(M::COLUMNS, column).and_then(|at| row.__bind_at(at))
     };
     let mut sets = Vec::new();
     let mut filter: Option<Node> = None;
@@ -421,10 +418,7 @@ pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
 
 pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     Bind::Null(
-        M::COLUMNS
-            .iter()
-            .find(|c| c.name == column)
-            .map_or(LogicalType::BigInt, |c| c.logical),
+        crate::model::column_info(M::COLUMNS, column).map_or(LogicalType::BigInt, |c| c.logical),
     )
 }
 
@@ -1728,7 +1722,7 @@ where
     R::Target: Keyed,
 {
     /// `comment.build_post(..)`: a create shape for the target. Nothing is written and the
-    /// owner keeps pointing where it did; `.create(db)` stores the target, and
+    /// owner keeps pointing where it did; `.create().on(&db)` stores the target, and
     /// [`set`](Self::set) then points the owner at it.
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         Built::new(with_scope_defaults::<R>(new.__partial()))
@@ -3215,7 +3209,7 @@ macro_rules! collection_reads {
             }
 
             /// The collection as a query, for an extension trait implemented on the proxy
-            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order(..).last(db)`.
+            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order(..).last().on(&db)`.
             #[must_use]
             pub fn query(&self) -> Query<R::Target> {
                 self.related()

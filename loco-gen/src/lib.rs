@@ -232,7 +232,11 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Worker { name } => {
-            let vars = json!({"name": name, "pkg_name": appinfo.app_name});
+            let vars = json!({
+                "name": name,
+                "pkg_name": appinfo.app_name,
+                "needs_worker_process": needs_worker_process(&appinfo.working_dir),
+            });
             render_template(rrgen, Path::new("worker"), &vars)?
         }
         Component::Mailer { name } => {
@@ -366,6 +370,59 @@ fn is_listed(list: &str, module: &str) -> bool {
         code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .any(|word| word == module)
     })
+}
+
+/// Whether the app's queue runs workers in a separate process
+/// (`workers.mode: BackgroundQueue`, which is also what an app with no
+/// `workers` block gets). `BackgroundAsync` and `ForegroundBlocking` run them
+/// inside the server, so `start --worker` would be no use there. A config
+/// that cannot be read, or a mode that is not one of the two in-process
+/// names (a templated value, say), counts as needing one.
+fn needs_worker_process(dir: &Path) -> bool {
+    let Ok(yaml) = std::fs::read_to_string(dir.join("config/development.yaml")) else {
+        return true;
+    };
+    worker_mode_needs_process(&yaml)
+}
+
+fn worker_mode_needs_process(yaml: &str) -> bool {
+    let mode = serde_yaml::from_str::<serde_yaml::Value>(yaml)
+        .ok()
+        .and_then(|doc| doc.get("workers")?.get("mode")?.as_str().map(str::to_owned));
+    !matches!(
+        mode.as_deref().map(str::trim),
+        Some("BackgroundAsync" | "ForegroundBlocking")
+    )
+}
+
+#[cfg(test)]
+mod worker_mode_tests {
+    use super::worker_mode_needs_process as needs;
+
+    #[test]
+    fn reads_the_workers_block_not_any_mode_line() {
+        assert!(needs("workers:\n  mode: BackgroundQueue\n"));
+        assert!(!needs("workers:\n  mode: BackgroundAsync\n"));
+        assert!(!needs("workers:\n  mode: ForegroundBlocking\n"));
+        // No `workers` block: the framework default is a queue.
+        assert!(needs("server:\n  port: 5150\n"));
+        // A `mode:` key elsewhere is not the worker mode.
+        assert!(needs(
+            "logger:\n  mode: BackgroundAsync\nworkers:\n  mode: BackgroundQueue\n"
+        ));
+        assert!(!needs(
+            "logger:\n  mode: BackgroundQueue\nworkers:\n  mode: BackgroundAsync\n"
+        ));
+        // A commented line is not a setting.
+        assert!(needs(
+            "workers:\n  # mode: BackgroundAsync\n  mode: BackgroundQueue\n"
+        ));
+        // A value that is not a plain name is not known to run in-process.
+        assert!(needs(
+            "workers:\n  mode: <%= get_env(name=\"MODE\", default=\"BackgroundAsync\") %>\n"
+        ));
+        assert!(needs("not: [valid"));
+    }
 }
 
 fn render_template(rrgen: &RRgen, template: &Path, vars: &Value) -> Result<GenerateResults> {

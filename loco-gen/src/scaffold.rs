@@ -37,8 +37,20 @@ pub fn generate(
     // - scaffold is never a link table
     // - never run with migration_only, because the controllers will refer to the
     //   models. the models only arrive after migration and entities sync.
+    if let Some((field, _)) = fields.iter().find(|(n, s)| {
+        matches!(
+            column::parse_column(n, s).map(|c| c.kind),
+            Ok(ColumnKind::Morph { .. })
+        )
+    }) {
+        return Err(crate::Error::Message(format!(
+            "`{field}` is a polymorphic reference, which a scaffold cannot edit as a form field: \
+             generate the model (`generate model`) and write the controller by hand"
+        )));
+    }
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
     ensure_dtos_module(rrgen, appinfo)?;
+    ensure_requests_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
@@ -66,6 +78,26 @@ pub fn generate(
     Ok(gen_result)
 }
 
+/// A JSON literal the generated request test can send for this column, if one
+/// is obvious. `Null` for kinds that need more than a literal (keys to other
+/// rows, dates, numbers with a scale, binary).
+fn sample_json(col: &Column) -> Value {
+    let lit = match &col.kind {
+        ColumnKind::Scalar(ScalarType::String | ScalarType::Text) => "\"sample\"",
+        ColumnKind::Scalar(
+            ScalarType::SmallInt
+            | ScalarType::Int
+            | ScalarType::BigInt
+            | ScalarType::SmallUnsigned
+            | ScalarType::Unsigned
+            | ScalarType::BigUnsigned,
+        ) => "1",
+        ColumnKind::Scalar(ScalarType::Bool) => "true",
+        _ => return Value::Null,
+    };
+    Value::String(lit.to_string())
+}
+
 /// The DTO files are injected into `src/dtos/mod.rs` and reached as
 /// `crate::dtos`. An app that does not have the module yet (the lightweight
 /// starter, or one written before DTOs) gets it here, so the scaffold never
@@ -86,11 +118,38 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
     Ok(())
 }
 
+/// The request test is injected into `tests/requests/mod.rs`; an app written
+/// before request tests existed gets the (empty) file here, and its
+/// `tests/mod.rs` gets the `mod requests;` line that makes cargo compile it.
+fn ensure_requests_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+    if !rrgen.exists("tests/requests/mod.rs") {
+        let dir = appinfo.working_dir.join("tests/requests");
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("mod.rs"), "")?;
+    }
+    let tests_mod = appinfo.working_dir.join("tests/mod.rs");
+    if let Ok(content) = std::fs::read_to_string(&tests_mod) {
+        let declared = content.lines().any(|l| {
+            let l = l.split("//").next().unwrap_or_default().trim();
+            l.strip_prefix("pub ").unwrap_or(l) == "mod requests;"
+        });
+        if !declared {
+            let sep = if content.is_empty() || content.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            std::fs::write(&tests_mod, format!("{content}{sep}mod requests;\n"))?;
+        }
+    }
+    Ok(())
+}
+
 /// The `loco_rs::prelude` name this column's DTO type (or its conversion)
 /// needs imported, or `None` when it maps to a primitive/`String`/enum type.
 const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     let scalar = match &col.kind {
-        ColumnKind::Reference { .. } => return None,
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => return None,
         ColumnKind::Array(scalar) | ColumnKind::Scalar(scalar) => scalar,
     };
     match scalar {
@@ -124,7 +183,7 @@ fn humanize_label(field_name: &str) -> String {
 /// from true numeric types.
 const fn frontend_input_kind(col: &Column) -> &'static str {
     match &col.kind {
-        ColumnKind::Reference { .. } => "number",
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => "number",
         ColumnKind::Array(_) => "textarea",
         ColumnKind::Scalar(scalar) => match scalar {
             ScalarType::Enum { .. } => "select",
@@ -241,6 +300,7 @@ fn build_field(
             "label": label,
             "nullable": col.nullable,
             "owner": false,
+            "sample": format!("\"{}\"", values[0]),
             "is_enum": true,
             "enum_type": enum_type,
             "options_const": options_const,
@@ -266,7 +326,7 @@ fn build_field(
             format!("m.{field_name}.map(Id::into_inner)"),
             format!("params.{field_name}.map(Id::new)"),
         ),
-        ColumnKind::Reference { .. } => (
+        ColumnKind::Reference { .. } | ColumnKind::Morph { .. } => (
             format!("m.{field_name}.into_inner()"),
             format!("Id::new(params.{field_name})"),
         ),
@@ -305,6 +365,7 @@ fn build_field(
         "label": label,
         "nullable": col.nullable,
         "owner": owner,
+        "sample": sample_json(col),
         "is_enum": false,
         "enum_type": Value::Null,
         "options_const": Value::Null,
@@ -445,8 +506,18 @@ fn build_api_context(
         format!("          <li><Link to=\\\"/{snake_plural}\\\">{pascal_plural}</Link></li>");
 
     let has_owner = fields.iter().any(|f| f["owner"] == true);
+    // The generated request test creates a row only when every field the client
+    // sends has a value it can invent; a key to another table has none.
+    let crud_test = fields
+        .iter()
+        .all(|f| f["owner"] == true || !f["sample"].is_null());
     json!({
         "has_owner": has_owner,
+        // rustfmt sorts `use` trees alphabetically, so the template has to
+        // emit them in that order or `cargo fmt --check` fails.
+        "dtos_before_common": snake_plural.as_str() < "common",
+        "model_after_users": snake_plural.as_str() > "users",
+        "crud_test": crud_test,
         "pascal_singular": pascal_singular,
         "pascal_plural": pascal_plural,
         "camel_singular": camel_singular,

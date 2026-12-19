@@ -205,7 +205,7 @@ async fn y07(db: &Db) -> Value {
     let typed = Casted::from_user("12abc", cast::integer);
     let flag = Casted::from_user("off", cast::boolean);
     let row = Item::new()
-        .set(Item::qty, typed.value().clone())
+        .set(Item::qty, *typed.value())
         .set(Item::flag, *flag.value())
         .create(db)
         .await

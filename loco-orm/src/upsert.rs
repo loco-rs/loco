@@ -507,7 +507,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         copy: &mut Vec<&'static str>,
     ) {
         for column in columns {
-            let info = M::COLUMNS.iter().find(|c| c.name == *column);
+            let info = crate::model::column_info(M::COLUMNS, column);
             let keep = !self.target.contains(column)
                 && !info.is_some_and(|c| c.primary_key || c.readonly)
                 // A `created_at` the caller gave is a key like any other (Rails `updatable_columns` is

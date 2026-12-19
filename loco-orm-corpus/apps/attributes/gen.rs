@@ -8,8 +8,20 @@ use sqlx::{Connection, SqliteConnection};
 
 pub const NOW: &str = "2025-01-01 00:30:00";
 
+type ProductRow = (
+    i64,
+    &'static str,
+    &'static str,
+    i64,
+    &'static str,
+    &'static str,
+    &'static str,
+    i64,
+    &'static str,
+    i64,
+);
 /// (id, name, sku, price cents, tags json text, settings json, status, kind, code, stock)
-const PRODUCTS: &[(i64, &str, &str, i64, &str, &str, &str, i64, &str, i64)] = &[
+const PRODUCTS: &[ProductRow] = &[
     (
         1,
         "Anvil",

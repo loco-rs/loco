@@ -33,13 +33,13 @@ fn n<M>(id: Id<M>) -> i64 {
 }
 
 /// J01 nested joins: `Author.joins(posts: :comments)`.
-async fn j01(db: &Db) -> Value {
+async fn j01(_db: &Db) -> Value {
     let rows: Vec<(Id<Author>, Id<Post>, Id<Comment>)> = Author::query()
         .joins(Author::posts)
         .joins(Post::comments)
         .order(Comment::id)
         .select((Author::id, Post::id, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -49,13 +49,13 @@ async fn j01(db: &Db) -> Value {
 }
 
 /// J02 two associations side by side: `Post.joins(:author, :comments)`.
-async fn j02(db: &Db) -> Value {
+async fn j02(_db: &Db) -> Value {
     let rows: Vec<(Id<Post>, String, Id<Comment>)> = Post::query()
         .joins(Post::author)
         .joins(Post::comments)
         .order(Comment::id)
         .select((Post::id, Author::name, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -65,8 +65,9 @@ async fn j02(db: &Db) -> Value {
 }
 
 /// J03 three levels, the last back to `authors`: `Author.joins(posts: { comments: :commenter })`.
-async fn j03(db: &Db) -> Value {
-    let rows: Vec<(Id<Author>, Id<Post>, Id<Comment>, String)> = Author::query()
+async fn j03(_db: &Db) -> Value {
+    type JoinRow = (Id<Author>, Id<Post>, Id<Comment>, String);
+    let rows: Vec<JoinRow> = Author::query()
         .joins(Author::posts)
         .joins(Post::comments)
         .join_alias::<Commenter, _, _>(Comment::commenter)
@@ -77,7 +78,7 @@ async fn j03(db: &Db) -> Value {
             Comment::id,
             Commenter::col(Author::name),
         ))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -87,13 +88,13 @@ async fn j03(db: &Db) -> Value {
 }
 
 /// J04 `left_joins` to find the missing: authors without posts, and (author, post) without comments.
-async fn j04(db: &Db) -> Value {
+async fn j04(_db: &Db) -> Value {
     let none: Vec<Id<Author>> = Author::query()
         .left_joins(Author::posts)
         .filter(Post::id.is_null())
         .order(Author::id)
         .select(Author::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let bare: Vec<(Id<Author>, Option<Id<Post>>)> = Author::query()
@@ -102,7 +103,7 @@ async fn j04(db: &Db) -> Value {
         .filter(Comment::id.is_null())
         .order((Author::id, Post::id))
         .select((Author::id, Post::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -112,13 +113,13 @@ async fn j04(db: &Db) -> Value {
 }
 
 /// J05 a left join counted per group: zero stays.
-async fn j05(db: &Db) -> Value {
+async fn j05(_db: &Db) -> Value {
     let rows: Vec<(Id<Author>, i64)> = Author::query()
         .left_joins(Author::posts)
         .group(Author::id)
         .order(Author::id)
         .select((Author::id, count_of(Post::id)))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.into_iter().map(|(a, c)| [n(a), c]).collect::<Vec<_>>())
@@ -126,20 +127,20 @@ async fn j05(db: &Db) -> Value {
 
 /// J06 a join written as SQL: `joins("INNER JOIN authors ON authors.id = posts.author_id")`, and a left one
 /// with a second condition in the ON clause.
-async fn j06(db: &Db) -> Value {
+async fn j06(_db: &Db) -> Value {
     let inner: Vec<Id<Post>> = Post::query()
         .join_on::<Author, _, _>(Author::id.eq(Post::author_id))
         .filter(Author::name.eq("Ann"))
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let left: Vec<(Id<Post>, Option<Id<Comment>>)> = Post::query()
         .left_join_on::<Comment, _, _>(Comment::post_id.eq(Post::id) & Comment::spam.eq(false))
         .order((Post::id, Comment::id))
         .select((Post::id, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -149,13 +150,13 @@ async fn j06(db: &Db) -> Value {
 }
 
 /// J07 an association join and a string join in one query.
-async fn j07(db: &Db) -> Value {
+async fn j07(_db: &Db) -> Value {
     let rows: Vec<(Id<Post>, String)> = Post::query()
         .joins(Post::comments)
         .join_on::<Author, _, _>(Author::id.eq(Comment::commenter_id))
         .order(Comment::id)
         .select((Post::id, Author::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -165,12 +166,12 @@ async fn j07(db: &Db) -> Value {
 }
 
 /// J08 an association's own scope goes into the join: `joins(:visible_comments)`, and left.
-async fn j08(db: &Db) -> Value {
+async fn j08(_db: &Db) -> Value {
     let inner: Vec<(Id<Post>, Id<Comment>)> = Post::query()
         .joins(Post::visible_comments)
         .order(Comment::id)
         .select((Post::id, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let missing: Vec<Id<Post>> = Post::query()
@@ -178,7 +179,7 @@ async fn j08(db: &Db) -> Value {
         .filter(Comment::id.is_null())
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
@@ -188,13 +189,13 @@ async fn j08(db: &Db) -> Value {
 }
 
 /// J09 the scope below a nested join: `Author.joins(posts: :visible_comments)`.
-async fn j09(db: &Db) -> Value {
+async fn j09(_db: &Db) -> Value {
     let rows: Vec<(Id<Author>, Id<Comment>)> = Author::query()
         .joins(Author::posts)
         .joins(Post::visible_comments)
         .order(Comment::id)
         .select((Author::id, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -204,13 +205,13 @@ async fn j09(db: &Db) -> Value {
 }
 
 /// J10 `Post.joins(:comments).merge(Comment.spammy)`.
-async fn j10(db: &Db) -> Value {
+async fn j10(_db: &Db) -> Value {
     let rows: Vec<(Id<Post>, Id<Comment>)> = Post::query()
         .joins(Post::comments)
         .merge_joined(Comment::spammy())
         .order(Comment::id)
         .select((Post::id, Comment::id))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -220,50 +221,50 @@ async fn j10(db: &Db) -> Value {
 }
 
 /// J11 the same merge on a left join: the WHERE makes it an inner join.
-async fn j11(db: &Db) -> Value {
+async fn j11(_db: &Db) -> Value {
     let rows: Vec<Id<Post>> = Post::query()
         .left_joins(Post::comments)
         .merge_joined(Comment::spammy())
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows.into_iter().map(n).collect::<Vec<_>>())
 }
 
 /// J12 `distinct` with joins, and what `count` says about it.
-async fn j12(db: &Db) -> Value {
+async fn j12(_db: &Db) -> Value {
     let q = || Post::query().joins(Post::comments);
     let ids: Vec<Id<Post>> = q()
         .distinct()
         .order(Post::id)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({
         "ids": ids.into_iter().map(n).collect::<Vec<_>>(),
-        "rows": q().count(db).await.unwrap(),
-        "distinct": q().distinct().count(db).await.unwrap(),
+        "rows": q().count().await.unwrap(),
+        "distinct": q().distinct().count().await.unwrap(),
     })
 }
 
 /// J13 `distinct` with an order on a joined column.
-async fn j13(db: &Db) -> Value {
+async fn j13(_db: &Db) -> Value {
     let names: Vec<String> = Post::query()
         .joins(Post::author)
         .distinct()
         .order(Author::name)
         .select(Author::name)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(names)
 }
 
 /// J14 one table twice: the commenter and the post's author, each filtered.
-async fn j14(db: &Db) -> Value {
+async fn j14(_db: &Db) -> Value {
     let ids: Vec<Id<Comment>> = Comment::query()
         .joins(Comment::commenter)
         .joins(Comment::post)
@@ -271,14 +272,14 @@ async fn j14(db: &Db) -> Value {
         .filter(Author::name.eq("Bob") & PostAuthor::col(Author::name).eq("Ann"))
         .order(Comment::id)
         .select(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(ids.into_iter().map(n).collect::<Vec<_>>())
 }
 
 /// J15 the two aliases compared: comments by the author of their own post.
-async fn j15(db: &Db) -> Value {
+async fn j15(_db: &Db) -> Value {
     let ids: Vec<Id<Comment>> = Comment::query()
         .joins(Comment::commenter)
         .joins(Comment::post)
@@ -286,43 +287,43 @@ async fn j15(db: &Db) -> Value {
         .filter(Author::id.eq(PostAuthor::col(Author::id)))
         .order(Comment::id)
         .select(Comment::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(ids.into_iter().map(n).collect::<Vec<_>>())
 }
 
 /// J16 where on the joined table, order and limit.
-async fn j16(db: &Db) -> Value {
+async fn j16(_db: &Db) -> Value {
     let ids: Vec<Id<Post>> = Post::query()
         .joins(Post::author)
         .filter(Author::country_id.eq(Id::<Country>::from(1)))
         .order(Post::id.desc())
         .limit(2)
         .select(Post::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(ids.into_iter().map(n).collect::<Vec<_>>())
 }
 
 /// J17 counts over joins.
-async fn j17(db: &Db) -> Value {
+async fn j17(_db: &Db) -> Value {
     json!({
-        "joined": Author::query().joins(Author::posts).count(db).await.unwrap(),
-        "distinct": Author::query().joins(Author::posts).distinct().count(db).await.unwrap(),
-        "left": Author::query().left_joins(Author::posts).count(db).await.unwrap(),
+        "joined": Author::query().joins(Author::posts).count().await.unwrap(),
+        "distinct": Author::query().joins(Author::posts).distinct().count().await.unwrap(),
+        "left": Author::query().left_joins(Author::posts).count().await.unwrap(),
     })
 }
 
 /// J18 a belongs_to chain, inner and left: `Post.joins(author: :country)`.
-async fn j18(db: &Db) -> Value {
+async fn j18(_db: &Db) -> Value {
     let inner: Vec<(Id<Post>, String)> = Post::query()
         .joins(Post::author)
         .joins(Author::country)
         .order(Post::id)
         .select((Post::id, Country::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let left: Vec<(Id<Post>, Option<String>)> = Post::query()
@@ -330,7 +331,7 @@ async fn j18(db: &Db) -> Value {
         .left_joins(Author::country)
         .order(Post::id)
         .select((Post::id, Country::name))
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!({

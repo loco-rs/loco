@@ -18,7 +18,7 @@ async fn create(
     Path(post_id): Path<i64>,
     Json(params): Json<CommentParams>,
 ) -> Result<Response> {
-    let post = Post::find(Id::new(post_id), &ctx.db).await?;
+    let post = Post::find(Id::new(post_id)).on(&ctx.db).await?;
     let comment = Comment::add(&post, &auth.user, &params.body, &ctx.db).await?;
     let dto = CommentDto::new(&comment, AuthorDto::from(&auth.user));
     Ok((StatusCode::CREATED, Json(dto)).into_response())
@@ -32,7 +32,7 @@ async fn approve(
     Path(id): Path<i64>,
 ) -> Result<Response> {
     let comment = Comment::approve_as(Id::new(id), &auth.user, &ctx.db).await?;
-    let author = User::find(comment.author_id, &ctx.db).await?;
+    let author = User::find(comment.author_id).on(&ctx.db).await?;
     format::json(CommentDto::new(&comment, AuthorDto::from(&author)))
 }
 

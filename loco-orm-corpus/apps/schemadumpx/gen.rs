@@ -12,7 +12,7 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
 
 async fn seed_base(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
-    let mut tx = conn.begin().await?;
+    let tx = conn.begin().await?;
     tx.commit().await?;
     Ok(())
 }

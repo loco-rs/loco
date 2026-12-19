@@ -81,7 +81,7 @@ async fn p02(db: &Db) -> Value {
         .unwrap();
     let loaded: Vec<Value> = comments
         .iter()
-        .map(|c| json!([c.body, subject_label(&c.subject())]))
+        .map(|c| json!([c.body, subject_label(c.subject())]))
         .collect();
     json!({"selects": selects(), "comments": loaded})
 }
@@ -94,7 +94,7 @@ async fn ids(cond: Cond<Comment>, db: &Db) -> Vec<i64> {
         .await
         .unwrap()
         .into_iter()
-        .map(|id: Id<Comment>| i64::from(*id.get()))
+        .map(|id: Id<Comment>| *id.get())
         .collect()
 }
 
@@ -170,7 +170,7 @@ async fn p07(db: &Db) -> Value {
         .iter()
         .map(|e| {
             json!([
-                i64::from(*e.id.get()),
+                *e.id.get(),
                 e.entryable_name().name(),
                 e.is_message(),
                 e.is_notice()
@@ -184,7 +184,7 @@ async fn p07(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"rows": rows,
-           "messages": messages.into_iter().map(|i: Id<Entry>| i64::from(*i.get())).collect::<Vec<_>>(),
+           "messages": messages.into_iter().map(|i: Id<Entry>| *i.get()).collect::<Vec<_>>(),
            "types": Entry::entryable_types().iter().map(|t| t.name()).collect::<Vec<_>>()})
 }
 
@@ -211,7 +211,7 @@ async fn p09(db: &Db) -> Value {
         .iter()
         .map(|c| match c.subject() {
             SubjectRecord::Article(a) => a.title.clone(),
-            other => subject_label(&other),
+            other => subject_label(other),
         })
         .collect();
     json!({"selects": selects(), "titles": titles})

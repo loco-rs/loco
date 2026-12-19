@@ -8,8 +8,16 @@ use sqlx::{Connection, SqliteConnection};
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 const NOW: &str = "2026-03-01 12:00:00";
 
+type AuthorRow = (
+    i64,
+    &'static str,
+    Option<&'static str>,
+    Option<&'static str>,
+    bool,
+    i32,
+);
 /// (id, name, email, bio, active, karma)
-const AUTHORS: &[(i64, &str, Option<&str>, Option<&str>, bool, i32)] = &[
+const AUTHORS: &[AuthorRow] = &[
     (
         1,
         "ada",
@@ -80,8 +88,9 @@ const POSTS: &[P] = &[
     ),
 ];
 
+type CommentRow = (i64, i64, Option<i64>, &'static str, Option<i32>);
 /// (id, post, author, body, score)
-const COMMENTS: &[(i64, i64, Option<i64>, &str, Option<i32>)] = &[
+const COMMENTS: &[CommentRow] = &[
     (1, 1, Some(3), "nice", Some(5)),
     (2, 1, None, "anonymous remark", None),
     (3, 1, Some(4), "late", Some(-1)),

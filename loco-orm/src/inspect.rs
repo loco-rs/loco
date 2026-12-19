@@ -379,7 +379,7 @@ pub fn lines<M: Model>(
     hook: &dyn Fn(ColumnRef<M>, String) -> String,
 ) -> Vec<(&'static str, String)> {
     let one = |name: &str| -> Option<(&'static str, String)> {
-        let (name, shown) = if let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) {
+        let (name, shown) = if let Some(at) = crate::model::column_index(M::COLUMNS, name) {
             let c = &M::COLUMNS[at];
             let shown = binds
                 .get(at)

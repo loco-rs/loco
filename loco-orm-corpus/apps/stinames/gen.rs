@@ -8,8 +8,9 @@ mod seedvary;
 use sqlx::{Connection, SqliteConnection};
 
 const OWNERS: &[(i64, &str)] = &[(1, "Ann"), (2, "Bob")];
+type VehicleRow = (i64, Option<&'static str>, &'static str, i64, Option<i64>);
 /// (id, kind, name, wheels, owner)
-const VEHICLES: &[(i64, Option<&str>, &str, i64, Option<i64>)] = &[
+const VEHICLES: &[VehicleRow] = &[
     (1, None, "bike", 2, Some(1)),
     (2, Some("Fleet::Car"), "sedan", 4, Some(1)),
     (3, Some("Fleet::Truck"), "hauler", 6, Some(2)),

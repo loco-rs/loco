@@ -19,7 +19,7 @@ impl BackgroundWorker<PostArgs> for ReadingTimeWorker {
     }
 
     async fn perform(&self, args: PostArgs) -> Result<()> {
-        let post = Post::find(Id::new(args.id), &self.ctx.db).await?;
+        let post = Post::find(Id::new(args.id)).on(&self.ctx.db).await?;
         post.set_reading_time(&self.ctx.db).await?;
         Ok(())
     }

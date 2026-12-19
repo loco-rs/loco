@@ -345,7 +345,8 @@ async fn h06(db: &Db) -> Value {
     let after: Vec<Value> = if db.dialect() == loco_orm::Dialect::Sqlite {
         // `big + 1` past `i64::MAX` is a REAL in SQLite; Rails reads the float as an Integer (9223372036854775808), which no `i64`
         // holds, so a REAL is printed as the integer it is.
-        let rows: Vec<(Option<i64>, i64, Option<i64>, String, Option<f64>)> = raw::query(&format!(
+        type ShapeRow = (Option<i64>, i64, Option<i64>, String, Option<f64>);
+        let rows: Vec<ShapeRow> = raw::query(&format!(
             "SELECT big, tiny, mid, typeof(big), CAST(big AS REAL) FROM nums WHERE id IN ({id_list}) ORDER BY id"
         ))
         .all(db)

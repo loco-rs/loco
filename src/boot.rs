@@ -325,21 +325,18 @@ pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
 #[allow(clippy::cognitive_complexity)]
 pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
     match cmd {
+        // One line per migration on stdout (`db::cli_migrator`), as Rails prints it.
         RunDbCommand::Migrate => {
-            tracing::warn!("migrate:");
-            db::migrate::<H>(&app_context.db).await?;
+            db::cli_migrator::<H>(&app_context.db).up().await?;
         }
         RunDbCommand::Down(steps) => {
-            tracing::warn!("down:");
-            db::down::<H>(&app_context.db, steps).await?;
+            db::cli_migrator::<H>(&app_context.db).down(steps).await?;
         }
         RunDbCommand::Redo(steps) => {
-            tracing::warn!("redo:");
-            db::redo::<H>(&app_context.db, steps).await?;
+            db::cli_migrator::<H>(&app_context.db).redo(steps).await?;
         }
         RunDbCommand::Reset => {
-            tracing::warn!("reset:");
-            db::reset::<H>(&app_context.db).await?;
+            db::cli_migrator::<H>(&app_context.db).reset().await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -347,18 +344,18 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
-            H::truncate(app_context).await?;
+            app_context.db_scope(|| H::truncate(app_context)).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
 
             if dump {
-                H::dump(app_context, &from).await?;
+                app_context.db_scope(|| H::dump(app_context, &from)).await?;
             } else {
                 if reset {
-                    db::reset::<H>(&app_context.db).await?;
+                    db::cli_migrator::<H>(&app_context.db).reset().await?;
                 }
-                H::seed(app_context, &from).await?;
+                app_context.db_scope(|| H::seed(app_context, &from)).await?;
             }
         }
         RunDbCommand::Schema => {
@@ -398,6 +395,9 @@ pub async fn create_context<H: Hooks>(
     // named and no request, task or job scope is open.
     #[cfg(loco_db)]
     db.set_default();
+    // Signed ids and generated tokens sign with the app's secret, not the database's.
+    #[cfg(loco_db)]
+    db::install_message_verifiers(&config, environment)?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -446,6 +446,13 @@ pub async fn create_context<H: Hooks>(
     #[cfg(feature = "oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
+    // Scoped to this app's database: the process default belongs to the most
+    // recent boot, which may be another app's.
+    #[cfg(loco_db)]
+    let scope_db = ctx.db.clone();
+    #[cfg(loco_db)]
+    let ctx = scope_db.scope_with(|| H::after_context(ctx)).await?;
+    #[cfg(not(loco_db))]
     let ctx = H::after_context(ctx).await?;
     // Every process gets the route table, not just the server: a task, a
     // seed, the scheduler or the playground sends the same mail with the same
@@ -476,6 +483,8 @@ pub async fn create_app<H: Hooks>(
         &app_context.config.database,
     ))
     .await?;
+    #[cfg(loco_db)]
+    Box::pin(cache::converge(&app_context)).await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
@@ -489,8 +498,10 @@ pub async fn create_app<H: Hooks>(
 ///
 /// When could not create the application
 pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Result<BootResult> {
-    H::before_run(&app_context).await?;
-    let initializers = H::initializers(&app_context).await?;
+    app_context.db_scope(|| H::before_run(&app_context)).await?;
+    let initializers = app_context
+        .db_scope(|| H::initializers(&app_context))
+        .await?;
 
     info!(
         initializers = ?initializers.iter().map(|init| init.name()).collect::<Vec<_>>().join(","),
@@ -498,7 +509,9 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
     );
 
     for initializer in &initializers {
-        initializer.before_run(&app_context).await?;
+        app_context
+            .db_scope(|| initializer.before_run(&app_context))
+            .await?;
     }
 
     match mode {
@@ -568,6 +581,15 @@ async fn setup_routes<H: Hooks>(
     app_context: &AppContext,
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
+    app_context
+        .db_scope(|| setup_routes_scoped::<H>(app_context, initializers))
+        .await
+}
+
+async fn setup_routes_scoped<H: Hooks>(
+    app_context: &AppContext,
+    initializers: &[Box<dyn Initializer>],
+) -> Result<Router> {
     let app = H::before_routes(app_context).await?;
     // On a fresh route journal, so the route table holds exactly what this
     // call builds and mounts.
@@ -587,8 +609,7 @@ async fn setup_routes<H: Hooks>(
 async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
-            #[cfg(loco_db)]
-            queue.scope_jobs_to(&app_context.db);
+            queue.scope_jobs_to(app_context);
             #[cfg(feature = "mailer")]
             queue.register(MailerWorker::build(app_context)).await?;
             #[cfg(feature = "notifications")]
@@ -897,5 +918,28 @@ mod create_app_future {
             crate::tests_cfg::config::test_config(),
         );
         assert!(std::mem::size_of_val(&future) < 16 * 1024);
+    }
+
+    /// The database cache's table is there once the app has booted, before
+    /// any request: no first use can then create it inside an app's
+    /// transaction block.
+    #[tokio::test]
+    async fn creates_the_database_cache_table() {
+        let (database, _tree) = crate::tests_cfg::config::get_sqlite_test_config("boot_cache");
+        let mut config = crate::tests_cfg::config::test_config();
+        config.database = database;
+        config.cache = crate::config::CacheConfig::Database(Default::default());
+        let boot = super::create_app::<crate::tests_cfg::db::AppHook>(
+            super::StartMode::ServerOnly,
+            &crate::environment::Environment::Test,
+            config,
+        )
+        .await
+        .unwrap();
+        loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM loco_cache")
+            .one()
+            .on(&boot.app_context.db)
+            .await
+            .unwrap();
     }
 }

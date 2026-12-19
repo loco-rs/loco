@@ -161,7 +161,7 @@ async fn a05(db: &Db) -> Value {
         .await
         .unwrap();
     json!({
-        "built": [built.get(Post::status), built.get(Post::author_id).map(|id| i64::from(*id.get())), true],
+        "built": [built.get(Post::status), built.get(Post::author_id).map(|id| *id.get()), true],
         "created": [created.status, true],
         "stored": stored,
     })

@@ -170,7 +170,7 @@ async fn v07(db: &Db) -> Value {
         }
         e
     };
-    let bad_child = show(team("green", "ab").map_err(|e| e));
+    let bad_child = show(team("green", "ab"));
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
     let loaded = show(Team::find(Id::new(1), db).await.unwrap().valid());

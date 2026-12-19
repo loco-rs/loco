@@ -7,8 +7,15 @@ mod seedvary;
 
 use sqlx::{Connection, SqliteConnection};
 
+type UserRow = (
+    i64,
+    &'static str,
+    Option<&'static str>,
+    Option<&'static str>,
+    &'static str,
+);
 /// (id, email, phone, nickname, code)
-const USERS: &[(i64, &str, Option<&str>, Option<&str>, &str)] = &[
+const USERS: &[UserRow] = &[
     (1, "ann@example.com", Some("5551001"), Some("annie"), "A1"),
     (2, "bob@example.com", Some("5551002"), None, "B2"),
     (3, "cleo@example.com", None, Some("cl"), "C3"),

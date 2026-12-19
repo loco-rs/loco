@@ -307,7 +307,7 @@ async fn c09(db: &Db) -> Value {
         .await
         .unwrap();
     json!({
-        "product": pq.into_iter().map(|v| n4(v)).collect::<Vec<_>>(),
+        "product": pq.into_iter().map(n4).collect::<Vec<_>>(),
         "upper": up, "coalesce": co, "pair": pair.into_iter().map(|(n, l)| json!([n, l])).collect::<Vec<_>>(),
         "count": total, "distinct": distinct, "sum_expr": sq,
     })
