@@ -1146,17 +1146,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        for lift in lifts {
-            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
-            let alias = (lift.push)(&mut self.ast, lift.missing);
-            let column = Node::column(alias, lift.column);
-            self.ast.and_filter(if lift.missing {
-                Node::IsNull(Box::new(column))
-            } else {
-                Node::IsNotNull(Box::new(column))
-            });
-        }
-        self.ast.and_filter(node);
+        and_cond(&mut self.ast, node, lifts);
         self
     }
 
@@ -4086,16 +4076,7 @@ impl<S, T> Select<S, T> {
         C: IntoCond<S, I>,
     {
         let (node, lifts) = condition.into_cond_parts();
-        for lift in lifts {
-            let alias = (lift.push)(&mut self.ast, lift.missing);
-            let column = Node::column(alias, lift.column);
-            self.ast.and_filter(if lift.missing {
-                Node::IsNull(Box::new(column))
-            } else {
-                Node::IsNotNull(Box::new(column))
-            });
-        }
-        self.ast.and_filter(node);
+        and_cond(&mut self.ast, node, lifts);
         self
     }
 
@@ -5078,4 +5059,19 @@ fn dedup_order(order: &mut Vec<crate::ast::OrderAst>) {
         }
     }
     *order = kept;
+}
+
+/// `AND` a condition onto the filter; a lifted association (Rails `where.associated` /
+/// `where.missing`) is joined first and its joined table tested (D1891).
+fn and_cond(ast: &mut SelectAst, node: Node, lifts: Vec<crate::expr::Lift>) {
+    for lift in lifts {
+        let alias = (lift.push)(ast, lift.missing);
+        let column = Node::column(alias, lift.column);
+        ast.and_filter(if lift.missing {
+            Node::IsNull(Box::new(column))
+        } else {
+            Node::IsNotNull(Box::new(column))
+        });
+    }
+    ast.and_filter(node);
 }

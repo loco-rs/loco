@@ -296,8 +296,8 @@ fn float_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::F32(_) | Bind::F64(_) if dialect == Dialect::Sqlite => {
             return Err(unsupported("a non-finite float in DDL", dialect));
         }
-        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
-        Bind::F64(v) => nonfinite_literal(*v),
+        Bind::F32(v) => crate::raw::quoting::non_finite(f64::from(*v)),
+        Bind::F64(v) => crate::raw::quoting::non_finite(*v),
         _ => return Err(misrouted_literal()),
     })
 }
@@ -352,16 +352,6 @@ fn special_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         }
         _ => return Err(misrouted_literal()),
     })
-}
-
-fn nonfinite_literal(v: f64) -> String {
-    if v.is_nan() {
-        "'NaN'".to_owned()
-    } else if v > 0.0 {
-        "'Infinity'".to_owned()
-    } else {
-        "'-Infinity'".to_owned()
-    }
 }
 
 /// A value in a migration's DDL or backfill: Rails writes it with `quote`, and a boolean is

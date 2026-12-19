@@ -4872,22 +4872,31 @@ where
     crate::exec::Db: Suits<<R::Target as Model>::Write>,
     E: Executor,
 {
-    let Some(key) = R::source_key(source) else {
+    let keys = dependent_keys::<R, E>(source, db).await?;
+    if keys.is_empty() {
         return Ok(());
+    }
+    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+}
+
+/// The keys of the owner's children a `destroy_async` job destroys.
+async fn dependent_keys<R, E>(source: &R::Source, db: &E) -> Result<Vec<<R::Target as Keyed>::Key>>
+where
+    R: crate::load::Relation,
+    R::Target: crate::model::Record + Keyed + Writable,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(Vec::new());
     };
     if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut query = crate::query::related_query::<R>(&key);
     if forcing(db) {
         query = query.lifted();
     }
-    let children = query.__in_all(db).await?;
-    if children.is_empty() {
-        return Ok(());
-    }
-    let keys = children.iter().map(Keyed::key).collect();
-    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+    Ok(query.__in_all(db).await?.iter().map(Keyed::key).collect())
 }
 
 /// `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job
@@ -4906,21 +4915,10 @@ where
     <R::Source as Keyed>::Key: Send + 'static,
     E: Executor,
 {
-    let Some(key) = R::source_key(source) else {
-        return Ok(());
-    };
-    if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
+    let keys = dependent_keys::<R, E>(source, db).await?;
+    if keys.is_empty() {
         return Ok(());
     }
-    let mut query = crate::query::related_query::<R>(&key);
-    if forcing(db) {
-        query = query.lifted();
-    }
-    let children = query.__in_all(db).await?;
-    if children.is_empty() {
-        return Ok(());
-    }
-    let keys = children.iter().map(Keyed::key).collect();
     let owner_key = source.key();
     let check: OwnerCheck = Box::new(move |db| {
         Box::pin(async move {

@@ -68,7 +68,7 @@ pub fn quote_with_timezone(
     }
 }
 
-fn non_finite(v: f64) -> String {
+pub(crate) fn non_finite(v: f64) -> String {
     if v.is_nan() {
         "'NaN'".to_owned()
     } else if v > 0.0 {
