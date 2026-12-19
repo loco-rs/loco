@@ -68,7 +68,11 @@ impl Signing {
 
     /// `purpose: :v1`.
     #[must_use]
-    pub const fn purpose<P: Purpose>(mut self) -> Self {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+    )]
+    pub fn purpose<P: Purpose>(mut self) -> Self {
         self.purpose = Some(P::NAME);
         self
     }

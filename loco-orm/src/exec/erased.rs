@@ -28,7 +28,11 @@ pub type DynFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>
 /// It carries none of the marker traits (`Primary`, `InTransaction`, ..): a path takes it
 /// only after those were checked on the executor it was handed.
 #[derive(Clone, Copy)]
-pub struct Erased<'a> {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pub` would list this type among the implementors in compile errors (tests/ui)"
+)]
+pub(crate) struct Erased<'a> {
     inner: &'a dyn DynExec,
 }
 

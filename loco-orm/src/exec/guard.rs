@@ -195,7 +195,11 @@ guard!(
 /// The executor a `load_async` handle runs its query on (D235): every statement it sends is
 /// marked, so its event says `is_async()`. A value wrapped around one executor, as the guards
 /// are: nothing is ambient.
-pub struct AsyncLoad<'a, E> {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pub` would list this type among the implementors in compile errors (tests/ui)"
+)]
+pub(crate) struct AsyncLoad<'a, E> {
     inner: By<'a, E>,
 }
 
@@ -233,7 +237,11 @@ impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
 /// is generic over every [`Executor`], so the hook is handed this value wrapped around the
 /// one the write runs on. It answers every call as the inner executor does and counts as
 /// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.
-pub struct AsPrimary<'a, E> {
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pub` would list this type among the implementors in compile errors (tests/ui)"
+)]
+pub(crate) struct AsPrimary<'a, E> {
     inner: By<'a, E>,
 }
 

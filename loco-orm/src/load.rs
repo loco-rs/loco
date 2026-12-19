@@ -6284,7 +6284,11 @@ where
 
 /// `through` and `source` of a `has_one … through` reach one row each.
 #[doc(hidden)]
-pub const fn check_single<A: Relation>(_relation: A)
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+)]
+pub fn check_single<A: Relation>(_relation: A)
 where
     A::Card: SingleCard,
 {

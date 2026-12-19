@@ -2888,7 +2888,11 @@ impl Db {
     /// handle keeps this one. A context cached under `cache(true)` lives and dies with the
     /// handle (Rails clears the cache when the execution context changes).
     #[must_use]
-    pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Self {
+    #[allow(
+        clippy::use_self,
+        reason = "the signature is quoted in the compile_fail snapshots (tests/ui)"
+    )]
+    pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
         Self {
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
             scoped: None,
