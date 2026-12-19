@@ -27,7 +27,7 @@ compare = ["returned-values", "final-table-dump"]
 
 # Step 2 — query generator (PLAN §5A.6 initial setting).
 [qgen]
-read_trees_per_dialect = 214200     # calibrate
+read_trees_per_dialect = 214200     # 90% of 238000: round 1 ran 3097s of 3085s on debug builds; restore once qgen runs on release builds
 write_sequences_per_dialect = 21420 # calibrate
 max_tree_depth = 6                  # calibrate
 max_write_sequence_len = 20         # calibrate
