@@ -20,14 +20,12 @@ impl<'a> Generator<'a> {
             }
         };
 
-        for field in self.transients {
-            let ident = &field.ident;
-            col_aliases.push(quote! { pub type #ident = super::#ident; });
-            let ty = &field.ty;
-            let column = format!("~{}", field.ident.unraw());
-            let null = null_of(field.nullable);
-            decoys.push(quote! { pub enum #ident {} });
-            items.push(quote! {
+        let column_item = |ident: &Ident,
+                           ty: &Type,
+                           null: &Tokens,
+                           column: &dyn quote::ToTokens,
+                           extra: Tokens| {
+            quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #ident;
                 impl #p::Column for #ident {
@@ -36,8 +34,18 @@ impl<'a> Generator<'a> {
                     type Null = #null;
                     type Label = Self;
                     const NAME: &'static str = #column;
+                    #extra
                 }
-            });
+            }
+        };
+        for field in self.transients {
+            let ident = &field.ident;
+            col_aliases.push(quote! { pub type #ident = super::#ident; });
+            let ty = &field.ty;
+            let column = format!("~{}", field.ident.unraw());
+            let null = null_of(field.nullable);
+            decoys.push(quote! { pub enum #ident {} });
+            items.push(column_item(ident, ty, &null, &column, quote!()));
         }
         for field in self.fields {
             let ident = &field.ident;
@@ -73,18 +81,7 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
-                    items.push(quote! {
-                        #[derive(Clone, Copy, Debug)]
-                        pub struct #ident;
-                        impl #p::Column for #ident {
-                            type Model = #model;
-                            type Type = #ty;
-                            type Null = #null;
-                    type Label = Self;
-                            const NAME: &'static str = #column;
-                            #post_read
-                        }
-                    });
+                    items.push(column_item(ident, ty, &null, column, quote!(#post_read)));
                     {
                         let operand = format_ident!("__{}_operand", ident.unraw());
                         let message = format!(
