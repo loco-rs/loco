@@ -200,29 +200,25 @@ fn prepare(statement: Statement) -> Result<Query> {
     // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
     // for the other and a padded key then matches nothing. A comment naming the untyped
     // parameters gives each shape its own cache entry (D1361). Nothing is allocated when none is.
-    let sql: std::sync::Arc<str> = if statement.binds.iter().any(is_untyped) {
-        use std::fmt::Write as _;
-        let mut text = format!("{sql} /* untyped:");
-        let mut first = true;
-        for (i, _) in statement
-            .binds
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| is_untyped(b))
-        {
-            if !first {
-                text.push(',');
-            }
-            first = false;
-            let _ = write!(text, "{}", i + 1);
-        }
-        text.push_str(" */");
-        text.into()
-    } else {
+    let untyped: Vec<String> = (statement.binds.iter().enumerate())
+        .filter(|(_, b)| is_untyped(b))
+        .map(|(i, _)| (i + 1).to_string())
+        .collect();
+    let sql: std::sync::Arc<str> = if untyped.is_empty() {
         sql
+    } else {
+        format!("{sql} /* untyped:{} */", untyped.join(",")).into()
     };
     let cached = super::keeps_prepared(&sql, !statement.binds.is_empty());
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql)).persistent(cached);
+    // Room for every bind up front: the argument buffer then never regrows while binding.
+    let mut args = sqlx::postgres::PgArguments::default();
+    let size = |b: &Bind| 4 + if let Bind::Text(v) = b { v.len() } else { 16 };
+    sqlx::Arguments::reserve(
+        &mut args,
+        statement.binds.len(),
+        statement.binds.iter().map(size).sum(),
+    );
+    let mut query: Query = sqlx::query_with(sqlx::AssertSqlSafe(sql), args).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
@@ -770,7 +766,6 @@ macro_rules! exact {
 
 exact! {
     get_bool -> bool;
-    get_i16 -> i16;
     get_f64 -> f64;
     get_bytes -> Vec<u8>;
     get_naive_datetime -> NaiveDateTime;
@@ -865,8 +860,15 @@ pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::V
     }
 }
 
+pub(super) fn get_i16(row: &PgRow, index: usize) -> Result<Option<i16>> {
+    binary_int(row, index).map_or_else(|| row.try_get(index).map_err(|e| fail(index, e)), Ok)
+}
+
 /// `integer`, or `smallint` widened.
 pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
+    if let Some(value) = binary_int(row, index) {
+        return Ok(value);
+    }
     match row.try_get::<Option<i32>, _>(index) {
         Ok(value) => Ok(value),
         Err(first) => match row.try_get::<Option<i16>, _>(index) {
@@ -880,51 +882,21 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
 pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     use sqlx::{TypeInfo, ValueRef};
     let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
-    if raw.is_null() {
-        return Ok(None);
-    }
-    let name = raw.type_info().name().to_ascii_uppercase();
-    drop(raw);
-    Ok(Some(match name.as_str() {
-        "INT2" => {
-            Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
-        }
-        "INT4" => {
-            Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
-        }
-        "INT8" => {
-            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
-        }
-        "UUID" => Bind::Uuid(
-            get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
-        ),
-        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => Bind::Text(
-            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
-        ),
+    Ok(match raw.type_info().name() {
+        "INT2" => get_i16(row, index)?.map(Bind::I16),
+        "INT4" => get_i32(row, index)?.map(Bind::I32),
+        "INT8" => get_i64(row, index)?.map(Bind::I64),
+        "UUID" => get_uuid(row, index)?.map(Bind::Uuid),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => get_string(row, index)?.map(Bind::Text),
+        _ if raw.is_null() => None,
         other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
-    }))
+    })
 }
 
 /// `bigint`, or a narrower integer widened.
 pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
-    match binary_cell(row, index) {
-        Some((_, None)) => return Ok(None),
-        Some((OID_INT8, Some(b))) => {
-            if let Ok(a) = b.try_into() {
-                return Ok(Some(i64::from_be_bytes(a)));
-            }
-        }
-        Some((OID_INT4, Some(b))) => {
-            if let Ok(a) = b.try_into() {
-                return Ok(Some(i64::from(i32::from_be_bytes(a))));
-            }
-        }
-        Some((OID_INT2, Some(b))) => {
-            if let Ok(a) = b.try_into() {
-                return Ok(Some(i64::from(i16::from_be_bytes(a))));
-            }
-        }
-        _ => {}
+    if let Some(value) = binary_int(row, index) {
+        return Ok(value);
     }
     match row.try_get::<Option<i64>, _>(index) {
         Ok(value) => Ok(value),
@@ -933,6 +905,23 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
             Err(_) => Err(fail(index, first)),
         },
     }
+}
+
+/// A binary `smallint` / `integer` / `bigint` cell no wider than `T`, widened; `None` takes the
+/// general path (sqlx's type checks and errors).
+fn binary_int<T: TryFrom<i64>>(row: &PgRow, index: usize) -> Option<Option<T>> {
+    let (oid, b) = match binary_cell(row, index)? {
+        (_, None) => return Some(None),
+        (oid, Some(b)) if b.len() <= std::mem::size_of::<T>() => (oid, b),
+        _ => return None,
+    };
+    let wide = match oid {
+        OID_INT2 => i16::from_be_bytes(b.try_into().ok()?).into(),
+        OID_INT4 => i32::from_be_bytes(b.try_into().ok()?).into(),
+        OID_INT8 => i64::from_be_bytes(b.try_into().ok()?),
+        _ => return None,
+    };
+    T::try_from(wide).ok().map(Some)
 }
 
 /// A table's `(column, type)` pairs.
@@ -988,10 +977,16 @@ mod tests {
         assert_eq!(get_i64(&row, 3).unwrap(), None);
         assert_eq!(get_i64(&row, 4).unwrap(), Some(-32768));
         assert_eq!(get_i64(&row, 5).unwrap(), Some(i64::MIN));
+        // Narrower reads widen like sqlx's i32-then-i16 retry and refuse a wider type.
+        assert_eq!(get_i32(&row, 0).unwrap(), Some(7));
+        assert_eq!(get_i32(&row, 1).unwrap(), Some(-70000));
+        assert_eq!(get_i32(&row, 3).unwrap(), None);
+        assert_eq!(get_i16(&row, 4).unwrap(), Some(-32768));
+        assert!(get_i32(&row, 2).is_err() && get_i16(&row, 1).is_err());
         // A type that is not an integer is still an error, not a silent zero.
         let row = one(&mut c, "select 'x'::text t, 1.5::float8 f").await;
-        assert!(get_i64(&row, 0).is_err());
-        assert!(get_i64(&row, 1).is_err());
+        assert!(get_i64(&row, 0).is_err() && get_i32(&row, 0).is_err());
+        assert!(get_i64(&row, 1).is_err() && get_i16(&row, 1).is_err());
     }
 
     #[tokio::test]
