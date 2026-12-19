@@ -1,0 +1,22 @@
+PostgreSQL: fresh database orm_verify_unit_5232 (dropped at exit)
+== V0
+  - fmt
+  - layers
+  - oracle_lint
+  - manifest_lint
+  - ui_probe_lint
+  - banned
+  - guide_cov: reported, gated in V5 -- guide coverage: 346/346 mapped
+  - traces
+== V1
+side  errs  codes  file
+total: 0 impl errors, 0 test errors in 0 files
+== V2
+  clippy errors: 9
+== V2 failed; later tiers skipped
+summary: {"V0": "pass", "V1": "pass", "V2": "fail"}
+ 1 not yet measured  triaged 100.0%; sqlite not yet measured; postgres not yet measured; raw SQL 0.0%; not scored: sqlite trybuild-not-run 44; postgres trybuild-not-run 46
+ 2 not yet measured  9491 rows; triaged 100.0%; sqlite not yet measured; postgres not yet measured; not scored: sqlite pg-only 535, trybuild-not-run 636; postgres sqlite-only 125, trybuild-not-run 650
+ 3 not yet measured  not yet measured
+ 4 not yet measured  not yet measured
+ 5 not yet measured  not yet measured

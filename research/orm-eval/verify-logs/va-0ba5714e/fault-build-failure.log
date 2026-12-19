@@ -1,0 +1,1323 @@
+fault: binary not found; building loco-orm-fault via scripts/orm/cargo.sh
+ Downloading crates ...
+  Downloaded toml_edit v0.22.27
+  Downloaded serde_spanned v0.6.9
+  Downloaded toml_datetime v0.6.11
+  Downloaded toml_write v0.1.2
+  Downloaded toml v0.8.23
+  Downloaded winnow v0.7.15
+   Compiling futures-util v0.3.34
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling toml_write v0.1.2
+   Compiling winnow v0.7.15
+   Compiling toml_edit v0.22.27
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-core v0.9.1
+   Compiling futures v0.3.34
+   Compiling toml v0.8.23
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling loco-orm-fault v0.1.0 (/home/user/loco/loco-orm-corpus/maturity/fault)
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:180:48
+    |
+180 |                 rows = raw::query::<(i64,)>(s).all(db).await?.len();
+    |                                                ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:323:18
+    |
+323 |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+    |                  ^^^
+help: remove the extra argument
+    |
+180 -                 rows = raw::query::<(i64,)>(s).all(db).await?.len();
+180 +                 rows = raw::query::<(i64,)>(s).all().await?.len();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:188:52
+    |
+188 |                     rows = raw::query::<(i64,)>(s).all(db).await?.len();
+    |                                                    ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:323:18
+    |
+323 |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+    |                  ^^^
+help: remove the extra argument
+    |
+188 -                     rows = raw::query::<(i64,)>(s).all(db).await?.len();
+188 +                     rows = raw::query::<(i64,)>(s).all().await?.len();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:190:37
+    |
+190 |                     raw::execute(s).run(db).await?;
+    |                                     ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+190 -                     raw::execute(s).run(db).await?;
+190 +                     raw::execute(s).run().await?;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:199:45
+    |
+199 |                     let r = raw::execute(s).run(tx).await;
+    |                                             ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+199 -                     let r = raw::execute(s).run(tx).await;
+199 +                     let r = raw::execute(s).run().await;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:210:41
+    |
+210 |                 raw::execute(&stmts[0]).run(tx).await?;
+    |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+210 -                 raw::execute(&stmts[0]).run(tx).await?;
+210 +                 raw::execute(&stmts[0]).run().await?;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:212:41
+    |
+212 |                 raw::execute(&stmts[1]).run(tx).await?;
+    |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+212 -                 raw::execute(&stmts[1]).run(tx).await?;
+212 +                 raw::execute(&stmts[1]).run().await?;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:214:41
+    |
+214 |                 raw::execute(&stmts[2]).run(tx).await?;
+    |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+214 -                 raw::execute(&stmts[2]).run(tx).await?;
+214 +                 raw::execute(&stmts[2]).run().await?;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/extras.rs:27:18
+   |
+27 |                 .run(tx)
+   |                  ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+27 -                 .run(tx)
+27 +                 .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:61:10
+    |
+ 61 |         .one(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 61 -         .one(&rig.direct)
+ 61 +         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:246:10
+    |
+246 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+246 -         .run(&rig.direct)
+246 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:250:10
+    |
+250 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+250 -         .run(&rig.direct)
+250 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:258:25
+    |
+258 |     raw::execute(&fill).run(&rig.direct).await.unwrap();
+    |                         ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+258 -     raw::execute(&fill).run(&rig.direct).await.unwrap();
+258 +     raw::execute(&fill).run().await.unwrap();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:266:39
+    |
+266 |         let mut rows = FxBig::query().stream(&rig.through).await?;
+    |                                       ^^^^^^ ------------ unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/query.rs:264:18
+    |
+264 |     pub async fn stream<E: Executor>(self, db: &E) -> Result<RowStream<M>> {
+    |                  ^^^^^^
+help: remove the extra argument
+    |
+266 -         let mut rows = FxBig::query().stream(&rig.through).await?;
+266 +         let mut rows = FxBig::query().stream().await?;
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:289:10
+    |
+289 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+289 -         .run(&rig.direct)
+289 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:309:10
+    |
+309 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+309 -         .run(&rig.direct)
+309 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:313:10
+    |
+313 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+313 -         .run(&rig.direct)
+313 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+    --> loco-orm-corpus/maturity/fault/src/extras.rs:333:50
+     |
+ 333 |                 total += FxBig::insert_all(rows).run(tx).await?;
+     |                                                  ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+     |
+note: method defined here
+    --> loco-orm/src/write.rs:2729:18
+     |
+2729 |     pub async fn run<E>(self, db: &E) -> Result<u64>
+     |                  ^^^
+help: remove the extra argument
+     |
+ 333 -                 total += FxBig::insert_all(rows).run(tx).await?;
+ 333 +                 total += FxBig::insert_all(rows).run().await?;
+     |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:344:10
+    |
+344 |         .one(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+344 -         .one(&rig.direct)
+344 +         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/extras.rs:358:10
+    |
+358 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+358 -         .run(&rig.direct)
+358 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:12:14
+   |
+12 |             .run(db)
+   |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+12 -             .run(db)
+12 +             .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:21:25
+   |
+21 |         raw::execute(s).run(db).await.unwrap();
+   |                         ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+21 -         raw::execute(s).run(db).await.unwrap();
+21 +         raw::execute(s).run().await.unwrap();
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:27:10
+   |
+27 |         .run(db)
+   |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+27 -         .run(db)
+27 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:33:10
+   |
+33 |         .run(db)
+   |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+33 -         .run(db)
+33 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:38:14
+   |
+38 |             .run(db)
+   |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+38 -             .run(db)
+38 +             .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:45:10
+   |
+45 |         .run(db)
+   |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+45 -         .run(db)
+45 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:50:10
+   |
+50 |         .run(db)
+   |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+50 -         .run(db)
+50 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/fixture.rs:54:10
+   |
+54 |         .run(db)
+   |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+54 -         .run(db)
+54 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/fixture.rs:75:41
+    |
+ 75 |         match raw::query::<(i64,)>(sql).all(db).await {
+    |                                         ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:323:18
+    |
+323 |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 75 -         match raw::query::<(i64,)>(sql).all(db).await {
+ 75 +         match raw::query::<(i64,)>(sql).all().await {
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/migrations.rs:41:29
+    |
+ 41 |     raw::query::<(i64,)>(q).one(db).await.map_or(-1, |r| r.0)
+    |                             ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 41 -     raw::query::<(i64,)>(q).one(db).await.map_or(-1, |r| r.0)
+ 41 +     raw::query::<(i64,)>(q).one().await.map_or(-1, |r| r.0)
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/migrations.rs:65:6
+   |
+65 |     .run(db)
+   |      ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+65 -     .run(db)
+65 +     .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/migrations.rs:79:14
+   |
+79 |             .run(db)
+   |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+79 -             .run(db)
+79 +             .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:227:14
+    |
+227 |             .one(db)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+227 -             .one(db)
+227 +             .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:242:10
+    |
+242 |         .one(db)
+    |          ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+242 -         .one(db)
+242 +         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:253:14
+    |
+253 |             .run(db)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+253 -             .run(db)
+253 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/ops.rs:258:14
+    |
+258 |             .run(db)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+258 -             .run(db)
+258 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/races.rs:56:23
+   |
+56 |     raw::execute(sql).run(db).await.unwrap();
+   |                       ^^^ -- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+56 -     raw::execute(sql).run(db).await.unwrap();
+56 +     raw::execute(sql).run().await.unwrap();
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:140:18
+    |
+140 |                 .run(&db)
+    |                  ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+140 -                 .run(&db)
+140 +                 .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:150:26
+    |
+150 |                         .run(t)
+    |                          ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+150 -                         .run(t)
+150 +                         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:157:26
+    |
+157 |                         .run(t)
+    |                          ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+157 -                         .run(t)
+157 +                         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:172:40
+    |
+172 |             let r = raw::execute(&sql).run(&db).await.map(|_| ());
+    |                                        ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+172 -             let r = raw::execute(&sql).run(&db).await.map(|_| ());
+172 +             let r = raw::execute(&sql).run().await.map(|_| ());
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:184:44
+    |
+184 |                         raw::execute(&sql).run(t).await.map(|_| ())
+    |                                            ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+184 -                         raw::execute(&sql).run(t).await.map(|_| ())
+184 +                         raw::execute(&sql).run().await.map(|_| ())
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:188:40
+    |
+188 |                     raw::execute(&sql).run(&db).await.map(|_| ())
+    |                                        ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+188 -                     raw::execute(&sql).run(&db).await.map(|_| ())
+188 +                     raw::execute(&sql).run().await.map(|_| ())
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:193:26
+    |
+193 |                         .run(t)
+    |                          ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+193 -                         .run(t)
+193 +                         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:200:22
+    |
+200 |                     .run(&db)
+    |                      ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+200 -                     .run(&db)
+200 +                     .run()
+    |
+
+error[E0061]: this function takes 1 argument but 2 arguments were supplied
+    --> loco-orm-corpus/maturity/fault/src/races.rs:207:24
+     |
+ 207 |             let cell = FxDoc::find(Id::new(1), &db).await;
+     |                        ^^^^^^^^^^^             --- unexpected argument #2 of type `&loco_orm::Db`
+     |
+note: associated function defined here
+    --> loco-orm/src/model.rs:1745:8
+     |
+1745 |     fn find<E: Executor>(
+     |        ^^^^
+help: remove the extra argument
+     |
+ 207 -             let cell = FxDoc::find(Id::new(1), &db).await;
+ 207 +             let cell = FxDoc::find(Id::new(1)).await;
+     |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:217:34
+    |
+217 | ...                   .update(t)
+    |                        ^^^^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/write/changeset.rs:57:8
+    |
+ 57 |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
+    |        ^^^^^^
+help: remove the extra argument
+    |
+217 -                                 .update(t)
+217 +                                 .update()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:225:30
+    |
+225 | ...                   .update(&db)
+    |                        ^^^^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/write/changeset.rs:57:8
+    |
+ 57 |     fn update<E>(self, db: &E) -> impl Future<Output = Result<Self::Model>> + Send
+    |        ^^^^^^
+help: remove the extra argument
+    |
+225 -                             .update(&db)
+225 +                             .update()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:247:26
+    |
+247 |                         .one(t)
+    |                          ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+247 -                         .one(t)
+247 +                         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:251:30
+    |
+251 | ...                   .run(t)
+    |                        ^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+251 -                             .run(t)
+251 +                             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:258:26
+    |
+258 |                         .run(&db)
+    |                          ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+258 -                         .run(&db)
+258 +                         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:272:52
+    |
+272 |                         raw::query::<(i64,)>(&sql).first(t).await
+    |                                                    ^^^^^ - unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:333:18
+    |
+333 |     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>> {
+    |                  ^^^^^
+help: remove the extra argument
+    |
+272 -                         raw::query::<(i64,)>(&sql).first(t).await
+272 +                         raw::query::<(i64,)>(&sql).first().await
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:276:48
+    |
+276 |                     raw::query::<(i64,)>(&sql).first(&db).await
+    |                                                ^^^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:333:18
+    |
+333 |     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>> {
+    |                  ^^^^^
+help: remove the extra argument
+    |
+276 -                     raw::query::<(i64,)>(&sql).first(&db).await
+276 +                     raw::query::<(i64,)>(&sql).first().await
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:288:26
+    |
+288 |                         .one(&db)
+    |                          ^^^ --- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+288 -                         .one(&db)
+288 +                         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/races.rs:319:14
+    |
+319 |             .one(db)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+319 -             .one(db)
+319 +             .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/rig.rs:155:42
+    |
+155 |         raw::query::<(i64,)>("SELECT 1").one(through),
+    |                                          ^^^ ------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+155 -         raw::query::<(i64,)>("SELECT 1").one(through),
+155 +         raw::query::<(i64,)>("SELECT 1").one(),
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/rig.rs:174:14
+    |
+174 |             .one(&rig.direct)
+    |              ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+174 -             .one(&rig.direct)
+174 +             .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/rig.rs:187:62
+    |
+187 |             raw::execute("UPDATE fx SET n = n WHERE id = 1").run(&rig.direct),
+    |                                                              ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+187 -             raw::execute("UPDATE fx SET n = n WHERE id = 1").run(&rig.direct),
+187 +             raw::execute("UPDATE fx SET n = n WHERE id = 1").run(),
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios.rs:36:38
+    |
+ 36 |     raw::query::<(i64,)>("SELECT 1").one(db).await.unwrap();
+    |                                      ^^^ -- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 36 -     raw::query::<(i64,)>("SELECT 1").one(db).await.unwrap();
+ 36 +     raw::query::<(i64,)>("SELECT 1").one().await.unwrap();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:65:10
+   |
+65 |         .run(&blocker)
+   |          ^^^ -------- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+65 -         .run(&blocker)
+65 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:105:14
+    |
+105 |             .run(&b)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+105 -             .run(&b)
+105 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:111:14
+    |
+111 |             .run(&b)
+    |              ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+111 -             .run(&b)
+111 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:151:14
+    |
+151 |             .run(&direct)
+    |              ^^^ ------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+151 -             .run(&direct)
+151 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:193:10
+    |
+193 |         .run(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+193 -         .run(&rig.direct)
+193 +         .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:216:26
+    |
+216 |     raw::execute(change).run(&rig.direct).await.unwrap();
+    |                          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+216 -     raw::execute(change).run(&rig.direct).await.unwrap();
+216 +     raw::execute(change).run().await.unwrap();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios2.rs:218:24
+    |
+218 |     raw::execute(undo).run(&rig.direct).await.unwrap();
+    |                        ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+218 -     raw::execute(undo).run(&rig.direct).await.unwrap();
+218 +     raw::execute(undo).run().await.unwrap();
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:23:10
+   |
+23 |         .run(&blocker)
+   |          ^^^ -------- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+23 -         .run(&blocker)
+23 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:38:10
+    |
+ 38 |         .one(&rig.direct)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 38 -         .one(&rig.direct)
+ 38 +         .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:51:18
+    |
+ 51 |                 .one(tx)
+    |                  ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:338:18
+    |
+338 |     pub async fn one<E: Executor>(self, db: &E) -> Result<T> {
+    |                  ^^^
+help: remove the extra argument
+    |
+ 51 -                 .one(tx)
+ 51 +                 .one()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:56:41
+   |
+56 |                 raw::execute(&stmts[0]).run(tx).await?;
+   |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+56 -                 raw::execute(&stmts[0]).run(tx).await?;
+56 +                 raw::execute(&stmts[0]).run().await?;
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:58:41
+   |
+58 |                 raw::execute(&stmts[1]).run(tx).await?;
+   |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+58 -                 raw::execute(&stmts[1]).run(tx).await?;
+58 +                 raw::execute(&stmts[1]).run().await?;
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:60:41
+   |
+60 |                 raw::execute(&stmts[2]).run(tx).await?;
+   |                                         ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+60 -                 raw::execute(&stmts[2]).run(tx).await?;
+60 +                 raw::execute(&stmts[2]).run().await?;
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:63:37
+   |
+63 |                     raw::execute(s).run(tx).await?;
+   |                                     ^^^ -- unexpected argument of type `&loco_orm::Transaction<'_>`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+63 -                     raw::execute(s).run(tx).await?;
+63 +                     raw::execute(s).run().await?;
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> loco-orm-corpus/maturity/fault/src/scenarios3.rs:81:10
+   |
+81 |         .run(&peer)
+   |          ^^^ ----- unexpected argument of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> loco-orm/src/raw.rs:95:18
+   |
+95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+   |                  ^^^
+help: remove the extra argument
+   |
+81 -         .run(&peer)
+81 +         .run()
+   |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/main.rs:125:14
+    |
+125 |             .run(&admin)
+    |              ^^^ ------ unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+125 -             .run(&admin)
+125 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/main.rs:129:14
+    |
+129 |             .run(&admin)
+    |              ^^^ ------ unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+129 -             .run(&admin)
+129 +             .run()
+    |
+
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+   --> loco-orm-corpus/maturity/fault/src/main.rs:147:10
+    |
+147 |         .run(&self.admin)
+    |          ^^^ ----------- unexpected argument of type `&loco_orm::Db`
+    |
+note: method defined here
+   --> loco-orm/src/raw.rs:95:18
+    |
+ 95 |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+    |                  ^^^
+help: remove the extra argument
+    |
+147 -         .run(&self.admin)
+147 +         .run()
+    |
+
+For more information about this error, try `rustc --explain E0061`.
+error: could not compile `loco-orm-fault` (bin "fault") due to 76 previous errors
+fault: build failed
+
+real	0m38.993s
+user	0m46.990s
+sys	0m3.137s
