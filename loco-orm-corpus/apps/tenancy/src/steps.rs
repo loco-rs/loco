@@ -272,23 +272,23 @@ async fn t07(db: &Db, url: &str) -> Value {
         let before = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all(&tdb)
+            .all().on(&tdb)
             .await
             .unwrap();
         let current = raw::query::<(String,)>("select current_schema()")
-            .one(&tdb)
+            .one().on(&tdb)
             .await
             .unwrap()
             .0;
         Doc::new()
             .set(Doc::title, format!("doc-{schema}"))
-            .create(&tdb)
+            .create().on(&tdb)
             .await
             .unwrap();
         let after = Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all(&tdb)
+            .all().on(&tdb)
             .await
             .unwrap();
         out.insert(schema.to_owned(), json!({"path": show_path(&tdb).await, "schema": current, "before": before, "after": after}));
@@ -299,7 +299,7 @@ async fn t07(db: &Db, url: &str) -> Value {
         json!(Doc::query()
             .order(Doc::id)
             .select(Doc::title)
-            .all(&acme)
+            .all().on(&acme)
             .await
             .unwrap()),
     );

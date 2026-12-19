@@ -63,7 +63,7 @@ fn names<M: loco_orm::Model>(cols: &[loco_orm::write::dirty::ColumnRef<M>]) -> V
 }
 
 async fn doc(db: &Db, id: i64) -> Doc {
-    Doc::find(Id::<Doc>::new(id), db).await.unwrap()
+    Doc::find(Id::<Doc>::new(id)).on(db).await.unwrap()
 }
 
 /// Y01 `title_will_change!` then save.

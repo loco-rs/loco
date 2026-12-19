@@ -184,10 +184,10 @@ async fn st05(_db: &Db) -> Value {
     let w2 = Widget::new()
         .set(Widget::name, "p2")
         .set(Widget::qty, 7)
-        .create(&db2)
+        .create().on(&db2)
         .await
         .unwrap();
-    w2.change().set(Widget::qty, 9).update(&db2).await.unwrap();
+    w2.change().set(Widget::qty, 9).update().on(&db2).await.unwrap();
     let unprepared = json!({"executed": taken(&seen2).iter().map(|s| scrub(s)).collect::<Vec<_>>(), "registry": registry(&db2).get("len")});
     json!({"prepared": prepared, "unprepared": unprepared})
 }

@@ -107,11 +107,11 @@ async fn c02(db: &Db) -> Value {
     let books = s.assoc(Shelf::books);
     let n = books.collection().size().await.unwrap();
     let size_unloaded = json!([n, take()]);
-    let n = books.load().await.unwrap().len();
+    let n = books.load(db).await.unwrap().len();
     let length_unloaded = json!([n, take()]);
     let n = s.related(Shelf::books).count().await.unwrap();
     let count_unloaded = json!([n, take()]);
-    let loaded = books.load().await.unwrap();
+    let loaded = books.load(db).await.unwrap();
     take();
     let n = loaded.size().await.unwrap();
     let size_loaded = json!([n, take()]);
@@ -140,7 +140,7 @@ async fn c03(db: &Db) -> Value {
         let any_u = json!([any, take()]);
         let many = rel().many().await.unwrap();
         let many_u = json!([many, take()]);
-        let loaded = s.assoc(Shelf::books).load().await.unwrap();
+        let loaded = s.assoc(Shelf::books).load(db).await.unwrap();
         take();
         let empty_l = json!([loaded.is_empty(), take()]);
         let any_l = json!([!loaded.is_empty(), take()]);
@@ -168,7 +168,7 @@ async fn c04(db: &Db) -> Value {
         let last_u = json!([last.map(|b| b.id.into_inner()), take()]);
         let two = rel().first_n(2).await.unwrap();
         let two_u = json!([ids(&two), take()]);
-        let loaded = s.assoc(Shelf::books).load().await.unwrap();
+        let loaded = s.assoc(Shelf::books).load(db).await.unwrap();
         take();
         let first_l = json!([loaded.first().map(|b| b.id.into_inner()), take()]);
         let last_l = json!([loaded.last().map(|b| b.id.into_inner()), take()]);
@@ -219,10 +219,10 @@ async fn c06(db: &Db) -> Value {
     let b5 = Book::find(Id::new(5)).await.unwrap();
     let books = s.assoc(Shelf::books);
     books.replace(&[b5.clone(), b4.clone()]).await.unwrap();
-    let mut first = s.assoc(Shelf::books).ids().await.unwrap();
+    let mut first = s.assoc(Shelf::books).ids(db).await.unwrap();
     first.sort_unstable();
     books.replace(&[b5.clone()]).await.unwrap();
-    let mut second = s.assoc(Shelf::books).ids().await.unwrap();
+    let mut second = s.assoc(Shelf::books).ids(db).await.unwrap();
     second.sort_unstable();
     let b4_after = Book::find(Id::new(4)).await.unwrap();
     let mut c = books.collection();

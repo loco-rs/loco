@@ -710,10 +710,7 @@ async fn c08(db: &Db) -> Value {
         .create()
         .await
         .unwrap();
-    let classes: Vec<&str> = AnyProduct::all(
-        Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order(Product::id),
-        db,
-    )
+    let classes: Vec<&str> = AnyProduct::all(Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order(Product::id)).on(db)
     .await
     .unwrap()
     .iter()

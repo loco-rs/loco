@@ -57,7 +57,7 @@ async fn make(email: &str, db: &Db) -> User {
 }
 
 /// `travel(n)` for the length of `f`, then back.
-async fn at<T>(seconds: i64, f: impl Future<Output = T>) -> T {
+async fn at<T>(seconds: i64, f: impl IntoFuture<Output = T>) -> T {
     travel(seconds);
     let out = f.await;
     travel(0);
@@ -115,7 +115,7 @@ async fn x03(db: &Db) -> Value {
                 .expires_in(Duration::from_secs(3600)),
         )
         .unwrap();
-    let plain = u.signed_id().unwrap();
+    let plain = u.signed_id(db).unwrap();
     let bang = |sid: String, with: Signing| async move {
         outcome(User::find_signed_or_fail_with(&sid, with).await)
     };
@@ -134,8 +134,8 @@ async fn x03(db: &Db) -> Value {
 async fn x04(db: &Db) -> Value {
     let user = User::find(1).await.unwrap();
     let team = Team::find(1).await.unwrap();
-    let usid = user.signed_id().unwrap();
-    let tsid = team.signed_id().unwrap();
+    let usid = user.signed_id(db).unwrap();
+    let tsid = team.signed_id(db).unwrap();
     json!({
         "same_ids": user.id.get() == team.id.get(),
         "user_finds": User::find_signed(&usid).await.unwrap().map(|u| u.email),
@@ -151,8 +151,8 @@ async fn x04(db: &Db) -> Value {
 async fn x05(db: &Db) -> Value {
     let user = User::find(1).await.unwrap();
     let team = Team::find(1).await.unwrap();
-    let utok = user.generate_token_for::<EmailConfirmation, _>().unwrap();
-    let ttok = team.generate_token_for::<TeamConfirmation, _>().unwrap();
+    let utok = user.generate_token_for::<EmailConfirmation, _>(db).unwrap();
+    let ttok = team.generate_token_for::<TeamConfirmation, _>(db).unwrap();
     json!({
         "user_finds": User::find_by_token_for::<EmailConfirmation, _>(&utok).await.unwrap().map(|u| u.email),
         "team_finds": Team::find_by_token_for::<TeamConfirmation, _>(&ttok).await.unwrap().map(|t| t.name),
@@ -165,7 +165,7 @@ async fn x05(db: &Db) -> Value {
 /// X06 a token without expiry.
 async fn x06(db: &Db) -> Value {
     let u = make("x06@x", db).await;
-    let tok = u.generate_token_for::<Forever, _>().unwrap();
+    let tok = u.generate_token_for::<Forever, _>(db).unwrap();
     let find = || async {
         User::find_by_token_for::<Forever, _>(&tok)
             .await
@@ -183,7 +183,7 @@ async fn x06(db: &Db) -> Value {
     json!({
         "now": now_found,
         "ten_years": later,
-        "expiring_token_differs": tok != u.generate_token_for::<EmailConfirmation, _>().unwrap(),
+        "expiring_token_differs": tok != u.generate_token_for::<EmailConfirmation, _>(db).unwrap(),
     })
 }
 
@@ -254,7 +254,7 @@ async fn x09(db: &Db) -> Value {
     let sid = u
         .signed_id_with(db, Signing::new().expires_in(Duration::from_secs(3600)))
         .unwrap();
-    let tok = u.generate_token_for::<EmailConfirmation, _>().unwrap();
+    let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let signed = |sid: String| async move { outcome(User::find_signed_or_fail(&sid).await) };
     let token = |t: String| async move {
         outcome(User::find_by_token_for_or_fail::<EmailConfirmation, _>(&t).await)
@@ -273,7 +273,7 @@ async fn x09(db: &Db) -> Value {
         .await
         .unwrap();
     let token_data_changed = token(tok.clone()).await;
-    let fresh = u.generate_token_for::<EmailConfirmation, _>().unwrap();
+    let fresh = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     u.destroy().await.unwrap();
     json!({
         "signed_ok": signed_ok,

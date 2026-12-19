@@ -129,10 +129,10 @@ async fn p06(db: &Db) -> Value {
     ) -> Vec<Vec<i64>> {
         let mut out = Vec::new();
         f(q.batch_size(of).in_batches())
-            .each(db, async |b| {
+            .each(async |b| {
                 out.push(nums(b.relation().ids().await?));
                 Ok(())
-            })
+            }).on(db)
             .await
             .unwrap();
         out
@@ -144,10 +144,10 @@ async fn p06(db: &Db) -> Value {
             .batch_size(10)
             .in_batches()
             .load(true)
-            .each(db, async |b| {
+            .each(async |b| {
                 sizes.push(b.rows().map_or(0, <[Item]>::len));
                 Ok(())
-            })
+            }).on(db)
             .await
             .unwrap();
         sizes
@@ -167,20 +167,20 @@ async fn p07(db: &Db) -> Value {
     let mut all = Vec::new();
     Item::query()
         .batch_size(7)
-        .find_each(db, async |r| {
+        .find_each(async |r| {
             all.push(*r.id.get());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let slices: Vec<Vec<i64>> = all.chunks(3).map(<[i64]>::to_vec).collect();
     let mut batches = Vec::new();
     Item::query()
         .batch_size(10)
-        .find_in_batches(db, async |g| {
+        .find_in_batches(async |g| {
             batches.push(g.len());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut ranged = Vec::new();
@@ -189,10 +189,10 @@ async fn p07(db: &Db) -> Value {
         .in_batches()
         .start(Id::new(5))
         .finish(Id::new(9))
-        .each_record(db, async |r| {
+        .each_record(async |r| {
             ranged.push(*r.id.get());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut desc = Vec::new();
@@ -200,10 +200,10 @@ async fn p07(db: &Db) -> Value {
         .batch_size(10)
         .in_batches()
         .order(BatchOrder::Desc)
-        .each_record(db, async |r| {
+        .each_record(async |r| {
             desc.push(*r.id.get());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"slices": slices, "batches": batches, "ranged": ranged,

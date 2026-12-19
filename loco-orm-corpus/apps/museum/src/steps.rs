@@ -251,21 +251,21 @@ async fn m06(db: &Db) -> Value {
     let mut sizes: Vec<usize> = vec![];
     let batches = Artwork::query()
         .batch_size(3)
-        .find_in_batches(db, async |rows: Vec<Artwork>| {
+        .find_in_batches(async |rows: Vec<Artwork>| {
             sizes.push(rows.len());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut seen: Vec<i64> = vec![];
     let mut total = 0i64;
     Artwork::filter(Artwork::on_view())
         .batch_size(2)
-        .find_each(db, async |a: Artwork| {
+        .find_each(async |a: Artwork| {
             seen.push(a.id.into_inner());
             total += a.value as i64;
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"batches": batches, "sizes": sizes, "on_view": seen, "total": total})
@@ -276,7 +276,7 @@ async fn m07(db: &Db) -> Value {
     let written = Artwork::filter(Artwork::in_gallery(2))
         .batch_size(2)
         .in_batches()
-        .update_all(db, |c| c.set(Artwork::value, 1))
+        .update_all(|c| c.set(Artwork::value, 1)).on(db)
         .await
         .unwrap();
     let deleted = Artwork::filter(Artwork::status.eq(Status::Retired))

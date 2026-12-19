@@ -53,8 +53,8 @@ async fn t03(db: &Db) -> Value {
     for e in entries(db).await {
         out.push(json!({"id": *e.id.get(),
             "message_id": e.message_id().map(|i| *i.get()), "comment_id": e.comment_id().map(|i| *i.get()),
-            "message": e.message(db).await.unwrap().map(|m| m.subject),
-            "comment": e.comment(db).await.unwrap().map(|c| c.body)}));
+            "message": e.message().on(db).await.unwrap().map(|m| m.subject),
+            "comment": e.comment().on(db).await.unwrap().map(|c| c.body)}));
     }
     json!(out)
 }

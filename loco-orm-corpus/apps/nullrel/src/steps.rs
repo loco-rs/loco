@@ -135,7 +135,7 @@ async fn nr04(db: &Db) -> Value {
         .await
         .unwrap();
     let deleted = none().delete_all().await.unwrap();
-    let touched = none().change().touch_all(None, db).await.unwrap();
+    let touched = none().change().touch_all(None).on(db).await.unwrap();
     json!({"update_all": updated, "delete_all": deleted, "touch_all": touched, "sent": sent()})
 }
 

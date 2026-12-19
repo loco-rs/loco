@@ -43,8 +43,8 @@ fn keys<M: loco_orm::integration::CacheKey>(m: &M) -> Value {
 async fn ck01(db: &Db) -> Value {
     let a = Note::find(nid(1)).await.unwrap();
     let e = Note::find(nid(5)).await.unwrap();
-    let v = VNote::find(Id::<VNote>::new(1), db).await.unwrap();
-    let d = DNote::find(Id::<DNote>::new(1), db).await.unwrap();
+    let v = VNote::find(Id::<VNote>::new(1)).on(db).await.unwrap();
+    let d = DNote::find(Id::<DNote>::new(1)).on(db).await.unwrap();
     json!({"alpha": keys(&a), "epsilon": keys(&e), "versioned": keys(&v), "named": keys(&d)})
 }
 
@@ -66,7 +66,7 @@ async fn ck02(db: &Db) -> Value {
         .update()
         .await
         .unwrap();
-    let vt = VNote::find(Id::<VNote>::new(4), db)
+    let vt = VNote::find(Id::<VNote>::new(4)).on(db)
         .await
         .unwrap()
         .touch_at(when)
@@ -89,43 +89,43 @@ async fn ck02(db: &Db) -> Value {
 /// CK03: collection keys.
 async fn ck03(db: &Db) -> Value {
     json!({
-        "all": Note::query().cache_key().await.unwrap(),
-        "where": Note::filter(Note::shop_id.eq(Id::<Shop>::new(1))).cache_key().await.unwrap(),
-        "ordered": Note::query().order(Note::title).cache_key().await.unwrap(),
-        "version": Note::query().cache_version().await.unwrap(),
-        "with_version": Note::query().cache_key_with_version().await.unwrap(),
+        "all": Note::query().cache_key(db).await.unwrap(),
+        "where": Note::filter(Note::shop_id.eq(Id::<Shop>::new(1))).cache_key(db).await.unwrap(),
+        "ordered": Note::query().order(Note::title).cache_key(db).await.unwrap(),
+        "version": Note::query().cache_version(db).await.unwrap(),
+        "with_version": Note::query().cache_key_with_version(db).await.unwrap(),
     })
 }
 
 /// CK04: limit / offset / distinct go through a derived table; joins and select change the SQL.
 async fn ck04(db: &Db) -> Value {
     json!({
-        "limit": Note::query().order(Note::id).limit(2).cache_key().await.unwrap(),
-        "offset": Note::query().order(Note::id).limit(2).offset(1).cache_key().await.unwrap(),
-        "distinct": Note::query().distinct().cache_key().await.unwrap(),
-        "joins": Note::query().joins(Note::shop).cache_key().await.unwrap(),
-        "select": Note::query().select(Note::id).cache_key().await.unwrap(),
+        "limit": Note::query().order(Note::id).limit(2).cache_key(db).await.unwrap(),
+        "offset": Note::query().order(Note::id).limit(2).offset(1).cache_key(db).await.unwrap(),
+        "distinct": Note::query().distinct().cache_key(db).await.unwrap(),
+        "joins": Note::query().joins(Note::shop).cache_key(db).await.unwrap(),
+        "select": Note::query().select(Note::id).cache_key(db).await.unwrap(),
     })
 }
 
 /// CK05: another timestamp column, and an empty collection.
 async fn ck05(db: &Db) -> Value {
     json!({
-        "edited": Note::query().cache_key_with(Note::edited_at).await.unwrap(),
-        "created": Note::query().cache_key_with(Note::created_at).await.unwrap(),
-        "empty": Note::filter(Note::title.eq("nothing")).cache_key().await.unwrap(),
-        "empty_edited": Note::filter(Note::title.eq("nothing")).cache_key_with(Note::edited_at).await.unwrap(),
-        "only_null_edited": Note::filter(Note::title.eq("epsilon")).cache_key_with(Note::edited_at).await.unwrap(),
+        "edited": Note::query().cache_key_with(Note::edited_at, db).await.unwrap(),
+        "created": Note::query().cache_key_with(Note::created_at, db).await.unwrap(),
+        "empty": Note::filter(Note::title.eq("nothing")).cache_key(db).await.unwrap(),
+        "empty_edited": Note::filter(Note::title.eq("nothing")).cache_key_with(Note::edited_at, db).await.unwrap(),
+        "only_null_edited": Note::filter(Note::title.eq("epsilon")).cache_key_with(Note::edited_at, db).await.unwrap(),
     })
 }
 
 /// CK06: `collection_cache_versioning`: a stable key, the size and time in the version.
 async fn ck06(db: &Db) -> Value {
     json!({
-        "key": VNote::query().cache_key().await.unwrap(),
-        "version": VNote::query().cache_version().await.unwrap(),
-        "with_version": VNote::query().cache_key_with_version().await.unwrap(),
-        "limited": VNote::query().order(VNote::id).limit(2).cache_version().await.unwrap(),
+        "key": VNote::query().cache_key(db).await.unwrap(),
+        "version": VNote::query().cache_version(db).await.unwrap(),
+        "with_version": VNote::query().cache_key_with_version(db).await.unwrap(),
+        "limited": VNote::query().order(VNote::id).limit(2).cache_version(db).await.unwrap(),
     })
 }
 

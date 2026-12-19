@@ -131,7 +131,7 @@ async fn s07(db: &Db) -> Value {
     let books = Book::query().order(Book::id).all().await.unwrap();
     let loaded: Vec<_> = Book::query()
         .includes(Book::author)
-        .preload_onto(books, db)
+        .preload_onto(books).on(db)
         .await
         .unwrap()
         .into_iter()

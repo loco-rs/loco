@@ -34,7 +34,7 @@ fn seed_stamp() -> Timestamp {
 
 /// The step's value plus every counter afterwards: `[topic id, replies, notes, comments, touched]`
 /// per topic, `[photo id, comments]` per photo.
-async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
+async fn wrap(step: impl IntoFuture<Output = Value>, db: &Db) -> Value {
     let value = step.await;
     let topics = Topic::query().order(Topic::id).all().await.unwrap();
     let photos = Photo::query().order(Photo::id).all().await.unwrap();

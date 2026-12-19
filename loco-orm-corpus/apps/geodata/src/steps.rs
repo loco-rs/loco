@@ -409,7 +409,7 @@ async fn gd12(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let s = Site::find(Id::<Site>::new(1), db).await.unwrap();
+    let s = Site::find(Id::<Site>::new(1)).on(db).await.unwrap();
     s.change()
         .set(Site::scores, vec![9, 9])
         .set(Site::mood, Mood::Closed)

@@ -251,7 +251,7 @@ async fn x07(db: &Db) -> Value {
     let go = async |options: ExplainOptions| {
         shape(
             db.dialect(),
-            &rel().explain_with(db, &options).await.unwrap(),
+            &rel().explain_with(&options).on(db).await.unwrap(),
         )
     };
     json!({

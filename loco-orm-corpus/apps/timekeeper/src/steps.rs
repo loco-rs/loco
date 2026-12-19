@@ -72,7 +72,7 @@ fn ev(e: &Event) -> Value {
 }
 
 async fn event(db: &Db, id: i64) -> Event {
-    Event::find(Id::<Event>::new(id), db).await.unwrap()
+    Event::find(Id::<Event>::new(id)).on(db).await.unwrap()
 }
 
 /// TK01: create at NOW.
@@ -94,7 +94,7 @@ async fn tk02(db: &Db) -> Value {
     let e = e
         .change()
         .set(Event::name, "launch day")
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     json!({"updated": ev(&e), "reloaded": ev(&event(db, 4).await)})
@@ -107,7 +107,7 @@ async fn tk03(db: &Db) -> Value {
     let same = e
         .change()
         .set(Event::name, "launch day")
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     let e2 = event(db, 4).await;
@@ -118,9 +118,9 @@ async fn tk03(db: &Db) -> Value {
 async fn tk04(db: &Db) -> Value {
     let t1 = at(150).await;
     let e = event(db, 1).await;
-    let touched = e.touch(&t1).await.unwrap();
+    let touched = e.touch().on(&t1).await.unwrap();
     let t2 = at(160).await;
-    let both = touched.touch_columns(Event::seen_at, &t2).await.unwrap();
+    let both = touched.touch_columns(Event::seen_at).on(&t2).await.unwrap();
     json!({"touch": ev(&touched), "touch_seen": ev(&both), "reloaded": ev(&event(db, 1).await)})
 }
 
@@ -129,8 +129,8 @@ fn rec(created: &Timestamp, updated: &Timestamp) -> Value {
 }
 
 async fn chain(db: &Db) -> Value {
-    let p = Project::find(Id::<Project>::new(1), db).await.unwrap();
-    let t = Task::find(Id::<Task>::new(1), db).await.unwrap();
+    let p = Project::find(Id::<Project>::new(1)).on(db).await.unwrap();
+    let t = Task::find(Id::<Task>::new(1)).on(db).await.unwrap();
     json!({"project": rec(&p.created_at, &p.updated_at), "task": rec(&t.created_at, &t.updated_at)})
 }
 
@@ -141,7 +141,7 @@ async fn tk05(db: &Db) -> Value {
     let c = Comment::new()
         .set(Comment::task_id, Id::<Task>::new(1))
         .set(Comment::body, "first")
-        .create(&d1)
+        .create().on(&d1)
         .await
         .unwrap();
     let after_create = chain(db).await;
@@ -149,7 +149,7 @@ async fn tk05(db: &Db) -> Value {
     let same = c
         .change()
         .set(Comment::body, "first")
-        .update(&d2)
+        .update().on(&d2)
         .await
         .unwrap();
     let after_noop = chain(db).await;
@@ -157,12 +157,12 @@ async fn tk05(db: &Db) -> Value {
     let changed = same
         .change()
         .set(Comment::body, "second")
-        .update(&d3)
+        .update().on(&d3)
         .await
         .unwrap();
     let after_change = chain(db).await;
     let d4 = at(240).await;
-    changed.destroy(&d4).await.unwrap();
+    changed.destroy().on(&d4).await.unwrap();
     let after_destroy = chain(db).await;
     json!({"before": before, "create": after_create, "noop": after_noop, "change": after_change, "destroy": after_destroy})
 }
@@ -303,7 +303,7 @@ async fn tk11(db: &Db) -> Value {
     let later = at(300).await;
     let n = Event::filter(Event::id.le(Id::<Event>::new(3)))
         .change()
-        .touch_all(None, &later)
+        .touch_all(None).on(&later)
         .await
         .unwrap();
     let rows = Event::filter(Event::id.le(Id::<Event>::new(3)))
@@ -329,7 +329,7 @@ async fn tk13(db: &Db) -> Value {
     let n = Event::filter(Event::id.eq(Id::<Event>::new(2)))
         .change()
         .set(Event::name, "standup2")
-        .update_all(&later)
+        .update_all().on(&later)
         .await
         .unwrap();
     let after = event(db, 2).await;

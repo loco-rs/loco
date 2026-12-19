@@ -43,7 +43,7 @@ fn stat(db: &Db) -> Value {
 }
 
 async fn one(c: &impl Executor) -> i64 {
-    raw::query::<(i64,)>("SELECT 1").one(c).await.unwrap().0
+    raw::query::<(i64,)>("SELECT 1").one().on(c).await.unwrap().0
 }
 
 /// The timeout message with its two measured numbers hidden, as the harness prints it for both sides.
@@ -190,25 +190,25 @@ async fn q07(_: &Db) -> Value {
     let a = db.acquire().await.unwrap();
     let b = db.acquire().await.unwrap();
     let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(&a)
+        .one().on(&a)
         .await
         .unwrap()
         .0;
     let killed = raw::query::<(bool,)>(&format!("SELECT pg_terminate_backend({pid})"))
-        .one(&b)
+        .one().on(&b)
         .await
         .unwrap()
         .0;
     tokio::time::sleep(Duration::from_millis(300)).await;
     let dead = raw::query::<(i64,)>("SELECT 1")
-        .one(&a)
+        .one().on(&a)
         .await
         .map(|_| "ok".to_string())
         .unwrap_or_else(|e| e.label().to_string());
     a.verify().await.unwrap();
     let again = one(&a).await;
     let new_pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-        .one(&a)
+        .one().on(&a)
         .await
         .unwrap()
         .0;

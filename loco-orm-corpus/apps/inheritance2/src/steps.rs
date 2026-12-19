@@ -97,7 +97,7 @@ async fn i04(db: &Db) -> Value {
 
 /// I05 `becomes!`: a worker becomes a boss and the stored type changes.
 async fn i05(db: &Db) -> Value {
-    let wanda = Worker::find(Id::<Worker>::new(2), db).await.unwrap();
+    let wanda = Worker::find(Id::<Worker>::new(2)).on(db).await.unwrap();
     wanda
         .becomes_as_changes::<Boss>()
         .unwrap()

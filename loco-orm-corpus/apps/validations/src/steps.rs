@@ -137,26 +137,26 @@ async fn users(db: &Db) -> i64 {
 
 /// VL01: a valid user; valid? then create.
 async fn vl01(db: &Db) -> Value {
-    let valid = outcome(&S::n(10).validate_with().await);
+    let valid = outcome(&S::n(10).validate_with(db).await);
     let n = users(db).await;
-    let created = outcome(&S::n(10).create().await);
+    let created = outcome(&S::n(10).create(db).await);
     json!({"valid": valid, "before": n, "created": created, "after": users(db).await})
 }
 
 /// VL02: presence.
 async fn vl02(db: &Db) -> Value {
-    json!({"email_blank": outcome(&S::n(11).email("").create().await),
-           "handle_blank": outcome(&S::n(11).handle("  ").create().await),
-           "both": outcome(&S::n(11).email(" ").handle("").create().await)})
+    json!({"email_blank": outcome(&S::n(11).email("").create(db).await),
+           "handle_blank": outcome(&S::n(11).handle("  ").create(db).await),
+           "both": outcome(&S::n(11).email(" ").handle("").create(db).await)})
 }
 
 /// VL03: length.
 async fn vl03(db: &Db) -> Value {
-    json!({"short": outcome(&S::n(12).handle("ab").create().await),
-           "long": outcome(&S::n(12).handle("abcdefghijklm").create().await),
-           "exact_min": outcome(&S::n(12).handle("abc").validate_with().await),
-           "bio": outcome(&S::n(12).bio(Some("x".repeat(21))).create().await),
-           "bio_ok": outcome(&S::n(12).bio(Some("x".repeat(20))).validate_with().await)})
+    json!({"short": outcome(&S::n(12).handle("ab").create(db).await),
+           "long": outcome(&S::n(12).handle("abcdefghijklm").create(db).await),
+           "exact_min": outcome(&S::n(12).handle("abc").validate_with(db).await),
+           "bio": outcome(&S::n(12).bio(Some("x".repeat(21))).create(db).await),
+           "bio_ok": outcome(&S::n(12).bio(Some("x".repeat(20))).validate_with(db).await)})
 }
 
 /// VL04: format.
@@ -165,7 +165,7 @@ async fn vl04(db: &Db) -> Value {
     for e in ["plain", "a@b", "@b.c", "a b@c.d", "a@b@c.d"] {
         out.push(json!([
             e,
-            outcome(&S::n(13).email(e).validate_with().await)
+            outcome(&S::n(13).email(e).validate_with(db).await)
         ]));
     }
     json!(out)
@@ -173,8 +173,8 @@ async fn vl04(db: &Db) -> Value {
 
 /// VL05: uniqueness of email; the record itself.
 async fn vl05(db: &Db) -> Value {
-    let dup = outcome(&S::n(14).email("ann@example.com").create().await);
-    let ann = User::find(Id::<User>::new(1), db).await.unwrap();
+    let dup = outcome(&S::n(14).email("ann@example.com").create(db).await);
+    let ann = User::find(Id::<User>::new(1)).on(db).await.unwrap();
     let again = outcome(
         &ann.change()
             .set(User::email, "ann@example.com")
@@ -187,29 +187,29 @@ async fn vl05(db: &Db) -> Value {
 
 /// VL06: scope.
 async fn vl06(db: &Db) -> Value {
-    json!({"same_org": outcome(&S::n(15).handle("ann").create().await),
-           "other_org": outcome(&S::n(16).handle("ann").org_id(2).create().await)})
+    json!({"same_org": outcome(&S::n(15).handle("ann").create(db).await),
+           "other_org": outcome(&S::n(16).handle("ann").org_id(2).create(db).await)})
 }
 
 /// VL07: case sensitivity.
 async fn vl07(db: &Db) -> Value {
-    json!({"nick_other_case": outcome(&S::n(17).nick("ANNIE").create().await),
-           "nick_same": outcome(&S::n(17).nick("annie").validate_with().await),
-           "email_other_case": outcome(&S::n(18).email("ANN@example.com").validate_with().await)})
+    json!({"nick_other_case": outcome(&S::n(17).nick("ANNIE").create(db).await),
+           "nick_same": outcome(&S::n(17).nick("annie").validate_with(db).await),
+           "email_other_case": outcome(&S::n(18).email("ANN@example.com").validate_with(db).await)})
 }
 
 /// VL08: uniqueness on a nil value (Rails compares IS NULL, so a second nil is taken).
 async fn vl08(db: &Db) -> Value {
-    json!({"nil_when_nil_exists": outcome(&S::n(19).code(None::<String>).validate_with().await),
-           "set_value": outcome(&S::n(20).code(Some("Z9".to_owned())).validate_with().await),
-           "taken_value": outcome(&S::n(21).code(Some("A1".to_owned())).validate_with().await)})
+    json!({"nil_when_nil_exists": outcome(&S::n(19).code(None::<String>).validate_with(db).await),
+           "set_value": outcome(&S::n(20).code(Some("Z9".to_owned())).validate_with(db).await),
+           "taken_value": outcome(&S::n(21).code(Some("A1".to_owned())).validate_with(db).await)})
 }
 
 /// VL09: uniqueness with conditions (only active rows count).
 async fn vl09(db: &Db) -> Value {
-    json!({"vs_active": outcome(&S::n(22).slug(Some("beta".to_owned())).validate_with().await),
-           "vs_archived_only": outcome(&S::n(23).slug(Some("alpha".to_owned())).status("archived").validate_with().await),
-           "alpha_active": outcome(&S::n(24).slug(Some("alpha".to_owned())).validate_with().await)})
+    json!({"vs_active": outcome(&S::n(22).slug(Some("beta".to_owned())).validate_with(db).await),
+           "vs_archived_only": outcome(&S::n(23).slug(Some("alpha".to_owned())).status("archived").validate_with(db).await),
+           "alpha_active": outcome(&S::n(24).slug(Some("alpha".to_owned())).validate_with(db).await)})
 }
 
 /// VL10: numericality.
@@ -218,7 +218,7 @@ async fn vl10(db: &Db) -> Value {
     for age in [None, Some(17), Some(18), Some(119), Some(120), Some(0)] {
         out.push(json!([
             age,
-            outcome(&S::n(25).age(age).validate_with().await)
+            outcome(&S::n(25).age(age).validate_with(db).await)
         ]));
     }
     json!(out)
@@ -226,22 +226,22 @@ async fn vl10(db: &Db) -> Value {
 
 /// VL11: inclusion and exclusion.
 async fn vl11(db: &Db) -> Value {
-    json!({"kind_bad": outcome(&S::n(26).kind("boss").validate_with().await),
-           "kind_ok": outcome(&S::n(26).kind("guest").validate_with().await),
-           "role_root": outcome(&S::n(26).role("root").validate_with().await)})
+    json!({"kind_bad": outcome(&S::n(26).kind("boss").validate_with(db).await),
+           "kind_ok": outcome(&S::n(26).kind("guest").validate_with(db).await),
+           "role_root": outcome(&S::n(26).role("root").validate_with(db).await)})
 }
 
 /// VL12: custom validator.
 async fn vl12(db: &Db) -> Value {
-    json!({"admin": outcome(&S::n(27).handle("admin").validate_with().await),
-           "root": outcome(&S::n(27).handle("root").validate_with().await),
-           "fine": outcome(&S::n(27).handle("rooty").validate_with().await)})
+    json!({"admin": outcome(&S::n(27).handle("admin").validate_with(db).await),
+           "root": outcome(&S::n(27).handle("root").validate_with(db).await),
+           "fine": outcome(&S::n(27).handle("rooty").validate_with(db).await)})
 }
 
 /// VL13: contexts.
 async fn vl13(db: &Db) -> Value {
-    let no_password = outcome(&S::n(28).password(None).validate_with().await);
-    let ann = User::find(Id::<User>::new(1), db).await.unwrap();
+    let no_password = outcome(&S::n(28).password(None).validate_with(db).await);
+    let ann = User::find(Id::<User>::new(1)).on(db).await.unwrap();
     let update_no_note = outcome(
         &ann.clone()
             .change()
@@ -260,14 +260,14 @@ async fn vl13(db: &Db) -> Value {
     let import_missing = outcome(
         &S::n(29)
             .context(UserContext::Import)
-            .validate_with()
+            .validate_with(db)
             .await,
     );
     let import_ok = outcome(
         &S::n(29)
             .source(Some("csv".to_owned()))
             .context(UserContext::Import)
-            .validate_with()
+            .validate_with(db)
             .await,
     );
     json!({"create_no_password": no_password, "update_no_note": update_no_note, "update_with_note": update_note,
@@ -311,7 +311,7 @@ async fn vl15(db: &Db) -> Value {
         .kind("x")
         .role("root")
         .bio(Some("y".repeat(30)))
-        .validate_with()
+        .validate_with(db)
         .await;
     json!({"many": outcome(&many), "rows_unchanged": users(db).await == before})
 }

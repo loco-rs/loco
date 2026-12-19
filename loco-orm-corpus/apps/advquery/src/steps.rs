@@ -262,19 +262,19 @@ async fn q12(db: &Db) -> Value {
     let mut ids = Vec::new();
     Employee::query()
         .batch_size(5)
-        .find_each(db, async |e: Employee| {
+        .find_each(async |e: Employee| {
             ids.push(e.id.into_inner());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut batches = Vec::new();
     Employee::query()
         .batch_size(5)
-        .find_in_batches(db, async |b: Vec<Employee>| {
+        .find_in_batches(async |b: Vec<Employee>| {
             batches.push(b);
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"each": ids, "batches": batch_ids(batches).await})
@@ -288,10 +288,10 @@ async fn q13(db: &Db) -> Value {
         .in_batches()
         .load(true)
         .order(BatchOrder::Desc)
-        .each(db, async |b| {
+        .each(async |b| {
             batches.push(b.all().await?);
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!(batch_ids(batches).await)
@@ -305,10 +305,10 @@ async fn q14(db: &Db) -> Value {
         .in_batches()
         .cursor((Employee::dept_id, Employee::id))
         .load(true)
-        .each(db, async |b| {
+        .each(async |b| {
             batches.push(b.all().await?);
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!(batch_ids(batches).await)
@@ -323,10 +323,10 @@ async fn q15(db: &Db) -> Value {
         .start(eid(3))
         .finish(eid(9))
         .order(BatchOrder::Desc)
-        .each_record(db, async |e: Employee| {
+        .each_record(async |e: Employee| {
             ids.push(e.id.into_inner());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"desc": ids})
@@ -338,12 +338,12 @@ async fn q16(db: &Db) -> Value {
     Employee::filter(Employee::active.eq(true))
         .batch_size(4)
         .in_batches()
-        .each(db, async |b| {
+        .each(async |b| {
             let mut ids = nums(b.relation().ids().await?);
             ids.sort_unstable();
             out.push(ids);
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!(out)

@@ -43,10 +43,10 @@ async fn w01(db: &Db) -> Value {
     let mut all = Vec::new();
     Post::query()
         .batch_size(2)
-        .find_each(db, async |p| {
+        .find_each(async |p| {
             all.push(short(&p.id));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut bounded = Vec::new();
@@ -55,10 +55,10 @@ async fn w01(db: &Db) -> Value {
         .in_batches()
         .start(id(100, 2))
         .finish(id(100, 5))
-        .each_record(db, async |p| {
+        .each_record(async |p| {
             bounded.push(short(&p.id));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"all": all, "bounded": bounded})
@@ -70,7 +70,7 @@ async fn w02(db: &Db) -> Value {
     Post::query()
         .batch_size(4)
         .in_batches()
-        .each(db, async |b| {
+        .each(async |b| {
             batches.push(
                 b.all()
                     .await
@@ -80,13 +80,13 @@ async fn w02(db: &Db) -> Value {
                     .collect::<Vec<_>>(),
             );
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let n = Post::query()
         .batch_size(4)
         .in_batches()
-        .update_all(db, |c| c.set(Post::title, "renamed"))
+        .update_all(|c| c.set(Post::title, "renamed")).on(db)
         .await
         .unwrap();
     let titles = Post::query()

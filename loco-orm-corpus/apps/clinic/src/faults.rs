@@ -114,7 +114,7 @@ async fn f1(url: &str, db: &Db) -> Value {
                 let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
                 let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
                     .bind(pid)
-                    .one(&admin)
+                    .one().on(&admin)
                     .await?;
                 assert!(gone);
                 insert(tx, patient, 10).await?;
@@ -231,8 +231,8 @@ async fn f3(url: &str) -> Value {
     // Two checked-out connections (a held pool slot each, as a slow request would hold one).
     let a = db.acquire().await.expect("hold a");
     let b = db.acquire().await.expect("hold b");
-    raw::execute("SELECT 1").run(&a).await.expect("a live");
-    raw::execute("SELECT 1").run(&b).await.expect("b live");
+    raw::execute("SELECT 1").run().on(&a).await.expect("a live");
+    raw::execute("SELECT 1").run().on(&b).await.expect("b live");
     let started = Instant::now();
     let waiters: Vec<_> = (0..6)
         .map(|i| {

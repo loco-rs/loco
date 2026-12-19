@@ -71,17 +71,14 @@ async fn m01(db: &Db) -> Value {
     let patients = Patient::query().count().await.unwrap();
     let physicians = Physician::query().count().await.unwrap();
     let ids: Vec<i64> = vec![11, 12, 13, 14, 15];
-    let rows = AnyPerson::all(
-        Person::filter(
+    let rows = AnyPerson::all(Person::filter(
             Person::id.in_list(
                 ids.iter()
                     .map(|i| Id::<Person>::new(*i))
                     .collect::<Vec<_>>(),
             ),
         )
-        .order(Person::id),
-        db,
-    )
+        .order(Person::id)).on(db)
     .await
     .unwrap();
     let classes: Vec<Value> = rows
@@ -466,23 +463,23 @@ async fn m09(db: &Db) -> Value {
     let mut sums = Vec::new();
     let n_batches = Visit::query()
         .batch_size(7)
-        .find_in_batches(db, async |batch| {
+        .find_in_batches(async |batch| {
             sizes.push(batch.len());
             firsts.push(*batch[0].id.get());
             sums.push(batch.iter().map(|v| i64::from(v.fee_cents)).sum::<i64>());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut visited = Vec::new();
     let n_each = Visit::filter(Visit::status.eq(Status::Completed))
         .batch_size(4)
-        .find_each(db, async |v| {
+        .find_each(async |v| {
             visited.push(*v.id.get());
             let fee = v.fee_cents + 10;
             v.change().set(Visit::fee_cents, fee).update().await?;
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     take_history();

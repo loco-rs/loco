@@ -468,7 +468,7 @@ async fn g13(db: &Db) -> Value {
         .unwrap();
     out.insert("replaced".into(), json!(skill_ids(&m, db).await));
     skills
-        .set_ids([Id::<Skill>::new(1), Id::<Skill>::new(4)], db)
+        .set_ids([Id::<Skill>::new(1), Id::<Skill>::new(4)]).on(db)
         .await
         .unwrap();
     out.insert("set_ids".into(), json!(skill_ids(&m, db).await));
@@ -506,11 +506,11 @@ async fn g14(db: &Db) -> Value {
         .await
         .unwrap();
     t.assoc(Member::skills)
-        .push(&Skill::find(1, db).await.unwrap())
+        .push(&Skill::find(1).on(db).await.unwrap())
         .await
         .unwrap();
     t.assoc(Member::skills)
-        .push(&Skill::find(6, db).await.unwrap())
+        .push(&Skill::find(6).on(db).await.unwrap())
         .await
         .unwrap();
     let before = join_rows(db).await;
@@ -587,14 +587,14 @@ async fn g16(db: &Db) -> Value {
     let quests = m.assoc(Member::quests);
     quests.push(&q5).await.unwrap();
     quests
-        .push(&Quest::find(6, db).await.unwrap())
+        .push(&Quest::find(6).on(db).await.unwrap())
         .await
         .unwrap();
     let rows = assignment_rows(db).await;
     quests.delete(&q5).await.unwrap();
     let after: Vec<i64> = assignment_rows(db).await.into_iter().map(|r| r.0).collect();
     quests
-        .set_ids([Id::<Quest>::new(1), Id::<Quest>::new(2)], db)
+        .set_ids([Id::<Quest>::new(1), Id::<Quest>::new(2)]).on(db)
         .await
         .unwrap();
     let set: Vec<i64> = assignment_rows(db).await.into_iter().map(|r| r.0).collect();
@@ -616,10 +616,10 @@ async fn g17(db: &Db) -> Value {
     let r: Result<()> = db
         .transaction(async |tx| {
             m.assoc(Member::skills)
-                .replace(&[Skill::find(5, tx).await?])
+                .replace(&[Skill::find(5).on(tx).await?])
                 .await?;
             m.assoc(Member::quests)
-                .set_ids([Id::<Quest>::new(3)], tx)
+                .set_ids([Id::<Quest>::new(3)]).on(tx)
                 .await?;
             Err(Error::aborted::<Member>(Op::Update))
         })

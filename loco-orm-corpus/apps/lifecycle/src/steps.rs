@@ -114,7 +114,7 @@ fn row(i: &Item) -> Value {
 }
 
 async fn item(db: &Db, id: i64) -> Item {
-    Item::find(Id::<Item>::new(id), db).await.unwrap()
+    Item::find(Id::<Item>::new(id)).on(db).await.unwrap()
 }
 
 /// What a step did: statements, callbacks, and the row after.

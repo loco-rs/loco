@@ -765,12 +765,12 @@ async fn a19(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(db, async |e| {
+        .each_record(async |e| {
             rows += 1;
             revenue += e.revenue.unwrap_or_default();
             value_int += e.value_int.unwrap_or(0) as i128;
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"rows": rows, "revenue_sum": dec(revenue, 4), "value_int_sum": value_int.to_string()})
@@ -805,7 +805,7 @@ async fn a20(db: &Db) -> Value {
     Event::filter(Event::property_id.eq(1))
         .batch_size(10_000)
         .in_batches()
-        .each_record(db, async |e| {
+        .each_record(async |e| {
             rows += 1;
             let s = |v: &String| v.clone();
             let n = |v: &i16| v.to_string();
@@ -847,7 +847,7 @@ async fn a20(db: &Db) -> Value {
             hasher.update(cols.join("\t").as_bytes());
             hasher.update(b"\n");
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let digest: String = hasher
@@ -882,7 +882,7 @@ async fn a22(db: &Db) -> Value {
         .set(Event::path, "/replica")
         .set(Event::device, "desktop")
         .set(Event::is_bot, false);
-    let r = r.create(&db.preventing_writes()).await;
+    let r = r.create().on(&db.preventing_writes()).await;
     json!({"error": r.unwrap_err().label()})
 }
 

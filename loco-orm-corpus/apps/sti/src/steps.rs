@@ -151,14 +151,14 @@ async fn st05(db: &Db) -> Value {
 
 /// ST06: becomes keeps the stored type.
 async fn st06(db: &Db) -> Value {
-    let car = Car::find(Id::<Car>::new(2), db).await.unwrap();
+    let car = Car::find(Id::<Car>::new(2)).on(db).await.unwrap();
     let truck: Truck = car.becomes().unwrap();
     json!({"becomes_name": truck.name, "becomes_type": loco_orm::__private::DbEnum::as_db(&truck.r#type), "id": truck.id.into_inner()})
 }
 
 /// ST07: becomes! sets the type and saves it.
 async fn st07(db: &Db) -> Value {
-    let car = Car::find(Id::<Car>::new(5), db).await.unwrap();
+    let car = Car::find(Id::<Car>::new(5)).on(db).await.unwrap();
     // `becomes!` then `save!`: the changeset holds the new type as a pending change.
     car.becomes_as_changes::<Truck>()
         .unwrap()
@@ -176,7 +176,7 @@ async fn st08(db: &Db) -> Value {
         .await
         .unwrap();
     let all = AnyVehicle::all(Vehicle::query().order(Vehicle::id)).await;
-    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90))), db).await;
+    let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90)))).on(db).await;
     let cars = Car::query().count().await.unwrap();
     let trucks = Truck::query().count().await.unwrap();
     raw::execute("DELETE FROM vehicles WHERE id = 90")
@@ -192,7 +192,7 @@ async fn st09(db: &Db) -> Value {
         .run()
         .await
         .unwrap();
-    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91))), db).await;
+    let r = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(91)))).on(db).await;
     let out = match &r {
         Ok(v) => v.iter().map(|x| json!(class_of(x).0)).collect::<Vec<_>>(),
         Err(_) => vec![json!("error")],
@@ -272,7 +272,7 @@ async fn st12(db: &Db) -> Value {
 
 /// ST13: destroy through the base.
 async fn st13(db: &Db) -> Value {
-    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3))), db)
+    let any = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(3)))).on(db)
         .await
         .unwrap();
     let n_before = Vehicle::query().count().await.unwrap();

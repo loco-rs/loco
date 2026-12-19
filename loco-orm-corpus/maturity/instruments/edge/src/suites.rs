@@ -122,7 +122,7 @@ macro_rules! kind {
                         .set(Val::k, m as i32)
                         .set(Val::$col, mem.v.clone())
                         .skip_validation()
-                        .create(&db)
+                        .create().on(&db)
                         .await;
                     let rec = match created {
                         Ok(r) => r,
@@ -130,7 +130,7 @@ macro_rules! kind {
                         Err(err) => return Err(format!("create: {err}")),
                     };
                     let id = rec.id.into_inner();
-                    let back = Val::query().find(rec.id, &db).await.map_err(e("find"))?;
+                    let back = Val::query().find(rec.id).on(&db).await.map_err(e("find"))?;
                     // The oracle models what the table holds, so the query cases test the
                     // queries even when the write altered the value (reported here).
                     stored.borrow_mut().push((id, back.$col.clone()));
@@ -186,7 +186,7 @@ macro_rules! kind {
                                 _ => Val::filter(Val::$col.ge(pv.clone())),
                             };
                             let got = sorted(
-                                qy.ids(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect(),
+                                qy.ids().on(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect(),
                             );
                             let exp = match cmp {
                                 Some(c) => st
@@ -222,7 +222,7 @@ macro_rules! kind {
                             "is_null" => Val::filter(Val::$col.is_null()),
                             _ => Val::filter(Val::$col.is_not_null()),
                         };
-                        let got = sorted(qy.ids(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect());
+                        let got = sorted(qy.ids().on(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect());
                         let exp: Vec<i64> = match op {
                             "is_null" => null_ids.clone(),
                             "is_not_null" => nn.iter().map(|(i, _)| *i).collect(),
@@ -274,7 +274,7 @@ macro_rules! kind {
                             (true, true) => Val::query().order(Val::$col.desc().nulls_first()),
                             (true, false) => Val::query().order(Val::$col.desc().nulls_last()),
                         };
-                        let got: Vec<i64> = sort.order(Val::id).ids(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect();
+                        let got: Vec<i64> = sort.order(Val::id).ids().on(&db).await.map_err(e("orm"))?.into_iter().map(|i| i.into_inner()).collect();
                         let exp: Vec<i64> = match cmp {
                             Some(c) => {
                                 let mut v = st.clone();
@@ -309,9 +309,9 @@ macro_rules! kind {
                     let st = &st;
                     cx.case(s, 0, op, &[ftag, $tyf], async move {
                         let got: Option<$ty> = if op == "min" {
-                            Val::query().minimum(Val::$col, &db).await
+                            Val::query().minimum(Val::$col).on(&db).await
                         } else {
-                            Val::query().maximum(Val::$col, &db).await
+                            Val::query().maximum(Val::$col).on(&db).await
                         }
                         .map_err(e("orm"))?
                         .into();
@@ -341,7 +341,7 @@ macro_rules! kind {
                     let db = cx.db.clone();
                     let st = &st;
                     cx.case(s, 0, "pluck", &["find.pluck", $tyf], async move {
-                        let got: Vec<Option<$ty>> = Val::query().order(Val::id).pluck(Val::$col, &db).await.map_err(e("orm"))?;
+                        let got: Vec<Option<$ty>> = Val::query().order(Val::id).pluck(Val::$col).on(&db).await.map_err(e("orm"))?;
                         let fine = got.len() == st.len()
                             && got.iter().zip(st.iter()).all(|(a, (_, b))| match (a, b) {
                                 (None, None) => true,
@@ -358,8 +358,8 @@ macro_rules! kind {
                     let n = st.iter().filter(|(_, v)| v.is_some()).count() as i64;
                     let total = st.len() as i64;
                     cx.case(s, 0, "count", &["agg.count", "filter.is_not_null", $tyf], async move {
-                        let got = Val::filter(Val::$col.is_not_null()).count(&db).await.map_err(e("orm"))?;
-                        let all = Val::query().count(&db).await.map_err(e("orm"))?;
+                        let got = Val::filter(Val::$col.is_not_null()).count().on(&db).await.map_err(e("orm"))?;
+                        let all = Val::query().count().on(&db).await.map_err(e("orm"))?;
                         if got == n && all == total { Ok(Seen::Ok) } else { Err(format!("count: orm {got}/{all} != {n}/{total}")) }
                     })
                     .await;
@@ -378,7 +378,7 @@ macro_rules! kind {
 macro_rules! ids_of {
     ($qy:expr, $db:expr) => {
         sorted(
-            $qy.ids($db)
+            $qy.ids().on($db)
                 .await
                 .map_err(e("orm"))?
                 .into_iter()
@@ -657,10 +657,10 @@ async fn json_suite(cx: &mut Cx, s: &str, vals: Vec<Option<Value>>) {
                 .set(Val::k, m as i32)
                 .set(Val::j, v.clone())
                 .skip_validation()
-                .create(&db)
+                .create().on(&db)
                 .await
                 .map_err(e("create"))?;
-            let back = Val::query().find(rec.id, &db).await.map_err(e("find"))?;
+            let back = Val::query().find(rec.id).on(&db).await.map_err(e("find"))?;
             if back.j.is_none() {
                 nulls.borrow_mut().push(rec.id.into_inner());
             }
@@ -717,7 +717,7 @@ async fn in_suite(cx: &mut Cx) {
                         .set(Val::k, k)
                         .set(Val::i4, v)
                         .skip_validation()
-                        .create(&db)
+                        .create().on(&db)
                         .await
                         .map_err(e("create"))?;
                     seeded.borrow_mut().push((r.id.into_inner(), v));
@@ -857,17 +857,17 @@ async fn rows_suite(cx: &mut Cx) {
                 "type.i32",
             ],
             async move {
-                let n = Val::query().count(&db).await.map_err(e("count"))?;
-                let mn = Val::query().minimum(Val::i4, &db).await.map_err(e("min"))?;
-                let mx = Val::query().maximum(Val::i4, &db).await.map_err(e("max"))?;
-                let sm = Val::query().sum(Val::i4, &db).await.map_err(e("sum"))?;
-                let av = Val::query().average(Val::i4, &db).await.map_err(e("avg"))?;
+                let n = Val::query().count().on(&db).await.map_err(e("count"))?;
+                let mn = Val::query().minimum(Val::i4).on(&db).await.map_err(e("min"))?;
+                let mx = Val::query().maximum(Val::i4).on(&db).await.map_err(e("max"))?;
+                let sm = Val::query().sum(Val::i4).on(&db).await.map_err(e("sum"))?;
+                let av = Val::query().average(Val::i4).on(&db).await.map_err(e("avg"))?;
                 let first = Val::query()
                     .order(Val::id)
-                    .first(&db)
+                    .first().on(&db)
                     .await
                     .map_err(e("first"))?;
-                let ex = Val::query().exists(&db).await.map_err(e("exists"))?;
+                let ex = Val::query().exists().on(&db).await.map_err(e("exists"))?;
                 let out = json!([
                     n,
                     dbg_short(&mn),
@@ -914,22 +914,22 @@ async fn rows_suite(cx: &mut Cx) {
                     .set(Val::k, 0)
                     .set(Val::i4, Some(7))
                     .skip_validation()
-                    .create(&db)
+                    .create().on(&db)
                     .await
                     .map_err(e("create"))?;
-                let n = Val::query().count(&db).await.map_err(e("count"))?;
-                let mn = Val::query().minimum(Val::i4, &db).await.map_err(e("min"))?;
-                let mx = Val::query().maximum(Val::i4, &db).await.map_err(e("max"))?;
-                let sm = Val::query().sum(Val::i4, &db).await.map_err(e("sum"))?;
-                let av = Val::query().average(Val::i4, &db).await.map_err(e("avg"))?;
+                let n = Val::query().count().on(&db).await.map_err(e("count"))?;
+                let mn = Val::query().minimum(Val::i4).on(&db).await.map_err(e("min"))?;
+                let mx = Val::query().maximum(Val::i4).on(&db).await.map_err(e("max"))?;
+                let sm = Val::query().sum(Val::i4).on(&db).await.map_err(e("sum"))?;
+                let av = Val::query().average(Val::i4).on(&db).await.map_err(e("avg"))?;
                 let f = Val::query()
                     .order(Val::id)
-                    .first(&db)
+                    .first().on(&db)
                     .await
                     .map_err(e("first"))?;
                 let l = Val::query()
                     .order(Val::id)
-                    .last(&db)
+                    .last().on(&db)
                     .await
                     .map_err(e("last"))?;
                 let good = n == 1
@@ -967,12 +967,12 @@ async fn rows_suite(cx: &mut Cx) {
                     .map(|k| Val::new().set(Val::k, k).set(Val::i4, Some(k)))
                     .collect();
                 let keys = Val::insert_all(rows)
-                    .returning_keys(&db)
+                    .returning_keys().on(&db)
                     .await
                     .map_err(e("insert_all"))?;
                 ids.borrow_mut()
                     .extend(keys.into_iter().map(|k| k.into_inner()));
-                let n = Val::query().count(&db).await.map_err(e("count"))?;
+                let n = Val::query().count().on(&db).await.map_err(e("count"))?;
                 if n as usize == total && ids.borrow().len() == total {
                     Ok(Seen::Ok)
                 } else {
@@ -1012,7 +1012,7 @@ async fn rows_suite(cx: &mut Cx) {
                     .order(Val::id)
                     .limit(limit)
                     .offset(offset)
-                    .ids(&db)
+                    .ids().on(&db)
                     .await
                     .map_err(e("orm"))?
                     .into_iter()
@@ -1042,7 +1042,7 @@ async fn rows_suite(cx: &mut Cx) {
             async move {
                 let p = Val::query()
                     .order(Val::id)
-                    .paginate(page, size, &db)
+                    .paginate(page, size).on(&db)
                     .await
                     .map_err(e("orm"))?;
                 let got: Vec<i64> = p.items.iter().map(|r| r.id.into_inner()).collect();
@@ -1068,11 +1068,11 @@ async fn rows_suite(cx: &mut Cx) {
                     0
                 } else {
                     Val::insert_all(rows)
-                        .run(&db)
+                        .run().on(&db)
                         .await
                         .map_err(e("insert_all"))?
                 };
-                let c = Val::query().count(&db).await.map_err(e("count"))?;
+                let c = Val::query().count().on(&db).await.map_err(e("count"))?;
                 if n as usize == size && c as usize == size {
                     Ok(Seen::Ok)
                 } else {
@@ -1093,10 +1093,10 @@ async fn rows_suite(cx: &mut Cx) {
             async move {
                 let n = Val::query()
                     .all_rows()
-                    .delete_all(&db)
+                    .delete_all().on(&db)
                     .await
                     .map_err(e("delete_all"))?;
-                let c = Val::query().count(&db).await.map_err(e("count"))?;
+                let c = Val::query().count().on(&db).await.map_err(e("count"))?;
                 if n == 1000 && c == 0 {
                     Ok(Seen::Ok)
                 } else {
@@ -1125,13 +1125,13 @@ async fn overflow_suite(cx: &mut Cx) {
                     .set(Val::k, m as i32)
                     .set(Val::i2, Some(start))
                     .skip_validation()
-                    .create(&db)
+                    .create().on(&db)
                     .await
                     .map_err(e("create"))?;
                 let id = rec.id;
-                match rec.increment_now(Val::i2, by as i64, &db).await {
+                match rec.increment_now(Val::i2, by as i64).on(&db).await {
                     Err(err) => Ok(Seen::Rejected(err.to_string())),
-                    Ok(_) => match Val::query().find(id, &db).await {
+                    Ok(_) => match Val::query().find(id).on(&db).await {
                         Err(err) => Err(format!("increment stored an unreadable value: {err}")),
                         Ok(back) => Err(format!("increment past range accepted: {:?}", back.i2)),
                     },
@@ -1158,17 +1158,17 @@ async fn update_suite(cx: &mut Cx, s: &str, vals: Vec<Option<String>>) {
                     .set(Val::k, m as i32)
                     .set(Val::s, Some("x".to_owned()))
                     .skip_validation()
-                    .create(&db)
+                    .create().on(&db)
                     .await
                     .map_err(e("create"))?;
                 let id = rec.id;
                 rec.change()
                     .set(Val::s, v.clone())
                     .skip_validation()
-                    .update(&db)
+                    .update().on(&db)
                     .await
                     .map_err(e("update"))?;
-                let back = Val::query().find(id, &db).await.map_err(e("find"))?;
+                let back = Val::query().find(id).on(&db).await.map_err(e("find"))?;
                 if back.s == v {
                     Ok(Seen::Ok)
                 } else {

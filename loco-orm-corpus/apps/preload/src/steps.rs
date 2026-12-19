@@ -52,7 +52,7 @@ pub fn install(db: &Db) {
     });
 }
 
-async fn counted(step: impl Future<Output = Value>) -> Value {
+async fn counted(step: impl IntoFuture<Output = Value>) -> Value {
     let before = QUERIES.load(Ordering::SeqCst);
     let v = step.await;
     json!({"v": v, "q": QUERIES.load(Ordering::SeqCst) - before})
@@ -296,7 +296,7 @@ async fn p13(db: &Db) -> Value {
     let authors = Author::query().order(Author::id).all().await.unwrap();
     let rows = Author::query()
         .includes(Author::posts)
-        .preload_onto(authors, db)
+        .preload_onto(authors).on(db)
         .await
         .unwrap();
     json!(rows.iter().map(author_posts).collect::<Vec<_>>())

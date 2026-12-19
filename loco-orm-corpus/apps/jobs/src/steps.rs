@@ -1491,7 +1491,7 @@ async fn j44(db: &Db) -> Value {
             .transaction(async |tx| {
                 Job::filter(Job::idempotency_key.eq("anchor:ready-1".to_string()))
                     .lock()
-                    .first()
+                    .first(tx)
                     .await?;
                 locked_tx.send(()).ok();
                 done_rx.await.ok();
@@ -1530,7 +1530,7 @@ async fn j44(db: &Db) -> Value {
                     .limit(1)
                     .lock()
                     .skip_locked()
-                    .first()
+                    .first(tx)
                     .await?
                     .unwrap();
                 let attempt = j.attempts + 1;

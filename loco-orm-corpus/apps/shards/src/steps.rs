@@ -49,11 +49,11 @@ pub async fn prepare(path: &str) {
         };
         for name in ["two", "three"] {
             raw::execute(&format!("DROP SCHEMA IF EXISTS shard_{name} CASCADE"))
-                .run(&admin)
+                .run().on(&admin)
                 .await
                 .expect("drop");
             raw::execute(&format!("CREATE SCHEMA shard_{name}"))
-                .run(&admin)
+                .run().on(&admin)
                 .await
                 .expect("create");
             let db = Db::connect(&url_of(Some(name))).await.expect("connect");
@@ -121,7 +121,7 @@ async fn names(scope: &Scope) -> Vec<String> {
     Item::query()
         .order(Item::name)
         .select(Item::name)
-        .all(&r)
+        .all().on(&r)
         .await
         .unwrap()
 }
@@ -130,7 +130,7 @@ async fn add(scope: &Scope, name: &str) -> i64 {
     let r = reg().route(APP, scope).expect("route");
     *Item::new()
         .set(Item::name, name)
-        .create(&r)
+        .create().on(&r)
         .await
         .unwrap()
         .id
@@ -174,8 +174,8 @@ async fn h04() -> Value {
 async fn h05() -> Value {
     let scope = Scope::new().role(Role::Reading).shard(TWO);
     let r = reg().route(APP, &scope).expect("route");
-    let count = Item::query().count(&r).await.unwrap();
-    let write = Item::new().set(Item::name, "nope").create(&r).await;
+    let count = Item::query().count().on(&r).await.unwrap();
+    let write = Item::new().set(Item::name, "nope").create().on(&r).await;
     json!({"count": count, "write": write.map(|_| "ok".to_owned()).unwrap_or_else(|e| e.label().to_owned()),
            "shard": shard_name(&scope), "role": role_name(&scope)})
 }
@@ -230,7 +230,7 @@ async fn h10() -> Value {
         let r = reg().route(APP, &Scope::new().shard(shard)).expect("route");
         out.insert(
             label.to_owned(),
-            json!(Item::query().count(&r).await.unwrap()),
+            json!(Item::query().count().on(&r).await.unwrap()),
         );
     }
     Value::Object(out)

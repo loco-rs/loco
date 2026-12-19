@@ -207,18 +207,18 @@ async fn b05(db: &Db) -> Value {
 async fn b06(db: &Db) -> Value {
     let a = Account::filter(Account::kind.eq("vip"))
         .change()
-        .touch_all(None, db)
+        .touch_all(None).on(db)
         .await
         .unwrap();
     let t = "2026-02-01T08:30:00Z".parse::<Timestamp>().unwrap();
     let b = Account::filter(Account::id.eq(Id::new(2)))
         .change()
-        .touch_all(Some(t), db)
+        .touch_all(Some(t)).on(db)
         .await
         .unwrap();
     let c = Account::filter(Account::kind.eq("none"))
         .change()
-        .touch_all(None, db)
+        .touch_all(None).on(db)
         .await
         .unwrap();
     json!({"vip": a, "at": b, "none": c, "rows": accounts(db).await})

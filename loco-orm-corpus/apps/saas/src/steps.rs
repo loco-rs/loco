@@ -690,7 +690,7 @@ async fn create_issue(
 ) -> Result<(Issue, Project), E> {
     let project = Project::filter(Project::id.eq(Id::new(project_id)))
         .lock()
-        .one().on(tx)
+        .one(tx).on(tx)
         .await?;
     let number = project.next_issue_number;
     let next = i64::from(number) + 1;
@@ -1227,7 +1227,7 @@ async fn s39(db: &Db) -> Value {
                                 // must be the one to reject it.
                                 let project = Project::filter(Project::id.eq(Id::new(1)))
                                     .lock()
-                                    .one()
+                                    .one(sp)
                                     .await?;
                                 // One `?` spelling on both dialects (`portable`).
                                 let sql = "INSERT INTO issues (account_id, project_id, number, title, status, priority, \

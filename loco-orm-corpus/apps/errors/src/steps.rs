@@ -232,7 +232,7 @@ async fn e09(db: &Db) -> Value {
                     .transaction_with::<_, (), Error>(
                         TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
                         async |tx| {
-                            Post::filter(Post::id.eq(Id::new(1))).lock().one().on(tx).await?;
+                            Post::filter(Post::id.eq(Id::new(1))).lock().one(tx).on(tx).await?;
                             Ok(())
                         },
                     )

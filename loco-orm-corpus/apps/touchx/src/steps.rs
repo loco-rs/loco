@@ -87,7 +87,7 @@ async fn u05(db: &Db) -> Value {
     let r = Note::new()
         .set(Note::page_id, Id::from(2))
         .set(Note::body, "quiet")
-        .create(&guarded)
+        .create().on(&guarded)
         .await;
     done(db, json!(r.is_ok())).await
 }

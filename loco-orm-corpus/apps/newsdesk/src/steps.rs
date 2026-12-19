@@ -214,9 +214,9 @@ async fn d06(db: &Db) -> Value {
         let gate = &gate;
         async move {
             db.transaction(async |tx| {
-                Desk::filter(Desk::id.eq(first)).lock().one().await?;
+                Desk::filter(Desk::id.eq(first)).lock().one(tx).await?;
                 gate.wait().await;
-                Desk::filter(Desk::id.eq(second)).lock().one().await?;
+                Desk::filter(Desk::id.eq(second)).lock().one(tx).await?;
                 Ok::<_, Error>(())
             })
             .await

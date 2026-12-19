@@ -349,14 +349,14 @@ async fn a13(db: &Db) -> Value {
         .includes(Document::reviews)
         .includes(Document::author)
         .batch_size(2)
-        .find_each(db, async |d| {
+        .find_each(async |d| {
             out.lock().unwrap().push(json!([
                 d.title,
                 d.reviews().len(),
                 d.author().map(|a| a.name.clone())
             ]));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!(out.into_inner().unwrap())
@@ -368,7 +368,7 @@ async fn a14(db: &Db) -> Value {
     Document::filter(Document::published.eq(true))
         .includes(Document::labels)
         .batch_size(3)
-        .find_in_batches(db, async |batch| {
+        .find_in_batches(async |batch| {
             out.lock().unwrap().push(json!(batch
                 .iter()
                 .map(|d| json!([
@@ -377,7 +377,7 @@ async fn a14(db: &Db) -> Value {
                 ]))
                 .collect::<Vec<_>>()));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!(out.into_inner().unwrap())

@@ -125,7 +125,7 @@ async fn at(mins: i64) -> Db {
 }
 
 async fn post(db: &Db, id: i64) -> Post {
-    Post::find(Id::<Post>::new(id), db).await.unwrap()
+    Post::find(Id::<Post>::new(id)).on(db).await.unwrap()
 }
 
 async fn state(db: &Db) -> Value {
@@ -178,7 +178,7 @@ async fn tc01(db: &Db) -> Value {
     let c = Comment::new()
         .set(Comment::post_id, Id::<Post>::new(1))
         .set(Comment::body, "yo")
-        .create(&later)
+        .create().on(&later)
         .await
         .unwrap();
     json!({"created": [c.id.into_inner(), ts(&c.created_at), ts(&c.updated_at)], "sql": take(), "state": state(db).await})
@@ -191,7 +191,7 @@ async fn tc02(db: &Db) -> Value {
         .await
         .change()
         .set(Post::title, "second!")
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     json!({"post": [p.title, ts(&p.updated_at)], "sql": take(), "state": state(db).await})
@@ -204,13 +204,13 @@ async fn tc03(db: &Db) -> Value {
     let same = p
         .change()
         .set(Post::title, "second!")
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     let noop = json!({"updated_at": ts(&same.updated_at), "sql": take(), "state": state(db).await});
     let later = at(40).await;
-    let c = Comment::find(Id::<Comment>::new(2), db).await.unwrap();
-    c.destroy(&later).await.unwrap();
+    let c = Comment::find(Id::<Comment>::new(2)).on(db).await.unwrap();
+    c.destroy().on(&later).await.unwrap();
     json!({"noop": noop, "destroy": {"sql": take(), "state": state(db).await}})
 }
 
@@ -218,18 +218,18 @@ async fn tc03(db: &Db) -> Value {
 async fn tc04(db: &Db) -> Value {
     let later = at(50).await;
     let when = at_s("2026-12-11T08:30:00.250000Z");
-    let p = post(db, 1).await.touch_at(when, &later).await.unwrap();
+    let p = post(db, 1).await.touch_at(when).on(&later).await.unwrap();
     let timed = json!({"updated_at": ts(&p.updated_at), "sql": take()});
     let p = post(db, 1)
         .await
-        .touch_columns(Post::seen_at, &later)
+        .touch_columns(Post::seen_at).on(&later)
         .await
         .unwrap();
     let extra = json!({"updated_at": ts(&p.updated_at), "seen_at": ots(&p.seen_at), "sql": take()});
-    let c = Comment::find(Id::<Comment>::new(1), db)
+    let c = Comment::find(Id::<Comment>::new(1)).on(db)
         .await
         .unwrap()
-        .touch_at(when, &later)
+        .touch_at(when).on(&later)
         .await
         .unwrap();
     json!({"time": timed, "extra": extra, "comment": {"updated_at": ts(&c.updated_at), "sql": take()}, "state": state(db).await})
@@ -245,7 +245,7 @@ async fn tc05(db: &Db) -> Value {
             p.touch_later().await?;
             p.touch_columns_later(Post::seen_at).await?;
             p.touch_later().await?;
-            inside = json!({"sql": take(), "post": ots(&Some(Post::find(Id::<Post>::new(2), tx).await?.updated_at))});
+            inside = json!({"sql": take(), "post": ots(&Some(Post::find(Id::<Post>::new(2)).on(tx).await?.updated_at))});
             Ok::<_, loco_orm::Error>(())
         })
         .await
@@ -271,7 +271,7 @@ async fn tc07(db: &Db) -> Value {
     let c = Comment::new()
         .set(Comment::post_id, Id::<Post>::new(1))
         .set(Comment::body, "quiet")
-        .create(&guarded)
+        .create().on(&guarded)
         .await
         .unwrap();
     let on_model = json!({"id": c.id.into_inner(), "sql": take(), "state": state(db).await});
@@ -279,7 +279,7 @@ async fn tc07(db: &Db) -> Value {
     let c = Comment::new()
         .set(Comment::post_id, Id::<Post>::new(2))
         .set(Comment::body, "silent")
-        .create(&all)
+        .create().on(&all)
         .await
         .unwrap();
     let global = json!({"id": c.id.into_inner(), "sql": take(), "no_touching": all.no_touching_for::<Post>(), "state": state(db).await});
@@ -294,7 +294,7 @@ async fn tc08(db: &Db) -> Value {
         Author::new().set(Author::name, "cy"),
         Author::new().set(Author::name, "di"),
     ])
-    .run(&later)
+    .run().on(&later)
     .await
     .unwrap();
     let ins = json!({"n": n, "sql": take()});
@@ -303,13 +303,13 @@ async fn tc08(db: &Db) -> Value {
         .set(Stamp::label, "a")
         .set(Stamp::created_at, old)
         .set(Stamp::updated_at, old)])
-    .run(&later)
+    .run().on(&later)
     .await
     .unwrap();
     let plain = json!({"n": n, "sql": take()});
     let n = Stamp::insert_all([Stamp::new().set(Stamp::label, "b")])
         .record_timestamps(true)
-        .run(&later)
+        .run().on(&later)
         .await
         .unwrap();
     let forced = json!({"n": n, "sql": take()});
@@ -324,7 +324,7 @@ async fn tc08(db: &Db) -> Value {
     ])
     .on_conflict(Author::id)
     .update_all_columns()
-    .run(&up)
+    .run().on(&up)
     .await
     .unwrap();
     let upsert = json!({"sql": take()});
@@ -367,32 +367,32 @@ async fn tc09(_db: &Db) -> Value {
         .set(Stamp::label, "c")
         .set(Stamp::created_at, old)
         .set(Stamp::updated_at, old)
-        .create(&later)
+        .create().on(&later)
         .await
         .unwrap();
     let created = json!({"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]});
     let s = s
         .change()
         .set(Stamp::label, "c2")
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     let updated = json!({"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]});
-    let s = s.touch(&later).await.unwrap();
+    let s = s.touch().on(&later).await.unwrap();
     json!({"create": created, "update": updated, "touch": {"sql": take(), "stamps": [ts(&s.created_at), ts(&s.updated_at)]}, "key": s.cache_key()})
 }
 
 /// TC10: `cache_key`, `cache_version`, `cache_key_with_version`.
 async fn tc10(db: &Db) -> Value {
-    let a = Author::find(Id::<Author>::new(1), db).await.unwrap();
-    let e = VEditor::find(Id::<VEditor>::new(1), db).await.unwrap();
+    let a = Author::find(Id::<Author>::new(1)).on(db).await.unwrap();
+    let e = VEditor::find(Id::<VEditor>::new(1)).on(db).await.unwrap();
     let later = at(120).await;
     let moved = a
-        .touch_at(at_s("2026-12-12T01:02:03.456789Z"), &later)
+        .touch_at(at_s("2026-12-12T01:02:03.456789Z")).on(&later)
         .await
         .unwrap();
     let e2 = e
-        .touch_at(at_s("2026-12-12T01:02:03.456789Z"), &later)
+        .touch_at(at_s("2026-12-12T01:02:03.456789Z")).on(&later)
         .await
         .unwrap();
     json!({"plain": [a.cache_key(), a.cache_version(), a.cache_key_with_version()],
@@ -408,28 +408,28 @@ async fn tc11(db: &Db) -> Value {
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
         .set(Post::title, "first!")
-        .update_all(&later)
+        .update_all().on(&later)
         .await
         .unwrap();
     let all = json!({"n": n, "sql": take()});
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
         .set(Post::seen_at, at_s("2026-12-13T00:00:00Z"))
-        .update_all(&later)
+        .update_all().on(&later)
         .await
         .unwrap();
     let col = json!({"n": n, "sql": take()});
     let n = Post::query()
         .all_rows()
         .change()
-        .touch_all(None, &later)
+        .touch_all(None).on(&later)
         .await
         .unwrap();
     let touch = json!({"n": n, "sql": take()});
     let n = Post::query()
         .all_rows()
         .change()
-        .touch_all(Some(at_s("2026-12-14T00:00:00Z")), &later)
+        .touch_all(Some(at_s("2026-12-14T00:00:00Z"))).on(&later)
         .await
         .unwrap();
     json!({"update_all": all, "update_all_col": col, "touch_all": touch, "touch_all_time": {"n": n, "sql": take()}, "state": state(db).await})
@@ -442,7 +442,7 @@ async fn tc12(db: &Db) -> Value {
         .await
         .change()
         .set(Post::author_id, Id::<Author>::new(2))
-        .update(&later)
+        .update().on(&later)
         .await
         .unwrap();
     json!({"post": [p.author_id.into_inner(), ts(&p.updated_at)], "sql": take(), "state": state(db).await})

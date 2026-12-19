@@ -47,7 +47,7 @@ fn id_of(b: Book) -> i64 {
 }
 
 async fn many(db: &Db, wanted: &[i64]) -> Result<Vec<i64>> {
-    Book::find_many(wanted.iter().map(|i| Id::<Book>::new(*i)), db)
+    Book::find_many(wanted.iter().map(|i| Id::<Book>::new(*i))).on(db)
         .await
         .map(|r| ids(&r))
 }

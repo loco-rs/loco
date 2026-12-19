@@ -145,10 +145,10 @@ fn take() -> Value {
 
 /// Find, insert, update and delete one note on `h`.
 async fn ops(h: &Db) {
-    Note::find(Id::<Note>::new(1), h).await.unwrap();
-    let n = Note::new().set(Note::body, "tmp").create(h).await.unwrap();
-    let n = n.change().set(Note::body, "tmp2").update(h).await.unwrap();
-    n.destroy(h).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(h).await.unwrap();
+    let n = Note::new().set(Note::body, "tmp").create().on(h).await.unwrap();
+    let n = n.change().set(Note::body, "tmp2").update().on(h).await.unwrap();
+    n.destroy().on(h).await.unwrap();
 }
 
 async fn with(db: &Db, logs: QueryLogs, ctx: QueryContext) -> Value {
@@ -163,7 +163,7 @@ async fn with_ops(db: &Db, logs: QueryLogs, ctx: QueryContext, reads_only: bool)
     take();
     if reads_only {
         for id in [1, 2, 3, 1] {
-            Note::find(Id::<Note>::new(id), &h).await.unwrap();
+            Note::find(Id::<Note>::new(id)).on(&h).await.unwrap();
         }
     } else {
         ops(&h).await;
@@ -260,9 +260,9 @@ async fn ql08(db: &Db) -> Value {
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     take();
     let tx = db.begin().await.unwrap();
-    Note::find(Id::<Note>::new(1), &tx).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(&tx).await.unwrap();
     let sp = tx.savepoint("sp_1").await.unwrap();
-    Note::find(Id::<Note>::new(2), &sp).await.unwrap();
+    Note::find(Id::<Note>::new(2)).on(&sp).await.unwrap();
     sp.commit().await.unwrap();
     let out = take_with(true);
     tx.commit().await.unwrap();
@@ -386,7 +386,7 @@ async fn ql16(db: &Db) -> Value {
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     take();
     let tx = db.begin().await.unwrap();
-    Note::find(Id::<Note>::new(1), &tx).await.unwrap();
+    Note::find(Id::<Note>::new(1)).on(&tx).await.unwrap();
     tx.commit().await.unwrap();
     let out = take_with(true);
     db.clear_query_logs();

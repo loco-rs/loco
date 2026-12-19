@@ -33,7 +33,7 @@ fn seed_stamp() -> Timestamp {
 
 /// The step's value plus the counters of every author and post: `[id, posts_count, bumped?, touched?]`
 /// and `[id, author, likes, comments, post_tags, bumped?, touched?]`.
-async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
+async fn wrap(step: impl IntoFuture<Output = Value>, db: &Db) -> Value {
     let value = step.await;
     let authors = Author::query().order(Author::id).all().await.unwrap();
     let posts = Post::query().order(Post::id).all().await.unwrap();
@@ -170,7 +170,7 @@ async fn c09(db: &Db) -> Value {
         .create()
         .await
         .unwrap();
-    let c = Comment::find(Id::<Comment>::new(3), db).await.unwrap();
+    let c = Comment::find(Id::<Comment>::new(3)).on(db).await.unwrap();
     c.destroy().await.unwrap();
     json!(null)
 }

@@ -35,7 +35,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("C21", |db| Box::pin(logged(c21(db)))),
 ];
 
-async fn logged(step: impl Future<Output = Value>) -> Value {
+async fn logged(step: impl IntoFuture<Output = Value>) -> Value {
     take_history();
     let v = step.await;
     json!({"v": v, "log": take_history()})
@@ -109,23 +109,23 @@ async fn c06(db: &Db) -> Value {
     Widget::filter(Widget::id.le(Id::<Widget>::new(3)))
         .includes(Widget::parts)
         .batch_size(2)
-        .find_each(db, async |w| {
+        .find_each(async |w| {
             out.lock().unwrap().push(json!([w.name, w.parts().len()]));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let ids = std::sync::Mutex::new(Vec::new());
     Widget::query()
         .batch_size(2)
         .in_batches()
-        .each(db, async |b| {
+        .each(async |b| {
             let rows = b.relation().ids().await?;
             ids.lock()
                 .unwrap()
                 .push(rows.into_iter().map(Id::into_inner).collect::<Vec<_>>());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"each": out.into_inner().unwrap(), "ids_only": ids.into_inner().unwrap()})

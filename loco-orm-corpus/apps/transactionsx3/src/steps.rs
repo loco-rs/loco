@@ -32,7 +32,7 @@ async fn exists(db: &Db, name: &str) -> bool {
 }
 
 async fn mk(e: &impl Transact, name: &str) -> Result<()> {
-    Account::new().set(Account::name, name).create(e).await?;
+    Account::new().set(Account::name, name).create().on(e).await?;
     Ok(())
 }
 
@@ -169,7 +169,7 @@ async fn ledger(e: &impl Transact, delta: i32, memo: &str) -> Result<()> {
         .set(Ledger::account_id, Id::new(1))
         .set(Ledger::delta, delta)
         .set(Ledger::memo, memo)
-        .create(e)
+        .create().on(e)
         .await?;
     Ok(())
 }

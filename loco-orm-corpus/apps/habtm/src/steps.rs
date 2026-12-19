@@ -31,16 +31,16 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn course(db: &Db, id: i64) -> Course {
-    Course::find(Id::<Course>::new(id), db).await.unwrap()
+    Course::find(Id::<Course>::new(id)).on(db).await.unwrap()
 }
 async fn student(db: &Db, id: i64) -> Student {
-    Student::find(Id::<Student>::new(id), db).await.unwrap()
+    Student::find(Id::<Student>::new(id)).on(db).await.unwrap()
 }
 async fn school(db: &Db, id: i64) -> School {
-    School::find(Id::<School>::new(id), db).await.unwrap()
+    School::find(Id::<School>::new(id)).on(db).await.unwrap()
 }
 async fn tag(db: &Db, id: i64) -> Tag {
-    Tag::find(Id::<Tag>::new(id), db).await.unwrap()
+    Tag::find(Id::<Tag>::new(id)).on(db).await.unwrap()
 }
 
 /// The student names of a course, by student id.
@@ -107,7 +107,7 @@ async fn hb03(db: &Db) -> Value {
 async fn hb04(db: &Db) -> Value {
     let c = course(db, 1).await;
     c.assoc(Course::students)
-        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)], db)
+        .set_ids([Id::<Student>::new(3), Id::<Student>::new(4)]).on(db)
         .await
         .unwrap();
     let ids = students_of(db, 1).await;
@@ -155,7 +155,7 @@ async fn hb06(db: &Db) -> Value {
         .all()
         .await
         .unwrap();
-    let maths = Department::find(Id::<Department>::new(1), db)
+    let maths = Department::find(Id::<Department>::new(1)).on(db)
         .await
         .unwrap();
     let students: Vec<String> = maths

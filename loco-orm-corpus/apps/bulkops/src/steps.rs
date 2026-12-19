@@ -74,7 +74,7 @@ async fn all_rows(db: &Db) -> Value {
 }
 
 /// A step's value plus the rows whose `updated_at` it moved (see `settle`).
-async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
+async fn wrap(step: impl IntoFuture<Output = Value>, db: &Db) -> Value {
     let value = step.await;
     json!({"result": value, "touched": settle(db).await})
 }
@@ -366,7 +366,7 @@ async fn b16(db: &Db) -> Value {
     let n = Member::filter(Member::team_id.eq(team(2)))
         .batch_size(2)
         .in_batches()
-        .update_all(db, |c| c.set(Member::score, 7))
+        .update_all(|c| c.set(Member::score, 7)).on(db)
         .await
         .unwrap();
     json!({"updated": n, "rows": rows(db, Member::team_id.eq(team(2))).await})

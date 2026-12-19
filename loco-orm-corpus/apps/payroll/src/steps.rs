@@ -84,13 +84,13 @@ async fn compute(
     )
     .select(Timesheet::hours)
     .order(Timesheet::worked_on)
-    .all(ex)
+    .all().on(ex)
     .await?;
     let retro: Vec<Decimal> = Adjustment::filter(
         Adjustment::employee_id.eq(*e.id.get()) & Adjustment::apply_period_id.eq(period),
     )
     .select(Adjustment::hours_delta)
-    .all(ex)
+    .all().on(ex)
     .await?;
     if hs.is_empty() && retro.is_empty() {
         return Ok(None);
@@ -98,7 +98,7 @@ async fn compute(
     let deds: Vec<(String, Decimal)> = Deduction::filter(Deduction::employee_id.eq(*e.id.get()))
         .select((Deduction::kind, Deduction::amount))
         .order(Deduction::code)
-        .all(ex)
+        .all().on(ex)
         .await?;
     let eight = Decimal::from(8);
     let (mut reg, mut ot) = (Decimal::ZERO, Decimal::ZERO);
@@ -135,7 +135,7 @@ async fn close_period(db: &Db, pid: i64) -> Value {
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(pid)))
                 .lock()
-                .first().on(tx)
+                .first(tx).on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -293,7 +293,7 @@ async fn add_timesheet(db: &Db, emp: i64, period: i64, worked_on: &str, hours: D
         .transaction_with(imm(), async |tx| {
             let Some(p) = PayPeriod::filter(PayPeriod::id.eq(Id::new(period)))
                 .lock()
-                .first().on(tx)
+                .first(tx).on(tx)
                 .await?
             else {
                 return Ok::<_, loco_orm::Error>(Err("period_missing"));
@@ -584,7 +584,7 @@ async fn p14(db: &Db) -> Value {
         .transaction_with(imm(), async |tx| {
             let p = PayPeriod::filter(PayPeriod::id.eq(Id::new(6)))
                 .lock()
-                .one().on(tx)
+                .one(tx).on(tx)
                 .await?;
             let (mut paid, mut skipped) = (0i64, vec![]);
             for e in Employee::filter(Employee::active.eq(true))

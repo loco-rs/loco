@@ -221,7 +221,7 @@ async fn unavailable(
             & AvailabilityBlock::ends_on.gt(from),
     )
     .order(AvailabilityBlock::id)
-    .all(ex)
+    .all().on(ex)
     .await?;
     let bookings = Booking::filter(
         Booking::listing_id.eq(Id::new(listing))
@@ -230,7 +230,7 @@ async fn unavailable(
             & Booking::check_out.gt(from),
     )
     .order(Booking::id)
-    .all(ex)
+    .all().on(ex)
     .await?;
     Ok((
         blocks.iter().map(|b| *b.id.get()).collect(),

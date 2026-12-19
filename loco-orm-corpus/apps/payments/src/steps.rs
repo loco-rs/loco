@@ -236,14 +236,14 @@ async fn payment(db: &Db, reference: &str) -> Payment {
 async fn settle<E: Primary>(e: &E, id: Id<Payment>) -> Result<Decimal> {
     let total: Option<Decimal> = Capture::filter(Capture::payment_id.eq(id))
         .select(sum(Capture::amount))
-        .first(e)
+        .first().on(e)
         .await?
         .flatten();
     let total = total.unwrap_or(Decimal::ZERO);
     Payment::filter(Payment::id.eq(id))
         .change()
         .set(Payment::captured, total)
-        .update_all(e)
+        .update_all().on(e)
         .await?;
     Ok(total)
 }

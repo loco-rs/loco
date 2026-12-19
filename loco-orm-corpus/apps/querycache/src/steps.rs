@@ -71,10 +71,10 @@ async fn q01(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count(c).await.unwrap();
-        Item::query().count(c).await.unwrap();
-        Item::filter(Item::code.eq("a")).all(c).await.unwrap();
-        Item::filter(Item::code.eq("a")).all(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
+        Item::filter(Item::code.eq("a")).all().on(c).await.unwrap();
+        Item::filter(Item::code.eq("a")).all().on(c).await.unwrap();
     })
     .await;
     counts()
@@ -85,16 +85,16 @@ async fn q02(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count(c).await.unwrap();
-        Item::query().count(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
         Item::filter(Item::code.eq("c"))
             .change()
             .set(Item::qty, 9)
-            .update_all(c)
+            .update_all().on(c)
             .await
             .unwrap();
-        Item::query().count(c).await.unwrap();
-        Item::query().count(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
     })
     .await;
     counts()
@@ -105,13 +105,13 @@ async fn q03(db: &Db) -> Value {
     watch(db);
     reset();
     db.cached(async |c| {
-        Item::query().count(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
         c.uncached(async |u| {
-            Item::query().count(u).await.unwrap();
-            Item::query().count(u).await.unwrap();
+            Item::query().count().on(u).await.unwrap();
+            Item::query().count().on(u).await.unwrap();
         })
         .await;
-        Item::query().count(c).await.unwrap();
+        Item::query().count().on(c).await.unwrap();
     })
     .await;
     counts()

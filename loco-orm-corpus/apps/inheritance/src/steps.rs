@@ -267,7 +267,7 @@ async fn i11(db: &Db) -> Value {
     let entries = Entry::query().order(Entry::id).all().await.unwrap();
     let mut out = vec![];
     for e in &entries {
-        let msg = e.message(db).await.unwrap();
+        let msg = e.message().on(db).await.unwrap();
         out.push(json!({"id": e.id.get(), "class": e.entryable_class().name(), "message?": e.is_message(), "remark?": e.is_remark(),
                         "message_id": e.message_id().map(|i| *i.get()), "subject": msg.map(|m| m.subject)}));
     }

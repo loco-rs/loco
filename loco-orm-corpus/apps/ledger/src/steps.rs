@@ -1097,7 +1097,7 @@ async fn g32(db: &Db) -> Value {
         .set(Entry::account_id, -1)
         .set(Entry::amount, Decimal::ONE)
         .set(Entry::currency, "USD".to_string())
-        .create(&s5)
+        .create().on(&s5)
         .await;
     let bad = bad.unwrap_err();
     assert!(matches!(bad, Error::ForeignKeyViolation(_)), "{bad:?}");

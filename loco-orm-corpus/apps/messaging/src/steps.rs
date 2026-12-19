@@ -626,7 +626,7 @@ async fn try_send(
         // SQLite has no row locks and already serialises writers.
         Conversation::filter(Conversation::id.eq(conv))
             .lock()
-            .first()
+            .first(tx)
             .await?;
         let c = Conversation::find(conv).await?;
         let seq = c.last_message_seq + 1;

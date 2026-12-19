@@ -493,11 +493,11 @@ async fn w16(db: &Db) -> Value {
     let mut net = 0_i64;
     StockMove::query()
         .batch_size(7)
-        .find_in_batches(db, async |batch: Vec<StockMove>| {
+        .find_in_batches(async |batch: Vec<StockMove>| {
             sizes.push(batch.len());
             net += batch.iter().map(|m| i64::from(m.qty)).sum::<i64>();
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"sizes": sizes, "net": net})

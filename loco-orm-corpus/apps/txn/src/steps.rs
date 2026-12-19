@@ -78,7 +78,7 @@ async fn x03(db: &Db) -> Value {
         Account::new().set(Account::name, "n3").create().on(tx).await?;
         let inner = tx
             .transaction::<_, _, Error>(async |sp| {
-                Account::new().set(Account::name, "n4").create(sp).await?;
+                Account::new().set(Account::name, "n4").create().on(sp).await?;
                 Err::<(), _>(Error::Configuration("boom".into()))
             })
             .await;
@@ -98,7 +98,7 @@ async fn x04(db: &Db) -> Value {
     db.transaction::<_, _, Error>(async |tx| {
         Account::new().set(Account::name, "n5").create().on(tx).await?;
         let joined = async |t: &Transaction<'_>| -> Result<()> {
-            Account::new().set(Account::name, "n6").create(t).await?;
+            Account::new().set(Account::name, "n6").create().on(t).await?;
             Err(Error::RolledBack)
         };
         let _ = joined(tx).await;
@@ -115,7 +115,7 @@ async fn x05(db: &Db) -> Value {
     db.transaction_with::<_, _, Error>(TxOptions::new().joinable(false), async |tx| {
         Account::new().set(Account::name, "n7").create().on(tx).await?;
         tx.transaction::<_, _, Error>(async |sp| {
-            Account::new().set(Account::name, "n8").create(sp).await?;
+            Account::new().set(Account::name, "n8").create().on(sp).await?;
             sp.set_rollback_only();
             Ok(())
         })
@@ -133,7 +133,7 @@ async fn x06(db: &Db) -> Value {
     db.transaction::<_, _, Error>(async |tx| {
         Account::new().set(Account::name, "n9").create().on(tx).await?;
         tx.transaction::<_, _, Error>(async |sp| {
-            Account::new().set(Account::name, "n10").create(sp).await?;
+            Account::new().set(Account::name, "n10").create().on(sp).await?;
             Ok(())
         })
         .await?;

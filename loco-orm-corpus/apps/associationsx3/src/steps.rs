@@ -26,7 +26,7 @@ static STATEMENTS: AtomicUsize = AtomicUsize::new(0);
 static HOOK: Once = Once::new();
 
 /// Data statements sent while `run` runs.
-async fn counted<T>(db: &Db, run: impl Future<Output = T>) -> (T, usize) {
+async fn counted<T>(db: &Db, run: impl IntoFuture<Output = T>) -> (T, usize) {
     HOOK.call_once(|| {
         db.on_statement(|e| {
             let sql = e.sql().trim_start().to_ascii_lowercase();

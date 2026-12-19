@@ -48,20 +48,20 @@ async fn d02(db: &Db) -> Value {
     let mut seen = Vec::new();
     Order::query()
         .batch_size(4)
-        .find_each(db, async |o| {
+        .find_each(async |o| {
             seen.push(okey(&o));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let mut sizes = Vec::new();
     Order::query()
         .batch_size(4)
         .in_batches()
-        .each(db, async |b| {
+        .each(async |b| {
             sizes.push(b.len());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"seen": seen, "sizes": sizes})

@@ -34,7 +34,7 @@ static VERBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static HOOK: Once = Once::new();
 
 /// The value of `f` and the verbs of the statements it sent (SELECT, INSERT, UPDATE, DELETE), in order.
-async fn logged<T>(db: &Db, f: impl Future<Output = T>) -> (T, Vec<String>) {
+async fn logged<T>(db: &Db, f: impl IntoFuture<Output = T>) -> (T, Vec<String>) {
     HOOK.call_once(|| {
         db.on_statement(|event| {
             let verb = event

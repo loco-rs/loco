@@ -129,7 +129,7 @@ async fn r06(db: &Db) -> Value {
     let mut loading = Book::query()
         .order(Book::id.asc())
         .select(Book::title)
-        .load_async()
+        .load_async(db)
         .unwrap();
     let async_rows = loading.get().await.unwrap().clone();
     json!({"equal": async_rows == sync, "count": async_rows.len()})

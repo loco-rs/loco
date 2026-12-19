@@ -83,7 +83,7 @@ async fn f05(db: &Db) -> Value {
 
 /// F06 an empty list finds nothing.
 async fn f06(db: &Db) -> Value {
-    let rows = Item::find_many(Vec::<Id<Item>>::new(), db).await.unwrap();
+    let rows = Item::find_many(Vec::<Id<Item>>::new()).on(db).await.unwrap();
     json!(ids(&rows))
 }
 

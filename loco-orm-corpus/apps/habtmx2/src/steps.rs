@@ -23,10 +23,10 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn writer(db: &Db, id: i64) -> Writer {
-    Writer::find(Id::<Writer>::new(id), db).await.unwrap()
+    Writer::find(Id::<Writer>::new(id)).on(db).await.unwrap()
 }
 async fn work(db: &Db, id: i64) -> Work {
-    Work::find(Id::<Work>::new(id), db).await.unwrap()
+    Work::find(Id::<Work>::new(id)).on(db).await.unwrap()
 }
 
 async fn works_of(db: &Db, w: i64) -> Vec<String> {
@@ -85,17 +85,14 @@ async fn x02(db: &Db) -> Value {
 async fn x03(db: &Db) -> Value {
     let (c, w) = (writer(db, 3).await, work(db, 3).await);
     let removed = c.assoc(Writer::works).delete(&w).await.unwrap();
-    json!({"removed": removed, "works_of_3": works_of(db, 3).await, "work_3_still": Work::find_by(Work::id.eq(Id::<Work>::new(3)), db).await.unwrap().is_some()})
+    json!({"removed": removed, "works_of_3": works_of(db, 3).await, "work_3_still": Work::find_by(Work::id.eq(Id::<Work>::new(3))).on(db).await.unwrap().is_some()})
 }
 
 /// X04: `collection_singular_ids=` with a repeated id, then replace.
 async fn x04(db: &Db) -> Value {
     let a = writer(db, 1).await;
     a.assoc(Writer::works)
-        .set_ids(
-            [Id::<Work>::new(3), Id::<Work>::new(3), Id::<Work>::new(4)],
-            db,
-        )
+        .set_ids([Id::<Work>::new(3), Id::<Work>::new(3), Id::<Work>::new(4)]).on(db)
         .await
         .unwrap();
     let ids = (

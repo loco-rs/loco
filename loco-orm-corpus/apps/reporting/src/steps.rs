@@ -223,19 +223,19 @@ async fn rp11(db: &Db) -> Value {
     let seen = Mutex::new(vec![]);
     let n = Order::filter(Order::total.gt(60))
         .batch_size(4)
-        .find_each(db, async |o| {
+        .find_each(async |o| {
             seen.lock().unwrap().push(o.id.into_inner());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let sizes = Mutex::new(vec![]);
     let batches = Order::query()
         .batch_size(7)
-        .find_in_batches(db, async |rows: Vec<Order>| {
+        .find_in_batches(async |rows: Vec<Order>| {
             sizes.lock().unwrap().push(rows.len());
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"each": seen.into_inner().unwrap(), "each_batches": n, "sizes": sizes.into_inner().unwrap(), "batches": batches})
@@ -250,10 +250,10 @@ async fn rp12(db: &Db) -> Value {
         .start(Id::<Order>::new(3))
         .finish(Id::<Order>::new(18))
         .load(true)
-        .each(db, async |b| {
+        .each(async |b| {
             asc.lock().unwrap().push(oids(b.rows().unwrap_or(&[])));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     let desc = Mutex::new(vec![]);
@@ -262,10 +262,10 @@ async fn rp12(db: &Db) -> Value {
         .in_batches()
         .order(BatchOrder::Desc)
         .load(true)
-        .each(db, async |b| {
+        .each(async |b| {
             desc.lock().unwrap().push(oids(b.rows().unwrap_or(&[])));
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"asc_3_18": asc.into_inner().unwrap(), "desc": desc.into_inner().unwrap()})

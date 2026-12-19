@@ -80,7 +80,7 @@ fn take() -> Value {
 }
 
 async fn gadget<E: loco_orm::Executor>(db: &E, id: i64) -> Gadget {
-    Gadget::find(Id::<Gadget>::new(id), db).await.unwrap()
+    Gadget::find(Id::<Gadget>::new(id)).on(db).await.unwrap()
 }
 
 fn names<M: loco_orm::Model>(cols: &[loco_orm::write::dirty::ColumnRef<M>]) -> Vec<&'static str> {

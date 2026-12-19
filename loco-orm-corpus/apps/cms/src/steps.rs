@@ -164,7 +164,7 @@ async fn s02(db: &Db) -> Value {
 
 /// cms.03 subtree.
 async fn s03(db: &Db) -> Value {
-    let page = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let page = Page::find(Id::<Page>::new(2)).on(db).await.unwrap();
     let rows = Page::filter(
         Page::site_id.eq(page.site_id) & Page::path.starts_with(format!("{}/", page.path)),
     )
@@ -755,14 +755,14 @@ async fn edit_page(db: &Db, page: Page, title: &str, body: &str, author: i64) ->
 
 /// cms.24 edit_page_new_version.
 async fn s24(db: &Db) -> Value {
-    let page = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let page = Page::find(Id::<Page>::new(2)).on(db).await.unwrap();
     edit_page(db, page, "About us", "About us, rewritten.\n", 1).await
 }
 
 /// cms.25 edit_page_stale.
 async fn s25(db: &Db) -> Value {
-    let a = Page::find(Id::<Page>::new(2), db).await.unwrap();
-    let b = Page::find(Id::<Page>::new(2), db).await.unwrap();
+    let a = Page::find(Id::<Page>::new(2)).on(db).await.unwrap();
+    let b = Page::find(Id::<Page>::new(2)).on(db).await.unwrap();
     let a = edit_page(db, a, "About us", "About us, rewritten.\n", 1).await;
     let b = edit_page(db, b, "About B", "About B.\n", 1).await;
     json!({"a": a, "b": b})
@@ -1047,7 +1047,7 @@ async fn s32(db: &Db) -> Value {
         if let Err(e) = r {
             return err(&e);
         }
-        let p = Post::find(Id::<Post>::new(3), db)
+        let p = Post::find(Id::<Post>::new(3)).on(db)
             .await
             .unwrap()
             .publish_at
@@ -1061,7 +1061,7 @@ async fn s32(db: &Db) -> Value {
 async fn s33(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let c = Comment::find(Id::<Comment>::new(5), tx).await?;
+            let c = Comment::find(Id::<Comment>::new(5)).on(tx).await?;
             Comment::filter(Comment::id.eq(c.id))
                 .change()
                 .set(Comment::status, 1)
@@ -1075,7 +1075,7 @@ async fn s33(db: &Db) -> Value {
                     .await?;
             }
             let status = Comment::find(c.id).await?.status;
-            let count = Post::find(Id::<Post>::new(c.commentable_id), tx)
+            let count = Post::find(Id::<Post>::new(c.commentable_id)).on(tx)
                 .await?
                 .comments_count;
             Ok(json!({"status": status, "comments_count": count}))
@@ -1143,7 +1143,7 @@ async fn s35(db: &Db) -> Value {
                 .set(Post::comments_count, cnt as i32)
                 .update_all()
                 .await?;
-            let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
+            let cc = Post::find(Id::<Post>::new(post)).on(tx).await?.comments_count;
             Ok(json!({"deleted": n, "comments_count": cc}))
         })
         .await;
@@ -1227,7 +1227,7 @@ async fn s36(db: &Db) -> Value {
 /// cms.38 upload_attachments.
 async fn s38(db: &Db) -> Value {
     // Ruby reads the PNG from attachment 1; a missing anchor is a NotFound.
-    let png = Attachment::find(Id::<Attachment>::new(1), db)
+    let png = Attachment::find(Id::<Attachment>::new(1)).on(db)
         .await
         .unwrap()
         .thumbnail
@@ -1344,7 +1344,7 @@ async fn sp_tag(e: &impl Primary, k: i64) -> Result<(), E> {
         .set(Tag::name, name.as_str())
         .set(Tag::slug, name.as_str())
         .set(Tag::taggings_count, 0)
-        .create(e)
+        .create().on(e)
         .await?;
     Ok(())
 }
@@ -1443,14 +1443,14 @@ async fn s45(db: &Db) -> Value {
     let mut buf: Vec<u8> = Vec::new();
     Post::query()
         .batch_size(500)
-        .find_each(db, async |post| {
+        .find_each(async |post| {
             let (id, slug) = (*post.id.get(), post.slug);
             buf.extend_from_slice(
                 format!("{id}\t{slug}\t{}\n", sha_hex(post.body.as_bytes())).as_bytes(),
             );
             rows += 1;
             Ok(())
-        })
+        }).on(db)
         .await
         .unwrap();
     json!({"rows": rows, "sha256": sha_hex(&buf)})

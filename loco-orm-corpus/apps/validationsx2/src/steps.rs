@@ -202,7 +202,7 @@ async fn v08(db: &Db) -> Value {
 
 /// V09 `presence: true, on: [:create, :special]`: the default context of a new record, a custom one, an update.
 async fn v09(db: &Db) -> Value {
-    let stored = Item::find(Id::<Item>::new(1), db).await.unwrap();
+    let stored = Item::find(Id::<Item>::new(1)).on(db).await.unwrap();
     let update = outcome(
         &stored
             .clone()

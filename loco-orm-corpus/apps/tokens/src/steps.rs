@@ -139,11 +139,7 @@ async fn t05(db: &Db) -> Value {
     let u = make("t05@x", "abc123", db).await;
     let by = |email: &'static str, pw: Option<&'static str>| async move {
         User::query()
-            .authenticate_by(
-                User::email.eq(email),
-                password(User::password_digest, pw),
-                db,
-            )
+            .authenticate_by(User::email.eq(email), password(User::password_digest, pw)).on(db)
             .await
             .unwrap()
             .map(|u| u.email)
@@ -256,7 +252,7 @@ async fn signed(sid: &str, db: &Db) -> Option<String> {
 /// T10 signed ids.
 async fn t10(db: &Db) -> Value {
     let u = make("t10@x", "abc123", db).await;
-    let sid = u.signed_id().unwrap();
+    let sid = u.signed_id(db).unwrap();
     let bang = User::find_signed_or_fail(&sid).await.unwrap().email;
     let bad = match User::find_signed_or_fail("nope").await {
         Ok(_) => Value::Null,
@@ -269,7 +265,7 @@ async fn t10(db: &Db) -> Value {
         "tampered": signed(&format!("{sid}x"), db).await,
         "garbage": signed("nope", db).await,
         "bang_bad": bad,
-        "stable": u.signed_id().unwrap() == sid,
+        "stable": u.signed_id(db).unwrap() == sid,
     })
 }
 
@@ -292,7 +288,7 @@ async fn t11(db: &Db) -> Value {
         "plain": signed(&sid, db).await,
         "invite": with(Signing::new().purpose::<Invite>()).await,
         "other": with(Signing::new().purpose::<Other>()).await,
-        "differs": u.signed_id().unwrap() != sid,
+        "differs": u.signed_id(db).unwrap() != sid,
     })
 }
 
@@ -319,7 +315,7 @@ async fn t12(db: &Db) -> Value {
 /// T13 a signed id of a deleted row.
 async fn t13(db: &Db) -> Value {
     let u = make("t13@x", "abc123", db).await;
-    let sid = u.signed_id().unwrap();
+    let sid = u.signed_id(db).unwrap();
     u.destroy().await.unwrap();
     let bang = match User::find_signed_or_fail(&sid).await {
         Ok(_) => Value::Null,
@@ -331,7 +327,7 @@ async fn t13(db: &Db) -> Value {
 /// T14 generated tokens.
 async fn t14(db: &Db) -> Value {
     let u = make("t14@x", "abc123", db).await;
-    let tok = u.generate_token_for::<EmailConfirmation, _>().unwrap();
+    let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     json!({
         "found": User::find_by_token_for::<EmailConfirmation, _>(&tok).await.unwrap().map(|u| u.email),
         "other_purpose": User::find_by_token_for::<PasswordReset, _>(&tok).await.unwrap().map(|u| u.email),
@@ -343,7 +339,7 @@ async fn t14(db: &Db) -> Value {
 /// T15 token expiry.
 async fn t15(db: &Db) -> Value {
     let u = make("t15@x", "abc123", db).await;
-    let tok = u.generate_token_for::<PasswordReset, _>().unwrap();
+    let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     let find = || async {
         User::find_by_token_for::<PasswordReset, _>(&tok)
             .await
@@ -362,7 +358,7 @@ async fn t15(db: &Db) -> Value {
 /// T16 a token ends when the data its block reads changes.
 async fn t16(db: &Db) -> Value {
     let u = make("t16@x", "abc123", db).await;
-    let tok = u.generate_token_for::<EmailConfirmation, _>().unwrap();
+    let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let u = u
         .change()
         .set(User::email, "t16-new@x")
@@ -388,7 +384,7 @@ async fn t16(db: &Db) -> Value {
 /// T17 a password change ends a password reset token.
 async fn t17(db: &Db) -> Value {
     let u = make("t17@x", "abc123", db).await;
-    let tok = u.generate_token_for::<PasswordReset, _>().unwrap();
+    let tok = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     let before = User::find_by_token_for::<PasswordReset, _>(&tok)
         .await
         .unwrap()
@@ -399,7 +395,7 @@ async fn t17(db: &Db) -> Value {
         .update()
         .await
         .unwrap();
-    let fresh_token = u.generate_token_for::<PasswordReset, _>().unwrap();
+    let fresh_token = u.generate_token_for::<PasswordReset, _>(db).unwrap();
     json!({
         "before": before,
         "after": User::find_by_token_for::<PasswordReset, _>(&tok).await.unwrap().map(|u| u.email),
@@ -410,7 +406,7 @@ async fn t17(db: &Db) -> Value {
 /// T18 the bang finders.
 async fn t18(db: &Db) -> Value {
     let u = make("t18@x", "abc123", db).await;
-    let tok = u.generate_token_for::<EmailConfirmation, _>().unwrap();
+    let tok = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
     let bad = match User::find_by_token_for_or_fail::<EmailConfirmation, _>("nope").await {
         Ok(_) => Value::Null,
         Err(_) => json!("invalid_signature"),

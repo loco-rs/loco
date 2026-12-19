@@ -85,7 +85,7 @@ pub(crate) async fn notify<E: Primary>(
     if let Some(p) = post {
         n = n.set(Notification::post_id, pid(p));
     }
-    n.insert(e).await?;
+    n.insert().on(e).await?;
     Ok(())
 }
 
@@ -96,7 +96,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
         .set(TimelineEntry::user_id, uid(author))
         .set(TimelineEntry::post_id, pid(post))
         .set(TimelineEntry::author_id, uid(author))
-        .insert(e)
+        .insert().on(e)
         .await?;
     let blocked = Block::query().correlate::<Follow>().filter(
         (Block::blocker_id.eq(Follow::follower_id) & Block::blocked_id.eq(uid(author)))
@@ -125,7 +125,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
             val(e.now()),
         )),
     )
-    .run(e)
+    .run().on(e)
     .await?;
     Ok(n as i64)
 }
@@ -137,12 +137,12 @@ pub(crate) async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> R
         if id == a {
             User::counters([uid(id)])
                 .add(User::following_count, 1)
-                .update(e)
+                .update().on(e)
                 .await?;
         } else {
             User::counters([uid(id)])
                 .add(User::followers_count, 1)
-                .update(e)
+                .update().on(e)
                 .await?;
         }
     }
@@ -188,18 +188,18 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         (Block::blocker_id.eq(uid(a)) & Block::blocked_id.eq(uid(b)))
             | (Block::blocker_id.eq(uid(b)) & Block::blocked_id.eq(uid(a))),
     )
-    .exists(e)
+    .exists().on(e)
     .await?;
     if blocked {
         return Err("forbidden".into());
     }
-    let target = User::find(uid(b), e).await?;
+    let target = User::find(uid(b)).on(e).await?;
     if target.private {
         Follow::new()
             .set(Follow::follower_id, uid(a))
             .set(Follow::followee_id, uid(b))
             .set(Follow::status, "pending")
-            .create(e)
+            .create().on(e)
             .await?;
         notify(e, b, a, "follow_request", None).await?;
         return Ok(("pending".into(), 0));
@@ -209,7 +209,7 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .set(Follow::followee_id, uid(b))
         .set(Follow::status, "accepted")
         .set(Follow::accepted_at, e.now())
-        .create(e)
+        .create().on(e)
         .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, b, a, "follow", None).await?;
@@ -232,7 +232,7 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .select((val(uid(a)), Post::id, Post::author_id, Post::created_at)),
     )
     .on_conflict_ignore()
-    .run(e)
+    .run().on(e)
     .await?;
     Ok(("accepted".into(), added as i64))
 }
@@ -246,7 +246,7 @@ async fn accept_follow<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     .change()
     .set(Follow::status, "accepted")
     .set(Follow::accepted_at, now1(e))
-    .update_all(e)
+    .update_all().on(e)
     .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, a, b, "follow", None).await
@@ -359,7 +359,7 @@ async fn count_tag<E: Primary>(e: &E, tag: &str) -> Result<Id<Hashtag>, Fail> {
     )
     .on_conflict(Hashtag::name)
     .set(Hashtag::posts_count, Hashtag::posts_count + 1)
-    .returning(e)
+    .returning().on(e)
     .await?
     .ok_or("not_found")?;
     Ok(h.id)
@@ -380,7 +380,7 @@ async fn create_post<E: Primary>(
     let parent = match reply_to {
         Some(p) => Some(
             Post::filter(Post::id.eq(pid(p)))
-                .first(e)
+                .first().on(e)
                 .await?
                 .ok_or("not_found")?,
         ),
@@ -397,7 +397,7 @@ async fn create_post<E: Primary>(
         .set(Post::reply_to_id, parent.as_ref().map(|p| p.id))
         .set(Post::root_id, root)
         .set(Post::repost_of_id, repost_of.map(pid))
-        .create(e)
+        .create().on(e)
         .await?;
     let pidv = *post.id.get();
     let (tags, names) = body.map_or((vec![], vec![]), crate::r#gen::parse);
@@ -406,13 +406,13 @@ async fn create_post<E: Primary>(
         PostHashtag::new()
             .set(PostHashtag::post_id, post.id)
             .set(PostHashtag::hashtag_id, hid)
-            .insert(e)
+            .insert().on(e)
             .await?;
     }
     let mut mentioned = Vec::new();
     for n in &names {
         let u = User::filter(lower(User::username).eq(n.clone()))
-            .first(e)
+            .first().on(e)
             .await?;
         if let Some(u) = u {
             if u.id == uid(author) {
@@ -421,7 +421,7 @@ async fn create_post<E: Primary>(
             Mention::new()
                 .set(Mention::post_id, post.id)
                 .set(Mention::user_id, u.id)
-                .insert(e)
+                .insert().on(e)
                 .await?;
             notify(e, *u.id.get(), author, "mention", Some(pidv)).await?;
             mentioned.push(u.username);
@@ -429,21 +429,21 @@ async fn create_post<E: Primary>(
     }
     User::counters([uid(author)])
         .add(User::posts_count, 1)
-        .update(e)
+        .update().on(e)
         .await?;
     if let Some(p) = &parent {
         Post::counters([p.id])
             .add(Post::replies_count, 1)
-            .update(e)
+            .update().on(e)
             .await?;
         notify(e, *p.author_id.get(), author, "reply", Some(pidv)).await?;
     }
     if let Some(r) = repost_of {
         Post::counters([pid(r)])
             .add(Post::reposts_count, 1)
-            .update(e)
+            .update().on(e)
             .await?;
-        let original = Post::find(pid(r), e).await?;
+        let original = Post::find(pid(r)).on(e).await?;
         notify(e, *original.author_id.get(), author, "repost", Some(r)).await?;
     }
     let fan = fanout(e, pidv, author, vis).await?;
@@ -809,7 +809,7 @@ pub async fn s42(db: &Db) -> Value {
 /// Edit one post inside the 24h window and reconcile hashtags and mentions.
 async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Result<Value, Fail> {
     let p = Post::filter(Post::id.eq(pid(post)))
-        .first(e)
+        .first().on(e)
         .await?
         .ok_or("not_found")?;
     if p.created_at < e.now() - chrono::Duration::hours(24) {
@@ -820,24 +820,24 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         .set(Post::body, Some(body.to_string()))
         .set(Post::edited_at, Some(e.now()))
         .set(Post::updated_at, e.now())
-        .update_all(e)
+        .update_all().on(e)
         .await?;
     let (tags, names) = crate::r#gen::parse(body);
     let mut old_tags: Vec<Hashtag> = Hashtag::filter(Hashtag::id.in_query(
         PostHashtag::filter(PostHashtag::post_id.eq(p.id)).select(PostHashtag::hashtag_id),
     ))
     .order(Hashtag::name)
-    .all(e)
+    .all().on(e)
     .await?;
     old_tags.sort_by(|a, b| a.name.cmp(&b.name));
     for h in &old_tags {
         if !tags.contains(&h.name) {
             Hashtag::counters([h.id])
                 .add(Hashtag::posts_count, -1)
-                .update(e)
+                .update().on(e)
                 .await?;
             PostHashtag::filter(PostHashtag::post_id.eq(p.id) & PostHashtag::hashtag_id.eq(h.id))
-                .delete_all(e)
+                .delete_all().on(e)
                 .await?;
         }
     }
@@ -849,13 +849,13 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         PostHashtag::new()
             .set(PostHashtag::post_id, p.id)
             .set(PostHashtag::hashtag_id, hid)
-            .insert(e)
+            .insert().on(e)
             .await?;
     }
     let mut keep = Vec::new();
     for n in &names {
         if let Some(u) = User::filter(lower(User::username).eq(n.clone()))
-            .first(e)
+            .first().on(e)
             .await?
             && u.id != p.author_id
         {
@@ -864,12 +864,12 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
     }
     let old: Vec<Id<User>> = Mention::filter(Mention::post_id.eq(p.id))
         .select(Mention::user_id)
-        .all(e)
+        .all().on(e)
         .await?;
     for u in &old {
         if !keep.contains(u) {
             Mention::filter(Mention::post_id.eq(p.id) & Mention::user_id.eq(*u))
-                .delete_all(e)
+                .delete_all().on(e)
                 .await?;
         }
     }
@@ -880,14 +880,14 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         Mention::new()
             .set(Mention::post_id, p.id)
             .set(Mention::user_id, *u)
-            .insert(e)
+            .insert().on(e)
             .await?;
         notify(e, *u.get(), editor, "mention", Some(post)).await?;
     }
     let mut ms: Vec<String> = User::filter(
         User::id.in_query(Mention::filter(Mention::post_id.eq(p.id)).select(Mention::user_id)),
     )
-    .all(e)
+    .all().on(e)
     .await?
     .into_iter()
     .map(|u| u.username)

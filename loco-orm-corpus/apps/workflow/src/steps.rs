@@ -672,14 +672,14 @@ async fn w14(db: &Db) -> Value {
             let mu = Project::new()
                 .set(Project::name, "Mu")
                 .set(Project::status, Status::Draft)
-                .create(sp)
+                .create().on(sp)
                 .await?;
             Task::new()
                 .set(Task::project_id, mu.id)
                 .set(Task::title, "inner")
                 .set(Task::state, State::Todo)
                 .set(Task::hours, 1)
-                .create(sp)
+                .create().on(sp)
                 .await?;
             sp.set_rollback_only();
             Ok(())
@@ -757,13 +757,13 @@ async fn w16(db: &Db) -> Value {
         Project::new()
             .set(Project::name, "Rho")
             .set(Project::status, Status::Draft)
-            .create(&a)
+            .create().on(&a)
             .await?;
         a.rollback_to().await?;
         Project::new()
             .set(Project::name, "Sigma")
             .set(Project::status, Status::Draft)
-            .create(&a)
+            .create().on(&a)
             .await?;
         a.release().await?;
         Ok(())
