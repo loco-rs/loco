@@ -98,7 +98,12 @@ async fn v04(db: &Db) -> Value {
             .context(MemberContext::Ctx)
             .validate(),
     );
-    let update = show(Member::find(Id::new(1), db).await.unwrap().valid_without_queries());
+    let update = show(
+        Member::find(Id::new(1), db)
+            .await
+            .unwrap()
+            .valid_without_queries(),
+    );
     json!({"none": none, "ctx": ctx, "other": other, "named": named, "create": none, "array": ctx, "update": update})
 }
 
@@ -173,7 +178,12 @@ async fn v07(db: &Db) -> Value {
     let bad_child = show(team("green", "ab").map_err(|e| e));
     let ok = show(team("green", "abc"));
     let both = show(team("", "ab"));
-    let loaded = show(Team::find(Id::new(1), db).await.unwrap().valid_without_queries());
+    let loaded = show(
+        Team::find(Id::new(1), db)
+            .await
+            .unwrap()
+            .valid_without_queries(),
+    );
     let child = Member::new()
         .set(Member::name, s("ab"))
         .validate()
