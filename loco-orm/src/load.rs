@@ -4941,23 +4941,12 @@ where
     }
 
     /// The pool row of `key` on the last link (the target's column the link compares).
-    fn pool_by_key(&self, hop: &Hop) -> crate::error::fx::FxHashMap<BindKey, R::Target> {
-        let mut pooled: crate::error::fx::FxHashMap<BindKey, R::Target> = Default::default();
-        if !self.pool_applies_to(hop) {
-            return pooled;
-        }
-        let Some(at) = <R::Target as Model>::COLUMNS
-            .iter()
-            .position(|c| c.name == hop.to_col)
-        else {
-            return pooled;
-        };
-        for row in &self.pool {
-            if let Some(bind) = row.__bind_at(at) {
-                pooled.insert(bkey(&bind), row.clone());
-            }
-        }
-        pooled
+    fn pool_by_key(&self, hop: &Hop) -> FxHashMap<BindKey, R::Target> {
+        let columns = <R::Target as Model>::COLUMNS;
+        let at = columns.iter().position(|c| c.name == hop.to_col);
+        let at = at.filter(|_| self.pool_applies_to(hop));
+        let bound = |row: &R::Target| Some((bkey(&row.__bind_at(at?)?), row.clone()));
+        self.pool.iter().filter_map(bound).collect()
     }
 
     fn pool_applies_to(&self, hop: &Hop) -> bool {
@@ -5241,7 +5230,7 @@ where
             .collect();
         rows.extend(self.hop_rows(parents, fetched)?);
         if <R::Card as Cardinality>::SINGLE {
-            let mut seen = crate::error::fx::FxHashSet::default();
+            let mut seen = FxHashSet::default();
             rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
         }
         Ok(rows)
@@ -5253,15 +5242,13 @@ where
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
-        let owner_keys: Vec<(Bind, R::Key)> = {
-            let mut seen = FxHashSet::default();
-            parents
-                .iter()
-                .filter_map(R::source_key)
-                .map(|key| (key.to_bind(), key))
-                .filter(|(bind, _)| seen.insert(bkey(bind)))
-                .collect()
-        };
+        let mut seen = FxHashSet::default();
+        let owner_keys: Vec<(Bind, R::Key)> = parents
+            .iter()
+            .filter_map(R::source_key)
+            .map(|key| (key.to_bind(), key))
+            .filter(|(bind, _)| seen.insert(bkey(bind)))
+            .collect();
         let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
@@ -5366,7 +5353,7 @@ where
             }
         }
         if <R::Card as Cardinality>::SINGLE {
-            let mut seen = crate::error::fx::FxHashSet::default();
+            let mut seen = FxHashSet::default();
             rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
         }
         Ok(rows)
