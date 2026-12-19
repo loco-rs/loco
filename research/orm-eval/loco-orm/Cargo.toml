@@ -23,3 +23,7 @@ path = "src/bin/bench.rs"
 [[bin]]
 name = "scope_bench"
 path = "src/bin/scope_bench.rs"
+
+[[bin]]
+name = "scope_cg"
+path = "src/bin/scope_cg.rs"

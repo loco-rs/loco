@@ -9,23 +9,24 @@ error[E0277]: column `loco_orm::col::Col<admin::RegionalUser, regional_user::__n
 help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
-   | / impl<X, M, K> Operand<X, Self> for Id<M, K>
-   | | where
-   | |     M: 'static,
-   | |     K: SqlType,
-   | |     X: IntoExpr<Type = Self>,
-   | |_____________________________^ `loco_orm::Id<M, K>`
-...
+   |   bind_operand!([M: 'static, K: SqlType] Id<M, K>);
+   |   ------------------------------------------------ in this macro invocation
    | / impl<X, M, K> Operand<X, Id<M, K>> for &Id<M, K>
    | | where
    | |     M: 'static,
    | |     K: SqlType,
    | |     X: IntoExpr<Type = Id<M, K>>,
    | |_________________________________^ `&loco_orm::Id<M, K>`
+...
+   | /         impl<X, $($g)*> Operand<X, Self> for $ty
+   | |         where
+   | |             $($($w)*)?
+   | |             X: IntoExpr<Type = Self>,
+   | |_____________________________________^ `loco_orm::Id<M, K>`
    = note: required for `loco_orm::col::Col<admin::RegionalUser, regional_user::__names::region_id, 0, 1>` to implement `loco_orm::write::ChangeKey<admin::RegionalUser, loco_orm::Id<Region>, (loco_orm::expr::Plain, (admin::RegionalUser, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
 note: required by a bound in `RegionalUserChangeset::<T>::set`
   --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:14:5
    |
 14 |     #[model(table_name = "admin_users")]
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RegionalUserChangeset::<T>::set`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   = note: this error originates in the macro `bind_operand` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

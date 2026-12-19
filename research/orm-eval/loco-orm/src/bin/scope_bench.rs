@@ -266,9 +266,14 @@ async fn part_glue(db: &Db) -> Value {
         black_box(db.scope(handler_trivial(i as u64)).await);
     }
     let wrapped = t.elapsed().as_nanos() as f64 / n as f64;
+    let t = Instant::now();
+    for i in 0..n {
+        black_box(db.scope_with(|| handler_trivial(i as u64)).await);
+    }
+    let wrapped_with = t.elapsed().as_nanos() as f64 / n as f64;
     // a handler that does one find: bare = explicit &db, wrapped = db.scope + Current::get()
     let (m, runs) = (20_000usize, 5);
-    let (mut be, mut we) = (vec![], vec![]);
+    let (mut be, mut we, mut ww) = (vec![], vec![], vec![]);
     for _ in 0..runs {
         let t = Instant::now();
         for i in 0..m {
@@ -280,11 +285,16 @@ async fn part_glue(db: &Db) -> Value {
             black_box(db.scope(handler_find(i)).await);
         }
         we.push(t.elapsed().as_nanos() as f64 / m as f64);
+        let t = Instant::now();
+        for i in 0..m {
+            black_box(db.scope_with(|| handler_find(i)).await);
+        }
+        ww.push(t.elapsed().as_nanos() as f64 / m as f64);
     }
-    let (be, we) = (pct(&mut be, 0.5), pct(&mut we, 0.5));
+    let (be, we, ww) = (pct(&mut be, 0.5), pct(&mut we, 0.5), pct(&mut ww, 0.5));
     json!({
-        "trivial handler": {"bare_ns": bare, "scope_wrapped_ns": wrapped, "delta_ns": wrapped - bare},
-        "handler with one find": {"explicit_ns": be, "scoped_ns": we, "delta_ns": we - be, "delta_pct": (we - be) / be * 100.0},
+        "trivial handler": {"bare_ns": bare, "scope_wrapped_ns": wrapped, "delta_ns": wrapped - bare, "scope_with_delta_ns": wrapped_with - bare},
+        "handler with one find": {"explicit_ns": be, "scoped_ns": we, "delta_ns": we - be, "delta_pct": (we - be) / be * 100.0, "scope_with_ns": ww, "scope_with_delta_ns": ww - be},
     })
 }
 
