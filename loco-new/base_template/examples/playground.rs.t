@@ -11,11 +11,11 @@ async fn main() -> loco_rs::Result<()> {
     // let article = Article::new()
     //     .set(Article::title, "how to build apps in 3 steps")
     //     .set(Article::content, "use Loco: https://loco.rs")
-    //     .create(&_ctx.db)
+    //     .create()
     //     .await?;
     // println!("{article:?}");
     //
-    // let res = Article::query().order(Article::id.asc()).all(&_ctx.db).await?;
+    // let res = Article::query().order(Article::id.asc()).all().await?;
     // println!("{res:?}");
     println!("welcome to playground. edit me at `examples/playground.rs`");
 
