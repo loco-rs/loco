@@ -550,7 +550,7 @@ impl<'a> Generator<'a> {
                 .join(", ");
             let de_bound = key_tys
                 .iter()
-                .map(|t| format!("for<'__d> {t}: {serde_crate}::Deserialize<'de>"))
+                .map(|t| format!("{t}: {serde_crate}::Deserialize<'de>"))
                 .collect::<Vec<_>>()
                 .join(", ");
             out.push(quote! {
