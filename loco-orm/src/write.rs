@@ -2288,9 +2288,7 @@ pub(crate) fn stored_row_hinted<M: Model>(
         values.len() == hint.names.len()
             && values.iter().zip(&hint.names).all(|((n, _), h)| same(n, h))
     });
-    let slots = if again.is_some() {
-        again
-    } else {
+    let slots = again.or_else(|| {
         // A `#[transient]` value is read by the validations and stored nowhere.
         values.retain(|(name, _)| !name.starts_with('~'));
         hint.explicit.clear();
@@ -2308,12 +2306,13 @@ pub(crate) fn stored_row_hinted<M: Model>(
             hint.names.extend(values.iter().map(|(n, _)| *n));
         }
         at
-    };
+    });
     if let Some(at) = slots {
         // Every name is a column set once: each value moves straight to its column.
+        let width = again.map_or(M::COLUMNS.len(), |_| columns.len()); // a repeat shape: its width
         columns.clear();
-        columns.reserve(M::COLUMNS.len());
-        let mut binds = Vec::with_capacity(M::COLUMNS.len());
+        columns.reserve(width);
+        let mut binds = Vec::with_capacity(width);
         for (info, &slot) in M::COLUMNS.iter().zip(&at) {
             if let Some(slot) = values.get_mut(usize::from(slot)) {
                 columns.push(slot.0);

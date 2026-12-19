@@ -560,6 +560,7 @@ How to read the SQLite columns: loco-orm uses its own direct SQLite driver (`loc
 
 
 - Size: migrate/schema.rs `singular()` (about 100 lines) replaced by `loco_inflector::singularize` (`0e15dcbb0`, F6 -99). The old rules gave `statu_id`, `bu_id`, `analysi_id`; Rails gives `status_id`, `bus_id`... i.e. the shared inflector is the Rails-correct one. No corpus app, template or generator output relied on the old forms (grep for the 10 affected stems found none).
+- SQLITE through/decode (f60b1f3e): walks keep keys by position (no per-level bind clones), fetched chunks spliced, sqlite getters inlined. Callgrind Ir/op vs base (floor): c2 411.6M → 377.9M per 2 runs, −8.2% (266.0M); c3 217.5M → 210.2M, −3.4% (150.1M); c5 185.5M → 179.0M, −3.5% (165.0M); b2 532.3k → 511.9k/op, −3.8%. Wall, 10 paired runs, taskset cpu 0, median loco/floor: c2 1.67 → 1.52, c3 1.54 → 1.57 (noise, range 1.16–2.03), c5 1.47 → 1.52 (noise, range 1.25–2.05), b2 1.42 → 1.43. F6 net 0.
 
 ## PostgreSQL N1-N3 client CPU (dc6148f8, 19 Dec)
 
