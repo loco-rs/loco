@@ -119,6 +119,7 @@ pub async fn run(env: &Env, row: &Row) -> Result {
         "conn.drop_mid_tx" => {
             let mut f = Findings::default();
             let mut seen = Vec::new();
+            #[allow(clippy::needless_range_loop)] // i also names the statement cut point
             for i in 1..op.stmts.len().min(MARKERS.len()) {
                 let rig = rig::open(env, &format!("{key}_{i}"), d, |o| o).await;
                 warm(&rig.through).await;

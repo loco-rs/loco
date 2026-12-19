@@ -107,7 +107,7 @@ pub fn schedule(seed: u64, index: usize) -> Schedule {
     while picked.len() < nk {
         let (k, e) = KINDS[(splitmix(&mut s) % KINDS.len() as u64) as usize];
         if !picked.iter().any(|p| p.0 == k) {
-            picked.push((k, splitmix(&mut s) % 2 == 0, e));
+            picked.push((k, splitmix(&mut s).is_multiple_of(2), e));
         }
     }
     let mut parties = Vec::new();

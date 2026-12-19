@@ -177,7 +177,7 @@ pub async fn party(k: Kind, tx: bool, d: Dialect, db: Db, i: usize, barrier: Arc
         }
         Kind::Fk => {
             barrier.wait().await;
-            let r = if i % 2 == 0 {
+            let r = if i.is_multiple_of(2) {
                 let sql = format!(
                     "INSERT INTO fx_child (id, fx_id) VALUES ({}, 3000)",
                     100 + i
