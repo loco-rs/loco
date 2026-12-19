@@ -73,6 +73,10 @@ impl Rows {
     }
 
     /// The cell at `at`, with its text or bytes.
+    #[allow(
+        clippy::inline_always,
+        reason = "per-cell read on the result-decode hot path"
+    )]
     #[inline(always)]
     #[must_use]
     pub fn get(&self, at: usize) -> CellRef<'_> {
@@ -136,7 +140,7 @@ fn state_named(sql: &str, write: bool) -> u8 {
     }
 }
 
-/// FxHash: the statement cache is keyed by SQL text the caller controls, so a fast hash will do.
+/// `FxHash`: the statement cache is keyed by SQL text the caller controls, so a fast hash will do.
 #[derive(Default)]
 pub struct Fx(u64);
 
@@ -168,6 +172,10 @@ struct Prepared {
 // SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
 // one thread uses it at a time. `ReadConn` is `!Sync` (raw pointers) and every method takes
 // `&mut self`, so exclusive use is enforced by the borrow checker.
+#[allow(
+    clippy::non_send_fields_in_send_ty,
+    reason = "the raw pointers are what the SAFETY note above covers"
+)]
 unsafe impl Send for ReadConn {}
 
 const CACHE_CAP: usize = 128;
@@ -211,7 +219,7 @@ impl ReadConn {
         let rc = unsafe {
             ffi::sqlite3_open_v2(
                 c_path.as_ptr(),
-                &mut db,
+                &raw mut db,
                 if writable {
                     ffi::SQLITE_OPEN_READWRITE
                 } else {
@@ -284,9 +292,10 @@ impl ReadConn {
     fn prepared(&mut self, sql: &str) -> Result<&Prepared, Fallback> {
         let i = match self.slots.get(self.last) {
             Some((last, _)) if **last == *sql => self.last,
-            _ => match self.index.get(sql) {
-                Some(&i) => i,
-                None => {
+            _ => {
+                if let Some(&i) = self.index.get(sql) {
+                    i
+                } else {
                     if self.slots.len() >= CACHE_CAP {
                         self.clear_cache();
                     }
@@ -301,7 +310,7 @@ impl ReadConn {
                     self.slots.push((sql.into(), p));
                     self.slots.len() - 1
                 }
-            },
+            }
         };
         self.last = i;
         Ok(&self.slots[i].1)
@@ -330,8 +339,8 @@ impl ReadConn {
                 self.db,
                 sql.as_ptr().cast::<c_char>(),
                 len,
-                &mut raw,
-                &mut tail,
+                &raw mut raw,
+                &raw mut tail,
             )
         };
         if rc != ffi::SQLITE_OK || raw.is_null() {
@@ -368,6 +377,11 @@ impl ReadConn {
         let mut names = Vec::with_capacity(ncols);
         let mut decl = Vec::with_capacity(ncols);
         for i in 0..ncols {
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_possible_wrap,
+                reason = "`i < ncols`, which SQLite returned as a `c_int`"
+            )]
             let ci = i as c_int;
             // SAFETY: `ci < ncols`; the strings are NUL-terminated, valid until the next
             // prepare/step/finalize, and copied immediately.
@@ -520,6 +534,11 @@ fn run(
                 for i in 0..ncols {
                     // SAFETY: after SQLITE_ROW every column index < ncols is readable (the
                     // contract of `read_cell`).
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_possible_wrap,
+                        reason = "`i < ncols`, which SQLite returned as a `c_int`"
+                    )]
                     let cell = unsafe { read_cell(stmt, i as c_int, &mut text, &mut bytes)? };
                     cells.push(cell);
                 }
@@ -540,6 +559,10 @@ fn run(
 ///
 /// # Safety
 /// `stmt` is live, `idx` is in range, and `s` outlives the binding (until `sqlite3_clear_bindings`).
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "`SQLITE_UTF8` is the constant 1"
+)]
 unsafe fn bind_text(stmt: *mut ffi::sqlite3_stmt, idx: c_int, s: &[u8]) -> c_int {
     // SAFETY: per this function's contract.
     unsafe {
@@ -562,6 +585,11 @@ fn shape_holds(stmt: *mut ffi::sqlite3_stmt, names: &[Box<str>]) -> bool {
     names.iter().enumerate().all(|(i, n)| {
         // SAFETY: `i < names.len()` equals the column count; the name is NUL-terminated and
         // compared at once.
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_possible_wrap,
+            reason = "`i < names.len()`, the column count SQLite returned as a `c_int`"
+        )]
         let p = unsafe { ffi::sqlite3_column_name(stmt, i as c_int) };
         !p.is_null() && unsafe { std::ffi::CStr::from_ptr(p) }.to_bytes() == n.as_bytes()
     })

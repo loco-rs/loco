@@ -1,9 +1,15 @@
 //! Field attributes: `#[polymorphic]`, `#[column(..)]`, `delegate`, and the fields `#[model]` adds itself.
 
-use crate::*;
+use crate::{
+    crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime, is_string,
+    is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
+    string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
+    MorphInfo, MorphTarget, ParseStream, Parser, Punctuated, RelationDecl, RelationKind, Result,
+    Rule, Spanned, Stamp, ToTokens, Token, Tokens, Type, RESERVED,
+};
 
 /// `special_case` is the context variant `SpecialCase`.
-pub(crate) fn context_variant(name: &Ident) -> Ident {
+pub fn context_variant(name: &Ident) -> Ident {
     let camel: String = name
         .unraw()
         .to_string()
@@ -21,26 +27,28 @@ pub(crate) fn context_variant(name: &Ident) -> Ident {
 }
 
 /// `on = create` / `on = [create, special_case]`: the context variants named by an `on` value.
-pub(crate) fn context_variants(value: &Expr) -> Result<Vec<Ident>> {
+pub fn context_variants(value: &Expr) -> Result<Vec<Ident>> {
     let names: Vec<&Expr> = match value {
         Expr::Array(array) => array.elems.iter().collect(),
         other => vec![other],
     };
     names
         .into_iter()
-        .map(|name| match name {
-            Expr::Path(path) if path.path.get_ident().is_some() => {
-                Ok(context_variant(path.path.get_ident().unwrap()))
+        .map(|name| {
+            if let Expr::Path(path) = &name
+                && let Some(ident) = path.path.get_ident()
+            {
+                return Ok(context_variant(ident));
             }
-            _ => Err(Error::new(
+            Err(Error::new(
                 name.span(),
                 "expected a context name such as `create`",
-            )),
+            ))
         })
         .collect()
 }
 
-pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
+pub fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut targets = Vec::new();
     let mut touch = false;
@@ -276,7 +284,7 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
     })
 }
 
-pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
+pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let Some(ident) = field.ident.clone() else {
         return Err(Error::new(field.span(), "`#[model]` needs named fields"));
     };
@@ -336,7 +344,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                         default_function = true;
                     }
                     ("stored", Meta::List(list)) => {
-                        let (parent, keys) = list.parse_args_with(|input: ParseStream| {
+                        let (parent, keys) = list.parse_args_with(|input: ParseStream<'_>| {
                             let parent = if input.peek(Token![..]) {
                                 input.parse::<Token![..]>()?;
                                 let path: syn::Path = input.parse()?;
@@ -458,7 +466,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                         {
                             match &inner {
                                 Meta::Path(path) if path.is_ident("initialize") => {
-                                    secure_initialize = true
+                                    secure_initialize = true;
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("length") => {
                                     length =
@@ -766,15 +774,15 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
 // ---------------------------------------------------------------------------
 /// `#[delegated_type(role(A, B), over = field)]` (D235): a typed closed set of delegates that
 /// reads one `#[polymorphic]` field.
-pub(crate) struct DelegatedDecl {
+pub struct DelegatedDecl {
     pub(crate) role: Ident,
     pub(crate) types: Vec<syn::Path>,
     /// The `#[polymorphic]` field whose two columns store the reference (default: the role).
     pub(crate) over: Ident,
 }
 
-pub(crate) fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
-    attr.parse_args_with(|input: ParseStream| {
+pub fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
+    attr.parse_args_with(|input: ParseStream<'_>| {
         let role: Ident = input.parse()?;
         let content;
         syn::parenthesized!(content in input);
@@ -787,8 +795,7 @@ pub(crate) fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
                 "`#[delegated_type]` needs at least one delegate model",
             ));
         }
-        let mut over = role.clone();
-        if input.parse::<Option<Token![,]>>()?.is_some() && !input.is_empty() {
+        let over = if input.parse::<Option<Token![,]>>()?.is_some() && !input.is_empty() {
             let key: Ident = input.parse()?;
             if key != "over" {
                 return Err(Error::new(
@@ -797,8 +804,10 @@ pub(crate) fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
                 ));
             }
             input.parse::<Token![=]>()?;
-            over = input.parse()?;
-        }
+            input.parse()?
+        } else {
+            role.clone()
+        };
         Ok(DelegatedDecl { role, types, over })
     })
 }
@@ -806,7 +815,7 @@ pub(crate) fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
 // #[model]
 
 /// Rewrite a bare `Self` inside a field type (`Id<Self>`, `Option<Id<Self>>`) to the model's name.
-pub(crate) fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
+pub fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
     if let syn::Type::Path(path) = ty {
         if path.qself.is_none() && path.path.is_ident("Self") {
             path.path = syn::Path::from(name.clone());
@@ -828,7 +837,7 @@ pub(crate) fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
 /// `rel_id: Id<Parent>` (`Option` when `optional`), `#[model(timestamps)]` adds
 /// `created_at` / `updated_at`, and a `has_many(.., counter_cache)` adds its `i64` count column
 /// (default 0). A field the struct lists itself always wins, so nothing already written changes.
-pub(crate) fn inject_implied_fields(
+pub fn inject_implied_fields(
     fields: &mut Punctuated<syn::Field, Token![,]>,
     relations: &[RelationDecl],
     timestamps: bool,
@@ -842,7 +851,10 @@ pub(crate) fn inject_implied_fields(
         if fields.iter().any(|f| f.ident.as_ref() == Some(name)) {
             return;
         }
-        // reason: `name` is an ident and `ty` a parsed type, so `pub name: ty` always parses.
+        #[allow(
+            clippy::expect_used,
+            reason = "`name` is an ident and `ty` a parsed type, so `pub name: ty` always parses"
+        )]
         let parsed = syn::Field::parse_named
             .parse2(quote!(#attr pub #name: #ty))
             .expect("an implied field parses");

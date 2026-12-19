@@ -24,16 +24,27 @@ mod row;
 mod static_sql;
 mod terminals;
 
-use args::*;
-use enums::*;
-use field_info::*;
-use field_parse::*;
-use model::*;
+use args::{
+    crate_path, crate_tokens, dependent_tokens, int_value, parse_model_args, path_value,
+    string_value, Extras, ModelArgs,
+};
+use enums::{db_enum_impl, sti_enum_impl};
+use field_info::{
+    bind_at_fn, is_string, opt_u32, parse_validate, FieldInfo, FieldKind, Generate, MorphInfo,
+    MorphTarget, Rule, Stamp,
+};
+use field_parse::{
+    context_variants, inject_implied_fields, parse_delegated, parse_field, replace_self_type,
+    DelegatedDecl,
+};
+use model::{model_impl, Generator};
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
-use relation_parse::*;
-use row::*;
+use relation_parse::{
+    composite_fk_key, option_ident, parse_relation, NestedReject, RelationDecl, RelationKind,
+};
+use row::{derive_row_impl, projection_impl};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
@@ -43,9 +54,10 @@ use syn::{
     Meta, PathArguments, Result, Token, Type, Visibility,
 };
 
-/// On an impl or trait: each method taking `db: &E` drops it and returns a `Run` (`.await`
-/// runs on the executor in scope, `.on(&e)` on `e`); the method stays as `__in_<name>`.
-/// `crate = path` names the ORM crate for the generated code (`::loco_orm` when not given).
+/// On an impl or trait: each method taking `db: &E` drops it and returns a `Run`.
+///
+/// `.await` runs it on the executor in scope, `.on(&e)` on `e`; the method stays as
+/// `__in_<name>`. `crate = path` names the ORM crate for the generated code (`::loco_orm` when not given).
 #[proc_macro_attribute]
 pub fn terminals(args: TokenStream, input: TokenStream) -> TokenStream {
     match terminals::terminals_impl(args.into(), input.into()) {
@@ -64,8 +76,9 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
-/// A common table expression as a type: `#[cte] struct Ranked { post_id: Id<Post>, rank: i64 }`
-/// is a keyless read-only shape model named `ranked` (`#[cte(name = "..")]` renames it) with
+/// A common table expression as a type.
+///
+/// `#[cte] struct Ranked { post_id: Id<Post>, rank: i64 }` is a keyless read-only shape model named `ranked` (`#[cte(name = "..")]` renames it) with
 /// `Ranked::from(select)` and `Ranked::recursive(base, step)`, both returning a `Query<Ranked>`
 /// that carries its `WITH`. The select must return the fields in order, with their types.
 #[proc_macro_attribute]
@@ -76,8 +89,9 @@ pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
-/// Read a raw statement's rows into a struct by column name (D1336): `#[derive(Row)]` on a struct
-/// of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
+/// Read a raw statement's rows into a struct by column name (D1336).
+///
+/// `#[derive(Row)]` on a struct of named fields implements what `raw::query::<T>(sql)` needs. `Option<T>` fields read a column
 /// that can be NULL; `#[row(rename = "total")]` names the column when it is not the field's name.
 #[proc_macro_derive(Row, attributes(row))]
 pub fn derive_row(input: TokenStream) -> TokenStream {
@@ -87,8 +101,9 @@ pub fn derive_row(input: TokenStream) -> TokenStream {
     }
 }
 
-/// A named shape of a model's select list (D1336): `#[projection(Book)]` on a struct whose fields
-/// are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
+/// A named shape of a model's select list (D1336).
+///
+/// `#[projection(Book)]` on a struct whose fields are columns of `Book` of the same name and type (or `#[select(expr)]` for an expression, selected
 /// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
 #[proc_macro_attribute]
 pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
@@ -107,8 +122,9 @@ pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
-/// The closed family of a single-table-inheritance hierarchy: one variant per subtype,
-/// each holding the subtype's model, named like the variant of the discriminator enum it
+/// The closed family of a single-table-inheritance hierarchy.
+///
+/// One variant per subtype, each holding the subtype's model, named like the variant of the discriminator enum it
 /// stands for (`Firm(Firm)` is `Kind::Firm`). `#[sti_enum(base = Company, kind = Kind,
 /// column = kind)]`; a variant marked `#[base]` takes the rows whose discriminator is NULL.
 #[proc_macro_attribute]
@@ -131,8 +147,9 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 
 mod migration_list;
 
-/// Rails `scope :published, -> { .. }`: on an `impl Model` block, every fn marked `#[scope]`
-/// (taking the query first and returning it) becomes a model static (`Post::published()`)
+/// Rails `scope :published, -> { .. }`.
+///
+/// On an `impl Model` block, every fn marked `#[scope]` (taking the query first and returning it) becomes a model static (`Post::published()`)
 /// and a method of the `PostScopes` extension trait on the query, so scopes chain:
 /// `Post::published().recent().limit(5)`. Option: `crate = path`.
 #[proc_macro_attribute]
@@ -146,7 +163,7 @@ pub fn scopes(args: TokenStream, input: TokenStream) -> TokenStream {
 /// Marks a query fn of a `#[scopes]` block as a scope; on its own it is an error.
 #[proc_macro_attribute]
 pub fn scope(_args: TokenStream, item: TokenStream) -> TokenStream {
-    scopes::lone(item.into()).into()
+    scopes::lone(&item.into()).into()
 }
 
 mod scopes;
@@ -160,7 +177,7 @@ fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     for meta in metas {
         match &meta {
             Meta::NameValue(pair) if pair.path.is_ident("name") => {
-                name = string_value(&pair.value)?
+                name = string_value(&pair.value)?;
             }
             Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                 krate = Some(crate_path(&pair.value)?);
@@ -394,6 +411,10 @@ const RESERVED: &[&str] = &[
 // parsing
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::*;
 

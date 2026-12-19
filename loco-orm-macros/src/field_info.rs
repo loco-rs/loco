@@ -1,8 +1,12 @@
 //! What `#[model]` knows about a field (`FieldInfo`, `MorphInfo`) and the `#[validate(..)]` rules.
 
-use crate::*;
+use crate::{
+    context_variants, format_ident, last_ident, option_inner, path_value, quote, string_value,
+    Attribute, Error, Expr, Ident, Meta, Punctuated, Result, Spanned, ToTokens, Token, Tokens,
+    Type,
+};
 
-pub(crate) struct MorphTarget {
+pub struct MorphTarget {
     pub(crate) ty: Type,
     pub(crate) variant: Ident,
     pub(crate) stored: String,
@@ -11,7 +15,7 @@ pub(crate) struct MorphTarget {
     pub(crate) primary_key: Option<Ident>,
 }
 
-pub(crate) struct MorphInfo {
+pub struct MorphInfo {
     pub(crate) key_enum: Ident,
     pub(crate) record_enum: Ident,
     pub(crate) targets: Vec<MorphTarget>,
@@ -66,7 +70,7 @@ impl MorphInfo {
     }
 
     /// The type of a key enum variant: the target's key, `String` for `primary_key = col`.
-    pub(crate) fn variant_ty(&self, p: &Tokens, target: &MorphTarget) -> Tokens {
+    pub(crate) fn variant_ty(p: &Tokens, target: &MorphTarget) -> Tokens {
         let ty = &target.ty;
         if target.primary_key.is_some() {
             quote!(::std::string::String)
@@ -173,14 +177,14 @@ impl MorphInfo {
     }
 }
 
-pub(crate) enum FieldKind {
+pub enum FieldKind {
     Plain,
     Morph(Box<MorphInfo>),
 }
 
 /// `Model::__bind_at`: the bind of the column at one position of `COLUMNS`, each arm the same
 /// expression `__binds` writes for that column, so reading one column clones one value.
-pub(crate) fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
+pub fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
     if binds.is_empty() {
         return quote! {
             fn __bind_at(&self, _at: usize) -> ::core::option::Option<#p::Bind> {
@@ -204,12 +208,12 @@ pub(crate) fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
 
 /// Which managed timestamp a field is (SPEC §2.3).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Stamp {
+pub enum Stamp {
     Created,
     Updated,
 }
 
-pub(crate) struct FieldInfo {
+pub struct FieldInfo {
     pub(crate) ident: Ident,
     /// The type without `Option`.
     pub(crate) ty: Type,
@@ -287,15 +291,15 @@ pub(crate) struct FieldInfo {
     pub(crate) alias_of: Option<usize>,
 }
 
-pub(crate) fn opt_u32(v: Option<u32>) -> Tokens {
-    match v {
-        Some(n) => quote!(::core::option::Option::Some(#n)),
-        None => quote!(::core::option::Option::None),
-    }
+pub fn opt_u32(v: Option<u32>) -> Tokens {
+    v.map_or_else(
+        || quote!(::core::option::Option::None),
+        |n| quote!(::core::option::Option::Some(#n)),
+    )
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
-pub(crate) enum Generate {
+pub enum Generate {
     /// `generate = path`: `path()` fills it when the caller left it unset.
     Path(syn::Path),
     /// `generate`: a callback fills it with `Draft::set`; unset at the INSERT is `Blank`.
@@ -303,7 +307,7 @@ pub(crate) enum Generate {
 }
 
 /// One `#[validate]` rule, as the statement the model's check runs.
-pub(crate) struct Rule {
+pub struct Rule {
     /// The rule's name as written (`presence`, `length`, `unique`, ..), for `validators`.
     pub(crate) name: String,
     /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
@@ -327,7 +331,7 @@ impl FieldInfo {
     }
 
     /// S13 spike: a column that needs no per-column impl (a plain column without the rare features).
-    pub(crate) fn spike_plain(&self) -> bool {
+    pub(crate) const fn spike_plain(&self) -> bool {
         matches!(self.kind, FieldKind::Plain)
             && self.decimal_pq.is_none()
             && self.normalize.is_none()
@@ -346,20 +350,22 @@ impl FieldInfo {
 
 /// `add` with a message of the rule's own when it has one (Rails' `message:`): the kind
 /// stays typed, only the text changes.
-pub(crate) fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
-    match message {
-        Some(message) => quote! {
-            if let ::core::option::Option::Some(__k) = __r {
-                __e.add_kind_with(#col, __k, #message);
+pub fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
+    message.map_or_else(
+        || add.clone(),
+        |message| {
+            quote! {
+                if let ::core::option::Option::Some(__k) = __r {
+                    __e.add_kind_with(#col, __k, #message);
+                }
             }
         },
-        None => add.clone(),
-    }
+    )
 }
 
 /// `add`, then the refused value on the entry it added (Rails records `value:` in `errors.details`
 /// for `inclusion`, `exclusion`, `format`: `{error: :inclusion, value: "x"}`).
-pub(crate) fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
+pub fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
     quote! {
         let __bad = __r.is_some();
         #add
@@ -372,7 +378,7 @@ pub(crate) fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
 }
 
 /// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
-pub(crate) fn message_only(meta: &Meta) -> Result<Option<String>> {
+pub fn message_only(meta: &Meta) -> Result<Option<String>> {
     let Meta::List(list) = meta else {
         return Ok(None);
     };
@@ -388,7 +394,7 @@ pub(crate) fn message_only(meta: &Meta) -> Result<Option<String>> {
     Ok(message)
 }
 
-pub(crate) fn is_string(ty: &Type) -> bool {
+pub fn is_string(ty: &Type) -> bool {
     let inner = option_inner(ty).unwrap_or(ty);
     last_ident(inner).is_some_and(|name| name == "String")
 }
@@ -396,7 +402,7 @@ pub(crate) fn is_string(ty: &Type) -> bool {
 /// `#[validate(presence, length(minimum = 3, maximum = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
-pub(crate) fn parse_validate(
+pub fn parse_validate(
     attr: &Attribute,
     ident: &Ident,
     krate: &Tokens,
@@ -473,8 +479,8 @@ pub(crate) fn parse_validate(
             quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
-            ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
-            ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
+            ("on" | "when" | "unless", Meta::NameValue(_))
+            | ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
             ("uniqueness", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
@@ -533,18 +539,20 @@ pub(crate) fn parse_validate(
                         }
                     }
                 }
-                let conditions_tokens = match &conditions {
-                    Some(path) => quote! {
-                        ::core::option::Option::Some(#p::validate::cond_node(#path(__d)))
+                let conditions_tokens = conditions.as_ref().map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |path| {
+                        quote! {
+                            ::core::option::Option::Some(#p::validate::cond_node(#path(__d)))
+                        }
                     },
-                    None => quote!(::core::option::Option::None),
-                };
-                let add = match message {
-                    Some(message) => {
+                );
+                let add = message.map_or_else(
+                    || quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
+                    |message| {
                         quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
-                    }
-                    None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
-                };
+                    },
+                );
                 // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
                 let add = quote! {
                     #add
@@ -590,14 +598,7 @@ pub(crate) fn parse_validate(
                 } else {
                     quote!(#p::validate::absence(__v))
                 };
-                let add = match message {
-                    Some(message) => quote! {
-                        if let ::core::option::Option::Some(__k) = __r {
-                            __e.add_kind_with(#col, __k, #message);
-                        }
-                    },
-                    None => add.clone(),
-                };
+                let add = add_with(&col, &add, message);
                 quote! { let __r = #call; #add }
             }
             ("acceptance", Meta::Path(_)) => {
@@ -687,10 +688,10 @@ pub(crate) fn parse_validate(
                         (quote!(OnlyInteger), quote!(::core::option::Option::None)),
                     );
                 }
-                let push = match message {
-                    Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
-                    None => quote! { __e.add_kind(#col, __k); },
-                };
+                let push = message.map_or_else(
+                    || quote! { __e.add_kind(#col, __k); },
+                    |message| quote! { __e.add_kind_with(#col, __k, #message); },
+                );
                 // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
                 let record = quote! {
                     if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
@@ -852,7 +853,7 @@ pub(crate) fn parse_validate(
                         for pair in pairs {
                             match &pair {
                                 Meta::NameValue(pair) if pair.path.is_ident(key) => {
-                                    value = Some(pair.value.clone())
+                                    value = Some(pair.value.clone());
                                 }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                     message = Some(string_value(&pair.value)?);
@@ -920,12 +921,12 @@ pub(crate) fn parse_validate(
                     },
                     "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
                     _ => {
-                        let report = match message {
-                            Some(message) => {
+                        let report = message.map_or_else(
+                            || quote! { __e.add(#col, __m); },
+                            |message| {
                                 quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
-                            }
-                            None => quote! { __e.add(#col, __m); },
-                        };
+                            },
+                        );
                         quote! {
                             if let ::core::option::Option::Some(__x) = __v {
                                 if let ::core::result::Result::Err(__m) = (#value)(__x) {

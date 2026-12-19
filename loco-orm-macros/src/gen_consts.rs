@@ -1,8 +1,11 @@
 //! Delegated readers and the column and relation constants on the model.
 
-use crate::*;
+use crate::{
+    format_ident, pluralize, quote, snake_case, type_text, Error, FieldKind, Generator, Ident,
+    IdentExt, RelationKind, Result, Spanned, ToTokens, Tokens, Type,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     /// `#[delegated_type(role(A, B), over = field)]`: the class enum of a morph field and, per
     /// declaration, the types, class, name, scopes, predicates, accessors and builder.
     pub(crate) fn delegated_items(&self) -> Result<Tokens> {
@@ -413,10 +416,7 @@ impl<'a> Generator<'a> {
             .map(|f| {
                 let name = f.ident.to_string();
                 let keys = &f.stored;
-                match &f.stored_from {
-                    None => quote! { (#name, &[#(#keys),*] as &'static [&'static str]) },
-                    // A model that extends another's store: the parent's keys first, then its own.
-                    Some(parent) => quote! {{
+                f.stored_from.as_ref().map_or_else(|| quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }, |parent| quote! {{
                         static KEYS: ::std::sync::OnceLock<::std::vec::Vec<&'static str>> = ::std::sync::OnceLock::new();
                         let all = KEYS.get_or_init(|| {
                             let mut all: ::std::vec::Vec<&'static str> = <#parent>::stored_attributes()
@@ -428,8 +428,7 @@ impl<'a> Generator<'a> {
                             all
                         });
                         (#name, all.as_slice())
-                    }},
-                }
+                    }})
             });
         let store_checks = self
             .fields
@@ -451,43 +450,32 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let initial_tokens: Vec<Tokens> = self
-            .fields
-            .iter()
-            .filter_map(|f| {
-                let column = &f.column;
-                if let Some(path) = &f.initial {
-                    return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
-                }
-                // A new record starts at version 0 (Rails `column_defaults["lock_version"]`).
-                if f.lock_version {
-                    let wide = f.ty.to_token_stream().to_string().contains("i64");
-                    return Some(if wide {
-                        quote! { (#column, #p::Bind::I64(0)) }
-                    } else {
-                        quote! { (#column, #p::Bind::I32(0)) }
-                    });
-                }
-                if !f.secure_initialize {
-                    return None;
-                }
-                let length = f.secure_token?;
-                Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
-            })
-            .collect();
-        let transient_initial: Vec<Tokens> = self
-            .transients
-            .iter()
-            .filter_map(|f| {
-                let path = f.initial.as_ref()?;
-                let column = format!("~{}", f.ident.unraw());
-                Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
-            })
-            .collect();
-        let initial_tokens: Vec<Tokens> = initial_tokens
-            .into_iter()
-            .chain(transient_initial)
-            .collect();
+        let initial_tokens = self.fields.iter().filter_map(|f| {
+            let column = &f.column;
+            if let Some(path) = &f.initial {
+                return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
+            }
+            // A new record starts at version 0 (Rails `column_defaults["lock_version"]`).
+            if f.lock_version {
+                let wide = f.ty.to_token_stream().to_string().contains("i64");
+                return Some(if wide {
+                    quote! { (#column, #p::Bind::I64(0)) }
+                } else {
+                    quote! { (#column, #p::Bind::I32(0)) }
+                });
+            }
+            if !f.secure_initialize {
+                return None;
+            }
+            let length = f.secure_token?;
+            Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
+        });
+        let transient_initial = self.transients.iter().filter_map(|f| {
+            let path = f.initial.as_ref()?;
+            let column = format!("~{}", f.ident.unraw());
+            Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+        });
+        let initial_tokens: Vec<Tokens> = initial_tokens.chain(transient_initial).collect();
         let create = self.writable.then(|| {
             quote! {
                 /// What `new()` holds already (`#[column(initial = f)]`): the attribute defaults, each

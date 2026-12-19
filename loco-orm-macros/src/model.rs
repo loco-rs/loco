@@ -1,8 +1,13 @@
 //! `#[model]`: the entry (`model_impl`), the `Debug` impl and the `Generator` that writes the items.
 
-use crate::*;
+use crate::{
+    crate_tokens, format_ident, inject_implied_fields, inline_fns, parse_delegated, parse_field,
+    parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
+    DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, ItemStruct, ModelArgs,
+    RelationDecl, RelationKind, Result, Spanned, Stamp, Tokens, Type, Visibility, RESERVED,
+};
 
-pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let args = parse_model_args(args)?;
     let mut item: ItemStruct = syn::parse2(input)?;
     if !item.generics.params.is_empty() {
@@ -214,11 +219,9 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 .iter()
                 .map(|c| if c == key { derived.clone() } else { c.clone() })
                 .collect();
-            if fks.len() == 1 {
-                // One constraint, the key: the ordinary one-column link.
-                relation.foreign_key = Some(fks[0].clone());
-            } else {
-                relation.foreign_key = Some(fks[0].clone());
+            // With one constraint (the key) this is the ordinary one-column link.
+            relation.foreign_key = Some(fks[0].clone());
+            if fks.len() != 1 {
                 relation.foreign_key_rest = fks[1..].to_vec();
                 if relation.primary_key.is_none() {
                     relation.primary_key = Some(args.constraints[0].clone());
@@ -385,11 +388,7 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
 }
 
 /// The `Debug` of a model (D254): the derived output, one `Show` hook per column for `filter_attributes`.
-pub(crate) fn debug_impl(
-    item: &ItemStruct,
-    fields: &[FieldInfo],
-    krate: Option<&syn::Path>,
-) -> Tokens {
+pub fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
     let krate = crate_tokens(krate);
     let p = quote!(#krate::__private);
     let model = &item.ident;
@@ -421,7 +420,7 @@ pub(crate) fn debug_impl(
     }
 }
 
-pub(crate) struct Generator<'a> {
+pub struct Generator<'a> {
     pub(crate) vis: &'a Visibility,
     pub(crate) model: &'a Ident,
     pub(crate) model_name: String,
@@ -476,7 +475,7 @@ pub(crate) struct Generator<'a> {
 }
 
 /// What `Generator::new` takes from the parsed struct besides the item and its arguments.
-pub(crate) struct Parts<'a> {
+pub struct Parts<'a> {
     pub(crate) fields: &'a [FieldInfo],
     pub(crate) transients: &'a [FieldInfo],
     pub(crate) relations: &'a [RelationDecl],
@@ -640,7 +639,7 @@ impl<'a> Generator<'a> {
     }
 
     /// Whether the model implements `Keyed`: one key field or a composite key.
-    pub(crate) fn has_key(&self) -> bool {
+    pub(crate) const fn has_key(&self) -> bool {
         self.key.is_some() || !self.composite.is_empty()
     }
 

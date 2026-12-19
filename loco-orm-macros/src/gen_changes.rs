@@ -1,8 +1,8 @@
 //! The changeset setters, the loaded wrapper and the polymorphic key enums.
 
-use crate::*;
+use crate::{format_ident, quote, FieldKind, Generator, IdentExt, MorphInfo, RelationKind, Tokens};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     pub(crate) fn changes(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
@@ -511,7 +511,7 @@ impl<'a> Generator<'a> {
             let loaded_name = format_ident!("{}Loaded", key_enum);
             let key_variants = morph.targets.iter().map(|target| {
                 let variant = &target.variant;
-                let key_ty = morph.variant_ty(&p, target);
+                let key_ty = MorphInfo::variant_ty(&p, target);
                 quote! { #variant(#key_ty) }
             });
             let record_variants = morph.targets.iter().map(|target| {
@@ -540,7 +540,7 @@ impl<'a> Generator<'a> {
             let key_tys: Vec<Tokens> = morph
                 .targets
                 .iter()
-                .map(|t| morph.variant_ty(&p, t))
+                .map(|t| MorphInfo::variant_ty(&p, t))
                 .collect();
             let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
             let ser_bound = key_tys

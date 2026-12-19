@@ -4,7 +4,7 @@
 //! open connection, through sqlx's `lock_handle`), and [`interrupt::interrupt`] (a running
 //! statement stopped from another thread).
 //!
-//! Rails' SQLite3 `strict: true` option makes SQLite stop reading a double-quoted token that
+//! Rails' `SQLite3` `strict: true` option makes SQLite stop reading a double-quoted token that
 //! names no column as a string literal. SQLite exposes that only per connection, through
 //! `sqlite3_db_config(SQLITE_DBCONFIG_DQS_DML / DQS_DDL)`; sqlx has no option for it.
 

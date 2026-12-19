@@ -3,7 +3,7 @@
 //! A SQLite auto-extension (registered once per process, as in `strict`) runs inside
 //! `sqlite3_open_v2` for connections opened on a thread named with [`THREAD_PREFIX`]. It gives
 //! the connection a token, records the connection under it, and adds the SQL function
-//! [`TOKEN_FUNCTION`]`()`, which returns the token. Closing the connection drops the function,
+//! [`TOKEN_FUNCTION`], which returns the token. Closing the connection drops the function,
 //! and the function's destructor removes the record. [`interrupt`] calls `sqlite3_interrupt`
 //! while holding the same lock as that destructor, so it only ever reaches an open connection.
 
@@ -54,6 +54,7 @@ pub fn install_interrupt_hook() -> Result<(), i32> {
 
 /// Interrupt the statement running on the connection with this token (`sqlite3_interrupt`).
 /// Returns whether that connection is still open. Safe from any thread.
+#[must_use]
 pub fn interrupt(token: i64) -> bool {
     let open = open();
     let Some(&db) = open.get(&token) else {
@@ -65,6 +66,7 @@ pub fn interrupt(token: i64) -> bool {
     // from any thread on an open connection; it takes no connection mutex, so it cannot wait on
     // a close that waits on this lock.
     unsafe { sqlite3_interrupt(db as *mut sqlite3) };
+    drop(open);
     true
 }
 

@@ -11,7 +11,7 @@ async fn main() {
         .execute(&mut c).await.unwrap();
     for i in 0..1000 {
         sqlx::query("INSERT INTO u(name,email,age,score,created_at,updated_at) VALUES(?,?,?,?,'2024-01-02 03:04:05.123456','2024-01-02 03:04:05.123456')")
-            .bind(format!("user{i}")).bind(format!("u{i}@x.com")).bind(i).bind(i as f64 * 1.5)
+            .bind(format!("user{i}")).bind(format!("u{i}@x.com")).bind(i).bind(f64::from(i) * 1.5)
             .execute(&mut c).await.unwrap();
     }
     let sql = "SELECT id,name,email,age,score,created_at,updated_at FROM u ORDER BY id LIMIT 100";
@@ -82,7 +82,7 @@ async fn main() {
                 .fetch_optional(&mut c)
                 .await
                 .unwrap();
-            tot += r.is_some() as usize;
+            tot += usize::from(r.is_some());
         }
         println!(
             "sqlx   point read: {:.1} us/op",

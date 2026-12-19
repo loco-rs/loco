@@ -17,7 +17,7 @@ use syn::{
 };
 
 /// `#[scopes]` / `#[scopes(crate = loco_rs::orm)]`.
-pub(crate) fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(args)?;
     for meta in metas {
@@ -226,7 +226,7 @@ fn unself(tokens: &impl quote::ToTokens, model: &Type) -> Tokens {
 }
 
 /// `#[scope]` outside a `#[scopes]` block.
-pub(crate) fn lone(item: Tokens) -> Tokens {
+pub fn lone(item: &Tokens) -> Tokens {
     let span = item.span();
     let err = Error::new(
         span,
@@ -237,6 +237,10 @@ pub(crate) fn lone(item: Tokens) -> Tokens {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed unwrap is the failing test"
+)]
 mod tests {
     use super::{expand, lone};
     use quote::quote;
@@ -278,7 +282,7 @@ mod tests {
             #[scope] fn b(q: Query<Tag>) -> Query<Tag> { q }
         }))
         .contains("same query type"));
-        assert!(lone(quote!(
+        assert!(lone(&quote!(
             fn f() {}
         ))
         .to_string()

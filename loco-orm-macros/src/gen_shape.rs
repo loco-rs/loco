@@ -1,8 +1,11 @@
 //! The create shape (`NewPost`) and the params struct.
 
-use crate::*;
+use crate::{
+    format_ident, quote, FieldInfo, FieldKind, Generate, Generator, Ident, IdentExt, RelationKind,
+    Tokens,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     /// `Model::__generated`: the columns the caller left unset get their `#[column(generate = path)]`
     /// value or secure token, then the normalizers run, before anything validates or writes.
     pub(crate) fn generated_values(&self) -> Tokens {
@@ -121,9 +124,10 @@ impl<'a> Generator<'a> {
                 bounds.push(quote!(#ty: ::core::default::Default));
             } else {
                 fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
-                reads.push(match field.param_skip {
-                    true => quote!(#ident: ::core::option::Option::None,),
-                    false => quote!(#ident: __m.opt(#key)?,),
+                reads.push(if field.param_skip {
+                    quote!(#ident: ::core::option::Option::None,)
+                } else {
+                    quote!(#ident: __m.opt(#key)?,)
                 });
                 binds.push(quote!(#p::put(&mut __v, #column, self.#ident.as_ref());));
             }
@@ -143,9 +147,10 @@ impl<'a> Generator<'a> {
             idents.push(ident);
             if field.nullable || field.param_skip {
                 fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
-                reads.push(match field.param_skip {
-                    true => quote!(#ident: ::core::option::Option::None,),
-                    false => quote!(#ident: __m.opt(#key)?,),
+                reads.push(if field.param_skip {
+                    quote!(#ident: ::core::option::Option::None,)
+                } else {
+                    quote!(#ident: __m.opt(#key)?,)
                 });
                 binds.push(quote! {
                     if let ::core::option::Option::Some(__k) = &self.#ident {
@@ -255,18 +260,20 @@ impl<'a> Generator<'a> {
             let (ident, ty) = (&field.ident, &field.ty);
             let key = ident.unraw().to_string();
             let null = field.nullable && !field.transient;
-            let (ty_full, read, put) = match null {
-                true => (
+            let (ty_full, read, put) = if null {
+                (
                     quote!(::core::option::Option<#ty>),
                     quote!(__m.given(#key)?),
                     quote!(#p::put_null),
-                ),
-                false => (quote!(#ty), quote!(__m.opt(#key)?), quote!(#p::put)),
+                )
+            } else {
+                (quote!(#ty), quote!(__m.opt(#key)?), quote!(#p::put))
             };
             fields.push(quote!(pub #ident: ::core::option::Option<#ty_full>,));
-            reads.push(match field.param_skip {
-                true => quote!(#ident: ::core::option::Option::None,),
-                false => quote!(#ident: #read,),
+            reads.push(if field.param_skip {
+                quote!(#ident: ::core::option::Option::None,)
+            } else {
+                quote!(#ident: #read,)
             });
             sets.push(quote!(#put(&mut __v, #column, self.#ident.as_ref());));
             if !field.param_skip {

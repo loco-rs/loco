@@ -7,7 +7,7 @@ use proc_macro2::TokenStream as Tokens;
 use quote::quote;
 
 /// One column of the model, as the statements need it.
-pub(crate) struct SqlColumn<'a> {
+pub struct SqlColumn<'a> {
     /// The column name.
     pub(crate) name: &'a str,
     /// The primary key column.
@@ -87,7 +87,7 @@ fn update(table: &str, key: &str, written: &[&str], postgres: bool) -> String {
 
 /// `Model::__static_sql` for a model with one key column and plain columns over a table named
 /// without a schema; `None` (no override, the trait's default) for any other.
-pub(crate) fn static_sql_fn(
+pub fn static_sql_fn(
     krate: &Tokens,
     table: &str,
     key: &str,

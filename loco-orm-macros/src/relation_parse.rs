@@ -1,9 +1,12 @@
 //! Relation attributes (`#[belongs_to]`, `#[has_many]`, ..): `RelationDecl` and `parse_relation`.
 
-use crate::*;
+use crate::{
+    format_ident, quote, Attribute, Error, Expr, ExprLit, Ident, IdentExt, Lit, Parse, ParseStream,
+    Punctuated, Result, Spanned, Token, Tokens, Type,
+};
 
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum RelationKind {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RelationKind {
     BelongsTo,
     HasMany,
     HasOne,
@@ -12,7 +15,7 @@ pub(crate) enum RelationKind {
 }
 
 /// The names of `(a, b, ..)`: two to four plain identifiers.
-pub(crate) fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
+pub fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
     let mut names = Vec::new();
     for item in &tuple.elems {
         match item {
@@ -33,7 +36,7 @@ pub(crate) fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
 
 /// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
 /// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
-pub(crate) fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: &Tokens) -> Tokens {
+pub fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: &Tokens) -> Tokens {
     let fields = relation
         .foreign_key
         .iter()
@@ -42,7 +45,7 @@ pub(crate) fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: &Token
     quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))())
 }
 
-pub(crate) struct RelationDecl {
+pub struct RelationDecl {
     pub(crate) kind: RelationKind,
     pub(crate) name: Ident,
     pub(crate) target: Type,
@@ -137,7 +140,7 @@ pub(crate) struct RelationDecl {
 }
 
 #[derive(Default)]
-pub(crate) struct NestedDecl {
+pub struct NestedDecl {
     pub(crate) allow_destroy: bool,
     pub(crate) update_only: bool,
     pub(crate) index_errors: bool,
@@ -152,13 +155,13 @@ pub(crate) struct NestedDecl {
     pub(crate) reject: Option<NestedReject>,
 }
 
-pub(crate) enum NestedReject {
+pub enum NestedReject {
     AllBlank,
     Empty,
     With(Expr),
 }
 
-pub(crate) struct RelationBody {
+pub struct RelationBody {
     pub(crate) name: Ident,
     pub(crate) target: Type,
     pub(crate) options: Vec<(Ident, Expr)>,
@@ -201,7 +204,7 @@ impl Parse for RelationBody {
     }
 }
 
-pub(crate) fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
+pub fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
     match value {
         Expr::Path(path) if path.path.get_ident().is_some() => Ok(path
             .path
@@ -215,7 +218,7 @@ pub(crate) fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
     }
 }
 
-pub(crate) fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
+pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
     let body: RelationBody = attr.parse_args()?;
     let mut decl = RelationDecl {
         kind,
@@ -273,7 +276,7 @@ pub(crate) fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<Rel
         match name.as_str() {
             "join_table" if kind == RelationKind::Habtm => decl.join_table = Some(literal(&value)?),
             "foreign_key" if kind == RelationKind::Habtm => {
-                decl.habtm_self = Some(literal(&value)?)
+                decl.habtm_self = Some(literal(&value)?);
             }
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);

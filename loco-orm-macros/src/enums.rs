@@ -1,10 +1,13 @@
 //! `#[db_enum]` and `#[sti_enum]`.
 
-use crate::*;
+use crate::{
+    crate_path, crate_tokens, quote, snake_case, Error, Expr, Fields, IdentExt, ItemEnum, Meta,
+    Punctuated, Result, Span, Spanned, ToTokens, Token, Tokens,
+};
 
 /// One `on(Model::column, ..)` binding of a `#[db_enum]`: Rails' `enum :column, [..], prefix:, suffix:, scopes:,
 /// instance_methods:` on the model that owns the column.
-pub(crate) struct EnumBinding {
+pub struct EnumBinding {
     pub(crate) model: syn::Path,
     pub(crate) column: syn::Ident,
     pub(crate) prefix: Option<String>,
@@ -14,7 +17,7 @@ pub(crate) struct EnumBinding {
 }
 
 /// `prefix = true` (the column's name), `prefix = "in"` (that text).
-pub(crate) fn enum_affix(value: &Expr, column: &str) -> Result<Option<String>> {
+pub fn enum_affix(value: &Expr, column: &str) -> Result<Option<String>> {
     match value {
         Expr::Lit(lit) => match &lit.lit {
             syn::Lit::Bool(b) if b.value => Ok(Some(column.to_owned())),
@@ -32,7 +35,7 @@ pub(crate) fn enum_affix(value: &Expr, column: &str) -> Result<Option<String>> {
     }
 }
 
-pub(crate) fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
+pub fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut iter = metas.iter();
     let Some(Meta::Path(target)) = iter.next() else {
@@ -42,7 +45,7 @@ pub(crate) fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
         ));
     };
     let mut segments: Vec<_> = target.segments.iter().cloned().collect();
-    let Some(last) = segments.pop() else {
+    let Some(tail) = segments.pop() else {
         return Err(Error::new(
             target.span(),
             "`on(Model::column)` names a column",
@@ -58,7 +61,7 @@ pub(crate) fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
         leading_colon: target.leading_colon,
         segments: segments.into_iter().collect(),
     };
-    let column = last.ident;
+    let column = tail.ident;
     let column_text = column.unraw().to_string();
     let mut out = EnumBinding {
         model,
@@ -94,7 +97,7 @@ pub(crate) fn enum_binding(list: &syn::MetaList) -> Result<EnumBinding> {
 }
 
 /// Rails' `detect_enum_conflict!`: the value names that would shadow what a model or its queries already answer to.
-pub(crate) const RESERVED_CLASS_METHODS: &[(&str, &str)] = &[
+pub const RESERVED_CLASS_METHODS: &[(&str, &str)] = &[
     ("new", "Loco"),
     ("public", "Loco"),
     ("private", "Loco"),
@@ -109,15 +112,15 @@ pub(crate) const RESERVED_CLASS_METHODS: &[(&str, &str)] = &[
     ("scope_for_create", "Query"),
 ];
 
-pub(crate) const RESERVED_INSTANCE_METHODS: &[&str] =
+pub const RESERVED_INSTANCE_METHODS: &[&str] =
     &["id", "valid", "save", "change", "reload", "delete"];
 
 /// Enum (column) names Rails refuses: `columns`, `logger` and `attributes` are methods of every model.
-pub(crate) const RESERVED_ENUM_NAMES: &[(&str, bool)] =
+pub const RESERVED_ENUM_NAMES: &[(&str, bool)] =
     &[("column", true), ("logger", false), ("attributes", false)];
 
 /// The scopes, predicates and bang setters Rails' `enum` generates for one bound column.
-pub(crate) fn enum_methods(
+pub fn enum_methods(
     binding: &EnumBinding,
     enum_name: &syn::Ident,
     variants: &[syn::Ident],
@@ -268,7 +271,7 @@ pub(crate) fn enum_methods(
     })
 }
 
-pub(crate) fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
     // `snake_case` variant name for an integer or float one.
     let item: ItemEnum = syn::parse2(input)?;
@@ -286,7 +289,7 @@ pub(crate) fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     continue;
                 }
                 Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => {
-                    by_name = true
+                    by_name = true;
                 }
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate_path = Some(crate_path(&pair.value)?);
@@ -355,7 +358,7 @@ pub(crate) fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     })
 }
 
-pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
@@ -447,20 +450,24 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
         variants.push(variant.ident.clone());
         stored.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
-    let (logical, to_bind, from_text, label) = match &native {
-        Some(ty) => (
-            quote!(#p::LogicalType::Enum(#ty)),
-            quote!(#p::Bind::Enum(#ty, ::std::string::String::from(#p::DbEnum::as_db(self)))),
-            quote!(#p::Bind::Text(text) | #p::Bind::Enum(_, text)),
-            quote!(row.get_enum_label(index)?),
-        ),
-        None => (
-            quote!(#p::LogicalType::Text),
-            quote!(#p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))),
-            quote!(#p::Bind::Text(text)),
-            quote!(row.get_string(index)?),
-        ),
-    };
+    let (logical, to_bind, from_text, label) = native.as_ref().map_or_else(
+        || {
+            (
+                quote!(#p::LogicalType::Text),
+                quote!(#p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))),
+                quote!(#p::Bind::Text(text)),
+                quote!(row.get_string(index)?),
+            )
+        },
+        |ty| {
+            (
+                quote!(#p::LogicalType::Enum(#ty)),
+                quote!(#p::Bind::Enum(#ty, ::std::string::String::from(#p::DbEnum::as_db(self)))),
+                quote!(#p::Bind::Text(text) | #p::Bind::Enum(_, text)),
+                quote!(row.get_enum_label(index)?),
+            )
+        },
+    );
     // A native enum is also an array element: `Vec<Mood>` is `mood[]` (D783).
     let array_item = native.as_ref().map(|ty| {
         quote! {
@@ -495,11 +502,11 @@ pub(crate) fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
         &p,
         name,
         &name_text,
-        logical,
-        to_bind,
-        quote!(#from_text => <#name as #p::DbEnum>::from_db(text)),
-        label,
-        quote!(<#name as #p::DbEnum>::from_db(&text)),
+        &logical,
+        &to_bind,
+        &quote!(#from_text => <#name as #p::DbEnum>::from_db(text)),
+        &label,
+        &quote!(<#name as #p::DbEnum>::from_db(&text)),
         "text",
     );
     Ok(quote! {
@@ -535,11 +542,11 @@ fn scalar_enum_impls(
     p: &Tokens,
     name: &syn::Ident,
     name_text: &str,
-    logical: Tokens,
-    to_bind: Tokens,
-    from_bind_arm: Tokens,
-    fetch: Tokens,
-    parse: Tokens,
+    logical: &Tokens,
+    to_bind: &Tokens,
+    from_bind_arm: &Tokens,
+    fetch: &Tokens,
+    parse: &Tokens,
     bound: &str,
 ) -> Tokens {
     let bound = syn::Ident::new(bound, proc_macro2::Span::call_site());
@@ -600,7 +607,7 @@ fn scalar_enum_impls(
 
 /// `#[db_enum(int)]`: a unit-variant enum stored in an integer column. Every variant names
 /// its stored integer as its discriminant (`Reading = 2`), like Rails' `enum :x, { reading: 2 }`.
-pub(crate) fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
+pub fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
     let name = &item.ident;
     let name_text = name.to_string();
     let mut variants = Vec::new();
@@ -632,11 +639,11 @@ pub(crate) fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
         p,
         name,
         &name_text,
-        quote!(#p::LogicalType::Integer),
-        quote!(#p::Bind::I32(#p::DbIntEnum::as_int(self))),
-        quote!(#p::Bind::I32(value) => <#name as #p::DbIntEnum>::from_int(*value)),
-        quote!(row.get_i32(index)?),
-        quote!(<#name as #p::DbIntEnum>::from_int(stored)),
+        &quote!(#p::LogicalType::Integer),
+        &quote!(#p::Bind::I32(#p::DbIntEnum::as_int(self))),
+        &quote!(#p::Bind::I32(value) => <#name as #p::DbIntEnum>::from_int(*value)),
+        &quote!(row.get_i32(index)?),
+        &quote!(<#name as #p::DbIntEnum>::from_int(stored)),
         "stored",
     );
     Ok(quote! {
@@ -664,7 +671,7 @@ pub(crate) fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
 
 /// `#[db_enum(float)]`: a unit-variant enum stored in a float column. Every variant names its
 /// stored value with `#[stored(0.5)]`, like Rails' `enum :rating, { medium: 0.5 }`.
-pub(crate) fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
+pub fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
     let name = item.ident.clone();
     let name = &name;
     let name_text = name.to_string();
@@ -707,11 +714,11 @@ pub(crate) fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         p,
         name,
         &name_text,
-        quote!(#p::LogicalType::Double),
-        quote!(#p::Bind::F64(#p::DbFloatEnum::as_float(self))),
-        quote!(#p::Bind::F64(value) => <#name as #p::DbFloatEnum>::from_float(*value)),
-        quote!(row.get_f64(index)?),
-        quote!(<#name as #p::DbFloatEnum>::from_float(stored)),
+        &quote!(#p::LogicalType::Double),
+        &quote!(#p::Bind::F64(#p::DbFloatEnum::as_float(self))),
+        &quote!(#p::Bind::F64(value) => <#name as #p::DbFloatEnum>::from_float(*value)),
+        &quote!(row.get_f64(index)?),
+        &quote!(<#name as #p::DbFloatEnum>::from_float(stored)),
         "stored",
     );
     Ok(quote! {
@@ -736,7 +743,7 @@ pub(crate) fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
 }
 
 /// The `f64` of a float literal, optionally negative (`#[stored(-0.5)]`).
-pub(crate) fn float_literal(expr: &Expr) -> Result<f64> {
+pub fn float_literal(expr: &Expr) -> Result<f64> {
     let bad = || {
         Error::new(
             expr.span(),
@@ -756,7 +763,7 @@ pub(crate) fn float_literal(expr: &Expr) -> Result<f64> {
 }
 
 /// The `i32` of an integer literal discriminant, optionally negative.
-pub(crate) fn int_discriminant(expr: &Expr) -> Result<i32> {
+pub fn int_discriminant(expr: &Expr) -> Result<i32> {
     let bad = || {
         Error::new(
             expr.span(),
@@ -783,7 +790,7 @@ pub(crate) fn int_discriminant(expr: &Expr) -> Result<i32> {
     }
 }
 
-pub(crate) fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
     let (mut base, mut kind, mut column, mut krate) = (None, None, None, None);
     for meta in &metas {

@@ -1,8 +1,11 @@
 //! `Generator::module`: the model's module (`mod post`) of column markers, and the markers of polymorphic fields.
 
-use crate::*;
+use crate::{
+    format_ident, is_numeric, quote, quote_spanned, snake_case, type_text, FieldInfo, FieldKind,
+    Generator, Ident, IdentExt, MorphInfo, Result, Tokens, Type,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     pub(crate) fn module(&self) -> Result<Tokens> {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
@@ -293,11 +296,15 @@ impl<'a> Generator<'a> {
         let decoys_before = decoys.len();
         self.relation_markers(&mut items, &mut decoys, &mut checks)?;
         for d in decoys.iter().skip(decoys_before) {
+            #[allow(
+                clippy::expect_used,
+                reason = "the decoy was built as a marker whose third token is the name ident"
+            )]
             let name: syn::Ident = syn::parse2(
                 d.clone()
                     .into_iter()
                     .nth(2)
-                    .map(|t| t.into())
+                    .map(std::convert::Into::into)
                     .unwrap_or_default(),
             )
             .expect("relation marker name");
@@ -437,7 +444,7 @@ impl<'a> Generator<'a> {
             .iter()
             .zip(&key_lists)
             .map(|(target, list)| {
-                let key_ty = morph.variant_ty(&p, target);
+                let key_ty = MorphInfo::variant_ty(&p, target);
                 quote! {
                     let mut #list: ::std::vec::Vec<#key_ty> = ::std::vec::Vec::new();
                 }

@@ -11,7 +11,7 @@
 use proc_macro2::{Delimiter, Group, Ident, Punct, Spacing, Span, TokenStream, TokenTree};
 
 /// `tokens` with `#[inline]` in front of every `fn` item that has a body, at any depth.
-pub(crate) fn inline_fns(tokens: TokenStream) -> TokenStream {
+pub fn inline_fns(tokens: TokenStream) -> TokenStream {
     let trees: Vec<TokenTree> = tokens.into_iter().collect();
     let mut out: Vec<TokenTree> = Vec::with_capacity(trees.len() + 8);
     // Where the item that is being copied started in `out` (after its attributes): the place

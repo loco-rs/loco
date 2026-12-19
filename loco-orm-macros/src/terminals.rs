@@ -9,7 +9,7 @@ use syn::{
     TraitItem, Type, TypeParamBound, Visibility, WherePredicate,
 };
 
-pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
+pub fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens> {
     let p: syn::Path = if args.is_empty() {
         syn::parse_quote!(::loco_orm)
     } else {
@@ -273,20 +273,24 @@ impl Terminal {
             >
         };
         let twin = format_ident!("__in_{}", sig.ident);
-        let body = match inline {
-            Some(block) => quote! {
-                #[allow(dead_code)]
-                type #ty = #p::Current;
-                let __db = #p::Current::get()?;
-                #(#binds)*
-                let __out: #output = #block;
-                __out
+        let body = inline.map_or_else(
+            || {
+                quote! {
+                    let __db = #p::Current::get()?;
+                    Self::#twin::<#(#turbofish),*>(#(#args),*).await
+                }
             },
-            None => quote! {
-                let __db = #p::Current::get()?;
-                Self::#twin::<#(#turbofish),*>(#(#args),*).await
+            |block| {
+                quote! {
+                    #[allow(dead_code)]
+                    type #ty = #p::Current;
+                    let __db = #p::Current::get()?;
+                    #(#binds)*
+                    let __out: #output = #block;
+                    __out
+                }
             },
-        };
+        );
         quote!(#(#attrs)* #vis #wrapper { #p::exec::Run::__lazy(move || async move { #body }) })
     }
 }

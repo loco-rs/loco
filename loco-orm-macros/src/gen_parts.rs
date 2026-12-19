@@ -1,8 +1,11 @@
 //! Pieces of the `Model` impl (callbacks, validation, counter caches, touches) and the relation traits of the model module.
 
-use crate::*;
+use crate::{
+    composite_fk_key, format_ident, quote, quote_spanned, FieldKind, Generator, Ident, IdentExt,
+    RelationKind, Spanned, Tokens, Type,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
         let krate = &self.krate;
@@ -243,7 +246,7 @@ impl<'a> Generator<'a> {
                 });
             }
             // `#[polymorphic(.., required)]` (D260): the row the reference names exists.
-            for field in self.fields.iter() {
+            for field in self.fields {
                 let FieldKind::Morph(morph) = &field.kind else {
                     continue;
                 };
@@ -357,10 +360,7 @@ impl<'a> Generator<'a> {
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
                 let touch_cols = if relation.touch {
-                    match &relation.touch_column {
-                        Some(col) => quote! { &[#p::column_name(<#target>::#col)] },
-                        None => quote! { &[] },
-                    }
+                    relation.touch_column.as_ref().map_or_else(|| quote! { &[] }, |col| quote! { &[#p::column_name(<#target>::#col)] })
                 } else {
                     quote! { &[] }
                 };

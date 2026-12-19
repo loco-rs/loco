@@ -1,9 +1,12 @@
 //! `#[model(..)]` arguments: `ModelArgs` and its parsers.
 
-use crate::*;
+use crate::{
+    context_variants, quote, Error, Expr, ExprLit, Ident, Lit, Meta, Punctuated, Result, Span,
+    Spanned, Token, Tokens,
+};
 
 #[derive(Default)]
-pub(crate) struct ModelArgs {
+pub struct ModelArgs {
     pub(crate) table: Option<String>,
     /// `#[model(view)]`: read-only; keyed only by an explicit `#[primary_key]`.
     pub(crate) view: bool,
@@ -19,7 +22,7 @@ pub(crate) struct ModelArgs {
     /// `#[model(inspect)]`: the application provides `impl Inspect for Model` (D3601).
     pub(crate) inspect: bool,
     /// `#[model(wire)]`: the record can be rebuilt from named column values (`Model::__from_named`), as the wire
-    /// formats (MessagePack, Rails' YAML) need.
+    /// formats (`MessagePack`, Rails' YAML) need.
     pub(crate) wire: bool,
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
@@ -82,7 +85,7 @@ pub(crate) struct ModelArgs {
 /// to_param = field, param_delimiter = "..")]` (D255): Rails' class attributes of
 /// `ActiveRecord::Integration`, fixed per model.
 #[derive(Default, Clone)]
-pub(crate) struct Extras {
+pub struct Extras {
     pub(crate) cache_versioning: bool,
     pub(crate) collection_cache_versioning: bool,
     pub(crate) cache_format: Option<Ident>,
@@ -98,7 +101,7 @@ pub(crate) struct Extras {
 
 /// A subtype's discriminator field and the kinds it covers: its own (the first) and its
 /// descendants'.
-pub(crate) struct StiArgs {
+pub struct StiArgs {
     pub(crate) column: Ident,
     pub(crate) kinds: Vec<Expr>,
     /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
@@ -112,7 +115,7 @@ pub(crate) struct StiArgs {
     pub(crate) default: Option<Expr>,
 }
 
-pub(crate) fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
+pub fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut column = None;
     let mut kinds = Vec::new();
@@ -187,7 +190,7 @@ pub(crate) fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
 
 /// `dependent: ..` as an `Option<Dependent>`; any other word than `delete`, `delete_all` and
 /// `nullify` is `other`.
-pub(crate) fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
+pub fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
     let restrict_word = other;
     let other = Ident::new(other, Span::call_site());
     match dependent.map(ToString::to_string).as_deref() {
@@ -209,7 +212,7 @@ pub(crate) fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &st
 }
 
 /// `crate = loco_rs::orm`: where the ORM crate is reachable from the application.
-pub(crate) fn crate_path(value: &Expr) -> Result<syn::Path> {
+pub fn crate_path(value: &Expr) -> Result<syn::Path> {
     match value {
         Expr::Path(path) => Ok(path.path.clone()),
         other => Err(Error::new(
@@ -220,12 +223,12 @@ pub(crate) fn crate_path(value: &Expr) -> Result<syn::Path> {
 }
 
 /// The path as a prefix for generated code; `::loco_orm` when none was given.
-pub(crate) fn crate_tokens(path: Option<&syn::Path>) -> Tokens {
+pub fn crate_tokens(path: Option<&syn::Path>) -> Tokens {
     path.map_or_else(|| quote!(::loco_orm), |path| quote!(#path))
 }
 
 /// The path of `key = path`, or an error with `message` at the value.
-pub(crate) fn path_value(expr: &Expr, message: &str) -> Result<syn::Path> {
+pub fn path_value(expr: &Expr, message: &str) -> Result<syn::Path> {
     match expr {
         Expr::Path(path) => Ok(path.path.clone()),
         other => Err(Error::new(other.span(), message)),
@@ -233,7 +236,7 @@ pub(crate) fn path_value(expr: &Expr, message: &str) -> Result<syn::Path> {
 }
 
 /// The integer of `key = n`, or an error with `message` at the value.
-pub(crate) fn int_value<N>(expr: &Expr, message: &str) -> Result<N>
+pub fn int_value<N>(expr: &Expr, message: &str) -> Result<N>
 where
     N: std::str::FromStr,
     N::Err: std::fmt::Display,
@@ -246,7 +249,7 @@ where
     }
 }
 
-pub(crate) fn string_value(expr: &Expr) -> Result<String> {
+pub fn string_value(expr: &Expr) -> Result<String> {
     match expr {
         Expr::Lit(ExprLit {
             lit: Lit::Str(text),
@@ -257,7 +260,7 @@ pub(crate) fn string_value(expr: &Expr) -> Result<String> {
 }
 
 /// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
-pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+pub fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut with = None;
     let mut contexts = Vec::new();
@@ -285,7 +288,7 @@ pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, 
     Ok((with, contexts))
 }
 
-pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
+pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
     let mut out = ModelArgs::default();
     if args.is_empty() {
         return Ok(out);

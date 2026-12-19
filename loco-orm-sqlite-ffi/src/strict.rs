@@ -17,13 +17,15 @@ use libsqlite3_sys::{
     SQLITE_DBCONFIG_DQS_DDL, SQLITE_DBCONFIG_DQS_DML, SQLITE_OK,
 };
 
-/// A connection opened on a thread whose name starts with this gets strict strings. Hand
-/// `|id| format!("{STRICT_THREAD_PREFIX}{id}")` to `SqliteConnectOptions::thread_name`.
+/// A connection opened on a thread whose name starts with this gets strict strings.
+///
+/// Hand `|id| format!("{STRICT_THREAD_PREFIX}{id}")` to `SqliteConnectOptions::thread_name`.
 /// It starts with [`crate::interrupt::THREAD_PREFIX`].
 pub const STRICT_THREAD_PREFIX: &str = "loco-orm-sqlite-strict-";
 
-/// Register the strict-strings auto-extension (once per process; later calls return the
-/// first call's result). Afterwards every SQLite connection opened on a thread named with
+/// Register the strict-strings auto-extension.
+///
+/// It registers once per process; later calls return the first call's result. Afterwards every SQLite connection opened on a thread named with
 /// [`STRICT_THREAD_PREFIX`] starts with double-quoted string literals off, in both DML and
 /// DDL.
 ///

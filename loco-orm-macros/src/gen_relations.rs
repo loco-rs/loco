@@ -1,8 +1,12 @@
 //! `Generator::relation_markers`: each relation's items in the model's module.
 
-use crate::*;
+use crate::{
+    dependent_tokens, format_ident, module_of, quote, quote_spanned, rel_hash, singular,
+    snake_case, Error, Expr, Generator, Ident, IdentExt, NestedReject, RelationKind, Result,
+    Spanned, Tokens, Type,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     /// The marker, constant and helper items of each relation in the model's module (`mod post`), pushed onto `items` and `decoys`.
     pub(crate) fn relation_markers(
         &self,
@@ -31,17 +35,18 @@ impl<'a> Generator<'a> {
             let mut chain_fn = quote!();
             // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
             // names `primary_key = ..`; a `through` asks its source link.
-            let mut assoc_pk = quote! {{
-                #[allow(unused_imports)]
-                use #p::{KeyProbe, ViaKeyed, ViaNone};
-                (&KeyProbe::<#target>::new()).key_column()
-            }};
-            if relation.kind == RelationKind::BelongsTo
+            let mut assoc_pk = if relation.kind == RelationKind::BelongsTo
                 && relation.through.is_none()
                 && let Some(pk) = &relation.primary_key
             {
-                assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
-            }
+                quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))))
+            } else {
+                quote! {{
+                    #[allow(unused_imports)]
+                    use #p::{KeyProbe, ViaKeyed, ViaNone};
+                    (&KeyProbe::<#target>::new()).key_column()
+                }}
+            };
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -75,16 +80,7 @@ impl<'a> Generator<'a> {
                 // its `through` to be single (T1).
                 let single = (relation.kind == RelationKind::HasOne)
                     .then(|| quote! { #p::check_single(#through); });
-                let (last, check, uses, via_chain) = if let Some(source_type) =
-                    &relation.source_type
-                {
-                    (
-                        quote!(#p::morph_source_hop::<#source_type, _>(#via)),
-                        quote!(#p::check_through_morph::<#target, _, _>(#through, #via); #single),
-                        quote!(#p::uses_inside(#through, __context)),
-                        quote!(),
-                    )
-                } else {
+                let (last, check, uses, via_chain) = relation.source_type.as_ref().map_or_else(|| {
                     assoc_pk = quote!(#p::association_primary_key_of(#via));
                     (
                         quote!(#p::hops_of(#via)),
@@ -96,7 +92,12 @@ impl<'a> Generator<'a> {
                         },
                         quote!(__chain.extend(#p::chain_of(#via).into_iter().skip(1));),
                     )
-                };
+                }, |source_type| (
+                        quote!(#p::morph_source_hop::<#source_type, _>(#via)),
+                        quote!(#p::check_through_morph::<#target, _, _>(#through, #via); #single),
+                        quote!(#p::uses_inside(#through, __context)),
+                        quote!(),
+                    ));
                 nested = quote! {
                     fn nested_uses(
                         __outer: ::core::option::Option<#p::UseContext>,
@@ -159,7 +160,10 @@ impl<'a> Generator<'a> {
                         "`foreign_key = (..)` does not combine with `as`",
                     ));
                 }
-                // reason: `parse_relation` fills `foreign_key_rest` only after `foreign_key`.
+                #[allow(
+                    clippy::expect_used,
+                    reason = "`parse_relation` fills `foreign_key_rest` only after `foreign_key`"
+                )]
                 let mut fks = vec![relation
                     .foreign_key
                     .clone()
@@ -207,7 +211,7 @@ impl<'a> Generator<'a> {
                         let types: Vec<_> = fks
                             .iter()
                             .map(|fk| {
-                                // reason: the loop above returned an error for any `fk` that is not a field.
+                                #[allow(clippy::expect_used, reason = "the loop above returned an error for any `fk` that is not a field")]
                                 let f = self
                                     .fields
                                     .iter()
@@ -248,9 +252,7 @@ impl<'a> Generator<'a> {
                             quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         ));
                     }
-                    if let Some(done) = return_composite_belongs.take() {
-                        done
-                    } else {
+                    return_composite_belongs.take().unwrap_or_else(|| {
                         checks.push(arity(
                             "the target",
                             quote!(<#target as #p::Keyed>::KEY_COLUMNS),
@@ -310,7 +312,7 @@ impl<'a> Generator<'a> {
                             },
                             quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         )
-                    }
+                    })
                 } else {
                     let card = if relation.kind == RelationKind::HasMany {
                         quote!(#p::Many)
@@ -415,16 +417,18 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::One)
                         };
-                        let (key_ty, to_col) = match &relation.primary_key {
-                            Some(pk) => {
+                        let (key_ty, to_col) = relation.primary_key.as_ref().map_or_else(
+                            || {
+                                (
+                                    quote!(<#target as #p::Keyed>::Key),
+                                    quote!(<#target as #p::Keyed>::KEY_COLUMN),
+                                )
+                            },
+                            |pk| {
                                 let fty = &field.ty;
                                 (quote!(#fty), quote!(#p::column_name(<#target>::#pk)))
-                            }
-                            None => (
-                                quote!(<#target as #p::Keyed>::Key),
-                                quote!(<#target as #p::Keyed>::KEY_COLUMN),
-                            ),
-                        };
+                            },
+                        );
                         (
                             card,
                             key_ty,
@@ -446,22 +450,24 @@ impl<'a> Generator<'a> {
                     RelationKind::Habtm => {
                         // `join_table = ".."` names the table; omitted, it is the name Rails derives
                         // from the two table names (`habtm_join_table`, HB D218), computed once.
-                        let join = match &relation.join_table {
-                            Some(join) => quote!(#join),
-                            None => quote! {{
-                                static __JOIN: ::std::sync::OnceLock<&'static str> =
-                                    ::std::sync::OnceLock::new();
-                                *__JOIN.get_or_init(|| {
-                                    ::std::boxed::Box::leak(
-                                        #p::habtm_join_table(
-                                            <#model as #p::Model>::TABLE,
-                                            <#target as #p::Model>::TABLE,
+                        let join = relation.join_table.as_ref().map_or_else(
+                            || {
+                                quote! {{
+                                    static __JOIN: ::std::sync::OnceLock<&'static str> =
+                                        ::std::sync::OnceLock::new();
+                                    *__JOIN.get_or_init(|| {
+                                        ::std::boxed::Box::leak(
+                                            #p::habtm_join_table(
+                                                <#model as #p::Model>::TABLE,
+                                                <#target as #p::Model>::TABLE,
+                                            )
+                                            .into_boxed_str(),
                                         )
-                                        .into_boxed_str(),
-                                    )
-                                })
-                            }},
-                        };
+                                    })
+                                }}
+                            },
+                            |join| quote!(#join),
+                        );
                         let self_col = relation.habtm_self.as_ref().map_or_else(
                             || format!("{}_id", self.module.unraw()),
                             syn::LitStr::value,
@@ -518,10 +524,10 @@ impl<'a> Generator<'a> {
                             quote!(#p::OptionalOne)
                         };
                         // A subtype's polymorphic name is its base's (Rails `polymorphic_name`).
-                        let morph_owner = match &self.sti_base {
-                            Some(base) => quote!(#base),
-                            None => quote!(#model),
-                        };
+                        let morph_owner = self
+                            .sti_base
+                            .as_ref()
+                            .map_or_else(|| quote!(#model), |base| quote!(#base));
                         if let Some(field) = &relation.morph_as {
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
@@ -542,32 +548,7 @@ impl<'a> Generator<'a> {
                                 }
                             }
                         }
-                        let hops = if let Some(field) = &relation.morph_as {
-                            // `dependent = nullify` clears the reference: its field must be
-                            // an optional `#[polymorphic]` (D207).
-                            let nullifies = relation
-                                .dependent
-                                .as_ref()
-                                .is_some_and(|d| d == "nullify")
-                                .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
-                            // An STI subtype reads the reference by the base class name, as Rails'
-                            // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
-                            // The reference may name the base or the subtype itself (its stored name is
-                            // the base's either way), so the kind is left to inference.
-                            let hop = match self.sti_within.first() {
-                                Some(base) => quote!({
-                                    use #p::MorphProbeSub as _;
-                                    #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
-                                }),
-                                None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
-                            };
-                            quote! {
-                                {
-                                    #nullifies
-                                    ::std::vec![#hop]
-                                }
-                            }
-                        } else {
+                        let hops = relation.morph_as.as_ref().map_or_else(|| {
                             let fk = relation
                                 .foreign_key
                                 .clone()
@@ -578,17 +559,17 @@ impl<'a> Generator<'a> {
                             let column = quote!(#p::foreign_key_column(<#target>::#fk));
                             // A `primary_key = field` link reads that column (a composite-key
                             // owner has no single key column).
-                            let from_col = match relation
+                            let from_col = relation
                                 .primary_key
                                 .as_ref()
                                 .and_then(|pk| self.fields.iter().find(|f| &f.ident == pk))
-                            {
-                                Some(field) => {
-                                    let column = &field.column;
-                                    quote!(#column)
-                                }
-                                None => quote!(<#model as #p::Keyed>::KEY_COLUMN),
-                            };
+                                .map_or_else(
+                                    || quote!(<#model as #p::Keyed>::KEY_COLUMN),
+                                    |field| {
+                                        let column = &field.column;
+                                        quote!(#column)
+                                    },
+                                );
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
@@ -601,7 +582,29 @@ impl<'a> Generator<'a> {
                                     rest: &[],
                                 }]
                             }
-                        };
+                        }, |field| {
+                            // `dependent = nullify` clears the reference: its field must be
+                            // an optional `#[polymorphic]` (D207).
+                            let nullifies = relation
+                                .dependent
+                                .as_ref()
+                                .is_some_and(|d| d == "nullify")
+                                .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
+                            // An STI subtype reads the reference by the base class name, as Rails'
+                            // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            // The reference may name the base or the subtype itself (its stored name is
+                            // the base's either way), so the kind is left to inference.
+                            let hop = self.sti_within.first().map_or_else(|| quote!(#p::morph_hop::<#model, _>(<#target>::#field)), |base| quote!({
+                                    use #p::MorphProbeSub as _;
+                                    #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
+                                }));
+                            quote! {
+                                {
+                                    #nullifies
+                                    ::std::vec![#hop]
+                                }
+                            }
+                        });
                         if let Some(pk) = &relation.primary_key {
                             // `as` keeps its type test; the id side reads the `primary_key` field.
                             let Some(field) = self.fields.iter().find(|f| &f.ident == pk) else {
@@ -640,13 +643,13 @@ impl<'a> Generator<'a> {
             } else {
                 card
             };
-            let inverse_name = match &relation.inverse_of {
-                Some(inverse) => {
+            let inverse_name = relation.inverse_of.as_ref().map_or_else(
+                || quote!(::core::option::Option::None),
+                |inverse| {
                     let inverse = inverse.to_string();
                     quote!(::core::option::Option::Some(#inverse))
-                }
-                None => quote!(::core::option::Option::None),
-            };
+                },
+            );
             let hops = match &relation.scope {
                 Some(scope) => quote! {
                     {
@@ -735,11 +738,11 @@ impl<'a> Generator<'a> {
             } else if relation.morph_as.is_some() && relation.through.is_none() {
                 // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
-                match (module_of(target), &relation.morph_as) {
-                    (Some(target_module), Some(field)) => {
-                        quote!(#p::PolymorphicSeeded<#target_module::#field>)
-                    }
-                    _ => quote!(#p::PolymorphicInverse),
+                if let (Some(target_module), Some(field)) = (module_of(target), &relation.morph_as)
+                {
+                    quote!(#p::PolymorphicSeeded<#target_module::#field>)
+                } else {
+                    quote!(#p::PolymorphicInverse)
                 }
             } else if let Some(inverse) = &relation.inverse_of {
                 // `belongs_to :branch, inverse_of: :branch` on `Branch -> Branch`: the relation names itself as its inverse
@@ -750,8 +753,7 @@ impl<'a> Generator<'a> {
                     return Err(Error::new(
                         inverse.span(),
                         format!(
-                            "Inverse association {} (:{} in {}) is recursive.",
-                            inverse, inverse, model
+                            "Inverse association {inverse} (:{inverse} in {model}) is recursive."
                         ),
                     ));
                 }
@@ -782,9 +784,11 @@ impl<'a> Generator<'a> {
             };
             let strict_lazy = relation.strict_loading;
             let strict_lazy_off = relation.strict_loading_off;
-            let opt = |flag: Option<bool>| match flag {
-                Some(flag) => quote!(::core::option::Option::Some(#flag)),
-                None => quote!(::core::option::Option::None),
+            let opt = |flag: Option<bool>| {
+                flag.map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |flag| quote!(::core::option::Option::Some(#flag)),
+                )
             };
             let callback_consts: Vec<Tokens> = relation
                 .callbacks
@@ -808,9 +812,11 @@ impl<'a> Generator<'a> {
             let disable_joins = relation.disable_joins;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
-            let size_bound = |bound: &Option<Expr>| match bound {
-                Some(expr) => quote!(::core::option::Option::Some((#expr) as usize)),
-                None => quote!(::core::option::Option::None),
+            let size_bound = |bound: &Option<Expr>| {
+                bound.as_ref().map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |expr| quote!(::core::option::Option::Some((#expr) as usize)),
+                )
             };
             let presence_flag = relation.presence;
             let (size_min, size_max) = match &relation.size {
@@ -992,10 +998,10 @@ impl<'a> Generator<'a> {
                 let allow = nested.allow_destroy;
                 let only = nested.update_only;
                 let index = nested.index_errors;
-                let limit = match &nested.limit {
-                    Some(n) => quote!(::core::option::Option::Some((#n) as usize)),
-                    None => quote!(::core::option::Option::None),
-                };
+                let limit = nested.limit.as_ref().map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |n| quote!(::core::option::Option::Some((#n) as usize)),
+                );
                 let params = quote!(<#target as #p::NestedModel>::Params);
                 let reject = match &nested.reject {
                     None => quote!(::core::option::Option::None),
@@ -1010,24 +1016,9 @@ impl<'a> Generator<'a> {
                     }
                 };
                 let owner_ty = quote!(<#name as #p::Relation>::Source);
-                let limit_fn = match &nested.limit_fn {
-                    Some(f) => {
-                        quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);)
-                    }
-                    None => quote!(),
-                };
-                let limit_of = match &nested.limit_of {
-                    Some(f) => {
-                        quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);)
-                    }
-                    None => quote!(),
-                };
-                let reject_of = match &nested.reject_of {
-                    Some(f) => {
-                        quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);)
-                    }
-                    None => quote!(),
-                };
+                let limit_fn = nested.limit_fn.as_ref().map_or_else(|| quote!(), |f| quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);));
+                let limit_of = nested.limit_of.as_ref().map_or_else(|| quote!(), |f| quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);));
+                let reject_of = nested.reject_of.as_ref().map_or_else(|| quote!(), |f| quote!(const REJECT_OF: ::core::option::Option<fn(::core::option::Option<&#owner_ty>, &#params) -> bool> = ::core::option::Option::Some(#f);));
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
@@ -1050,14 +1041,11 @@ impl<'a> Generator<'a> {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         // `counter_cache = col` on a `through` names the owner's count column, which
                         // a `dependent` unlink moves (HT, D202).
-                        let counter = match &relation.counter_cache {
-                            Some(column) => quote! {
+                        let counter_items = relation.counter_cache.as_ref().map_or_else(|| quote! {}, |cache_col| quote! {
                                 fn counter() -> ::core::option::Option<&'static str> {
-                                    ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#column))
+                                    ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#cache_col))
                                 }
-                            },
-                            None => quote! {},
-                        };
+                            });
                         let source_const =
                             if relation.source_type.is_some() {
                                 quote! {}
@@ -1101,7 +1089,7 @@ impl<'a> Generator<'a> {
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
                                 #source_const
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
-                                #counter
+                                #counter_items
                             }
                         });
                         Some(if kind == RelationKind::HasMany {
@@ -1110,7 +1098,7 @@ impl<'a> Generator<'a> {
                             quote!(#p::ThroughOneOf)
                         })
                     }
-                    (None, RelationKind::HasMany) | (None, RelationKind::HasOne) => {
+                    (None, RelationKind::HasMany | RelationKind::HasOne) => {
                         items.push(quote! {
                             impl #p::Owns for #name {
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;

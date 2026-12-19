@@ -1,8 +1,11 @@
 //! `Generator::model_impl`: the `Model` impl and the traits around it.
 
-use crate::*;
+use crate::{
+    bind_at_fn, opt_u32, quote, Error, Expr, FieldInfo, FieldKind, Generate, Generator, Ident,
+    IdentExt, RelationKind, Stamp, ToTokens, Tokens,
+};
 
-impl<'a> Generator<'a> {
+impl Generator<'_> {
     pub(crate) fn model_impl(&self) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
@@ -207,11 +210,17 @@ impl<'a> Generator<'a> {
                             .collect();
                         quote!(&[#(#parts),*])
                     });
-                    let arms = morph.targets.iter().map(|target| {
-                        let stored = &target.stored;
-                        let variant = &target.variant;
-                        let read = match &key_at {
-                            Some(at) => {
+                    let arms =
+                        morph.targets.iter().map(|target| {
+                            let stored = &target.stored;
+                            let variant = &target.variant;
+                            let read = key_at.as_ref().map_or_else(|| morph.read_key(
+                                &p,
+                                target,
+                                &quote!(start + #id_offset),
+                                model_name,
+                                &id_column,
+                            ), |at| {
                                 let ty = &target.ty;
                                 quote! {
                                     match #p::decode_key_at::<<#ty as #p::Keyed>::Key>(
@@ -229,17 +238,9 @@ impl<'a> Generator<'a> {
                                         }
                                     }
                                 }
-                            }
-                            None => morph.read_key(
-                                &p,
-                                target,
-                                &quote!(start + #id_offset),
-                                model_name,
-                                &id_column,
-                            ),
-                        };
-                        quote! { #stored => #key_enum::#variant(#read) }
-                    });
+                            });
+                            quote! { #stored => #key_enum::#variant(#read) }
+                        });
                     let arms: Vec<Tokens> = arms.collect();
                     let unknown = quote! {
                         other => {
@@ -252,16 +253,13 @@ impl<'a> Generator<'a> {
                     };
                     if nullable {
                         let first_key = morph.column_ty(&p, first);
-                        let probe = match &key_at {
-                            Some(at) => quote! {
-                                #p::decode_key_at::<#first_key>(row, #at, #model_name, #id_column)
-                            },
-                            None => quote! {
+                        let probe = key_at.as_ref().map_or_else(|| quote! {
                                 #p::decode_nullable::<#first_key>(
                                     row, start + #id_offset, #model_name, #id_column,
                                 )
-                            },
-                        };
+                            }, |at| quote! {
+                                #p::decode_key_at::<#first_key>(row, #at, #model_name, #id_column)
+                            });
                         decodes.push(quote! {
                             #ident: {
                                 let stored = #p::decode_nullable::<::std::string::String>(
@@ -462,13 +460,13 @@ impl<'a> Generator<'a> {
         let ordered =
             (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
                 .then(|| quote!(impl #p::Ordered for #model {}));
-        let single_key = match self.key {
-            Some(key) => {
+        let single_key = self.key.map_or_else(
+            || quote!(::core::option::Option::None),
+            |key| {
                 let column = &key.column;
                 quote!(::core::option::Option::Some(#column))
-            }
-            None => quote!(::core::option::Option::None),
-        };
+            },
+        );
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -516,16 +514,13 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if *how == "destroy_async" => match &relation.ensuring_owner_was {
-                        Some((_, check)) => quote! {
-                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                            #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
-                        },
-                        None => quote! {
-                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                            #p::run_dependent_async::<#module::#name, E>(self, db).await?;
-                        },
-                    },
+                    None if *how == "destroy_async" => if let Some((_, check)) = &relation.ensuring_owner_was { quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
+                    } } else { quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
+                    } },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
@@ -541,10 +536,7 @@ impl<'a> Generator<'a> {
                     return None;
                 }
                 let how = relation.dependent.as_ref()?;
-                let variant = match how.to_string().as_str() {
-                    "delete" => quote!(Delete),
-                    _ => quote!(DeleteAll),
-                };
+                let variant = if how.to_string().as_str() == "delete" { quote!(Delete) } else { quote!(DeleteAll) };
                 let (module, name) = (&self.module, &relation.name);
                 Some(quote! {
                     db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -979,7 +971,7 @@ impl<'a> Generator<'a> {
                 self.fields
                     .iter()
                     .find(|f| f.ident == *id)
-                    .map(|f| f.column.to_string())
+                    .map(|f| f.column.clone())
                     .ok_or_else(|| {
                         Error::new(
                             id.span(),
@@ -989,7 +981,7 @@ impl<'a> Generator<'a> {
             })
             .collect::<std::result::Result<Vec<_>, _>>();
         let implicit_names = match implicit_names {
-            Ok(names) => names,
+            Ok(cols) => cols,
             Err(e) => return e.to_compile_error(),
         };
         let implicit_only = self.implicit_only;
@@ -1185,12 +1177,9 @@ impl<'a> Generator<'a> {
                 };
             }
             let own = &kinds[0];
-            let base_name = match self.sti_within.first() {
-                Some(base) => quote!(::core::option::Option::Some(
-                    <#base as #p::Model>::NAME
-                )),
-                None => quote!(::core::option::Option::None),
-            };
+            let base_name = self.sti_within.first().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
+                <#base as #p::Model>::NAME
+            )));
             let column_name = self
                 .fields
                 .iter()
@@ -1218,18 +1207,16 @@ impl<'a> Generator<'a> {
         });
         let remove = if self.has_key() {
             quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
+        } else if self.join_hooks {
+            quote!(async move {
+                #p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db).await?;
+                for row in rows {
+                    <Self as #p::JoinHooks>::after_destroy(row)?;
+                }
+                ::core::result::Result::Ok(())
+            })
         } else {
-            if self.join_hooks {
-                quote!(async move {
-                    #p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db).await?;
-                    for row in rows {
-                        <Self as #p::JoinHooks>::after_destroy(row)?;
-                    }
-                    ::core::result::Result::Ok(())
-                })
-            } else {
-                quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
-            }
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
             quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))

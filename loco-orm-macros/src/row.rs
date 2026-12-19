@@ -1,8 +1,11 @@
 //! `#[derive(Row)]` and `#[projection]`.
 
-use crate::*;
+use crate::{
+    crate_path, crate_tokens, quote, quote_spanned, Error, Expr, Fields, IdentExt, ItemStruct,
+    Meta, Punctuated, Result, Span, Spanned, Token, Tokens,
+};
 
-pub(crate) fn derive_row_impl(input: Tokens) -> Result<Tokens> {
+pub fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     let item: syn::DeriveInput = syn::parse2(input)?;
     let syn::Data::Struct(data) = &item.data else {
         return Err(Error::new(
@@ -21,7 +24,10 @@ pub(crate) fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     let name_text = name.to_string();
     let mut reads = Vec::new();
     for field in &fields.named {
-        // reason: `fields` is `Fields::Named`, whose fields all have an ident.
+        #[allow(
+            clippy::expect_used,
+            reason = "`fields` is `Fields::Named`, whose fields all have an ident"
+        )]
         let ident = field.ident.as_ref().expect("named field");
         let mut column = ident.unraw().to_string();
         for attr in field.attrs.iter().filter(|a| a.path().is_ident("row")) {
@@ -51,7 +57,7 @@ pub(crate) fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     })
 }
 
-pub(crate) fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+pub fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut model: Option<syn::Path> = None;
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
@@ -88,7 +94,10 @@ pub(crate) fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut reads = Vec::new();
     let mut names = Vec::new();
     for field in &mut fields.named {
-        // reason: `fields` is `Fields::Named`, whose fields all have an ident.
+        #[allow(
+            clippy::expect_used,
+            reason = "`fields` is `Fields::Named`, whose fields all have an ident"
+        )]
         let ident = field.ident.clone().expect("named field");
         names.push(ident.to_string());
         let mut expr: Option<Expr> = None;
@@ -101,10 +110,10 @@ pub(crate) fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
         field.attrs = kept;
-        let named = expr.is_some();
+        let has_expr = expr.is_some();
         let expr = expr.map_or_else(|| quote!(#model::#ident), |e| quote!(#e));
         let span = field.ty.span();
-        if named {
+        if has_expr {
             let label = ident.to_string();
             nodes.push(quote_spanned! {span=>
                 #q::__projection_node_named::<#model, _, _>(#expr, #label, out);
