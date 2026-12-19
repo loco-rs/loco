@@ -13,7 +13,7 @@ class Account < ActiveRecord::Base
   store :extras, coder: JSON
 end
 
-def named(n) = Account.find_by!(name: n)
+def named(n) = Account.order(:id).find_by!(name: n)
 def raw(id) = Account.connection.select_one("SELECT * FROM accounts WHERE id = #{id.to_i}")
 def parsed(t) = t.nil? ? nil : (t.is_a?(String) ? JSON.parse(t) : t)
 def na(why) = { "n_a" => why }

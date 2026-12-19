@@ -54,8 +54,8 @@ fn today() -> Date {
 }
 
 /// L01 catalog: titles with their copy counts, by title.
-async fn l01(db: &Db) -> Value {
-    let rows = Book::all(db).await.unwrap();
+async fn l01(_db: &Db) -> Value {
+    let rows = Book::all().await.unwrap();
     let mut v: Vec<_> = rows
         .iter()
         .map(|b| json!({"title": b.title, "copies": b.copies_count, "published": b.published_on.map(|d| d.to_string())}))
@@ -65,7 +65,7 @@ async fn l01(db: &Db) -> Value {
 }
 
 /// L02 shelf availability: copies on the shelf per book, only books with >= 1, by count desc then title.
-async fn l02(db: &Db) -> Value {
+async fn l02(_db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Copy::query()
         .joins(Copy::book)
         .filter(Copy::status.eq("shelf"))
@@ -74,7 +74,7 @@ async fn l02(db: &Db) -> Value {
         .select((Book::title, count()))
         .order(count().desc())
         .order(Book::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -84,14 +84,14 @@ async fn l02(db: &Db) -> Value {
 }
 
 /// L03 overdue loans as of 2026-03-01, oldest due first, with member names.
-async fn l03(db: &Db) -> Value {
+async fn l03(_db: &Db) -> Value {
     let rows: Vec<(Id<Loan>, String, Date)> = Loan::query()
         .joins(Loan::member)
         .filter(Loan::returned_at.is_null() & Loan::due_on.lt(today()))
         .select((Loan::id, Member::name, Loan::due_on))
         .order(Loan::due_on)
         .order(Loan::id)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -101,11 +101,11 @@ async fn l03(db: &Db) -> Value {
 }
 
 /// L04 members by email, NULLs last, ties by card.
-async fn l04(db: &Db) -> Value {
+async fn l04(_db: &Db) -> Value {
     let rows = Member::query()
         .order(Member::email.asc().nulls_last())
         .order(Member::card_no)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(rows
@@ -115,17 +115,17 @@ async fn l04(db: &Db) -> Value {
 }
 
 /// L05 fine aggregates over all loans.
-async fn l05(db: &Db) -> Value {
-    let total = Loan::query().sum(Loan::fine, db).await.unwrap();
-    let max = Loan::query().maximum(Loan::fine, db).await.unwrap();
+async fn l05(_db: &Db) -> Value {
+    let total = Loan::query().sum(Loan::fine).await.unwrap();
+    let max = Loan::query().maximum(Loan::fine).await.unwrap();
     let readers: i64 = Loan::query()
         .select(count_distinct(Loan::member_id))
-        .one(db)
+        .one()
         .await
         .unwrap();
     let paid: Option<Decimal> = Loan::filter(Loan::fine.gt(Decimal::ZERO))
         .select(sum(Loan::fine))
-        .one(db)
+        .one()
         .await
         .unwrap();
     json!({"total": dec(total.unwrap_or_default(), 2), "max": max.map(|d| dec(d, 2)),
@@ -133,43 +133,43 @@ async fn l05(db: &Db) -> Value {
 }
 
 /// L06 composite-key find, present and absent.
-async fn l06(db: &Db) -> Value {
-    let hit = Authorship::find((Id::new(2), Id::new(3)), db)
+async fn l06(_db: &Db) -> Value {
+    let hit = Authorship::find((Id::new(2), Id::new(3)))
         .await
         .map(|a| a.position);
-    let miss = Authorship::find((Id::new(2), Id::new(99)), db).await;
+    let miss = Authorship::find((Id::new(2), Id::new(99))).await;
     json!({"hit": hit.ok(), "miss": miss.err().map(|e| e.label().to_string())})
 }
 
 /// L07 checkout copy 2 for member 1 (who has 2 open loans; limit 3), then copy 5 refused.
 async fn l07(db: &Db) -> Value {
     async fn checkout(db: &Db, copy: i64, member: i64) -> Result<i64, String> {
-        db.transaction(async |tx| {
+        db.transaction(async |_tx| {
             let open =
                 Loan::filter(Loan::member_id.eq(Id::new(member)) & Loan::returned_at.is_null())
-                    .count(tx)
+                    .count()
                     .await?;
             if open >= 3 {
                 return Ok(Err("conflict".to_string()));
             }
-            let c = Copy::find(Id::new(copy), tx).await?;
+            let c = Copy::find(Id::new(copy)).await?;
             if c.status != "shelf" {
                 return Ok(Err("conflict".to_string()));
             }
             let book_id = c.book_id;
-            c.change().set(Copy::status, "loaned").update(tx).await?;
+            c.change().set(Copy::status, "loaned").update().await?;
             let loan = Loan::new()
                 .set(Loan::copy_id, Id::new(copy))
                 .set(Loan::member_id, Id::new(member))
                 .set(Loan::loaned_at, loco_rs_now())
                 .set(Loan::due_on, day("2026-03-15"))
                 .set(Loan::fine, Decimal::ZERO)
-                .create(tx)
+                .create()
                 .await?;
             Book::filter(Book::id.eq(book_id))
                 .change()
                 .set(Book::loans_count, Book::loans_count + 1)
-                .update_all(tx)
+                .update_all()
                 .await?;
             Ok(Ok(*loan.id.get()))
         })
@@ -181,7 +181,7 @@ async fn l07(db: &Db) -> Value {
     let b = checkout(db, 5, 1).await;
     let counts = Book::query()
         .order(Book::id)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .iter()
@@ -197,28 +197,28 @@ fn loco_rs_now() -> Timestamp {
 /// L08 return loan 1 (due 2026-02-15, returned 2026-03-01): 14 days late at 0.25 = 3.50.
 async fn l08(db: &Db) -> Value {
     let r: Result<(String, String), String> = db
-        .transaction(async |tx| {
-            let loan = Loan::find(Id::new(1), tx).await?;
+        .transaction(async |_tx| {
+            let loan = Loan::find(Id::new(1)).await?;
             let late = (today() - loan.due_on).num_days().max(0);
             let fine = Decimal::new(25, 2) * Decimal::from(late);
             loan.clone()
                 .change()
                 .set(Loan::returned_at, loco_rs_now())
                 .set(Loan::fine, fine)
-                .update(tx)
+                .update()
                 .await?;
-            Copy::find(loan.copy_id, tx)
+            Copy::find(loan.copy_id)
                 .await?
                 .change()
                 .set(Copy::status, "shelf")
-                .update(tx)
+                .update()
                 .await?;
             Member::filter(Member::id.eq(loan.member_id))
                 .change()
                 .set(Member::balance, Member::balance + fine)
-                .update_all(tx)
+                .update_all()
                 .await?;
-            let m = Member::find(loan.member_id, tx).await?;
+            let m = Member::find(loan.member_id).await?;
             Ok((dec(fine, 2), dec(m.balance, 2)))
         })
         .await
@@ -227,55 +227,55 @@ async fn l08(db: &Db) -> Value {
 }
 
 /// L09 duplicate hold -> unique_violation; cancel and re-place works.
-async fn l09(db: &Db) -> Value {
+async fn l09(_db: &Db) -> Value {
     let dup = Hold::new()
         .set(Hold::book_id, Id::new(1))
         .set(Hold::member_id, Id::new(3))
         .set(Hold::placed_at, loco_rs_now())
-        .create(db)
+        .create()
         .await
         .err()
         .map(|e| e.label().to_string());
     let gone = Hold::filter(Hold::book_id.eq(Id::new(1)) & Hold::member_id.eq(Id::new(3)))
-        .delete_all(db)
+        .delete_all()
         .await
         .unwrap();
     let again = Hold::new()
         .set(Hold::book_id, Id::new(1))
         .set(Hold::member_id, Id::new(3))
         .set(Hold::placed_at, loco_rs_now())
-        .create(db)
+        .create()
         .await
         .is_ok();
     let n = Hold::filter(Hold::book_id.eq(Id::new(1)))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"dup": dup, "deleted": gone, "again": again, "holds_on_1": n})
 }
 
 /// L10 optimistic lock: two readers of member 2, second loses with `stale`.
-async fn l10(db: &Db) -> Value {
-    let a = Member::find(Id::new(2), db).await.unwrap();
-    let b = Member::find(Id::new(2), db).await.unwrap();
+async fn l10(_db: &Db) -> Value {
+    let a = Member::find(Id::new(2)).await.unwrap();
+    let b = Member::find(Id::new(2)).await.unwrap();
     a.change()
         .set(Member::name, "Bobby")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let lost = b
         .change()
         .set(Member::name, "Rob")
-        .update(db)
+        .update()
         .await
         .err()
         .map(|e| e.label().to_string());
-    let m = Member::find(Id::new(2), db).await.unwrap();
+    let m = Member::find(Id::new(2)).await.unwrap();
     json!({"lost": lost, "name": m.name, "version": m.lock_version})
 }
 
 /// L11 upsert members by card number: update an existing one, insert a new one, ignore a third.
-async fn l11(db: &Db) -> Value {
+async fn l11(_db: &Db) -> Value {
     let m = |card: &str, name: &str| {
         Member::new()
             .set(Member::card_no, card)
@@ -288,26 +288,22 @@ async fn l11(db: &Db) -> Value {
     Member::upsert(m("C-003", "Carol Renamed"))
         .on_conflict(Member::card_no)
         .update(Member::name)
-        .run(db)
+        .run()
         .await
         .unwrap();
     Member::upsert(m("C-100", "New Reader"))
         .on_conflict(Member::card_no)
         .update_all_columns()
-        .run(db)
+        .run()
         .await
         .unwrap();
     Member::upsert(m("C-001", "Ignored"))
         .on_conflict(Member::card_no)
         .ignore()
-        .run(db)
+        .run()
         .await
         .unwrap();
-    let rows = Member::query()
-        .order(Member::card_no)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Member::query().order(Member::card_no).all().await.unwrap();
     json!(rows
         .iter()
         .map(|r| json!([r.card_no, r.name, r.email]))
@@ -316,56 +312,53 @@ async fn l11(db: &Db) -> Value {
 
 /// L12 deletes: book with copies refused (foreign_key_violation); unused author deleted;
 /// delete_all unfiltered refused; bulk update_all counts.
-async fn l12(db: &Db) -> Value {
-    let book = Book::find(Id::new(1), db)
+async fn l12(_db: &Db) -> Value {
+    let book = Book::find(Id::new(1))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .err()
         .map(|e| e.label().to_string());
-    let ann = crate::schema::Author::find(Id::new(6), db)
+    let ann = crate::schema::Author::find(Id::new(6))
         .await
         .unwrap()
-        .destroy(db)
+        .destroy()
         .await
         .is_ok();
     let unfiltered = Loan::query()
-        .delete_all(db)
+        .delete_all()
         .await
         .err()
         .map(|e| e.label().to_string());
     let n = Copy::filter(Copy::status.eq("shelf"))
         .change()
         .set(Copy::status, "lost")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
-    let lost = Copy::filter(Copy::status.eq("lost"))
-        .count(db)
-        .await
-        .unwrap();
+    let lost = Copy::filter(Copy::status.eq("lost")).count().await.unwrap();
     json!({"book": book, "ann_deleted": ann, "unfiltered": unfiltered, "updated": n, "lost": lost})
 }
 
 /// L13 title search with LIKE metacharacters and unicode, case-sensitive ordering by title.
-async fn l13(db: &Db) -> Value {
+async fn l13(_db: &Db) -> Value {
     let pct = Book::filter(Book::title.like(LikePattern::new("100\\%%").escape('\\')))
         .order(Book::title)
-        .all(db)
+        .all()
         .await
         .unwrap();
     let under = Book::filter(Book::title.like(LikePattern::new("%a\\_S%").escape('\\')))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let uni = Book::filter(Book::title.like("%Crème"))
-        .all(db)
+        .all()
         .await
         .unwrap();
     let names: Vec<_> = Member::query()
         .order(Member::name)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -383,22 +376,23 @@ async fn l14(db: &Db) -> Value {
     let mut total = Decimal::ZERO;
     Member::query()
         .batch_size(2)
-        .find_in_batches(db, async |batch: Vec<Member>| {
+        .find_in_batches(async |batch: Vec<Member>| {
             sizes.push(batch.len());
             total += batch.iter().map(|m| m.balance).sum::<Decimal>();
             Ok(())
         })
+        .on(db)
         .await
         .unwrap();
     json!({"sizes": sizes, "total": dec(total, 2)})
 }
 
 /// L15 eager load: copies of every book (barcodes sorted), books in id order.
-async fn l15(db: &Db) -> Value {
+async fn l15(_db: &Db) -> Value {
     let books = Book::query()
         .order(Book::id)
         .includes(Book::copies)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(books
@@ -412,10 +406,10 @@ async fn l15(db: &Db) -> Value {
 }
 
 /// L16 relation predicates: books with a loaned copy; members with an unreturned loan.
-async fn l16(db: &Db) -> Value {
+async fn l16(_db: &Db) -> Value {
     let loaned: Vec<String> = Book::filter(Book::copies.any(Copy::status.eq("loaned")))
         .order(Book::title)
-        .all(db)
+        .all()
         .await
         .unwrap()
         .into_iter()
@@ -423,38 +417,35 @@ async fn l16(db: &Db) -> Value {
         .collect();
     let busy = Member::filter(Member::loans.any(Loan::returned_at.is_null()))
         .order(Member::card_no)
-        .count(db)
+        .count()
         .await
         .unwrap();
     let any_overdue = Loan::filter(Loan::due_on.lt(today()) & Loan::returned_at.is_null())
-        .exists(db)
+        .exists()
         .await
         .unwrap();
     json!({"loaned": loaned, "busy_members": busy, "any_overdue": any_overdue})
 }
 
 /// L17 average balance over members with a positive balance, 4 places.
-async fn l17(db: &Db) -> Value {
+async fn l17(_db: &Db) -> Value {
     let avg: Option<Decimal> = Member::filter(Member::balance.gt(Decimal::ZERO))
         .select(avg_decimal(Member::balance))
-        .one(db)
+        .one()
         .await
         .unwrap();
-    let min = Member::query()
-        .minimum(Member::joined_on, db)
-        .await
-        .unwrap();
+    let min = Member::query().minimum(Member::joined_on).await.unwrap();
     json!({"avg": avg.map(|d| dec(d, 4)), "first_joined": min.map(|d| d.to_string())})
 }
 
 /// L18 pagination and NULL ordering: published desc, NULLs first, then title; page 2 of size 3.
-async fn l18(db: &Db) -> Value {
+async fn l18(_db: &Db) -> Value {
     let page = Book::query()
         .order(Book::published_on.desc().nulls_first())
         .order(Book::title)
         .offset(3)
         .limit(3)
-        .all(db)
+        .all()
         .await
         .unwrap();
     json!(page
@@ -465,9 +456,9 @@ async fn l18(db: &Db) -> Value {
 
 /// L19 rollback: a transaction that creates a member then fails leaves nothing behind.
 async fn l19(db: &Db) -> Value {
-    let before = Member::query().count(db).await.unwrap();
+    let before = Member::query().count().await.unwrap();
     let r: Result<(), Error> = db
-        .transaction(async |tx| {
+        .transaction(async |_tx| {
             Member::new()
                 .set(Member::card_no, "C-900")
                 .set(Member::name, "Ghost")
@@ -475,44 +466,42 @@ async fn l19(db: &Db) -> Value {
                 .set(Member::joined_on, today())
                 .set(Member::balance, Decimal::ZERO)
                 .set(Member::active, true)
-                .create(tx)
+                .create()
                 .await?;
-            Copy::find(Id::new(9999), tx).await?;
+            Copy::find(Id::new(9999)).await?;
             Ok(())
         })
         .await;
-    let after = Member::query().count(db).await.unwrap();
+    let after = Member::query().count().await.unwrap();
     json!({"err": r.err().map(|e| e.label().to_string()), "before": before, "after": after})
 }
 
 /// L20 case-insensitive match: Latin and non-ASCII names.
-async fn l20(db: &Db) -> Value {
+async fn l20(_db: &Db) -> Value {
     let a = Member::filter(Member::name.ilike("%CAROL%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let b = Member::filter(Member::name.ilike("%élodie%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     let c = Member::filter(Member::name.ilike("%ÅNGSTRÖM%"))
-        .count(db)
+        .count()
         .await
         .unwrap();
     json!({"ascii": a, "accent_lower": b, "accent_upper": c})
 }
 
 /// L21 distinct readers with an open loan, and a missing find_by.
-async fn l21(db: &Db) -> Value {
+async fn l21(_db: &Db) -> Value {
     let ids: Vec<Id<Member>> = Loan::filter(Loan::returned_at.is_null())
         .select(Loan::member_id)
         .distinct()
         .order(Loan::member_id)
-        .all(db)
+        .all()
         .await
         .unwrap();
-    let none = Member::find_by(Member::card_no.eq("nope"), db)
-        .await
-        .unwrap();
+    let none = Member::find_by(Member::card_no.eq("nope")).await.unwrap();
     json!({"readers": ids.iter().map(|i| *i.get()).collect::<Vec<_>>(), "none": none.is_none()})
 }

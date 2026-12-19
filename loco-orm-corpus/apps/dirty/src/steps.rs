@@ -80,7 +80,7 @@ fn take() -> Value {
 }
 
 async fn gadget<E: loco_orm::Executor>(db: &E, id: i64) -> Gadget {
-    Gadget::find(Id::<Gadget>::new(id), db).await.unwrap()
+    Gadget::find(Id::<Gadget>::new(id)).on(db).await.unwrap()
 }
 
 fn names<M: loco_orm::Model>(cols: &[loco_orm::write::dirty::ColumnRef<M>]) -> Vec<&'static str> {
@@ -132,7 +132,7 @@ async fn dy03(db: &Db) -> Value {
         .change()
         .set(Gadget::legs, 4)
         .set(Gadget::name, Some("hen2".to_owned()))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let partial = take();
@@ -140,7 +140,7 @@ async fn dy03(db: &Db) -> Value {
         .await
         .change()
         .set(Gadget::legs, 4)
-        .update(db)
+        .update()
         .await
         .unwrap();
     let none = take();
@@ -154,14 +154,14 @@ async fn dy04(db: &Db) -> Value {
         .change()
         .set(Gadget::color, "red")
         .set(Gadget::price, dec("2.50"))
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     let again = (*saved)
         .clone()
         .change()
         .set(Gadget::color, "red")
-        .update_saved(db)
+        .update_saved()
         .await
         .unwrap();
     json!({"saved": saved.has_saved_changes(), "color": saved.saved_change_to_attribute(Gadget::color),
@@ -218,37 +218,37 @@ async fn dy08(db: &Db) -> Value {
 async fn dy09(db: &Db) -> Value {
     take();
     let g = gadget(db, 2).await;
-    g.touch(db).await.unwrap();
+    g.touch().await.unwrap();
     json!(take())
 }
 
 /// DY10: update_columns.
-async fn dy10(db: &Db) -> Value {
+async fn dy10(_db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(2)))
         .change()
         .set(Gadget::color, "teal")
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!(take())
 }
 
 /// DY11: update_all.
-async fn dy11(db: &Db) -> Value {
+async fn dy11(_db: &Db) -> Value {
     take();
     Gadget::filter(Gadget::id.eq(Id::<Gadget>::new(3)))
         .change()
         .set(Gadget::legs, 6)
         .set(Gadget::active, false)
-        .update_all(db)
+        .update_all()
         .await
         .unwrap();
     json!(take())
 }
 
 /// DY12: create.
-async fn dy12(db: &Db) -> Value {
+async fn dy12(_db: &Db) -> Value {
     take();
     let saved = Gadget::new()
         .set(Gadget::name, Some("new".to_owned()))
@@ -256,7 +256,7 @@ async fn dy12(db: &Db) -> Value {
         .set(Gadget::legs, 1)
         .set(Gadget::price, dec("3.00"))
         .set(Gadget::active, true)
-        .create_saved(db)
+        .create_saved()
         .await
         .unwrap();
     let insert = take();
@@ -278,7 +278,7 @@ async fn dy13(db: &Db) -> Value {
                 .await
                 .change()
                 .set(Gadget::color, "rolled")
-                .update(tx)
+                .update()
                 .await?;
             Err(Error::NotFound {
                 model: "rollback",
@@ -304,8 +304,8 @@ async fn dy14(db: &Db) -> Value {
 }
 
 /// DY15: the table.
-async fn dy15(db: &Db) -> Value {
-    let all = Gadget::query().order(Gadget::id).all(db).await.unwrap();
+async fn dy15(_db: &Db) -> Value {
+    let all = Gadget::query().order(Gadget::id).all().await.unwrap();
     json!(all
         .iter()
         .map(

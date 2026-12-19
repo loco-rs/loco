@@ -31,7 +31,7 @@ fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
-async fn make(email: &str, db: &Db) -> User {
+async fn make(email: &str, _db: &Db) -> User {
     User::new()
         .set(User::email, email)
         .set(
@@ -44,12 +44,12 @@ async fn make(email: &str, db: &Db) -> User {
         )
         .set(User::created_at, now())
         .set(User::updated_at, now())
-        .create(db)
+        .create()
         .await
         .unwrap()
 }
 
-async fn at<T>(seconds: i64, f: impl Future<Output = T>) -> T {
+async fn at<T>(seconds: i64, f: impl IntoFuture<Output = T>) -> T {
     travel(seconds);
     let out = f.await;
     travel(0);
@@ -63,17 +63,17 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
     }
 }
 
-async fn found(token: &str, db: &Db) -> Option<String> {
+async fn found(token: &str, _db: &Db) -> Option<String> {
     User::password_digest
-        .find_by_reset_token(token, db)
+        .find_by_reset_token(token)
         .await
         .unwrap()
         .map(|u| u.email)
 }
 
-async fn found_recovery(token: &str, db: &Db) -> Option<String> {
+async fn found_recovery(token: &str, _db: &Db) -> Option<String> {
     User::recovery_password_digest
-        .find_by_reset_token(token, db)
+        .find_by_reset_token(token)
         .await
         .unwrap()
         .map(|u| u.email)
@@ -82,7 +82,7 @@ async fn found_recovery(token: &str, db: &Db) -> Option<String> {
 /// P01 the default reset token: found, bad token, expiry at fifteen minutes.
 async fn p01(db: &Db) -> Value {
     let u = make("p01@x", db).await;
-    let token = User::password_digest.reset_token(&u, db).unwrap();
+    let token = User::password_digest.reset_token(&u).unwrap();
     json!({
         "found": found(&token, db).await,
         "garbage": found("nope", db).await,
@@ -90,18 +90,18 @@ async fn p01(db: &Db) -> Value {
         "at_899": at(899, found(&token, db)).await,
         "at_900": at(900, found(&token, db)).await,
         "at_901": at(901, found(&token, db)).await,
-        "stable": token == User::password_digest.reset_token(&u, db).unwrap(),
+        "stable": token == User::password_digest.reset_token(&u).unwrap(),
     })
 }
 
 /// P02 what ends a token: a new password (a new salt), not another column.
 async fn p02(db: &Db) -> Value {
     let u = make("p02@x", db).await;
-    let token = User::password_digest.reset_token(&u, db).unwrap();
+    let token = User::password_digest.reset_token(&u).unwrap();
     let u = u
         .change()
         .set(User::email, "p02-new@x")
-        .update(db)
+        .update()
         .await
         .unwrap();
     let after_email = found(&token, db).await;
@@ -109,19 +109,19 @@ async fn p02(db: &Db) -> Value {
     let u = u
         .change()
         .set(User::password_digest, Some(same_pw))
-        .update(db)
+        .update()
         .await
         .unwrap();
     let after_same_password = found(&token, db).await;
-    let fresh = User::password_digest.reset_token(&u, db).unwrap();
+    let fresh = User::password_digest.reset_token(&u).unwrap();
     json!({"after_email": after_email, "after_same_password": after_same_password, "fresh": found(&fresh, db).await})
 }
 
 /// P03 a custom attribute: its own token, expiry (an hour) and purpose.
 async fn p03(db: &Db) -> Value {
     let u = make("p03@x", db).await;
-    let password = User::password_digest.reset_token(&u, db).unwrap();
-    let recovery = User::recovery_password_digest.reset_token(&u, db).unwrap();
+    let password = User::password_digest.reset_token(&u).unwrap();
+    let recovery = User::recovery_password_digest.reset_token(&u).unwrap();
     json!({
         "recovery_found": found_recovery(&recovery, db).await,
         "recovery_at_3599": at(3599, found_recovery(&recovery, db)).await,
@@ -143,13 +143,9 @@ async fn p04(db: &Db) -> Value {
 /// P05 the bang finders' errors.
 async fn p05(db: &Db) -> Value {
     let u = make("p05@x", db).await;
-    let token = User::password_digest.reset_token(&u, db).unwrap();
+    let token = User::password_digest.reset_token(&u).unwrap();
     let bang = |t: String| async move {
-        outcome(
-            User::password_digest
-                .find_by_reset_token_or_fail(&t, db)
-                .await,
-        )
+        outcome(User::password_digest.find_by_reset_token_or_fail(&t).await)
     };
     let ok = bang(token.clone()).await;
     let bad = bang("nope".to_owned()).await;
@@ -160,12 +156,12 @@ async fn p05(db: &Db) -> Value {
             User::password_digest,
             Some(User::password_digest.digest("other").unwrap()),
         )
-        .update(db)
+        .update()
         .await
         .unwrap();
     let changed = bang(token.clone()).await;
-    let fresh = User::password_digest.reset_token(&u, db).unwrap();
-    u.destroy(db).await.unwrap();
+    let fresh = User::password_digest.reset_token(&u).unwrap();
+    u.destroy().await.unwrap();
     json!({"ok": ok, "bad": bad, "expired": expired, "changed": changed, "deleted": bang(fresh).await})
 }
 
@@ -173,10 +169,10 @@ async fn p05(db: &Db) -> Value {
 async fn p06(db: &Db) -> Value {
     let a = make("p06a@x", db).await;
     let b = make("p06b@x", db).await;
-    let ta = User::password_digest.reset_token(&a, db).unwrap();
-    let tb = User::password_digest.reset_token(&b, db).unwrap();
+    let ta = User::password_digest.reset_token(&a).unwrap();
+    let tb = User::password_digest.reset_token(&b).unwrap();
     json!({"a": found(&ta, db).await, "b": found(&tb, db).await, "differ": ta != tb,
-           "as_purpose": User::find_by_token_for::<ResetToken<user::password_digest>, _>(&ta, db).await.unwrap().map(|u| u.email)})
+           "as_purpose": User::find_by_token_for::<ResetToken<user::password_digest>>(&ta).await.unwrap().map(|u| u.email)})
 }
 
 /// P07 the defaults: fifteen minutes, an hour for the custom attribute.
