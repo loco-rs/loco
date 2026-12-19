@@ -34,6 +34,7 @@ def med(be, who, kind):
     runs = [load(f"{out}/{be}_{who}_{kind}.{p}") for p in range(1, n + 1)]
     return {k: st.median(r[k] for r in runs) for k in runs[0]}
 key = lambda k: k.split('_')[0]
+print("SQLite note: raw sqlx has loco's connection settings (pragmas, statement cache 100, busy timeout 5s, pool 32, row buffer 50, no ping) but not loco's own-connection reads (driver/sqlite.rs, P1): multi-row/find reads run on the calling thread, raw sqlx's cross the worker thread. SQLite read ratios measure that architecture, not tuning.\n")
 print(f"| backend | cell | loco-orm us | raw sqlx us | loco/raw time (<1 = loco faster) |\n|---|---|---|---|---|")
 for be in ("sqlite", "pg"):
     for kind in ("b", "c"):
