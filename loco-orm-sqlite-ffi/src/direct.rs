@@ -73,7 +73,7 @@ impl Rows {
     }
 
     /// The cell at `at`, with its text or bytes.
-    #[inline]
+    #[inline(always)]
     #[must_use]
     pub fn get(&self, at: usize) -> CellRef<'_> {
         let range = |s: Span| s.off as usize..(s.off + s.len) as usize;

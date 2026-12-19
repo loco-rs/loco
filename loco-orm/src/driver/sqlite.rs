@@ -587,6 +587,11 @@ pub(super) fn get_f32(row: &SRow, index: usize) -> Result<Option<f32>> {
 
 #[inline]
 pub(super) fn get_string(row: &SRow, index: usize) -> Result<Option<String>> {
+    if let SRow::Direct(direct) = row
+        && let CellRef::Text(text) = direct.cell(index)?
+    {
+        return Ok(Some(text.to_owned()));
+    }
     Ok(row.str_at(index)?.map(Cow::into_owned))
 }
 
