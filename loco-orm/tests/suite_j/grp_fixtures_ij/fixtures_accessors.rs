@@ -1,5 +1,5 @@
-//! Typed fixture accessors (D653): `Fixtures::get`/`get_all`/`all` and `fixture_accessors!`
-//! (Rails' generated `users(:david)`).
+//! Typed fixture accessors (D653): `Fixtures::get`/`get_all`/`all` and `Model::fixture`
+//! (Rails' generated `users(:david)`), whose type comes from the model.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::fixtures::{identify, Fixtures};
@@ -17,10 +17,6 @@ pub struct User {
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
-}
-
-loco_orm::fixture_accessors! {
-    struct Seeds { users: User, posts: Post }
 }
 
 async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
@@ -50,32 +46,31 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let fx = Fixtures::new()
         .table::<User>("david:\n  name: David\nsteve:\n  name: Steve\n")?
         .table::<Post>("first:\n  title: One\n")?;
-    let seeds = Seeds::new(fx);
     let tx = db.begin().await?;
-    seeds.load().on(&tx).await?;
+    fx.load().on(&tx).await?;
 
-    // The generated accessors return the loaded model.
-    let david = seeds.users("david").on(&tx).await?;
+    // The accessor returns the loaded model, typed by the path.
+    let david = User::fixture(&fx, "david").on(&tx).await?;
     assert_eq!(david.name, "David");
     assert_eq!(david.id.into_inner(), identify("david"));
-    assert_eq!(seeds.posts("first").on(&tx).await?.title, "One");
+    assert_eq!(Post::fixture(&fx, "first").on(&tx).await?.title, "One");
 
     // An unknown label is an error naming it; a label of another table is not found either.
-    let err = seeds.users("nobody").on(&tx).await.unwrap_err().to_string();
+    let err = User::fixture(&fx, "nobody")
+        .on(&tx)
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(err.contains("nobody"), "{err}");
-    assert!(seeds.posts("david").on(&tx).await.is_err());
+    assert!(Post::fixture(&fx, "david").on(&tx).await.is_err());
 
     // Several, in the order asked, and the whole table.
-    let two: Vec<User> = seeds
-        .fixtures()
-        .get_all(&["steve", "david"])
-        .on(&tx)
-        .await?;
+    let two: Vec<User> = fx.get_all(&["steve", "david"]).on(&tx).await?;
     assert_eq!(
         two.iter().map(|u| u.name.as_str()).collect::<Vec<_>>(),
         ["Steve", "David"]
     );
-    let all: Vec<User> = seeds.fixtures().all().on(&tx).await?;
+    let all: Vec<User> = fx.all().on(&tx).await?;
     assert_eq!(all.len(), 2);
 
     // Accessors read through to the database: a change after the load shows (Rails reloads
@@ -84,7 +79,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .run()
         .on(&tx)
         .await?;
-    assert_eq!(seeds.users("david").on(&tx).await?.name, "Dave");
+    assert_eq!(User::fixture(&fx, "david").on(&tx).await?.name, "Dave");
     Ok(())
 }
 
