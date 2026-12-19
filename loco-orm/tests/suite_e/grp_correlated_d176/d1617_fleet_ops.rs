@@ -66,15 +66,18 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1617_cars")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DROP TYPE IF EXISTS d1617_floatrange CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TYPE d1617_floatrange AS RANGE (subtype = float8, subtype_diff = float8mi)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     raw::execute(
         "CREATE TABLE d1617_cars (id bigserial PRIMARY KEY, tags varchar[] NOT NULL, band d1617_floatrange NOT NULL)",
@@ -84,26 +87,30 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     let a = Car::new()
         .set(Car::tags, tags(&["city", "ev"]))
         .set(Car::band, band(0.0, 50.0))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let b = Car::new()
         .set(Car::tags, tags(&["tow"]))
         .set(Car::band, band(40.0, 90.0))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
 
     let ids = |v: Vec<Car>| v.into_iter().map(|c| c.id).collect::<Vec<_>>();
     assert_eq!(
         ids(Car::filter(Car::tags.contains(tags(&["ev", "city"])))
             .order(Car::id)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await?),
         vec![a.id]
     );
     assert_eq!(
         ids(Car::filter(Car::tags.overlaps(tags(&["tow", "x"])))
             .order(Car::id)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await?),
         vec![b.id]
     );
@@ -111,7 +118,8 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
         ids(
             Car::filter(Car::band.contains_value(CustomRange::<Km>(45.0)))
                 .order(Car::id)
-                .all().on(&db)
+                .all()
+                .on(&db)
                 .await?
         ),
         vec![a.id, b.id]
@@ -120,7 +128,8 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
         ids(
             Car::filter(Car::band.contains_value(CustomRange::<Km>(50.0)))
                 .order(Car::id)
-                .all().on(&db)
+                .all()
+                .on(&db)
                 .await?
         ),
         vec![b.id]
@@ -128,7 +137,8 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
     let lowers: Vec<Option<CustomRange<Km>>> = Car::query()
         .select(Car::band.lower_bound())
         .order(Car::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(
         lowers
@@ -138,6 +148,9 @@ async fn varchar_array_and_custom_range_operators() -> Result<()> {
         vec![Some(0.0), Some(40.0)]
     );
     raw::execute("DROP TABLE d1617_cars").run().on(&db).await?;
-    raw::execute("DROP TYPE d1617_floatrange").run().on(&db).await?;
+    raw::execute("DROP TYPE d1617_floatrange")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

@@ -31,14 +31,16 @@ async fn multi_dimensional_and_uniqueness() {
         .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
         .set(ArrMore::grid, Vec::<Vec<String>>::new())
         .set(ArrMore::nums, Vec::<Vec<i32>>::new())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let dup = ArrMore::new()
         .set(ArrMore::tags, vec!["a".to_owned(), "b".to_owned()])
         .set(ArrMore::grid, Vec::<Vec<String>>::new())
         .set(ArrMore::nums, Vec::<Vec<i32>>::new())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await;
     println!("dup: {dup:?}");
     assert!(dup.is_err(), "duplicate array must fail validation");
@@ -53,7 +55,8 @@ async fn multi_dimensional_and_uniqueness() {
         .set(ArrMore::tags, vec!["z".to_owned()])
         .set(ArrMore::grid, grid.clone())
         .set(ArrMore::nums, nums.clone())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = ArrMore::find(row.id).on(&db).await.unwrap();
@@ -61,13 +64,15 @@ async fn multi_dimensional_and_uniqueness() {
     assert_eq!(found.nums, nums);
     // Written by SQL, a ragged or deeper array is refused, not flattened.
     raw::execute("INSERT INTO ag_arr_more (tags, grid) VALUES ('{q}', '{{{a}}}')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let rows = ArrMore::query().all().on(&db).await;
     assert!(rows.is_err(), "{rows:?}");
     raw::execute("DROP TABLE ag_arr_more")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

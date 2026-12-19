@@ -52,7 +52,8 @@ async fn test_migrate_revert_add_and_validate_check_constraint() {
         return;
     };
     raw::execute("CREATE TABLE settings (value integer)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let m = migrate(&db, |s| {
@@ -79,11 +80,13 @@ async fn test_migrate_revert_add_and_validate_foreign_key() {
         return;
     };
     raw::execute("CREATE TABLE foos (id bigserial PRIMARY KEY)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE bars (id bigserial PRIMARY KEY, foo_id integer)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let m = migrate(&db, |s| {

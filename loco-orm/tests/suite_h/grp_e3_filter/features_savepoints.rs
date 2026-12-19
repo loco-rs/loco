@@ -25,7 +25,8 @@ async fn bodies(db: &Db) -> Result<Vec<String>> {
     Note::query()
         .order(Note::id)
         .select(Note::body)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 

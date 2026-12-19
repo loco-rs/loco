@@ -6,7 +6,8 @@ use loco_orm::{raw, Current, Db, Error};
 
 async fn tag() -> loco_orm::Result<String> {
     let (t,): (String,) = raw::query("SELECT tag FROM def_t")
-        .one().on(&Current::get()?)
+        .one()
+        .on(&Current::get()?)
         .await?;
     Ok(t)
 }
@@ -14,11 +15,13 @@ async fn tag() -> loco_orm::Result<String> {
 async fn tagged(t: &str) -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE def_t (tag TEXT NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(&format!("INSERT INTO def_t VALUES ('{t}')"))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db

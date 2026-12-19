@@ -217,7 +217,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     found
         .change()
         .set(Note::title, "renamed")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(
         history(),
@@ -244,7 +245,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Note::find(note.id).on(db).await?.destroy().on(db).await?;
     history();
     assert_eq!(Note::query().count().on(db).await?, 0);
-    let again = Note::new().set(Note::title, "again").create().on(db).await?;
+    let again = Note::new()
+        .set(Note::title, "again")
+        .create()
+        .on(db)
+        .await?;
     history();
     again.destroy().on(db).await?;
     assert_eq!(
@@ -287,7 +292,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // `run_after_transaction_callbacks_in_order_defined`.
-    Ordered::new().set(Ordered::title, "x").create().on(db).await?;
+    Ordered::new()
+        .set(Ordered::title, "x")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(history(), ["first", "second"]);
     Ok(())
 }

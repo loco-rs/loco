@@ -61,13 +61,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "One")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    Note::new().set(Note::author_id, ann.id).create().on(db).await?;
+    Note::new()
+        .set(Note::author_id, ann.id)
+        .create()
+        .on(db)
+        .await?;
     Tag::new().set(Tag::label, "a").create().on(db).await?;
     let seen = capture(db);
 
@@ -76,7 +85,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books)
         .includes(Author::notes)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
@@ -91,7 +101,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .eager_load(Author::books)
         .eager_load(Author::notes)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
     assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
@@ -101,7 +112,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // no statement; the undeclared relation reads as usual.
     let ann_row = Author::query().find(ann.id).on(db).await?;
     seen.lock().unwrap().clear();
-    let error = ann_row.related(Author::books).all().on(db).await.unwrap_err();
+    let error = ann_row
+        .related(Author::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap_err();
     assert!(is_violation(&error, "Author", "books"), "{error:?}");
     assert!(seen.lock().unwrap().is_empty());
     let notes = ann_row.related(Author::notes).all().on(db).await?;
@@ -109,7 +125,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(seen.lock().unwrap().len(), 1);
 
     // `strict_loading = false` on the association wins over the model's default (D2807).
-    let memo = Memo::new().set(Memo::author_id, ann.id).create().on(db).await?;
+    let memo = Memo::new()
+        .set(Memo::author_id, ann.id)
+        .create()
+        .on(db)
+        .await?;
     assert!(memo.is_strict_loading());
     assert!(memo.related(Memo::author).sole().on(db).await.is_ok());
     // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record (D2807).
@@ -129,7 +149,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .strict_loading()
         .related(Author::notes)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         logged.lock().unwrap().as_slice(),
@@ -186,7 +207,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["sd_tags", "sd_notes", "sd_books", "sd_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

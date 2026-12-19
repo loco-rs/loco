@@ -42,7 +42,8 @@ async fn guide_daily_counts(db: &Db, first: Date, last: Date) -> Result<Vec<(Dat
         .order(Day::day)
         .group(Day::day)
         .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 

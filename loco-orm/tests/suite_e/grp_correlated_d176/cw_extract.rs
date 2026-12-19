@@ -27,7 +27,8 @@ async fn guide_extract(db: &Db) -> Result<()> {
     let year: Option<i64> = Event::query()
         .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
         .filter(Event::at.is_not_null())
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(year, Some(2024));
@@ -39,10 +40,12 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     raw::execute("INSERT INTO cwx_events (at) VALUES ('2024-03-05 14:30:15')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     raw::execute("INSERT INTO cwx_events (at) VALUES (NULL)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     guide_extract(db).await?;
     for (part, expected) in [
@@ -57,7 +60,8 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
         let got: Option<i64> = Event::query()
             .filter(Event::at.is_not_null())
             .select(cast::<i64, _>(extract(part, Event::at)))
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .flatten();
         assert_eq!(got, Some(expected), "{part:?}");
@@ -66,7 +70,8 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
     let nulls: Option<i64> = Event::query()
         .filter(Event::at.is_null())
         .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(nulls, None);
@@ -81,10 +86,12 @@ async fn sqlite() -> Result<()> {
     }
     // SQLite has no EXTRACT: it reads each field with strftime (D956), same values as PostgreSQL.
     raw::execute("INSERT INTO cwx_events (at) VALUES ('2024-03-05 14:30:15.000000')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO cwx_events (at) VALUES (NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     guide_extract(&db).await?;
     for (part, expected) in [
@@ -99,7 +106,8 @@ async fn sqlite() -> Result<()> {
         let got: Option<i64> = Event::query()
             .filter(Event::at.is_not_null())
             .select(extract(part, Event::at))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await?
             .flatten();
         assert_eq!(got, Some(expected), "{part:?}");
@@ -107,7 +115,8 @@ async fn sqlite() -> Result<()> {
     let nulls: Option<i64> = Event::query()
         .filter(Event::at.is_null())
         .select(extract(DatePart::Year, Event::at))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await?
         .flatten();
     assert_eq!(nulls, None);

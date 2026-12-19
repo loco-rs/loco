@@ -44,7 +44,8 @@ async fn schema(db: &Db) {
     };
     for t in ["xft_cards", "xft_boards", "xft_owners"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -75,7 +76,8 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         let owner = Owner::new().create().on(&db).await.unwrap();
         let board = Board::new()
             .set(Board::owner_id, owner.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -85,7 +87,8 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         let guarded = db.no_touching::<Board>();
         Card::new()
             .set(Card::board_id, board.id)
-            .create().on(&guarded)
+            .create()
+            .on(&guarded)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 0, "the model guard holds");
@@ -94,7 +97,8 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         let all = db.no_touching_all();
         Card::new()
             .set(Card::board_id, board.id)
-            .create().on(&all)
+            .create()
+            .on(&all)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 0, "the global guard holds");
@@ -102,7 +106,8 @@ async fn no_touching_holds_inside_the_transaction_a_write_opens() {
         // Without the guard the same create touches both levels.
         Card::new()
             .set(Card::board_id, board.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(updates(&seen, "xft_boards"), 1);
@@ -119,7 +124,8 @@ async fn repeated_touch_laters_are_one_update_and_touch_the_parents() {
         let owner = Owner::new().create().on(&db).await.unwrap();
         let board = Board::new()
             .set(Board::owner_id, owner.id)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));

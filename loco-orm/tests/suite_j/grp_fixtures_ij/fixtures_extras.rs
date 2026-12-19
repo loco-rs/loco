@@ -49,19 +49,22 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxe_parents (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxe_kids (id {pk}, parent_id {big} REFERENCES fxe_parents(id) \
          DEFERRABLE INITIALLY IMMEDIATE, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     for t in ["fxe_stamped", "fxe_plain"] {
         raw::execute(&format!(
@@ -69,7 +72,8 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
              created_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00', \
              updated_at {ts} NOT NULL DEFAULT '2000-01-01 00:00:00')"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     Ok(())
@@ -148,7 +152,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .is_err());
 
     for t in ["fxe_kids", "fxe_parents", "fxe_stamped", "fxe_plain"] {
-        raw::execute(&format!("DROP TABLE {t}")).run().on(db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }

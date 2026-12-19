@@ -72,7 +72,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 Kid::new()
                     .set(Kid::owner_id, owner.id)
                     .set(Kid::name, *n)
-                    .create().on(db)
+                    .create()
+                    .on(db)
                     .await?,
             );
         }
@@ -85,7 +86,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(take(), ["kid:a:false"]);
     kids.destroy_many(&made[1..2]).on(db).await?;
     assert_eq!(take(), ["kid:b:false"]);
-    kids.replace_with(&[], [Kid::new().set(Kid::name, "e")]).on(db)
+    kids.replace_with(&[], [Kid::new().set(Kid::name, "e")])
+        .on(db)
         .await?;
     assert_eq!(take(), ["kid:c:false", "kid:d:false"]);
     kids.destroy_all().on(db).await?;
@@ -95,12 +97,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     make(&["f", "g"]).await?;
     owner
         .assoc(Owner::badge)
-        .create(Badge::new().set(Badge::title, "tin")).on(db)
+        .create(Badge::new().set(Badge::title, "tin"))
+        .on(db)
         .await?;
     // A has_one replacement is by association too.
     owner
         .assoc(Owner::badge)
-        .set_new(Badge::new().set(Badge::title, "tungsten")).on(db)
+        .set_new(Badge::new().set(Badge::title, "tungsten"))
+        .on(db)
         .await?;
     assert_eq!(take(), ["badge:tin:true"]);
     owner.destroy().on(db).await?;
@@ -139,7 +143,8 @@ async fn both_dialects() -> Result<()> {
     .await?;
     for table in ["xi_dba_badges", "xi_dba_kids", "xi_dba_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

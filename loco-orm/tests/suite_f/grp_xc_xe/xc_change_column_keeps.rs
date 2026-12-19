@@ -49,7 +49,8 @@ async fn columns(db: &Db, sqlite: bool) -> Vec<(String, String, String)> {
         "SELECT column_name::text, is_nullable::text, COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'xc_cc_items' AND column_name <> 'id' ORDER BY ordinal_position"
     };
     raw::query::<(String, String, String)>(sql)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
 }
@@ -74,11 +75,13 @@ async fn postgres_change_column_keeps() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS xc_cc_items")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000201, 20260301000202)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(&db, migrations()).up().await.unwrap();
@@ -88,11 +91,13 @@ async fn postgres_change_column_keeps() {
     assert_eq!(c[1].1, "YES", "{c:?}");
     assert_eq!((c[2].1.as_str(), c[2].2.as_str()), ("NO", "5"), "{c:?}");
     raw::execute("DROP TABLE xc_cc_items")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DELETE FROM schema_migrations WHERE version IN (20260301000201, 20260301000202)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
 }

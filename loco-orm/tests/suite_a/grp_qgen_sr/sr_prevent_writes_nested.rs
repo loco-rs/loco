@@ -30,7 +30,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert!(!inner.is_preventing_writes());
     let made = Note::new()
         .set(Note::body, "b")
-        .create().on(inner)
+        .create()
+        .on(inner)
         .await
         .unwrap();
     assert_eq!(made.body, "b");

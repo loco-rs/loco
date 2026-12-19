@@ -21,19 +21,22 @@ async fn bare_column_names_filter_and_order() {
         .await
         .unwrap();
     raw::execute("INSERT INTO sc_books (title, out_of_print) VALUES ('b', 0), ('a', 1), ('c', 0)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let books = Book::filter(out_of_print.eq(false))
         .order(title.desc())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     let titles: Vec<&str> = books.iter().map(|b| b.title.as_str()).collect();
     assert_eq!(titles, ["c", "b"]);
     assert_eq!(
         Book::filter(Book::out_of_print.eq(true))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await
             .unwrap(),
         1

@@ -239,7 +239,11 @@ fn messages(error: &Error, column: impl loco_orm::error::ErrorKey) -> Vec<String
 
 /// `#[model(callbacks)]` and `impl Callbacks`: the rename only.
 async fn callbacks_trait_runs(db: &Db) -> Result<()> {
-    let note = Note::new().set(Note::title, "hello").create().on(db).await?;
+    let note = Note::new()
+        .set(Note::title, "hello")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(note.title, "HELLO");
     Ok(())
 }
@@ -257,7 +261,8 @@ async fn guide_patch(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<(
         .set_some(Profile::name, patch.name)
         .set_some(Profile::bio, patch.bio)
         .set_some(Profile::age, patch.age)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(
         (profile.name.as_str(), profile.bio.as_deref(), profile.age),
@@ -309,7 +314,8 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
     let kept = Doc::new()
         .set(Doc::title, "c")
         .set(Doc::pid, given)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(kept.pid, given);
     assert_eq!(Doc::find(kept.id).on(db).await?.pid, given);
@@ -321,7 +327,8 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
                     .set(Doc::title, "e")
                     .set(Doc::pid, Uuid::from_u128(8)),
             ])
-            .returning().on(tx)
+            .returning()
+            .on(tx)
             .await
         })
         .await?;
@@ -336,9 +343,11 @@ async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
     Doc::upsert(Doc::new().set(Doc::title, "up"))
         .on_conflict(Doc::title)
         .ignore()
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
-    let stored = Doc::find_by(Doc::title.eq("up")).on(db)
+    let stored = Doc::find_by(Doc::title.eq("up"))
+        .on(db)
         .await?
         .expect("the upserted row");
     assert_ne!(stored.pid, Uuid::nil());
@@ -346,7 +355,8 @@ async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
     let built = shelf
         .assoc(Shelf::books)
         .build(Book::new().set(Book::title, "B"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_ne!(built.pid, Uuid::nil());
     assert_eq!(built.shelf_id, shelf.id);
@@ -357,20 +367,23 @@ async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
 async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     let filled = Slugged::new()
         .set(Slugged::title, "Hello World")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(filled.slug, "hello-world");
     let given = Slugged::new()
         .set(Slugged::title, "Other")
         .set(Slugged::slug, "mine")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(given.slug, "mine");
 
     let (outcome, seen) = statements(db, || async {
         Ok(Unslugged::new()
             .set(Unslugged::title, "nope")
-            .create().on(db)
+            .create()
+            .on(db)
             .await)
     })
     .await?;
@@ -382,7 +395,8 @@ async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
         Ok(Unslugged::new()
             .set(Unslugged::title, "nope")
             .skip_validation()
-            .create().on(db)
+            .create()
+            .on(db)
             .await)
     })
     .await?;
@@ -394,7 +408,8 @@ async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     let still = Unslugged::new()
         .set(Unslugged::title, "fine")
         .set(Unslugged::slug, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(still.slug, "x");
     Ok(())
@@ -405,7 +420,8 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
     let profile = Profile::new()
         .set(Profile::name, "Ann")
         .set(Profile::age, 30)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (updated, seen) = statements(db, || {
         profile
@@ -414,7 +430,8 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
             .set_some(Profile::name, Some("Anna"))
             .set_some(Profile::bio, None::<String>)
             .set_some(Profile::age, None::<i32>)
-            .update().on(db)
+            .update()
+            .on(db)
     })
     .await?;
     assert_eq!(updated.name, "Anna");
@@ -426,13 +443,15 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
         .expect("an UPDATE");
     assert_eq!(update, snapshot, "{update}");
     // Every column `Some`.
-    let all = Profile::find(profile.id).on(db)
+    let all = Profile::find(profile.id)
+        .on(db)
         .await?
         .change()
         .set_some(Profile::name, Some("Z"))
         .set_some(Profile::bio, Some("b"))
         .set_some(Profile::age, Some(31))
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(
         (all.name.as_str(), all.bio.as_deref(), all.age),
@@ -444,7 +463,8 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
         current
             .change()
             .set_some(Profile::name, None::<String>)
-            .update().on(db)
+            .update()
+            .on(db)
     })
     .await?;
     assert_eq!(same.name, "Z");
@@ -460,26 +480,33 @@ async fn find_many_takes_raw_keys(db: &Db) -> Result<()> {
     let a = Profile::new()
         .set(Profile::name, "a")
         .set(Profile::age, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let b = Profile::new()
         .set(Profile::name, "b")
         .set(Profile::age, 2)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let names: Vec<String> = Profile::find_many([b.id.into_inner(), a.id.into_inner()]).on(db)
+    let names: Vec<String> = Profile::find_many([b.id.into_inner(), a.id.into_inner()])
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
         .collect();
     assert_eq!(names, ["b", "a"]);
-    let by_id: Vec<String> = Profile::find_many([a.id, b.id]).on(db)
+    let by_id: Vec<String> = Profile::find_many([a.id, b.id])
+        .on(db)
         .await?
         .into_iter()
         .map(|p| p.name)
         .collect();
     assert_eq!(by_id, ["a", "b"]);
-    assert!(Profile::find_many(Vec::<i64>::new()).on(db).await?.is_empty());
+    assert!(Profile::find_many(Vec::<i64>::new())
+        .on(db)
+        .await?
+        .is_empty());
     Ok(())
 }
 
@@ -488,13 +515,15 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         .set(Contact::email, "ann@example.com")
         .set(Contact::site, "https://example.com/a?b=1")
         .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(ok.email, "ann@example.com");
     let no_site = Contact::new()
         .set(Contact::email, "a.b+c@sub.example.org")
         .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(no_site.site, None);
 
@@ -511,7 +540,8 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         let error = Contact::new()
             .set(Contact::email, bad)
             .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap_err();
         assert_eq!(
@@ -531,7 +561,8 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
             .set(Contact::email, "a@b.co")
             .set(Contact::site, bad)
             .set(Contact::ref_id, "67e55044-10b1-426f-9247-bb680e5fe0c8")
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap_err();
         assert_eq!(
@@ -549,7 +580,8 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         let error = Contact::new()
             .set(Contact::email, "a@b.co")
             .set(Contact::ref_id, bad)
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap_err();
         assert_eq!(
@@ -569,7 +601,8 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
         .set(Rules::tag, "x")
         .set(Rules::kind, "z")
         .set(Rules::stars, 9)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(
@@ -594,7 +627,8 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
         .set(Rules::tag, "c-2")
         .set(Rules::kind, "a")
         .set(Rules::stars, 3)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(ok.stars, 3);
     Ok(())
@@ -602,19 +636,29 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
 
 /// The loaded wrapper serializes as the model's fields, then each relation by name.
 async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let one = Article::new()
         .set(Article::author_id, ann.id)
         .set(Article::title, "One")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let two = Article::new()
         .set(Article::author_id, ann.id)
         .set(Article::title, "Two")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let articles = [one, two];
-    let loaded = Author::query().includes(Author::articles).sole().on(db).await?;
+    let loaded = Author::query()
+        .includes(Author::articles)
+        .sole()
+        .on(db)
+        .await?;
     let json = serde_json::to_value(&loaded).unwrap();
     let ids: Vec<i64> = articles.iter().map(|a| a.id.into_inner()).collect();
     let expected = serde_json::json!({
@@ -628,7 +672,8 @@ async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
     assert_eq!(json, expected);
     let article = Article::query()
         .includes(Article::author)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     let json = serde_json::to_value(&article).unwrap();
@@ -659,7 +704,8 @@ async fn every_check(db: &Db, ddl: &[&str], update_snapshot: &str) -> Result<()>
     let patched = Profile::new()
         .set(Profile::name, "Q")
         .set(Profile::age, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     guide_patch(
         db,

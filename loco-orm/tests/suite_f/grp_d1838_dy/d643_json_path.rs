@@ -57,7 +57,8 @@ async fn seed_rows(db: &Db) -> Result<()> {
         Job::new()
             .set(Job::label, label)
             .set(Job::args, Json(args))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -65,7 +66,8 @@ async fn seed_rows(db: &Db) -> Result<()> {
 
 async fn checks(db: &Db) -> Result<()> {
     seed_rows(db).await?;
-    let labels = |q: Query<Job>| async move { q.order(Job::id).select(Job::label).all().on(db).await };
+    let labels =
+        |q: Query<Job>| async move { q.order(Job::id).select(Job::label).all().on(db).await };
     // A JSON number 42 or 42.0; the string "42" is not one.
     let n = labels(Job::filter(Job::args.number_at(&["tenant_id"]).eq(42.0))).await?;
     assert_eq!(n, ["int", "float"]);
@@ -93,13 +95,15 @@ async fn json_text_through_jsonb(db: &Db) -> Result<()> {
     raw::execute(&format!(
         "INSERT INTO d643_jobs (label, args) VALUES ('raw', '{doc}')"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     let (native, cast) = raw::query::<(String, String)>(
         "SELECT json_extract_path_text(args, 'name'), \
          jsonb_extract_path_text(CAST(args AS jsonb), 'name') FROM d643_jobs WHERE label = 'raw'",
     )
-    .one().on(db)
+    .one()
+    .on(db)
     .await?;
     assert_eq!(native, r#"{"z": 1,  "b": 2, "b": 3}"#);
     assert_eq!(cast, r#"{"b": 3, "z": 1}"#);
@@ -108,14 +112,16 @@ async fn json_text_through_jsonb(db: &Db) -> Result<()> {
          jsonb_extract_path_text(CAST(args AS jsonb), 'tenant_id') FROM d643_jobs \
          WHERE label = 'raw'",
     )
-    .one().on(db)
+    .one()
+    .on(db)
     .await?;
     assert_eq!((native.as_str(), cast.as_str()), ("1e2", "100"));
 
     let raw_row = |c: Cond<Job>| async move {
         Job::filter(Job::label.eq("raw") & c)
             .select(Job::label)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
     };
     // 1e2 reads as the number 100; the last of the duplicate keys wins, as `json_*` does.
@@ -130,7 +136,8 @@ async fn json_text_through_jsonb(db: &Db) -> Result<()> {
         ["raw"]
     );
     raw::execute("DELETE FROM d643_jobs WHERE label = 'raw'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -160,7 +167,8 @@ async fn postgres() -> Result<()> {
     // Rails: `json` has no containment operator.
     raw::execute("DROP TABLE d643_jobs").run().on(&db).await?;
     raw::execute(&POSTGRES_DDL[1].replace("jsonb", "json"))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     checks(&db).await?;
     let held = Job::filter(Job::args.contains(Json(json!({"name": "42"}))));

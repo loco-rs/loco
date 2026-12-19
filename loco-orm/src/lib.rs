@@ -243,8 +243,8 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary,
-        Transact, Transaction, TransactionHandle, TransactionState, TxOptions,
+        now, transaction, Current, Db, Executor, InTransaction, Isolation, Primary, Transact,
+        Transaction, TransactionHandle, TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
@@ -325,7 +325,6 @@ pub mod __private {
         self, Base, Current, Db, Executor, MultiStatement, Primary, SingleStatement, Suits,
         Transaction,
     };
-    pub use loco_orm_macros::terminals;
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns,
         morph_in_query, morph_is, morph_key_part, morph_none, morph_some, split_key,
@@ -411,6 +410,7 @@ pub mod __private {
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
     };
     pub use crate::write::{normalize_binds, put_morph};
+    pub use loco_orm_macros::terminals;
     pub use regex::Regex;
     pub use serde;
     pub use std::future::Future;

@@ -49,18 +49,26 @@ async fn postgres_money_values_and_string_update() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS in_wealth")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE in_wealth (id bigserial PRIMARY KEY, wealth money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO in_wealth (wealth) VALUES ('567.89'::money), ('-567.89'::money)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let rows = Wealth::query().order(Wealth::id).all().on(&db).await.unwrap();
+    let rows = Wealth::query()
+        .order(Wealth::id)
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(rows[0].wealth, Some(m("567.89")));
     assert_eq!(rows[1].wealth, Some(m("-567.89")));
     // update_all with a string, a decimal and a number all land as money.
@@ -73,18 +81,24 @@ async fn postgres_money_values_and_string_update() {
             .filter(Wealth::wealth.is_not_null())
             .change()
             .set(Wealth::wealth, v)
-            .update_all().on(&db)
+            .update_all()
+            .on(&db)
             .await
             .unwrap();
         let r = Wealth::query()
             .order(Wealth::id)
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
         assert_eq!(r.wealth, Some(m("123456.78")));
     }
-    raw::execute("DROP TABLE in_wealth").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE in_wealth")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }
 
 #[model(table_name = "in_wealth")]

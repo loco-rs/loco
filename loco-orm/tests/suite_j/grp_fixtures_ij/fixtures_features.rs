@@ -163,7 +163,8 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
         "fx_authors",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
@@ -184,17 +185,20 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     raw::execute(&format!(
         "CREATE TABLE fx_tickets (id {pk}, status INTEGER NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_tags (id {pk}, name {text} NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_posts_tags (post_id {int} NOT NULL, tag_id {int} NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     Ok(())
 }
@@ -229,12 +233,18 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         let welcome: Post = fx.get("welcome", &tx).await?;
         assert_eq!(welcome.author_id.into_inner(), identify("david"));
         assert_eq!(welcome.meta.0["tags"][1], "b");
-        let author = welcome.related(Post::author).first().on(&tx).await?.unwrap();
+        let author = welcome
+            .related(Post::author)
+            .first()
+            .on(&tx)
+            .await?
+            .unwrap();
         assert_eq!(author.name, "David david");
         let tags = welcome
             .related(Post::tags)
             .order(Tag::name)
-            .all().on(&tx)
+            .all()
+            .on(&tx)
             .await?;
         assert_eq!(
             tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
@@ -377,7 +387,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "fx_tags",
         "fx_authors",
     ] {
-        raw::execute(&format!("DROP TABLE {table}")).run().on(db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run()
+            .on(db)
+            .await?;
     }
     Ok(())
 }

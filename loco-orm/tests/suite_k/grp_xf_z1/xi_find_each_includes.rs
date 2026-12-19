@@ -52,13 +52,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 Doc::owner_id,
                 if title == "c" { None } else { Some(ann.id) },
             )
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         for s in scores {
             Review::new()
                 .set(Review::doc_id, doc.id)
                 .set(Review::score, s)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?;
         }
     }
@@ -76,7 +78,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 .unwrap()
                 .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(n, 5);
     assert_eq!(
@@ -118,7 +121,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                     .collect::<Vec<_>>(),
             );
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(
         batches.into_inner().unwrap(),
@@ -142,7 +146,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 .unwrap()
                 .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(
         eager.into_inner().unwrap(),
@@ -162,7 +167,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_each(async |doc: Doc| {
             plain.lock().unwrap().push(doc.title);
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(plain.into_inner().unwrap(), ["a", "b", "c", "d", "e"]);
     Ok(())
@@ -203,7 +209,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["xi_fe_reviews", "xi_fe_docs", "xi_fe_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

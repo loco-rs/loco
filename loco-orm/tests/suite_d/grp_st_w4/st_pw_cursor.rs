@@ -36,12 +36,14 @@ async fn cursor_statements_pass_the_guard() {
                 "CLOSE st_cur",
             ] {
                 raw::execute(sql)
-                    .run().on(&g)
+                    .run()
+                    .on(&g)
                     .await
                     .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
             }
             let w = raw::execute("INSERT INTO st_pw_cursor(name) VALUES ('d')")
-                .run().on(&g)
+                .run()
+                .on(&g)
                 .await;
             assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
             Ok(())

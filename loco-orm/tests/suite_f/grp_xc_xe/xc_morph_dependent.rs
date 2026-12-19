@@ -50,27 +50,32 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let m = Message::new()
         .set(Message::subject, "m")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let c = Comment::new()
         .set(Comment::body, "c")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let keep = Message::new()
         .set(Message::subject, "keep")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let rm = Receipt::new()
         .set(Receipt::entryable, m.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let rc = Receipt::new()
         .set(Receipt::entryable, c.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     LOG.lock().unwrap().clear();
@@ -119,7 +124,8 @@ async fn postgres_morph_dependent() {
     )
     .await;
     raw::execute("DROP TABLE xc_md_messages, xc_md_comments, xc_md_receipts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

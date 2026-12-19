@@ -166,7 +166,11 @@ async fn guide_sti(db: &Db) -> Result<()> {
     let rex = Dog::new().set(Dog::name, "Rex").create().on(db).await?;
     let bit = Puppy::new().set(Puppy::name, "Bit").create().on(db).await?;
     let tom = Cat::new().set(Cat::name, "Tom").create().on(db).await?;
-    let thing = Animal::new().set(Animal::name, "Thing").create().on(db).await?;
+    let thing = Animal::new()
+        .set(Animal::name, "Thing")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(rex.kind, Kind::Dog);
     assert_eq!(bit.kind, Kind::Puppy);
     assert_eq!(tom.kind, Kind::Cat);
@@ -184,7 +188,9 @@ async fn guide_sti(db: &Db) -> Result<()> {
     ));
 
     // The family answers what each base row is.
-    let all = AnyAnimal::all(Animal::query().order(Animal::id.asc())).on(db).await?;
+    let all = AnyAnimal::all(Animal::query().order(Animal::id.asc()))
+        .on(db)
+        .await?;
     let kinds: Vec<Option<Kind>> = all.iter().map(AnyAnimal::kind).collect();
     assert_eq!(
         kinds,
@@ -192,7 +198,9 @@ async fn guide_sti(db: &Db) -> Result<()> {
     );
     assert!(matches!(&all[1], AnyAnimal::Puppy(p) if p.name == "Bit"));
     assert!(matches!(
-        AnyAnimal::find(Id::<Animal>::new(tom.id.into_inner())).on(db).await?,
+        AnyAnimal::find(Id::<Animal>::new(tom.id.into_inner()))
+            .on(db)
+            .await?,
         AnyAnimal::Cat(_)
     ));
 
@@ -209,7 +217,8 @@ async fn guide_sti(db: &Db) -> Result<()> {
     let renamed = Cat::query()
         .change()
         .set(Cat::name, "Felix")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(renamed, 1);
     assert_eq!(Dog::query().delete_all().on(db).await?, 2);
@@ -226,7 +235,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let rex = Dog::new()
         .set(Dog::name, "Rex")
         .set(Dog::owner_id, ann.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Cat::new().set(Cat::name, "Tom").create().on(db).await?;
     let dogs = ann.related(Owner::dogs).all().on(db).await?;
@@ -237,7 +247,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A discriminator outside the closed set is `Error::Decode`, never a panic.
     raw::execute("INSERT INTO t2_animals (kind, name) VALUES ('Dragon', 'Smaug')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert!(matches!(
         AnyAnimal::all(Animal::query()).on(db).await,

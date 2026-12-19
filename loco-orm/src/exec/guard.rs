@@ -327,7 +327,10 @@ impl<'a, E: Executor> PreventWrites<'a, E> {
 
     /// A guard that refuses writes only when `active`.
     pub(crate) const fn over_if(inner: &'a E, active: bool) -> Self {
-        Self { inner: By::Ref(inner), active }
+        Self {
+            inner: By::Ref(inner),
+            active,
+        }
     }
 
     /// Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes`

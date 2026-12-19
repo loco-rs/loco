@@ -212,7 +212,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     for i in 1..=8 {
         raw::execute(&format!("INSERT INTO ds_t{i} (k, v) VALUES (1, {i})"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     // Eight tables in one scope: the first row joins the others, read through the eighth and
@@ -220,7 +221,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let rows = eight()
         .filter(T8::v.eq(8))
         .filter(T7::v.eq(7))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(rows.into_iter().map(|t| t.v).collect::<Vec<_>>(), vec![1]);
     // A left join in the eighth place makes its columns optional in a projection.
@@ -233,7 +235,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .join_on::<T7, _, _>(T7::k.eq(T6::k))
         .left_join_on::<T8, _, _>(T8::k.eq(T7::k) & T8::v.eq(99))
         .select((T1::v, T8::v))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(left, vec![(1, None)]);
 
@@ -242,7 +245,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .group(T1::id)
         .regroup(T1::v)
         .select((T1::v, count_of(T1::id)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(groups, vec![(1, 1)]);
 
@@ -254,12 +258,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `create_with` under a default scope: the scope's equality is the default of a new row, and
     // an explicit `create_with` value wins over it.
     let made = Scoped::query()
-        .create(Scoped::new().set(Scoped::k, 1)).on(db)
+        .create(Scoped::new().set(Scoped::k, 1))
+        .on(db)
         .await?;
     assert_eq!(made.v, 5);
     let with = Scoped::query()
         .create_with(Scoped::new().set(Scoped::v, 6))
-        .create(Scoped::new().set(Scoped::k, 1)).on(db)
+        .create(Scoped::new().set(Scoped::k, 1))
+        .on(db)
         .await?;
     assert_eq!(with.v, 6);
     // A belongs_to build and create start the new row from the link's scope; an explicit value
@@ -279,7 +285,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (_, bob) = proxy.create(Firm::new()).on(db).await?;
     assert_eq!(bob.name.as_deref(), Some("Bob"));
     let (_, alice) = proxy
-        .create(Firm::new().set(Firm::name, "Alice")).on(db)
+        .create(Firm::new().set(Firm::name, "Alice"))
+        .on(db)
         .await?;
     assert_eq!(alice.name.as_deref(), Some("Alice"));
     Ok(())
@@ -301,12 +308,14 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for i in 1..=8 {
         raw::execute(&format!("DROP TABLE ds_t{i}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     for table in ["ds_firms", "ds_clients"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

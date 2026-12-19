@@ -73,7 +73,8 @@ async fn schema(db: &Db) -> Result<()> {
         "prefix_topics_suffix",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     for ddl in [
@@ -178,7 +179,8 @@ async fn inserts_with_null_and_pre_and_suffix() -> Result<()> {
         let rows = raw::query::<(String, Option<String>)>(
             "SELECT title, author_email_address FROM prefix_topics_suffix ORDER BY title",
         )
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
         assert_eq!(rows[0].0, "The First Topic");
         assert_eq!(rows[1], ("The Second Topic".into(), None));

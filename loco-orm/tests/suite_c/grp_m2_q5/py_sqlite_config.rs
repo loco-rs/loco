@@ -164,7 +164,8 @@ async fn strict_strings_reject_double_quoted_literals() {
     let (db, _) = file_db("dqs_off", |o| o).await;
     assert_eq!(
         raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,
@@ -174,14 +175,16 @@ async fn strict_strings_reject_double_quoted_literals() {
     let (db, _) = file_db("dqs_on", |o| o.strict_strings(true).max_connections(3)).await;
     for _ in 0..6 {
         let e = raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap_err();
         assert!(e.to_string().contains("no such column"), "{e}");
         // single-quoted literals and real identifiers are untouched
         assert_eq!(
             raw::query::<(String,)>("SELECT 'ok'")
-                .one().on(&db)
+                .one()
+                .on(&db)
                 .await
                 .unwrap()
                 .0,

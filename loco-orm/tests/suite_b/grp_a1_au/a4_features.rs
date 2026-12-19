@@ -173,7 +173,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Draft::name, name)
             .set(Draft::qty, qty)
             .set(Draft::note, note)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -189,7 +190,8 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
             Draft::note,
         )),
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(copied, 2);
     let rows = Item::query().order(Item::id).all().on(db).await?;
@@ -207,7 +209,8 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
         (Item::name, Item::qty),
         Draft::filter(Draft::qty.eq(1)).select((upper(Draft::name), Draft::qty + 100)),
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(more, 1);
     let last = Item::query().order(Item::id.desc()).first().on(db).await?;
@@ -222,7 +225,8 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
         Item::name,
         Draft::filter(Draft::qty.gt(1000)).select(Draft::name),
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(none, 0);
     assert_eq!(Item::query().count().on(db).await?, 3);
@@ -231,7 +235,8 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
     let outcome = db
         .transaction(async |tx| {
             Item::insert_select(Item::name, Draft::query().select(Draft::name))
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             Err::<(), _>(Error::RolledBack)
         })
@@ -248,7 +253,8 @@ async fn guide_insert_select(db: &Db) -> Result<()> {
         (Item::name, Item::qty),
         Draft::filter(Draft::qty.gt(0)).select((Draft::name, Draft::qty)),
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(copied, 3);
     Ok(())
@@ -263,11 +269,13 @@ async fn json_contains_checks(db: &Db) -> Result<()> {
         DocRow::new()
             .set(DocRow::label, label)
             .set(DocRow::body, Json(body))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
-    let labels =
-        |q: Query<DocRow>| async move { q.order(DocRow::id).select(DocRow::label).all().on(db).await };
+    let labels = |q: Query<DocRow>| async move {
+        q.order(DocRow::id).select(DocRow::label).all().on(db).await
+    };
     // Every key and value of the fragment, recursively; an array holds its elements.
     let teas = labels(DocRow::filter(
         DocRow::body.contains(Json(json!({"kind": "tea"}))),
@@ -293,7 +301,8 @@ async fn guide_json_contains(db: &Db) -> Result<()> {
     let fair =
         DocRow::filter(DocRow::body.contains(Json(json!({"kind": "tea", "tags": ["green"]}))))
             .select(DocRow::label)
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
     assert_eq!(fair, ["a"]);
     Ok(())
@@ -306,7 +315,8 @@ async fn sqlite() -> Result<()> {
     insert_select_checks(&db).await?;
     // jsonb containment does not exist on SQLite: the error names it, nothing is sent.
     let err = DocRow::filter(DocRow::body.contains(Json(json!({"a": 1}))))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err}");

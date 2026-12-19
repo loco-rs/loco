@@ -116,7 +116,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(42)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await
                 .unwrap_err();
             assert_eq!(stale.label(), "stale");
@@ -125,7 +126,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(0)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
             assert_eq!((written.name.as_str(), written.lock_version), ("zyke", 1));
 
@@ -135,7 +137,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .change()
                 .set(Car::name, "zyke")
                 .expect_lock_version(i64::from(i32::MAX) + 1)
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await
                 .unwrap_err();
             assert_eq!(wide.label(), "stale");
@@ -151,10 +154,12 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     let past = "2000-01-01 00:00:00";
     let reset = async || -> Result<()> {
         raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
         raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
         Ok(())
     };
@@ -167,7 +172,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         .transaction(async |tx| {
             Wheel::new()
                 .set(Wheel::wheelable, WheelWheelable::from(car_id))
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await
         })
         .await?;
@@ -182,7 +188,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .clone()
                 .change()
                 .set(Wheel::wheelable, WheelWheelable::from(toy.id))
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await
         })
         .await?;
@@ -199,7 +206,11 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         // A counter cache moves the parent's lock version up and down.
         let shelf = Shelf::new().create().on(tx).await?;
-        let item = Item::new().set(Item::shelf_id, shelf.id).create().on(tx).await?;
+        let item = Item::new()
+            .set(Item::shelf_id, shelf.id)
+            .create()
+            .on(tx)
+            .await?;
         let shelf = shelf.reload().on(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
         item.destroy().on(tx).await?;
@@ -208,7 +219,11 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 
         // A parent deleted with its dependents is not stale for their counts down.
         let owner = Shelf::new().create().on(tx).await?;
-        Item::new().set(Item::shelf_id, owner.id).create().on(tx).await?;
+        Item::new()
+            .set(Item::shelf_id, owner.id)
+            .create()
+            .on(tx)
+            .await?;
         let owner = owner.reload().on(tx).await?;
         assert_eq!(owner.lock_version, 1);
         owner.destroy().on(tx).await?;

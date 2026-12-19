@@ -30,7 +30,8 @@ pub struct User {
 async fn apply_to_nil_normalizes_an_assigned_nil_only() {
     for db in common::dbs("xa_normalizes").await {
         raw::execute("DROP TABLE IF EXISTS xa_norm_users")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
@@ -41,7 +42,8 @@ async fn apply_to_nil_normalizes_an_assigned_nil_only() {
         raw::execute(&format!(
             "CREATE TABLE xa_norm_users ({id}, nickname varchar(20), phone varchar(20))"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -57,7 +59,8 @@ async fn apply_to_nil_normalizes_an_assigned_nil_only() {
         let assigned = User::new()
             .set(User::nickname, None::<String>)
             .set(User::phone, None::<String>)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(assigned.nickname.as_deref(), Some("anon"));
@@ -70,19 +73,22 @@ async fn apply_to_nil_normalizes_an_assigned_nil_only() {
 
         // A finder asked for NULL looks for NULL; a value is normalized.
         let nulls = User::filter(User::nickname.is_null())
-            .ids().on(&db)
+            .ids()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(nulls, vec![omitted.id]);
         let anon = User::filter(User::nickname.eq("  anon "))
-            .ids().on(&db)
+            .ids()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(anon, vec![assigned.id]);
         // A value that normalizes to nothing is NULL.
         let blank = User::new()
             .set(User::phone, Some("---".to_owned()))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(blank.phone, None);

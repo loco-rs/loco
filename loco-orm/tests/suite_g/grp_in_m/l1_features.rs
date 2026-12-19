@@ -42,7 +42,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::new()
             .set(Post::title, format!("post {n}"))
             .set(Post::author_id, n % 2)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -80,7 +81,12 @@ fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post
 
 /// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
 async fn guide_in_batches(db: &Db) -> Result<()> {
-    let batches = Post::query().batch_size(2).in_batches().all().on(db).await?;
+    let batches = Post::query()
+        .batch_size(2)
+        .in_batches()
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         batches.iter().map(Batch::len).collect::<Vec<_>>(),
         [2, 2, 1]
@@ -89,7 +95,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     let constrained = Post::filter(Post::author_id.eq(1))
         .batch_size(2)
         .in_batches()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(constrained.len(), 2);
     snapshots(&batches[0], &batches[1], &constrained[0]);
@@ -98,7 +105,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .batch_size(2)
         .in_batches()
         .load(true)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         loaded.iter().map(ids).collect::<Vec<_>>(),
@@ -112,7 +120,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .start(4)
         .finish(2)
         .load(true)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         walked.iter().map(ids).collect::<Vec<_>>(),
@@ -123,7 +132,8 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .map(|b| b.len()),
         Some(2)
@@ -181,7 +191,8 @@ async fn zero_limit(db: &Db) -> Result<()> {
             .batch_size(2)
             .in_batches()
             .use_ranges(ranges)
-            .each(async |_| Ok(())).on(db)
+            .each(async |_| Ok(()))
+            .on(db)
             .await?;
         assert_eq!(n, 0);
     }
@@ -197,14 +208,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Post::query()
         .batch_size(2)
         .in_batches()
-        .update_all(|c| c.set(Post::title, "x")).on(db)
+        .update_all(|c| c.set(Post::title, "x"))
+        .on(db)
         .await?;
     assert_eq!(n, 5);
     assert_eq!(Post::filter(Post::title.eq("x")).count().on(db).await?, 5);
     let n = Post::filter(Post::id.gt(Id::new(2)))
         .batch_size(2)
         .in_batches()
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     assert_eq!(n, 3);
     assert_eq!(Post::query().count().on(db).await?, 2);
@@ -213,7 +226,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .touch_all(None).on(db)
+            .touch_all(None)
+            .on(db)
             .await?,
         0
     );
@@ -221,7 +235,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all().on(db)
+            .delete_all()
+            .on(db)
             .await?,
         2
     );
@@ -229,7 +244,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Post::query()
             .batch_size(2)
             .in_batches()
-            .delete_all().on(db)
+            .delete_all()
+            .on(db)
             .await?,
         0
     );

@@ -27,11 +27,13 @@ async fn db() -> Db {
         "CREATE TABLE ns_books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT, \
          pages INTEGER NOT NULL DEFAULT 7, owner_id INTEGER)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("CREATE TABLE ns_tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db
@@ -40,13 +42,12 @@ async fn db() -> Db {
 #[tokio::test]
 async fn create_from_struct() {
     let db = db().await;
-    let book = Book::create(
-        NewBook {
-            title: "Dune".into(),
-            subtitle: Some("A novel".into()),
-            ..Default::default()
-        },
-    ).on(&db)
+    let book = Book::create(NewBook {
+        title: "Dune".into(),
+        subtitle: Some("A novel".into()),
+        ..Default::default()
+    })
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(book.title, "Dune");
@@ -59,7 +60,8 @@ async fn create_from_struct() {
     assert!(blank.validate().is_err());
     assert!(Book::create(blank).on(&db).await.is_err());
     // The draft is a create shape too.
-    let drafted = Book::create(Book::new().set(Book::title, "Emma")).on(&db)
+    let drafted = Book::create(Book::new().set(Book::title, "Emma"))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(drafted.title, "Emma");
@@ -84,22 +86,21 @@ async fn deserializes_and_skips() {
 #[tokio::test]
 async fn find_or_create_by_matches_given_fields() {
     let db = db().await;
-    let first = Tag::find_or_create_by(
-        NewTag {
-            name: "rust".into(),
-        },
-    ).on(&db)
+    let first = Tag::find_or_create_by(NewTag {
+        name: "rust".into(),
+    })
+    .on(&db)
     .await
     .unwrap();
-    let again = Tag::find_or_create_by(
-        NewTag {
-            name: "rust".into(),
-        },
-    ).on(&db)
+    let again = Tag::find_or_create_by(NewTag {
+        name: "rust".into(),
+    })
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(first.id, again.id);
-    let other = Tag::find_or_create_by(NewTag { name: "go".into() }).on(&db)
+    let other = Tag::find_or_create_by(NewTag { name: "go".into() })
+        .on(&db)
         .await
         .unwrap();
     assert_ne!(first.id, other.id);
@@ -121,13 +122,15 @@ async fn generic_builder_sets_columns() {
         "CREATE TABLE ns_marks (id INTEGER PRIMARY KEY, note TEXT, markable_type TEXT, \
          markable_id INTEGER)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let book = Book::new()
         .set(Book::title, "Dune")
         .set(Book::subtitle, None)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -145,23 +148,24 @@ async fn generic_builder_sets_columns() {
     let mark = Mark::new()
         .set(Mark::note, "hi")
         .set(Mark::markable, Some(Markable::from(book.id)))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(mark.note.as_deref(), Some("hi"));
     assert!(mark.markable.is_some());
     let cleared = Mark::new()
         .set(Mark::markable, None)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(cleared.markable.is_none());
-    let from_struct = Mark::create(
-        NewMark {
-            note: None,
-            markable: Some(Markable::from(book.id)),
-        },
-    ).on(&db)
+    let from_struct = Mark::create(NewMark {
+        note: None,
+        markable: Some(Markable::from(book.id)),
+    })
+    .on(&db)
     .await
     .unwrap();
     assert_eq!(from_struct.markable, Some(Markable::from(book.id)));
@@ -171,7 +175,8 @@ async fn generic_builder_sets_columns() {
         .change()
         .set(Book::title, "Emma")
         .set(Book::subtitle, "x")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(

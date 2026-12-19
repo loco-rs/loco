@@ -20,7 +20,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Note::new()
         .set(Note::title, "alpha")
         .set(Note::score, 3)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let c = n
         .clone()
@@ -48,7 +49,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(c.changed().len(), 1);
     let saved = c.update_saved().on(db).await?;
     assert_eq!(saved.saved_changes().len(), 1);
-    let forced = Note::find(n.id).on(db)
+    let forced = Note::find(n.id)
+        .on(db)
         .await?
         .change()
         .will_change(Note::title);
@@ -75,6 +77,9 @@ async fn postgres() -> Result<()> {
         &["DROP TABLE IF EXISTS xi_clear_notes", "CREATE TABLE xi_clear_notes (id bigserial PRIMARY KEY, title text, score integer NOT NULL)"],
     )
     .await?;
-    raw::execute("DROP TABLE xi_clear_notes").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_clear_notes")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

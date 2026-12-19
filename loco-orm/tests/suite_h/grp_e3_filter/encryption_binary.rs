@@ -57,15 +57,22 @@ async fn binary_round_trip(db: &Db) {
     let all = bytes(0..=255);
     let book = Book::new()
         .set(Book::logo, Some(EncryptedBytes::new(all.clone())))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(book.logo.unwrap().0, all);
-    let nil = Book::new().set(Book::logo, None).create().on(db).await.unwrap();
+    let nil = Book::new()
+        .set(Book::logo, None)
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     assert!(nil.logo.is_none());
     let empty = Book::new()
         .set(Book::logo, Some(EncryptedBytes::new(Vec::new())))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(empty.logo.unwrap().0, Vec::<u8>::new());
@@ -74,15 +81,27 @@ async fn binary_round_trip(db: &Db) {
     for part in [bytes(0..=127), bytes(128..=255)] {
         let rec = Book::new()
             .set(Book::logo, Some(EncryptedBytes::new(part.clone())))
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
         let id = *rec.id.get();
-        let stored = RawBook::find(Id::new(id)).on(db).await.unwrap().logo.unwrap();
+        let stored = RawBook::find(Id::new(id))
+            .on(db)
+            .await
+            .unwrap()
+            .logo
+            .unwrap();
         assert_ne!(stored, part);
         assert!(keys().encrypted(std::str::from_utf8(&stored).unwrap()));
         assert_eq!(
-            Book::find(Id::new(id)).on(db).await.unwrap().logo.unwrap().0,
+            Book::find(Id::new(id))
+                .on(db)
+                .await
+                .unwrap()
+                .logo
+                .unwrap()
+                .0,
             part
         );
     }
@@ -93,14 +112,26 @@ async fn serialized_round_trip(db: &Db) {
     let json: Vec<String> = (32u8..=127).map(|b| char::from(b).to_string()).collect();
     let rec = Light::new()
         .set(Light::logo, Some(EncryptedJson::new(json.clone())))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let id = *rec.id.get();
-    let stored = RawLight::find(Id::new(id)).on(db).await.unwrap().logo.unwrap();
+    let stored = RawLight::find(Id::new(id))
+        .on(db)
+        .await
+        .unwrap()
+        .logo
+        .unwrap();
     assert!(keys().encrypted(std::str::from_utf8(&stored).unwrap()));
     assert_eq!(
-        Light::find(Id::new(id)).on(db).await.unwrap().logo.unwrap().0,
+        Light::find(Id::new(id))
+            .on(db)
+            .await
+            .unwrap()
+            .logo
+            .unwrap()
+            .0,
         json
     );
 }
@@ -109,7 +140,8 @@ async fn serialized_round_trip(db: &Db) {
 async fn binary_data_can_be_encrypted() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE bin_books (id INTEGER PRIMARY KEY, logo BLOB)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     binary_round_trip(&db).await;
@@ -119,7 +151,8 @@ async fn binary_data_can_be_encrypted() {
 async fn serialized_binary_data_can_be_encrypted() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE bin_lights (id INTEGER PRIMARY KEY, logo BLOB)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     serialized_round_trip(&db).await;

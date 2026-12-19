@@ -114,12 +114,14 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     Node::new()
         .set(Node::label, "a")
         .set(Node::parent_id, Some(root.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Node::new()
         .set(Node::label, "b")
         .set(Node::parent_id, Some(root.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Node::new().set(Node::label, "leaf").create().on(db).await?;
     let hot = Kind::new().set(Kind::name, "hot").create().on(db).await?;
@@ -137,7 +139,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Item::shop_id, shop)
             .set(Item::kind_id, kind)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -150,7 +153,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
         .eager_load_as::<ChildNodes, _, _>(Node::children)
         .filter(Node::parent_id.is_null())
         .order(Node::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let labels: Vec<_> = nodes.iter().map(|n| n.label.as_str()).collect();
     assert_eq!(labels, ["root", "leaf"]);
@@ -162,7 +166,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let with_a = Node::query()
         .eager_load_as::<ChildNodes, _, _>(Node::children)
         .filter(ChildNodes::col(Node::label).eq("a"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(with_a.len(), 1);
     assert_eq!(with_a[0].label, "root");
@@ -179,7 +184,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let preloaded = Shop::query()
         .includes(Shop::hot_items)
         .order(Shop::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let hot: Vec<Vec<&str>> = preloaded
         .iter()
@@ -191,7 +197,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let eager = Shop::query()
         .eager_load(Shop::hot_items)
         .order(Shop::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     // Rails writes the scope's condition on `kinds` into the `ON` of the scope's join, so over a
     // `LEFT JOIN` it narrows the kind that is read, not the items: every item of North stays.
@@ -209,7 +216,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let joined = Shop::query()
         .joins(Shop::hot_items)
         .order(Shop::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     // As Rails: the condition narrows the joined `kinds`, not the items, so North repeats per item.
     let names: Vec<_> = joined.iter().map(|s| s.name.as_str()).collect();
@@ -219,7 +227,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
         .filter(Shop::hot_items.exists())
         .distinct()
         .order(Shop::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let names: Vec<_> = with_hot.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["North", "South"]);
@@ -239,7 +248,8 @@ async fn snapshots(db: &Db, log: &Log, expected: &[&str]) -> Result<()> {
     Node::query()
         .eager_load_as::<ChildNodes, _, _>(Node::children)
         .filter(ChildNodes::col(Node::label).eq("a"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sent = take(log);
     assert_eq!(sent.len(), 1);
@@ -372,8 +382,18 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
     ] {
         raw::execute(statement).run().on(&db).await?;
     }
-    let shop = Shop::query().order(Shop::id).first().on(&db).await?.unwrap();
-    let kind = Kind::query().order(Kind::id).first().on(&db).await?.unwrap();
+    let shop = Shop::query()
+        .order(Shop::id)
+        .first()
+        .on(&db)
+        .await?
+        .unwrap();
+    let kind = Kind::query()
+        .order(Kind::id)
+        .first()
+        .on(&db)
+        .await?
+        .unwrap();
     let tag = Tag::new().set(Tag::name, "t").create().on(&db).await?;
     let refused = |what: &str, got: Result<()>| {
         assert!(
@@ -392,7 +412,8 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
     refused(
         "through writer",
         shop.assoc(Shop::hot_kinds)
-            .delete(&kind).on(&db)
+            .delete(&kind)
+            .on(&db)
             .await
             .map(|_| ()),
     );

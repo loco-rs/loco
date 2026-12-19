@@ -16,7 +16,8 @@ use super::common;
 
 async fn posts(db: &Db) {
     raw::execute("CREATE TABLE posts (id integer PRIMARY KEY, title varchar(255))")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("INSERT INTO posts (id, title) VALUES (1, 'Welcome to the weblog'), (2, 'So I was thinking')")

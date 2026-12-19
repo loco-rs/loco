@@ -5229,7 +5229,8 @@ mod tests {
         crate::raw::execute(
             "CREATE TABLE write_vaults (id INTEGER PRIMARY KEY, secret TEXT, note TEXT NOT NULL)",
         )
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
         // Statements carry their transaction's id while a transaction hook is set.
         db.on_transaction(|_| {});

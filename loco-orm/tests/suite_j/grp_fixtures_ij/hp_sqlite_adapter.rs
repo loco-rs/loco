@@ -23,7 +23,8 @@ async fn mem() -> Db {
 
 async fn ex(db: &Db, definition: &str) {
     raw::execute(&format!("CREATE TABLE ex ({definition})"))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -49,7 +50,8 @@ impl Steps {
 
 async fn count(db: &Db, table: &str) -> i64 {
     raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {table}"))
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -63,12 +65,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert() {
     ex(&db, EX).await;
     raw::insert("insert into ex (number) VALUES (?)")
         .bind(10_i64)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let r = raw::exec_query("select number from ex where number = ?")
         .bind(10_i64)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 1);
@@ -81,12 +85,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_quote() {
     ex(&db, EX).await;
     raw::insert("insert into \"ex\" (number) VALUES (?)")
         .bind(10_i64)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let r = raw::exec_query("select number from \"ex\" where number = ?")
         .bind(10_i64)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 1);
@@ -98,17 +104,20 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_no_binds() {
     let db = mem().await;
     ex(&db, "id int, data string").await;
     let r = raw::exec_query("SELECT id, data FROM ex")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 0);
     assert_eq!(r.columns(), ["id", "data"]);
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 1);
@@ -121,12 +130,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_with_binds() {
     let db = mem().await;
     ex(&db, "id int, data string").await;
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex WHERE id = ?")
         .bind(1_i64)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 1);
@@ -141,13 +152,15 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals
     let db = mem().await;
     ex(&db, "id int, data string").await;
     raw::exec_query("INSERT INTO ex (id, data) VALUES (1, 'foo')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let id = Attr::<IntegerAttr<i64>>::cast("1-fuu").unwrap().unwrap();
     let r = raw::exec_query("SELECT id, data FROM ex WHERE id = ?")
         .bind(id.0)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.len(), 1);
@@ -171,7 +184,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it
     let row = DualEncoding::new()
         .set(DualEncoding::name, "いただきます！")
         .set(DualEncoding::data, vec![0x80_u8])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row.data, Some(vec![0x80_u8]));
@@ -188,10 +202,15 @@ async fn adapters__sqlite3__sqlite3_adapter__test_execute() {
     let db = mem().await;
     ex(&db, EX).await;
     raw::execute("INSERT INTO ex (number) VALUES (10)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
-    let r = raw::select_all("SELECT * FROM ex").run().on(&db).await.unwrap();
+    let r = raw::select_all("SELECT * FROM ex")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(r.len(), 1);
     let record = r.first().unwrap();
     assert_eq!(record.get("number"), Some(&Cast::Int(10)));
@@ -206,7 +225,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
     ex(&db, EX).await;
     let id = raw::insert("INSERT INTO ex (number) VALUES (10)")
         .id_value(77)
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(id, Some(77));
@@ -219,10 +239,12 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_dis
     db.transaction(async |tx| -> Result<(), Error> {
         let id = raw::insert("insert into ex (number) VALUES ('foo')")
             .read_back("ex", "id")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         let max = raw::query::<(i64,)>("select max(id) from ex")
-            .one().on(tx)
+            .one()
+            .on(tx)
             .await?
             .0;
         assert_eq!(id, Some(max));
@@ -240,10 +262,12 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_wit
     db.transaction(async |tx| -> Result<(), Error> {
         let id = raw::insert("insert into ex DEFAULT VALUES")
             .read_back("ex", "id")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         let max = raw::query::<(i64,)>("select max(id) from ex")
-            .one().on(tx)
+            .one()
+            .on(tx)
             .await?
             .0;
         assert_eq!(id, Some(max));
@@ -260,12 +284,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_select_rows() {
     for i in 0..2_i64 {
         raw::insert("INSERT INTO ex (number) VALUES (?)")
             .bind(i)
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
     }
     let rows = raw::select_all("select number, id from ex")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -283,11 +309,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_transaction() {
     ex(&db, EX).await;
     let tx = db.begin().await.unwrap();
     raw::insert("INSERT INTO ex (number) VALUES (10)")
-        .run().on(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
     let n = raw::query::<(i64,)>("select count(*) from ex")
-        .one().on(&tx)
+        .one()
+        .on(&tx)
         .await
         .unwrap()
         .0;
@@ -349,7 +377,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_recor
         .unwrap();
     steps.up_to(&db, 2).await;
     let first = raw::query::<(String,)>("SELECT code FROM barcode_custom_pks")
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -376,7 +405,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
     ]);
     steps.up_to(&db, 1).await;
     raw::execute("INSERT INTO barcodes_composite VALUES (1, 'abc', 'x')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     steps.up_to(&db, 2).await;
@@ -385,7 +415,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
         ["region", "code"]
     );
     let row = raw::query::<(i64, String)>("SELECT region, code FROM barcodes_composite")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(row, (1, "abc".to_owned()));
@@ -487,7 +518,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_ta
         assert!(col(db, "barcodes", "id").await.auto_increment);
         let sql =
             raw::query::<(String,)>("SELECT sql FROM sqlite_master WHERE tbl_name='barcodes'")
-                .first().on(db)
+                .first()
+                .on(db)
                 .await
                 .unwrap()
                 .unwrap()
@@ -546,11 +578,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
     ]);
     steps.up_to(&db, 1).await;
     raw::execute("INSERT INTO authors (name) VALUES ('a')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO books (author_id, title) VALUES (1, 'x'), (1, 'y')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     steps.up_to(&db, 2).await;
@@ -585,11 +619,13 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
     ]);
     steps.up_to(&db, 1).await;
     raw::execute("INSERT INTO groups DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO reports (group_id) VALUES (1), (1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     steps.up_to(&db, 2).await;
@@ -625,15 +661,18 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_casc
     ]);
     steps.up_to(&db, 1).await;
     raw::execute("INSERT INTO authors DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO books (author_id) VALUES (1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO articles (author_id) VALUES (1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     steps.up_to(&db, 2).await;
@@ -660,18 +699,21 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_p
     ]);
     // The rows only prove something while the cascade is armed.
     let on = raw::query::<(i64,)>("PRAGMA foreign_keys")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0;
     assert_eq!(on, 1);
     steps.up_to(&db, 1).await;
     raw::execute("INSERT INTO authors DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO books (author_id) VALUES (1)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     steps.up_to(&db, 2).await;

@@ -47,9 +47,21 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create().on(db).await?;
-    let _cy = Author::new().set(Author::name, "Cy").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
+    let _cy = Author::new()
+        .set(Author::name, "Cy")
+        .create()
+        .on(db)
+        .await?;
     let mut ids = Vec::new();
     for (author, kind) in [
         (&ann, "novel"),
@@ -61,7 +73,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             Book::new()
                 .set(Book::author_id, author.id)
                 .set(Book::kind, kind)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?,
         );
     }
@@ -69,7 +82,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Review::new()
             .set(Review::book_id, ids[book].id)
             .set(Review::stars, stars)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let seen = capture(db);
@@ -78,7 +92,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .with_count(Author::books.filter(Book::kind.eq("memo")))
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
     assert_eq!(counts, [2, 1, 0]);
@@ -92,7 +107,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let all = Author::query()
         .with_count(Author::books)
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         all.iter().map(|a| a.books_count()).collect::<Vec<_>>(),
@@ -104,7 +120,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // `count_for` takes the same filtered form.
     let plain = Author::query().order(Author::id).all().on(db).await?;
     assert_eq!(
-        Author::count_for(Author::books.filter(Book::kind.eq("novel")), &plain).on(db).await?,
+        Author::count_for(Author::books.filter(Book::kind.eq("novel")), &plain)
+            .on(db)
+            .await?,
         [1, 0, 0]
     );
     take(&seen);
@@ -113,7 +131,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .includes(Author::books.with_count(Book::reviews))
         .order(Author::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let shape: Vec<Vec<i64>> = authors
         .iter()
@@ -137,7 +156,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
                 .with_count(Book::reviews.filter(Review::stars.eq(5))),
         )
         .filter(Author::name.eq("Ann"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(authors[0].books().len(), 1);
     assert_eq!(authors[0].books()[0].reviews_count(), 2);
@@ -179,7 +199,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["cx_reviews", "cx_books", "cx_authors"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

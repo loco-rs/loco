@@ -143,14 +143,19 @@ async fn battery(
     clear(ex).await?;
     let ann = Owner::new().set(Owner::name, "ann").create().on(ex).await?;
     let bob = Owner::new().set(Owner::name, "bob").create().on(ex).await?;
-    let _cara = Owner::new().set(Owner::name, "cara").create().on(ex).await?;
+    let _cara = Owner::new()
+        .set(Owner::name, "cara")
+        .create()
+        .on(ex)
+        .await?;
     let n1 = Note::new()
         .set(Note::owner_id, ann.id)
         .set(Note::body, "a")
         .set(Note::qty, 5)
         .set(Note::min_qty, 3)
         .set(Note::meta, Json(json!({"k": "x", "n": 1})))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let n2 = Note::new()
         .set(Note::owner_id, ann.id)
@@ -158,7 +163,8 @@ async fn battery(
         .set(Note::qty, 2)
         .set(Note::min_qty, 4)
         .set(Note::meta, Json(json!({"k": "y"})))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let _n3 = Note::new()
         .set(Note::owner_id, bob.id)
@@ -166,18 +172,21 @@ async fn battery(
         .set(Note::qty, 7)
         .set(Note::min_qty, 7)
         .set(Note::meta, Json(json!({"k": "x"})))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
 
     // filter.column_cmp: a column against another column of the same row.
     let over = Note::filter(Note::qty.gt(Note::min_qty))
         .order(Note::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(bodies(over), ["a"]);
     let at_least = Note::filter(Note::qty.ge(Note::min_qty))
         .order(Note::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(bodies(at_least), ["a", "c"]);
 
@@ -189,7 +198,8 @@ async fn battery(
     };
     let with = Owner::filter(exists(has_notes()))
         .order(Owner::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(owner_names(with), ["ann", "bob"]);
     let without = Owner::filter(not_exists(has_notes())).all().on(ex).await?;
@@ -199,14 +209,16 @@ async fn battery(
     let big = Owner::filter(
         Owner::id.in_query(Note::query().filter(Note::qty.gt(6)).select(Note::owner_id)),
     )
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     assert_eq!(owner_names(big), ["bob"]);
     let none_big = Owner::filter(
         Owner::id.not_in_query(Note::query().filter(Note::qty.gt(6)).select(Note::owner_id)),
     )
     .order(Owner::id)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     assert_eq!(owner_names(none_big), ["ann", "cara"]);
 
@@ -217,25 +229,29 @@ async fn battery(
         (ann.id, "c".to_owned()),
     ]))
     .order(Note::id)
-    .all().on(ex)
+    .all()
+    .on(ex)
     .await?;
     assert_eq!(bodies(pairs), ["a", "c"]);
 
     // filter.raw: a raw fragment with a bind inside a typed query.
     let odd = Note::filter(raw::condition("qty % 2 = ?").bind(1_i64))
         .order(Note::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(bodies(odd), ["a", "c"]);
 
     // filter.json_path
     let by_key = Note::filter(Note::meta.text_at(&["k"]).eq("x"))
         .order(Note::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(bodies(by_key), ["a", "c"]);
     let by_num = Note::filter(Note::meta.number_at(&["n"]).eq(1.0))
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(bodies(by_num), ["a"]);
 
@@ -243,17 +259,20 @@ async fn battery(
     Comment::new()
         .set(Comment::body, "c1")
         .set(Comment::commentable, ann.id)
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     Comment::new()
         .set(Comment::body, "c2")
         .set(Comment::commentable, n1.id)
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     Comment::new()
         .set(Comment::body, "c3")
         .set(Comment::commentable, Commentable::Note(n2.id))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let on_ann = ann.related(Owner::comments).all().on(ex).await?;
     assert_eq!(on_ann.len(), 1);
@@ -267,7 +286,8 @@ async fn battery(
     let loaded = Comment::query()
         .includes(Comment::commentable)
         .order(Comment::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(loaded.len(), 3);
     match loaded[0].commentable() {
@@ -281,13 +301,15 @@ async fn battery(
     assert_eq!(loaded[2].commentable, Commentable::Note(n2.id));
     assert_eq!(
         Comment::filter(Comment::commentable.is_a::<Note>())
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         2
     );
     assert_eq!(
         Comment::filter(Comment::commentable.eq(Commentable::Owner(ann.id)))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         1
     );
@@ -296,7 +318,8 @@ async fn battery(
     Badge::new()
         .set(Badge::label, "gold")
         .set(Badge::badgeable, ann.id)
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let badge = ann.related(Owner::badge).first().on(ex).await?;
     assert_eq!(badge.map(|b| b.label.clone()), Some("gold".to_owned()));
@@ -307,18 +330,21 @@ async fn battery(
     let lead = Staff::new()
         .set(Staff::name, "lead")
         .set(Staff::manager_id, Some(ceo.id))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     Staff::new()
         .set(Staff::name, "dev")
         .set(Staff::manager_id, Some(lead.id))
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let pairs: Vec<(String, String)> = Staff::query()
         .join_alias::<Boss, _, _>(Staff::manager)
         .order(Staff::id)
         .select((Staff::name, Boss::col(Staff::name)))
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(
         pairs,
@@ -339,7 +365,10 @@ async fn battery(
         })
         .await;
     assert!(undone.is_err());
-    assert_eq!(Owner::filter(Owner::name.eq("tmp")).count().on(ex).await?, 0);
+    assert_eq!(
+        Owner::filter(Owner::name.eq("tmp")).count().on(ex).await?,
+        0
+    );
     let kept: Result<()> = ex
         .transaction(async |t| -> Result<()> {
             Owner::new().set(Owner::name, "kept").create().on(t).await?;
@@ -347,7 +376,10 @@ async fn battery(
         })
         .await;
     kept?;
-    assert_eq!(Owner::filter(Owner::name.eq("kept")).count().on(ex).await?, 1);
+    assert_eq!(
+        Owner::filter(Owner::name.eq("kept")).count().on(ex).await?,
+        1
+    );
 
     clear(ex).await
 }
@@ -358,20 +390,34 @@ async fn db_only(db: &Db) -> Result<()> {
 
     // rel.touch: a write on the child moves the parent's updated_at, not another parent's.
     // (Inside a transaction the touch is flushed at its commit, so this runs on the pool.)
-    let t_ann = Owner::new().set(Owner::name, "t-ann").create().on(db).await?;
-    let t_bob = Owner::new().set(Owner::name, "t-bob").create().on(db).await?;
+    let t_ann = Owner::new()
+        .set(Owner::name, "t-ann")
+        .create()
+        .on(db)
+        .await?;
+    let t_bob = Owner::new()
+        .set(Owner::name, "t-bob")
+        .create()
+        .on(db)
+        .await?;
     let note = Note::new()
         .set(Note::owner_id, t_ann.id)
         .set(Note::body, "t")
         .set(Note::qty, 1)
         .set(Note::min_qty, 1)
         .set(Note::meta, Json(json!({})))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let ann_before = Owner::find(t_ann.id).on(db).await?.updated_at;
     let bob_before = Owner::find(t_bob.id).on(db).await?.updated_at;
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    note.clone().change().set(Note::qty, 2).update().on(db).await?;
+    note.clone()
+        .change()
+        .set(Note::qty, 2)
+        .update()
+        .on(db)
+        .await?;
     let ann_after = Owner::find(t_ann.id).on(db).await?.updated_at;
     assert!(ann_after > ann_before);
     assert_eq!(Owner::find(t_bob.id).on(db).await?.updated_at, bob_before);
@@ -382,24 +428,49 @@ async fn db_only(db: &Db) -> Result<()> {
 
     // tx.rollback with an explicit guard: rollback, then a dropped guard.
     let tx = db.begin().await?;
-    Owner::new().set(Owner::name, "guarded").create().on(&tx).await?;
+    Owner::new()
+        .set(Owner::name, "guarded")
+        .create()
+        .on(&tx)
+        .await?;
     tx.rollback().await?;
-    assert_eq!(Owner::filter(Owner::name.eq("guarded")).count().on(db).await?, 0);
+    assert_eq!(
+        Owner::filter(Owner::name.eq("guarded"))
+            .count()
+            .on(db)
+            .await?,
+        0
+    );
     {
         let tx = db.begin().await?;
-        Owner::new().set(Owner::name, "dropped").create().on(&tx).await?;
+        Owner::new()
+            .set(Owner::name, "dropped")
+            .create()
+            .on(&tx)
+            .await?;
     }
-    assert_eq!(Owner::filter(Owner::name.eq("dropped")).count().on(db).await?, 0);
+    assert_eq!(
+        Owner::filter(Owner::name.eq("dropped"))
+            .count()
+            .on(db)
+            .await?,
+        0
+    );
 
     // tx.savepoint: an inner block that fails undoes only itself.
     let kept: Result<()> = db
         .transaction(async |tx| -> Result<()> {
-            Owner::new().set(Owner::name, "outer").create().on(tx).await?;
+            Owner::new()
+                .set(Owner::name, "outer")
+                .create()
+                .on(tx)
+                .await?;
             let inner: Result<()> = tx
                 .transaction(async |sp| -> Result<()> {
                     Owner::new()
                         .set(Owner::name, "inner-lost")
-                        .create().on(sp)
+                        .create()
+                        .on(sp)
                         .await?;
                     Err(Error::aborted::<Owner>(Op::Create))
                 })
@@ -408,16 +479,25 @@ async fn db_only(db: &Db) -> Result<()> {
             tx.transaction(async |sp| -> Result<()> {
                 Owner::new()
                     .set(Owner::name, "inner-kept")
-                    .create().on(sp)
+                    .create()
+                    .on(sp)
                     .await?;
                 Ok(())
             })
             .await?;
             // A named savepoint: roll back to it, keep it open, write again, release it.
             let sp = tx.savepoint("first").await?;
-            Owner::new().set(Owner::name, "tried").create().on(&sp).await?;
+            Owner::new()
+                .set(Owner::name, "tried")
+                .create()
+                .on(&sp)
+                .await?;
             sp.rollback_to().await?;
-            Owner::new().set(Owner::name, "retried").create().on(&sp).await?;
+            Owner::new()
+                .set(Owner::name, "retried")
+                .create()
+                .on(&sp)
+                .await?;
             sp.release().await?;
             Ok(())
         })
@@ -426,7 +506,8 @@ async fn db_only(db: &Db) -> Result<()> {
     let names = Owner::query()
         .order(Owner::id)
         .select(Owner::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names, ["outer", "inner-kept", "retried"]);
 
@@ -437,12 +518,20 @@ async fn db_only(db: &Db) -> Result<()> {
     }
     .bind("renamed".to_owned())
     .bind("outer".to_owned())
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(changed, 1);
-    assert_eq!(Owner::filter(Owner::name.eq("renamed")).count().on(db).await?, 1);
+    assert_eq!(
+        Owner::filter(Owner::name.eq("renamed"))
+            .count()
+            .on(db)
+            .await?,
+        1
+    );
     let none = raw::execute("DELETE FROM km_owners WHERE 1 = 0")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(none, 0);
 
@@ -452,10 +541,12 @@ async fn db_only(db: &Db) -> Result<()> {
         assert_eq!(Owner::query().count().on(&conn).await?, 3);
         Owner::new()
             .set(Owner::name, "on-conn")
-            .create().on(&conn)
+            .create()
+            .on(&conn)
             .await?;
         let n = raw::execute("DELETE FROM km_owners WHERE name = 'on-conn'")
-            .run().on(&conn)
+            .run()
+            .on(&conn)
             .await?;
         assert_eq!(n, 1);
     }
@@ -481,24 +572,29 @@ async fn pg_array(db: &Db) -> Result<()> {
     Tagged::new()
         .set(Tagged::name, "mug")
         .set(Tagged::tags, ["kitchen", "gift"])
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Tagged::new()
         .set(Tagged::name, "rake")
         .set(Tagged::tags, ["garden"])
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let both = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
         .select(Tagged::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both, ["mug"]);
     let all_three = Tagged::filter(Tagged::tags.contains(["gift", "garden"]))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(all_three, 0);
     let any = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(any, 2);
     assert_eq!(db.check_schema::<Tagged>().await?, []);
@@ -623,7 +719,8 @@ async fn m_stmt_timeout() {
         |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_millis(100)));
     for (_, db) in each_db("stmt", short).await {
         let err = raw::query::<(i32,)>("SELECT 1 FROM pg_sleep(5)")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
@@ -679,7 +776,8 @@ async fn m_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -716,7 +814,8 @@ async fn m_stmt_cache_evict() {
     for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
         for i in 0..200i64 {
             let (n,) = raw::query::<(i64,)>(&format!("SELECT {i}"))
-                .first().on(&db)
+                .first()
+                .on(&db)
                 .await
                 .unwrap()
                 .unwrap();

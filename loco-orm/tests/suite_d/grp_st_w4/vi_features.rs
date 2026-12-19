@@ -176,14 +176,18 @@ fn guide_decimal_transient() {
 
 /// `find` names the key column and the ids as Rails does.
 async fn guide_key_not_found(db: &Db) -> Result<()> {
-    let one = Car::find("Hello World!".to_owned()).on(db).await.unwrap_err();
+    let one = Car::find("Hello World!".to_owned())
+        .on(db)
+        .await
+        .unwrap_err();
     assert!(one.is_not_found());
     assert_eq!(one.label(), "not_found");
     assert_eq!(
         one.to_string(),
         "Couldn't find Car with 'name'=\"Hello World!\""
     );
-    let many = Car::find_many(["Hello".to_owned(), "World!".to_owned()]).on(db)
+    let many = Car::find_many(["Hello".to_owned(), "World!".to_owned()])
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(
@@ -193,9 +197,11 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
     Car::new()
         .set(Car::name, "Beetle")
         .set(Car::wheels, 4)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let partial = Car::find_many(["Beetle".to_owned(), "Ghost".to_owned()]).on(db)
+    let partial = Car::find_many(["Beetle".to_owned(), "Ghost".to_owned()])
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(
@@ -204,11 +210,10 @@ async fn guide_key_not_found(db: &Db) -> Result<()> {
     );
     assert_eq!(Car::find("Beetle".to_owned()).on(db).await?.wheels, 4);
     // Rails' `ids.uniq`: a repeated id is named and counted once
-    let repeated = Car::find_many(
-        ["Ghost".to_owned(), "Ghost".to_owned(), "Wraith".to_owned()],
-    ).on(db)
-    .await
-    .unwrap_err();
+    let repeated = Car::find_many(["Ghost".to_owned(), "Ghost".to_owned(), "Wraith".to_owned()])
+        .on(db)
+        .await
+        .unwrap_err();
     assert_eq!(
         repeated.to_string(),
         "Couldn't find all Cars with 'name': (\"Ghost\", \"Wraith\") (found 0 results, but was looking for 2)."
@@ -245,10 +250,15 @@ fn empty_any_of_is_one_equals_zero() {
 
 /// `validates_associated :notes, on: :audit, message: ".."`, validated in the owner's context.
 async fn guide_associated_contexts(db: &Db) -> Result<()> {
-    let post = Post::new().set(Post::title, "Hello").create().on(db).await?;
+    let post = Post::new()
+        .set(Post::title, "Hello")
+        .create()
+        .on(db)
+        .await?;
     let blank = Reviewed::new()
         .set(Reviewed::post_id, *post.id.get())
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let held = [blank];
     let notes = || Post::notes.holding(&held).on(PostContext::Audit);

@@ -173,14 +173,16 @@ async fn seed(db: &Db, dialect: Dialect) -> (Vec<(i64, i64)>, Vec<KidRow>) {
     };
     for t in ["qgb_kids", "qgb_parents"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
     raw::execute(&format!(
         "CREATE TABLE qgb_parents (id {pk}, a {int} NOT NULL, s {text})"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     raw::execute(&format!(
@@ -197,7 +199,8 @@ async fn seed(db: &Db, dialect: Dialect) -> (Vec<(i64, i64)>, Vec<KidRow>) {
         raw::execute(&format!(
             "INSERT INTO qgb_parents (a, s) VALUES ({a}, NULL)"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -217,7 +220,8 @@ async fn seed(db: &Db, dialect: Dialect) -> (Vec<(i64, i64)>, Vec<KidRow>) {
         raw::execute(&format!(
             "INSERT INTO qgb_kids (parent_id, a, b, f) VALUES ({parent}, {a}, {bs}, {fs})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     }
@@ -233,7 +237,8 @@ async fn parent_ids(c: Cond<Parent>, db: &Db) -> Vec<i64> {
     sorted(
         Parent::query()
             .filter(c)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap()
             .iter()
@@ -312,13 +317,19 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
             .distinct()
             .order(Kid::a.asc())
             .select(Kid::a)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(got, distinct_a, "DISTINCT a; {tag}");
         let got = sub().distinct().count().on(db).await.unwrap();
         assert_eq!(got as usize, hit.len(), "distinct.count; {tag}");
-        let got: Vec<i64> = sub().select(count_distinct(Kid::a)).all().on(db).await.unwrap();
+        let got: Vec<i64> = sub()
+            .select(count_distinct(Kid::a))
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         assert_eq!(
             got,
             vec![distinct_a.len() as i64],
@@ -327,7 +338,12 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
         let mut distinct_b: Vec<Option<i64>> = hit.iter().map(|r| r.3).collect();
         distinct_b.sort_unstable();
         distinct_b.dedup();
-        let got: Vec<i64> = sub().select(count_distinct(Kid::b)).all().on(db).await.unwrap();
+        let got: Vec<i64> = sub()
+            .select(count_distinct(Kid::b))
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         assert_eq!(
             got,
             vec![distinct_b.iter().flatten().count() as i64],
@@ -340,21 +356,24 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
         let got: Vec<Option<i64>> = sub()
             .order(Kid::id.asc())
             .select(Kid::b)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(got, want_b, "pluck b; {tag}");
         let got: Option<Option<i64>> = sub()
             .order(Kid::id.asc())
             .select(Kid::b)
-            .first().on(db)
+            .first()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(got, want_b.first().copied(), "pick b; {tag}");
         let got: Vec<(loco_orm::Id<Kid>, Option<i64>)> = sub()
             .order(Kid::id.asc())
             .select((Kid::id, Kid::b))
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         let want: Vec<(loco_orm::Id<Kid>, Option<i64>)> =
@@ -367,14 +386,16 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
             .filter(Parent::kids.any(cond(&k)))
             .includes(Parent::kids.order(Kid::id))
             .order(Parent::id)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         let by_join = Parent::query()
             .filter(Parent::kids.any(cond(&k)))
             .eager_load(Parent::kids)
             .order(Parent::id)
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(
@@ -426,7 +447,8 @@ async fn random_relation_reads_agree() {
     eprintln!("qgen-b: postgres ok, {} trees", pgr.len());
     for t in ["qgb_kids", "qgb_parents"] {
         raw::execute(&format!("DROP TABLE {t}"))
-            .run().on(&pg)
+            .run()
+            .on(&pg)
             .await
             .unwrap();
     }

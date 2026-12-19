@@ -201,7 +201,8 @@ async fn guide_page(db: &Db) -> Result<()> {
             ..Spec::ok()
         }
     )
-    .create().on(db)
+    .create()
+    .on(db)
     .await;
     assert!(matches!(blank, Err(Error::Validation(_))), "{blank:?}");
     assert_eq!(Event::count().on(db).await?, 0);
@@ -215,7 +216,8 @@ async fn guide_page(db: &Db) -> Result<()> {
             ..Spec::ok()
         }
     )
-    .validate_with().on(db)
+    .validate_with()
+    .on(db)
     .await
     .unwrap_err();
     assert_eq!(kinds(&again, Event::slug), [ErrorKind::Taken]);
@@ -234,7 +236,8 @@ async fn guide_page(db: &Db) -> Result<()> {
         .clone()
         .change()
         .set(Event::note, None)
-        .update().on(db)
+        .update()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
@@ -242,7 +245,8 @@ async fn guide_page(db: &Db) -> Result<()> {
         .clone()
         .change()
         .set(Event::seats, 41)
-        .update().on(db)
+        .update()
+        .on(db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&reseated, Event::note), [ErrorKind::Blank]);
@@ -251,14 +255,16 @@ async fn guide_page(db: &Db) -> Result<()> {
         .change()
         .set(Event::seats, 41)
         .set(Event::note, "room A")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(reseated.seats, 41);
     let noted = reseated
         .clone()
         .change()
         .set(Event::note, "moved to room B")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(noted.note.as_deref(), Some("moved to room B"));
 
@@ -272,7 +278,8 @@ async fn guide_page(db: &Db) -> Result<()> {
         }
     )
     .skip_validation()
-    .create().on(db)
+    .create()
+    .on(db)
     .await?;
     assert_eq!(skipped.title, "x");
     Ok(())

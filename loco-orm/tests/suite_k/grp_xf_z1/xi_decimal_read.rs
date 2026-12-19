@@ -27,18 +27,28 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     for s in ddl {
         raw::execute(s).run().on(db).await?;
     }
-    Line::new().set(Line::price, d("19.99")).create().on(db).await?;
-    Line::new().set(Line::price, d("1.5")).create().on(db).await?;
+    Line::new()
+        .set(Line::price, d("19.99"))
+        .create()
+        .on(db)
+        .await?;
+    Line::new()
+        .set(Line::price, d("1.5"))
+        .create()
+        .on(db)
+        .await?;
     // An expression writes more digits than the scale; PostgreSQL's numeric(8, 2) rounds them, SQLite keeps them.
     Line::filter(Line::id.eq(Id::new(1)))
         .change()
         .set(Line::price, Line::price + d("0.005"))
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     let plucked: Vec<Option<Decimal>> = Line::query()
         .order(Line::id)
         .select(Line::price)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let expected = if sqlite { d("19.99") } else { d("20.00") };
     assert_eq!(plucked, [Some(expected), Some(d("1.5"))]);
@@ -46,7 +56,8 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .group(Line::price)
         .select((Line::price, count()))
         .order(Line::price)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(grouped, [(Some(d("1.5")), 1), (Some(expected), 1)]);
     if sqlite {
@@ -57,7 +68,8 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     let big = Line::new()
         .set(Line::price, d("1"))
         .set(Line::wide, d("1234567890123456.1234567891"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let read = Line::find(big.id).on(db).await?;
     assert!(read.wide.is_some());
@@ -67,7 +79,8 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         let w = Line::new()
             .set(Line::price, d("1"))
             .set(Line::wide, d("1234567.1234567891"))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         assert_eq!(
             Line::find(w.id).on(db).await?.wide,
@@ -82,7 +95,8 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     let f = Line::new()
         .set(Line::price, d("2"))
         .set(Line::single, 0.5f32)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(Line::find(f.id).on(db).await?.single, Some(0.5f32));
 
@@ -121,14 +135,20 @@ async fn postgres() -> Result<()> {
         false,
     )
     .await?;
-    raw::execute("DROP TABLE xi_decimal_lines").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_decimal_lines")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }
 
 /// A float that drifted off the scale within 16 digits (`19.99 + 1e-14` is `19.99000000000001`) reads back at the scale, as
 /// Rails reads it: equal to `19.99` after a read, and one key in a distinct or grouped read, a max and a filter on it.
 async fn drift(db: &Db) -> Result<()> {
-    raw::execute("DELETE FROM xi_decimal_lines").run().on(db).await?;
+    raw::execute("DELETE FROM xi_decimal_lines")
+        .run()
+        .on(db)
+        .await?;
     raw::execute("INSERT INTO xi_decimal_lines (id, price) VALUES (10, 19.99), (11, 19.99 + 1e-14), (12, 2.5 - 1e-14)")
         .run().on(db)
         .await?;
@@ -138,7 +158,8 @@ async fn drift(db: &Db) -> Result<()> {
     let plucked: Vec<Option<Decimal>> = Line::query()
         .order(Line::id)
         .select(Line::price)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         plucked,
@@ -148,7 +169,8 @@ async fn drift(db: &Db) -> Result<()> {
         .group(Line::price)
         .select((Line::price, count()))
         .order(Line::price)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let mut keys: Vec<Option<Decimal>> = grouped.iter().map(|(k, _)| *k).collect();
     keys.dedup();
@@ -158,7 +180,8 @@ async fn drift(db: &Db) -> Result<()> {
     let distinct = Line::query()
         .distinct()
         .order(Line::price)
-        .pluck(Line::price).on(db)
+        .pluck(Line::price)
+        .on(db)
         .await?;
     assert_eq!(
         distinct,
@@ -167,14 +190,16 @@ async fn drift(db: &Db) -> Result<()> {
     let n = Line::query()
         .group(Line::price)
         .order(Line::price)
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!((n.len(), n[&Some(d("19.99"))]), (2, 1));
     let by = |o| {
         Line::query()
             .group(Line::price)
             .order(o)
-            .maximum(Line::id).on(db)
+            .maximum(Line::id)
+            .on(db)
     };
     assert_eq!(
         by(Line::price.asc()).await?[&Some(d("19.99"))],
@@ -190,17 +215,22 @@ async fn drift(db: &Db) -> Result<()> {
     assert_eq!(min, Some(d("2.5")));
     let by_id = Line::query()
         .group(Line::id)
-        .maximum(Line::price).on(db)
+        .maximum(Line::price)
+        .on(db)
         .await?;
     assert_eq!(by_id.get(&Id::new(11)), Some(&Some(d("19.99"))));
     let by_id = Line::query()
         .group(Line::id)
-        .minimum(Line::price).on(db)
+        .minimum(Line::price)
+        .on(db)
         .await?;
     assert_eq!(by_id.get(&Id::new(12)), Some(&Some(d("2.5"))));
     // Rails binds the read maximum as a float: `where(price: maximum(:price))` matches the row stored as exactly 19.99.
     assert_eq!(
-        Line::filter(Line::price.eq(max.unwrap())).count().on(db).await?,
+        Line::filter(Line::price.eq(max.unwrap()))
+            .count()
+            .on(db)
+            .await?,
         1
     );
     Ok(())
@@ -265,7 +295,10 @@ async fn sqlite_sums() -> Result<()> {
     );
     // Rails sums no rows to zero.
     assert_eq!(
-        Tally::filter(Tally::g.eq(9)).sum(Tally::small).on(db).await?,
+        Tally::filter(Tally::g.eq(9))
+            .sum(Tally::small)
+            .on(db)
+            .await?,
         Some(Decimal::ZERO)
     );
     Ok(())
@@ -279,18 +312,24 @@ async fn postgres_sums() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS xi_decimal_sums")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE xi_decimal_sums (id bigserial PRIMARY KEY, g bigint NOT NULL, small numeric(3,2), price numeric(8,2), rate numeric(18,8))").run().on(&db).await?;
     raw::execute("INSERT INTO xi_decimal_sums (g, small) VALUES (1, 9.99), (1, 9.99), (1, 9.99)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     assert_eq!(Tally::sum(Tally::small).on(&db).await?, Some(d("29.97")));
     let groups = Tally::query()
         .group(Tally::g)
-        .sum(Tally::small).on(&db)
+        .sum(Tally::small)
+        .on(&db)
         .await?;
     assert_eq!(groups[&1], Some(d("29.97")));
-    raw::execute("DROP TABLE xi_decimal_sums").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_decimal_sums")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

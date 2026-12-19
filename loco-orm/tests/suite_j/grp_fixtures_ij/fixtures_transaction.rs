@@ -34,13 +34,15 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxt_posts", "fxt_users"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxt_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxt_posts (id {pk}, user_id {int} NOT NULL REFERENCES fxt_users(id), title text NOT NULL)"

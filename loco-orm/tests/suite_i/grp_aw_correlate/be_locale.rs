@@ -54,13 +54,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Page::new()
         .set(Page::title, "Home")
         .set(Page::slug, "home")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let taken = errors(
         &Page::new()
             .set(Page::title, "Again")
             .set(Page::slug, "home")
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap_err(),
     );
@@ -68,7 +70,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         &Page::new()
             .set(Page::title, "")
             .set(Page::slug, "other")
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap_err(),
     );
@@ -172,6 +175,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE be_loc_pages").run().on(&db).await?;
+    raw::execute("DROP TABLE be_loc_pages")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

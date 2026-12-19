@@ -72,7 +72,8 @@ async fn nulls(db: &Db, column: &str) -> i64 {
     let (n,) = raw::query::<(i64,)>(&format!(
         "SELECT COUNT(*) FROM at_topics WHERE {column} IS NULL"
     ))
-    .one().on(db)
+    .one()
+    .on(db)
     .await
     .unwrap();
     n
@@ -106,7 +107,8 @@ async fn guide_a_document_is_written_as_the_document() {
             .set(Topic::settings, Serialized(hash(&[("color", "blue")])))
             .set(Topic::tags, Serialized(vec!["a".to_owned()]))
             .set(Topic::blob, SerializedBlob(vec!["b".to_owned()]))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let found = Topic::find(topic.id).on(&db).await.unwrap();
@@ -119,14 +121,16 @@ async fn guide_a_document_is_written_as_the_document() {
         let cleared = found
             .change()
             .set(Topic::settings, None::<Serialized<Hash>>)
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(cleared.settings, Some(Serialized(Hash::new())));
         assert_eq!(nulls(&db, "settings").await, 1);
         let emptied = Topic::new()
             .set(Topic::settings, Serialized(Hash::new()))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(nulls(&db, "settings").await, 2);
@@ -136,7 +140,8 @@ async fn guide_a_document_is_written_as_the_document() {
         let ids: Vec<Id<Topic>> = Topic::query()
             .filter(Topic::settings.is_null())
             .order(Topic::id.asc())
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap()
             .into_iter()
@@ -157,7 +162,8 @@ async fn guide_the_json_text_null_and_a_blank_blob_read_as_the_default() {
         raw::execute(&format!(
             "INSERT INTO at_topics (settings, tags, blob) VALUES ('null', 'null', {empty_blob})"
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
         let topic = Topic::query().first().on(&db).await.unwrap().unwrap();
@@ -175,11 +181,13 @@ async fn guide_a_document_of_another_type_is_an_error() {
     for db in databases("at_serialized_mismatch").await {
         let topic = Topic::new()
             .set(Topic::settings, Serialized(hash(&[("zomg", "true")])))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         // `Topic.serialize :settings, type: Array` on a stored Hash.
-        let error = Mismatched::find(Id::new(*topic.id.get())).on(&db)
+        let error = Mismatched::find(Id::new(*topic.id.get()))
+            .on(&db)
             .await
             .unwrap_err();
         assert!(error.to_string().contains("invalid type"), "{error}");
@@ -190,7 +198,8 @@ async fn guide_a_document_of_another_type_is_an_error() {
             _ => "'{'::bytea",
         };
         raw::execute(&format!("INSERT INTO at_topics (blob) VALUES ({garbage})"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let rows = Topic::query().all().on(&db).await;

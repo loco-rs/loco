@@ -102,7 +102,11 @@ async fn postgres_dump_options_and_failures() {
     // Dropping while another session is connected is refused (55006), as in Rails; it
     // works once that session is closed.
     let keep = Db::connect(&url).await.unwrap();
-    raw::query::<(i64,)>("SELECT 1").one().on(&keep).await.unwrap();
+    raw::query::<(i64,)>("SELECT 1")
+        .one()
+        .on(&keep)
+        .await
+        .unwrap();
     assert!(Db::drop_database(&url).await.is_err());
     keep.close().await;
     assert!(Db::drop_database(&url).await.unwrap());

@@ -87,13 +87,15 @@ async fn seed(db: &Db) -> Result<()> {
             .set(Item::a, a)
             .set(Item::b, b)
             .set(Item::grp, grp)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         for name in ["x", "y"] {
             Part::new()
                 .set(Part::item_id, item.id)
                 .set(Part::name, name)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?;
         }
     }
@@ -181,7 +183,8 @@ async fn add<E: Primary>(label: &str, db: &E) -> Result<Item> {
         .set(Item::label, label)
         .set(Item::a, 0)
         .set(Item::grp, 9)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
 }
 
@@ -206,7 +209,10 @@ async fn savepoint_rollback_survives_cancellation(db: &Db) -> Result<()> {
     savepoint.commit().await?;
     tx.commit().await?;
     assert_eq!(labelled("kept", db).await?, 1);
-    Item::filter(Item::label.eq("kept")).delete_all().on(db).await?;
+    Item::filter(Item::label.eq("kept"))
+        .delete_all()
+        .on(db)
+        .await?;
     Ok(())
 }
 
@@ -283,7 +289,10 @@ async fn after_commit_follows_the_savepoint(db: &Db) -> Result<()> {
 /// replica is a pool of its own.
 async fn replica_is_read_only(db: &Db) -> Result<()> {
     let replica = db.replica();
-    assert_eq!(Item::count().on(&replica).await?, Item::count().on(db).await?);
+    assert_eq!(
+        Item::count().on(&replica).await?,
+        Item::count().on(db).await?
+    );
     // `raw::execute(..).run(&replica)` and `create(&replica)` do not compile:
     // tests/ui/g1_replica_raw_execute, g1_replica_create.
     Ok(())
@@ -296,7 +305,8 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
     let sums: Vec<Option<i32>> = Item::query()
         .order(Item::id)
         .select(Item::a + Item::b)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let rows = Item::query().order(Item::id).all().on(db).await?;
     let expected: Vec<Option<i32>> = rows.iter().map(|r| r.b.map(|b| r.a + b)).collect();
@@ -306,7 +316,8 @@ async fn arithmetic_joins_nullability(db: &Db) -> Result<()> {
     let plain: Vec<i32> = Item::query()
         .order(Item::id)
         .select(Item::a + 1)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(plain, rows.iter().map(|r| r.a + 1).collect::<Vec<_>>());
     Ok(())
@@ -318,7 +329,11 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
     let before = Part::count().on(db).await?;
     let nothing: Option<Cond<Part>> = None;
 
-    let deleted = Part::query().filter(nothing.clone()).delete_all().on(db).await;
+    let deleted = Part::query()
+        .filter(nothing.clone())
+        .delete_all()
+        .on(db)
+        .await;
     assert!(matches!(
         deleted,
         Err(Error::UnfilteredWrite {
@@ -329,7 +344,8 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
         .filter(nothing)
         .change()
         .set(Part::name, "z")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await;
     assert!(matches!(
         updated,
@@ -348,7 +364,8 @@ async fn bulk_writes_need_a_filter(db: &Db) -> Result<()> {
         .all_rows()
         .change()
         .set(Part::name, "z")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(i64::try_from(written).unwrap(), before);
     let removed = Part::query().all_rows().delete_all().on(db).await?;
@@ -404,7 +421,8 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
     let items: Vec<item::With<(item::parts,)>> = Item::query()
         .order(Item::id)
         .includes(Item::parts.order(Part::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let parts = Part::query().order(Part::id).all().on(db).await?;
     for item in &items {
@@ -422,22 +440,26 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
 async fn required_names_the_model(db: &Db) -> Result<()> {
     let first = Item::query().order(Item::id).first().on(db).await?.unwrap();
     let found = Item::filter(Item::grp.ge(0))
-        .find_by(Item::label.eq(first.label.as_str())).on(db)
+        .find_by(Item::label.eq(first.label.as_str()))
+        .on(db)
         .await
         .required()?;
     assert_eq!(found, first);
-    let again = Item::find_by(Item::label.eq(first.label.as_str())).on(db)
+    let again = Item::find_by(Item::label.eq(first.label.as_str()))
+        .on(db)
         .await
         .required()?;
     assert_eq!(again, first);
 
     let missing = Item::query()
         .includes(Item::parts)
-        .find_by(Item::label.eq("no such label")).on(db)
+        .find_by(Item::label.eq("no such label"))
+        .on(db)
         .await
         .required();
     assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
-    let missing = Item::find_by(Item::label.eq("no such label")).on(db)
+    let missing = Item::find_by(Item::label.eq("no such label"))
+        .on(db)
         .await
         .required();
     assert!(matches!(missing, Err(Error::NotFound { model, .. }) if model == Item::NAME));
@@ -460,10 +482,14 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
     let changes: <Item as Model>::Changes<OneRow> = first.clone().change();
     let renamed = relabel(changes, "renamed").update().on(db).await?;
     assert_eq!(renamed.label, "renamed");
-    let restored = relabel(renamed.change(), &first.label).update().on(db).await?;
+    let restored = relabel(renamed.change(), &first.label)
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(restored, first);
     let matched = regroup(Item::filter(Item::label.eq("no such label")).change())
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(matched, 0);
     Ok(())
@@ -473,7 +499,10 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
 /// has the query's terminals, and validation errors are keyed by column constants.
 async fn one_spelling_each(db: &Db) -> Result<()> {
     let total = Item::count().on(db).await?;
-    let counted: (i64,) = raw::query("SELECT COUNT(*) FROM g1_items").one().on(db).await?;
+    let counted: (i64,) = raw::query("SELECT COUNT(*) FROM g1_items")
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(counted.0, total);
     let text = match db.dialect() {
         Dialect::Postgres => "SELECT * FROM g1_items WHERE grp >= $1 ORDER BY id",
@@ -483,12 +512,14 @@ async fn one_spelling_each(db: &Db) -> Result<()> {
     assert_eq!(rows, Item::query().order(Item::id).all().on(db).await?);
     let labels: Vec<(String, Option<i32>)> =
         raw::query("SELECT label, b FROM g1_items ORDER BY id")
-            .all().on(&db.replica())
+            .all()
+            .on(&db.replica())
             .await?;
     assert_eq!(labels.len(), rows.len());
     assert_eq!(
         raw::execute("DELETE FROM g1_items WHERE label = 'no such label'")
-            .run().on(db)
+            .run()
+            .on(db)
             .await?,
         0
     );

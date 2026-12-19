@@ -128,7 +128,10 @@ fn merged(ctx: &EncryptionContext) -> RefCell<EncryptionContext> {
 }
 
 /// Run `future` with `ctx` layered over the current context.
-pub async fn with_encryption_context<F: IntoFuture>(ctx: EncryptionContext, future: F) -> F::Output {
+pub async fn with_encryption_context<F: IntoFuture>(
+    ctx: EncryptionContext,
+    future: F,
+) -> F::Output {
     CURRENT.scope(merged(&ctx), future.into_future()).await
 }
 

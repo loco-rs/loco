@@ -122,11 +122,13 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     let writer = Writer::new().set(Writer::name, "w").create().on(db).await?;
     let made = writer
         .assoc(Writer::topics)
-        .create(Topic::new().set(Topic::name, "Primary")).on(db)
+        .create(Topic::new().set(Topic::name, "Primary"))
+        .on(db)
         .await?;
     let link = Mark::query()
         .filter(Mark::writer_id.eq(writer.id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         link.iter()
@@ -134,11 +136,16 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
             .collect::<Vec<_>>(),
         vec!["Primary".to_owned()]
     );
-    let general = Topic::new().set(Topic::name, "General").create().on(db).await?;
+    let general = Topic::new()
+        .set(Topic::name, "General")
+        .create()
+        .on(db)
+        .await?;
     writer.assoc(Writer::topics).push(&general).on(db).await?;
     let mut names: Vec<String> = writer
         .related(Writer::topics)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -151,7 +158,8 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     writer.assoc(Writer::topics).replace(&[made]).on(db).await?;
     let after: Vec<String> = writer
         .related(Writer::topics)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -163,12 +171,14 @@ async fn guide_through_keys(db: &Db) -> Result<()> {
     Entry::new()
         .set(Entry::board_id, *board.id.get())
         .set(Entry::skimmer, true)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Entry::new()
         .set(Entry::board_id, *board.id.get())
         .set(Entry::skimmer, false)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(board.related(Board::entries).count().on(db).await?, 1);
     assert_eq!(board.related(Board::all_entries).count().on(db).await?, 2);
@@ -204,7 +214,8 @@ async fn postgres() -> Result<()> {
         "t4_entries",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

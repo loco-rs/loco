@@ -14,11 +14,17 @@ pub struct LtNote {
 async fn then_maps_chains_and_skips_on_error() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     loco_orm::raw::execute("create table xb_lt_notes (id integer primary key, n integer not null)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     for n in [1, 2, 3] {
-        LtNote::new().set(LtNote::n, n).create().on(&db).await.unwrap();
+        LtNote::new()
+            .set(LtNote::n, n)
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
     }
     let total = LtNote::query()
         .sum_async(LtNote::n, &db)
@@ -29,7 +35,8 @@ async fn then_maps_chains_and_skips_on_error() {
     assert_eq!(total.wait().await.unwrap(), 61);
     // A failed query is the read's error; the block does not run.
     loco_orm::raw::execute("drop table xb_lt_notes")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let ran = std::sync::atomic::AtomicBool::new(false);

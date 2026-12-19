@@ -6275,7 +6275,11 @@ pub trait Counted: Relation {
         key: &Self::Key,
         db: &E,
     ) -> impl Future<Output = Result<i64>> + Send {
-        async move { crate::query::related_query::<Self>(key).__in_count(db).await }
+        async move {
+            crate::query::related_query::<Self>(key)
+                .__in_count(db)
+                .await
+        }
     }
 }
 

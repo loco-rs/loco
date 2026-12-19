@@ -89,14 +89,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A decimal keeps every place it was given (class: decimal-precision-lost).
     let amount: Decimal = "19.987654".parse().unwrap();
-    let saved = Price::new().set(Price::amount, amount).create().on(db).await?;
+    let saved = Price::new()
+        .set(Price::amount, amount)
+        .create()
+        .on(db)
+        .await?;
     let read = Price::find(saved.id).on(db).await?;
     assert_eq!(read.amount, amount);
 
     // An RFC 3339 text with an offset is the instant it names, not the wall clock
     // (class: timestamp-offset-dropped).
     raw::execute("INSERT INTO mu_events (at) VALUES ('2020-01-01T12:00:00+02:00')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let event = Event::query().first().on(db).await?.unwrap();
     let expected: Timestamp = "2020-01-01T10:00:00Z".parse().unwrap();
@@ -104,7 +109,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `paginate` owns limit and offset, and the total is of the query without them, even when
     // the caller's query already carried a limit (class: paginate-total-is-window).
-    let shelf = Shelf::new().set(Shelf::name, "main").create().on(db).await?;
+    let shelf = Shelf::new()
+        .set(Shelf::name, "main")
+        .create()
+        .on(db)
+        .await?;
     let mut ids = Vec::new();
     for (title, archived, pinned) in [
         ("a", false, true),
@@ -118,14 +127,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Note::title, title)
             .set(Note::archived, archived)
             .set(Note::pinned, pinned)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         ids.push(note.id);
     }
     let page = Note::query()
         .order(Note::id)
         .limit(2)
-        .paginate(1, 3).on(db)
+        .paginate(1, 3)
+        .on(db)
         .await?;
     assert_eq!(page.total_items, 4, "total_items counts every live note");
     assert_eq!(page.items.len(), 3);
@@ -141,13 +152,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
         .set(CpkBook::title, "one-two")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     CpkBook::new()
         .set(CpkBook::author_id, 2)
         .set(CpkBook::id, 1)
         .set(CpkBook::title, "two-one")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(CpkBook::find((1, 2)).on(db).await?.title, "one-two");
     assert_eq!(CpkBook::find((2, 1)).on(db).await?.title, "two-one");
@@ -173,7 +186,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 ));
             }
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await;
     walk?;
     assert_eq!(walked, [(1, 2), (2, 1)]);
@@ -182,13 +196,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // archived, in a preload and through `related` (class: default-scope-dropped-by-relation-scope).
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
     assert_eq!(
-        titles(shelf.related(Shelf::pinned).order(Note::id).all().on(db).await?),
+        titles(
+            shelf
+                .related(Shelf::pinned)
+                .order(Note::id)
+                .all()
+                .on(db)
+                .await?
+        ),
         ["a", "d"]
     );
     let loaded = Shelf::query()
         .includes(Shelf::pinned)
         .filter(Shelf::id.eq(shelf.id))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(loaded.pinned().len(), 2);

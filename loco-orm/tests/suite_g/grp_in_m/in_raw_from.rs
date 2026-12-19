@@ -50,7 +50,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The text is written after `FROM` as it is; the count is the same as without it.
     assert_eq!(hinted().count().on(db).await?, 3);
-    assert_eq!(hinted().filter(Edge::sink_id.lt(5)).count().on(db).await?, 2);
+    assert_eq!(
+        hinted().filter(Edge::sink_id.lt(5)).count().on(db).await?,
+        2
+    );
     let sql = log.lock().unwrap().clone();
     assert!(
         sql[0].contains("FROM in_rf_edges /*! USE INDEX (PRIMARY) */"),
@@ -73,7 +76,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A `DELETE` has no `FROM` to hint: the source is left out and the filter still applies.
     log.lock().unwrap().clear();
-    let gone = hinted().filter(Edge::sink_id.gt(5)).delete_all().on(db).await?;
+    let gone = hinted()
+        .filter(Edge::sink_id.gt(5))
+        .delete_all()
+        .on(db)
+        .await?;
     assert_eq!(gone, 1);
     let sql = log.lock().unwrap().clone();
     assert!(!sql[0].contains("USE INDEX"), "{sql:?}");

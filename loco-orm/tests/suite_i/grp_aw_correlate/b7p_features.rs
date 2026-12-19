@@ -156,11 +156,13 @@ impl Seen {
 
 async fn drop_all(db: &Db) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS b7p_authors")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     for table in TABLES {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -168,7 +170,11 @@ async fn drop_all(db: &Db) -> Result<()> {
 
 /// Every writer with `db` last, and `Collection` for the loaded type.
 async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let book = Book::new().set(Book::title, "b").create().on(db).await?;
     let other = Book::new().set(Book::title, "o").create().on(db).await?;
 
@@ -177,14 +183,16 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     let built = books.build(Book::new().set(Book::title, "built"));
     built.create().on(db).await?;
     let made = books
-        .create(Book::new().set(Book::title, "made")).on(db)
+        .create(Book::new().set(Book::title, "made"))
+        .on(db)
         .await?;
     books.push(&book).on(db).await?;
     books.push(&other).on(db).await?;
     assert_eq!(books.delete(&other).on(db).await?, 1);
     assert_eq!(
         books
-            .replace(std::slice::from_ref(&made)).on(db)
+            .replace(std::slice::from_ref(&made))
+            .on(db)
             .await?
             .iter()
             .map(|b| b.id)
@@ -198,11 +206,20 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     // has_one
     let profile = ann.assoc(Author::profile);
     let first = profile
-        .create(Profile::new().set(Profile::bio, "one")).on(db)
+        .create(Profile::new().set(Profile::bio, "one"))
+        .on(db)
         .await?;
-    let second = Profile::new().set(Profile::bio, "two").create().on(db).await?;
+    let second = Profile::new()
+        .set(Profile::bio, "two")
+        .create()
+        .on(db)
+        .await?;
     profile.set(&second).on(db).await?;
-    assert!(profile.reload().on(db).await?.is_some_and(|p| p.id == second.id));
+    assert!(profile
+        .reload()
+        .on(db)
+        .await?
+        .is_some_and(|p| p.id == second.id));
     assert!(profile.clear().on(db).await?);
     assert_eq!(first.bio, "one");
 
@@ -210,30 +227,42 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     let owned = book.assoc(Book::author);
     owned.set(&ann).on(db).await?;
     let (_, _) = owned
-        .create(Author::new().set(Author::name, "Made")).on(db)
+        .create(Author::new().set(Author::name, "Made"))
+        .on(db)
         .await?;
     owned.clear().on(db).await?;
 
     // has_many through
     let club = Club::new().set(Club::name, "c").create().on(db).await?;
     let (m1, m2) = (
-        Member::new().set(Member::name, "m1").create().on(db).await?,
-        Member::new().set(Member::name, "m2").create().on(db).await?,
+        Member::new()
+            .set(Member::name, "m1")
+            .create()
+            .on(db)
+            .await?,
+        Member::new()
+            .set(Member::name, "m2")
+            .create()
+            .on(db)
+            .await?,
     );
     let members = club.assoc(Club::members);
     members.push(&m1).on(db).await?;
     members
-        .push_with(&m2, Membership::new().set(Membership::note, "n")).on(db)
+        .push_with(&m2, Membership::new().set(Membership::note, "n"))
+        .on(db)
         .await?;
     assert!(members.contains(&m2, db).await?);
     let m3 = members
-        .create(Member::new().set(Member::name, "m3")).on(db)
+        .create(Member::new().set(Member::name, "m3"))
+        .on(db)
         .await?;
     let m4 = members
         .create_with(
             Member::new().set(Member::name, "m4"),
             Membership::new().set(Membership::note, "x"),
-        ).on(db)
+        )
+        .on(db)
         .await?;
     assert_eq!(members.delete(&m3).on(db).await?, 1);
     assert_eq!(members.destroy(&m4).on(db).await?, 1);
@@ -246,7 +275,8 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     let club_of = m1.assoc(Member::club);
     club_of.set(&club).on(db).await?;
     let made_club = club_of
-        .create(Club::new().set(Club::name, "made")).on(db)
+        .create(Club::new().set(Club::name, "made"))
+        .on(db)
         .await?;
     assert_eq!(made_club.name, "made");
     assert!(club_of.clear().on(db).await?);
@@ -254,19 +284,29 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     // has_and_belongs_to_many
     let dev = Dev::new().set(Dev::name, "d").create().on(db).await?;
     let (p1, p2) = (
-        Project::new().set(Project::name, "p1").create().on(db).await?,
-        Project::new().set(Project::name, "p2").create().on(db).await?,
+        Project::new()
+            .set(Project::name, "p1")
+            .create()
+            .on(db)
+            .await?,
+        Project::new()
+            .set(Project::name, "p2")
+            .create()
+            .on(db)
+            .await?,
     );
     let projects = dev.assoc(Dev::projects);
     projects.push(&p1).on(db).await?;
     projects.push_all(&[p1.clone(), p2.clone()]).on(db).await?;
     let p3 = projects
-        .create(Project::new().set(Project::name, "p3")).on(db)
+        .create(Project::new().set(Project::name, "p3"))
+        .on(db)
         .await?;
     assert_eq!(projects.delete(&p3).on(db).await?, 1);
     assert_eq!(
         projects
-            .delete_all_of(std::slice::from_ref(&p1)).on(db)
+            .delete_all_of(std::slice::from_ref(&p1))
+            .on(db)
             .await?,
         2
     );
@@ -278,7 +318,11 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
 
 async fn first_or_create_reports_created(db: &Db) -> Result<()> {
     // has_many
-    let ann = Author::new().set(Author::name, "foc").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "foc")
+        .create()
+        .on(db)
+        .await?;
     let books = ann.assoc(Author::books);
     let (a, created) = books
         .first_or_create(Book::new().set(Book::title, "one"), db)
@@ -377,7 +421,11 @@ async fn find_or_create_by_on_through_and_habtm(db: &Db) -> Result<()> {
 async fn replace_answers_links_added(db: &Db) -> Result<()> {
     // The same inputs on a has_many, a through and a habtm: three targets, then a list that
     // keeps one, drops one and adds one.
-    let ann = Author::new().set(Author::name, "rep").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "rep")
+        .create()
+        .on(db)
+        .await?;
     let books = [
         Book::new().set(Book::title, "1").create().on(db).await?,
         Book::new().set(Book::title, "2").create().on(db).await?,
@@ -414,9 +462,21 @@ async fn replace_answers_links_added(db: &Db) -> Result<()> {
 
     let dev = Dev::new().set(Dev::name, "rep").create().on(db).await?;
     let projects = [
-        Project::new().set(Project::name, "1").create().on(db).await?,
-        Project::new().set(Project::name, "2").create().on(db).await?,
-        Project::new().set(Project::name, "3").create().on(db).await?,
+        Project::new()
+            .set(Project::name, "1")
+            .create()
+            .on(db)
+            .await?,
+        Project::new()
+            .set(Project::name, "2")
+            .create()
+            .on(db)
+            .await?,
+        Project::new()
+            .set(Project::name, "3")
+            .create()
+            .on(db)
+            .await?,
     ];
     let habtm = dev.assoc(Dev::projects);
     assert_eq!(habtm.replace(&projects[..2]).on(db).await?, 2);
@@ -427,9 +487,16 @@ async fn replace_answers_links_added(db: &Db) -> Result<()> {
 }
 
 async fn collection_is_the_loaded_type(db: &Db) -> Result<()> {
-    let ann = Author::new().set(Author::name, "coll").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "coll")
+        .create()
+        .on(db)
+        .await?;
     let books = ann.assoc(Author::books);
-    let one = books.create(Book::new().set(Book::title, "1")).on(db).await?;
+    let one = books
+        .create(Book::new().set(Book::title, "1"))
+        .on(db)
+        .await?;
 
     let mut empty: Collection<author::books> = books.collection();
     assert!(!empty.loaded());
@@ -455,7 +522,11 @@ async fn collection_is_the_loaded_type(db: &Db) -> Result<()> {
 }
 
 async fn set_ids_statements(db: &Db) -> Result<()> {
-    let ann = Author::new().set(Author::name, "ids").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "ids")
+        .create()
+        .on(db)
+        .await?;
     let b = Book::new().set(Book::title, "b").create().on(db).await?;
     let seen = Seen::on(db);
     ann.assoc(Author::books).set_ids([b.id]).on(db).await?;
@@ -471,7 +542,10 @@ async fn set_ids_statements(db: &Db) -> Result<()> {
     // Raw `i64` keys convert too (`K: Into<Key>`); the book already belongs to `ann`.
     seen.take();
     assert_eq!(
-        ann.assoc(Author::books).set_ids([*b.id.get()]).on(db).await?,
+        ann.assoc(Author::books)
+            .set_ids([*b.id.get()])
+            .on(db)
+            .await?,
         0
     );
     assert_eq!(

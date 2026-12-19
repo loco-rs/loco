@@ -85,7 +85,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     let counts = Sale::query()
         .group(rollup((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     // (north, tea) (north, coffee) (south, tea) + north + south + total.
     assert_eq!(counts.len(), 6);
@@ -93,7 +94,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     let cells = Sale::query()
         .group(grouping_sets((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     // Two regions and two products.
     assert_eq!(cells.len(), 4);
@@ -109,7 +111,8 @@ async fn sqlite_is_unsupported() -> Result<()> {
     let outcome = Sale::query()
         .group(cube((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await;
     assert!(outcome.is_err());
     Ok(())
@@ -137,7 +140,8 @@ async fn postgres() -> Result<()> {
         Sale::new()
             .set(Sale::region, region)
             .set(Sale::product, product)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     guide_page(&db).await?;

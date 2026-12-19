@@ -95,7 +95,8 @@ async fn adapters__postgresql__interval__test_interval_type() {
             ],
         )
         .set(IntervalDataType::legacy_term, IntervalText::new("33 years"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let i = IntervalDataType::find(rec.id).on(&db).await.unwrap();
@@ -118,7 +119,8 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_invalid_st
     // Cast to nil, the column stays unset.
     let rec = IntervalDataType::new().create().on(&db).await.unwrap();
     assert_eq!(
-        IntervalDataType::find(rec.id).on(&db)
+        IntervalDataType::find(rec.id)
+            .on(&db)
             .await
             .unwrap()
             .maximum_term,
@@ -134,7 +136,8 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
     // A number is seconds.
     let rec = IntervalDataType::new()
         .set(IntervalDataType::minimum_term, PgInterval::seconds(36000))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let i = IntervalDataType::find(rec.id).on(&db).await.unwrap();
@@ -161,14 +164,16 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
     for t in [PgInterval::years(6), PgInterval::months(4)] {
         IntervalDataType::new()
             .set(IntervalDataType::maximum_term, t)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
     let avg = IntervalDataType::query()
         .all_rows()
         .select((avg_interval(IntervalDataType::maximum_term),))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .and_then(|(v,)| v)

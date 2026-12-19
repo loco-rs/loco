@@ -74,7 +74,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, "arr")
         .set(Pirate::ship, "Pearl")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // The create shape sets the readonly column.
     assert!(take(log)
@@ -110,7 +111,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         .clone()
         .change()
         .will_change(Pirate::catchphrase)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(written.catchphrase.as_deref(), Some("arr"));
     assert_eq!(update_of(&take(log)), sql_of_update[dialect]);
@@ -134,7 +136,12 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
 
     // `readonly`: set at create, read back, untouched by an update of the other columns.
     assert_eq!(pirate.ship.as_deref(), Some("Pearl"));
-    let moved = pirate.change().set(Pirate::parrot_id, 7).update().on(db).await?;
+    let moved = pirate
+        .change()
+        .set(Pirate::parrot_id, 7)
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(moved.ship.as_deref(), Some("Pearl"));
     // `upsert_all` skips readonly columns on conflict: `ship` stays, `parrot_id` moves.
     Pirate::upsert(
@@ -145,7 +152,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
     )
     .on_conflict(Pirate::catchphrase)
     .update_all_columns()
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     let upserted = Pirate::find(moved.id).on(db).await?;
     assert_eq!(upserted.ship.as_deref(), Some("Pearl"));

@@ -91,10 +91,12 @@ async fn custom_range_rows() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1615_ranges")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DROP TYPE IF EXISTS d1615_floatrange, d1615_stringrange")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1615", Create))
         .plan(Direction::Up, Dialect::Postgres)?
@@ -113,7 +115,8 @@ async fn custom_range_rows() -> Result<()> {
         "CREATE TABLE d1615_ranges (id bigserial PRIMARY KEY, name text NOT NULL, \
          float_range d1615_floatrange, string_range d1615_stringrange)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // test_custom_range_values: a float range keeps its bounds and their inclusivity.
@@ -123,7 +126,8 @@ async fn custom_range_rows() -> Result<()> {
             Rng::float_range,
             PgRange::new(Bound::Excluded(f(0.5)), Bound::Included(f(0.7))),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let row = Rng::find(row.id).on(&db).await?;
     assert_eq!(
@@ -139,7 +143,8 @@ async fn custom_range_rows() -> Result<()> {
             Rng::float_range,
             PgRange::new(Bound::Included(f(-1.25)), Bound::Unbounded),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(
         raw_row.float_range,
@@ -170,7 +175,8 @@ async fn custom_range_rows() -> Result<()> {
         let id = Rng::new()
             .set(Rng::name, literal)
             .set(Rng::string_range, want.clone())
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?
             .id;
         assert_eq!(
@@ -183,12 +189,14 @@ async fn custom_range_rows() -> Result<()> {
             "INSERT INTO d1615_ranges (name, string_range) VALUES ('lit', '{}')",
             literal.replace('\'', "''")
         ))
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
         let lit = Rng::query()
             .filter(Rng::name.eq("lit"))
             .order(Rng::id.desc())
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await?
             .unwrap();
         assert_eq!(lit.string_range, Some(want), "{literal}");
@@ -196,10 +204,16 @@ async fn custom_range_rows() -> Result<()> {
     let id = Rng::new()
         .set(Rng::name, "empty")
         .set(Rng::string_range, PgRange::empty())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?
         .id;
-    assert!(Rng::find(id).on(&db).await?.string_range.unwrap().is_empty());
+    assert!(Rng::find(id)
+        .on(&db)
+        .await?
+        .string_range
+        .unwrap()
+        .is_empty());
 
     // Equality finds a row by its range.
     let hit = Rng::query()
@@ -207,14 +221,19 @@ async fn custom_range_rows() -> Result<()> {
             Bound::Excluded(f(0.5)),
             Bound::Included(f(0.7)),
         )))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(hit.len(), 1);
     assert_eq!(hit[0].name, "float");
 
-    raw::execute("DROP TABLE d1615_ranges").run().on(&db).await?;
+    raw::execute("DROP TABLE d1615_ranges")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute("DROP TYPE d1615_floatrange, d1615_stringrange")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

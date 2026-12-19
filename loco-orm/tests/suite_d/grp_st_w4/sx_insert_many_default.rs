@@ -39,7 +39,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Defaulted::code, "b")
             .set(Defaulted::note, "set"),
     ])
-    .run().on(db)
+    .run()
+    .on(db)
     .await;
     match mixed {
         Err(Error::Configuration(message)) => {
@@ -58,7 +59,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Defaulted::new().set(Defaulted::code, "a"),
             Defaulted::new().set(Defaulted::code, "b"),
         ])
-        .returning().on(tx)
+        .returning()
+        .on(tx)
         .await?;
         let seen: Vec<_> = rows
             .iter()
@@ -76,7 +78,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .set(Defaulted::code, "d")
                 .set(Defaulted::note, "set"),
         ])
-        .returning().on(tx)
+        .returning()
+        .on(tx)
         .await?;
         let seen: Vec<_> = rows
             .iter()

@@ -29,11 +29,13 @@ pub struct Thing {
 
 async fn setup(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS xa_things")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS xa_owners")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     let id = if db.dialect() == Dialect::Postgres {

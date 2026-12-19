@@ -8,7 +8,8 @@ use loco_orm::{raw, Current, Db, Error, Executor};
 
 async fn count(table: &str) -> loco_orm::Result<i64> {
     let (n,): (i64,) = raw::query(&format!("SELECT count(*) FROM {table}"))
-        .one().on(&Current::get()?)
+        .one()
+        .on(&Current::get()?)
         .await?;
     Ok(n)
 }
@@ -17,7 +18,8 @@ async fn count(table: &str) -> loco_orm::Result<i64> {
 async fn scope_then_transaction() {
     let db = common::sqlite().await;
     raw::execute("CREATE TABLE cur_t (n INTEGER)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 
@@ -28,12 +30,16 @@ async fn scope_then_transaction() {
         let out: Result<(), Error> = db
             .transaction(async |tx| {
                 raw::execute("INSERT INTO cur_t VALUES (1)")
-                    .run().on(&Current::get()?)
+                    .run()
+                    .on(&Current::get()?)
                     .await?;
                 assert!(Current::get()?.transaction_uuid().is_some());
                 // `Current::db` is the pool the transaction came from, not the transaction.
                 assert!(Current::db().unwrap().transaction_uuid().is_none());
-                let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_t").one().on(tx).await?;
+                let (n,): (i64,) = raw::query("SELECT count(*) FROM cur_t")
+                    .one()
+                    .on(tx)
+                    .await?;
                 assert_eq!(n, 1);
                 Err(Error::RolledBack)
             })
@@ -63,13 +69,17 @@ async fn a_current_kept_past_its_block_fails_the_commit() {
 async fn free_transaction_and_now_use_the_scope() {
     let db = common::sqlite().await;
     raw::execute("CREATE TABLE cur_f (n INTEGER)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.scope(async {
         assert!(loco_orm::now().unwrap() <= db.now());
         loco_orm::transaction(async |tx| {
-            raw::execute("INSERT INTO cur_f VALUES (1)").run().on(tx).await?;
+            raw::execute("INSERT INTO cur_f VALUES (1)")
+                .run()
+                .on(tx)
+                .await?;
             // A block inside joins the outer one: its failure rolls back the insert above too.
             loco_orm::transaction(async |inner| {
                 assert_eq!(inner.transaction_uuid(), tx.transaction_uuid());
@@ -81,7 +91,10 @@ async fn free_transaction_and_now_use_the_scope() {
         .unwrap();
         assert_eq!(count("cur_f").await.unwrap(), 1);
         let out: Result<(), Error> = loco_orm::transaction(async |tx| {
-            raw::execute("INSERT INTO cur_f VALUES (2)").run().on(tx).await?;
+            raw::execute("INSERT INTO cur_f VALUES (2)")
+                .run()
+                .on(tx)
+                .await?;
             Err(Error::RolledBack)
         })
         .await;
@@ -97,7 +110,8 @@ async fn free_transaction_and_now_use_the_scope() {
 async fn scopes_do_not_cross(a: Db, b: Db) {
     for db in [&a, &b] {
         raw::execute("CREATE TABLE cur_iso (tag TEXT NOT NULL)")
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -110,7 +124,8 @@ async fn scopes_do_not_cross(a: Db, b: Db) {
                             let outer = tx.transaction_uuid();
                             tokio::task::yield_now().await;
                             raw::execute(&format!("INSERT INTO cur_iso VALUES ('{tag}')"))
-                                .run().on(&Current::get()?)
+                                .run()
+                                .on(&Current::get()?)
                                 .await?;
                             loco_orm::transaction(async |inner| {
                                 assert_eq!(inner.transaction_uuid(), outer);
@@ -132,7 +147,8 @@ async fn scopes_do_not_cross(a: Db, b: Db) {
     rb.unwrap();
     for (db, tag) in [(&a, "a"), (&b, "b")] {
         let rows: Vec<(String, i64)> = raw::query("SELECT tag, count(*) FROM cur_iso GROUP BY tag")
-            .all().on(db)
+            .all()
+            .on(db)
             .await
             .unwrap();
         assert_eq!(rows, [(tag.to_owned(), 20)]);

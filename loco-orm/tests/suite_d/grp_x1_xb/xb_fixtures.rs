@@ -21,7 +21,8 @@ pub struct VirtualColumn {
 
 async fn schema(db: &Db) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS xb_fx_virtual_columns")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let ddl = match db.dialect() {
         Dialect::Sqlite => {

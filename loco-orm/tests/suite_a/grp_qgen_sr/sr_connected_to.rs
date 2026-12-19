@@ -21,9 +21,19 @@ async fn routes(primary: &str, replica: &str, ddl: &[&str]) {
         for s in ddl {
             raw::execute(s).run().on(&db).await.unwrap();
         }
-        Note::new().set(Note::body, "a").create().on(&db).await.unwrap();
+        Note::new()
+            .set(Note::body, "a")
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
         if url == replica {
-            Note::new().set(Note::body, "b").create().on(&db).await.unwrap();
+            Note::new()
+                .set(Note::body, "b")
+                .create()
+                .on(&db)
+                .await
+                .unwrap();
         }
         db.close().await;
     }
@@ -59,10 +69,16 @@ async fn reading_without_a_replica_uses_the_primary() {
     raw::execute(
         "CREATE TABLE sr_role_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
-    Note::new().set(Note::body, "a").create().on(&db).await.unwrap();
+    Note::new()
+        .set(Note::body, "a")
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
     let reading = db.connected_to(Role::Reading);
     assert_eq!(Note::query().count().on(&reading).await.unwrap(), 1);
 }

@@ -194,7 +194,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let pair = Pair::new()
         .set(Pair::updated_at, early)
         .set(Pair::updated_on, late)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         pair.cache_key(),
@@ -206,7 +207,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Pair::updated_at, None::<NaiveDateTime>)
         .set(Pair::updated_on, None::<NaiveDateTime>)
         .no_touch()
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(blank.cache_key(), format!("pairs/{}", blank.id.get()));
 
@@ -256,7 +258,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // A loaded query answers from its rows.
     let loaded = Note::query()
         .filter(Note::title.ne("zzz"))
-        .load_keyed().on(db)
+        .load_keyed()
+        .on(db)
         .await?;
     take(&log);
     let loaded_key = loaded.cache_key();
@@ -272,7 +275,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // `to_param`.
     let firm = Firm::new()
         .set(Firm::name, "Flamboyant Software")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         firm.to_param(),
@@ -312,7 +316,8 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
             User::recovery_password_digest,
             User::recovery_password_digest.digest("123abc").unwrap(),
         )
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert!(User::password_digest
         .authenticate(&user, "abc123")
@@ -322,26 +327,30 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, "abc123"),
-        ).on(db)
+        )
+        .on(db)
         .await?;
     assert_eq!(found.map(|u| u.id), Some(user.id));
     let both =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "123abc");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), both).on(db)
+        .authenticate_by(User::token.eq(user.token.clone()), both)
+        .on(db)
         .await?
         .is_some());
     let wrong =
         password(User::password_digest, "abc123").and(User::recovery_password_digest, "nope");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), wrong).on(db)
+        .authenticate_by(User::token.eq(user.token.clone()), wrong)
+        .on(db)
         .await?
         .is_none());
     // The first password wrong, the second right: still no match (every password is checked).
     let first_wrong =
         password(User::password_digest, "nope").and(User::recovery_password_digest, "123abc");
     assert!(User::query()
-        .authenticate_by(User::token.eq(user.token.clone()), first_wrong).on(db)
+        .authenticate_by(User::token.eq(user.token.clone()), first_wrong)
+        .on(db)
         .await?
         .is_none());
     // Equal work (the time of `authenticate_by` must not tell a missing record from a found one):
@@ -361,14 +370,16 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, None::<&str>),
-        ).on(db)
+        )
+        .on(db)
         .await?;
     assert!(none.is_none() && take(&log).is_empty());
     let blank = User::query()
         .authenticate_by(
             User::token.eq(user.token.clone()),
             password(User::password_digest, ""),
-        ).on(db)
+        )
+        .on(db)
         .await?;
     assert!(blank.is_none() && take(&log).is_empty());
     Ok(())
@@ -390,7 +401,8 @@ async fn postgres() -> Result<()> {
     guide_cache_keys_page(&db, &POSTGRES_DDL).await?;
     for table in ["bm_notes", "bm_pairs", "bm_firms", "bm_orders", "bm_users"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

@@ -55,12 +55,14 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let tight = Captain::new()
         .set(Captain::name, "Tight")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let roomy = Captain::new()
         .set(Captain::name, "Roomy")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     let charms = |names: &[&str]| {
@@ -115,7 +117,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         .unwrap();
     let names: Vec<_> = Charm::filter(Charm::captain_id.eq(roomy.id))
         .order(Charm::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .into_iter()
@@ -177,7 +180,8 @@ async fn postgres_limits() {
     )
     .await;
     raw::execute("DROP TABLE xc_nl_charms, xc_nl_amulets, xc_nl_captains")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

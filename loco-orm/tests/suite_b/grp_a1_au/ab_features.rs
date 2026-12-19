@@ -112,7 +112,8 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // `post.tags.create!(name: "doomed")`: the tagging counts the post.
     let tag = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "doomed")).on(db)
+        .create(Tag::new().set(Tag::name, "doomed"))
+        .on(db)
         .await?;
     assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(1));
     // `post.tags.delete(tag)`: the join row goes and the counter moves down with it.
@@ -142,15 +143,18 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // `clear` and `replace` delete join rows the same way.
     let a = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "a")).on(db)
+        .create(Tag::new().set(Tag::name, "a"))
+        .on(db)
         .await?;
     let b = post
         .assoc(Post::tags)
-        .create(Tag::new().set(Tag::name, "b")).on(db)
+        .create(Tag::new().set(Tag::name, "b"))
+        .on(db)
         .await?;
     assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(2));
     post.assoc(Post::tags)
-        .replace(std::slice::from_ref(&a)).on(db)
+        .replace(std::slice::from_ref(&a))
+        .on(db)
         .await?;
     assert_eq!(Post::find(post.id).on(db).await?.tags_count, Some(1));
     post.assoc(Post::tags).replace(&[a, b]).on(db).await?;
@@ -166,7 +170,8 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let peg = TuningPeg::new()
         .set(TuningPeg::pitch, 440.0)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(peg.pitch, Some(440.0));
     assert_eq!(ErrorKind::NotANumber { value: None }.code(), "not_a_number");

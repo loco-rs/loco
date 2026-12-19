@@ -19,12 +19,14 @@ async fn numbers() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS bpn_numbers")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE bpn_numbers (id bigserial PRIMARY KEY, single real, double double precision)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     // test_values
     for sql in [
@@ -35,7 +37,8 @@ async fn numbers() -> Result<()> {
         raw::execute(sql).run().on(&db).await?;
     }
     raw::execute("SELECT setval('bpn_numbers_id_seq', 3)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let first = Number::find(1_i64).on(&db).await?;
     assert_eq!(
@@ -53,13 +56,15 @@ async fn numbers() -> Result<()> {
     let rec = Number::new()
         .set(Number::single, Some(123.456))
         .set(Number::double, Some(123_456.789))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let rec = rec
         .change()
         .set(Number::single, Some(789.012))
         .set(Number::double, Some(789_012.345))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await?;
     let rec = Number::find(rec.id).on(&db).await?;
     assert_eq!((rec.single, rec.double), (Some(789.012), Some(789_012.345)));
@@ -68,7 +73,8 @@ async fn numbers() -> Result<()> {
     let inf = Number::new()
         .set(Number::single, Some(f32::INFINITY))
         .set(Number::double, Some(f64::NEG_INFINITY))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let inf = Number::find(inf.id).on(&db).await?;
     let c = inf
@@ -79,7 +85,8 @@ async fn numbers() -> Result<()> {
     let nan = Number::new()
         .set(Number::single, Some(f32::NAN))
         .set(Number::double, Some(f64::NAN))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let nan = Number::find(nan.id).on(&db).await?;
     let c = nan

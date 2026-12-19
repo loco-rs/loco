@@ -52,7 +52,8 @@ async fn merges_and_round_trips() -> Result<()> {
             Row::words,
             PgMultirange::new(vec![span("m", "p"), span("a", "c"), span("b", "d")]),
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let got = Row::find(made.id).on(&db).await?.words.unwrap();
     assert_eq!(got.ranges(), &[span("a", "d"), span("m", "p")]);
@@ -62,7 +63,8 @@ async fn merges_and_round_trips() -> Result<()> {
             Row::spans,
             vec![span("m", "p"), PgRange::empty(), span("a", "c")],
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let got = Row::find(made.id).on(&db).await?.spans.unwrap();
     assert_eq!(got, vec![span("m", "p"), PgRange::empty(), span("a", "c")]);

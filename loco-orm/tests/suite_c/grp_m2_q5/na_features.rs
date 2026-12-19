@@ -81,7 +81,8 @@ async fn kinds(member: &Member, tx: &Transaction<'_>) -> Result<Vec<(i32, i64)>>
     let rows = Membership::query()
         .filter(Membership::member_id.eq(*member.id.get()))
         .order(Membership::id)
-        .all().on(tx)
+        .all()
+        .on(tx)
         .await?;
     Ok(rows.iter().map(|m| (m.kind, *m.club_id.get())).collect())
 }
@@ -95,20 +96,23 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         );
         let member = Member::new()
             .set(Member::name, "groucho")
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         // A row of another kind sits beside the one `current` reaches.
         Membership::new()
             .set(Membership::member_id, *member.id.get())
             .set(Membership::club_id, a.id)
             .set(Membership::kind, 0)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
         Membership::new()
             .set(Membership::member_id, *member.id.get())
             .set(Membership::club_id, a.id)
             .set(Membership::kind, 1)
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await?;
 
         // `member.club = b` retargets the `kind = 1` row and leaves the other alone.
@@ -120,7 +124,8 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         assert_eq!(
             member
                 .related(Member::club)
-                .first().on(tx)
+                .first()
+                .on(tx)
                 .await?
                 .map(|c| c.name),
             Some("b".into())
@@ -132,7 +137,8 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         assert_eq!(
             member
                 .related(Member::club)
-                .first().on(tx)
+                .first()
+                .on(tx)
                 .await?
                 .map(|c| c.name),
             None
@@ -169,7 +175,8 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         // A child with no owner and no parent is blank on its own key.
         let Error::Validation(errors) = Item::new()
             .set(Item::label, "x")
-            .create().on(tx)
+            .create()
+            .on(tx)
             .await
             .unwrap_err()
         else {

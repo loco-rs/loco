@@ -39,7 +39,8 @@ where
     Item::filter(filter)
         .order(Item::id)
         .select(Item::kind)
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -64,7 +65,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO d1158_items (kind, small, qty, big, price, ratio) \
              VALUES ('{kind}', {small}, {qty}, {big}, {price}, {ratio})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     let (wide, priced, ratio) = guide_mixed(db).await?;
@@ -81,7 +83,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .is_empty());
     let total: Option<i64> = Item::query()
         .select(sum(Item::big * Item::qty))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .flatten();
     assert_eq!(total, Some(9 + 36 + 25));

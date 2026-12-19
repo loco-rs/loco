@@ -36,7 +36,12 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run().on(db).await.unwrap();
     }
-    let post = Post::new().set(Post::title, "a").create().on(db).await.unwrap();
+    let post = Post::new()
+        .set(Post::title, "a")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     LOG.lock().unwrap().clear();
     post.touch().on(db).await.unwrap();
     assert_eq!(
@@ -73,7 +78,8 @@ async fn postgres_touch_commit_order() {
     )
     .await;
     raw::execute("DROP TABLE xc_ct_posts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

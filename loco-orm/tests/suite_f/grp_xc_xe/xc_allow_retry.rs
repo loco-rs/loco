@@ -32,13 +32,18 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
         .await
         .unwrap();
     let typed = flags(&db, async {
-        Post::filter(Post::views.eq(1)).first().on(&db).await.unwrap();
+        Post::filter(Post::views.eq(1))
+            .first()
+            .on(&db)
+            .await
+            .unwrap();
     })
     .await;
     assert_eq!(typed, [true]);
     let fragment = flags(&db, async {
         Post::filter(raw::condition("1 = 1"))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -46,7 +51,8 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
     assert_eq!(fragment, [false]);
     let marked = flags(&db, async {
         Post::filter(raw::condition("id IN (1,2)").retryable())
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -54,7 +60,8 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
     assert_eq!(marked, [true]);
     let function = flags(&db, async {
         Post::filter(loco_orm::sql::abs(Post::views).eq(2))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -64,7 +71,8 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
     let raw_list = flags(&db, async {
         Post::query()
             .select(loco_orm::sql::raw_expr::<String>("title AS custom_title"))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -73,7 +81,8 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
     let bare = flags(&db, async {
         Post::query()
             .select(loco_orm::sql::unqualified_column::<String>("title"))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
     })

@@ -78,7 +78,8 @@ async fn setup(db: &Db) {
             .set(Book::name, name)
             .set(Book::format, format)
             .set(Book::status, status)
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .unwrap();
     }
@@ -99,7 +100,8 @@ async fn a_view_reads_like_a_table() {
         let names = Paperback::query()
             .filter(Paperback::status.eq(2))
             .select(Paperback::name)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(names, vec!["Agile Web Development with Rails".to_owned()]);
@@ -133,7 +135,8 @@ async fn a_keyless_table_is_written_in_bulk() {
         let first = Event::new()
             .set(Event::name, "signup")
             .set(Event::hits, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(first.name, "signup");
@@ -142,23 +145,31 @@ async fn a_keyless_table_is_written_in_bulk() {
             Event::new().set(Event::name, "login").set(Event::hits, 1),
             Event::new().set(Event::name, "login").set(Event::hits, 2),
         ])
-        .run().on(&tx)
+        .run()
+        .on(&tx)
         .await
         .unwrap();
         tx.commit().await.unwrap();
         let changed = Event::filter(Event::name.eq("login"))
             .change()
             .set(Event::hits, 5)
-            .update_all().on(&db)
+            .update_all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(changed, 2);
         let deleted = Event::filter(Event::name.eq("signup"))
-            .delete_all().on(&db)
+            .delete_all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(deleted, 1);
-        let hits = Event::query().select(Event::hits).all().on(&db).await.unwrap();
+        let hits = Event::query()
+            .select(Event::hits)
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(hits, vec![5, 5]);
     }
 }

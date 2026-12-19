@@ -68,7 +68,11 @@ async fn run(db: &Db) -> Result<()> {
         // created empty-handed: the view holds the rows of the last refresh
         assert_eq!(Total::query().count().on(db).await?, 0);
         db.refresh_materialized_view::<Total>(false).await?;
-        let sum: Option<i64> = Total::query().select(sum(Total::doubled)).one().on(db).await?;
+        let sum: Option<i64> = Total::query()
+            .select(sum(Total::doubled))
+            .one()
+            .on(db)
+            .await?;
         assert_eq!(sum, Some(4));
     } else {
         let err = db

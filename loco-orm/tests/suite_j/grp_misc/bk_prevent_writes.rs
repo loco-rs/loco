@@ -26,7 +26,8 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
         .chain(reads)
     {
         raw::execute(sql)
-            .run().on(&guard)
+            .run()
+            .on(&guard)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }
@@ -63,7 +64,8 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
             let g = tx.preventing_writes();
             Item::new()
                 .set(Item::name, "a")
-                .create().on(&g)
+                .create()
+                .on(&g)
                 .await
                 .map(|_| ())
         })
@@ -72,7 +74,12 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
     assert_eq!(Item::query().count().on(db).await.unwrap(), 0);
 
     // The same connection writes again once the guard is out of the picture.
-    Item::new().set(Item::name, "b").create().on(db).await.unwrap();
+    Item::new()
+        .set(Item::name, "b")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     assert_eq!(Item::query().count().on(&guard).await.unwrap(), 1);
 }
 
@@ -104,7 +111,8 @@ async fn postgres_prevent_writes_verbs() {
     )
     .await;
     raw::execute("DROP TABLE bk_pw_items")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

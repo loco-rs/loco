@@ -184,7 +184,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set(Post::title, "")
         .set(Post::qty, 0)
         .set(Post::status, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
     else {
         panic!("invalid");
@@ -224,7 +225,13 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_i18n_posts").run().on(&db).await?;
-    raw::execute("DROP TABLE xi_i18n_memos").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_i18n_posts")
+        .run()
+        .on(&db)
+        .await?;
+    raw::execute("DROP TABLE xi_i18n_memos")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

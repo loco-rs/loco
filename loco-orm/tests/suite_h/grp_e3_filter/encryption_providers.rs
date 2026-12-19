@@ -96,11 +96,13 @@ async fn db() -> Db {
     raw::execute(
         "CREATE TABLE prov_notes (id INTEGER PRIMARY KEY, body TEXT, own TEXT, logo BLOB)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("CREATE TABLE prov_dets (id INTEGER PRIMARY KEY, name TEXT)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db
@@ -255,7 +257,8 @@ async fn without_encryption_stores_and_reads_plaintext() {
     without_encryption(async {
         Note::new()
             .set(Note::body, Some(Encrypted::new("clear")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -269,10 +272,12 @@ async fn protected_mode_returns_ciphertext_and_refuses_writes() {
     let db = db().await;
     Note::new()
         .set(Note::body, Some(Encrypted::new("clear")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let seen = protecting_encrypted_data(async { Note::all().on(&db).await.unwrap().remove(0) }).await;
+    let seen =
+        protecting_encrypted_data(async { Note::all().on(&db).await.unwrap().remove(0) }).await;
     assert_ne!(seen.body.unwrap().0, "clear");
     protecting_encrypted_data(async {
         assert_eq!(
@@ -319,7 +324,8 @@ async fn without_encryption_passes_binary_data_through() {
                 Note::logo,
                 Some(EncryptedBinary::new(vec![0xff, 0x00, 0xfe])),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     })
@@ -335,12 +341,14 @@ async fn protected_mode_still_queries_deterministic_columns() {
     let db = db().await;
     Det::new()
         .set(Det::name, Some(Encrypted::new("ann")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = protecting_encrypted_data(async {
         Det::filter(Det::name.eq(Encrypted::<DetScheme>::new("ann")))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap()
     })
@@ -363,15 +371,18 @@ async fn swapping_key_providers_via_a_context() {
     with_encryption_context(swap(), async {
         Note::new()
             .set(Note::body, Some(Encrypted::new("clear")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     })
     .await;
     // Outside the scope the default provider cannot read it; inside, it can.
     assert!(Note::all().on(&db).await.is_err());
-    let seen =
-        with_encryption_context(swap(), async { Note::all().on(&db).await.unwrap().remove(0) }).await;
+    let seen = with_encryption_context(swap(), async {
+        Note::all().on(&db).await.unwrap().remove(0)
+    })
+    .await;
     assert_eq!(seen.body.unwrap().0, "clear");
 }
 
@@ -380,7 +391,8 @@ async fn a_scheme_with_its_own_key_provider_ignores_the_default_keys() {
     let db = db().await;
     Note::new()
         .set(Note::own, Some(Encrypted::new("mine")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let n = Note::all().on(&db).await.unwrap().remove(0);
@@ -433,12 +445,14 @@ async fn binary_column_round_trips_all_byte_values() {
         vec![],
     ] {
         raw::execute("DELETE FROM prov_notes")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         Note::new()
             .set(Note::logo, Some(EncryptedBinary::new(data.clone())))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let n = Note::all().on(&db).await.unwrap().remove(0);
@@ -453,7 +467,8 @@ async fn binary_column_is_a_msgpack_message_on_disk() {
     let db = db().await;
     Note::new()
         .set(Note::logo, Some(EncryptedBinary::new(b"png".to_vec())))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let disk = NoteOnDisk::all().on(&db).await.unwrap().remove(0);
@@ -469,13 +484,15 @@ async fn postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS prov_notes")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
         "CREATE TABLE prov_notes (id BIGSERIAL PRIMARY KEY, body TEXT, own TEXT, logo BYTEA)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let all: Vec<u8> = (0..=255).collect();
@@ -483,7 +500,8 @@ async fn postgres() {
         .set(Note::body, Some(Encrypted::new("clear")))
         .set(Note::own, Some(Encrypted::new("mine")))
         .set(Note::logo, Some(EncryptedBinary::new(all.clone())))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let n = Note::all().on(&db).await.unwrap().remove(0);
@@ -496,10 +514,12 @@ async fn postgres() {
             .await
             .is_err()
     );
-    let seen = protecting_encrypted_data(async { Note::all().on(&db).await.unwrap().remove(0) }).await;
+    let seen =
+        protecting_encrypted_data(async { Note::all().on(&db).await.unwrap().remove(0) }).await;
     assert_ne!(seen.body.unwrap().0, "clear");
     raw::execute("DROP TABLE prov_notes")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

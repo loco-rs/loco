@@ -39,13 +39,15 @@ async fn guide_days_between(db: &Db) -> Result<()> {
     let days: Vec<Option<i64>> = Job::query()
         .select(days_between(Job::due, Job::started))
         .order(Job::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(days, vec![Some(10), Some(-3), Some(0), None]);
     // Filtered: jobs more than a week late.
     let late = Job::query()
         .filter(days_between(Job::due, Job::started).gt(7))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(late, 1);
     Ok(())
@@ -62,13 +64,15 @@ async fn timestamps_cross_midnight(db: &Db) -> Result<()> {
         raw::execute(&format!(
             "INSERT INTO srd_stamps (later, earlier) VALUES ('{later}', '{earlier}')"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     let days: Vec<Option<i64>> = Stamp::query()
         .select(days_between(Stamp::later, Stamp::earlier))
         .order(Stamp::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(days, vec![Some(1), Some(0), Some(3)]);
     Ok(())
@@ -87,7 +91,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(&format!(
             "INSERT INTO srd_jobs (due, started) VALUES ({due}, {started})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     guide_days_between(db).await?;

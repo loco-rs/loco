@@ -142,7 +142,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_casts();
     let saved = Event::new()
         .set(Event::starts_at, nanos(123_456_789))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let found = Event::find(saved.id).on(db).await?;
     assert_eq!(found.starts_at.map(|t| t.nanosecond()), Some(123_000_000));

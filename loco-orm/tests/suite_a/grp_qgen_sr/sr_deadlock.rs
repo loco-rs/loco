@@ -39,7 +39,8 @@ async fn guide_stock_transfer(
         Stock::filter(Stock::id.eq(from))
             .change()
             .set(Stock::qty, Stock::qty - 1)
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
         if attempt < 2 {
             // Only the first round is choreographed: both now hold their source row.
@@ -50,7 +51,8 @@ async fn guide_stock_transfer(
         Stock::filter(Stock::id.eq(to))
             .change()
             .set(Stock::qty, Stock::qty + 1)
-            .update_all().on(tx)
+            .update_all()
+            .on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -63,10 +65,12 @@ async fn sqlite() -> Result<()> {
     // instead of deadlocking. The transfers themselves still balance.
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE srdl_stock (id INTEGER PRIMARY KEY, qty INTEGER NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO srdl_stock (id, qty) VALUES (1, 5), (2, 5)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let hold = Arc::new(Barrier::new(1));
     let attempts = Arc::new(AtomicU32::new(10));
@@ -86,13 +90,16 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(4)).await?;
     raw::execute("DROP TABLE IF EXISTS srdl_stock")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE TABLE srdl_stock (id integer PRIMARY KEY, qty bigint NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("INSERT INTO srdl_stock (id, qty) VALUES (1, 5), (2, 5)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
 
     let hold = Arc::new(Barrier::new(2));

@@ -58,12 +58,14 @@ async fn range_functions_and_set_operators() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d963_spans")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d963_spans (id bigserial PRIMARY KEY, name text NOT NULL, r int4range)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     for (name, r) in [
         ("a", PgRange::from(1..5)),
@@ -74,7 +76,8 @@ async fn range_functions_and_set_operators() -> Result<()> {
         Span::new()
             .set(Span::name, name)
             .set(Span::r, r)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     let names = |q: Query<Span>| async {
@@ -97,7 +100,8 @@ async fn range_functions_and_set_operators() -> Result<()> {
     );
     // PostgreSQL refuses the union of ranges with a gap, so drop the far-off row first.
     raw::execute("DELETE FROM d963_spans WHERE name = 'd'")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     // Empty + [5,9) is [5,9) too.
     assert_eq!(

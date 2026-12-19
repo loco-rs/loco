@@ -130,7 +130,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mug = Item::new()
         .set(Item::shop_id, shop.id)
         .set(Item::name, "Mug")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let graph = Graph::of(&shop)
         .has_many(Shop::items, Item::new().set(Item::name, "Cup"))
@@ -193,7 +194,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let spoon = Item::new()
         .set(Item::shop_id, shop.id)
         .set(Item::name, "Spoon")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let ids = Graph::of(&shop).set_ids(Shop::items, [spoon.id]);
     assert_eq!(ids.attached(Shop::items), 1);

@@ -47,16 +47,19 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxn_users", "fxn_tags"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxn_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!("CREATE TABLE fxn_tags (id {pk}, label text)"))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
 
     let plain = Fixtures::new().table::<User>(&users_yaml(10))?;

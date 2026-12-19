@@ -41,7 +41,8 @@ async fn postgres_datetime_infinity() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS in_infs")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
@@ -54,7 +55,8 @@ async fn postgres_datetime_infinity() {
     let a = Inf::new()
         .set(Inf::at, Some("infinity".parse().unwrap()))
         .set(Inf::at_tz, Some(Infinitable::NegInfinity))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let a = Inf::find(a.id).on(&db).await.unwrap();
@@ -64,12 +66,14 @@ async fn postgres_datetime_infinity() {
     let now = "2024-05-06T07:08:09".parse::<NaiveDateTime>().unwrap();
     let b = Inf::new()
         .set(Inf::at, Some(Infinitable::Finite(now)))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     // where(at: "-infinity".."infinity") takes the finite row and the infinite one.
     let n = Inf::filter(Inf::at.between(Infinitable::NegInfinity, Infinitable::Infinity))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 2);
@@ -79,15 +83,21 @@ async fn postgres_datetime_infinity() {
         .filter(Inf::at.is_not_null())
         .change()
         .set(Inf::at, Infinitable::<NaiveDateTime>::Infinity)
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(n, 2);
     let inf = Inf::query()
         .filter(Inf::at.eq(Infinitable::Infinity))
-        .count().on(&db)
+        .count()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(inf, 2);
-    raw::execute("DROP TABLE in_infs").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE in_infs")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
 }

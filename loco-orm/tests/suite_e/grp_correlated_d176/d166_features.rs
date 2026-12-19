@@ -169,12 +169,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let made = nest
         .related(Nest::birds)
         .filter(Bird::color.eq("blue"))
-        .create_all(
-            [
-                Bird::new().set(Bird::name, "first"),
-                Bird::new().set(Bird::name, "second"),
-            ],
-        ).on(db)
+        .create_all([
+            Bird::new().set(Bird::name, "first"),
+            Bird::new().set(Bird::name, "second"),
+        ])
+        .on(db)
         .await?;
     assert_eq!(made.len(), 2);
     assert!(made
@@ -182,7 +181,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all(|b| b.nest_id == Some(nest.id) && b.color.as_deref() == Some("blue")));
     let mut names = nest
         .related(Nest::birds)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|b| (b.name, b.color))
@@ -199,25 +199,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An empty list creates nothing.
     assert!(nest
         .related(Nest::birds)
-        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0)).on(db)
+        .create_all([Bird::new().set(Bird::name, "x")].into_iter().take(0))
+        .on(db)
         .await?
         .is_empty());
     // The proxy form of `create_all`, over the owner key.
     let more = nest
         .assoc(Nest::birds)
-        .create_all(
-            [
-                Bird::new().set(Bird::name, "third"),
-                Bird::new().set(Bird::name, "fourth"),
-            ],
-        ).on(db)
+        .create_all([
+            Bird::new().set(Bird::name, "third"),
+            Bird::new().set(Bird::name, "fourth"),
+        ])
+        .on(db)
         .await?;
     assert!(more.iter().all(|b| b.nest_id == Some(nest.id)));
     assert_eq!(nest.related(Nest::birds).count().on(db).await?, 4);
     // A preload reads through the relation scope, so its statement carries the comment;
     // the plain relation's does not.
     seen.lock().unwrap().clear();
-    let nests = Nest::query().includes(Nest::noted_birds).all().on(db).await?;
+    let nests = Nest::query()
+        .includes(Nest::noted_birds)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(nests.len(), 2);
     let preload = seen.lock().unwrap().clone();
     assert_eq!(

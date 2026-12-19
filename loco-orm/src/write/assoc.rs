@@ -1230,7 +1230,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows =
+            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 
@@ -2628,7 +2629,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows =
+            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
         self.__in_replace(&rows, db).await
     }
 }
@@ -3640,7 +3642,8 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.__in_delete_all_of(std::slice::from_ref(target), db).await
+        self.__in_delete_all_of(std::slice::from_ref(target), db)
+            .await
     }
 
     /// Unlink every target in the list.

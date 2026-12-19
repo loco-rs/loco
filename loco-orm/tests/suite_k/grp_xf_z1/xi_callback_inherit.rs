@@ -99,7 +99,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let t = Thing::new()
         .set(Thing::name, "a")
         .set(Thing::qty, 2)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -132,7 +133,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let s = Special::new()
         .set(Special::name, "s")
         .set(Special::qty, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         take(),
@@ -146,13 +148,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Thing::new()
         .set(Thing::name, "c")
         .set(Thing::qty, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(take().first().map(String::as_str), Some("thing.bs:first"));
 
     // Loading: the base's after_find, then the subtype's.
     Special::filter(Special::name.eq("s"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(take(), ["thing.find:s", "special.find:s"]);
@@ -183,6 +187,9 @@ async fn both_dialects() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_ci_things").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_ci_things")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

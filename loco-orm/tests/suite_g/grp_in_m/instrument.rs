@@ -108,7 +108,8 @@ async fn every_statement_reaches_the_hook() {
         let a = Item::new()
             .set(Item::name, "apple")
             .set(Item::qty, 3)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let [insert] = take(&log).try_into().unwrap();
@@ -144,7 +145,8 @@ async fn every_statement_reaches_the_hook() {
         let n = Item::filter(Item::id.eq(a.id))
             .change()
             .set(Item::qty, 4)
-            .update_all().on(&db)
+            .update_all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(n, 1);
@@ -164,7 +166,8 @@ async fn every_statement_reaches_the_hook() {
             "SELECT name FROM ins_items WHERE qty = ?"
         })
         .bind(4)
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap();
         assert_eq!(name, "apple");
@@ -175,7 +178,8 @@ async fn every_statement_reaches_the_hook() {
         let dup = Item::new()
             .set(Item::name, "apple")
             .set(Item::qty, 1)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await;
         let err = dup.expect_err("a duplicate name");
         assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
@@ -188,13 +192,15 @@ async fn every_statement_reaches_the_hook() {
             Item::new()
                 .set(Item::name, "pear")
                 .set(Item::qty, 1)
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             tx.transaction(async |sp| {
                 Item::new()
                     .set(Item::name, "plum")
                     .set(Item::qty, 1)
-                    .create().on(sp)
+                    .create()
+                    .on(sp)
                     .await?;
                 Err::<(), _>(Error::RolledBack)
             })
@@ -224,7 +230,8 @@ async fn every_statement_reaches_the_hook() {
             Item::new()
                 .set(Item::name, "fig")
                 .set(Item::qty, 1)
-                .create().on(&tx)
+                .create()
+                .on(&tx)
                 .await
                 .unwrap();
         }
@@ -259,7 +266,8 @@ async fn hooks_from_connect_options_see_the_first_statement() {
     .await
     .unwrap();
     raw::execute("CREATE TABLE t (x integer)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let seen = take(&log);

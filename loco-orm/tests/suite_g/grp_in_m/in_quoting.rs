@@ -93,7 +93,8 @@ async fn round_trip(db: &Db, d: Dialect) {
     }
     let lit = quote_string("it's");
     let rs = loco_orm::raw::exec_query(&format!("SELECT '{lit}'"))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(rs.len(), 1);

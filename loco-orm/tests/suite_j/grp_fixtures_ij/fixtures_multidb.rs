@@ -31,12 +31,14 @@ async fn schema(db: &Db) -> Result<()> {
     raw::execute(&format!(
         "CREATE TABLE fxm_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxm_dogs (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     Ok(())
 }
@@ -65,7 +67,10 @@ async fn every_check(primary: &Db, animals: &Db, separate: bool) -> Result<()> {
     assert_eq!(Dog::query().all().on(animals).await?.len(), 2);
 
     // Handle/set mismatches are named, and nothing is written.
-    raw::execute("DELETE FROM fxm_users").run().on(primary).await?;
+    raw::execute("DELETE FROM fxm_users")
+        .run()
+        .on(primary)
+        .await?;
     let err = sets
         .load(&[("primary", primary)])
         .await
@@ -86,7 +91,10 @@ async fn every_check(primary: &Db, animals: &Db, separate: bool) -> Result<()> {
 
     // One set into every shard (two handles to one PG database would collide on the keys,
     // so there it is one handle).
-    raw::execute("DELETE FROM fxm_users").run().on(animals).await?;
+    raw::execute("DELETE FROM fxm_users")
+        .run()
+        .on(animals)
+        .await?;
     let shared = Fixtures::new().table::<User>("a:\n  name: A\n")?;
     let handles: Vec<(&str, &Db)> = if separate {
         vec![("one", primary), ("two", animals)]

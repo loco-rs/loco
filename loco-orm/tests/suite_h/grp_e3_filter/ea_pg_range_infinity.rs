@@ -65,11 +65,13 @@ async fn infinity_and_endless_values() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea17_ranges")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE IF EXISTS ea17_floatrange")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let plan = Migrator::new(&db, Migrations::new().add(1, "ea17", Create))
@@ -87,7 +89,8 @@ async fn infinity_and_endless_values() {
         .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
         .set(Rng::int8_range, PgRange::new(Unbounded, Excluded(1)))
         .set(Rng::float_range, both.clone())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let got = Rng::find(row.id).on(&db).await.unwrap();
@@ -100,7 +103,8 @@ async fn infinity_and_endless_values() {
         .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
         .set(Rng::int8_range, PgRange::new(Included(10), Unbounded))
         .set(Rng::float_range, PgRange::new(Included(f(0.5)), Unbounded))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let got = Rng::find(row.id).on(&db).await.unwrap();
@@ -115,12 +119,14 @@ async fn infinity_and_endless_values() {
     raw::execute(
         "INSERT INTO ea17_ranges (int4_range, float_range) VALUES ('[1,)', '[-infinity,infinity)')",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let last = Rng::query()
         .order(Rng::id.desc())
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -133,11 +139,13 @@ async fn infinity_and_endless_values() {
         ))
     );
     raw::execute("DROP TABLE ea17_ranges")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TYPE ea17_floatrange")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

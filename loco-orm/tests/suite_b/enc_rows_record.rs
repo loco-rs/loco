@@ -416,7 +416,8 @@ async fn schema(db: &Db, pg: bool) {
     };
     for t in TABLES.iter().chain(&["er_record_defaults"]) {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -456,7 +457,8 @@ where
     body(pg.clone()).await;
     for t in TABLES.iter().chain(&["er_record_defaults"]) {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(&pg)
+            .run()
+            .on(&pg)
             .await
             .unwrap();
     }
@@ -469,14 +471,16 @@ async fn new_post(db: &Db, title: &str, body: &str) -> Post {
     Post::new()
         .set(Post::title, Some(Encrypted::new(title)))
         .set(Post::body, Some(Encrypted::new(body)))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap()
 }
 async fn new_book(db: &Db, name: &str) -> Book {
     Book::new()
         .set(Book::name, Some(Encrypted::new(name)))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap()
 }
@@ -485,7 +489,8 @@ async fn new_book(db: &Db, name: &str) -> Book {
 /// decrypts to `expected`, before and after a reload.
 async fn assert_title(db: &Db, post: &Post, expected: &str) {
     assert_eq!(post.title.as_ref().unwrap().0, expected);
-    let stored = PostDisk::find(Id::new(*post.id.get())).on(db)
+    let stored = PostDisk::find(Id::new(*post.id.get()))
+        .on(db)
         .await
         .unwrap()
         .title
@@ -513,14 +518,16 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
                 Post::title,
                 Some(Encrypted::new("The Klingons are coming!")),
             )
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_title(&db, &post, "The Klingons are coming!").await;
         let post = post
             .change()
             .set(Post::title, Some(Encrypted::new("You sure?")))
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_title(&db, &post, "You sure?").await;
@@ -530,7 +537,8 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
                 Post::title,
                 Some(Encrypted::new("The Klingons are leaving!")),
             )
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_title(&db, &post, "The Klingons are leaving!").await;
@@ -543,7 +551,10 @@ async fn encryption__encryptable_record__test_attribute_is_not_accessible_with_t
     on_both(|db| async move {
         let post = new_post(&db, TITLE, "take cover!").await;
         // Regular attributes stay readable.
-        let plain = PostDisk::find(Id::new(*post.id.get())).on(&db).await.unwrap();
+        let plain = PostDisk::find(Id::new(*post.id.get()))
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(plain.tags_count, None);
         // The body under another key cannot be read.
         let wrong = PostWrongKey::find(Id::new(*post.id.get())).on(&db).await;
@@ -586,7 +597,12 @@ async fn encryption__encryptable_record__test_swapping_key_providers_via_with_en
 #[tokio::test]
 async fn encryption__encryptable_record__test_ignores_nil_values() {
     on_both(|db| async move {
-        let book = Book::new().set(Book::name, None).create().on(&db).await.unwrap();
+        let book = Book::new()
+            .set(Book::name, None)
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
         assert!(book.name.is_none());
         assert!(Book::find(book.id).on(&db).await.unwrap().name.is_none());
     })
@@ -598,7 +614,10 @@ async fn encryption__encryptable_record__test_ignores_empty_values() {
     on_both(|db| async move {
         let book = new_book(&db, "").await;
         assert_eq!(book.name.as_ref().unwrap().0, "");
-        assert_eq!(Book::find(book.id).on(&db).await.unwrap().name.unwrap().0, "");
+        assert_eq!(
+            Book::find(book.id).on(&db).await.unwrap().name.unwrap().0,
+            ""
+        );
     })
     .await;
 }
@@ -613,11 +632,13 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
         let light = Light::new()
             .set(Light::state, Some(EncryptedSerialized::new(states())))
             .set(Light::long_state, Some(EncryptedSerialized::new(states())))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(light.state.as_ref().unwrap().0, states());
-        let stored = LightDisk::find(Id::new(*light.id.get())).on(&db)
+        let stored = LightDisk::find(Id::new(*light.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .state
@@ -647,10 +668,12 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
                 LightFirst::long_state,
                 Some(EncryptedSerialized::new(states())),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let stored = LightDisk::find(Id::new(*light.id.get())).on(&db)
+        let stored = LightDisk::find(Id::new(*light.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .state
@@ -662,7 +685,8 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
             states()
         );
         assert_eq!(
-            LightFirst::find(light.id).on(&db)
+            LightFirst::find(light.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .state
@@ -688,11 +712,13 @@ async fn encryption__encryptable_record__test_encrypts_store_attributes_with_acc
                 LightWithStore::long_state,
                 Some(EncryptedSerialized::new(states())),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(light.state.as_ref().unwrap().0.color, "red");
-        let stored = LightDisk::find(Id::new(*light.id.get())).on(&db)
+        let stored = LightDisk::find(Id::new(*light.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .state
@@ -713,7 +739,8 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_provide
 ) {
     on_both(|db| async move {
         let post = new_post(&db, TITLE, "take cover!").await;
-        let stored = PostDisk::find(Id::new(*post.id.get())).on(&db)
+        let stored = PostDisk::find(Id::new(*post.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .body
@@ -738,10 +765,12 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_on_a_pe
     on_both(|db| async move {
         let author = AuthorWithKey::new()
             .set(AuthorWithKey::name, Some(Encrypted::new("Stephen King")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let stored = AuthorDisk::find(Id::new(*author.id.get())).on(&db)
+        let stored = AuthorDisk::find(Id::new(*author.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
@@ -752,7 +781,8 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_on_a_pe
         );
         assert!(Encrypted::<Rand>::decrypt_text(&stored).is_err());
         assert_eq!(
-            AuthorWithKey::find(author.id).on(&db)
+            AuthorWithKey::find(author.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .name
@@ -770,7 +800,8 @@ async fn encryption__encryptable_record__test_encrypts_multiple_attributes_with_
     on_both(|db| async move {
         let post = new_post(&db, TITLE, BODY).await;
         assert_title(&db, &post, TITLE).await;
-        let stored = PostDisk::find(Id::new(*post.id.get())).on(&db)
+        let stored = PostDisk::find(Id::new(*post.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .body
@@ -821,12 +852,14 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_se
     on_both(|db| async move {
         new_book(&db, "Dune").await;
         let found = Book::filter(Book::name.eq(Encrypted::new("Dune")))
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(found.len(), 1);
         assert!(Book::filter(Book::name.eq(Encrypted::new("not Dune")))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .is_none());
@@ -859,7 +892,8 @@ async fn encryption__encryptable_record__test_deterministic_ciphertexts_remain_c
     on_both(|db| async move {
         let book = BookDisk::new()
             .set(BookDisk::name, Some(DUNE_CIPHERTEXT.to_owned()))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let book = Book::find(Id::new(*book.id.get())).on(&db).await.unwrap();
@@ -881,7 +915,8 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
         let before = BookFailing::count().on(&db).await.unwrap();
         let saved = BookFailing::new()
             .set(BookFailing::name, Some(Encrypted::new("Dune")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await;
         assert!(saved.is_err());
         assert_eq!(BookFailing::count().on(&db).await.unwrap(), before);
@@ -893,11 +928,17 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
 async fn encryption__encryptable_record__test_can_work_with_pre_encryption_nil_values() {
     on_both(|db| async move {
         let book = without_encryption(async {
-            Book::new().set(Book::name, None).create().on(&db).await.unwrap()
+            Book::new()
+                .set(Book::name, None)
+                .create()
+                .on(&db)
+                .await
+                .unwrap()
         })
         .await;
         assert!(book.name.is_none());
-        assert!(BookLenient::find(Id::new(*book.id.get())).on(&db)
+        assert!(BookLenient::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
@@ -912,13 +953,15 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_empty
         let book = without_encryption(async {
             Book::new()
                 .set(Book::name, Some(Encrypted::new("")))
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap()
         })
         .await;
         assert_eq!(book.name.as_ref().unwrap().0, "");
-        let read = BookLenient::find(Id::new(*book.id.get())).on(&db)
+        let read = BookLenient::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(read.name.unwrap().0, "");
@@ -934,7 +977,8 @@ async fn encryption__encryptable_record__test_by_default_it_s_case_sensitive() {
             let db = db.clone();
             async move {
                 Book::filter(Book::name.eq(Encrypted::new(name)))
-                    .first().on(&db)
+                    .first()
+                    .on(&db)
                     .await
                     .unwrap()
             }
@@ -951,12 +995,14 @@ async fn encryption__encryptable_record__test_when_using_downcase_true_it_ignore
     on_both(|db| async move {
         BookDowncase::new()
             .set(BookDowncase::name, Some(Encrypted::new("Dune")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         for q in ["Dune", "dune", "DUNE"] {
             let found = BookDowncase::filter(BookDowncase::name.eq(Encrypted::new(q)))
-                .first().on(&db)
+                .first()
+                .on(&db)
                 .await
                 .unwrap();
             assert!(found.is_some(), "{q}");
@@ -970,17 +1016,20 @@ async fn encryption__encryptable_record__test_when_downcase_true_it_creates_cont
     on_both(|db| async move {
         let book = BookDowncase::new()
             .set(BookDowncase::name, Some(Encrypted::new("Dune")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
             .unwrap();
         assert_eq!(Encrypted::<DetDown>::decrypt_text(&stored).unwrap(), "dune");
         let found = BookDowncase::filter(BookDowncase::name.eq(Encrypted::new("dune")))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap();
         assert!(found.is_some());
@@ -993,7 +1042,8 @@ async fn new_ignoring_case(db: &Db, plain: &str) -> BookIgnoresCase {
     BookIgnoresCase::new()
         .set(BookIgnoresCase::name, Some(name))
         .set(BookIgnoresCase::original_name, Some(original_name))
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap()
 }
@@ -1004,7 +1054,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_ignores_c
     on_both(|db| async move {
         new_ignoring_case(&db, "Dune").await;
         let book = BookIgnoresCase::filter(BookIgnoresCase::name.eq(Ignore::query("dune")))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -1021,7 +1072,10 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_keeps_bot
 ) {
     on_both(|db| async move {
         let book = new_ignoring_case(&db, "Dune").await;
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db).await.unwrap();
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
+            .await
+            .unwrap();
         let (name, original) = (stored.name.unwrap(), stored.original_name.unwrap());
         assert!(!name.contains("Dune") && !original.contains("Dune"));
         assert!(Encrypted::<Folded>::encrypted(&name));
@@ -1045,7 +1099,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_
             .change()
             .set(BookIgnoresCase::name, Some(name))
             .set(BookIgnoresCase::original_name, Some(original_name))
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -1067,10 +1122,12 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_returns_t
     on_both(|db| async move {
         let plain = BookDisk::new()
             .set(BookDisk::name, Some("Dune".to_owned()))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let book = BookIgnoresCaseLenient::find(Id::new(*plain.id.get())).on(&db)
+        let book = BookIgnoresCaseLenient::find(Id::new(*plain.id.get()))
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -1089,13 +1146,15 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_users_can_ov
         BookIgnoresCaseLenient::new()
             .set(BookIgnoresCaseLenient::name, Some(name))
             .set(BookIgnoresCaseLenient::original_name, Some(original_name))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let book = BookIgnoresCaseLenient::filter(
             BookIgnoresCaseLenient::name.eq(IgnoreLenient::query("dune")),
         )
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -1113,7 +1172,8 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_will
             BookIgnoresCase::new()
                 .set(BookIgnoresCase::name, Some(name))
                 .set(BookIgnoresCase::original_name, Some(original_name))
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap()
         })
@@ -1130,19 +1190,24 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_won_
         let author = without_encryption(async {
             AuthorLenient::new()
                 .set(AuthorLenient::name, Some(Encrypted::new("Stephen King")))
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap()
         })
         .await;
-        let stored = AuthorDisk::find(Id::new(*author.id.get())).on(&db)
+        let stored = AuthorDisk::find(Id::new(*author.id.get()))
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(stored.name.as_deref(), Some("Stephen King"));
         let read = AuthorLenient::find(author.id).on(&db).await.unwrap();
         assert_eq!(read.name.unwrap().0, "Stephen King");
         // Strict keys refuse the same row.
-        assert!(Author::find(Id::new(*author.id.get())).on(&db).await.is_err());
+        assert!(Author::find(Id::new(*author.id.get()))
+            .on(&db)
+            .await
+            .is_err());
     })
     .await;
 }
@@ -1156,14 +1221,16 @@ async fn encryption__encryptable_record__test_track_previous_changes_properly_fo
         let book = book
             .change()
             .set(Book::format, Some("paperback".to_owned()))
-            .update_saved().on(&db)
+            .update_saved()
+            .on(&db)
             .await
             .unwrap();
         assert!(book.saved_change_to(Book::name).is_none());
         let book = Clone::clone(&*book)
             .change()
             .set(Book::name, Some(Encrypted::new("A new title!")))
-            .update_saved().on(&db)
+            .update_saved()
+            .on(&db)
             .await
             .unwrap();
         assert!(book.saved_change_to(Book::name).is_some());
@@ -1177,7 +1244,8 @@ async fn encryption__encryptable_record__test_support_encrypted_attributes_defin
     on_both(|db| async move {
         let book = BookWithDefault::new().create().on(&db).await.unwrap();
         assert_eq!(book.name.as_ref().unwrap().0, "<untitled>");
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
@@ -1197,7 +1265,8 @@ async fn encryption__encryptable_record__test_loading_records_with_encrypted_att
 ) {
     on_both(|db| async move {
         raw::execute("INSERT INTO er_record_defaults (format) VALUES ('ebook')")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .unwrap();
         let book = DefaultedBook::all().on(&db).await.unwrap().remove(0);
@@ -1215,21 +1284,25 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
     on_both(|db| async move {
         let post = PostOldDigest::new()
             .set(PostOldDigest::title, Some(Encrypted::new("Post 1")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let read = PostNewDigest::find(Id::new(*post.id.get())).on(&db)
+        let read = PostNewDigest::find(Id::new(*post.id.get()))
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(read.title.unwrap().0, "Post 1");
         // Rewriting goes through the current digest and still reads back.
         let again = PostNewDigest::new()
             .set(PostNewDigest::title, Some(Encrypted::new("Post 2")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
-            PostNewDigest::find(again.id).on(&db)
+            PostNewDigest::find(again.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .title
@@ -1238,7 +1311,8 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
             "Post 2"
         );
         // The old digest alone cannot read the new one.
-        assert!(PostOldDigest::find(Id::new(*again.id.get())).on(&db)
+        assert!(PostOldDigest::find(Id::new(*again.id.get()))
+            .on(&db)
             .await
             .is_err());
     })
@@ -1264,12 +1338,14 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
                 BookBinary::logo,
                 Some(EncryptedBytes::new(all_bytes.clone())),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(book.logo.as_ref().unwrap().0, all_bytes);
         assert_eq!(
-            BookBinary::find(book.id).on(&db)
+            BookBinary::find(book.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .logo
@@ -1279,17 +1355,25 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
         );
         let none = BookBinary::new()
             .set(BookBinary::logo, None)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        assert!(BookBinary::find(none.id).on(&db).await.unwrap().logo.is_none());
+        assert!(BookBinary::find(none.id)
+            .on(&db)
+            .await
+            .unwrap()
+            .logo
+            .is_none());
         let empty = BookBinary::new()
             .set(BookBinary::logo, Some(EncryptedBytes::new(Vec::new())))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
-            BookBinary::find(empty.id).on(&db)
+            BookBinary::find(empty.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .logo
@@ -1309,10 +1393,12 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
         for bytes in [low, high] {
             let book = BookBinary::new()
                 .set(BookBinary::logo, Some(EncryptedBytes::new(bytes.clone())))
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
-            let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+            let stored = BookDisk::find(Id::new(*book.id.get()))
+                .on(&db)
                 .await
                 .unwrap()
                 .logo
@@ -1325,7 +1411,8 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncom
                     > bytes.len()
             );
             assert_eq!(
-                BookBinary::find(book.id).on(&db)
+                BookBinary::find(book.id)
+                    .on(&db)
                     .await
                     .unwrap()
                     .logo
@@ -1347,10 +1434,12 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
                 BookSerializedBinary::logo,
                 Some(EncryptedJson::new(json_bytes.clone())),
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .logo
@@ -1358,7 +1447,8 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
         assert!(!stored.is_empty());
         assert!(!String::from_utf8_lossy(&stored).contains("\"a\""));
         assert_eq!(
-            BookSerializedBinary::find(book.id).on(&db)
+            BookSerializedBinary::find(book.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .logo
@@ -1376,7 +1466,8 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
         let name = "a".repeat(141);
         let book = BookCompressed::new()
             .set(BookCompressed::name, Some(Encrypted::new(name.clone())))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let read = BookCompressed::find(book.id).on(&db).await.unwrap();
@@ -1390,10 +1481,12 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
     on_both(|db| async move {
         let book = BookNormalized::new()
             .set(BookNormalized::name, Some(Encrypted::new("Book")))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
@@ -1401,7 +1494,8 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
         assert!(Encrypted::<Det>::encrypted(&stored));
         assert_eq!(Encrypted::<Det>::decrypt_text(&stored).unwrap(), "book");
         assert_eq!(
-            BookNormalized::find(book.id).on(&db)
+            BookNormalized::find(book.id)
+                .on(&db)
                 .await
                 .unwrap()
                 .name
@@ -1419,11 +1513,13 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
         let date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
         let book = BookDated::new()
             .set(BookDated::name, Some(EncryptedSerialized::new(date)))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(book.name.as_ref().unwrap().0, date);
-        let stored = BookDisk::find(Id::new(*book.id.get())).on(&db)
+        let stored = BookDisk::find(Id::new(*book.id.get()))
+            .on(&db)
             .await
             .unwrap()
             .name
@@ -1435,7 +1531,13 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
             date
         );
         assert_eq!(
-            BookDated::find(book.id).on(&db).await.unwrap().name.unwrap().0,
+            BookDated::find(book.id)
+                .on(&db)
+                .await
+                .unwrap()
+                .name
+                .unwrap()
+                .0,
             date
         );
     })

@@ -93,7 +93,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     guide_narrowed_scope(db).await?;
@@ -106,7 +107,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .filter(Item::name.eq("Mug"))
                 .select(Item::name),
         )
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(rows, vec![("South".to_owned(), "Mug".to_owned())]);
     Ok(())
@@ -118,11 +120,16 @@ async fn guide_narrowed_scope(db: &Db) -> Result<()> {
     let names = names_only(Shop::query())
         .select(Shop::id)
         .order(Shop::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names.len(), 2);
     assert_eq!(names_only(Shop::query()).count().on(db).await?, 2);
-    let ids = names_only(Shop::query()).reselect(Shop::id).all().on(db).await?;
+    let ids = names_only(Shop::query())
+        .reselect(Shop::id)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(ids.len(), 2);
     Ok(())
 }

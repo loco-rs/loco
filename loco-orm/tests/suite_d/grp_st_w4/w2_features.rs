@@ -109,7 +109,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // has_one: create, reload.
     let ann = reds
         .assoc(Team::captain)
-        .create(Player::new().set(Player::name, "Ann")).on(db)
+        .create(Player::new().set(Player::name, "Ann"))
+        .on(db)
         .await?;
     seen.take();
     let again = reds.assoc(Team::captain).reload().on(db).await?.unwrap();
@@ -123,7 +124,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(blues.assoc(Team::captain).reload().on(db).await?.is_none());
 
     // belongs_to: build writes nothing; reload reads the stored target; set then reload.
-    let bob = Player::new().set(Player::name, "Bob").create().on(db).await?;
+    let bob = Player::new()
+        .set(Player::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     assert!(bob.assoc(Player::team).reload().on(db).await?.is_none());
     seen.take();
     let built = bob
@@ -149,7 +154,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let b = Tag::new().set(Tag::name, "b").create().on(db).await?;
     let c = Tag::new().set(Tag::name, "c").create().on(db).await?;
     reds.assoc(Team::tags)
-        .replace(&[a.clone(), b.clone()]).on(db)
+        .replace(&[a.clone(), b.clone()])
+        .on(db)
         .await?;
     let names = |t: &Team| {
         let q = t.related(Team::tags).order(Tag::id).all().on(db);
@@ -158,7 +164,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names(&reds).await?, ["a", "b"]);
     seen.take();
     reds.assoc(Team::tags)
-        .replace(&[b.clone(), c.clone()]).on(db)
+        .replace(&[b.clone(), c.clone()])
+        .on(db)
         .await?;
     assert_eq!(names(&reds).await?, ["b", "c"]);
     let sql = plain(seen.take());
@@ -173,7 +180,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Tag::query().count().on(db).await?, 3);
     seen.take();
     reds.assoc(Team::tags)
-        .replace(&[c.clone(), b.clone()]).on(db)
+        .replace(&[c.clone(), b.clone()])
+        .on(db)
         .await?;
     assert_eq!(
         plain(seen.take()).len(),
@@ -185,7 +193,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(names(&reds).await?, ["a"]);
     let missing = reds
         .assoc(Team::tags)
-        .set_ids([b.id, Id::new(9999)]).on(db)
+        .set_ids([b.id, Id::new(9999)])
+        .on(db)
         .await;
     assert!(matches!(missing, Err(Error::NotFound { .. })));
     assert_eq!(names(&reds).await?, ["a"]);
@@ -200,7 +209,8 @@ async fn guide_example(db: &Db) -> Result<()> {
     let team = Team::new().set(Team::name, "Gold").create().on(db).await?;
     let captain = team
         .assoc(Team::captain)
-        .create(Player::new().set(Player::name, "Cy")).on(db)
+        .create(Player::new().set(Player::name, "Cy"))
+        .on(db)
         .await?;
     let fresh = team.assoc(Team::captain).reload().on(db).await?;
     assert_eq!(fresh.map(|p| p.id), Some(captain.id));
@@ -225,7 +235,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["tags_teams", "tags", "players", "teams"] {
         raw::execute(&format!("DROP TABLE w2f_{table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

@@ -11,7 +11,8 @@ use loco_orm::{ConnectOptions, Error, Isolation, TxOptions};
 
 async fn pragma(on: &impl Executor) -> i64 {
     raw::query::<(i64,)>("PRAGMA read_uncommitted")
-        .one().on(on)
+        .one()
+        .on(on)
         .await
         .unwrap()
         .0

@@ -25,7 +25,8 @@ async fn unset_required_column_is_not_a_validation_error() -> Result<()> {
         "CREATE TABLE vur_members (id integer PRIMARY KEY, name text NOT NULL, \
          email text NOT NULL, role text NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let bad = Member::new()
         .set(Member::name, "ab")

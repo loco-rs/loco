@@ -209,7 +209,8 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     let car = Car::new().create().on(db).await?;
     let wheel = Wheel::new()
         .set(Wheel::wheelable, WheelWheelable::from(aircraft.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // Created: the aircraft's count is up by one; the car's is untouched (NULL).
     assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 1);
@@ -218,7 +219,8 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     let wheel = wheel
         .change()
         .set(Wheel::wheelable, WheelWheelable::from(car.id))
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 0);
     assert_eq!(Car::find(car.id).on(db).await?.wheels_count, Some(1));
@@ -231,15 +233,18 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     // `reset_counters`: counts the rows through the `has_many`.
     Wheel::new()
         .set(Wheel::wheelable, WheelWheelable::from(aircraft.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Aircraft::counters([aircraft.id])
         .add(Aircraft::wheels_count, 5)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     Aircraft::counters([aircraft.id])
         .reset(Aircraft::wheels)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(Aircraft::find(aircraft.id).on(db).await?.wheels_count, 1);
     Ok(())
@@ -259,7 +264,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let got = sent(db, || async {
         Wheel::new()
             .set(Wheel::wheelable, WheelWheelable::from(car.id))
-            .create().on(db)
+            .create()
+            .on(db)
             .await
             .map(|_| ())
     })
@@ -289,7 +295,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         assert_eq!(
             Wheel::filter(Wheel::id.in_list(none))
                 .select(count())
-                .one().on(db)
+                .one()
+                .on(db)
                 .await?,
             0
         );
@@ -303,16 +310,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // `count`, `sum` (Rails `calculate`) and a column select send nothing.
     let got = sent(db, || async {
-        assert_eq!(Wheel::filter(Wheel::id.in_list(none)).count().on(db).await?, 0);
+        assert_eq!(
+            Wheel::filter(Wheel::id.in_list(none))
+                .count()
+                .on(db)
+                .await?,
+            0
+        );
         assert_eq!(
             Car::filter(Car::id.in_list([] as [Id<Car>; 0]))
-                .sum(Car::wheels_count).on(db)
+                .sum(Car::wheels_count)
+                .on(db)
                 .await?,
             Some(0)
         );
         assert!(Wheel::filter(Wheel::id.in_list(none))
             .select(Wheel::id)
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .is_none());
         Ok(())

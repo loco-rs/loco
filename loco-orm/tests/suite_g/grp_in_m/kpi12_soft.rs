@@ -128,11 +128,13 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let gone = format!("{stem}-gone");
     let live = Note::new()
         .set(Note::title, keep.as_str())
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let doomed = Note::new()
         .set(Note::title, gone.as_str())
-        .create().on(ex)
+        .create()
+        .on(ex)
         .await?;
     let mine = |q: Query<Note>| q.filter(Note::title.starts_with(stem.as_str()));
 
@@ -178,8 +180,16 @@ async fn hook_battery(
 ) -> Result<()> {
     let keep = unique(&format!("{kind}keep"));
     let gone = unique(&format!("{kind}gone"));
-    let live = Doc::new().set(Doc::title, keep.as_str()).create().on(tx).await?;
-    let doomed = Doc::new().set(Doc::title, gone.as_str()).create().on(tx).await?;
+    let live = Doc::new()
+        .set(Doc::title, keep.as_str())
+        .create()
+        .on(tx)
+        .await?;
+    let doomed = Doc::new()
+        .set(Doc::title, gone.as_str())
+        .create()
+        .on(tx)
+        .await?;
     assert_eq!(
         hooks(&keep),
         [("before_write", Op::Create), ("after_write", Op::Create)]
@@ -190,7 +200,8 @@ async fn hook_battery(
     let live = live
         .change()
         .set(Doc::title, renamed.as_str())
-        .update().on(tx)
+        .update()
+        .on(tx)
         .await?;
     assert_eq!(live.title, renamed);
     assert_eq!(
@@ -202,7 +213,8 @@ async fn hook_battery(
     let halted = unique("halt");
     let err = Doc::new()
         .set(Doc::title, halted.as_str())
-        .create().on(tx)
+        .create()
+        .on(tx)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Aborted { .. }), "{err:?}");
@@ -210,7 +222,8 @@ async fn hook_battery(
     assert_eq!(
         Doc::query()
             .filter(Doc::title.eq(halted.as_str()))
-            .count().on(tx)
+            .count()
+            .on(tx)
             .await?,
         0
     );
@@ -228,7 +241,8 @@ async fn hook_battery(
     let marked = Doc::query()
         .only_deleted()
         .filter(Doc::title.eq(gone.as_str()))
-        .sole().on(tx)
+        .sole()
+        .on(tx)
         .await?;
     assert!(marked.deleted_at.is_some());
     let back = marked.restore().on(tx).await?;
@@ -238,7 +252,8 @@ async fn hook_battery(
         Doc::query()
             .with_deleted()
             .filter(Doc::title.eq(gone.as_str()))
-            .count().on(tx)
+            .count()
+            .on(tx)
             .await?,
         0
     );
@@ -256,7 +271,8 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
             hook_battery(t, "rb").await?;
             Doc::new()
                 .set(Doc::title, rolled.as_str())
-                .create().on(t)
+                .create()
+                .on(t)
                 .await?;
             Err(Error::aborted::<Doc>(Op::Create))
         })
@@ -265,7 +281,8 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
     assert_eq!(
         Doc::query()
             .filter(Doc::title.eq(rolled.as_str()))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         0
     );
@@ -484,7 +501,8 @@ async fn s_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();
@@ -533,7 +551,8 @@ async fn s_stmt_cache_evict() {
     for (_, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
         for i in 0..200i64 {
             let (n,) = raw::query::<(i64,)>(&format!("SELECT {i}"))
-                .first().on(&db)
+                .first()
+                .on(&db)
                 .await
                 .unwrap()
                 .unwrap();
@@ -554,7 +573,8 @@ async fn s_tx_failed() {
             let inner: Result<()> = tx
                 .transaction(async |sp| {
                     raw::execute("SELECT * FROM ks_no_such_table")
-                        .run().on(sp)
+                        .run()
+                        .on(sp)
                         .await?;
                     Ok(())
                 })
@@ -577,7 +597,8 @@ async fn s_cancel() {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
                 battery(tx).await?;
                 raw::execute("SELECT * FROM ks_no_such_table")
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok(())
             }));

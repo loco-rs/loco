@@ -74,7 +74,8 @@ async fn a_projection_preloads_the_record_its_key_names() {
     let db = db().await;
     let rows = Comment::query()
         .select((Comment::post_id, Comment::label))
-        .with_related(Comment::post, |(post_id, _)| Some(*post_id)).on(&db)
+        .with_related(Comment::post, |(post_id, _)| Some(*post_id))
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(rows.len(), 3);

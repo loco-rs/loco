@@ -46,19 +46,22 @@ async fn postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     let dbname = raw::query::<(String,)>("SELECT current_database()::text")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0;
     // The wrapper dials the same server back: its socket directory and port, not libpq defaults.
     let socket = raw::query::<(String,)>("SHOW unix_socket_directories")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0;
     let socket = socket.split(',').next().unwrap().trim().to_owned();
     let port = raw::query::<(String,)>("SHOW port")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await
         .unwrap()
         .0;
@@ -137,19 +140,31 @@ async fn postgres() {
     );
 
     // test_attributes
-    let nicola = ForeignProfessorWithPk::first().on(&db).await.unwrap().unwrap();
+    let nicola = ForeignProfessorWithPk::first()
+        .on(&db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(nicola.name, "Nicola");
-    let found = ForeignProfessorWithPk::find(nicola.id).on(&db).await.unwrap();
+    let found = ForeignProfessorWithPk::find(nicola.id)
+        .on(&db)
+        .await
+        .unwrap();
     assert_eq!(found.name, "Nicola");
 
     // test_insert_record: an explicit id, the remote default is not reachable through the wrapper
     ForeignProfessorWithPk::new()
         .set(ForeignProfessorWithPk::id, 100)
         .set(ForeignProfessorWithPk::name, "Leonardo")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let last = ForeignProfessorWithPk::last().on(&db).await.unwrap().unwrap();
+    let last = ForeignProfessorWithPk::last()
+        .on(&db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(last.name, "Leonardo");
 
     // test_update_record
@@ -157,7 +172,8 @@ async fn postgres() {
         .clone()
         .change()
         .set(ForeignProfessorWithPk::name, "Albert")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(updated.name, "Albert");

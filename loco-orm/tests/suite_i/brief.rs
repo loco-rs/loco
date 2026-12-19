@@ -108,12 +108,14 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let alice = User::new()
         .set(User::email, "alice@x.test")
         .set(User::name, "alice")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let bob = User::new()
         .set(User::email, "bob@x.test")
         .set(User::name, "bob")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let a1 = Post::new()
         .set(Post::user_id, alice.id)
@@ -121,28 +123,32 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
         .set(Post::body, "b")
         .set(Post::votes, 5)
         .set(Post::published_at, at("2026-01-01T00:00:00Z"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A2")
         .set(Post::votes, 20)
         .set(Post::published_at, at("2026-02-01T00:00:00Z"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::user_id, alice.id)
         .set(Post::title, "A3")
         .set(Post::body, "b")
         .set(Post::votes, 30)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Post::new()
         .set(Post::user_id, bob.id)
         .set(Post::title, "B1")
         .set(Post::votes, 15)
         .set(Post::published_at, at("2026-03-01T00:00:00Z"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let seed = json!({
         "users": User::count().on(db).await?,
@@ -151,7 +157,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 3. find
     let by_pk = User::find(alice.id).on(db).await?;
-    let by_email = User::find_by(User::email.eq("bob@x.test")).on(db)
+    let by_email = User::find_by(User::email.eq("bob@x.test"))
+        .on(db)
         .await?
         .ok_or(Error::not_found("User"))?;
     let find = json!({ "by_pk": by_pk.email, "by_email": by_email.email });
@@ -160,19 +167,26 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let filtered = Post::filter(Post::votes.gt(10) & Post::published_at.is_not_null())
         .order(Post::published_at.desc())
         .limit(10)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let filter: Vec<&str> = filtered.iter().map(|p| p.title.as_str()).collect();
 
     // 5. update
-    let a1 = a1.change().set(Post::title, "A1-edited").update().on(db).await?;
+    let a1 = a1
+        .change()
+        .set(Post::title, "A1-edited")
+        .update()
+        .on(db)
+        .await?;
     let update = Post::find(a1.id).on(db).await?.title;
 
     // 6. eager loading, both directions
     let users = User::query()
         .includes(User::posts.order(Post::id))
         .order(User::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let users_with_posts: Vec<Doc> = users
         .iter()
@@ -184,7 +198,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let posts = Post::query()
         .includes(Post::user)
         .order(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let posts_with_user: Vec<Doc> = posts
         .iter()
@@ -198,7 +213,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
         .group((User::id, User::email))
         .select((User::email, count_of(Post::id)))
         .order(User::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let mut count = serde_json::Map::new();
     for (email, n) in counts {
@@ -216,12 +232,14 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
             let carol = User::new()
                 .set(User::email, "carol@x.test")
                 .set(User::name, "carol")
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Post::new()
                 .set(Post::user_id, carol.id)
                 .set(Post::title, "C1")
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await?;
             Err(AppError::Deliberate("deliberate failure".to_string()))
         })
@@ -237,7 +255,8 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     });
 
     // 10. delete
-    let b1 = Post::find_by(Post::title.eq("B1")).on(db)
+    let b1 = Post::find_by(Post::title.eq("B1"))
+        .on(db)
         .await?
         .ok_or(Error::not_found("Post"))?;
     b1.destroy().on(db).await?;

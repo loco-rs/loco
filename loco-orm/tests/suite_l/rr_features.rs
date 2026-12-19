@@ -163,21 +163,24 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     let widget = Widget::new()
         .set(Widget::name, "fly HIGH")
         .set(Widget::code, "  ab1 ")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly High"));
     assert_eq!(widget.code, "AB1");
     let widget = widget
         .change()
         .set(Widget::name, "fly HIGHER")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(widget.name.as_deref(), Some("Fly Higher"));
     assert_eq!(Widget::normalize_name(""), None);
     assert_eq!(Widget::normalize_code(" x "), "X");
     let found = Widget::query()
         .filter(Widget::code.eq(" ab1"))
-        .sole().on(db)
+        .sole()
+        .on(db)
         .await?;
     assert_eq!(found.id, widget.id);
     // A blank value that normalizes to nothing is `IS NULL`, in `eq`, `ne` and `in_list`.
@@ -196,7 +199,8 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     }
     let by_name = Widget::query()
         .filter(Widget::name.eq("FLY higher"))
-        .sole().on(db)
+        .sole()
+        .on(db)
         .await?;
     assert_eq!(by_name.id, widget.id);
     // Every predicate takes the value through the normalizer: `ne`, `not_in_list`, `gt`, `ge`,
@@ -248,28 +252,39 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         );
     }
     // A nullable column's blank value compares with NULL: `gt("")` matches no row.
-    assert_eq!(Widget::filter(Widget::name.gt("  ")).count().on(db).await?, 0);
+    assert_eq!(
+        Widget::filter(Widget::name.gt("  ")).count().on(db).await?,
+        0
+    );
     // Bulk writes normalize too.
     let n = Widget::filter(Widget::id.eq(widget.id))
         .change()
         .set(Widget::name, " bulk NAME ")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(n, 1);
-    assert_eq!(widget.reload().on(db).await?.name.as_deref(), Some("Bulk Name"));
+    assert_eq!(
+        widget.reload().on(db).await?.name.as_deref(),
+        Some("Bulk Name")
+    );
     let widget = widget
-        .reload().on(db)
+        .reload()
+        .on(db)
         .await?
         .change()
         .set(Widget::name, "fly HIGHER")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     Widget::insert_all([Widget::new().set(Widget::code, " bulk ")])
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let bulk = Widget::query()
         .filter(Widget::code.eq("BULK"))
-        .sole().on(db)
+        .sole()
+        .on(db)
         .await?;
     assert_eq!(bulk.code, "BULK");
     bulk.destroy().on(db).await?;
@@ -283,7 +298,8 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     let custom = Widget::new()
         .set(Widget::code, "c")
         .set(Widget::token, "custom-secure-token")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(custom.token, "custom-secure-token");
     let again = widget.regenerate(Widget::token).on(db).await?;
@@ -296,7 +312,12 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     assert_eq!(again.auth_token.len(), 36);
 
     // `readonly`: the rows read, and have no write verbs (see the compile-fail probes).
-    let rows = Widget::query().order(Widget::id).readonly().all().on(db).await?;
+    let rows = Widget::query()
+        .order(Widget::id)
+        .readonly()
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].attribute(Widget::code).as_deref(), Some("AB1"));
     let writable = rows.into_iter().next().unwrap().into_writable();
@@ -307,7 +328,8 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     let plain = Widget::query()
         .readonly()
         .writable()
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(plain.code, "AB1");
@@ -318,7 +340,8 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     assert_eq!(touched.updated_at, then);
     assert_eq!(touched.created_at, widget.created_at);
     let touched = touched
-        .touch_columns_at(Widget::created_at, then).on(db)
+        .touch_columns_at(Widget::created_at, then)
+        .on(db)
         .await?;
     assert_eq!(touched.created_at, then);
 
@@ -334,13 +357,17 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     // A rolled-back transaction drops it.
     let stored = stored.touch_at(then).on(db).await?;
     let tx = db.begin().await?;
-    stored.touch_columns_later(Widget::created_at).on(&tx).await?;
+    stored
+        .touch_columns_later(Widget::created_at)
+        .on(&tx)
+        .await?;
     tx.rollback().await?;
     assert_eq!(stored.reload().on(db).await?.updated_at, then);
     // Repeated `touch_later`s OR their columns: the second one names `created_at` too.
     let old = stored.touch_at(then).on(db).await?;
     let old = old
-        .touch_columns_at(Widget::created_at, at("2014-01-01T00:00:00Z")).on(db)
+        .touch_columns_at(Widget::created_at, at("2014-01-01T00:00:00Z"))
+        .on(db)
         .await?;
     let tx = db.begin().await?;
     old.touch_later().on(&tx).await?;
@@ -410,20 +437,23 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     let pet = Pet::new()
         .set(Pet::name, "Fancy Pants")
         .set(Pet::nickname, "Fancy")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(pet.name, "Fancy Pants");
     assert_eq!(pet.nickname, "");
     Toy::new()
         .set(Toy::pet_id, pet.id)
         .set(Toy::name, "bone")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     // `has_many :frozen_toys, -> { readonly }`: the loaded rows cannot be written.
     let loaded = Pet::query()
         .includes(Pet::frozen_toys)
         .includes(Pet::toys)
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(
@@ -431,7 +461,12 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         Some("bone")
     );
     assert_eq!(loaded.toys()[0].name, "bone");
-    let toy = Toy::query().includes(Toy::pet).first().on(db).await?.unwrap();
+    let toy = Toy::query()
+        .includes(Toy::pet)
+        .first()
+        .on(db)
+        .await?
+        .unwrap();
     assert_eq!(
         toy.pet().attribute(Pet::name).as_deref(),
         Some("Fancy Pants")
@@ -443,7 +478,8 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     assert!(Pet::new()
         .set(Pet::name, "Fancy Pants")
         .set(Pet::nickname, "")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .is_err());
     assert!(pet
@@ -461,7 +497,8 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     assert_eq!(held.touch().on(&quiet).await?.updated_at, then);
     held.touch_later().on(&quiet).await?;
     assert_eq!(
-        held.touch_columns(Widget::created_at).on(&quiet)
+        held.touch_columns(Widget::created_at)
+            .on(&quiet)
             .await?
             .updated_at,
         then
@@ -473,7 +510,8 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     assert!(matches!(
         Widget::new()
             .set(Widget::code, "silent")
-            .create().on(&silent)
+            .create()
+            .on(&silent)
             .await,
         Err(Error::Suppressed { .. })
     ));
@@ -481,13 +519,18 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         held.clone()
             .change()
             .set(Widget::code, "silent")
-            .update().on(&silent)
+            .update()
+            .on(&silent)
             .await,
         Err(Error::Suppressed { .. })
     ));
     assert_eq!(Widget::query().count().on(db).await?, before);
     assert_ne!(held.reload().on(db).await?.code, "SILENT");
-    Widget::new().set(Widget::code, "loud").create().on(db).await?;
+    Widget::new()
+        .set(Widget::code, "loud")
+        .create()
+        .on(db)
+        .await?;
     assert_eq!(Widget::query().count().on(db).await?, before + 1);
     // Outside a transaction it is `touch`.
     stored.touch_later().on(db).await?;

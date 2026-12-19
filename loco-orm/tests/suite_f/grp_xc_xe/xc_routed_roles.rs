@@ -46,7 +46,11 @@ async fn run(url: &str, ddl: &[&str]) {
     // A transaction on the writing role writes and commits; the reading role sees it.
     writing
         .transaction(async |tx| {
-            Thing::new().set(Thing::name, "kept").create().on(tx).await?;
+            Thing::new()
+                .set(Thing::name, "kept")
+                .create()
+                .on(tx)
+                .await?;
             Ok::<_, Error>(())
         })
         .await
@@ -58,7 +62,8 @@ async fn run(url: &str, ddl: &[&str]) {
         .transaction(async |tx| {
             Thing::new()
                 .set(Thing::name, "no")
-                .create().on(tx)
+                .create()
+                .on(tx)
                 .await
                 .map(|_| ())
         })
@@ -120,7 +125,8 @@ async fn postgres_roles() {
     .await;
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE xc_rr_things")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

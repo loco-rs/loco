@@ -56,10 +56,12 @@ async fn pg_bits() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS sr_bits")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DELETE FROM schema_migrations WHERE version = '20240302000001'")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(
@@ -101,7 +103,8 @@ async fn pg_bits() -> Result<()> {
     let mut r = Bits::new()
         .set(Bits::a_bit, "00001010".parse::<BitString>().unwrap())
         .set(Bits::a_bit_varying, "0101".parse::<BitString>().unwrap())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
     r = Bits::find(r.id).on(&db).await?;
@@ -110,7 +113,8 @@ async fn pg_bits() -> Result<()> {
         .change()
         .set(Bits::a_bit, "11111111".parse::<BitString>().unwrap())
         .set(Bits::a_bit_varying, "0xF".parse::<BitString>().unwrap())
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await?;
     let r = Bits::find(r.id).on(&db).await?;
     assert_eq!(r.a_bit.unwrap().to_string(), "11111111");
@@ -119,12 +123,14 @@ async fn pg_bits() -> Result<()> {
     // a value of the wrong length is the server's error, not a silent cut
     assert!(Bits::new()
         .set(Bits::a_bit, "1111".parse::<BitString>().unwrap())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     assert!(Bits::new()
         .set(Bits::a_bit_varying, "11111".parse::<BitString>().unwrap())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     Ok(())
@@ -138,7 +144,8 @@ async fn sqlite_refuses() -> Result<()> {
         .await?;
     let err = Bits::new()
         .set(Bits::a_bit, "1".parse::<BitString>().unwrap())
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");

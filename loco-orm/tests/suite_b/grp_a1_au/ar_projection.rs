@@ -78,14 +78,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[2].subtitle, None);
-    let first = raw::query::<Bestseller>(sql).first().on(db).await?.expect("row");
+    let first = raw::query::<Bestseller>(sql)
+        .first()
+        .on(db)
+        .await?
+        .expect("row");
     assert_eq!(first.title, "Dune");
     let one = raw::query::<Bestseller>(
         "SELECT title, pages AS sold, subtitle FROM pj_books WHERE title = ?",
     )
     .portable()
     .bind("Emma".to_owned())
-    .one().on(db)
+    .one()
+    .on(db)
     .await?;
     assert_eq!(one.copies, 400);
     let none = raw::query::<Bestseller>(
@@ -93,19 +98,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     )
     .portable()
     .bind("Nope".to_owned())
-    .first().on(db)
+    .first()
+    .on(db)
     .await?;
     assert!(none.is_none());
     assert!(matches!(
         raw::query::<Bestseller>("SELECT title, pages AS sold, subtitle FROM pj_books WHERE 1 = 0")
-            .one().on(db)
+            .one()
+            .on(db)
             .await,
         Err(Error::NotFound { .. })
     ));
 
     // A column the statement does not return names itself.
     let error = raw::query::<Bestseller>("SELECT title, subtitle FROM pj_books")
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap_err();
     let text = error.to_string();
@@ -118,7 +126,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let error = raw::query::<Bestseller>(
         "SELECT subtitle AS title, pages AS sold, subtitle FROM pj_books WHERE title = 'Emma'",
     )
-    .all().on(db)
+    .all()
+    .on(db)
     .await
     .unwrap_err();
     assert!(error.to_string().contains("title"), "{error}");
@@ -127,7 +136,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let lines: Vec<BookLine> = Book::query()
         .order(Book::title)
         .select_as::<BookLine>()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(lines.len(), 3);
     assert_eq!(lines[0].title, "Dune");
@@ -143,7 +153,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let first = Book::filter(Book::genre.eq("scifi"))
         .order(Book::pages.desc())
         .select_as::<BookLine>()
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .expect("row");
     assert_eq!(first.title, "Dune");
@@ -153,7 +164,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .group(Book::genre)
         .order(Book::genre)
         .select_as::<GenreStat>()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         stats,

@@ -140,7 +140,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A through create fires the join relation's after_add (the join row, new) around its insert.
     let good = shop
         .assoc(Shop::goods)
-        .create(Good::new().set(Good::name, "Mug")).on(db)
+        .create(Good::new().set(Good::name, "Mug"))
+        .on(db)
         .await?;
     assert_eq!(good.name, "Mug");
     assert_eq!(take(), ["good:new", "join_after_add:new"]);
@@ -166,7 +167,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["cb_stockings", "cb_goods", "cb_items", "cb_shops"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

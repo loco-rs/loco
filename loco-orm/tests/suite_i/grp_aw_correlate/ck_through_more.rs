@@ -78,7 +78,8 @@ fn take(log: &Log) -> Vec<String> {
 
 async fn links(db: &Db) -> Result<Vec<(i64, Option<i32>, Option<i64>)>> {
     let mut rows: Vec<_> = PostTag::query()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|l| (l.post_id, l.tag_shop, l.tag_code))
@@ -102,24 +103,28 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     let post = Post::new()
         .set(Post::blog_id, 1)
         .set(Post::title, "p")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let other = Post::new()
         .set(Post::blog_id, 1)
         .set(Post::title, "q")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let a = Tag::new()
         .set(Tag::shop_id, 5)
         .set(Tag::code, 10)
         .set(Tag::name, "a")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let b = Tag::new()
         .set(Tag::shop_id, 5)
         .set(Tag::code, 11)
         .set(Tag::name, "b")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     take(&log);
 
@@ -158,7 +163,10 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
             (other.id, Some(5), Some(10))
         ]
     );
-    raw::execute("DELETE FROM ctm_post_tags").run().on(db).await?;
+    raw::execute("DELETE FROM ctm_post_tags")
+        .run()
+        .on(db)
+        .await?;
 
     // A singular through: `set` inserts the join row from both links, a second `set`
     // re-points the same row by every column of the tag link, `clear` destroys it.
@@ -185,7 +193,8 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     assert_eq!(links(db).await?, [(post.id, Some(5), Some(11))]);
     assert_eq!(
         post.related(Post::main_tag)
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .map(|t| t.name),
         Some("b".to_owned())
@@ -211,7 +220,8 @@ async fn postgres() -> Result<()> {
     run(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     for table in ["ctm_posts", "ctm_post_tags", "ctm_tags"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

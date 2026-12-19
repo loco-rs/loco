@@ -71,7 +71,8 @@ async fn guide_left_join_subquery(db: &Db) -> Result<Vec<(String, i64)>> {
         .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
         .order(Variant::id.asc())
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
 }
 
@@ -121,7 +122,8 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for t in ["levels", "warehouses", "variants"] {
         raw::execute(&format!("DROP TABLE jda_{t}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

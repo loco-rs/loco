@@ -61,7 +61,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "fxa_vehicles",
     ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     let ddl = [
@@ -121,7 +122,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let tx = db.begin().await?;
     fx.load(&tx).await?;
     let kinds: Vec<String> = Vehicle::query()
-        .all().on(&tx)
+        .all()
+        .on(&tx)
         .await?
         .into_iter()
         .map(|v| v.r#type)

@@ -18,7 +18,8 @@ async fn columns_stay_until_reset_and_a_dump_carries_them() {
         ["id", "name", "qty"]
     );
     raw::execute("ALTER TABLE d1906 ADD COLUMN rating integer")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -38,7 +39,8 @@ async fn columns_stay_until_reset_and_a_dump_carries_them() {
     let dump = db.dump_schema_cache();
     db.clear_schema_cache();
     raw::execute("ALTER TABLE d1906 ADD COLUMN extra integer")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db.load_schema_cache(&dump).unwrap();

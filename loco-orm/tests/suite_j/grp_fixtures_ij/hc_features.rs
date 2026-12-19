@@ -238,7 +238,8 @@ async fn names(db: &Db, crew: &Crew) -> Result<Vec<String>> {
     Ok(crew
         .related(Crew::members)
         .order(Member::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|m| m.name.unwrap())
@@ -275,7 +276,8 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     let linked = crew
         .related(Crew::members)
         .order(Member::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let body = format!(
         r#"{{"members": [{{"id": {}, "name": "Anna"}}, {{"id": "{}", "_destroy": "1"}}]}}"#,
@@ -300,10 +302,15 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Member::query().count().on(db).await?, 2);
 
     // A member linked to another crew is not this crew's: a typed error, nothing written.
-    let other = Crew::new().set(Crew::name, "Galley").create().on(db).await?;
+    let other = Crew::new()
+        .set(Crew::name, "Galley")
+        .create()
+        .on(db)
+        .await?;
     let stranger = other
         .assoc(Crew::members)
-        .create(Member::new().set(Member::name, "Cy")).on(db)
+        .create(Member::new().set(Member::name, "Cy"))
+        .on(db)
         .await?;
     let missing = Graph::of(&crew)
         .nested(
@@ -352,7 +359,8 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let dee = Member::query()
         .filter(Member::name.eq("Dee"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .expect("the nested entry was created");
     assert_eq!(dee.rank.as_deref(), Some("rookie"));
@@ -369,14 +377,16 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
     let david = HcAuthor::new()
         .set(HcAuthor::name, "David")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let mut posts = Vec::new();
     for title in ["Welcome", "So I was thinking"] {
         posts.push(
             david
                 .assoc(HcAuthor::posts)
-                .create(HcPost::new().set(HcPost::title, title)).on(db)
+                .create(HcPost::new().set(HcPost::title, title))
+                .on(db)
                 .await?,
         );
     }

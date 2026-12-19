@@ -15,7 +15,10 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
     } else {
         let arg: syn::MetaNameValue = syn::parse2(args)?;
         if !arg.path.is_ident("crate") {
-            return Err(syn::Error::new_spanned(arg.path, "#[terminals] takes only `crate = path`"));
+            return Err(syn::Error::new_spanned(
+                arg.path,
+                "#[terminals] takes only `crate = path`",
+            ));
         }
         crate::args::crate_path(&arg.value)?
     };
@@ -66,7 +69,10 @@ pub(crate) fn terminals_impl(args: Tokens, input: Tokens) -> syn::Result<Tokens>
             block.to_tokens(&mut out);
         }
         other => {
-            return Err(syn::Error::new_spanned(other, "#[terminals] goes on an impl or a trait"))
+            return Err(syn::Error::new_spanned(
+                other,
+                "#[terminals] goes on an impl or a trait",
+            ))
         }
     }
     Ok(out)
@@ -99,10 +105,15 @@ impl Terminal {
         }
         sig.inputs.iter().enumerate().find_map(|(i, arg)| {
             let FnArg::Typed(arg) = arg else { return None };
-            let Type::Reference(r) = &*arg.ty else { return None };
+            let Type::Reference(r) = &*arg.ty else {
+                return None;
+            };
             let Type::Path(p) = &*r.elem else { return None };
             let ty = p.path.get_ident()?;
-            sig.generics.type_params().any(|g| g.ident == *ty).then(|| ())?;
+            sig.generics
+                .type_params()
+                .any(|g| g.ident == *ty)
+                .then(|| ())?;
             Self::with(sig, i, ty.clone())
         })
     }
@@ -118,7 +129,9 @@ impl Terminal {
             bounds.extend(p.bounds.iter().cloned());
         }
         for pred in sig.generics.where_clause.iter().flat_map(|w| &w.predicates) {
-            let WherePredicate::Type(pt) = pred else { continue };
+            let WherePredicate::Type(pt) = pred else {
+                continue;
+            };
             if is_ident(&pt.bounded_ty, &ty) {
                 bounds.extend(pt.bounds.iter().cloned());
             } else if mentions(pred, &ty) {
@@ -126,7 +139,11 @@ impl Terminal {
             }
         }
         let names: Vec<String> = bounds.iter().filter_map(bound_name).collect();
-        let elsewhere = sig.inputs.iter().enumerate().any(|(i, a)| i != db && mentions(a, &ty))
+        let elsewhere = sig
+            .inputs
+            .iter()
+            .enumerate()
+            .any(|(i, a)| i != db && mentions(a, &ty))
             || mentions(&sig.output, &ty)
             || sig.generics.params.iter().any(|g| match g {
                 GenericParam::Type(t) if t.ident != ty => t.bounds.iter().any(|b| mentions(b, &ty)),
@@ -137,14 +154,23 @@ impl Terminal {
         if elsewhere || !known || !names.iter().any(exec) || !is_result(&output) {
             return None;
         }
-        let write = names.iter().any(|n| n != "Executor" && n != "Send" && n != "Sync");
+        let write = names
+            .iter()
+            .any(|n| n != "Executor" && n != "Send" && n != "Sync");
         // A bound past `Executor` and `Primary` names another generic (`Suits<Self::Write>`,
         // `Writes<M>`): the wrapper keeps it, on `Current`, for the caller to settle.
         let carried = bounds
             .into_iter()
             .filter(|b| bound_name(b).is_some_and(|n| n == "Writes" || n == "Suits"))
             .collect();
-        Some(Self { db, ty, output, sends, write, carried })
+        Some(Self {
+            db,
+            ty,
+            output,
+            sends,
+            write,
+            carried,
+        })
     }
 
     fn wrapper(&self, sig: &Signature, p: &syn::Path) -> (Signature, Tokens) {
@@ -239,10 +265,16 @@ impl Terminal {
 
 /// The write kind a `Suits<W>` or `Writes<M>` bound names, for `.on` to check its executor.
 fn write_kind(bound: &TypeParamBound, p: &syn::Path) -> Option<Tokens> {
-    let TypeParamBound::Trait(t) = bound else { return None };
+    let TypeParamBound::Trait(t) = bound else {
+        return None;
+    };
     let seg = t.path.segments.last()?;
-    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else { return None };
-    let Some(syn::GenericArgument::Type(arg)) = a.args.first() else { return None };
+    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else {
+        return None;
+    };
+    let Some(syn::GenericArgument::Type(arg)) = a.args.first() else {
+        return None;
+    };
     match seg.ident.to_string().as_str() {
         "Suits" => Some(arg.to_token_stream()),
         "Writes" => Some(quote!(<#arg as #p::Model>::Write)),
@@ -266,7 +298,8 @@ fn sendable(wrapper: &mut Signature, db: &Ident) {
     }
     let wc = wrapper.generics.make_where_clause();
     for g in held {
-        wc.predicates.push(syn::parse_quote!(#g: ::core::marker::Send));
+        wc.predicates
+            .push(syn::parse_quote!(#g: ::core::marker::Send));
     }
 }
 
@@ -276,12 +309,16 @@ fn future_output(ty: &Type) -> Option<(Type, bool)> {
     let mut output = None;
     let mut sends = false;
     for b in &it.bounds {
-        let TypeParamBound::Trait(t) = b else { continue };
+        let TypeParamBound::Trait(t) = b else {
+            continue;
+        };
         let last = t.path.segments.last()?;
         match last.ident.to_string().as_str() {
             "Send" => sends = true,
             "Future" => {
-                let syn::PathArguments::AngleBracketed(a) = &last.arguments else { return None };
+                let syn::PathArguments::AngleBracketed(a) = &last.arguments else {
+                    return None;
+                };
                 output = a.args.iter().find_map(|a| match a {
                     syn::GenericArgument::AssocType(at) if at.ident == "Output" => {
                         Some(at.ty.clone())
@@ -304,7 +341,9 @@ fn is_ident(ty: &Type, ident: &Ident) -> bool {
 }
 
 fn bound_name(b: &TypeParamBound) -> Option<String> {
-    let TypeParamBound::Trait(t) = b else { return None };
+    let TypeParamBound::Trait(t) = b else {
+        return None;
+    };
     Some(t.path.segments.last()?.ident.to_string())
 }
 
@@ -320,4 +359,3 @@ fn has(t: &proc_macro2::TokenTree, ident: &Ident) -> bool {
         _ => false,
     }
 }
-

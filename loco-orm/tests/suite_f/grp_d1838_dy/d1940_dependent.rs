@@ -50,12 +50,14 @@ async fn belongs_to_dependent_is_not_by_association_and_restrict_has_rails_text(
     }
     let ann = Owner::new()
         .set(Owner::name, "ann")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let badge = Badge::new()
         .set(Badge::holder_id, ann.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     badge.destroy().on(&db).await.unwrap();
@@ -63,12 +65,14 @@ async fn belongs_to_dependent_is_not_by_association_and_restrict_has_rails_text(
 
     let bob = Owner::new()
         .set(Owner::name, "bob")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Lock::new()
         .set(Lock::owner_id, bob.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let Err(Error::ForeignKeyViolation(v)) = bob.destroy().on(&db).await else {

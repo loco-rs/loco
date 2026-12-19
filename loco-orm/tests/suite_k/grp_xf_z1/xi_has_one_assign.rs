@@ -35,19 +35,26 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let owner = Owner::new().set(Owner::name, "Nova").create().on(db).await?;
+    let owner = Owner::new()
+        .set(Owner::name, "Nova")
+        .create()
+        .on(db)
+        .await?;
     let tin = owner
         .assoc(Owner::badge)
-        .create(Badge::new().set(Badge::title, "Tin")).on(db)
+        .create(Badge::new().set(Badge::title, "Tin"))
+        .on(db)
         .await?;
     tin.assoc(Badge::crest)
-        .create(Crest::new().set(Crest::motto, "Dust")).on(db)
+        .create(Crest::new().set(Crest::motto, "Dust"))
+        .on(db)
         .await?;
 
     // Save first: the unique index on owner_id refuses the second badge, and nothing changes.
     let refused = owner
         .assoc(Owner::badge)
-        .create(Badge::new().set(Badge::title, "Lead")).on(db)
+        .create(Badge::new().set(Badge::title, "Lead"))
+        .on(db)
         .await;
     assert!(
         matches!(refused, Err(Error::UniqueViolation(_))),
@@ -58,7 +65,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Remove first: the old badge and (dependent) its crest go, the new one takes the key.
     let tungsten = owner
         .assoc(Owner::badge)
-        .set_new(Badge::new().set(Badge::title, "Tungsten")).on(db)
+        .set_new(Badge::new().set(Badge::title, "Tungsten"))
+        .on(db)
         .await?;
     assert_eq!(tungsten.owner_id, owner.id);
     assert_eq!(Badge::query().count().on(db).await?, 1);
@@ -68,10 +76,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_ne!(held.id, tin.id);
 
     // With no current target it is a plain insert.
-    let other = Owner::new().set(Owner::name, "Orla").create().on(db).await?;
+    let other = Owner::new()
+        .set(Owner::name, "Orla")
+        .create()
+        .on(db)
+        .await?;
     let first = other
         .assoc(Owner::badge)
-        .set_new(Badge::new().set(Badge::title, "Iron")).on(db)
+        .set_new(Badge::new().set(Badge::title, "Iron"))
+        .on(db)
         .await?;
     assert_eq!(first.title, "Iron");
     assert_eq!(Badge::query().count().on(db).await?, 2);
@@ -81,14 +94,21 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .transaction(async |tx| {
             owner
                 .assoc(Owner::badge)
-                .set_new(Badge::new().set(Badge::title, "Gold")).on(tx)
+                .set_new(Badge::new().set(Badge::title, "Gold"))
+                .on(tx)
                 .await?;
             Err(Error::aborted::<Owner>(Op::Update))
         })
         .await;
     assert!(r.is_err());
     assert_eq!(
-        owner.related(Owner::badge).first().on(db).await?.unwrap().title,
+        owner
+            .related(Owner::badge)
+            .first()
+            .on(db)
+            .await?
+            .unwrap()
+            .title,
         "Tungsten"
     );
     Ok(())
@@ -131,7 +151,8 @@ async fn postgres() -> Result<()> {
     .await?;
     for table in ["xi_crests", "xi_badges", "xi_owners"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

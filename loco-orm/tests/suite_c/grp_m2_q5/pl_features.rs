@@ -123,38 +123,56 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
-    let bob = Author::new().set(Author::name, "Bob").create().on(db).await?;
-    let cy = Author::new().set(Author::name, "Cy").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Author::new()
+        .set(Author::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
+    let cy = Author::new()
+        .set(Author::name, "Cy")
+        .create()
+        .on(db)
+        .await?;
     let p_ann = Post::new()
         .set(Post::author_id, ann.id)
         .set(Post::title, "A1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let p_bob = Post::new()
         .set(Post::author_id, bob.id)
         .set(Post::title, "B1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let p_cy = Post::new()
         .set(Post::author_id, cy.id)
         .set(Post::title, "C1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let b_ann = Book::new()
         .set(Book::author_id, ann.id)
         .set(Book::title, "Book A")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let b_cy = Book::new()
         .set(Book::author_id, cy.id)
         .set(Book::title, "Book C")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, p_ann.id)
         .set(Comment::body, "c1")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let log = record(db);
     take(&log);
@@ -245,7 +263,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (posts, comments) = Preloader::on(vec![p_ann.clone()])
         .includes(Post::author)
         .also(
-            Preloader::on(vec![Comment::query().first().on(db).await?.unwrap()]).includes(Comment::post),
+            Preloader::on(vec![Comment::query().first().on(db).await?.unwrap()])
+                .includes(Comment::post),
         )
         .run(db)
         .await?;
@@ -272,38 +291,49 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let columns = raw::query::<(Option<String>, Option<i64>)>(
         "SELECT target_type, target_id FROM pl_pins WHERE note = 'loose'",
     )
-    .all().on(db)
+    .all()
+    .on(db)
     .await?;
     assert_eq!(columns, [(None, None)]);
     // With a reference, as a model key, the key enum or `Some(..)`.
     let on_post = Pin::new()
         .set(Pin::note, "post")
         .set(Pin::target, p_ann.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(on_post.target, Some(Subject::Post(p_ann.id)));
     let on_book = Pin::new()
         .set(Pin::note, "book")
         .set(Pin::target, Some(Subject::Book(b_ann.id)))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(on_book.target, Some(Subject::Book(b_ann.id)));
     let cleared = Pin::new()
         .set(Pin::note, "cleared")
         .set(Pin::target, None)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(cleared.target, None);
 
     // Clear and set again through a changeset.
-    let moved = Pin::find(on_post.id).on(db)
+    let moved = Pin::find(on_post.id)
+        .on(db)
         .await?
         .change()
         .set(Pin::target, None)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(moved.target, None);
-    let back = moved.change().set(Pin::target, p_bob.id).update().on(db).await?;
+    let back = moved
+        .change()
+        .set(Pin::target, p_bob.id)
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(back.target, Some(Subject::Post(p_bob.id)));
     assert_eq!(
         Pin::find(on_post.id).on(db).await?.target,
@@ -313,20 +343,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `where(target: nil)`: both columns are NULL.
     let none_ids = Pin::filter(Pin::target.none())
         .order(Pin::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let none_notes: Vec<&str> = none_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(none_notes, ["loose", "cleared"]);
     let some_ids = Pin::filter(Pin::target.some())
         .order(Pin::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let some_notes: Vec<&str> = some_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(some_notes, ["post", "book"]);
     // `where(target: [nil, a])`: the key column is NULL, or the kind and key of `a`.
     let either = Pin::filter(Pin::target.any_of([None, Some(Subject::Book(b_ann.id))]))
         .order(Pin::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let either_notes: Vec<&str> = either.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(either_notes, ["loose", "book", "cleared"]);
@@ -334,12 +367,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A preload: NULL is `None`, a stored reference its record, a dangling one `None`.
     raw::execute("UPDATE pl_pins SET target_id = 99999 WHERE note = 'book'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let pins = Pin::query()
         .includes(Pin::target)
         .order(Pin::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         pins.iter().map(|p| p.target().cloned()).collect::<Vec<_>>(),
@@ -349,7 +384,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A reference with a kind and no key (or a key and no kind) is a half-set row: a decode
     // error, not a guess.
     raw::execute("INSERT INTO pl_pins (target_type, target_id, note) VALUES (NULL, 1, 'half')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(
         decode_failure(db, "half").await,
@@ -362,7 +398,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     raw::execute(
         "INSERT INTO pl_pins (target_type, target_id, note) VALUES ('Post', NULL, 'half2')",
     )
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     assert_eq!(
         decode_failure(db, "half2").await,
@@ -372,17 +409,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         )
     );
     raw::execute("DELETE FROM pl_pins WHERE note IN ('half', 'half2')")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
 
     // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
     Pin::new()
         .set(Pin::note, "again")
         .set(Pin::target, p_cy.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     p_cy.destroy().on(db).await?;
-    let again = Pin::filter(Pin::note.eq("again")).first().on(db).await?.unwrap();
+    let again = Pin::filter(Pin::note.eq("again"))
+        .first()
+        .on(db)
+        .await?
+        .unwrap();
     assert_eq!(again.target, None);
     guide_preloader_page(db).await?;
     guide_optional_morph_page(db).await
@@ -415,11 +458,16 @@ async fn guide_preloader_page(db: &Db) -> Result<()> {
 /// The guide's §109 optional polymorphic example.
 async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     let post = Post::query().first().on(db).await?.unwrap();
-    Pin::new().set(Pin::note, "loose guide").create().on(db).await?;
+    Pin::new()
+        .set(Pin::note, "loose guide")
+        .create()
+        .on(db)
+        .await?;
     let pin = Pin::new()
         .set(Pin::note, "on a post guide")
         .set(Pin::target, post.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let pin = pin.change().set(Pin::target, None).update().on(db).await?;
     assert_eq!(pin.target, None);
@@ -428,7 +476,8 @@ async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     let loaded = Pin::query()
         .includes(Pin::target)
         .filter(Pin::note.eq("loose guide"))
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     assert_eq!(loaded.target().cloned(), None);

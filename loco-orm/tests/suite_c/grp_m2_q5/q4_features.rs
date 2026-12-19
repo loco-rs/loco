@@ -57,18 +57,24 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let none: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one().on(db).await?;
+    let none: Option<Decimal> = Line::query()
+        .select(avg_decimal(Line::qty))
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(none, None);
     for (qty, price) in [(1, "1.50"), (2, "2.50"), (4, "3.00"), (5, "4.00")] {
         Line::new()
             .set(Line::qty, qty)
             .set(Line::price, dec(price))
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let price: Option<Decimal> = Line::query()
         .select(avg_decimal(Line::price))
-        .one().on(db)
+        .one()
+        .on(db)
         .await?;
     assert_eq!(price, Some(dec("2.75")));
     guide_avg_decimal(db).await?;
@@ -78,7 +84,11 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
 /// docs/guide/querying.md §37.
 async fn guide_avg_decimal(db: &Db) -> Result<()> {
     // The mean of an integer or decimal column, as Rails' `average` gives it.
-    let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one().on(db).await?;
+    let mean: Option<Decimal> = Line::query()
+        .select(avg_decimal(Line::qty))
+        .one()
+        .on(db)
+        .await?;
     assert_eq!(mean, Some(dec("3")));
     Ok(())
 }

@@ -104,6 +104,9 @@ async fn range_and_uuid_defaults_dump_as_values() -> Result<()> {
         Infinitable::Finite(loco_orm::Date::from_ymd_opt(2024, 1, 1).expect("date"))
             ..Infinitable::Infinity,
     );
-    raw::execute("DROP TABLE be_dump_ranges").run().on(&db).await?;
+    raw::execute("DROP TABLE be_dump_ranges")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

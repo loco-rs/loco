@@ -32,13 +32,15 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS bpt_devs")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE bpt_devs (id bigserial PRIMARY KEY, name text NOT NULL, \
          naive_at timestamp, tz_at timestamptz)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
 
     // save_infinity_and_beyond: both infinities round trip, on both column types.
@@ -56,7 +58,8 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
                     _ => Infinitable::NegInfinity,
                 },
             )
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
         let d = Dev::find(d.id).on(&db).await?;
         assert_eq!(d.tz_at, Some(v), "{name}");
@@ -68,7 +71,8 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
         "INSERT INTO bpt_devs (name, naive_at, tz_at) \
          VALUES ('lit', 'infinity'::timestamp, '-infinity'::timestamptz)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let lit = Dev::find_by(Dev::name.eq("lit")).on(&db).await?.unwrap();
     assert_eq!(lit.naive_at, Some(Infinitable::Infinity));
@@ -83,7 +87,8 @@ async fn timestamp_infinity_and_bc() -> Result<()> {
         let d = Dev::new()
             .set(Dev::name, name)
             .set(Dev::tz_at, Infinitable::Finite(at))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
         assert_eq!(
             Dev::find(d.id).on(&db).await?.tz_at,

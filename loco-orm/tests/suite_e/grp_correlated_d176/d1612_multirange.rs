@@ -65,7 +65,8 @@ async fn multirange_features() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1612_shifts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1612", Create))
         .plan(Direction::Up, Dialect::Postgres)?
@@ -81,13 +82,15 @@ async fn multirange_features() -> Result<()> {
     let a = Shift::new()
         .set(Shift::name, "a")
         .set(Shift::hours, mr(&[1..3, 2..5, 5..6, 10..12]))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(a.hours, Some(mr(&[1..6, 10..12])));
     let b = Shift::new()
         .set(Shift::name, "b")
         .set(Shift::hours, one(20..30))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let n = Shift::new().set(Shift::name, "n").create().on(&db).await?;
     assert_eq!(
@@ -98,7 +101,8 @@ async fn multirange_features() -> Result<()> {
     let empty = Shift::new()
         .set(Shift::name, "e")
         .set(Shift::hours, PgMultirange::new(Vec::new()))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(Shift::find(empty.id).on(&db).await?.hours, Some(mr(&[])));
 
@@ -107,29 +111,34 @@ async fn multirange_features() -> Result<()> {
     let rows = Shift::query()
         .filter(Shift::hours.contains_value(11))
         .order(Shift::id.asc())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(names(rows), ["a"]);
     let rows = Shift::query()
         .filter(Shift::hours.contains_range(PgRange::from(21..25)))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(names(rows), ["b"]);
     let rows = Shift::query()
         .filter(Shift::hours.overlaps(mr(&[4..7, 25..26])))
         .order(Shift::id.asc())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(names(rows), ["a", "b"]);
     let rows = Shift::query()
         .filter(Shift::hours.contained_by(one(0..100)))
         .order(Shift::id.asc())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(names(rows), ["a", "b", "e"]);
     let rows = Shift::query()
         .filter(Shift::hours.is_empty())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(names(rows), ["e"]);
 
@@ -141,7 +150,8 @@ async fn multirange_features() -> Result<()> {
             Shift::hours.intersection(one(4..11)),
             Shift::hours.difference(one(2..4)),
         ))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(u, Some(mr(&[1..8, 10..12])));
     assert_eq!(i, Some(mr(&[4..6, 10..11])));
@@ -154,7 +164,8 @@ async fn multirange_features() -> Result<()> {
             Shift::hours.range_count(),
             Shift::hours.merged(),
         ))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!((lo, hi, cnt), (Some(1), Some(12), Some(2)));
     assert_eq!(span, Some(PgRange::from(1..12)));
@@ -164,7 +175,8 @@ async fn multirange_features() -> Result<()> {
         .filter(Shift::id.eq(b.id))
         .change()
         .set(Shift::hours, one(40..50))
-        .update_all().on(&db)
+        .update_all()
+        .on(&db)
         .await?;
     assert_eq!(Shift::find(b.id).on(&db).await?.hours, Some(one(40..50)));
     Ok(())

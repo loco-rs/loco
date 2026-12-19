@@ -101,7 +101,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new()
             .set(Item::shop_id, shop)
             .set(Item::name, name)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -126,7 +127,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let tea = Item::query()
         .joins(Item::shop)
         .filter(Shop::name.eq("North"))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(tea, 2);
     Ok(())

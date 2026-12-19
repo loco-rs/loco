@@ -27,7 +27,8 @@ async fn db(in_order: bool) -> Db {
     raw::execute(
         "CREATE TABLE xf_dyn_topics (id integer primary key autoincrement, title text not null)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -48,7 +49,8 @@ async fn set_skip_and_on_filters() {
     recorder(&db, "two", Some(Op::Update), &log);
     let topic = Topic::new()
         .set(Topic::title, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(
@@ -59,7 +61,8 @@ async fn set_skip_and_on_filters() {
         .clone()
         .change()
         .set(Topic::title, "b")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     // Reverse of the order set.
@@ -70,7 +73,8 @@ async fn set_skip_and_on_filters() {
         .clone()
         .change()
         .set(Topic::title, "c")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(*log.lock().unwrap(), ["one"]);
@@ -80,7 +84,8 @@ async fn set_skip_and_on_filters() {
     topic
         .change()
         .set(Topic::title, "d")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(*log.lock().unwrap(), ["two", "one"]);
@@ -88,7 +93,8 @@ async fn set_skip_and_on_filters() {
     log.lock().unwrap().clear();
     Topic::new()
         .set(Topic::title, "e")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(log.lock().unwrap().is_empty());
@@ -102,7 +108,8 @@ async fn in_order_runs_in_definition_order() {
     recorder(&db, "two", None, &log);
     Topic::new()
         .set(Topic::title, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(*log.lock().unwrap(), ["one", "two"]);

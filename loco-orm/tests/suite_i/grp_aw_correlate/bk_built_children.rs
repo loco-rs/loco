@@ -55,17 +55,30 @@ async fn built_children(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     // Create: the hook's child is inserted with the new parent's key.
-    let parent = BkParent::new().set(BkParent::name, "a").create().on(db).await?;
+    let parent = BkParent::new()
+        .set(BkParent::name, "a")
+        .create()
+        .on(db)
+        .await?;
     let notes = parent.related(BkParent::notes).all().on(db).await?;
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].body, "note for a");
 
     // Update: the hook runs again and builds another child.
-    parent.change().set(BkParent::name, "b").update().on(db).await?;
+    parent
+        .change()
+        .set(BkParent::name, "b")
+        .update()
+        .on(db)
+        .await?;
     assert_eq!(BkNote::query().count().on(db).await?, 2);
 
     // A failing child rolls the parent back too.
-    let err = BkParent::new().set(BkParent::name, "bad").create().on(db).await;
+    let err = BkParent::new()
+        .set(BkParent::name, "bad")
+        .create()
+        .on(db)
+        .await;
     assert!(err.is_err());
     assert_eq!(BkParent::query().count().on(db).await?, 1);
     assert_eq!(BkNote::query().count().on(db).await?, 2);

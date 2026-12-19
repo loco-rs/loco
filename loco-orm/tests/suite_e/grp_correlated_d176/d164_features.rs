@@ -118,7 +118,8 @@ async fn linked(crew: &Crew, db: &Db) -> Result<Vec<Option<String>>> {
     Ok(crew
         .related(Crew::tags)
         .order(Tag::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|t| t.name)
@@ -158,7 +159,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Tag::find(salty.id).on(db).await?.name.as_deref(),
         Some("briny")
     );
-    let other = Crew::new().set(Crew::name, "Starkey").create().on(db).await?;
+    let other = Crew::new()
+        .set(Crew::name, "Starkey")
+        .create()
+        .on(db)
+        .await?;
     Graph::of(&other)
         .habtm(
             Crew::plain_tags,
@@ -196,7 +201,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A stored record attached to a new owner is linked and saved, with `has_many` too.
     let sailor = Sailor::new()
         .set(Sailor::name, "Mullins")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let fresh = Graph::create(Crew::new().set(Crew::name, "Neverland"))
         .has_many(

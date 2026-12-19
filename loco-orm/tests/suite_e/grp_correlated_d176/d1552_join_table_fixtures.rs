@@ -27,7 +27,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["jt_cats_posts", "jt_posts", "jt_cats"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     for sql in [
@@ -71,7 +72,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "timestamp columns of the join table are filled"
     );
     let literal = raw::query::<(i64,)>("SELECT post_id FROM jt_cats_posts WHERE cat_id = 777")
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(literal.0, 888);
@@ -79,7 +81,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     // `clear` empties the join table before the model tables.
     fx.clear(&tx).await?;
     let left = raw::query::<(i64,)>("SELECT COUNT(*) FROM jt_cats_posts")
-        .first().on(&tx)
+        .first()
+        .on(&tx)
         .await?
         .unwrap();
     assert_eq!(left.0, 0);

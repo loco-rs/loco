@@ -238,33 +238,39 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     let one = Post::new()
         .set(Post::title, "one")
         .set(Post::tags_count, 0)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let two = Post::new()
         .set(Post::title, "two")
         .set(Post::tags_count, 2)
         .set(Post::note, "n")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let three = Post::new()
         .set(Post::title, "three")
         .set(Post::tags_count, 1)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, one.id)
         .set(Comment::body, "first")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, one.id)
         .set(Comment::body, "second")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Comment::new()
         .set(Comment::post_id, two.id)
         .set(Comment::body, "third")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let _ = three;
     Ok(())
@@ -274,14 +280,16 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn guide_partial_records(db: &Db) -> Result<()> {
     let one = Post::query()
         .order(Post::id.asc())
-        .first().on(db)
+        .first()
+        .on(db)
         .await?
         .unwrap();
     let rows = one
         .related(Post::comments)
         .order(Comment::id.asc())
         .select_partial((Comment::id, Comment::body))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].attribute_names(), vec!["id", "body"]);
@@ -305,13 +313,15 @@ async fn guide_cte_as_table(db: &Db) -> Result<()> {
         .from_cte(&tagged())
         .order(Post::id.asc())
         .select(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(ids.len(), 2);
     let both = Post::filter(Post::tags_count.gt(1))
         .merge(Post::query().from_cte(&tagged()))
         .select(Post::title)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(both, vec!["two".to_owned()]);
     Ok(())
@@ -324,7 +334,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .order(Post::id.asc())
         .select_partial((Post::title, Post::note))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(posts[0].get(Post::note)?, None);
     assert_eq!(posts[1].get(Post::note)?, Some("n".to_owned()));
@@ -352,7 +363,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Post::id,
             Post::tags_count,
         ))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(wide.len(), 3);
     assert!(wide[0].0 == wide[0].14);
@@ -361,7 +373,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let loaded = Post::query()
         .order(Post::id.asc())
         .limit(2)
-        .load().on(db)
+        .load()
+        .on(db)
         .await?;
     assert_eq!(
         loaded.pluck(Post::title)?,
@@ -373,7 +386,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let top = tally()
         .order(Tally::n.desc())
         .select(Tally::n)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(top, vec![2, 1]);
     let total = tally().select(sum(Tally::n)).one().on(db).await?;
@@ -383,7 +397,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
         .order(Post::id.asc())
         .select((Post::title, Tally::n))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(counted, vec![("one".to_owned(), 2), ("two".to_owned(), 1)]);
     // A left join keeps the post without comments; its derived columns read as `None`.
@@ -391,7 +406,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .left_join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
         .order(Post::id.asc())
         .select((Post::title, Tally::n))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(
         all,
@@ -411,7 +427,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .from_cte(&popular())
         .merge(Post::query().from_cte(&clash))
         .select(Post::id)
-        .all().on(db)
+        .all()
+        .on(db)
         .await;
     assert!(refused.is_err());
     Ok(())

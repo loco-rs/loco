@@ -15,7 +15,8 @@ pub struct User {
 
 async fn names(db: &Db) -> Result<Vec<String>> {
     let mut v: Vec<String> = User::query()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|u| u.name)
@@ -30,12 +31,14 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         _ => "bigint PRIMARY KEY",
     };
     raw::execute("DROP TABLE IF EXISTS fxk_users")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     raw::execute(&format!(
         "CREATE TABLE fxk_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
 
     let cache = FixtureCache::new();
@@ -45,7 +48,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(cache.load(&one, db).await?, Some(1));
     assert!(cache.loaded(&one));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(
         cache.load(&one, db).await?,
@@ -64,7 +68,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     cache.invalidate();
     assert!(!cache.loaded(&two));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     assert_eq!(cache.load(&two, db).await?, Some(2));
     assert_eq!(names(db).await?, ["A", "B"]);

@@ -260,7 +260,8 @@ async fn timezone_awareness_tstzrange() {
     // instant); PostgreSQL does not keep the offset, it reads back at offset zero.
     let row = Zoned::new()
         .set(Zoned::tstz_range, PgRange::new(Included(t), Included(t)))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let row = Zoned::find(row.id).on(&db).await.unwrap();
@@ -276,7 +277,8 @@ async fn timezone_awareness_tstzrange() {
     assert_eq!(lo.offset().local_minus_utc(), 0);
     assert_eq!(lo.with_timezone(&pacific()).to_rfc3339(), t.to_rfc3339());
     raw::execute("DROP TABLE ea_range_tz")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -289,12 +291,14 @@ async fn timezone_awareness_endless_and_beginless_tstzrange() {
     let t = pacific_time(9, 0);
     let endless = Zoned::new()
         .set(Zoned::tstz_range, PgRange::new(Included(t), Unbounded))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let beginless = Zoned::new()
         .set(Zoned::tstz_range, PgRange::new(Unbounded, Excluded(t)))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
@@ -306,7 +310,8 @@ async fn timezone_awareness_endless_and_beginless_tstzrange() {
         Some(PgRange::new(Unbounded, Excluded(t)))
     );
     raw::execute("DROP TABLE ea_range_tz")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -326,10 +331,16 @@ async fn timezone_array_awareness_tstzrange() {
     ];
     let row = Zoned::new()
         .set(Zoned::tstz_ranges, ranges)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
-    let got = Zoned::find(row.id).on(&db).await.unwrap().tstz_ranges.unwrap();
+    let got = Zoned::find(row.id)
+        .on(&db)
+        .await
+        .unwrap()
+        .tstz_ranges
+        .unwrap();
     // Rails' `from..to` reads back; here a closed upper bound stays closed on a continuous type.
     assert_eq!(got.len(), 4);
     assert_eq!(got[0], half(from, to));
@@ -337,7 +348,8 @@ async fn timezone_array_awareness_tstzrange() {
     assert_eq!(got[2], PgRange::new(Included(from), Unbounded));
     assert_eq!(got[3], PgRange::new(Unbounded, Excluded(to)));
     raw::execute("DROP TABLE ea_range_tz")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -361,7 +373,8 @@ async fn timezone_awareness_tsrange_and_preserve_usec() {
                 PgRange::new(Unbounded, Excluded(to)),
             ],
         )
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let row = Zoned::find(row.id).on(&db).await.unwrap();
@@ -379,7 +392,8 @@ async fn timezone_awareness_tsrange_and_preserve_usec() {
     };
     assert_eq!(lo.and_utc().timestamp_subsec_micros(), 123_456);
     raw::execute("DROP TABLE ea_range_tz")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -442,11 +456,13 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
         return;
     };
     raw::execute("DROP TABLE IF EXISTS ea_range_defaults")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
     Migrator::new(
@@ -478,7 +494,8 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
     }
     // Load: the dumped defaults, re-created in a second table, read back as the typed values.
     raw::execute("DROP TABLE IF EXISTS ea_range_defaults2")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
@@ -490,7 +507,8 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
          late_dates daterange DEFAULT '[2024-01-01,infinity)', \
          nil_dates daterange DEFAULT '(,2025-01-01)')",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let a = db
@@ -523,15 +541,18 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
         );
     }
     raw::execute("DROP TABLE ea_range_defaults")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE ea_range_defaults2")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .ok();
 }
@@ -571,7 +592,8 @@ async fn numrange_infinite_bounds_round_trip() {
     for want in cases {
         let row = NumInf::new()
             .set(NumInf::r, want.clone())
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -585,7 +607,8 @@ async fn numrange_infinite_bounds_round_trip() {
     }
     // The column default reads back as the typed range.
     raw::execute("INSERT INTO ea_range_numinf DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let rows = NumInf::all().on(&db).await.unwrap();
@@ -597,7 +620,8 @@ async fn numrange_infinite_bounds_round_trip() {
         ))
     );
     raw::execute("DROP TABLE ea_range_numinf")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

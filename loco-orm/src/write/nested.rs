@@ -927,7 +927,9 @@ where
         let Some(key) = R::source_key(owner) else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key).__in_count(db).await?;
+        let total = crate::query::related_query::<R>(&key)
+            .__in_count(db)
+            .await?;
         let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
         out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
         Ok(())

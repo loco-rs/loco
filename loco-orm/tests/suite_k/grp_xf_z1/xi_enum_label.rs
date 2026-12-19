@@ -40,16 +40,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::new()
         .set(Item::name, "a")
         .set(Item::tag, Tag::Red)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Item::new()
         .set(Item::name, "b")
         .set(Item::tag, Tag::Blue)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let stored: Vec<(String, Option<String>)> =
         raw::query("SELECT name, tag FROM xi_enum_tags ORDER BY id")
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
     assert_eq!(
         stored,
@@ -60,13 +63,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let red = Item::filter(Item::tag.eq(Tag::Red))
         .select(Item::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(red, ["a"]);
     Item::filter(Item::tag.eq(Tag::Red))
         .change()
         .set(Item::tag, Tag::Blue)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     let blues = Item::filter(Item::tag.eq(Tag::Blue)).count().on(db).await?;
     assert_eq!(blues, 2);
@@ -96,6 +101,9 @@ async fn postgres() -> Result<()> {
         ],
     )
     .await?;
-    raw::execute("DROP TABLE xi_enum_tags").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_enum_tags")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

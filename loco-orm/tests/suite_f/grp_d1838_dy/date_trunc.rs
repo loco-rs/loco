@@ -28,7 +28,8 @@ async fn guide_date_trunc(db: &Db) -> Result<Vec<(String, i64)>> {
         .group(date_trunc(TruncUnit::Hour, Hit::at))
         .select((date_trunc(TruncUnit::Hour, Hit::at), count()))
         .order(date_trunc(TruncUnit::Hour, Hit::at))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     Ok(rows
         .into_iter()
@@ -48,7 +49,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "2025-02-15 10:00:00",
     ] {
         raw::execute(&format!("INSERT INTO dt_hits (at) VALUES ('{at}')"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     assert_eq!(
@@ -85,7 +87,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .select(date_trunc(unit, Hit::at))
             .distinct()
             .order(date_trunc(unit, Hit::at))
-            .all().on(db)
+            .all()
+            .on(db)
             .await?;
         let got: Vec<String> = got
             .iter()

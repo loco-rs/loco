@@ -119,7 +119,8 @@ async fn guide_cascade_page(db: &Db) -> Result<()> {
     let landlord = User::new().set(User::name, "Ada").create().on(db).await?;
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let (users, rooms) = (
         USER_HOOKS.load(Ordering::SeqCst),
@@ -146,9 +147,14 @@ async fn rollback_check(db: &Db) -> Result<()> {
     let landlord = User::new().set(User::name, "Grace").create().on(db).await?;
     let room = Room::new()
         .set(Room::landlord_id, landlord.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    Note::new().set(Note::room_id, room.id).create().on(db).await?;
+    Note::new()
+        .set(Note::room_id, room.id)
+        .create()
+        .on(db)
+        .await?;
     assert!(landlord.clone().destroy().on(db).await.is_err());
     assert!(user_there(db, landlord.id).await?);
     assert!(room_there(db, room.id).await?);
@@ -158,11 +164,16 @@ async fn rollback_check(db: &Db) -> Result<()> {
 /// Two rows that each `has_one` the other with `dependent`: the walk ends, both are deleted.
 async fn twins_check(db: &Db) -> Result<()> {
     let first = Twin::new().create().on(db).await?;
-    let second = Twin::new().set(Twin::other_id, first.id).create().on(db).await?;
+    let second = Twin::new()
+        .set(Twin::other_id, first.id)
+        .create()
+        .on(db)
+        .await?;
     let first = first
         .change()
         .set(Twin::other_id, Some(second.id))
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     first.clone().destroy().on(db).await?;
     let left = Twin::query()
@@ -170,7 +181,8 @@ async fn twins_check(db: &Db) -> Result<()> {
             Twin::id.eq(first.id),
             Twin::id.eq(second.id),
         ]))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(left, 0);
     Ok(())
@@ -184,7 +196,8 @@ async fn batches_check(db: &Db) -> Result<()> {
             .set(Pair::a, a)
             .set(Pair::b, b)
             .set(Pair::label, "x")
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let mut seen = Vec::new();
@@ -196,13 +209,15 @@ async fn batches_check(db: &Db) -> Result<()> {
                 .relation()
                 .order(Pair::a)
                 .order(Pair::b)
-                .all().on(db)
+                .all()
+                .on(db)
                 .await?
             {
                 seen.push((pair.a, pair.b));
             }
             Ok(())
-        }).on(db)
+        })
+        .on(db)
         .await?;
     assert_eq!(seen, [(1, 1), (1, 2), (2, 1)]);
     Ok(())

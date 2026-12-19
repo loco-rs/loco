@@ -140,24 +140,33 @@ fn reflection() {
 async fn delegated_behaviour(db: &Db) -> Result<()> {
     let message = Message::new()
         .set(Message::subject, "Hello world!")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let comment = Comment::new()
         .set(Comment::body, "a comment")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let post = Post::new().set(Post::title, "a post").create().on(db).await?;
+    let post = Post::new()
+        .set(Post::title, "a post")
+        .create()
+        .on(db)
+        .await?;
     let with_message = Entry::new()
         .set(Entry::entryable, message.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let with_comment = Entry::new()
         .set(Entry::entryable, comment.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let with_post = Entry::new()
         .set(Entry::entryable, post.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
 
     // `entryable_class`, `entryable_name`, `thing_class`: the class of the stored type, whichever
@@ -193,11 +202,13 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
 async fn guide_delegated_page(db: &Db) -> Result<()> {
     let message = Message::new()
         .set(Message::subject, "guide")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let entry = Entry::new()
         .set(Entry::entryable, message.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(entry.entryable_class().singular(), "message");
     assert!(entry.is_message() && !entry.is_comment());
@@ -257,7 +268,8 @@ async fn instrumentation(db: &Db) -> Result<()> {
     // A write is an `Insert`.
     Message::new()
         .set(Message::subject, "one more")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(
         statements.lock().unwrap().last().map(|s| s.0),

@@ -55,8 +55,16 @@ fn stats(hits: u64, misses: u64, clears: u64, size: usize) -> CacheStats {
 /// `Note.cache { Note.find(1); Note.find(1) }` sends one statement.
 async fn guide_cache_block(db: &Db) -> Result<()> {
     db.cached(async |db| {
-        let first = Note::query().filter(Note::title.eq("a")).all().on(db).await?;
-        let again = Note::query().filter(Note::title.eq("a")).all().on(db).await?;
+        let first = Note::query()
+            .filter(Note::title.eq("a"))
+            .all()
+            .on(db)
+            .await?;
+        let again = Note::query()
+            .filter(Note::title.eq("a"))
+            .all()
+            .on(db)
+            .await?;
         assert_eq!(first.len(), again.len());
         assert_eq!(db.stats(), stats(1, 1, 0, 1));
         Ok::<_, Error>(())
@@ -83,7 +91,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(cache.stats(), stats(1, 2, 0, 2));
 
     // A write through the cache empties it; the next read goes to the database.
-    Note::new().set(Note::title, "c").create().on(&cache).await?;
+    Note::new()
+        .set(Note::title, "c")
+        .create()
+        .on(&cache)
+        .await?;
     assert_eq!(cache.stats().clears, 1);
     assert!(cache.is_empty());
     by("a").all().on(&cache).await?;
@@ -117,7 +129,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .uncached_clean(async |db| {
             Note::new()
                 .set(Note::title, "f")
-                .create().on(db)
+                .create()
+                .on(db)
                 .await
                 .map(|_| ())
         })
@@ -129,7 +142,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             db.cached(async |db| {
                 Note::new()
                     .set(Note::title, "g")
-                    .create().on(db)
+                    .create()
+                    .on(db)
                     .await
                     .map(|_| ())
             })
@@ -190,7 +204,11 @@ async fn stream(db: &Db, ddl: &[&str]) -> Result<Vec<String>> {
     let a = || Note::query().filter(Note::title.eq("a")).count().on(&cache);
     a().await?;
     a().await?;
-    Note::new().set(Note::title, "a").create().on(&cache).await?;
+    Note::new()
+        .set(Note::title, "a")
+        .create()
+        .on(&cache)
+        .await?;
     a().await?;
     let out = log.lock().unwrap().clone();
     Ok(out)

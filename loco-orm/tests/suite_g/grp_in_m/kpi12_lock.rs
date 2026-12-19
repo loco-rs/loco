@@ -38,7 +38,8 @@ where
         Job::new()
             .set(Job::owner, owner)
             .set(Job::state, "new")
-            .create().on(ex)
+            .create()
+            .on(ex)
             .await?;
     }
     let mine = || Job::filter(Job::owner.eq(owner)).order(Job::id);
@@ -62,10 +63,14 @@ where
         .clone()
         .change()
         .set(Job::state, "lost")
-        .update().on(ex)
+        .update()
+        .on(ex)
         .await;
     assert!(matches!(stale, Err(Error::Stale { .. })), "{stale:?}");
-    assert!(matches!(other.destroy().on(ex).await, Err(Error::Stale { .. })));
+    assert!(matches!(
+        other.destroy().on(ex).await,
+        Err(Error::Stale { .. })
+    ));
     let one = one.change().set(Job::state, "done").update().on(ex).await?;
     assert_eq!(one.version, 2);
     assert_eq!(mine().count().on(ex).await?, 4);
@@ -91,11 +96,13 @@ async fn each_db(
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("kl_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let o = opts(
@@ -168,7 +175,8 @@ async fn lock_contention_pg() {
             Job::new()
                 .set(Job::owner, d)
                 .set(Job::state, "new")
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }

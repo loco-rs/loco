@@ -61,7 +61,8 @@ async fn a_label_in_two_files_takes_the_later_row() -> Result<()> {
     assert_eq!(fx.labels::<Parrot>(), ["one", "two"]);
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bef_parrots (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     fx.load(&db).await?;
     let one: Parrot = fx.get("one", &db).await?;
@@ -120,7 +121,8 @@ fn a_row_that_is_not_a_hash_is_named_with_the_path_and_its_keys() {
 async fn unknown_columns_are_reported_together() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bef_parrots (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let fx = Fixtures::new()
         .table::<Parrot>("a:\n  name: x\n  arrr: 1\nb:\n  name: y\n  foobar: 2\n  arrr: 3\n")?;

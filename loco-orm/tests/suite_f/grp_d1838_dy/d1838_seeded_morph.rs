@@ -40,12 +40,18 @@ async fn owner_is_set_without_a_statement() {
     ] {
         raw::execute(ddl).run().on(&db).await.unwrap();
     }
-    let post = Post::new().set(Post::title, "P").create().on(&db).await.unwrap();
+    let post = Post::new()
+        .set(Post::title, "P")
+        .create()
+        .on(&db)
+        .await
+        .unwrap();
     for body in ["a", "b"] {
         Note::new()
             .set(Note::subject, post.id)
             .set(Note::body, body)
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }
@@ -58,7 +64,8 @@ async fn owner_is_set_without_a_statement() {
         .related(Post::notes)
         .with_seeded(Note::subject.seeded(SubjectRecord::Post(post.clone())))
         .order(Note::id)
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(

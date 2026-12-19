@@ -174,14 +174,23 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Writer::new().set(Writer::name, "Ann").create().on(db).await?;
-    let bob = Writer::new().set(Writer::name, "Bob").create().on(db).await?;
+    let ann = Writer::new()
+        .set(Writer::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
+    let bob = Writer::new()
+        .set(Writer::name, "Bob")
+        .create()
+        .on(db)
+        .await?;
     for (w, title, score) in [(ann.id, "a", 1), (ann.id, "b", 2), (bob.id, "c", 3)] {
         Note::new()
             .set(Note::writer_id, w)
             .set(Note::title, title)
             .set(Note::score, score)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -192,7 +201,8 @@ async fn guide_merge(db: &Db) -> Result<()> {
     let bobs = Note::query()
         .joins(Note::writer)
         .merge_joined(Writer::filter(Writer::name.eq("Bob")))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(bobs.len(), 1);
     Ok(())
@@ -206,31 +216,36 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The later condition on the column replaces the earlier one.
     let merged = in12()
         .merge(Note::filter(Note::score.eq(2)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(merged), ["b"]);
     let merged = in12()
         .merge(Note::filter(Note::score.eq(3)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(merged), ["c"]);
     // `limit` of the other query wins, orders add up.
     let merged = Note::query()
         .order(Note::id.desc())
         .merge(Note::query().limit(1))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(merged), ["c"]);
     let either = Note::filter(Note::score.eq(1))
         .or(Note::filter(Note::score.eq(3)))
         .order(Note::id.asc())
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(titles(either), ["a", "c"]);
     assert!(Note::query()
         .distinct()
         .or(Note::query())
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .is_err());
     Ok(())

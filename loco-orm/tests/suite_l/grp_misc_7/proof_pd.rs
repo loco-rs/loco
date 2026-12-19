@@ -76,7 +76,8 @@ async fn setup() -> Result<(Db, User)> {
     }
     let user = User::new()
         .set(User::email, "alice@x.test")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Ok((db, user))
 }
@@ -89,13 +90,15 @@ async fn required_columns_in_any_order() -> Result<()> {
         .set(Post::user_id, user.id)
         .set(Post::title, "a")
         .set(Post::status, Status::Draft)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let b = Post::new()
         .set(Post::status, Status::Published)
         .set(Post::title, "b")
         .set(Post::user_id, user.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     // Optional setters may come before, between or after the required ones.
     let c = Post::new()
@@ -104,7 +107,8 @@ async fn required_columns_in_any_order() -> Result<()> {
         .set(Post::body, "text")
         .set(Post::user_id, user.id)
         .set(Post::status, Status::InReview)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
 
     assert_eq!((a.title.as_str(), a.status), ("a", Status::Draft));
@@ -119,7 +123,8 @@ async fn required_columns_in_any_order() -> Result<()> {
     assert_eq!(Post::find(c.id).on(&db).await?, c);
     assert_eq!(
         Post::filter(Post::status.eq(Status::InReview))
-            .count().on(&db)
+            .count()
+            .on(&db)
             .await?,
         1
     );
@@ -140,11 +145,13 @@ async fn nullable_columns_take_a_value_some_or_none() -> Result<()> {
     let from_str = base().set(Post::body, "b").create().on(&db).await?;
     let from_string = base()
         .set(Post::body, String::from("b"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let from_some = base()
         .set(Post::body, Some(String::from("b")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     let from_none = base().set(Post::body, None).create().on(&db).await?;
     let optional: Option<String> = None;
@@ -168,7 +175,8 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
         .set(Post::user_id, user.id)
         .set(Post::title, "t")
         .set(Post::status, Status::Draft)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(post.votes, 0);
     assert_eq!(post.created_at, clock_time());
@@ -184,7 +192,8 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
         .set(Post::title, "old")
         .set(Post::status, Status::Draft)
         .set(Post::created_at, earlier)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(post.created_at, earlier);
     assert_eq!(post.updated_at, clock_time());
@@ -203,7 +212,8 @@ async fn no_required_columns_and_an_explicit_key() -> Result<()> {
         .set(Counter::id, Id::new(100))
         .set(Counter::hits, 1)
         .set(Counter::note, "n")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     assert_eq!(counter.id, Id::new(100));
     assert_eq!(counter.hits, 1);

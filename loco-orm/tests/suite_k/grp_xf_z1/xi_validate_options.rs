@@ -58,13 +58,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     ok().set(Member::email, s("a@x.io")).create().on(db).await?;
     assert!(ok()
         .set(Member::email, s("a@x.io"))
-        .validate_with().on(db)
+        .validate_with()
+        .on(db)
         .await
         .is_err());
     ok().set(Member::email, s("")).create().on(db).await?;
     assert!(ok()
         .set(Member::email, s(""))
-        .validate_with().on(db)
+        .validate_with()
+        .on(db)
         .await
         .is_ok());
     Ok(())
@@ -84,6 +86,9 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     run(&db, &["DROP TABLE IF EXISTS xi_vo_members", "CREATE TABLE xi_vo_members (id bigserial PRIMARY KEY, name text, nick text, code text, email text)"]).await?;
-    raw::execute("DROP TABLE xi_vo_members").run().on(&db).await?;
+    raw::execute("DROP TABLE xi_vo_members")
+        .run()
+        .on(&db)
+        .await?;
     Ok(())
 }

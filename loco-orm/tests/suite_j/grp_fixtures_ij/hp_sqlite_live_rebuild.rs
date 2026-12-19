@@ -31,7 +31,8 @@ async fn table_sql(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!(
         "SELECT sql FROM sqlite_master WHERE name = '{name}'"
     ))
-    .one().on(db)
+    .one()
+    .on(db)
     .await
     .unwrap()
     .0
@@ -107,7 +108,8 @@ async fn raw_table_remove_column_keeps_everything() {
     // The unique on code (and the composite one) still bite.
     assert!(
         raw::execute("INSERT INTO items (code, qty, owner_id) VALUES ('ABCDEFG', 1, 1)")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await
             .is_err()
     );

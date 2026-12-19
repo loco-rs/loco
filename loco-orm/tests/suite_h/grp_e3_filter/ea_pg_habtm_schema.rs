@@ -37,7 +37,8 @@ async fn habtm_join_table_in_a_schema() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP SCHEMA IF EXISTS ea_music CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("CREATE SCHEMA ea_music").run().on(&db).await?;
     for ddl in [
@@ -49,19 +50,25 @@ async fn habtm_join_table_in_a_schema() -> Result<()> {
     }
 
     let song = Song::new().create().on(&db).await?;
-    let album = song.assoc(Song::albums).create(Album::new()).on(&db).await?;
+    let album = song
+        .assoc(Song::albums)
+        .create(Album::new())
+        .on(&db)
+        .await?;
     assert!(song.assoc(Song::albums).contains(&album, &db).await?);
     assert_eq!(song.assoc(Song::albums).ids(&db).await?, vec![album.id]);
     // The other side reads the same join row.
     let other = Album::query()
         .filter(Album::id.eq(album.id))
-        .sole().on(&db)
+        .sole()
+        .on(&db)
         .await?;
     assert!(other.assoc(Album::songs).contains(&song, &db).await?);
     assert_eq!(other.related(Album::songs).count().on(&db).await?, 1);
     // The join row landed in the schema's table.
     let n: (i64,) = raw::query("SELECT count(*) FROM ea_music.albums_songs")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(n.0, 1);
 
@@ -69,7 +76,8 @@ async fn habtm_join_table_in_a_schema() -> Result<()> {
     assert_eq!(song.related(Song::albums).count().on(&db).await?, 0);
 
     raw::execute("DROP SCHEMA ea_music CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     Ok(())
 }

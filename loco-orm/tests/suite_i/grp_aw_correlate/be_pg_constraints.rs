@@ -23,13 +23,16 @@ async fn several_names_and_repair_before_commit() {
     db.transaction(async |tx| {
         set_constraints(tx, ConstraintMode::Deferred, &["bpc_a_fk", "bpc_b_fk"]).await?;
         raw::execute("INSERT INTO bpc_a (id, p) VALUES (1, 7)")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         raw::execute("INSERT INTO bpc_b (id, p) VALUES (1, 7)")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         raw::execute("INSERT INTO bpc_p (id) VALUES (7)")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         Ok::<_, Error>(())
     })
@@ -40,7 +43,8 @@ async fn several_names_and_repair_before_commit() {
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &["bpc_a_fk", "bpc_b_fk"]).await?;
             raw::execute("INSERT INTO bpc_b (id, p) VALUES (2, 99)")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })

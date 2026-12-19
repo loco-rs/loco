@@ -72,7 +72,8 @@ async fn try_setup(db: &Db, more: Option<fn(&mut Schema)>) -> Result<()> {
     VirtualColumn::new()
         .set(VirtualColumn::name, Some("Rails".to_owned()))
         .set(VirtualColumn::column1, Some(10))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -83,7 +84,8 @@ async fn setup_with(db: &Db, f: fn(&mut Schema)) {
 
 async fn pg_version(db: &Db) -> i64 {
     let (v,) = raw::query::<(String,)>("SHOW server_version_num")
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap();
     v.parse().unwrap()
@@ -93,7 +95,8 @@ async fn read_string(db: &Db, column: &str) -> String {
     let (v,) = raw::query::<(String,)>(&format!(
         "SELECT CAST({column} AS TEXT) FROM qrv_virtual_columns ORDER BY id LIMIT 1"
     ))
-    .one().on(db)
+    .one()
+    .on(db)
     .await
     .unwrap();
     v
@@ -131,11 +134,17 @@ async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts(ta
         VirtualColumn::new()
             .set(VirtualColumn::name, Some("Rails".to_owned()))
             .set(VirtualColumn::column1, Some(1))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
-            VirtualColumn::query().all_rows().count().on(&db).await.unwrap(),
+            VirtualColumn::query()
+                .all_rows()
+                .count()
+                .on(&db)
+                .await
+                .unwrap(),
             2
         );
     }
@@ -147,7 +156,12 @@ async fn adapters__virtual_column_test__test_virtual_column() {
     for db in dbs("qrv_virtual").await {
         setup(&db).await;
         assert_eq!(kind(&db, "upper_name").await, (true, false));
-        let row = VirtualColumn::query().all_rows().first().on(&db).await.unwrap();
+        let row = VirtualColumn::query()
+            .all_rows()
+            .first()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(row.unwrap().upper_name.as_deref(), Some("RAILS"));
     }
 }
@@ -344,7 +358,8 @@ async fn adapters__virtual_column_test__test_virtual_column_does_not_deduplicate
         assert_ne!(regular.generated, generated.generated);
         let rec = RegularColumn::new()
             .set(RegularColumn::name, Some("hello".to_owned()))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let again = RegularColumn::find(rec.id).on(&db).await.unwrap();

@@ -45,7 +45,8 @@ async fn seed(db: &Db) {
 
 async fn names(q: Query<Row, Row>, ex: &impl Executor) -> Result<Vec<String>> {
     Ok(q.order(Row::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|r| r.name)
@@ -71,38 +72,64 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         ["alpha", "charlie"]
     );
     assert_eq!(
-        Row::filter(Row::qty.not_in_list([1, 3])).count().on(ex).await?,
+        Row::filter(Row::qty.not_in_list([1, 3]))
+            .count()
+            .on(ex)
+            .await?,
         4
     );
     assert_eq!(
         Row::filter(Row::qty.in_list(Vec::<i32>::new()))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         0
     );
     assert_eq!(
         Row::filter(Row::qty.not_in_list(Vec::<i32>::new()))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         6
     );
     // filter.is_null, is_not_null
     assert_eq!(Row::filter(Row::note.is_null()).count().on(ex).await?, 3);
-    assert_eq!(Row::filter(Row::note.is_not_null()).count().on(ex).await?, 3);
+    assert_eq!(
+        Row::filter(Row::note.is_not_null()).count().on(ex).await?,
+        3
+    );
     // a comparison never matches NULL
     assert_eq!(Row::filter(Row::note.ne("x")).count().on(ex).await?, 2);
     // filter.like, not_like, ilike, starts_with, ends_with, contains
     assert_eq!(Row::filter(Row::name.like("%a")).count().on(ex).await?, 2);
-    assert_eq!(Row::filter(Row::name.not_like("%a")).count().on(ex).await?, 4);
-    assert_eq!(Row::filter(Row::name.ilike("BRAVO")).count().on(ex).await?, 1);
+    assert_eq!(
+        Row::filter(Row::name.not_like("%a")).count().on(ex).await?,
+        4
+    );
+    assert_eq!(
+        Row::filter(Row::name.ilike("BRAVO")).count().on(ex).await?,
+        1
+    );
     assert_eq!(
         names(Row::filter(Row::name.starts_with("ch")), ex).await?,
         ["charlie"]
     );
-    assert_eq!(Row::filter(Row::name.ends_with("o")).count().on(ex).await?, 3);
-    assert_eq!(Row::filter(Row::name.contains("l")).count().on(ex).await?, 3);
+    assert_eq!(
+        Row::filter(Row::name.ends_with("o")).count().on(ex).await?,
+        3
+    );
+    assert_eq!(
+        Row::filter(Row::name.contains("l")).count().on(ex).await?,
+        3
+    );
     // a literal `%` or `_` in starts_with is not a wildcard
-    assert_eq!(Row::filter(Row::name.starts_with("%")).count().on(ex).await?, 0);
+    assert_eq!(
+        Row::filter(Row::name.starts_with("%"))
+            .count()
+            .on(ex)
+            .await?,
+        0
+    );
     // filter.and, or, not
     assert_eq!(
         names(Row::filter(Row::qty.gt(1) & Row::qty.lt(4)), ex).await?,
@@ -115,7 +142,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     assert_eq!(Row::filter(!Row::qty.eq(5)).count().on(ex).await?, 4);
     assert_eq!(
         Row::filter(!(Row::qty.eq(5) | Row::note.is_null()))
-            .count().on(ex)
+            .count()
+            .on(ex)
             .await?,
         2
     );
@@ -124,7 +152,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     let asc: Vec<i32> = Row::query()
         .order(Row::qty.asc())
         .order(Row::id.asc())
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?
         .into_iter()
         .map(|r| r.qty)
@@ -133,7 +162,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     let desc: Vec<i64> = Row::query()
         .order(Row::qty.desc())
         .order(Row::id.desc())
-        .ids().on(ex)
+        .ids()
+        .on(ex)
         .await?
         .into_iter()
         .map(|i| *i.get())
@@ -142,7 +172,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     let rev: Vec<i64> = Row::query()
         .order(Row::id)
         .reverse_order()
-        .ids().on(ex)
+        .ids()
+        .on(ex)
         .await?
         .into_iter()
         .map(|i| *i.get())
@@ -151,21 +182,24 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     let first_null = Row::query()
         .order(Row::note.asc().nulls_first())
         .order(Row::id)
-        .first().on(ex)
+        .first()
+        .on(ex)
         .await?
         .unwrap();
     assert_eq!(first_null.note, None);
     let last_null = Row::query()
         .order(Row::note.asc().nulls_last())
         .order(Row::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(last_null[0].note.as_deref(), Some("x"));
     assert_eq!(last_null[5].note, None);
     let desc_nulls_last = Row::query()
         .order(Row::note.desc().nulls_last())
         .order(Row::id)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(desc_nulls_last[0].note.as_deref(), Some("z"));
     assert_eq!(desc_nulls_last[5].note, None);
@@ -201,7 +235,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .select(Row::qty)
         .distinct()
         .order(Row::qty)
-        .all().on(ex)
+        .all()
+        .on(ex)
         .await?;
     assert_eq!(distinct, [1, 2, 3, 4, 5]);
     Ok(())
@@ -306,7 +341,8 @@ async fn q_sqlite_wal() {
             continue;
         }
         let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await
             .unwrap()
             .unwrap();

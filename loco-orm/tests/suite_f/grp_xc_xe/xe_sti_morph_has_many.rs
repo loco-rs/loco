@@ -81,9 +81,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let base = Product::new()
         .set(Product::name, "Gift card")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
-    let media = Media::new().set(Media::name, "Mixtape").create().on(db).await?;
+    let media = Media::new()
+        .set(Media::name, "Mixtape")
+        .create()
+        .on(db)
+        .await?;
     let book = Book::new().set(Book::name, "Dune").create().on(db).await?;
     // The notes reference the base class, whatever the row's kind: `noteable_type = 'Product'`.
     for (product, body) in [
@@ -93,14 +98,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Note::new()
             .set(Note::noteable, product)
             .set(Note::body, body)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     for body in ["first", "second"] {
         Note::new()
             .set(Note::noteable, Id::<Product>::new(book.id.into_inner()))
             .set(Note::body, body)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
 
@@ -110,7 +117,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .related(Book::notes)
         .order(Note::id)
         .select(Note::body)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(bodies, ["first", "second"]);
     let sql = std::mem::take(&mut *log.lock().unwrap());
@@ -120,7 +128,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let media_notes: Vec<String> = media
         .related(Media::notes)
         .select(Note::body)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(media_notes, ["on media"]);
 
@@ -131,12 +140,16 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let with_notes = Media::query()
         .joins(Media::notes)
         .distinct()
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(with_notes, 2);
     let without = Media::filter(Media::notes.missing()).count().on(db).await?;
     assert_eq!(without, 0);
-    let just_base = Product::filter(Product::notes.missing()).count().on(db).await?;
+    let just_base = Product::filter(Product::notes.missing())
+        .count()
+        .on(db)
+        .await?;
     assert_eq!(just_base, 0);
     Ok(())
 }
@@ -157,7 +170,8 @@ async fn postgres() -> Result<()> {
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_sm_notes", "xe_sm_products"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

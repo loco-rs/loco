@@ -17,11 +17,13 @@ pub struct Post {
 async fn db() -> Db {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE qr_hint_posts (id INTEGER PRIMARY KEY, author_id INTEGER)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("INSERT INTO qr_hint_posts (author_id) VALUES (1),(1),(1),(1),(1),(1),(0)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     db

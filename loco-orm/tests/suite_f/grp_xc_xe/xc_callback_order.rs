@@ -116,7 +116,12 @@ async fn run(db: &Db, ddl: &[&str]) {
     for s in ddl {
         raw::execute(s).run().on(db).await.unwrap();
     }
-    let note = Note::new().set(Note::title, "a").create().on(db).await.unwrap();
+    let note = Note::new()
+        .set(Note::title, "a")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     assert_eq!(
         take(),
         [
@@ -154,7 +159,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     // a halt in before_validation is `RecordInvalid`, not `RecordNotSaved`
     let halted = Note::new()
         .set(Note::title, "abort")
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap_err();
     assert!(matches!(halted, Error::Validation(_)), "{halted:?}");
@@ -215,7 +221,8 @@ async fn postgres_callback_order() {
     )
     .await;
     raw::execute("DROP TABLE xc_co_notes")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

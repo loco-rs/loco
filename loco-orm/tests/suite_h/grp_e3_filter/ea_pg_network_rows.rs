@@ -57,7 +57,8 @@ async fn network_columns_and_round_trip() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("DROP TABLE IF EXISTS ea22_net")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute(
@@ -65,7 +66,8 @@ async fn network_columns_and_round_trip() {
          inet_address inet DEFAULT '192.168.1.1', cidr_address cidr DEFAULT '192.168.1.0/24', \
          mac_address macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
 
@@ -87,7 +89,8 @@ async fn network_columns_and_round_trip() {
         .set(Net::cidr_address, cidr("192.168.0.0/24"))
         .set(Net::inet_address, inet("172.16.1.254/32"))
         .set(Net::mac_address, mac("01:23:45:67:89:0a"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let row = Net::query().sole().on(&db).await.unwrap();
@@ -99,7 +102,8 @@ async fn network_columns_and_round_trip() {
         .set(Net::cidr_address, cidr("10.1.2.3/32"))
         .set(Net::inet_address, inet("10.0.0.0/8"))
         .set(Net::mac_address, mac("bc:de:f0:12:34:56"))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let row = Net::find(row.id).on(&db).await.unwrap();
@@ -111,7 +115,8 @@ async fn network_columns_and_round_trip() {
     let row = Net::new()
         .set(Net::cidr_address, cidr("192.168.1.0/24"))
         .set(Net::mac_address, mac("Ab:Cd:Ef:01:02:03"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let same = row

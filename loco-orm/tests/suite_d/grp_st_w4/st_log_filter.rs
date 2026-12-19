@@ -12,7 +12,8 @@ use loco_orm::raw;
 async fn bind_is_masked_only_while_the_filter_is_set() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE users (id INTEGER PRIMARY KEY, auth_token TEXT)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let lines: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -29,13 +30,15 @@ async fn bind_is_masked_only_while_the_filter_is_set() {
         let _filters = set_default([AttrFilter::name_contains("auth")]);
         raw::query::<(i64,)>(sql)
             .bind("abcd".to_owned())
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
     }
     raw::query::<(i64,)>(sql)
         .bind("abcd".to_owned())
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await
         .unwrap();
     let lines = lines.lock().unwrap();

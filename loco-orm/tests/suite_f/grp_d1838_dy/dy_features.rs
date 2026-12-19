@@ -117,12 +117,14 @@ async fn guide_rekey() {
     for db in databases("dy_rekey").await {
         let one = Person::new()
             .set(Person::first_name, "David")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let two = Person::new()
             .set(Person::first_name, "Mary")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let change = one.clone().change().rekey(Id::new(42));
@@ -135,7 +137,11 @@ async fn guide_rekey() {
             Person::find(Id::new(42)).on(&db).await.unwrap().first_name,
             "David"
         );
-        assert!(Person::find(one.id).on(&db).await.unwrap_err().is_not_found());
+        assert!(Person::find(one.id)
+            .on(&db)
+            .await
+            .unwrap_err()
+            .is_not_found());
         // The key of another row is a unique violation.
         let clash = two.change().rekey(Id::new(42)).update().on(&db).await;
         assert!(clash.unwrap_err().is_unique_violation());
@@ -149,7 +155,8 @@ async fn rekey_of_a_composite_key_takes_the_tuple() {
             .set(Book::author_id, 3)
             .set(Book::id, 4)
             .set(Book::title, "t")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let change = book.clone().change().rekey((42, 42));
@@ -169,7 +176,8 @@ async fn a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes()
     for db in databases("dy_rollback").await {
         let person = Person::new()
             .set(Person::first_name, "David")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let pending = person
@@ -201,7 +209,8 @@ async fn guide_rolled_back() {
     for db in databases("dy_rolled_back").await {
         let topic = Topic::new()
             .set(Topic::title, "The Fifth Topic")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         // Two saves in one transaction, rolled back.
@@ -211,12 +220,14 @@ async fn guide_rolled_back() {
                     .clone()
                     .change()
                     .set(Topic::title, Some("Ruby on Rails".to_owned()))
-                    .update_saved().on(tx)
+                    .update_saved()
+                    .on(tx)
                     .await?;
                 let second = Clone::clone(&*first)
                     .change()
                     .set(Topic::title, Some("Another Title".to_owned()))
-                    .update_saved().on(tx)
+                    .update_saved()
+                    .on(tx)
                     .await?;
                 tx.set_rollback_only();
                 Ok::<_, Error>(first.and_then(second))
@@ -257,12 +268,14 @@ async fn guide_rolled_back() {
                     .clone()
                     .change()
                     .set(Topic::title, Some("Elsewhere".to_owned()))
-                    .update_saved().on(tx)
+                    .update_saved()
+                    .on(tx)
                     .await?;
                 let again = Clone::clone(&*there)
                     .change()
                     .set(Topic::title, topic.title.clone())
-                    .update_saved().on(tx)
+                    .update_saved()
+                    .on(tx)
                     .await?;
                 Ok::<_, Error>(there.and_then(again))
             })
@@ -287,7 +300,8 @@ async fn a_create_shape_reports_what_it_would_change() {
     for db in databases("dy_shape").await {
         let saved = Parent::new()
             .set(Parent::name, "DHH")
-            .create_saved().on(&db)
+            .create_saved()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -304,34 +318,48 @@ async fn association_changed_reads_the_foreign_key() {
     for db in databases("dy_assoc").await {
         let a = Parent::new()
             .set(Parent::name, "a")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let b = Parent::new()
             .set(Parent::name, "b")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
-        let node = Node::new().set(Node::name, "n").create().on(&db).await.unwrap();
+        let node = Node::new()
+            .set(Node::name, "n")
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
         assert!(!node.clone().change().association_changed(Node::parent));
         assert!(node
             .clone()
             .change()
             .set(Node::parent_id, Some(a.id))
             .association_changed(Node::parent));
-        let saved = node.assoc(Node::parent).set_saved(&a).on(&db).await.unwrap();
+        let saved = node
+            .assoc(Node::parent)
+            .set_saved(&a)
+            .on(&db)
+            .await
+            .unwrap();
         assert!(saved.association_previously_changed(Node::parent));
         let same = saved
             .into_record()
             .assoc(Node::parent)
-            .set_saved(&a).on(&db)
+            .set_saved(&a)
+            .on(&db)
             .await
             .unwrap();
         assert!(!same.association_previously_changed(Node::parent));
         let moved = same
             .into_record()
             .assoc(Node::parent)
-            .set_saved(&b).on(&db)
+            .set_saved(&b)
+            .on(&db)
             .await
             .unwrap();
         assert!(moved.association_previously_changed(Node::parent));
@@ -345,7 +373,8 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
     for db in databases("dy_touch").await {
         let topic = Topic::new()
             .set(Topic::title, "t")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let pending = topic
@@ -386,16 +415,27 @@ async fn like_checks() {
         for name in ["50% off", "50x off", "snake_case", "snakeXcase"] {
             Parent::new()
                 .set(Parent::name, name)
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
         let hits =
             |term: &str| Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')));
-        let percent = hits("50% off").order(Parent::id).all().on(&db).await.unwrap();
+        let percent = hits("50% off")
+            .order(Parent::id)
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(percent.len(), 1);
         assert_eq!(percent[0].name, "50% off");
-        let under = hits("snake_case").order(Parent::id).all().on(&db).await.unwrap();
+        let under = hits("snake_case")
+            .order(Parent::id)
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         assert_eq!(under.len(), 1);
         assert_eq!(under[0].name, "snake_case");
     }
@@ -435,12 +475,14 @@ async fn a_hinted_query_still_runs() {
     for db in databases("dy_hint").await {
         Parent::new()
             .set(Parent::name, "a")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let rows = Parent::query()
             .optimizer_hints("NO_INDEX(dy_parents)")
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
@@ -511,13 +553,15 @@ async fn a_json_document_in_a_text_column_plucks_back_typed() {
             [("foo".to_owned(), "bar".to_owned())].into();
         let stored = Document::new()
             .set(Document::content, Some(Json(document.clone())))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let plucked = Document::query()
             .filter(Document::id.eq(stored.id))
             .select(Document::content)
-            .all().on(&db)
+            .all()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(plucked, vec![Some(Json(document))]);
@@ -532,13 +576,15 @@ async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
         Reply::new()
             .set(Reply::title, "r1")
             .set(Reply::content, "hello world")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let again = Reply::new()
             .set(Reply::title, "r1")
             .set(Reply::content, "hello world")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await;
         let Err(Error::Validation(errors)) = again else {
             panic!("the same title and content must fail validation: {again:?}");
@@ -548,7 +594,8 @@ async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
         Reply::new()
             .set(Reply::title, "r2")
             .set(Reply::content, "hello world")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
     }

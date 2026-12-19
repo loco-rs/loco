@@ -30,7 +30,8 @@ async fn guide_no_touch_expr(db: &Db) -> Result<()> {
     Visitor::filter(Visitor::id.eq(Id::new(1)))
         .change()
         .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     Ok(())
 }
@@ -45,7 +46,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Visitor::new()
         .set(Visitor::sign_in_count, 1)
         .set(Visitor::updated_at, old)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let id = Visitor::query().sole().on(db).await?.id;
     guide_no_touch_expr(db).await?;
@@ -56,7 +58,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Visitor::filter(Visitor::id.eq(id))
         .change()
         .set(Visitor::sign_in_count, Visitor::sign_in_count + 1)
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     let still = Visitor::find(id).on(db).await?;
     assert_eq!(still.sign_in_count, 3);
@@ -64,7 +67,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `touch_all` is the explicit stamp.
     Visitor::filter(Visitor::id.eq(id))
         .change()
-        .touch_all(None).on(db)
+        .touch_all(None)
+        .on(db)
         .await?;
     let loud = Visitor::find(id).on(db).await?;
     assert!(loud.updated_at > Some(old));

@@ -32,18 +32,21 @@ async fn connect(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Opti
 
 async fn table(db: &Db, name: &str, rows: &[(i64, i64)]) {
     raw::execute(&format!("DROP TABLE IF EXISTS {name}"))
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute(&format!(
         "CREATE TABLE {name} (id bigint PRIMARY KEY, n bigint NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await
     .unwrap();
     for (id, n) in rows {
         raw::execute(&format!("INSERT INTO {name} VALUES ({id}, {n})"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -51,7 +54,8 @@ async fn table(db: &Db, name: &str, rows: &[(i64, i64)]) {
 
 async fn value(db: &impl Executor, name: &str, id: i64) -> Option<i64> {
     raw::query::<(i64,)>(&format!("SELECT n FROM {name} WHERE id = {id}"))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap()
         .first()
@@ -81,7 +85,8 @@ async fn recovered(db: &Db) {
             "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
              AND state LIKE 'idle in transaction%' AND pid <> pg_backend_pid()",
         )
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0;
@@ -118,7 +123,8 @@ async fn deadlock_has_one_typed_victim_and_the_retry_lands() {
             db.transaction_with(options, async |tx| {
                 let attempt = attempts.fetch_add(1, Ordering::SeqCst);
                 raw::execute(&format!("UPDATE kf_dead SET n = n + 1 WHERE id = {first}"))
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 if attempt < 2 {
                     // Only the first round is choreographed: both now hold their first row.
@@ -127,7 +133,8 @@ async fn deadlock_has_one_typed_victim_and_the_retry_lands() {
                         .ok();
                 }
                 raw::execute(&format!("UPDATE kf_dead SET n = n + 1 WHERE id = {second}"))
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 Ok::<_, Error>(())
             })
@@ -154,7 +161,11 @@ async fn deadlock_has_one_typed_victim_and_the_retry_lands() {
     assert_eq!(value(&db, "kf_dead", 1).await, Some(commits));
     assert_eq!(value(&db, "kf_dead", 2).await, Some(commits));
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_dead").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_dead")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -176,14 +187,16 @@ async fn serialization_failure_is_typed_retryable_and_applies_nothing() {
                 TxOptions::new().isolation(Isolation::RepeatableRead),
                 async |tx| {
                     let n = raw::query::<(i64,)>("SELECT n FROM kf_ser WHERE id = 1")
-                        .one().on(tx)
+                        .one()
+                        .on(tx)
                         .await?
                         .0;
                     tokio::time::timeout(Duration::from_secs(5), both_read.wait())
                         .await
                         .ok();
                     raw::execute(&format!("UPDATE kf_ser SET n = {} WHERE id = 1", n + delta))
-                        .run().on(tx)
+                        .run()
+                        .on(tx)
                         .await?;
                     Ok::<_, Error>(())
                 },
@@ -213,7 +226,11 @@ async fn serialization_failure_is_typed_retryable_and_applies_nothing() {
     let winner = if results[0].is_ok() { 11 } else { 110 };
     assert_eq!(n, winner);
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_ser").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_ser")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -231,7 +248,8 @@ async fn statement_timeout_is_typed_bounded_and_rolls_the_block_back() {
             TxOptions::new().statement_timeout(Duration::from_millis(200)),
             async |tx| {
                 raw::execute("UPDATE kf_stmt SET n = 99 WHERE id = 1")
-                    .run().on(tx)
+                    .run()
+                    .on(tx)
                     .await?;
                 raw::execute("SELECT pg_sleep(5)").run().on(tx).await?;
                 Ok(())
@@ -252,7 +270,11 @@ async fn statement_timeout_is_typed_bounded_and_rolls_the_block_back() {
         "the write survived"
     );
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_stmt").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_stmt")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -271,16 +293,19 @@ async fn dropped_connection_mid_transaction_is_typed_and_applies_nothing() {
     let out: Result<(), Error> = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("UPDATE kf_drop SET n = 5 WHERE id = 1")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
             let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
                 .bind(pid)
-                .one().on(&admin)
+                .one()
+                .on(&admin)
                 .await?;
             assert!(gone);
             raw::execute("UPDATE kf_drop SET n = 6 WHERE id = 1")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -307,7 +332,8 @@ async fn dropped_connection_mid_transaction_is_typed_and_applies_nothing() {
     let landed: Result<(), Error> = db
         .transaction::<_, _, Error>(async |tx| {
             raw::execute("UPDATE kf_drop SET n = 7 WHERE id = 1")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             Ok(())
         })
@@ -315,7 +341,11 @@ async fn dropped_connection_mid_transaction_is_typed_and_applies_nothing() {
     landed.unwrap();
     assert_eq!(value(&db, "kf_drop", 1).await, Some(7));
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_drop").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_drop")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
     admin.close().await;
 }
@@ -336,7 +366,8 @@ async fn exhausted_pool_times_out_typed_and_recovers() {
     table(&db, "kf_pool", &[(1, 0)]).await;
     let hold_a = db.begin().await.unwrap();
     raw::execute("UPDATE kf_pool SET n = n + 1 WHERE id = 1")
-        .run().on(&hold_a)
+        .run()
+        .on(&hold_a)
         .await
         .unwrap();
     let hold_b = db.begin().await.unwrap();
@@ -350,7 +381,8 @@ async fn exhausted_pool_times_out_typed_and_recovers() {
             tokio::spawn(async move {
                 db.transaction::<_, _, Error>(async |tx| {
                     raw::execute("UPDATE kf_pool SET n = n + 1000 WHERE id = 1")
-                        .run().on(tx)
+                        .run()
+                        .on(tx)
                         .await?;
                     Ok(())
                 })
@@ -375,7 +407,8 @@ async fn exhausted_pool_times_out_typed_and_recovers() {
     assert_eq!(value(&db, "kf_pool", 1).await, Some(1));
     db.transaction::<_, _, Error>(async |tx| {
         raw::execute("UPDATE kf_pool SET n = n + 1 WHERE id = 1")
-            .run().on(tx)
+            .run()
+            .on(tx)
             .await?;
         Ok(())
     })
@@ -383,7 +416,11 @@ async fn exhausted_pool_times_out_typed_and_recovers() {
     .unwrap();
     assert_eq!(value(&db, "kf_pool", 1).await, Some(2));
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_pool").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_pool")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -401,10 +438,12 @@ async fn cancelled_transaction_future_rolls_back_at_every_poll_point() {
     for k in 0..40u32 {
         let mut body = Box::pin(db.transaction::<_, _, Error>(async |tx| {
             raw::execute("UPDATE kf_cancel SET n = n + 1 WHERE id = 1")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             raw::execute("INSERT INTO kf_cancel VALUES (1000 + 1, 1) ON CONFLICT DO NOTHING")
-                .run().on(tx)
+                .run()
+                .on(tx)
                 .await?;
             raw::execute("SELECT pg_sleep(0.01)").run().on(tx).await?;
             Ok(())
@@ -436,17 +475,20 @@ async fn cancelled_transaction_future_rolls_back_at_every_poll_point() {
         // A dropped block applied nothing; a finished one applied exactly its own write.
         let n = value(&db, "kf_cancel", 1).await.unwrap();
         let rows = raw::query::<(i64,)>("SELECT count(*) FROM kf_cancel")
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0;
         if finished {
             raw::execute("UPDATE kf_cancel SET n = 0 WHERE id = 1")
-                .run().on(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
             raw::execute("DELETE FROM kf_cancel WHERE id <> 1")
-                .run().on(&db)
+                .run()
+                .on(&db)
                 .await
                 .unwrap();
         } else {
@@ -459,7 +501,11 @@ async fn cancelled_transaction_future_rolls_back_at_every_poll_point() {
     }
     assert!(completed || started.elapsed() < BOUND * 3);
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_cancel").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_cancel")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -494,18 +540,21 @@ async fn concurrent_writers_lose_no_update() {
                     db.transaction_with(options, async |tx| {
                         if i % 2 == 0 {
                             let n = raw::query::<(i64,)>("SELECT n FROM kf_count WHERE id = 1")
-                                .one().on(tx)
+                                .one()
+                                .on(tx)
                                 .await?
                                 .0;
                             raw::execute(&format!(
                                 "UPDATE kf_count SET n = {} WHERE id = 1",
                                 n + 1
                             ))
-                            .run().on(tx)
+                            .run()
+                            .on(tx)
                             .await?;
                         } else {
                             raw::execute("UPDATE kf_count SET n = n + 1 WHERE id = 1")
-                                .run().on(tx)
+                                .run()
+                                .on(tx)
                                 .await?;
                         }
                         Ok::<_, Error>(())
@@ -534,6 +583,10 @@ async fn concurrent_writers_lose_no_update() {
     // Every writer that returned Ok is in the counter; with 30 retries all sixteen do.
     assert_eq!(value(&db, "kf_count", 1).await, Some(16));
     recovered(&db).await;
-    raw::execute("DROP TABLE kf_count").run().on(&db).await.unwrap();
+    raw::execute("DROP TABLE kf_count")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     db.close().await;
 }

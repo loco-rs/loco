@@ -38,7 +38,8 @@ async fn up(db: &Db, f: fn(&mut Schema)) -> Result<()> {
 async fn clean(db: &Db, names: &[&str]) {
     for n in names {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await
             .unwrap();
     }
@@ -65,7 +66,8 @@ async fn create_and_drop_schema_live() {
         .await
         .unwrap();
     raw::execute("CREATE TABLE ah_s1.t (id int)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     up(&db, |s| s.create_schema_force("ah_s1")).await.unwrap();
@@ -183,17 +185,20 @@ async fn qualified_model_basics() {
     raw::execute(
         "CREATE SCHEMA ah_q1 CREATE TABLE things (id bigserial primary key, name varchar(50))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let a = Thing::new()
         .set(Thing::name, "thing1")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     Thing::new()
         .set(Thing::name, "thing2")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(Thing::count().on(&db).await.unwrap(), 2);
@@ -201,7 +206,8 @@ async fn qualified_model_basics() {
     let a = a
         .change()
         .set(Thing::name, "renamed")
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(a.reload().on(&db).await.unwrap().name, "renamed");

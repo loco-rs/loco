@@ -23,7 +23,8 @@ pub struct Badge {
 async fn a_required_belongs_to_checks_the_derived_key() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     raw::execute("CREATE TABLE xjr_owners (id INTEGER PRIMARY KEY AUTOINCREMENT)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     raw::execute("CREATE TABLE xjr_badges (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, label TEXT NOT NULL)")
@@ -34,7 +35,8 @@ async fn a_required_belongs_to_checks_the_derived_key() {
     // The key left out is NULL: no parent.
     let error = Badge::new()
         .set(Badge::label, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     let Error::Validation(errors) = &error else {
@@ -45,7 +47,8 @@ async fn a_required_belongs_to_checks_the_derived_key() {
     let error = Badge::new()
         .set(Badge::label, "b")
         .set(Badge::owner_id, Some(Id::new(99)))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     let Error::Validation(errors) = &error else {
@@ -56,7 +59,8 @@ async fn a_required_belongs_to_checks_the_derived_key() {
     Badge::new()
         .set(Badge::label, "c")
         .set(Badge::owner_id, Some(owner.id))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(Badge::query().count().on(&db).await.unwrap(), 1);

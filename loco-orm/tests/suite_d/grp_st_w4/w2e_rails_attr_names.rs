@@ -50,11 +50,17 @@ async fn rails_attribute_names() {
 
     let ok = Code::new()
         .set(Code::slug, "ab-cd")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(
-        Code::find(ok.code_id).on(&db).await.unwrap().slug.as_deref(),
+        Code::find(ok.code_id)
+            .on(&db)
+            .await
+            .unwrap()
+            .slug
+            .as_deref(),
         Some("ab-cd")
     );
     // NULL passes a format rule.
@@ -62,19 +68,22 @@ async fn rails_attribute_names() {
 
     let bad = Code::new()
         .set(Code::slug, "Ab")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&bad), vec![ErrorKind::Invalid]);
     let short = Code::new()
         .set(Code::slug, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err();
     assert_eq!(kinds(&short), vec![ErrorKind::TooShort { count: 2 }]);
     let Error::Validation(errors) = Code::new()
         .set(Code::slug, "xy")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap_err()
     else {
@@ -86,7 +95,8 @@ async fn rails_attribute_names() {
     let post = Post::new().create().on(&db).await.unwrap();
     let pin = Pin::new()
         .set(Pin::target, post.id)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(pin.target, PinTarget::Post(post.id));

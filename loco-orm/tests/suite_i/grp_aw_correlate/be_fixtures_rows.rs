@@ -43,7 +43,8 @@ fn scratch(name: &str) -> scratch::Scratch {
 async fn a_label_under_a_custom_key_association_is_refused() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_owners (id INTEGER PRIMARY KEY, essay_name text)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let fx = Fixtures::new()
         .table::<Owner>("david:\n  essay: a_modest_proposal\n")?
@@ -109,7 +110,8 @@ async fn a_file_read_by_path_has_its_labels_and_values() -> Result<()> {
 
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_authors (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     assert_eq!(fx.load(&db).await?, 3);
     let mut ids: Vec<i64> = fx
@@ -135,7 +137,8 @@ async fn a_file_read_by_path_has_its_labels_and_values() -> Result<()> {
 async fn symbol_keys_load_and_an_integer_label_interpolates() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     raw::execute("CREATE TABLE bfr_authors (id INTEGER PRIMARY KEY, name text NOT NULL)")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     let fx = Fixtures::new().table::<Author>(
         "first:\n  :id: 7\n  :name: Symbol\nsecond:\n  name: label is $LABEL\n12:\n  name: label is $LABEL\n",
@@ -166,7 +169,8 @@ async fn a_composite_key_row_is_found_by_label() {
         "CREATE TABLE bfr_cpk_orders (shop_id integer NOT NULL, id integer NOT NULL, \
          status text NOT NULL, PRIMARY KEY (shop_id, id))",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let fx = Fixtures::new()

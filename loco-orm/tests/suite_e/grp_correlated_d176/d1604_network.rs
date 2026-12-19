@@ -88,13 +88,15 @@ async fn network_addresses() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS d1604_hosts")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute(
         "CREATE TABLE d1604_hosts (id bigserial PRIMARY KEY, name text NOT NULL, \
          ip inet, net cidr, mac macaddr)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     for (name, ip, net, m) in [
         ("a", "10.0.0.5", "10.0.0.0/24", "08:00:2b:01:02:03"),
@@ -107,13 +109,18 @@ async fn network_addresses() -> Result<()> {
             .set(Host::ip, inet(ip))
             .set(Host::net, cidr(net))
             .set(Host::mac, mac(m))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     Host::new().set(Host::name, "none").create().on(&db).await?;
 
     // Round trip.
-    let a = Host::query().filter(Host::name.eq("b")).sole().on(&db).await?;
+    let a = Host::query()
+        .filter(Host::name.eq("b"))
+        .sole()
+        .on(&db)
+        .await?;
     assert_eq!(a.ip, Some(inet("10.1.2.3/16")));
     assert_eq!(a.net, Some(cidr("10.1.0.0/16")));
     assert_eq!(a.mac, Some(mac("08:00:2b:ff:ee:dd")));
@@ -167,7 +174,8 @@ async fn network_addresses() -> Result<()> {
             Host::ip.netmask(),
             Host::ip.set_masklen(24i32),
         ))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(row.0.as_deref(), Some("10.1.2.3"));
     assert_eq!(row.1, Some(cidr("10.1.0.0/16")));
@@ -177,7 +185,8 @@ async fn network_addresses() -> Result<()> {
     let abbrev: (Option<String>,) = Host::query()
         .filter(Host::name.eq("a"))
         .select((Host::net.abbrev(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(abbrev.0.as_deref(), Some("10.0.0/24"));
 
@@ -197,13 +206,15 @@ async fn network_addresses() -> Result<()> {
     let gap: (Option<i64>,) = Host::query()
         .filter(Host::name.eq("a"))
         .select((Host::ip.diff(inet("10.0.0.1")),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(gap.0, Some(4));
     let masked: (Option<Inet>,) = Host::query()
         .filter(Host::name.eq("a"))
         .select((Host::ip.bit_and(inet("255.255.255.0")),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(masked.0, Some(inet("10.0.0.0")));
 
@@ -219,13 +230,15 @@ async fn network_addresses() -> Result<()> {
     let inv: (Option<MacAddr>,) = Host::query()
         .filter(Host::name.eq("a"))
         .select((Host::mac.bit_and(mac("ff:ff:ff:00:00:00")),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(inv.0, Some(mac("08:00:2b:00:00:00")));
     let flipped: (Option<MacAddr>,) = Host::query()
         .filter(Host::name.eq("a"))
         .select((Host::mac.bit_not(),))
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await?;
     assert_eq!(flipped.0, Some(mac("f7:ff:d4:fe:fd:fc")));
     let ordered = names(

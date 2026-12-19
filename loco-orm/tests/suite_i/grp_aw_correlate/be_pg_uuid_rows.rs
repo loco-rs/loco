@@ -108,20 +108,23 @@ async fn uuid_rows() -> Result<()> {
         let sql = format!("INSERT INTO be_pg_uuids (id, name) VALUES ('{spelling}', 'f{i}')");
         raw::execute(&sql).run().on(&db).await?;
         let row = Item::filter(Item::name.eq(format!("f{i}")))
-            .first().on(&db)
+            .first()
+            .on(&db)
             .await?
             .unwrap();
         assert_eq!(row.id, want);
         assert_eq!(row.id.to_string(), CANON);
         raw::execute("DELETE FROM be_pg_uuids WHERE name LIKE 'f%'")
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
 
     // test_find_with_uuid / test_find_by_with_uuid: a key that is not there.
     assert!(Item::find(Uuid::from_u128(123_456)).on(&db).await.is_err());
     assert!(Item::filter(Item::id.eq(Uuid::from_u128(789)))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await?
         .is_none());
     Ok(())

@@ -96,7 +96,8 @@ impl Callbacks for Stamp {
             self.clone()
                 .change()
                 .set(Stamp::title, "before".to_owned())
-                .update().on(tx)
+                .update()
+                .on(tx)
                 .await?;
         }
         Ok(())
@@ -130,7 +131,13 @@ impl Callbacks for Probe {
         }
         if self.title == "parent" {
             let write: std::pin::Pin<Box<dyn std::future::Future<Output = Result<_>> + Send + '_>> =
-                Box::pin(Probe::new().set(Probe::title, "child").create().on(tx).into_future());
+                Box::pin(
+                    Probe::new()
+                        .set(Probe::title, "child")
+                        .create()
+                        .on(tx)
+                        .into_future(),
+                );
             write.await?;
         }
         Ok(())
@@ -195,7 +202,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let part = Part::new()
         .set(Part::name, "a")
         .set(Part::bolts, 9)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let copy = Part::new_from(&part);
     assert!(copy.will_save_change_to(Part::name));
@@ -215,7 +223,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let refused = note
         .change()
         .set(Note::body, "m".to_owned())
-        .update().on(&tx)
+        .update()
+        .on(&tx)
         .await;
     assert!(refused.is_err());
     assert_eq!(Log::query().count().on(&tx).await?, 1);
@@ -234,7 +243,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `cast::<T>(e)` reads an expression as another SQL type: a 32-bit column joins a 64-bit key.
     let widened = Part::query()
         .select(loco_orm::sql::cast::<i64, _>(Part::bolts))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(widened.iter().flatten().copied().max(), Some(9));
 
@@ -281,21 +291,25 @@ async fn text_document_compare(db: &Db) -> Result<()> {
     use loco_orm::{AsText, Json};
     NoteDoc::new()
         .set(NoteDoc::body, AsText(Json(vec![1, 2])))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     NoteDoc::new()
         .set(NoteDoc::body, AsText(Json(vec![3])))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let found = NoteDoc::query()
         .filter(NoteDoc::body.eq(AsText(Json(vec![1, 2]))))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].body.0 .0, vec![1, 2]);
     let either = NoteDoc::query()
         .filter(NoteDoc::body.in_list([AsText(Json(vec![3])), AsText(Json(vec![9]))]))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(either, 1);
     Ok(())
@@ -353,8 +367,16 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (`parent` writes `child`) and the transaction's own are undone, and no `after` runs.
     let aborted = db
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            Probe::new().set(Probe::title, "parent").create().on(tx).await?;
-            Probe::new().set(Probe::title, "boom").create().on(tx).await?;
+            Probe::new()
+                .set(Probe::title, "parent")
+                .create()
+                .on(tx)
+                .await?;
+            Probe::new()
+                .set(Probe::title, "boom")
+                .create()
+                .on(tx)
+                .await?;
             Ok(())
         })
         .await;
@@ -390,7 +412,8 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     assert_eq!(
         Probe::query()
             .filter(Probe::title.eq("m"))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         0
     );
@@ -401,11 +424,13 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
         let row = row
             .change()
             .set(Probe::title, "d1".to_owned())
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
         row.change()
             .set(Probe::title, "d2".to_owned())
-            .update().on(tx)
+            .update()
+            .on(tx)
             .await?;
         Ok(())
     })
@@ -415,7 +440,11 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     // (e) what a hook writes is queued with its `before_commit_in` cleared: `child` is stored and
     // gets its `after_commit_in`, but its `before_commit_in` does not run.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        Probe::new().set(Probe::title, "parent").create().on(tx).await?;
+        Probe::new()
+            .set(Probe::title, "parent")
+            .create()
+            .on(tx)
+            .await?;
         Ok(())
     })
     .await?;
@@ -426,7 +455,8 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
     assert_eq!(
         Probe::query()
             .filter(Probe::title.eq("child"))
-            .count().on(db)
+            .count()
+            .on(db)
             .await?,
         1
     );

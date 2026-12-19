@@ -63,18 +63,21 @@ async fn guide_records_page(db: &Db) -> Result<()> {
     let parrot = Bird::new()
         .set(Bird::name, "parrot")
         .set(Bird::color, "green")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Bird::new()
         .set(Bird::name, "canary")
         .set(Bird::color, "yellow")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let grouped = Bird::filter(Bird::color.eq("green"))
         .having(Bird::id.eq(parrot.id))
         .group(Bird::id)
         .records()
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(grouped, [parrot]);
     Ok(())
@@ -84,17 +87,13 @@ async fn guide_records_page(db: &Db) -> Result<()> {
 /// appears between the two is read back, not an error.
 async fn guide_find_or_create_page(db: &Db) -> Result<()> {
     let (made, created) = Bird::query()
-        .find_or_create_by(
-            Bird::name.eq("wren"),
-            Bird::new().set(Bird::color, "brown"),
-        ).on(db)
+        .find_or_create_by(Bird::name.eq("wren"), Bird::new().set(Bird::color, "brown"))
+        .on(db)
         .await?;
     assert!(created);
     let (found, created) = Bird::query()
-        .find_or_create_by(
-            Bird::name.eq("wren"),
-            Bird::new().set(Bird::color, "grey"),
-        ).on(db)
+        .find_or_create_by(Bird::name.eq("wren"), Bird::new().set(Bird::color, "grey"))
+        .on(db)
         .await?;
     assert!(!created);
     assert_eq!(found, made);
@@ -137,7 +136,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `first_or_initialize` finds nothing: an unsaved row over the scope, validated by
     // the model's rules, and not written.
     let parrot = green()
-        .first_or_initialize(Bird::new().set(Bird::name, "parrot")).on(db)
+        .first_or_initialize(Bird::new().set(Bird::name, "parrot"))
+        .on(db)
         .await?;
     assert!(parrot.new_record());
     parrot.validate().unwrap();
@@ -152,10 +152,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `find_or_initialize_by`: new, then saved, then found.
     let bob = Bird::query()
-        .find_or_initialize_by(
-            Bird::name.eq("bob"),
-            Bird::new().set(Bird::color, "blue"),
-        ).on(db)
+        .find_or_initialize_by(Bird::name.eq("bob"), Bird::new().set(Bird::color, "blue"))
+        .on(db)
         .await?;
     assert!(bob.new_record());
     assert_eq!(bob.get(Bird::name), Some("bob".to_owned()));
@@ -165,7 +163,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     };
     let saved = built.create().on(db).await?;
     let again = Bird::query()
-        .find_or_initialize_by(Bird::name.eq("bob"), Bird::new()).on(db)
+        .find_or_initialize_by(Bird::name.eq("bob"), Bird::new())
+        .on(db)
         .await?;
     assert!(!again.new_record());
     assert_eq!(again.get(Bird::color), Some("blue".to_owned()));

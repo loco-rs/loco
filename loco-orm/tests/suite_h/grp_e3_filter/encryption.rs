@@ -118,17 +118,20 @@ async fn stored_encrypted_read_back_and_queried() -> Result<()> {
     raw::execute(
         "CREATE TABLE enc_people (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, note TEXT)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await?;
     let ann = Person::new()
         .set(Person::email, Some(Encrypted::new("ann@example.com")))
         .set(Person::note, Some(Encrypted::new("likes tea")))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
     Person::new()
         .set(Person::email, None)
         .set(Person::note, None)
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await?;
 
     // The column holds ciphertext, not the plaintext.
@@ -143,11 +146,13 @@ async fn stored_encrypted_read_back_and_queried() -> Result<()> {
 
     // A deterministic column answers equality; a random one does not.
     let hit = Person::filter(Person::email.eq(Encrypted::<Determ>::new("ann@example.com")))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert_eq!(hit.len(), 1);
     let miss = Person::filter(Person::note.eq(Encrypted::<Random>::new("likes tea")))
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?;
     assert!(miss.is_empty());
     Ok(())

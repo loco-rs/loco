@@ -318,7 +318,11 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
         E: Executor + Suits<<Self::Model as Model>::Write>,
         C: StampColumns<Self::Model> + Send,
     {
-        async move { self.__unwrap().__in_touch_all_columns(columns, time, db).await }
+        async move {
+            self.__unwrap()
+                .__in_touch_all_columns(columns, time, db)
+                .await
+        }
     }
 }
 

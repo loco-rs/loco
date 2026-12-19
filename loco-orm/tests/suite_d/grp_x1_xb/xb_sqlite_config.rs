@@ -19,7 +19,8 @@ fn dir(name: &str) -> scratch::Scratch {
 
 async fn value(db: &Db, name: &str) -> String {
     raw::query::<(String,)>(&format!("PRAGMA {name}"))
-        .one().on(db)
+        .one()
+        .on(db)
         .await
         .unwrap()
         .0
@@ -149,7 +150,8 @@ async fn numeric_pragmas_take_a_number_or_its_text_in_memory_and_file() {
             // An in-memory database never has an mmap_size: the pragma answers no row.
             if name == "mmap_size" {
                 let rows = raw::query::<(String,)>("PRAGMA mmap_size")
-                    .all().on(&dbs[0])
+                    .all()
+                    .on(&dbs[0])
                     .await
                     .unwrap();
                 assert!(rows.is_empty(), "{rows:?}");

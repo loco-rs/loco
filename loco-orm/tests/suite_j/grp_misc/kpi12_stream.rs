@@ -40,11 +40,13 @@ async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
         let admin = Db::connect(&url).await.unwrap();
         let schema = format!("ks_{name}");
         raw::execute(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         raw::execute(&format!("CREATE SCHEMA {schema}"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await
             .unwrap();
         let db = Db::connect_with(opt(ConnectOptions::new(&url)
@@ -63,7 +65,8 @@ async fn seed(ex: &impl Writes<Note>, owner: &str) {
         Note::new()
             .set(Note::owner, owner)
             .set(Note::qty, q)
-            .create().on(ex)
+            .create()
+            .on(ex)
             .await
             .unwrap();
     }
@@ -90,17 +93,20 @@ async fn interleave(
                     .filter(Note::id.eq(row.id))
                     .change()
                     .set(Note::qty, row.qty)
-                    .update_all().on(inner)
+                    .update_all()
+                    .on(inner)
                     .await?;
             }
             let (one,) = raw::query::<(i64,)>("SELECT 1")
-                .first().on(inner)
+                .first()
+                .on(inner)
                 .await?
                 .unwrap();
             assert_eq!(one, 1);
             seen += 1;
             Ok(())
-        }).on(outer)
+        })
+        .on(outer)
         .await?;
     assert_eq!(seen, 5);
     // in_batches over the open iteration, with a create and a delete in the middle
@@ -111,12 +117,14 @@ async fn interleave(
                 let extra = Note::new()
                     .set(Note::owner, owner)
                     .set(Note::qty, 99)
-                    .create().on(inner)
+                    .create()
+                    .on(inner)
                     .await?;
                 extra.destroy().on(inner).await?;
             }
             Ok(())
-        }).on(outer)
+        })
+        .on(outer)
         .await?;
     assert_eq!(batches, 2);
     assert_eq!(mine().count().on(outer).await?, 5);
@@ -180,12 +188,14 @@ async fn interleave_cursor(
             let extra = Note::new()
                 .set(Note::owner, "other")
                 .set(Note::qty, 0)
-                .create().on(inner)
+                .create()
+                .on(inner)
                 .await?;
             extra.destroy().on(inner).await?;
         }
         let (one,) = raw::query::<(i64,)>("SELECT 1")
-            .first().on(inner)
+            .first()
+            .on(inner)
             .await?
             .unwrap();
         assert_eq!(one, 1);
@@ -195,7 +205,8 @@ async fn interleave_cursor(
     // `each` drains the rest
     let mut left = 0;
     let n = mine()
-        .stream().on(outer)
+        .stream()
+        .on(outer)
         .await?
         .each(async |_row| {
             left += 1;
@@ -242,7 +253,8 @@ async fn stream_cursor_pool_size_1() {
             Note::new()
                 .set(Note::owner, d)
                 .set(Note::qty, q)
-                .create().on(&db)
+                .create()
+                .on(&db)
                 .await
                 .unwrap();
         }
@@ -257,7 +269,8 @@ async fn stream_cursor_pool_size_1() {
         assert_eq!(mine().count().on(&db).await.unwrap(), 60);
         // a drained cursor does too
         let n = mine()
-            .stream().on(&db)
+            .stream()
+            .on(&db)
             .await
             .unwrap()
             .each(async |_| Ok(()))

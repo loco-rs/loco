@@ -79,7 +79,8 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let comment = Comment::new()
         .set(Comment::post_id, first.id)
         .set(Comment::body, "hi")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let statements = log.lock().unwrap().clone();
     assert!(statements[0].starts_with("BEGIN"), "{statements:?}");
@@ -101,10 +102,16 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .clone()
         .change()
         .set(Comment::body, "hi")
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert_eq!(updated(db, first.id).await?, after_create);
-    let comment = same.change().set(Comment::body, "ho").update().on(db).await?;
+    let comment = same
+        .change()
+        .set(Comment::body, "ho")
+        .update()
+        .on(db)
+        .await?;
     let after_update = updated(db, first.id).await?;
     assert!(after_update > after_create);
 
@@ -112,7 +119,8 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let comment = comment
         .change()
         .set(Comment::post_id, second.id)
-        .update().on(db)
+        .update()
+        .on(db)
         .await?;
     assert!(updated(db, first.id).await? > after_update);
     assert!(updated(db, second.id).await? > other);
@@ -136,7 +144,10 @@ async fn touch_on_both_dialects() -> Result<()> {
     };
     let db = Db::connect_with(ConnectOptions::new(url).clock(Tick::default())).await?;
     checks(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE w2c_comments").run().on(&db).await?;
+    raw::execute("DROP TABLE w2c_comments")
+        .run()
+        .on(&db)
+        .await?;
     raw::execute("DROP TABLE w2c_posts").run().on(&db).await?;
     Ok(())
 }

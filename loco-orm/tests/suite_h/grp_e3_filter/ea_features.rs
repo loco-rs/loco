@@ -67,7 +67,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     let south = Shop::new()
         .set(Shop::name, "South")
         .set(Shop::parent_id, Some(north.id))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     for (shop, name, price) in [
         (north.id, "Tea", 3),
@@ -78,7 +79,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
             .set(Item::shop_id, shop)
             .set(Item::name, name)
             .set(Item::price, price)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     Ok(())
@@ -102,7 +104,8 @@ async fn guide_self_join_limit(db: &Db) -> Result<()> {
         .filter(ShopAgain::col(Shop::name).eq("North"))
         .order(Shop::id)
         .limit(1)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(shops.len(), 1);
     assert_eq!(shops[0].name, "South");
@@ -119,13 +122,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     circular_join(db).await?;
     // A condition narrows the rows that are counted.
     let only = Item::filter(Item::name.eq("Mug"))
-        .group_by_relation(Item::shop).on(db)
+        .group_by_relation(Item::shop)
+        .on(db)
         .await?;
     assert_eq!(only.len(), 1);
     assert_eq!((only[0].0.name.as_str(), only[0].1), ("South", 1));
     // No rows, no groups, and no statement for the records.
     let none = Item::filter(Item::name.eq("none"))
-        .group_by_relation(Item::shop).on(db)
+        .group_by_relation(Item::shop)
+        .on(db)
         .await?;
     assert!(none.is_empty());
     Ok(())
@@ -138,7 +143,8 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
         .group(Item::shop_id)
         .order((count_of(Item::id).desc(), Item::shop_id.asc()))
         .select((Item::shop_id, count_of(Item::id)))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?
         .into_iter()
         .map(|(shop, n)| (*shop.get(), n))
@@ -150,31 +156,40 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
         .having(count_of(Item::id).gt(0))
         .order(count_of(Item::id).asc())
         .select(count_of(Item::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(few, vec![1, 2]);
     // The model-level shortcuts are the same queries (`Item.group(..)`, `Item.joins(..)`).
     let per_shop = Item::group(Item::shop_id)
         .order(count_of(Item::id).desc())
         .select(count_of(Item::id))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(per_shop, vec![2, 1]);
     let joined = Item::joins(Item::shop)
         .filter(Shop::name.eq("North"))
-        .count().on(db)
+        .count()
+        .on(db)
         .await?;
     assert_eq!(joined, 2);
     // `Item.group(:shop_id).count`, and `sum` / `average` / `minimum` / `maximum` the same way.
     let by_shop = Item::group(Item::shop_id).count().on(db).await?;
     assert_eq!(by_shop.len(), 2);
     assert_eq!(by_shop.values().copied().max(), Some(2));
-    let names = Item::group(Item::shop_id).minimum(Item::name).on(db).await?;
+    let names = Item::group(Item::shop_id)
+        .minimum(Item::name)
+        .on(db)
+        .await?;
     assert_eq!(
         names.values().flatten().map(String::as_str).max(),
         Some("Mug")
     );
-    let tallest = Item::group(Item::shop_id).maximum(Item::name).on(db).await?;
+    let tallest = Item::group(Item::shop_id)
+        .maximum(Item::name)
+        .on(db)
+        .await?;
     assert_eq!(
         tallest.values().flatten().map(String::as_str).max(),
         Some("Tea")
@@ -183,7 +198,10 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
     let mut sums: Vec<_> = sums.into_values().flatten().collect();
     sums.sort();
     assert_eq!(sums, [7, 10]);
-    let means = Item::group(Item::shop_id).average(Item::price).on(db).await?;
+    let means = Item::group(Item::shop_id)
+        .average(Item::price)
+        .on(db)
+        .await?;
     let mut means: Vec<_> = means.into_values().flatten().collect();
     means.sort_by(f64::total_cmp);
     assert_eq!(means, [3.5, 10.0]);
@@ -193,7 +211,10 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
         Item::minimum(Item::name).on(db).await?.as_deref(),
         Some("Coffee")
     );
-    assert_eq!(Item::maximum(Item::name).on(db).await?.as_deref(), Some("Tea"));
+    assert_eq!(
+        Item::maximum(Item::name).on(db).await?.as_deref(),
+        Some("Tea")
+    );
     Ok(())
 }
 
@@ -235,7 +256,11 @@ async fn postgres() -> Result<()> {
 /// `Shop.joins(items: :shop)` and `Shop.joins(:parent)`: a join back to the query's own table
 /// is read under Rails' alias, so the statement is valid and counts the same rows.
 async fn circular_join(db: &Db) -> Result<()> {
-    let back = Shop::joins(Shop::items).joins(Item::shop).count().on(db).await?;
+    let back = Shop::joins(Shop::items)
+        .joins(Item::shop)
+        .count()
+        .on(db)
+        .await?;
     assert_eq!(back, 3);
     let with_parent = Shop::joins(Shop::parent).count().on(db).await?;
     assert_eq!(with_parent, 1);

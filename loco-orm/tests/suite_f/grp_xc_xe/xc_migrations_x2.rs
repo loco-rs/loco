@@ -59,7 +59,8 @@ async fn sqlite_boolean_defaults_are_true_and_false() {
     let rows: Vec<(String, String)> = raw::query(
         "SELECT name, COALESCE(dflt_value, '~') FROM pragma_table_info('xc_x2_items') ORDER BY cid",
     )
-    .all().on(&db)
+    .all()
+    .on(&db)
     .await
     .unwrap();
     let want = |n: &str| rows.iter().find(|(c, _)| c == n).unwrap().1.clone();

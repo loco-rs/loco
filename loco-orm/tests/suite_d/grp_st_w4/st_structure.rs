@@ -58,7 +58,8 @@ async fn round_trip(url: &str, file: &std::path::Path) {
     assert!(structure::purge(url).await.unwrap());
     let db = Db::connect(url).await.unwrap();
     let missing = raw::query::<(i64,)>("SELECT COUNT(*) FROM foo")
-        .one().on(&db)
+        .one()
+        .on(&db)
         .await;
     assert!(missing.is_err());
     db.close().await;
@@ -66,7 +67,8 @@ async fn round_trip(url: &str, file: &std::path::Path) {
     let db = Db::connect(url).await.unwrap();
     assert_eq!(
         raw::query::<(i64,)>("SELECT COUNT(*) FROM foo")
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,
@@ -74,7 +76,8 @@ async fn round_trip(url: &str, file: &std::path::Path) {
     );
     assert_eq!(
         raw::query::<(i64,)>("SELECT COUNT(*) FROM bar")
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
             .unwrap()
             .0,

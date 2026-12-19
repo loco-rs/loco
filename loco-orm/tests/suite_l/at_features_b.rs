@@ -124,7 +124,8 @@ async fn john(db: &Db) -> Member {
                 name: Some("Dallas".into()),
             }),
         )
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap()
 }
@@ -223,7 +224,8 @@ async fn guide_store_saved_key_changes() {
                     homepage: Some("http://www.example.com".into()),
                 }),
             )
-            .update().on(&db)
+            .update()
+            .on(&db)
             .await
             .unwrap();
         let saved = john
@@ -235,7 +237,8 @@ async fn guide_store_saved_key_changes() {
                     homepage: Some("http://www.example.com".into()),
                 }),
             )
-            .update_saved().on(&db)
+            .update_saved()
+            .on(&db)
             .await
             .unwrap();
         assert!(saved.saved_change_to_key(Member::COLOR));
@@ -272,7 +275,8 @@ async fn guide_store_saved_key_changes() {
                     name: Some("Lena".into()),
                 }),
             )
-            .update_saved().on(&db)
+            .update_saved()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(
@@ -296,7 +300,8 @@ async fn guide_model_filter_attributes() {
             .set(Login::name, "David")
             .set(Login::password, "secret")
             .set(Login::auth_token, "abc")
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await
             .unwrap();
         let shown = format!("{login:?}");
@@ -431,7 +436,8 @@ async fn key_was_is_none_when_the_store_column_is_unchanged() {
             .into_record()
             .change()
             .set(Member::settings, doc(Some("red")))
-            .update_saved().on(&db)
+            .update_saved()
+            .on(&db)
             .await
             .unwrap();
         assert_eq!(

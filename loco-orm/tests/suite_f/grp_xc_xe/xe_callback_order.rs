@@ -206,7 +206,8 @@ async fn callback_order() -> Result<()> {
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_co_kids", "xe_co_parents"] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

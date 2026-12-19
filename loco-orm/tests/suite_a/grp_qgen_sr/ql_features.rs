@@ -154,12 +154,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::new()
         .set(Item::title, "one")
         .set(Item::owner, "o")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Item::new()
         .set(Item::title, "two")
         .set(Item::owner, "o")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     taken(&seen);
 
@@ -169,7 +171,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .annotate("foo")
         .change()
         .set(Item::body, "same")
-        .update_all().on(db)
+        .update_all()
+        .on(db)
         .await?;
     assert_eq!(updated, 2);
     let sql = taken(&seen);
@@ -182,7 +185,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .annotate("a")
         .annotate("*/b")
         .filter(Item::title.eq("two"))
-        .delete_all().on(db)
+        .delete_all()
+        .on(db)
         .await?;
     assert_eq!(deleted, 1);
     let sql = taken(&seen);
@@ -194,14 +198,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::new()
         .set(Item::title, "two")
         .set(Item::owner, "o")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     taken(&seen);
 
     // ---- query logs: every statement of the pool carries the comment
     db.set_query_logs(QueryLogs::new().application("blog").tag(Tag::Application));
     Item::query().all().on(db).await?;
-    Item::new().set(Item::title, "three").create().on(db).await?;
+    Item::new()
+        .set(Item::title, "three")
+        .create()
+        .on(db)
+        .await?;
     let sql = taken(&seen);
     assert!(
         sql.iter().all(|s| s.ends_with(" /*application:blog*/")),
@@ -290,17 +299,20 @@ async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     Item::new()
         .set(Item::title, "a")
         .set(Item::owner, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Item::new()
         .set(Item::title, "b")
         .set(Item::owner, "y")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     Item::new()
         .set(Item::title, "c")
         .set(Item::owner, "x")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     taken(&seen);
 
@@ -359,27 +371,37 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let one = Item::new()
         .set(Item::title, "abc")
         .set(Item::owner, "o")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     taken(&seen);
 
     // No unique index: the check runs on an unchanged record (Rails queries too).
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 1);
 
     // A unique index on the column: unchanged means no query.
     raw::execute("CREATE UNIQUE INDEX ql_items_title ON ql_items (title)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     db.clear_schema_cache();
     taken(&seen);
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 0);
@@ -389,11 +411,16 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         one.clone()
             .change()
             .set(Item::title, "abc v2")
-            .validate_with().on(db),
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 1);
-    let (_, count) = counted(&seen, Item::new().set(Item::title, "new").validate_with().on(db)).await;
+    let (_, count) = counted(
+        &seen,
+        Item::new().set(Item::title, "new").validate_with().on(db),
+    )
+    .await;
     assert_eq!(count, 1);
     // an explicit `case_sensitive` always asks
     let checked = CheckedItem::find(Id::new(*one.id.get())).on(db).await?;
@@ -402,40 +429,61 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         checked
             .change()
             .set(CheckedItem::body, "x")
-            .validate_with().on(db),
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 1);
 
     // A partial index does not cover the rule
-    raw::execute("DROP INDEX ql_items_title").run().on(db).await?;
+    raw::execute("DROP INDEX ql_items_title")
+        .run()
+        .on(db)
+        .await?;
     raw::execute("CREATE UNIQUE INDEX ql_items_title ON ql_items (title) WHERE body IS NOT NULL")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     db.clear_schema_cache();
     taken(&seen);
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 1);
 
     // The schema read is cached until `clear_schema_cache`
-    raw::execute("DROP INDEX ql_items_title").run().on(db).await?;
+    raw::execute("DROP INDEX ql_items_title")
+        .run()
+        .on(db)
+        .await?;
     raw::execute("CREATE UNIQUE INDEX ql_items_title ON ql_items (title)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 1, "the cached read still says partial");
     db.clear_schema_cache();
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(count, 0);
@@ -457,7 +505,11 @@ async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     let one = Item::new().set(Item::title, "abc").create().on(db).await?;
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(
@@ -471,7 +523,11 @@ async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let (_, count) = counted(
         &seen,
-        one.clone().change().set(Item::body, "x").validate_with().on(db),
+        one.clone()
+            .change()
+            .set(Item::body, "x")
+            .validate_with()
+            .on(db),
     )
     .await;
     assert_eq!(
@@ -479,7 +535,8 @@ async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         "the migration cleared the cache; the unique index covers the rule"
     );
     raw::execute("DROP TABLE schema_migrations")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .ok();
     Ok(())
@@ -529,11 +586,13 @@ async fn postgres() -> Result<()> {
     cache_checks(&db, &POSTGRES_DDL).await?;
     unique_checks(&db, &POSTGRES_DDL).await?;
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     migration_checks(&db, &POSTGRES_DDL).await?;
     raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await?;
     raw::execute("DROP TABLE ql_items").run().on(&db).await?;
     Ok(())

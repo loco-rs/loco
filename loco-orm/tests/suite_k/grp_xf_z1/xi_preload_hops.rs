@@ -45,7 +45,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run().on(db).await?;
     }
-    let ann = Author::new().set(Author::name, "Ann").create().on(db).await?;
+    let ann = Author::new()
+        .set(Author::name, "Ann")
+        .create()
+        .on(db)
+        .await?;
     let rust = Tag::new().set(Tag::name, "rust").create().on(db).await?;
     let sql = Tag::new().set(Tag::name, "sql").create().on(db).await?;
     for (title, tags) in [
@@ -56,13 +60,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         let post = Post::new()
             .set(Post::author_id, ann.id)
             .set(Post::title, title)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
         for t in tags {
             Tagging::new()
                 .set(Tagging::post_id, post.id)
                 .set(Tagging::tag_id, t.id)
-                .create().on(db)
+                .create()
+                .on(db)
                 .await?;
         }
     }
@@ -77,7 +83,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let posts = Post::query()
         .order(Post::id)
         .includes(Post::tags)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 3, "{sent:?}");
@@ -90,7 +97,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     let authors = Author::query()
         .includes(Author::posts.order(Post::id).includes(Post::tags))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 4, "{sent:?}");
@@ -148,7 +156,8 @@ async fn postgres() -> Result<()> {
         "xi_ph_authors",
     ] {
         raw::execute(&format!("DROP TABLE {table}"))
-            .run().on(&db)
+            .run()
+            .on(&db)
             .await?;
     }
     Ok(())

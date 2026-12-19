@@ -101,7 +101,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let saved = Note::new()
         .set(Note::body, picky("!bad"))
         .set(Note::body, picky("good"))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     assert_eq!(saved.body.map(|a| a.0), Some("good".to_owned()));
     assert_eq!(Note::query().count().on(db).await?, 1);

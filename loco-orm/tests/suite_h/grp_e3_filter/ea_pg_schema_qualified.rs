@@ -59,20 +59,27 @@ async fn schema_qualified_rows() -> Result<()> {
     // test_Active_Record_basics: create, update, destroy through a qualified model.
     let c = Capital::new()
         .set(Capital::name, "one")
-        .create().on(&admin)
+        .create()
+        .on(&admin)
         .await?;
     assert_eq!(Capital::find(c.id).on(&admin).await?.name, "one");
     let id = c.id;
-    c.change().set(Capital::name, "two").update().on(&admin).await?;
+    c.change()
+        .set(Capital::name, "two")
+        .update()
+        .on(&admin)
+        .await?;
     assert_eq!(Capital::find(id).on(&admin).await?.name, "two");
     let d = Dotted::new()
         .set(Dotted::name, "dot")
-        .create().on(&admin)
+        .create()
+        .on(&admin)
         .await?;
     assert_eq!(Dotted::find(d.id).on(&admin).await?.name, "dot");
     Capital::query()
         .filter(Capital::id.eq(id))
-        .delete_all().on(&admin)
+        .delete_all()
+        .on(&admin)
         .await?;
     assert_eq!(Capital::query().count().on(&admin).await?, 0);
 
@@ -83,20 +90,25 @@ async fn schema_qualified_rows() -> Result<()> {
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
         Plain::new()
             .set(Plain::name, format!("inside {s}"))
-            .create().on(&db)
+            .create()
+            .on(&db)
             .await?;
     }
     for s in ["ea23_one", "ea23_two"] {
         let db =
             Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[s])).await?;
         assert_eq!(Plain::query().count().on(&db).await?, 1, "{s}");
-        assert_eq!(Plain::query().sole().on(&db).await?.name, format!("inside {s}"));
+        assert_eq!(
+            Plain::query().sole().on(&db).await?.name,
+            format!("inside {s}")
+        );
     }
 
     // test_raise_wrapped_exception_on_bad_prepare: invalid SQL is an error value.
     let bad = raw::query::<(i64,)>("select * from ea23_one.things where id = ?")
         .bind(1_i64)
-        .all().on(&admin)
+        .all()
+        .on(&admin)
         .await;
     assert!(bad.is_err());
 
@@ -104,19 +116,22 @@ async fn schema_qualified_rows() -> Result<()> {
     let q = || raw::query::<(i64,)>("select id from ea23_one.things where id = $1").bind(1_i64);
     q().all().on(&admin).await?;
     raw::execute("alter table ea23_one.things add column zomg int")
-        .run().on(&admin)
+        .run()
+        .on(&admin)
         .await?;
     q().all().on(&admin).await?;
     let star = || raw::query::<(i64,)>("select * from ea23_two.things where id = $1").bind(1_i64);
     star().all().on(&admin).await?;
     raw::execute("alter table ea23_two.things add column zomg int")
-        .run().on(&admin)
+        .run()
+        .on(&admin)
         .await?;
     star().all().on(&admin).await?;
 
     for s in ["ea23_q", "ea23_one", "ea23_two"] {
         raw::execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE"))
-            .run().on(&admin)
+            .run()
+            .on(&admin)
             .await?;
     }
     Ok(())

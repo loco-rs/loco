@@ -20,7 +20,8 @@ async fn db() -> Db {
         "CREATE TABLE cs_books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT, \
          pages INTEGER NOT NULL, owner_id INTEGER)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     db
@@ -41,12 +42,11 @@ async fn update_sets_only_given_columns() {
     let db = db().await;
     let book = dune(&db).await;
     let book = book
-        .update(
-            BookChanges {
-                title: Some("Dune Messiah".into()),
-                ..Default::default()
-            },
-        ).on(&db)
+        .update(BookChanges {
+            title: Some("Dune Messiah".into()),
+            ..Default::default()
+        })
+        .on(&db)
         .await
         .unwrap();
     assert_eq!((book.title.as_str(), book.pages), ("Dune Messiah", 412));
@@ -55,12 +55,11 @@ async fn update_sets_only_given_columns() {
     assert_eq!(stored.title, "Dune Messiah");
     // `Some(None)` writes NULL.
     let book = book
-        .update(
-            BookChanges {
-                subtitle: Some(None),
-                ..Default::default()
-            },
-        ).on(&db)
+        .update(BookChanges {
+            subtitle: Some(None),
+            ..Default::default()
+        })
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(book.subtitle, None);

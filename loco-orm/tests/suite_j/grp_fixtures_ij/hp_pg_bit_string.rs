@@ -99,12 +99,14 @@ async fn adapters__postgresql__bit_string__test_assigning_invalid_hex_string_rai
     // a value of the wrong length is the server's error, not a silent cut
     assert!(PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit, bits("1111"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
     assert!(PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit_varying, bits("11111"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .is_err());
 }
@@ -117,7 +119,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
     let r = PostgresqlBitString::new()
         .set(PostgresqlBitString::a_bit, bits("00001010"))
         .set(PostgresqlBitString::a_bit_varying, bits("0101"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert_eq!(r.a_bit.as_ref().unwrap().to_string(), "00001010");
@@ -127,7 +130,8 @@ async fn adapters__postgresql__bit_string__test_roundtrip() {
         .change()
         .set(PostgresqlBitString::a_bit, bits("11111111"))
         .set(PostgresqlBitString::a_bit_varying, bits("0xF"))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let r = PostgresqlBitString::find(r.id).on(&db).await.unwrap();

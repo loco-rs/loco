@@ -44,8 +44,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub use erased::{AnyExec, Current, PrimaryOnly, Run};
 pub(crate) use erased::Erased;
+pub use erased::{AnyExec, Current, PrimaryOnly, Run};
 use erased::{DynExec, Slot};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
@@ -4487,7 +4487,11 @@ impl TxCore {
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
     /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
-    async fn begin_named(self: &Arc<Self>, name: &'static str, depth: u32) -> Result<Savepoint<'_>> {
+    async fn begin_named(
+        self: &Arc<Self>,
+        name: &'static str,
+        depth: u32,
+    ) -> Result<Savepoint<'_>> {
         let mut chars = name.chars();
         let plain = chars
             .next()
@@ -4680,7 +4684,12 @@ impl TxCore {
         Box::pin(self.savepoint_inline(f, depth, joinable)).await
     }
 
-    async fn savepoint_inline<F, T, Er>(self: &Arc<Self>, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    async fn savepoint_inline<F, T, Er>(
+        self: &Arc<Self>,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,

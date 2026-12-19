@@ -127,7 +127,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run().on(db).await?;
     }
     let seen = Seen::on(db);
-    let hook = Captain::new().set(Captain::name, "Hook").create().on(db).await?;
+    let hook = Captain::new()
+        .set(Captain::name, "Hook")
+        .create()
+        .on(db)
+        .await?;
 
     // New records from a JSON list, a Rails-style hash keyed by position (kept in the order written).
     seen.take();
@@ -144,7 +148,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "n2f_birds" ("name", "color", "captain_id") VALUES (?, ?, ?)"#,
         ]
     );
-    let birds = hook.related(Captain::birds).order(Bird::id).all().on(db).await?;
+    let birds = hook
+        .related(Captain::birds)
+        .order(Bird::id)
+        .all()
+        .on(db)
+        .await?;
     assert_eq!(
         birds
             .iter()
@@ -181,12 +190,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Bird::find(polly.id).on(db).await?.color, "red");
 
     // An id this owner does not have: a typed error naming it, nothing written.
-    let other = Captain::new().set(Captain::name, "Smee").create().on(db).await?;
+    let other = Captain::new()
+        .set(Captain::name, "Smee")
+        .create()
+        .on(db)
+        .await?;
     let stranger = Bird::new()
         .set(Bird::name, "Tweety")
         .set(Bird::color, "y")
         .set(Bird::captain_id, other.id)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let missing = Graph::of(&hook)
         .nested(
@@ -275,7 +289,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         other
             .related(Captain::ship)
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .unwrap()
             .name
@@ -303,7 +318,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         other
             .related(Captain::ship)
-            .first().on(db)
+            .first()
+            .on(db)
             .await?
             .unwrap()
             .name
@@ -346,7 +362,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // transaction (where `save` opens none): the owner's change is not kept.
     let captain = Captain::new()
         .set(Captain::name, "Flint")
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let outcome = db
         .transaction(async |tx| {

@@ -40,12 +40,14 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
     raw::execute(
         "CREATE TABLE xa_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let person = Person::new()
         .set(Person::name, "a")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let sid = person

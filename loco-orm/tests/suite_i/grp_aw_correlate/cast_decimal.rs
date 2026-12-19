@@ -36,7 +36,8 @@ async fn guide_cast_decimal(db: &Db) -> Result<Vec<String>> {
     )
     .order(Product::handle)
     .select(Product::handle)
-    .all().on(db)
+    .all()
+    .on(db)
     .await
 }
 
@@ -54,7 +55,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "INSERT INTO cd_products (handle, price, compare_at_price_cents) \
              VALUES ('{handle}', {price}, {cents})"
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
     }
     assert_eq!(guide_cast_decimal(db).await?, vec!["a", "c"]);
@@ -62,7 +64,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let cents: Vec<Decimal> = Product::query()
         .select(cast::<Decimal, _>(Product::compare_at_price_cents))
         .order(Product::handle)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(cents[0], Decimal::from(2500));
     assert_eq!(cents[2], Decimal::from(11));

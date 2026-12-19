@@ -280,7 +280,8 @@ async fn postgres_purge_clears_active_connections() {
         let fresh = Db::connect(&url).await.unwrap();
         let rows: Vec<(String,)> =
             loco_orm::raw::query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-                .all().on(&fresh)
+                .all()
+                .on(&fresh)
                 .await
                 .unwrap();
         assert!(rows.is_empty(), "{rows:?}");
@@ -292,7 +293,8 @@ async fn postgres_purge_clears_active_connections() {
 
 async fn raw_marker(db: &Db) {
     loco_orm::raw::execute("CREATE TABLE marker (id integer)")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }

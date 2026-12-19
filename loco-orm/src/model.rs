@@ -1263,7 +1263,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         page_size: u64,
         db: &E,
     ) -> impl Future<Output = Result<Page<Self>>> + Send {
-        async move { Query::<Self>::new().__in_paginate(page, page_size, db).await }
+        async move {
+            Query::<Self>::new()
+                .__in_paginate(page, page_size, db)
+                .await
+        }
     }
 
     /// The number of rows.

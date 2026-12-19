@@ -59,7 +59,8 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     let names: Vec<String> = Item::query()
         .order(Item::id)
         .select(Item::name)
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
     assert_eq!(names, ["Pi", "Sigma"]);
     assert!(log.iter().all(|l| l.starts_with("commit:")), "{log:?}");

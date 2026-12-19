@@ -28,7 +28,8 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
     // A valid document reads as itself, with its text.
     let item = Item::new()
         .set(Item::payload, LenientJson::new(json!({"a": [1, 2]})))
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let found = Item::find(item.id).on(db).await?;
     let payload = found.payload.clone().unwrap();
@@ -47,7 +48,8 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
             "UPDATE in_lj_items SET payload = '---' WHERE id = {}",
             item.id.get()
         ))
-        .run().on(db)
+        .run()
+        .on(db)
         .await?;
         let found = Item::find(item.id).on(db).await?;
         let payload = found.payload.clone().unwrap();
@@ -57,7 +59,8 @@ async fn every_check(db: &Db, ddl: &[&str], can_store_invalid: bool) -> Result<(
         let updated = found
             .change()
             .set(Item::payload, LenientJson::new(json!("no longer invalid")))
-            .update().on(db)
+            .update()
+            .on(db)
             .await?;
         assert_eq!(
             updated.payload.unwrap().value,

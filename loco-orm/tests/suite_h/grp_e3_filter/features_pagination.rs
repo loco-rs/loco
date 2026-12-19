@@ -28,7 +28,8 @@ async fn every_check(db: &Db) -> Result<()> {
         Item::new()
             .set(Item::name, format!("i{n}"))
             .set(Item::kind, kind)
-            .create().on(db)
+            .create()
+            .on(db)
             .await?;
     }
     let names = |page: &Page<Item>| {
@@ -58,7 +59,8 @@ async fn every_check(db: &Db) -> Result<()> {
     // The total is of the filtered query, and order is the caller's.
     let odd = Item::filter(Item::kind.eq("odd"))
         .order(Item::id.desc())
-        .paginate(1, 3).on(db)
+        .paginate(1, 3)
+        .on(db)
         .await?;
     assert_eq!(names(&odd), ["i7", "i5", "i3"]);
     assert_eq!((odd.total_items, odd.total_pages), (4, 2));

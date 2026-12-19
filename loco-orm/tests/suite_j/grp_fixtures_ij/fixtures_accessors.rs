@@ -30,18 +30,21 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxc_users", "fxc_posts"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxc_users (id {pk}, name text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxc_posts (id {pk}, title text NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
 
     let fx = Fixtures::new()
@@ -74,7 +77,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     // Accessors read through to the database: a change after the load shows (Rails reloads
     // through accessors by default; test_reloading_fixtures_through_accessor_methods).
     raw::execute("UPDATE fxc_users SET name = 'Dave' WHERE name = 'David'")
-        .run().on(&tx)
+        .run()
+        .on(&tx)
         .await?;
     assert_eq!(seeds.users("david", &tx).await?.name, "Dave");
     Ok(())

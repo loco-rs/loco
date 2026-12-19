@@ -35,7 +35,8 @@ async fn postgres_two_dimensional() {
             ],
         )
         .set(Grid::flags, vec![vec![true, false], vec![false, true]])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = Grid::find(row.id).on(&db).await.unwrap();
@@ -53,12 +54,14 @@ async fn postgres_two_dimensional() {
         .set(Grid::cells, vec![])
         .set(Grid::names, vec![])
         .set(Grid::flags, vec![])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     assert!(Grid::find(empty.id).on(&db).await.unwrap().cells.is_empty());
     raw::execute("DROP TABLE in_arr_grid")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }
@@ -69,14 +72,16 @@ async fn sqlite_has_no_arrays() {
     raw::execute(
         "CREATE TABLE in_arr_grid (id integer PRIMARY KEY, cells text, names text, flags text)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     let made = Grid::new()
         .set(Grid::cells, vec![vec![1]])
         .set(Grid::names, vec![vec!["a".into()]])
         .set(Grid::flags, vec![vec![true]])
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await;
     assert!(made.is_err());
 }

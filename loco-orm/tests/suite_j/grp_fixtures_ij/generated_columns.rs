@@ -58,7 +58,8 @@ pub struct VirtualColumn {
 async fn check(db: &Db, virtuals: bool) -> Result<()> {
     for t in [TABLE, "schema_migrations"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     Migrator::new(
@@ -74,7 +75,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     let rec = VirtualColumn::new()
         .set(VirtualColumn::name, "Rails")
         .set(VirtualColumn::column1, 10)
-        .create().on(db)
+        .create()
+        .on(db)
         .await?;
     let read = VirtualColumn::find(rec.id).on(db).await?;
     assert_eq!(read.upper_name.as_deref(), Some("RAILS"));
@@ -83,7 +85,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
         "SELECT upper_name, column2, decr_column1 FROM {TABLE} WHERE id = {}",
         rec.id.get()
     ))
-    .all().on(db)
+    .all()
+    .on(db)
     .await?;
     assert_eq!(row, [(Some("RAILS".into()), Some(11), Some(9))]);
 
@@ -98,7 +101,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     };
     assert_eq!(copy.upper_name.as_deref(), created);
     assert_eq!(
-        VirtualColumn::find(copy.id).on(db)
+        VirtualColumn::find(copy.id)
+            .on(db)
             .await?
             .upper_name
             .as_deref(),
@@ -107,7 +111,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     // A write to a generated column is refused by the database.
     for col in ["upper_name", "column2"] {
         let write = raw::execute(&format!("UPDATE {TABLE} SET {col} = NULL"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await;
         assert!(write.is_err(), "{col} is read-only");
     }
@@ -140,7 +145,8 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
         let sel = raw::query::<(Option<String>, Option<String>, Option<i64>)>(&format!(
             "SELECT lower_name, mutated_name, incr_column1 FROM {TABLE} ORDER BY id LIMIT 1"
         ))
-        .all().on(db)
+        .all()
+        .on(db)
         .await?;
         assert_eq!(
             sel,
@@ -181,7 +187,8 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     // PostgreSQL 18 added VIRTUAL generated columns.
     let version = raw::query::<(i64,)>("SELECT current_setting('server_version_num')::bigint")
-        .all().on(&db)
+        .all()
+        .on(&db)
         .await?[0]
         .0;
     check(&db, version >= 180_000).await

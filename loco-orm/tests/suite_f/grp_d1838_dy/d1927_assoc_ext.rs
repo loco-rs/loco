@@ -36,7 +36,8 @@ async fn size_counts_and_the_proxy_knows_its_owner() {
     raw::execute(
         "CREATE TABLE d1927_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     )
-    .run().on(&db)
+    .run()
+    .on(&db)
     .await
     .unwrap();
     raw::execute("CREATE TABLE d1927_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL)")
@@ -45,12 +46,14 @@ async fn size_counts_and_the_proxy_knows_its_owner() {
         .unwrap();
     let ann = Author::new()
         .set(Author::name, "ann")
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     for _ in 0..3 {
         ann.assoc(Author::posts)
-            .create(Post::new()).on(&db)
+            .create(Post::new())
+            .on(&db)
             .await
             .unwrap();
     }

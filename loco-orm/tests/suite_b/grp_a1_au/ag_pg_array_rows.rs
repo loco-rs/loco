@@ -40,7 +40,8 @@ async fn round(db: &Db, tags: Vec<String>) {
         .set(ArrRow::nils, Vec::<Option<String>>::new())
         .set(ArrRow::inils, Vec::<Option<i32>>::new())
         .set(ArrRow::maybe, None)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(ArrRow::find(row.id).on(db).await.unwrap().tags, tags);
@@ -77,7 +78,8 @@ async fn strings_and_integers_round_trip() {
         )
         .set(ArrRow::inils, vec![Some(1), None, Some(3)])
         .set(ArrRow::maybe, Some(s(&["x"])))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let found = ArrRow::find(row.id).on(&db).await.unwrap();
@@ -96,12 +98,14 @@ async fn strings_and_integers_round_trip() {
     assert_eq!(found.maybe, Some(s(&["x"])));
     // Defaults come back as empty arrays.
     raw::execute("INSERT INTO ag_arr_rows DEFAULT VALUES")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let d = ArrRow::query()
         .order(ArrRow::id.desc())
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
@@ -116,7 +120,8 @@ async fn update_and_where(db: &Db) {
         .set(ArrRow::nils, Vec::<Option<String>>::new())
         .set(ArrRow::inils, Vec::<Option<i32>>::new())
         .set(ArrRow::maybe, None)
-        .create().on(db)
+        .create()
+        .on(db)
         .await
         .unwrap();
     // Mutating the array (push) and an element (replace) persist.
@@ -126,7 +131,8 @@ async fn update_and_where(db: &Db) {
     let row = row
         .change()
         .set(ArrRow::tags, tags)
-        .update().on(db)
+        .update()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(
@@ -136,13 +142,15 @@ async fn update_and_where(db: &Db) {
     // where by an array value.
     let hit = ArrRow::query()
         .filter(ArrRow::tags.eq(s(&["z", "b", "c"])))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert_eq!(hit.len(), 1);
     let miss = ArrRow::query()
         .filter(ArrRow::tags.eq(s(&["z"])))
-        .all().on(db)
+        .all()
+        .on(db)
         .await
         .unwrap();
     assert!(miss.is_empty());

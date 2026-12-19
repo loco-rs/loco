@@ -28,13 +28,15 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     };
     for t in ["fxu_pets", "fxu_owners"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
-            .run().on(db)
+            .run()
+            .on(db)
             .await?;
     }
     raw::execute(&format!(
         "CREATE TABLE fxu_owners (id {uuid} PRIMARY KEY, name {text} NOT NULL)"
     ))
-    .run().on(db)
+    .run()
+    .on(db)
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fxu_pets (id {uuid} PRIMARY KEY, owner_id {uuid} NOT NULL, name {text} NOT NULL)"

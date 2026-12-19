@@ -60,7 +60,10 @@ async fn serial_is_decided_by_the_sequence_name() -> Result<()> {
     assert!(flags(&db, "bps_foo").await.iter().all(|c| c.2));
     assert!(flags(&db, long).await.iter().all(|c| c.2));
     for t in ["bps_serials", "bps_big", "bps_foo_bar", "bps_foo", long] {
-        raw::execute(&format!("DROP TABLE {t}")).run().on(&db).await?;
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run()
+            .on(&db)
+            .await?;
     }
     Ok(())
 }

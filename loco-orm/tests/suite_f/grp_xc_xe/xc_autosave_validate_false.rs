@@ -79,7 +79,8 @@ async fn postgres_autosave_validate_false() {
     )
     .await;
     raw::execute("DROP TABLE xc_av_birds, xc_av_captains")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
 }

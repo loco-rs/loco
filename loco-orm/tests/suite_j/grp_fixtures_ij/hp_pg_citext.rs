@@ -29,11 +29,13 @@ async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;
     // reinstall into this test's schema: an earlier install in `public` is off its search_path
     raw::execute("DROP EXTENSION IF EXISTS citext CASCADE")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     if raw::execute("CREATE EXTENSION citext")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .is_err()
     {
@@ -61,11 +63,13 @@ async fn setup(name: &str) -> Option<Db> {
 
 async fn teardown(db: &Db) {
     raw::execute("DROP TABLE IF EXISTS citexts")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
     raw::execute("DROP EXTENSION IF EXISTS citext")
-        .run().on(db)
+        .run()
+        .on(db)
         .await
         .unwrap();
 }
@@ -128,7 +132,8 @@ async fn adapters__postgresql__citext__test_write() {
     };
     CitextRow::new()
         .set(CitextRow::cival, Citext::new("Some CI Text"))
-        .create().on(&db)
+        .create()
+        .on(&db)
         .await
         .unwrap();
     let x = CitextRow::query().first().on(&db).await.unwrap().unwrap();
@@ -136,7 +141,8 @@ async fn adapters__postgresql__citext__test_write() {
     let x = x
         .change()
         .set(CitextRow::cival, Citext::new("Some NEW CI Text"))
-        .update().on(&db)
+        .update()
+        .on(&db)
         .await
         .unwrap();
     let x = CitextRow::find(x.id).on(&db).await.unwrap();
@@ -151,12 +157,14 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
         return;
     };
     raw::execute("INSERT INTO citexts (cival) VALUES ('Cased Text')")
-        .run().on(&db)
+        .run()
+        .on(&db)
         .await
         .unwrap();
     let x = CitextRow::query()
         .filter(CitextRow::cival.eq(Citext::new("cased text")))
-        .first().on(&db)
+        .first()
+        .on(&db)
         .await
         .unwrap()
         .unwrap();
