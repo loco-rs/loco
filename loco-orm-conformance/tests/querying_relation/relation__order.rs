@@ -98,6 +98,54 @@ async fn relation__order__test_order_asc() {
                 .await,
         ),
     );
+    // `order(name: :ASC)`: the direction has one typed spelling.
+    check(
+        "L22",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(name: "asc")`.
+    check(
+        "L23",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("name")`: the column, ascending.
+    check(
+        "L25",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("books.name")`.
+    check(
+        "L26",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.asc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -150,6 +198,54 @@ async fn relation__order__test_order_desc() {
             "Book",
             &HyBook::query()
                 .reorder(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(name: :DESC)`.
+    check(
+        "L39",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(name: "desc")`.
+    check(
+        "L40",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("name desc")`.
+    check(
+        "L42",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.desc())
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(books: { name: :desc })`.
+    check(
+        "L45",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .order(HyBook::name.desc())
                 .all()
                 .on(&tx)
                 .await,
@@ -237,6 +333,42 @@ async fn relation__order__test_order_with_association() {
                 .await,
         ),
     );
+    // `order("authors.name", books: { name: :asc })`.
+    check(
+        "L56",
+        &relation(
+            "Book",
+            &included()
+                .order((RqAuthor::name.asc(), HyBook::name.asc()))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("authors.name", "books.name")`.
+    check(
+        "L57",
+        &relation(
+            "Book",
+            &included()
+                .order((RqAuthor::name.asc(), HyBook::name.asc()))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("authors.name desc", books: { name: :asc })`.
+    check(
+        "L64",
+        &relation(
+            "Book",
+            &included()
+                .order((RqAuthor::name.desc(), HyBook::name.asc()))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -291,6 +423,58 @@ async fn relation__order__test_order_with_association_alias() {
             "Book",
             &by_author(RqAuthor::name.desc())
                 .order(HyBook::name)
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("author.name", books: { name: :asc })`.
+    check(
+        "L79",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .left_joins(HyBook::author)
+                .order((RqAuthor::name.asc(), HyBook::name))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(author_name, :name)`, `author_name` being `authors` aliased `author`.
+    check(
+        "L81",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .left_joins(HyBook::author)
+                .order((RqAuthor::name.asc(), HyBook::name))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order("author.name desc", books: { name: :asc })`.
+    check(
+        "L86",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .left_joins(HyBook::author)
+                .order((RqAuthor::name.desc(), HyBook::name))
+                .all()
+                .on(&tx)
+                .await,
+        ),
+    );
+    // `order(author_name.desc, :name)`.
+    check(
+        "L88",
+        &relation(
+            "Book",
+            &HyBook::query()
+                .left_joins(HyBook::author)
+                .order((RqAuthor::name.desc(), HyBook::name))
                 .all()
                 .on(&tx)
                 .await,

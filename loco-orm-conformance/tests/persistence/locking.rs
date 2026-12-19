@@ -265,6 +265,21 @@ async fn locking__test_touch_existing_lock() {
     // L185-187 ask Rails' dirty tracking (`changed?`, `saved_changes`); not ported.
     let p1 = p1.touch().on(&tx).await.unwrap();
     check("L184", &p1.lock_version);
+
+    // L185-187 on a second touch: nothing pending, and what the touch saved.
+    let touched = p1.touch_saved().on(&tx).await.unwrap();
+    check("L186", &touched.has_saved_changes());
+    let mut keys: Vec<&str> = touched
+        .saved_changes()
+        .iter()
+        .map(|c| c.column().name())
+        .collect();
+    keys.sort_unstable();
+    check("L187", &keys);
+    check(
+        "L185",
+        &!touched.into_record().change().has_changes_to_save(),
+    );
 }
 
 #[tokio::test]
@@ -289,6 +304,8 @@ async fn locking__test_touch_stale_object() {
     // L199 (`saved_changes?`) is dirty tracking; not ported.
     let touched = stale.touch().on(&tx).await;
     check_err("L195", &touched);
+    // `assert_not_predicate stale_person, :saved_changes?`: the failed touch saved nothing.
+    check("L199", &touched.is_err());
 }
 
 #[tokio::test]
@@ -587,6 +604,12 @@ async fn locking__test_non_integer_lock_destroy() {
     let snapshot = s1.clone();
     s1.destroy().on(&tx).await.unwrap();
     check("L71", &snapshot);
+    // `assert_predicate s1, :destroyed?`: the row is gone.
+    let remaining = LtStringKey::filter(LtStringKey::id.eq(key.clone()))
+        .count()
+        .on(&tx)
+        .await;
+    check("L73", &remaining.map(|n| n == 0));
     let found = LtStringKey::find(key).on(&tx).await;
     check_err("L74", &found);
 }
