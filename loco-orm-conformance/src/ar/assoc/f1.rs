@@ -201,6 +201,7 @@ crate::ser_model!(Categorization);
 /// `taggable_type` holds `FakeModel` and `Item` as well as `Post`.
 #[model(table_name = "tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
+#[has_one(tagging: Tagging, foreign_key = tag_id)]
 #[has_many(post_taggings: PostTagging, foreign_key = tag_id)]
 #[has_many(tagged_posts: Post, through = post_taggings, source = taggable, source_type = Post)]
 pub struct Tag {
